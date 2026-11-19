@@ -3,9 +3,13 @@ package proc
 // futex.go - futex(2) for user programs (W12-S01). A waiter is a channel,
 // queued under (address space, address); checking the word and queueing
 // happen under one lock, as do waking and requeueing, so no wake-up can
-// fall between a waiter's check and its sleep. Futexes are private to an
-// address space (MAP_SHARED memory between processes is device memory
-// only). Never blocks with futexMu held. Docs: WAVE-12-ports.md.
+// fall between a waiter's check and its sleep. A futex is private to an
+// address space, unless its word is on a page shared between address
+// spaces (MAP_SHARED, /dev/shm, memfd, SysV segments, device memory) and
+// the caller did not say FUTEX_PRIVATE_FLAG: then it is keyed by the frame,
+// so a process-shared semaphore's post in one process wakes its wait in
+// another, as on Linux (W29-S02: multiprocessing's locks). Never blocks
+// with futexMu held. Docs: WAVE-12-ports.md, WAVE-29-python.md.
 
 import (
 	"encoding/binary"
@@ -25,9 +29,25 @@ const (
 	futexCmdMask       = ^uint64(futexPrivate | futexClockRealtime)
 )
 
+// futexKey is a queue: (mem, va), or (nil, the word's physical address)
+// for a shared page.
 type futexKey struct {
 	mem *Mem
 	va  uint64
+}
+
+// keyOf is the queue of the word at va. Shared pages are keyed by frame
+// unless private; a page not yet present is private memory until touched.
+func keyOf(m *Mem, va uint64, private bool) futexKey {
+	if !private {
+		m.mu.Lock()
+		pg, present := m.pages[va&^(PageSize-1)]
+		m.mu.Unlock()
+		if present && (pg.shm != nil || pg.device) {
+			return futexKey{nil, pg.pa + va%PageSize}
+		}
+	}
+	return futexKey{m, va}
 }
 
 type futexWaiter struct {
@@ -39,6 +59,7 @@ type futexWaiter struct {
 func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 	p := t.p
 	uaddr, op, val := a[0], a[1]&futexCmdMask, uint32(a[2])
+	private := a[1]&futexPrivate != 0
 	if uaddr%4 != 0 {
 		return ok(-int64(syscall.EINVAL))
 	}
@@ -59,15 +80,15 @@ func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 		if e != 0 {
 			return ok(e)
 		}
-		return ok(t.futexWait(uaddr, val, bitset, timeout))
+		return ok(t.futexWait(uaddr, val, bitset, timeout, private))
 	case futexWake, futexWakeBitset:
 		bitset := ^uint32(0)
 		if op == futexWakeBitset {
 			bitset = uint32(a[5])
 		}
-		return ok(int64(p.sys.futexWake(p.mem, uaddr, int(val), bitset)))
+		return ok(int64(p.sys.futexWake(p.mem, uaddr, int(val), bitset, private)))
 	case futexRequeue, futexCmpRequeue:
-		return ok(p.sys.futexRequeue(p.mem, uaddr, a[4], int(val), int(a[3]), op == futexCmpRequeue, uint32(a[5])))
+		return ok(p.sys.futexRequeue(p.mem, uaddr, a[4], int(val), int(a[3]), op == futexCmpRequeue, uint32(a[5]), private))
 	}
 	return ok(-int64(syscall.ENOSYS))
 }
@@ -95,9 +116,8 @@ func futexTimeout(p *Process, va uint64, absolute bool, clock uint64) (time.Dura
 
 // futexWait sleeps while the word at uaddr holds val (EAGAIN otherwise)
 // until a wake (0), the timeout (ETIMEDOUT) or a signal (EINTR).
-func (t *Thread) futexWait(uaddr uint64, val, bitset uint32, timeout time.Duration) int64 {
+func (t *Thread) futexWait(uaddr uint64, val, bitset uint32, timeout time.Duration, private bool) int64 {
 	p, s := t.p, t.p.sys
-	key := futexKey{p.mem, uaddr}
 	w := &futexWaiter{woken: make(chan struct{}), bitset: bitset}
 	var word [4]byte
 	s.futexMu.Lock()
@@ -109,6 +129,7 @@ func (t *Thread) futexWait(uaddr uint64, val, bitset uint32, timeout time.Durati
 		s.futexMu.Unlock()
 		return -int64(syscall.EAGAIN)
 	}
+	key := keyOf(p.mem, uaddr, private) // after CopyIn: the page is present
 	s.futexes[key] = append(s.futexes[key], w)
 	s.futexMu.Unlock()
 
@@ -154,10 +175,10 @@ func (s *System) futexRemove(w *futexWaiter) {
 }
 
 // futexWake wakes up to n waiters on (mem, uaddr) whose bitset matches.
-func (s *System) futexWake(mem *Mem, uaddr uint64, n int, bitset uint32) int {
+func (s *System) futexWake(mem *Mem, uaddr uint64, n int, bitset uint32, private bool) int {
 	s.futexMu.Lock()
 	defer s.futexMu.Unlock()
-	return s.futexWakeLocked(futexKey{mem, uaddr}, n, bitset)
+	return s.futexWakeLocked(keyOf(mem, uaddr, private), n, bitset)
 }
 
 func (s *System) futexWakeLocked(key futexKey, n int, bitset uint32) int {
@@ -182,7 +203,7 @@ func (s *System) futexWakeLocked(key futexKey, n int, bitset uint32) int {
 // futexRequeue wakes n waiters on uaddr and moves up to max of the rest to
 // uaddr2; with cmp, only if the word at uaddr still holds val3. All of it
 // under one hold of futexMu.
-func (s *System) futexRequeue(mem *Mem, uaddr, uaddr2 uint64, n, max int, cmp bool, val3 uint32) int64 {
+func (s *System) futexRequeue(mem *Mem, uaddr, uaddr2 uint64, n, max int, cmp bool, val3 uint32, private bool) int64 {
 	s.futexMu.Lock()
 	defer s.futexMu.Unlock()
 	if cmp {
@@ -194,7 +215,7 @@ func (s *System) futexRequeue(mem *Mem, uaddr, uaddr2 uint64, n, max int, cmp bo
 			return -int64(syscall.EAGAIN)
 		}
 	}
-	from, to := futexKey{mem, uaddr}, futexKey{mem, uaddr2}
+	from, to := keyOf(mem, uaddr, private), keyOf(mem, uaddr2, private)
 	woke := s.futexWakeLocked(from, n, ^uint32(0))
 	q := s.futexes[from]
 	k := min(max, len(q))

@@ -11,6 +11,7 @@ package vfs
 import (
 	"io/fs"
 	"syscall"
+	"time"
 
 	"burrow/kernel/fsattr"
 )
@@ -93,4 +94,22 @@ func (v *VFS) Chown(name string, uid, gid uint32) error {
 		return err
 	}
 	return wrap("chown", name, o.Chown(rel, uid, gid))
+}
+
+// Chtimes sets name's access and modification times (W29-S02); a zero
+// time leaves that one. A file system that keeps no times a program may
+// set (tarfs, devfs) is read-only to it: EROFS.
+func (v *VFS) Chtimes(name string, atime, mtime time.Time) error {
+	if !fs.ValidPath(name) {
+		return &fs.PathError{Op: "utimes", Path: name, Err: fs.ErrInvalid}
+	}
+	m, rel, ok := v.resolve(name)
+	if !ok {
+		return &fs.PathError{Op: "utimes", Path: name, Err: fs.ErrNotExist}
+	}
+	t, isT := m.fsys.(fsattr.Timer)
+	if !isT {
+		return &fs.PathError{Op: "utimes", Path: name, Err: syscall.EROFS}
+	}
+	return wrap("utimes", name, t.Chtimes(rel, atime, mtime))
 }

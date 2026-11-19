@@ -96,6 +96,9 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 	if f == nil {
 		return ok(-int64(syscall.EBADF))
 	}
+	if r, handled := p.fileIoctl(a[0], f, a[1], a[2]); handled { // FIONBIO and friends (W29-S02)
+		return ok(r)
+	}
 	if d, isD := device(f).(Ioctler); isD {
 		return ok(p.deviceIoctl(d, a[1], a[2]))
 	}

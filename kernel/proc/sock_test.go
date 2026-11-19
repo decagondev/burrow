@@ -123,6 +123,9 @@ func TestRecvmsgAndOptions(t *testing.T) {
 	if opt(3) != sockDgram || opt(4) != 0 || opt(7) != 212992 {
 		t.Errorf("SO_TYPE %d SO_ERROR %d SO_SNDBUF %d", opt(3), opt(4), opt(7))
 	}
+	if opt(39) != 1 || opt(38) != 0 { // W29-S02: SO_DOMAIN is AF_UNIX, SO_PROTOCOL 0
+		t.Errorf("SO_DOMAIN %d SO_PROTOCOL %d", opt(39), opt(38))
+	}
 	r.put(p, scratch+620, []byte{0, 0x10, 0, 0}) // 4096
 	if e := r.call(p, 54, a, 1, 8, scratch+620, 4); e != 0 || opt(8) != 8192 {
 		t.Errorf("SO_RCVBUF 4096 reads back %d, want 8192 (doubled, as Linux)", opt(8))

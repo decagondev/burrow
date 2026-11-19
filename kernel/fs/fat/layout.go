@@ -40,18 +40,19 @@ const (
 	sigOffset     = 510
 
 	// directory entry offsets
-	dirName      = 0 // 11 bytes: 8 name + 3 extension, space padded
-	dirAttr      = 11
-	dirNTRes     = 12 // 0x08 base name lower case, 0x10 extension lower case
-	dirClusHi    = 20
-	dirWrtTime   = 22
-	dirWrtDate   = 24
-	dirClusLo    = 26
-	dirFileSize  = 28
-	lfnOrd       = 0
-	lfnChecksum  = 13
-	lfnLast      = 0x40
-	lfnCharsEach = 13
+	dirName       = 0 // 11 bytes: 8 name + 3 extension, space padded
+	dirAttr       = 11
+	dirNTRes      = 12 // 0x08 base name lower case, 0x10 extension lower case
+	dirLstAccDate = 18 // last access date (W29-S02, Chtimes)
+	dirClusHi     = 20
+	dirWrtTime    = 22
+	dirWrtDate    = 24
+	dirClusLo     = 26
+	dirFileSize   = 28
+	lfnOrd        = 0
+	lfnChecksum   = 13
+	lfnLast       = 0x40
+	lfnCharsEach  = 13
 
 	attrReadOnly  = 0x01
 	attrHidden    = 0x02

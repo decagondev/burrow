@@ -4,9 +4,9 @@ package proc
 // renameat2 (RENAME_NOREPLACE), handed to the VFS (inside one mount, as
 // Linux); fsync and fdatasync, which write back what a big file open for
 // writing keeps (wfile.Sync, W24-S03; otherwise a write is on the disk when
-// write returns, and FAT flushes each change); and utimensat, accepted when the file exists and
-// changing nothing. Permissions are checked as perm.go says (W19-S04); the
-// owner calls are ownercalls.go. Docs: POSIX_COVERAGE.md.
+// write returns, and FAT flushes each change). utimensat is utimes.go
+// (W29-S02). Permissions are checked as perm.go says (W19-S04); the owner
+// calls are ownercalls.go. Docs: POSIX_COVERAGE.md.
 
 import (
 	"io/fs"
@@ -97,19 +97,10 @@ func (p *Process) pathExists(dirfd, nameVA uint64) int64 {
 	return 0
 }
 
-// utimensat(dirfd, path, times, flags): a NULL path means dirfd itself.
-func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
-	if a[1] == 0 {
-		return sysFsyncFn(p, [6]uint64{a[0]})
-	}
-	return ok(p.pathExists(a[0], a[1]))
-}
-
 func init() {
 	for nr, h := range map[uint64]handler{
 		82: sysRenameFn, 264: sysRenameatFn, 316: sysRenameat2Fn,
 		74: sysFsyncFn, 75: sysFsyncFn, // fsync, fdatasync (chmod and chown: ownercalls.go)
-		280: sysUtimensatFn,
 	} {
 		table[nr] = h
 	}

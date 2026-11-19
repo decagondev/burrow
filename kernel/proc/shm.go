@@ -28,8 +28,8 @@ type shmObj struct {
 	name   string
 	frames map[int64]uint64 // page index -> frame
 	size   int64
-	refs   int  // open handles, the name, mapped pages
-	linked bool // named in /dev/shm
+	refs   int // open handles, the name, mapped pages
+	names  int // its names in /dev/shm (more than one after link, W29-S02)
 }
 
 func newShmObj(nu Nucleus, name string, size int64) *shmObj {
@@ -46,7 +46,7 @@ func (o *shmObj) ref() {
 func (o *shmObj) unref() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.refs--; o.refs > 0 || o.linked {
+	if o.refs--; o.refs > 0 || o.names > 0 {
 		return
 	}
 	for i, pa := range o.frames {

@@ -76,6 +76,7 @@ func (m *Mem) reserve(a area) error {
 	m.cutAreas(va, a.end)
 	m.areas = append(m.areas, a)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
+	m.holdAreasLocked() // BUG-0039: the new area holds its object
 	return nil
 }
 
@@ -95,6 +96,7 @@ func (m *Mem) cutAreas(lo, hi uint64) {
 		}
 	}
 	m.areas = out
+	m.holdAreasLocked() // BUG-0039: an object no area maps any more is let go
 }
 
 // areaAt is the area holding va (m.mu held).
@@ -120,6 +122,7 @@ func (m *Mem) reprotect(lo, hi uint64, prot Prot, none bool) {
 	m.cutAreas(lo, hi)
 	m.areas = append(m.areas, inside...)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
+	m.holdAreasLocked()
 }
 
 // fillLocked backs page p of an accessible area with a frame: zeroed, or

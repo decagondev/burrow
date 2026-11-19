@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-19 — W29-S02 Python on Burrow: scripts and the basic REPL
+
+**Did:** `make python-smoke`: python3 on go-busybox.img runs a one-liner, the census, a failing script, `json.tool` and the basic REPL. Nine gaps found by booting and closed, each with a test: `FIONBIO` and friends on every file, a real `utimensat` (memfs, ext2 and FAT keep times now), `link` inside `/dev/shm`, `SO_DOMAIN`/`SO_PROTOCOL` on Unix sockets, futexes on shared pages keyed by frame, BUG-0039 (a mapping holds its shared object), `/etc/group` in the initrd, `lib-dynload` kept, the census's shell configurable. The library is a zip now.
+
+**Surprise:** the host census passed every area, and the first boot passed six. The calls were all served; their meanings were not: an ioctl Burrow answered for terminals only, a `utimensat` that said yes and did nothing, futexes that never left their address space. A census counts names, a boot tests behaviour.
+
+**Learned:** with `faulthandler` armed per area a hang is a stack trace, not a timeout; the dump says which syscall, Python says why it was made.
+
+**Next:** S03, CPython's own regression tests on Burrow against the same build on the host.
+
 ## 2026-11-19 — W29-S01 CPython built static for musl, and its census
 
 **Did:** `scripts/python.sh` (`make python`): CPython 3.14.10, SQLite 3.54.1 and zlib pinned in `~/.cache/burrow-python`, a build Python for the host, then CPython for musl with every module built into one static `python3` (`MODULE_BUILDTYPE=static`, `user/python/config.site`), the library compiled to `.pyc` on the PYDATA disk at `/opt/python`. `tests/py/census.py` exercises thirteen areas of the standard library; under strace on the host it found six calls Burrow did not serve: `clock_nanosleep`, `rt_sigpending`, `rt_sigtimedwait`, `pidfd_open`, `flock` and `listxattr`, each now served with a Go test (`sigwait.go`, `pidfd.go`, `flock.go`, `clock.go`).

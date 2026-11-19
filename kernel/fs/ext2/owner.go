@@ -70,3 +70,23 @@ func (f *FS) Chown(name string, uid, gid uint32) error {
 		return f.setOwner(in, uid, gid)
 	})
 }
+
+// Chtimes sets name's access and modification times (W29-S02, utimensat),
+// to the second, as ext2's 32-bit fields hold them; a zero time leaves that
+// one. The inode's change time is now.
+func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
+	return f.change("utimes", name, func() error {
+		in, err := f.walk(name, true)
+		if err != nil {
+			return err
+		}
+		if !atime.IsZero() {
+			in.atime = uint32(int32(atime.Unix()))
+		}
+		if !mtime.IsZero() {
+			in.mtime = uint32(int32(mtime.Unix()))
+		}
+		in.ctime = f.stamp()
+		return f.putInode(in, false)
+	})
+}

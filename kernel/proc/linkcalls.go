@@ -63,6 +63,12 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	if err != nil {
 		return errno(err)
 	}
+	switch fromShm, toShm := isShmPath(from), isShmPath(to); {
+	case fromShm && toShm: // /dev/shm is a table of objects, not a directory (W29-S02: sem_open)
+		return p.sys.linkShm(from, to)
+	case fromShm || toShm:
+		return -int64(syscall.EXDEV)
+	}
 	src, err := p.statPath(from, false)
 	switch {
 	case err != nil:

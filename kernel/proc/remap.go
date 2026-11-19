@@ -59,6 +59,7 @@ func (m *Mem) extend(end, n uint64) {
 	}
 	m.areas = append(m.areas, tail)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
+	m.holdAreasLocked()
 }
 
 // move shifts [from, from+n) to [to, to+n): areas and backed pages (m.mu held).
@@ -74,6 +75,7 @@ func (m *Mem) move(from, to, n uint64) error {
 	m.cutAreas(from, from+n)
 	m.areas = append(m.areas, moved...)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
+	m.holdAreasLocked()
 	for p := from; p < from+n; p += PageSize {
 		pg, ok := m.pages[p]
 		if !ok {

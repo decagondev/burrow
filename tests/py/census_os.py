@@ -7,6 +7,11 @@ Docs: docs/04-plan/waves/WAVE-29-python.md.
 """
 import os, sys, time, tempfile, shutil
 
+# The shell the areas run: /bin/sh, or CENSUS_SH where /bin/sh is not a
+# POSIX shell (go-busybox.img's /bin/sh is user/sh; python-smoke points this
+# at busybox's).
+SH = os.environ.get("CENSUS_SH", "/bin/sh")
+
 AREAS = []
 
 
@@ -52,16 +57,16 @@ def files(tmp):
 @area
 def processes(tmp):
     import subprocess
-    r = subprocess.run(["/bin/sh", "-c", "echo out; echo err >&2; exit 3"], capture_output=True)
+    r = subprocess.run([SH, "-c", "echo out; echo err >&2; exit 3"], capture_output=True)
     assert (r.returncode, r.stdout, r.stderr) == (3, b"out\n", b"err\n"), r
-    r = subprocess.run(["/bin/sh", "-c", "cat"], input=b"piped" * 1000, capture_output=True)
+    r = subprocess.run([SH, "-c", "cat"], input=b"piped" * 1000, capture_output=True)
     assert r.stdout == b"piped" * 1000
     pid = os.fork()
     if pid == 0:
         os._exit(7)
     _, status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(status) == 7
-    pid = os.posix_spawn("/bin/sh", ["sh", "-c", "exit 5"], os.environ)
+    pid = os.posix_spawn(SH, ["sh", "-c", "exit 5"], os.environ)
     assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 5
     assert os.getppid() > 0 and os.getpid() > 0
 

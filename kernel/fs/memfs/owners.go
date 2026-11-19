@@ -33,7 +33,11 @@ func (n *node) attr() fsattr.Attr {
 			}
 		}
 	}
-	return fsattr.Attr{UID: n.uid, GID: n.gid, Nlink: links, Ino: n.ino, Atime: n.modTime, Ctime: n.ctime}
+	atime := n.atime
+	if atime.IsZero() {
+		atime = n.modTime
+	}
+	return fsattr.Attr{UID: n.uid, GID: n.gid, Nlink: links, Ino: n.ino, Atime: atime, Ctime: n.ctime}
 }
 
 // WriteFileAs creates name with n's owner and mode, or replaces the data of
@@ -118,6 +122,19 @@ func (f *FS) Chown(name string, uid, gid uint32) error {
 		}
 		if gid != fsattr.Keep {
 			n.gid = gid
+		}
+	})
+}
+
+// Chtimes sets name's access and modification times (W29-S02); a zero
+// time leaves that one.
+func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
+	return f.changeNode("utimes", name, func(n *node) {
+		if !atime.IsZero() {
+			n.atime = atime
+		}
+		if !mtime.IsZero() {
+			n.modTime = mtime
 		}
 	})
 }

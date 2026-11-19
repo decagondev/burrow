@@ -7,13 +7,16 @@ then `census: N of M areas ok`. The same script runs on the
 host under strace (tests/regression/census-python.sh: which system calls)
 and on Burrow (make python-smoke: do they behave). It never writes outside
 a temporary directory it removes, and never needs the network: every socket
-is on 127.0.0.1 or a Unix path. Docs: docs/04-plan/waves/WAVE-29-python.md.
+is on 127.0.0.1 or a Unix path. An area that hangs prints every thread's
+Python stack after AREA_LIMIT_S (faulthandler) and the census goes on
+waiting, so the smoke's dump finds it. Docs: docs/04-plan/waves/WAVE-29-python.md.
 """
-import os, sys, time, tempfile, shutil, traceback
+import faulthandler, os, sys, time, tempfile, shutil, traceback
 
 import census_os, census_io
 
 AREAS = census_os.AREAS + census_io.AREAS
+AREA_LIMIT_S = 90 # TCG: the slowest area takes about 20 s
 
 
 def main():
@@ -24,11 +27,14 @@ def main():
             tmp = tempfile.mkdtemp(dir=tmp_root)
             name = fn.__name__
             t0 = time.monotonic()
+            faulthandler.dump_traceback_later(AREA_LIMIT_S)
             try:
                 fn(tmp)
+                faulthandler.cancel_dump_traceback_later()
                 passed += 1
                 print(f"census: {name} ok ({time.monotonic() - t0:.2f} s)", flush=True)
             except Exception as e:
+                faulthandler.cancel_dump_traceback_later()
                 print(f"census: {name} FAIL: {type(e).__name__}: {e}", flush=True)
                 traceback.print_exc(file=sys.stdout)
     finally:

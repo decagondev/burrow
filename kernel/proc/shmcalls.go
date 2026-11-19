@@ -34,7 +34,7 @@ func (s *System) openShm(path string, flags int) (*file, error) {
 		return nil, syscall.ENOENT
 	case o == nil:
 		o = newShmObj(s.nu, name, 0)
-		o.linked = true
+		o.names = 1
 		if s.shmNames.m == nil {
 			s.shmNames.m = map[string]*shmObj{}
 		}
@@ -60,10 +60,34 @@ func (s *System) unlinkShm(path string) int64 {
 		return -int64(syscall.ENOENT)
 	}
 	o.mu.Lock()
-	o.linked = false
+	o.names--
 	o.refs++ // dropped at once: frees the frames if nothing else holds it
 	o.mu.Unlock()
 	o.unref()
+	return 0
+}
+
+// linkShm gives the object /dev/shm/<from> the name /dev/shm/<to> too
+// (W29-S02: musl's sem_open makes a semaphore as a temporary object and
+// links it to its name, so the name appears only once it is whole).
+func (s *System) linkShm(fromPath, toPath string) int64 {
+	from, to := strings.TrimPrefix(fromPath, shmPrefix), strings.TrimPrefix(toPath, shmPrefix)
+	if strings.Contains(to, "/") {
+		return -int64(syscall.EINVAL)
+	}
+	s.shmNames.mu.Lock()
+	defer s.shmNames.mu.Unlock()
+	o := s.shmNames.m[from]
+	switch {
+	case o == nil:
+		return -int64(syscall.ENOENT)
+	case s.shmNames.m[to] != nil:
+		return -int64(syscall.EEXIST)
+	}
+	o.mu.Lock()
+	o.names++
+	o.mu.Unlock()
+	s.shmNames.m[to] = o
 	return 0
 }
 

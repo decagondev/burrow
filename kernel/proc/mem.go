@@ -23,6 +23,8 @@ type Mem struct {
 	areas []area              // sorted, disjoint
 	refs  *frameRefs          // owners of shared frames, one table per family
 	sysv  map[uint64]*sysvSeg // SysV segments attached here, by address (W18-S04)
+
+	shmHeld map[*shmObj]bool // the shared objects its areas map, each held once (shmhold.go)
 }
 
 type page struct {
@@ -234,6 +236,7 @@ func (m *Mem) Clone() (*Mem, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c.areas = append([]area(nil), m.areas...)
+	c.holdAreasLocked()         // the child's areas hold their objects too (BUG-0039)
 	for at, g := range m.sysv { // the child is attached too (shm_nattch counts it)
 		if c.sysv == nil {
 			c.sysv = map[uint64]*sysvSeg{}
@@ -283,5 +286,6 @@ func (m *Mem) Close() error {
 		g.detach(0)
 	}
 	m.areas = nil
+	m.holdAreasLocked() // after the pages: the last holder frees the frames
 	return nil
 }

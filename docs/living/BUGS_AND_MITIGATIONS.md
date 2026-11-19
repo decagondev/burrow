@@ -35,6 +35,16 @@ None (BUG-0036 closed in its own commit after W26-S06: QEMU's, not Burrow's).
 
 ## Closed
 
+### BUG-0039: An unlinked /dev/shm object lost its contents before its mapping was touched
+- Found: 2026-11-19, W29-S02's `make python-smoke`: CPython's `multiprocessing` Pool with the fork method hung, both workers in `futex`.
+- Severity: major (process-shared semaphores, and any object unlinked and closed while mapped, read as zero).
+- Symptom: the census's `multiprocessing_pool` area stopped at the fork method's Pool; `faulthandler` showed the parent in `pool.map` and the dump both workers waiting on a futex nobody held.
+- Root cause: a shared object (`proc/shm.go`) counted its open handles, its `/dev/shm` names and the pages mapped from it, but not the mapping itself. musl's `sem_open` writes the semaphore to a new object, maps it and closes the descriptor; CPython's fork-method `SemLock` unlinks the name at once. With no page touched yet nothing held the object, so its frames (the semaphore's value 1) were freed, and the first `sem_wait` faulted in a fresh zero page and waited for ever.
+- Fix: an address space holds one reference on every object its areas map (`proc/shmhold.go`: `holdAreasLocked`, after every change to the areas, at fork and at close), as a file mapping holds its file.
+- Mitigation: a resource is held by whatever can still reach it, not only by what has reached it so far.
+- Regression: `TestBug0039MappingKeepsAnUnlinkedObject` (kernel/proc; fails without the fix), and `make python-smoke`'s `multiprocessing` area with both start methods.
+- Lesson: a lazy mapping still promises its contents.
+
 ### BUG-0038: usb-desktop-smoke's typed poweroff could share a line with st's XIO error (not a kernel bug)
 - Found: 2026-11-18, W28-S05's `make test` on four CPUs: `SMOKE FAIL [usb-desktop]: missing (or out of order): 'burrow> poweroff'`; one of three reruns failed the same way.
 - Severity: minor (a flaky smoke; the boot itself was right).
@@ -509,9 +519,9 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-109 | W28 | ACPI mode and reset differ per firmware: legacy mode until `ACPI_ENABLE`, reset registers in memory space, 0xCF9 ignored; try in order and say on the screen what each step did | open (S04: `\_S5` from the SSDTs too, every AML integer encoding, the reset register in I/O, memory or PCI space, then 0xCF9, the 8042 and a triple fault, each announced; the console's `reboot <way>` starts further down; all four ways and both reset registers seen on QEMU's `pc` and `q35`, none on a real PC yet) |
 | PIT-110 | W28 | A second network card must not rename the first: `eth0` stays the first card in PCI order, so `/etc/net.conf` keeps meaning it | mitigated (S01: `netdev.RegisterNext` gives the lowest free name; drivers start in name order and take their cards in PCI order; host-tested) |
 | PIT-111 | W29 | Cross-compiling CPython needs a build Python of exactly its version, and configure's run-time checks cannot run on the target: a wrong answer in `config.site` builds and then misbehaves | mitigated (S01: the build Python is the same 3.14.10, built first; `user/python/config.site` answers `/dev/ptmx`, `/dev/ptc` and `getaddrinfo`; the census and S03's tests check what it built) |
-| PIT-112 | W29 | The standard library is thousands of small files: every `import` stats and opens along `sys.path`, slow on FAT through the VFS; measure start-up before choosing a tree or a zip | open |
+| PIT-112 | W29 | The standard library is thousands of small files: every `import` stats and opens along `sys.path`, slow on FAT through the VFS; measure start-up before choosing a tree or a zip | mitigated (S02: measured on a probe boot: `python3 -c pass` 3.5 s from the tree, 2.5 s from `lib/python314.zip`, 0.4 s of it CPU; the rest is reading the program and its imports from FAT, every time, as Burrow keeps no file data between reads; the zip it is, and a file cache is later work) |
 | PIT-113 | W29 | CPython's tests know Linux well (`/proc/self`, `resource`, `sched_*`, `getloadavg`, signal timing, `SO_REUSEPORT`): a failure on Burrow alone is a kernel bug or a named gap, never a silent skip | open |
-| PIT-114 | W29 | `multiprocessing` uses everything at once: 3.14's `forkserver` passes descriptors over Unix sockets, workers fork with threads running, locks are POSIX semaphores in `/dev/shm` | open |
+| PIT-114 | W29 | `multiprocessing` uses everything at once: 3.14's `forkserver` passes descriptors over Unix sockets, workers fork with threads running, locks are POSIX semaphores in `/dev/shm` | open (S02: found three things: `SO_DOMAIN` on Unix sockets, futexes on shared pages keyed by address space, and BUG-0039; `fork` and `forkserver` Pools and Processes pass in the census on four CPUs) |
 | PIT-115 | W29 | TCG is slow: regression tests and TLS handshakes take minutes; per-test timeouts, the long list out of `make test`, budgets measured before they are set | open |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |

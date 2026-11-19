@@ -197,6 +197,10 @@ func (e *sockEnd) option(level, name uint64) ([]byte, int64) {
 	switch name {
 	case soType:
 		v = int32(e.typ)
+	case soDomain: // W29-S02: CPython's socket(fileno=fd) asks what a descriptor is
+		v = afUnix
+	case soProtocol:
+		v = 0
 	case soError:
 		v, e.err = int32(e.err), 0
 	case soSndbuf:

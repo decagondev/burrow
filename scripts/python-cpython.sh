@@ -28,24 +28,31 @@ grep -A30 'The necessary bits to build these optional modules were not found' "$
 
 # The disk: python3 (stripped, a copy), the library without what is not
 # shipped (Tk, IDLE, the turtle demo, the static library and its Makefile,
-# the tests until S03, the optimised .pyc), python.env.
-LIB="$STAGE$MOUNT/lib/python$PYV"
+# the tests until S03, the compiled files, made again below), python.env.
 rm -rf "$OUT/bin" "$OUT/lib" && mkdir -p "$OUT/bin" "$OUT/lib"
 "$STRIP" -o "$OUT/bin/python3" "$STAGE$MOUNT/bin/python$PYV"
 tar -C "$STAGE$MOUNT/lib" -cf - \
   --exclude="python$PYV/test" --exclude="python$PYV/idlelib" --exclude="python$PYV/tkinter" \
-  --exclude="python$PYV/turtledemo" --exclude="python$PYV/config-$PYV-*" --exclude="python$PYV/lib-dynload" \
-  --exclude='*.opt-1.pyc' --exclude='*.opt-2.pyc' "python$PYV" | tar -C "$OUT/lib" -xf -
+  --exclude="python$PYV/turtledemo" --exclude="python$PYV/config-$PYV-*" \
+  --exclude='__pycache__' "python$PYV" | tar -C "$OUT/lib" -xf -
+# W29-S02: the library as lib/python314.zip (scripts/python-zip.py: sources
+# and unchecked-hash .pyc, stored), a third quicker to start from on FAT
+# (PIT-112); lib-dynload stays, empty (every module is built in), as the
+# landmark python3 finds its exec_prefix by (without it every start warns),
+# and site-packages for pip and venv.
+"$HOSTPY/bin/python$PYV" "$ROOT/scripts/python-zip.py" "$OUT/lib"
 cp "$ROOT/user/python/python.env" "$OUT/python.env"
+
 # FAT folds case: two names that differ only in case would be one file.
 "$HOSTPY/bin/python$PYV" - "$OUT" <<'EOF'
 import os, sys
-seen = {}
-for d, dirs, files in os.walk(sys.argv[1]):
-    for n in dirs + files:
-        k = os.path.join(d, n).lower()
-        if k in seen:
-            sys.exit(f"python: {os.path.join(d, n)} and {seen[k]} differ only in case")
-        seen[k] = os.path.join(d, n)
+for top in sys.argv[1:]:
+    seen = {}
+    for d, dirs, files in os.walk(top):
+        for n in dirs + files:
+            k = os.path.join(d, n).lower()
+            if k in seen:
+                sys.exit(f"python: {os.path.join(d, n)} and {seen[k]} differ only in case")
+            seen[k] = os.path.join(d, n)
 EOF
 echo "python: CPython $PY ($(du -m "$OUT/bin/python3" | cut -f1) MiB) and its library ($(du -sm "$OUT/lib" | cut -f1) MiB) -> $OUT"

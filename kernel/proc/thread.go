@@ -130,7 +130,7 @@ func (t *Thread) exitThread(code int) {
 	}
 	if clear != 0 { // CLONE_CHILD_CLEARTID: pthread_join waits on this word
 		if p.mem.CopyOut(clear, []byte{0, 0, 0, 0}) == nil {
-			s.futexWake(p.mem, clear, 1, ^uint32(0))
+			s.futexWake(p.mem, clear, 1, ^uint32(0), false) // a shared futex, as Linux wakes clear_child_tid
 		}
 	}
 	s.mu.Lock()

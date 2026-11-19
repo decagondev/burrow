@@ -76,3 +76,10 @@ type Sizer interface {
 	Space() Space
 	ReadOnly() bool
 }
+
+// Timer is a file system that keeps times a program may set (W29-S02:
+// utimensat): Chtimes sets name's access and modification times, and a
+// zero time leaves that one as it is (UTIME_OMIT).
+type Timer interface {
+	Chtimes(name string, atime, mtime time.Time) error
+}

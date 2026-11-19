@@ -1,0 +1,55 @@
+# Python on Burrow (W29-S02, make python-smoke): go-busybox.img with the
+# PYDATA disk at /opt/python and the test scripts' disk (PYTESTS) at /mnt.
+# busybox sh runs python3 -c, times its start-up, runs the census (each
+# area's line, as on the host; its shell is busybox's through /tmp/sh, as
+# this image's /bin/sh is user/sh), a script that fails with a traceback and
+# exit status 1, json.tool in a pipe, and the basic REPL typed at: an
+# expression, a function over two lines, an exception, exit().
+# Expect file: tests/smoke/expect/python.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type /opt/python/bin/python3 -c 'import sys; print("py", sys.version_info[:2], sys.platform, 2**100)'
+key ret
+wait py (3, 14) linux 1267650600228229401496703205376
+type time /opt/python/bin/python3 -c pass
+key ret
+wait real
+type ln -s /bin/busybox /tmp/sh; CENSUS_SH=/tmp/sh /opt/python/bin/python3 /mnt/census.py
+key ret
+wait census: 13 of 13 areas
+type /opt/python/bin/python3 /mnt/fail.py; echo "status $?"
+key ret
+wait status 1
+type echo '{"b": [1, 2], "a": null}' | /opt/python/bin/python3 -m json.tool --sort-keys
+key ret
+wait "a": null,
+type PYTHON_BASIC_REPL=1 /opt/python/bin/python3
+key ret
+wait >>>
+type sum(range(1001))
+key ret
+wait 500500
+type def sq(x):
+key ret
+type     return x * x
+key ret
+key ret
+type sq(12345)
+key ret
+wait 152399025
+type {}["burrow"]
+key ret
+wait KeyError
+type exit()
+key ret
+wait #
+type echo repl'' done
+key ret
+wait repl done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -7,6 +7,11 @@ Docs: docs/04-plan/waves/WAVE-29-python.md.
 """
 import os, sys, time, tempfile, shutil
 
+# The shell the areas run: /bin/sh, or CENSUS_SH where /bin/sh is not a
+# POSIX shell (go-busybox.img's /bin/sh is user/sh; python-smoke points this
+# at busybox's).
+SH = os.environ.get("CENSUS_SH", "/bin/sh")
+
 AREAS = []
 
 
@@ -74,7 +79,7 @@ def asyncio_loop(tmp):
         assert lines == [b"HELLO %d\n" % n for n in range(8)], lines
         srv.close()
         await srv.wait_closed()
-        p = await asyncio.create_subprocess_exec("/bin/sh", "-c", "echo sub", stdout=asyncio.subprocess.PIPE)
+        p = await asyncio.create_subprocess_exec(SH, "-c", "echo sub", stdout=asyncio.subprocess.PIPE)
         out, _ = await p.communicate()
         assert out == b"sub\n" and p.returncode == 0
         await asyncio.sleep(0.01)
@@ -93,6 +98,7 @@ def multiprocessing_pool(tmp):
         ctx = mp.get_context(method)
         with ctx.Pool(2) as pool:
             assert pool.map(_square, range(20)) == [x * x for x in range(20)]
+        print(f"census:   {method} pool", flush=True)
         q = ctx.Queue()
         lock = ctx.Lock()
         with lock:
@@ -102,6 +108,7 @@ def multiprocessing_pool(tmp):
         assert q.get(timeout=30) == method
         p.join()
         assert p.exitcode == 0
+        print(f"census:   {method} process", flush=True)
 
 
 @area

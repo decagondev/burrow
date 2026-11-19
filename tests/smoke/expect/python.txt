@@ -1,0 +1,33 @@
+# Ordered markers for Python on Burrow (make python-smoke, W29-S02; keys
+# tests/smoke/keys/python.keys). Append-only. go-busybox.img mounts the
+# PYDATA disk at /opt/python and the test scripts at /mnt; python3 runs a
+# one-liner, the census (every area ok, as on the host), a failing script
+# with its traceback, json.tool in a pipe and the basic REPL.
+[fat] INFO: hdb: FAT32 volume "PYDATA" mounted at /opt/python
+[fat] INFO: opt/python/python.env: 0 variables for every program
+[fat] INFO: hdc: FAT32 volume "PYTESTS" mounted at /mnt
+burrow> run /bin/busybox sh
+py (3, 14) linux 1267650600228229401496703205376
+census: files ok
+census: processes ok
+census: threads ok
+census: signals ok
+census: waiting ok
+census: memory_maps ok
+census: locks_and_terminals ok
+census: clocks ok
+census: sockets ok
+census: asyncio_loop ok
+census: multiprocessing_pool ok
+census: data ok
+census: system ok
+census: 13 of 13 areas ok
+  File "/mnt/fail.py", line 11, in <module>
+  File "/mnt/fail.py", line 8, in divide
+ZeroDivisionError: division by zero
+status 1
+    "a": null,
+500500
+152399025
+KeyError: 'burrow'
+repl done
