@@ -55,6 +55,21 @@ func (a altStack) holds(rsp uint64) bool { return a.size != 0 && rsp >= a.sp && 
 // pushFrame writes the frame for a handler of signal sig below r.RSP (or,
 // with SA_ONSTACK and an alternate stack the thread is not already on, at
 // its top) and returns the registers the handler starts with.
+// putSiginfo writes info as a struct siginfo (128 bytes) at si: si_signo,
+// si_code, and si_addr for a fault or si_pid and si_uid for a sender. The
+// signal frame and rt_sigtimedwait (sigwait.go, W29-S01) both use it.
+func putSiginfo(si []byte, info sigInfo) {
+	le := binary.LittleEndian
+	le.PutUint32(si[0:], uint32(info.signo))
+	le.PutUint32(si[8:], uint32(info.code))
+	if info.addr != 0 {
+		le.PutUint64(si[siAddrOffset:], info.addr)
+	} else {
+		le.PutUint32(si[siAddrOffset:], uint32(info.pid))
+		le.PutUint32(si[siAddrOffset+4:], info.uid) // si_uid
+	}
+}
+
 func (p *Process) pushFrame(r Regs, sig int, act sigaction, oldMask uint64, info sigInfo, alt altStack) (Regs, error) {
 	top := r.RSP - redZone
 	if act.flags&saOnstack != 0 && alt.size != 0 && !alt.holds(r.RSP) {
@@ -88,15 +103,7 @@ func (p *Process) pushFrame(r Regs, sig int, act sigaction, oldMask uint64, info
 	le.PutUint64(mc[scCR2:], info.addr)
 	le.PutUint64(mc[scFPState:], fx)
 	le.PutUint64(f[ucOffset+ucSigmask:], oldMask)
-	si := f[infoOffset:]
-	le.PutUint32(si[0:], uint32(info.signo))
-	le.PutUint32(si[8:], uint32(info.code))
-	if info.addr != 0 {
-		le.PutUint64(si[siAddrOffset:], info.addr)
-	} else {
-		le.PutUint32(si[siAddrOffset:], uint32(info.pid))
-		le.PutUint32(si[siAddrOffset+4:], info.uid) // si_uid
-	}
+	putSiginfo(f[infoOffset:], info)
 	if err := p.mem.CopyOut(sp, f); err != nil {
 		return r, err
 	}

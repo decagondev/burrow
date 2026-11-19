@@ -1,0 +1,29 @@
+# config.site - CPython's configure answers for Burrow (W29-S01, PIT-111).
+# A cross build cannot run configure's test programs, so the answers that
+# depend on the target are given here: Linux's, which Burrow's system calls
+# follow. The modules marked n/a are left out of the static python3 (their
+# libraries are not built, or they need dlopen, which a static program does
+# not have); Python says ModuleNotFoundError for them.
+# Read by scripts/python-cpython.sh through CONFIG_SITE.
+# Docs: docs/04-plan/waves/WAVE-29-python.md.
+ac_cv_file__dev_ptmx=yes
+ac_cv_file__dev_ptc=no
+ac_cv_buggy_getaddrinfo=no
+# Test modules CPython always builds as shared objects.
+py_cv_module__testimportmultiple=n/a
+py_cv_module__testmultiphase=n/a
+py_cv_module__testsinglephase=n/a
+py_cv_module_xxlimited=n/a
+py_cv_module_xxlimited_35=n/a
+py_cv_module__ctypes_test=n/a
+# No libffi, Tcl/Tk, ncurses, readline, dbm, liblzma, libbz2 or libuuid.
+py_cv_module__ctypes=n/a
+py_cv_module__tkinter=n/a
+py_cv_module__curses=n/a
+py_cv_module__curses_panel=n/a
+py_cv_module_readline=n/a
+py_cv_module__dbm=n/a
+py_cv_module__gdbm=n/a
+py_cv_module__lzma=n/a
+py_cv_module__bz2=n/a
+py_cv_module__uuid=n/a

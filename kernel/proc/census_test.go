@@ -18,6 +18,7 @@ func TestCensusX11(t *testing.T)     { checkCensus(t, "census-x11.txt") }
 func TestCensusNet(t *testing.T)     { checkCensus(t, "census-net.txt") }     // W24-S01
 func TestCensusSsh(t *testing.T)     { checkCensus(t, "census-ssh.txt") }     // W24-S02
 func TestCensusBrowser(t *testing.T) { checkCensus(t, "census-browser.txt") } // W24-S04
+func TestCensusPython(t *testing.T)  { checkCensus(t, "census-python.txt") }  // W29-S01
 
 func checkCensus(t *testing.T, file string) {
 	f, err := os.Open("../../tests/regression/" + file)

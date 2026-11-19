@@ -1,7 +1,8 @@
 package proc
 
 // clock.go - the clocks user programs read (W14-S04): clock_gettime,
-// clock_getres, gettimeofday and time. The realtime clocks are wall time:
+// clock_getres, gettimeofday and time; and sleeping on them (W29-S01:
+// clock_nanosleep, and nanosleep through it). The realtime clocks are wall time:
 // the RTC driver sets the nucleus's wall clock at boot, and the Go
 // runtime's time.Now reads it. Every other clock counts from boot. Nobody
 // may set a clock (clock_settime, settimeofday: -EPERM). Docs:
@@ -98,6 +99,47 @@ func sysTimeFn(p *Process, a [6]uint64) (int64, bool) {
 
 func sysSetClockFn(*Process, [6]uint64) (int64, bool) { return ok(-int64(syscall.EPERM)) }
 
+const (
+	clockProcessCPU = 2 // CPU-time clocks: no sleeping on them here
+	clockThreadCPU  = 3
+	timerAbstime    = 1 // clock_nanosleep's flag: req is a time on the clock, not an interval
+)
+
+// clock_nanosleep(clock, flags, req, rem) (W29-S01: CPython's time.sleep).
+func sysClockNanosleepFn(t *Thread, a [6]uint64) (int64, bool) {
+	switch {
+	case a[0] == clockProcessCPU:
+		return ok(-int64(syscall.EOPNOTSUPP))
+	case !validClock(a[0]) || a[0] == clockThreadCPU || a[1]&^timerAbstime != 0:
+		return ok(-int64(syscall.EINVAL))
+	}
+	return ok(t.clockSleep(a[0], a[1], a[2], a[3]))
+}
+
+// clockSleep sleeps for the timespec at reqVA on clock, or until that time
+// with TIMER_ABSTIME; a signal ends it with EINTR, and then an interval's
+// remainder goes to remVA (0: not wanted).
+func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
+	p := t.p
+	d, e := p.readTimespec(reqVA)
+	if e < 0 {
+		return e
+	}
+	abs := flags&timerAbstime != 0
+	if abs {
+		d -= clockNow(clock)
+	}
+	start := nanotime()
+	r := t.sleep(max(d, 0))
+	if r == -int64(syscall.EINTR) && !abs && remVA != 0 {
+		left := max(d-time.Duration(nanotime()-start), 0)
+		if e := p.putTime(remVA, left, time.Nanosecond); e < 0 {
+			return e
+		}
+	}
+	return r
+}
+
 func init() {
 	for nr, h := range map[uint64]handler{
 		229: sysClockGetresFn, 96: sysGettimeofdayFn, 201: sysTimeFn,
@@ -105,4 +147,5 @@ func init() {
 	} {
 		table[nr] = h
 	}
+	ttable[230] = sysClockNanosleepFn
 }

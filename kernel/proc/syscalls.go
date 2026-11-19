@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"io"
 	"syscall"
-	"time"
 )
 
 // Linux x86-64 numbers of the calls implemented (docs/02-architecture/POSIX_COVERAGE.md).
@@ -240,17 +239,9 @@ func sysLseekFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(off)
 }
 
+// nanosleep(req, rem): clock_nanosleep on the monotonic clock (clock.go).
 func sysNanosleepFn(t *Thread, a [6]uint64) (int64, bool) {
-	p := t.p
-	var ts [16]byte
-	if err := p.mem.CopyIn(a[0], ts[:]); err != nil {
-		return ok(errno(err))
-	}
-	sec, nsec := int64(binary.LittleEndian.Uint64(ts[0:])), int64(binary.LittleEndian.Uint64(ts[8:]))
-	if sec < 0 || nsec < 0 || nsec >= 1e9 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	return ok(t.sleep(time.Duration(sec)*time.Second + time.Duration(nsec)))
+	return ok(t.clockSleep(clockMonotonic, 0, a[0], a[1]))
 }
 
 func sysGetppidFn(p *Process, _ [6]uint64) (int64, bool) {

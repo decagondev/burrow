@@ -31,7 +31,7 @@
 | W26 | Booting from UEFI | M26 | done | [WAVE-26](WAVE-26-uefi.md) |
 | W27 | A real PC's devices | M27 | done | [WAVE-27](WAVE-27-real-pc.md) |
 | W28 | More of a real PC | M28 | done | [WAVE-28](WAVE-28-more-devices.md) |
-| W29 | Python | M29 | planned | [WAVE-29](WAVE-29-python.md) |
+| W29 | Python | M29 | in progress | [WAVE-29](WAVE-29-python.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 

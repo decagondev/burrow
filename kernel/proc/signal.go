@@ -100,7 +100,7 @@ func (p *Process) send(sig int, info sigInfo) {
 	sort.Ints(tids)
 	var target *Thread
 	for _, tid := range tids {
-		if t := p.threads[tid]; !t.exited && (t.sigMask&bit(sig) == 0 || sig == sigKILL) {
+		if t := p.threads[tid]; !t.exited && (t.sigMask&bit(sig) == 0 || t.waitSet&bit(sig) != 0 || sig == sigKILL) {
 			target = t
 			break
 		}
@@ -124,7 +124,7 @@ func (t *Thread) send(sig int, info sigInfo) {
 	}
 	t.pending |= bit(sig)
 	t.info[sig] = info
-	deliverable := t.sigMask&bit(sig) == 0 || sig == sigKILL
+	deliverable := t.sigMask&bit(sig) == 0 || t.waitSet&bit(sig) != 0 || sig == sigKILL
 	if deliverable {
 		t.wakeLocked()
 	}
@@ -170,7 +170,8 @@ func (t *Thread) takeSignal() (int, sigaction, sigInfo) {
 // neverRestarted are the calls Linux fails with EINTR after a handler even
 // with SA_RESTART (signal(7)): poll, ppoll, pause, nanosleep, rt_sigsuspend,
 // epoll_wait, epoll_pwait. (FUTEX_WAIT is restarted.)
-var neverRestarted = map[uint64]bool{7: true, 271: true, 34: true, 35: true, 130: true, 232: true, 281: true}
+var neverRestarted = map[uint64]bool{7: true, 271: true, 34: true, 35: true, 130: true, 232: true, 281: true,
+	230: true, 128: true} // clock_nanosleep and rt_sigtimedwait (W29-S01)
 
 // finish answers a system call: before the thread returns to ring 3, a
 // pending signal runs its handler (or its default action) first.

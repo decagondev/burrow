@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-19 — W29-S01 CPython built static for musl, and its census
+
+**Did:** `scripts/python.sh` (`make python`): CPython 3.14.10, SQLite 3.54.1 and zlib pinned in `~/.cache/burrow-python`, a build Python for the host, then CPython for musl with every module built into one static `python3` (`MODULE_BUILDTYPE=static`, `user/python/config.site`), the library compiled to `.pyc` on the PYDATA disk at `/opt/python`. `tests/py/census.py` exercises thirteen areas of the standard library; under strace on the host it found six calls Burrow did not serve: `clock_nanosleep`, `rt_sigpending`, `rt_sigtimedwait`, `pidfd_open`, `flock` and `listxattr`, each now served with a Go test (`sigwait.go`, `pidfd.go`, `flock.go`, `clock.go`).
+
+**Surprise:** the cross build worked the first time: 94 modules built in, nothing failing to import; what needed thought was the census itself. `strace -f` follows `subprocess`'s `/bin/sh` into the host's glibc, which brought `rseq` and `fadvise64` along; `census-own.py` drops a process from its `execve` of another program on.
+
+**Learned:** `rt_sigtimedwait` waits for signals the thread blocks, so the usual wake-up (the first thread that does not block the signal) never finds it; a per-thread wait set in `send` is the whole fix.
+
+**Next:** S02, the first boot: `python3 -c`, the census on Burrow, the basic REPL, and start-up from FAT measured.
+
 ## 2026-11-18 — W28 done: more of a real PC (M28)
 
 **Did:** the wave in five slices. The 82574L (e1000e) in the e1000 driver, every card the lowest free `ethN`, `nic-smoke` and q35's own card in `q35-smoke` (S01); USB hubs over `usb.HubHost`, with route strings, transaction translators and hot-plug, `usb-smoke-hub` (S02); Intel HD Audio as a second `sound.Output`, `hda-smoke` (S03); `\_S5` from SSDTs and every AML integer encoding, the FADT's reset register with three fallbacks, `reboot(2)` and busybox's halt applets, `reboot-smoke` (S04); the M28 run on `q35` with every device, `checkhw.py`, `net-bench` on the e1000e (4.9 MB/s and 29.8 connections a second, beside the e1000's 5 and 30.4), ARCHITECTURE.md §7.13 (S05). `make test` green on four CPUs and on one.

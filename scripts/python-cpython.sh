@@ -1,0 +1,51 @@
+# python-cpython.sh - the CPython half of scripts/python.sh (W29-S01),
+# sourced by it with CACHE, ROOT, OUT, SYS, HOSTPY, PY, PYV, CC, AR, STRIP
+# and JOBS set: configure CPython for musl with the build Python and
+# user/python/config.site, every module static (MODULE_BUILDTYPE=static),
+# linked -static; install into a staging tree (the build Python compiles
+# every module to .pyc there) and copy what the PYDATA disk holds into OUT.
+# It never writes outside $CACHE and $OUT.
+# Docs: docs/04-plan/waves/WAVE-29-python.md.
+
+SRC="$CACHE/src/Python-$PY"
+OBJ="$CACHE/build/cpython"
+STAGE="$CACHE/build/stage"
+if [ ! -f "$CACHE/stamp/cpython-$PY" ] || [ "$ROOT/user/python/config.site" -nt "$CACHE/stamp/cpython-$PY" ]; then
+  log="$CACHE/build/cpython.log"
+  rm -rf "$OBJ" "$STAGE" && mkdir -p "$OBJ"
+  (cd "$OBJ" && CONFIG_SITE="$ROOT/user/python/config.site" MODULE_BUILDTYPE=static \
+    PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$SYS/lib/pkgconfig" \
+    CC="$CC" AR="$AR" CFLAGS="-O2" CPPFLAGS="-I$SYS/include" LDFLAGS="-L$SYS/lib -static" \
+    "$SRC/configure" --host=x86_64-linux-musl --build=x86_64-pc-linux-gnu \
+      --with-build-python="$HOSTPY/bin/python$PYV" --prefix="$MOUNT" \
+      --disable-shared --enable-ipv6 --with-ensurepip=no --without-system-libmpdec --without-system-expat \
+    > "$log" 2>&1) || fail "CPython configure" "$log"
+  make -C "$OBJ" -j"$JOBS" >> "$log" 2>&1 || fail "CPython" "$log"
+  make -C "$OBJ" install DESTDIR="$STAGE" >> "$log" 2>&1 || fail "CPython install" "$log"
+  touch "$CACHE/stamp/cpython-$PY"
+fi
+grep -A30 'The necessary bits to build these optional modules were not found' "$CACHE/build/cpython.log" | sed -n '1,8p' || true
+
+# The disk: python3 (stripped, a copy), the library without what is not
+# shipped (Tk, IDLE, the turtle demo, the static library and its Makefile,
+# the tests until S03, the optimised .pyc), python.env.
+LIB="$STAGE$MOUNT/lib/python$PYV"
+rm -rf "$OUT/bin" "$OUT/lib" && mkdir -p "$OUT/bin" "$OUT/lib"
+"$STRIP" -o "$OUT/bin/python3" "$STAGE$MOUNT/bin/python$PYV"
+tar -C "$STAGE$MOUNT/lib" -cf - \
+  --exclude="python$PYV/test" --exclude="python$PYV/idlelib" --exclude="python$PYV/tkinter" \
+  --exclude="python$PYV/turtledemo" --exclude="python$PYV/config-$PYV-*" --exclude="python$PYV/lib-dynload" \
+  --exclude='*.opt-1.pyc' --exclude='*.opt-2.pyc' "python$PYV" | tar -C "$OUT/lib" -xf -
+cp "$ROOT/user/python/python.env" "$OUT/python.env"
+# FAT folds case: two names that differ only in case would be one file.
+"$HOSTPY/bin/python$PYV" - "$OUT" <<'EOF'
+import os, sys
+seen = {}
+for d, dirs, files in os.walk(sys.argv[1]):
+    for n in dirs + files:
+        k = os.path.join(d, n).lower()
+        if k in seen:
+            sys.exit(f"python: {os.path.join(d, n)} and {seen[k]} differ only in case")
+        seen[k] = os.path.join(d, n)
+EOF
+echo "python: CPython $PY ($(du -m "$OUT/bin/python3" | cut -f1) MiB) and its library ($(du -sm "$OUT/lib" | cut -f1) MiB) -> $OUT"

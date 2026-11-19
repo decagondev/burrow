@@ -26,6 +26,7 @@ type Thread struct {
 	pending     uint64 // thread-directed signals (tgkill)
 	info        [nSig + 1]sigInfo
 	sigWake     chan struct{} // closed while a signal for this thread is deliverable
+	waitSet     uint64        // rt_sigtimedwait: blocked signals that still wake it (sigwait.go)
 	suspendMask uint64        // rt_sigsuspend: the mask to return to
 	suspended   bool
 	fs          uint64 // TLS base
