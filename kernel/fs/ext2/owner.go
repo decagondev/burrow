@@ -76,7 +76,7 @@ func (f *FS) Chown(name string, uid, gid uint32) error {
 // one. The inode's change time is now.
 func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 	return f.change("utimes", name, func() error {
-		in, err := f.walk(name, true)
+		in, err := f.walk(name, false) // name is final: a link's own times (kernel/proc follows first when asked)
 		if err != nil {
 			return err
 		}

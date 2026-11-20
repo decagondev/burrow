@@ -162,3 +162,24 @@ func sysMunmapFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	return ok(errno(p.mem.Unmap(a[0], pageUp(a[1]))))
 }
+
+// msync(addr, len, flags) (W29-S03): Burrow has no shared file mappings
+// (a file's MAP_SHARED is ENODEV), so there is nothing to write back; the
+// arguments are checked as Linux checks them: addr page-aligned, flags
+// MS_ASYNC (1), MS_INVALIDATE (2), MS_SYNC (4) but not both ASYNC and
+// SYNC, and the range mapped (ENOMEM).
+func sysMsyncFn(p *Process, a [6]uint64) (int64, bool) {
+	const msAsync, msInvalidate, msSync = 1, 2, 4
+	switch {
+	case a[0]%PageSize != 0, a[2]&^(msAsync|msInvalidate|msSync) != 0, a[2]&msAsync != 0 && a[2]&msSync != 0:
+		return ok(-int64(syscall.EINVAL))
+	case a[1] == 0:
+		return ok(0)
+	}
+	if !p.mem.Covered(a[0], pageUp(a[1])) {
+		return ok(-int64(syscall.ENOMEM))
+	}
+	return ok(0)
+}
+
+func init() { table[26] = sysMsyncFn }

@@ -17,3 +17,5 @@ uthread_fork_exec
 uthread_gs_reload
 # W23-S02: CPU time, kernel and user, per thread and per CPU
 cputime
+bug0050_many_spaces
+bug0060_regs_of_a_killed_thread

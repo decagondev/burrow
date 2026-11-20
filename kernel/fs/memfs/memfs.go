@@ -67,7 +67,7 @@ func (f *FS) lookup(name string) (*node, bool) {
 
 // Open implements fs.FS.
 func (f *FS) Open(name string) (fs.File, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
 	f.mu.RLock()
@@ -88,7 +88,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 
 // parent returns the directory that will hold name, checking it is writable.
 func (f *FS) parent(op, name string) (*node, string, error) {
-	if !fs.ValidPath(name) || name == "." {
+	if !fsattr.ValidPath(name) || name == "." {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
 	if f.readOnly {

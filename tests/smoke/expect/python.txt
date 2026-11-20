@@ -31,3 +31,4 @@ status 1
 152399025
 KeyError: 'burrow'
 repl done
+Tests result: SUCCESS

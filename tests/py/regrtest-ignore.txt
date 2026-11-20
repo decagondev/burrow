@@ -1,0 +1,19 @@
+# Cases CPython's tests are not to run on Burrow (W29-S03): each hangs its
+# whole test file, so the file's other results would be lost; each is also
+# in skips.txt with its reason. One regrtest pattern per line; the Makefile
+# drops the comments and blank lines (regrtest's --ignorefile takes neither).
+#
+# The alarm(1) these arm fires before the write blocks when three workers
+# share a CPU on TCG (building the 4 or 16 MiB buffer first takes longer
+# than a second), so the write then waits for ever; with one worker they
+# pass (PIT-115).
+test.test_io.CSignalsTest.test_interrupted_write_text
+test.test_io.PySignalsTest.test_interrupted_write_text
+test.test_socket.GeneralModuleTests.test_sendall_interrupted
+test.test_socket.GeneralModuleTests.test_sendall_interrupted_with_timeout
+#
+# This one compiles the whole test package (77 MiB) onto the FAT test disk
+# three times: 35 s on the host, an hour on Burrow on four TCG CPUs, and on
+# one CPU it ran test_zipfile past --timeout 5400, losing the file's other
+# 388 results (PIT-115).
+test.test_zipfile.test_core.PyZipFileTests.test_write_filtered_python_package

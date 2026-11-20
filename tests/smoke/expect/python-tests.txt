@@ -1,0 +1,8 @@
+# Ordered markers for CPython's regression tests on Burrow (make
+# python-tests, W29-S03; keys tests/smoke/keys/python-tests.keys).
+# Append-only. Their result is not on the console: the host compares the
+# JUnit XML the run leaves on the PYTESTS disk with its own.
+[fat] INFO: hdb: FAT32 volume "PYDATA" mounted at /opt/python
+[fat] INFO: hdc: FAT32 volume "PYTESTS" mounted at /mnt
+burrow> run /bin/busybox sh
+regrtest ran:

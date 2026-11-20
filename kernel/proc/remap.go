@@ -164,3 +164,10 @@ func sysMremapFn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 func init() { table[25] = sysMremapFn }
+
+// Covered says whether every page of [va, va+n) is mapped or in an area.
+func (m *Mem) Covered(va, n uint64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return va < UserTop && n <= UserTop-va && m.covered(va, n)
+}

@@ -31,12 +31,10 @@ const (
 func statBuf(name string, info fs.FileInfo) []byte {
 	st := make([]byte, statBytes)
 	put := func(off int, v uint64) { binary.LittleEndian.PutUint64(st[off:], v) }
-	h := fnv.New64a()
-	h.Write([]byte(name))
 	mtime := uint64(info.ModTime().Unix())
-	ino, nlink, atime, ctime := h.Sum64()|1, uint64(1), mtime, mtime // st_ino: stable per path
+	ino, nlink, atime, ctime := inoOf(name, info), uint64(1), mtime, mtime
 	if a, ok := vfs.AttrOf(info); ok {
-		ino, nlink = a.Ino, uint64(a.Nlink)
+		nlink = uint64(a.Nlink)
 		atime, ctime = uint64(a.Atime.Unix()), uint64(a.Ctime.Unix())
 		binary.LittleEndian.PutUint32(st[28:], a.UID) // st_uid
 		binary.LittleEndian.PutUint32(st[32:], a.GID) // st_gid
@@ -51,6 +49,17 @@ func statBuf(name string, info fs.FileInfo) []byte {
 	put(72, atime)                       // st_atim
 	put(104, ctime)                      // st_ctim
 	return st
+}
+
+// inoOf is name's inode number: the file system's, else a hash of the path
+// (stable per path). getdents64 gives the same (BUG-0045).
+func inoOf(name string, info fs.FileInfo) uint64 {
+	if a, ok := vfs.AttrOf(info); ok {
+		return a.Ino
+	}
+	h := fnv.New64a()
+	h.Write([]byte(name))
+	return h.Sum64() | 1
 }
 
 // withDev sets st_dev to a number for the mount holding name, so that
@@ -103,6 +112,11 @@ func (p *Process) fdStat(fd uint64) ([]byte, int64) {
 		return p.withDev(statBuf("dev/console", consoleInfo{}), "dev/console"), 0
 	}
 	info, err := f.f.Stat()
+	if _, isFifo := f.f.(interface{ fifoNode() }); isFifo { // a named pipe: its node, as Linux
+		if node, e := p.statPath(f.path, true); e == nil && node.Mode().Type() == fs.ModeNamedPipe {
+			info = node
+		}
+	}
 	if ptyNumber(f.path) >= 0 { // a slave: as stat of its name says (ptyowner.go)
 		info, err = p.sys.ptyInfo(f.path)
 	}

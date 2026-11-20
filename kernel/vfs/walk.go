@@ -37,7 +37,7 @@ type CallerLinks interface {
 
 // Lstat describes name; a final symbolic link is described itself.
 func (v *VFS) Lstat(name string) (fs.FileInfo, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, &fs.PathError{Op: "lstat", Path: name, Err: fs.ErrInvalid}
 	}
 	m, rel, ok := v.resolve(name)
@@ -55,7 +55,7 @@ func (v *VFS) ReadLink(name string) (string, error) { return v.ReadLinkAs(name, 
 
 // ReadLinkAs is the target of the symbolic link name, as c sees it.
 func (v *VFS) ReadLinkAs(name string, c Caller) (string, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrInvalid}
 	}
 	m, rel, ok := v.resolve(name)

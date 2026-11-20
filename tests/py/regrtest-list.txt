@@ -1,0 +1,52 @@
+# CPython's regression tests run on Burrow (W29-S03): the parts of the
+# system CPython leans on. One name per line, as `python3 -m test` takes
+# them; `make python-host-tests` runs the same list on the host with the
+# same static build, and `make python-tests` compares the two, case by
+# case (tests/py/regrtest-compare.py; what may differ is in skips.txt).
+test_os
+test_posix
+test_stat
+test_io
+test_fileio
+test_subprocess
+test_threading
+test_thread
+test_signal
+test_select
+test_selectors
+test_poll
+test_epoll
+test_socket
+test_socketserver
+test_fcntl
+test_mmap
+test_pty
+test_tempfile
+test_shutil
+test_glob
+test_time
+test_sqlite3
+test_zlib
+test_hashlib
+test_json
+test_re
+test_struct
+test_pickle
+# asyncio: its event loops and streams (the rest of it in S04, sockets)
+test_asyncio.test_events
+test_asyncio.test_streams
+# multiprocessing: the quick half, its thread-backed tests (processes,
+# managers and pools are S05)
+test_multiprocessing_fork.test_threads
+test_multiprocessing_forkserver.test_threads
+test_fork1
+test_wait3
+test_wait4
+test_resource
+test_pwd
+test_grp
+test_platform
+test_sysconfig
+test_site
+test_zipfile
+test_tarfile

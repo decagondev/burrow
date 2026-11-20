@@ -52,7 +52,7 @@ func (s *System) quick(r Request, owed *reply) bool {
 	}
 	t.enter(r.Nr)
 	res, exited := t.syscall(r.Nr, r.Args)
-	t.leave()
+	t.leave(res)
 	if !exited && t.finishLeavingReply(res, r.Nr) {
 		if owed.tid != 0 {
 			s.nu.Reply(owed.tid, owed.res)

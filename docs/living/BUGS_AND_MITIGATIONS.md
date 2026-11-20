@@ -31,9 +31,37 @@ flowchart LR
 
 ## Open
 
-None (BUG-0036 closed in its own commit after W26-S06: QEMU's, not Burrow's).
+### BUG-0059: A woken thread waits behind busy threads' whole slices
+- Found: 2026-11-20, W29-S03's `make test` on one CPU under KVM: `python-smoke` failed in five runs of five on `test_epoll`'s 10 ms limits (`test_control_and_wait`: an `epoll_wait` after a loopback `sendall`; `test_unregister_closed`: one `epoll_wait` on a socket already writable); on four CPUs it passes.
+- Severity: minor (latency only; nothing is lost, and with a free CPU it does not show).
+- Symptom: with three CPython workers busy on one CPU, a system call that need not wait takes tens of milliseconds, and so does the event for data sent over loopback TCP.
+- Root cause: the nucleus's scheduler (`nucleus/sched.c`) is round robin in slot order with 10 ms slices and nothing for a thread that has just woken. Every request wakes a thread of the Go kernel, and gVisor delivers loopback data in one of its goroutines; that thread, once woken, waits until the running thread's slice ends and then behind every runnable thread before it in slot order. Linux runs a woken thread at once (wake-up preemption), and the network stack delivers loopback data inside `send`.
+- Fix: open, a slice of its own: a woken thread runs at the next 1 ms tick, ahead of threads its CPU preempted, with a ktest timing a wake behind busy threads on one CPU; then the suites on one CPU and four. Probably also part of RISKS R-09's blocking round trips.
+- Mitigation: until then `python-smoke` runs its five files one at a time (`-j1` in `tests/smoke/keys/python.keys`), and `tests/py/skips.txt` names the two cases for `python-tests` (`-j0`).
+- Regression: to come with the fix (the ktest, and `python-smoke` back to `-j0`).
+- Lesson: a timing case that only fails on one CPU says what a thread waits behind; read it before calling it a flake.
 
 ## Closed
+
+### BUG-0060: A register read beside a kill read the dying thread's freed kernel stack
+- Found: 2026-11-20, W29-S03's `make test` on four CPUs under KVM: `virtio-net-smoke` panicked right after `gofetch` (a Go program) exited: `#PF` in the nucleus's `uthread_regs`, reading `uframe`.
+- Severity: critical (the nucleus panicked; any process's exit could do it while the kernel was signalling one of its threads).
+- Symptom: `[trap] #PF at rip=... cr2=ffffffffc005ef50`, an address in the kernel-stack region; `addr2line` puts it in `from_frame`.
+- Root cause: `uthread_kill` marks a thread killed, wakes it and joins it, and the join unmaps its kernel stack, where the trap frame `uframe` points. Until the slot is free, `thread_find` still finds the dead thread with `req_state == REQ_TAKEN` and `uframe` set, so `uthread_held` lent it to a register read (the Go kernel delivering Go's preemption signal to one of the exiting program's threads) while another CPU unmapped the stack.
+- Fix: `uthread_held` refuses a thread whose kill has begun (`killed` is set under the same lock the read holds), and a killed thread clears `uframe` and its request state before it dies (`nucleus/uthread.c`).
+- Mitigation: anything that lends out a pointer into a thread's stack asks whether the thread can die while it is lent.
+- Regression: ktest `bug0060_regs_of_a_killed_thread` (suite `user`; fails without the fix: the read returned 0).
+- Lesson: KVM's real parallelism finds windows TCG's slow CPUs never opened.
+
+### BUG-0058: BUG-0041's fix took the keyboard from an X server started in the background
+- Found: 2026-11-20, W29-S03's merge, the first `make test` with S03 (under KVM, on four CPUs and one): `x11-smoke` timed out after xhello's click.
+- Severity: major (X had no keyboard: xhello, st, dwm and the desktop smokes).
+- Symptom: Xfbdev spun on 17 million calls, the dump's new recent calls showing `select` = 1, `read(0)` = EIO, two `rt_sigprocmask`, round again; xhello waited for its key for ever.
+- Root cause: BUG-0041 answers a background read of the controlling terminal with EIO. TinyX asks `/dev/tty0` for a free VT (`VT_OPENQRY`) and reads it; on Linux that is a VT of its own, never its controlling terminal, but Burrow has one console, so the server started with `&` read its own controlling terminal from the background.
+- Fix: the process that took the console's keyboard out of K_XLATE (`KDSKBMODE`; `vt.KeyboardOwner`) reads the console from any group, as it reads its own VT on Linux (`proc/ttyread.go`).
+- Mitigation: a fix to a shared path runs the suites of every program that uses it before it is called done; the slice's own list (Python's) was not enough.
+- Regression: `TestBug0058KeyboardOwnerReadsTheConsole` (kernel/proc; fails without the fix: EIO), `make x11-smoke`.
+- Lesson: one console standing in for many VTs is a difference every terminal rule has to remember.
 
 ### BUG-0057: A ktest counted timer ticks as if the CPU ran without a break
 - Found: 2026-11-19, `make ACCEL=kvm test`'s `ktest` (the `irq-pic` boot): `[ktest] time: 86 ticks in 100 ms`, then `time_tick_rate FAIL`.
@@ -84,6 +112,134 @@ None (BUG-0036 closed in its own commit after W26-S06: QEMU's, not Burrow's).
 - Mitigation: a bound meant as time is measured in time; a thread is announced before it can run.
 - Regression: `kt_bug0053_kprint_guard_waits` (the sched suite: a held guard keeps a second printer out for the full bound), `make ACCEL=kvm go-smoke` three times.
 - Lesson: TCG's timing hid both for nine waves.
+
+### BUG-0052: The Go kernel's address space held 64 reservations, neighbours kept apart
+- Found: 2026-11-19, W29-S03's full regrtest on four CPUs, after BUG-0050 and BUG-0051: seven minutes in, the Go kernel died with `fatal error: out of memory allocating heap arena metadata`, after the nucleus said `[vm] ENOMEM: region table full (64 regions, 413604 frames free, ...)`: 1.6 GiB free.
+- Severity: critical (the Go kernel stops: everything on Burrow ends, under load rather than when memory runs out).
+- Symptom: the Go heap could not grow; the nucleus panics with the Go kernel's exit status 2.
+- Root cause: `struct regions` (`nucleus/regions.h`), the reservations of the Go kernel's lower half, held 64 entries and never joined neighbours ("simpler"). The Go runtime reserves its heap arenas and their metadata in many small mmaps that lie next to each other, each an entry of its own, so a kernel serving six CPython workers at once used them all.
+- Fix: a reservation that touches a neighbour joins it (`insert` in `regions.c`), so no two entries are adjacent, and the table holds 512 (`REGIONS_MAX`). Each of the 256 user address spaces embedded a table that it never used (Go manages user memory), which at 512 entries would have been 2 MiB: `struct addr_space` now points at its table, and only the Go kernel's has one (`g_go_regions` in `vm_region.c`). The nucleus's static data shrank from 1.20 MB to 0.94 MB.
+- Regression: `regions_bug0052_neighbours_join` (`tests/unit/c/test_regions.c`: 2048 neighbouring reservations in one entry, a hole made and filled again) and `regions_full_table` rewritten with reservations a page apart.
+- Lesson: as BUG-0050: a fixed table is a limit; say its size when it runs out (the `[vm]` line did) and keep entries from multiplying for nothing.
+
+### BUG-0051: A child's exit woke one of its parent's waiting threads, maybe the wrong one
+- Found: 2026-11-19, W29-S03, three slow regrtest files run with no per-file timeout: `test_zipfile` and `test_subprocess` finished after 80 minutes, and `test_tarfile`'s worker exited a minute later, but regrtest waited for it for another hour. The hang dump showed the worker a zombie and the thread of regrtest's that waits for it still in `wait4` (`; 205 calls, last 202 = 1`: the call counts W29-S03 added to the dump).
+- Severity: major (a program whose threads wait for different children could wait forever: regrtest, `multiprocessing`, any thread pool running `subprocess`).
+- Symptom: `wait4(pid)` blocked although that child was a zombie; load average 0.
+- Root cause: a process's `childEvent` was one token in a channel of capacity 1. An exit put the token in and woke one waiter; a thread waiting for a different child took it, scanned, found its own child running and slept again, and the thread the exit was for was never woken. With one thread waiting (the shells, every earlier smoke) the token always reached the right one.
+- Fix: every exit now closes the process's `childGen` and makes a new one (`Process.childExited`, `kernel/proc/waitid.go`, under `s.mu`); `waitChild` takes the current one under `s.mu` with its scan, so an exit after the scan always wakes it, and every waiter rescans. init's reaper keeps the token.
+- Regression: `TestBUG0051EveryWaiterWakes` (`kernel/proc/tree_test.go`: two threads wait for their own children, the second's child exits first; it hung without the fix).
+- Lesson: a wake-up channel of one token is right only for one waiter; for several, broadcast and let each check its own condition.
+
+### BUG-0050: The nucleus ran 64 threads and 32 address spaces in all
+- Found: 2026-11-19, W29-S03's full regrtest on four CPUs: `RuntimeError: can't start new thread` in `test_threading`, `test_io` and `multiprocessing`'s thread pools, and then regrtest's own main process could not start its watchdog thread, so the run ended with no results.
+- Severity: major (a busy system ran out of threads: every program that starts threads or children, the Go kernel's own included, could be refused one).
+- Symptom: `pthread_create` failed with `EAGAIN` while memory was plentiful (220 MB used of 2 GiB, logged every minute).
+- Root cause: the nucleus's thread table (`THREADS_MAX`, sched.h) held 64 threads for everything, kernel, Go and user threads together, and its address-space table (`USPACE_MAX`, uspace.h) 32: sizes chosen in W5 and W9 for a handful of processes. Raising the first exposed a second fault: the AP stacks began 2 MiB above the threads' kernel stacks (`AP_STACK_REGION`, smp.c), room for 102 stack slots, so on four CPUs the 103rd thread's stack could not be mapped.
+- Fix: `THREADS_MAX` 512 and `USPACE_MAX` 256 (about 0.9 MiB more of the nucleus's static data, well inside its 3 MiB window); the AP stacks move to `0xFFFF_FFFF_C100_0000`, 16 MiB above the kernel stacks, in `smp.h`, and `thread.c` asserts at compile time that every slot's stack ends below them (MEMORY_MAP.md).
+- Mitigation: the regression boot logs memory and load every minute (`/mnt/free.log`, `build/regrtest-burrow-free.log`), so the next exhaustion shows what ran out.
+- Regression: `kt_bug0050_many_threads` (300 threads alive at once, in the sched suite, on one CPU and four) and `kt_bug0050_many_spaces` (200 address spaces, the user suite); the first failed at 64 on one CPU, and at 101 on four before the AP stacks moved.
+- Lesson: a fixed table is a limit; write down its size where the limit is reached, and test past it on every CPU count.
+
+### BUG-0049: write(2) to a non-blocking socket waited once part of it fit
+- Found: 2026-11-19, W29-S03's regrtest: asyncio's `test_sock_sendfile_cancel1` hung for its 30-minute timeout in `os.sendfile`.
+- Severity: major (every non-blocking socket writer that writes more than the peer's room: asyncio, event loops).
+- Symptom: the worker's traceback stopped in `unix_events.py`'s `_sock_sendfile_native_impl` at `os.sendfile`.
+- Root cause: `writeFile` checked readiness first (EAGAIN only when nothing fit) and then wrote through the socket's blocking path, a Unix socket's `sendFrom` with `block` true and an inet socket's `WriteCancel`, so a write bigger than the room left waited for the reader. `send(2)` had passed `O_NONBLOCK` through all along; `write`, and `sendfile` through it, had not.
+- Fix: `sendFrom` and `sendDefault` take `block`, and `writeFile` passes `O_NONBLOCK` to Unix and inet sockets alike (`proc/syscalls.go`, `sockfile.go`, `sockdgram.go`).
+- Mitigation: every way into a file honours the description's flags in one place, `writeFile`, as BUG-0044 did for pipes.
+- Regression: `TestBug0049NonblockingSocketWrite` (kernel/proc; hangs without the fix).
+- Lesson: a readiness check before a blocking call is not non-blocking.
+
+### BUG-0048: fcntl's record locks were granted and never kept
+- Found: 2026-11-19, W29-S03's regrtest: `test_fcntl` and sqlite3's locking tests expected a second process to be refused a lock.
+- Severity: major (two processes could both hold a write lock: SQLite's database could be corrupted by two writers).
+- Symptom: `F_SETLK` from a second process succeeded where Linux says `EAGAIN`; `F_GETLK` always said `F_UNLCK`.
+- Root cause: since W19 `fcntl`'s lock commands answered success without recording anything (as `flock` still does): enough for programs that lock alone, wrong for any two that share a file.
+- Fix: `proc/locks.go`: a System-wide table of POSIX record locks per file (owner = process, split and merged by range, released at any close of the file by that process and at exit) and open-file-description locks (`F_OFD_*`, owner = description, released with it); `F_SETLKW` waits, cancellable by a signal; `F_GETLK` reports a conflicting lock with its pid.
+- Mitigation: the fake lock answers are gone; a lock that is not kept is not granted.
+- Regression: `TestBug0048RecordLocks` (kernel/proc).
+- Lesson: a lock that always succeeds is no lock.
+
+### BUG-0047: Two descriptors open for writing on one file each kept their own copy
+- Found: 2026-11-19, W29-S03's regrtest: `test_io`, `test_tempfile` and `test_shutil` read through one descriptor what another had just written, and saw the old contents.
+- Severity: major (a file written through two descriptors, or read while open for writing, lost writes at close).
+- Symptom: a read after a write through a second descriptor returned the earlier bytes; the file kept whichever descriptor closed last.
+- Root cause: a writable open (`wfile`) read the whole file into its own buffer and wrote it back at close and `fsync`; nothing tied two opens of one name together, and a read-only open read the file system, not the buffer.
+- Fix: `proc/wshare.go`: the System keeps one `contents` per written name, shared by every writable and read-only open while any writer has it, moved by `rename` and detached by `unlink` (`written.change`), and `stat` reports its size; `wfile` is a position over it.
+- Mitigation: a file's state lives in one place, whatever number of descriptors reach it.
+- Regression: `TestBug0047OpenFilesShareTheirContents` (kernel/proc).
+- Lesson: a per-open buffer is a private copy, whatever the API calls it.
+
+### BUG-0046: A file name that was not UTF-8 could not be made
+- Found: 2026-11-19, W29-S03's regrtest: `test_os`, `test_shutil` and `test_glob` made names with undecodable bytes (`os.fsencode`) and got `EINVAL`.
+- Severity: minor (Linux names are bytes; a program that copies foreign names failed).
+- Symptom: creating a file named by the byte 0xff was `EINVAL`.
+- Root cause: the file systems checked names with `io/fs.ValidPath`, which also requires valid UTF-8.
+- Fix: `fsattr.ValidPath`: `ValidPath`'s rules without the UTF-8 one, used by vfs, memfs and ext2 (`kernel/fsattr/path.go`).
+- Mitigation: Linux's rules for names (no NUL, no empty element) are checked in one function.
+- Regression: `TestValidPath` (kernel/fsattr), `TestBug0046NamesAreBytes` (kernel/proc).
+- Lesson: Go's file-system interface has opinions about names that POSIX does not.
+
+### BUG-0045: getdents64 lost its place in a directory and gave d_ino 0
+- Found: 2026-11-19, W29-S03's regrtest: `os.scandir` and `os.fwalk` tests saw nothing after a rewind, and `DirEntry.inode()` was 0.
+- Severity: minor (a program that rewinds or seeks a directory read it wrongly).
+- Symptom: `lseek(dirfd, 0, SEEK_SET)` then `getdents64` returned nothing; every `d_ino` was 0 and `d_off` was not a position.
+- Root cause: the descriptor's `ReadDir` was a one-way stream with no position, and the record's inode was never filled.
+- Fix: the description keeps the listing and a position (`dirPos`, `dirListed` in `files.go`): `getdents64` reads from it and sets `d_off` to the next position, `lseek` on a directory moves it (0 lists the directory again), and `d_ino` is what `stat` gives (`inoOf` in `stat.go`).
+- Mitigation: one function gives a file's inode, whichever call asks.
+- Regression: `TestBug0045DirectoryPosition` (kernel/proc).
+- Lesson: a directory stream is a file with a position too.
+
+### BUG-0044: write(2) to a non-blocking pipe waited for room
+- Found: 2026-11-19, W29-S03's regrtest: `test_io`'s non-blocking pipe tests hung.
+- Severity: major (a non-blocking writer to a full pipe, an event loop, blocked).
+- Symptom: `os.write` on an `O_NONBLOCK` pipe with less room than asked never returned.
+- Root cause: a pipe's write always waited until all of it was written; `O_NONBLOCK` was only checked before, by readiness.
+- Fix: `pipeEnd.WriteNow` (`pipe.go`): what fits, `EAGAIN` when nothing does, a write of at most `PIPE_BUF` whole or not at all; `writeFile` uses it with `O_NONBLOCK`. Also `F_SETPIPE_SZ`/`F_GETPIPE_SZ` (a pipe's own size, up to 1 MiB).
+- Mitigation: BUG-0049 extended the same to sockets.
+- Regression: `TestBug0044NonblockingPipeWrite` (kernel/proc; hangs without the fix).
+- Lesson: non-blocking is a property of every write, not of the check before it.
+
+### BUG-0043: A process's stack was 1 MiB, committed at execve
+- Found: 2026-11-19, W29-S03's regrtest: deep recursion in `test_json` and `test_pickle` died with SIGSEGV where Linux has room.
+- Severity: major (programs that recurse deeply crashed; Linux's default stack is 8 MiB).
+- Symptom: `RecursionError` tests crashed the interpreter with a segmentation fault.
+- Root cause: `StackSize` was 1 MiB of pages allocated at `execve`.
+- Fix: 8 MiB (`stack.go`), reserved demand-zero in `prepare` (`system.go`) like `mmap` memory, so only what is touched is allocated; `/proc/<pid>/maps` names it `[stack]`.
+- Mitigation: reservations are demand-zero; a size Linux programs assume is Linux's.
+- Regression: `TestBug0043StackIsEightMiBDemandZero` (kernel/proc; fails without the fix).
+- Lesson: a default that programs never ask about is still part of the ABI.
+
+### BUG-0042: execve said ENOEXEC whatever went wrong
+- Found: 2026-11-19, W29-S03's regrtest: `test_subprocess` saw `ENOEXEC` where a child had run out of memory.
+- Severity: minor (the wrong errno, and nothing in the log).
+- Symptom: `OSError: [Errno 8] Exec format error` for a valid program.
+- Root cause: `execve` turned every loading error into `ENOEXEC`.
+- Fix: `execErrno` (`exec.go`) passes a `syscall.Errno` through (`ENOMEM`, `EACCES`, ...) and keeps `ENOEXEC` for the rest, and the kernel logs the cause; `execve` also clears the thread's name.
+- Mitigation: errors are values, carried, not replaced.
+- Regression: `TestBug0042ExecveOutOfMemoryIsENOMEM` (kernel/proc; fails without the fix).
+- Lesson: one errno for every failure hides the one that matters.
+
+### BUG-0041: A background process could read the terminal's typed input
+- Found: 2026-11-19, W29-S03's `make python-tests`: the `exit` the keys file typed after regrtest never reached the shell, so the smoke waited for its whole timeout.
+- Severity: major (typed keys went to whichever process read first: a test's leftover child).
+- Symptom: the shell prompt came back after `regrtest ran:` and `exit` never showed; a probe boot showed typeahead itself works.
+- Root cause: a read of the controlling terminal from outside its foreground process group read it like any other; Linux stops such a reader with `SIGTTIN`.
+- Fix: `proc/ttyread.go`: Burrow has no stopped processes, so a background reader gets `EIO` when `SIGTTIN` would stop it, is ignored or blocked, or its group is orphaned (as Linux answers those), and with a handler the signal goes to its group and the read is `EINTR`; the foreground keeps its input.
+- Mitigation: job control's rules are checked where the terminal is read, not left to the programs.
+- Regression: `TestBug0041BackgroundReadOfTheTerminal` (kernel/proc).
+- Lesson: a terminal has one reader at a time, and the kernel decides which.
+
+### BUG-0040: A write far past a file's end exhausted the Go kernel's memory
+- Found: 2026-11-19, W29-S03's first regrtest run: the Go kernel died with `heap arena metadata` errors and `[vm] region table full` during large-file cases.
+- Severity: blocker (one process's write killed the kernel).
+- Symptom: `fatal error: out of memory allocating heap arena metadata`.
+- Root cause: a writable open keeps the file in memory, and a write at offset 2 GiB grew it to 2 GiB of zeros.
+- Fix: `wfileMaxBytes` (256 MiB): a write or truncate past it is `EFBIG` (`wfile.go`), as a file system with a size limit says, and Python's tests skip.
+- Mitigation: a resource one process can ask for has a limit below what the kernel can survive.
+- Regression: `TestBug0040FarPastTheEndIsEFBIG` (kernel/proc).
+- Lesson: an in-memory file is bounded by memory, so it needs a bound.
 
 ### BUG-0039: An unlinked /dev/shm object lost its contents before its mapping was touched
 - Found: 2026-11-19, W29-S02's `make python-smoke`: CPython's `multiprocessing` Pool with the fork method hung, both workers in `futex`.
@@ -572,7 +728,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-112 | W29 | The standard library is thousands of small files: every `import` stats and opens along `sys.path`, slow on FAT through the VFS; measure start-up before choosing a tree or a zip | mitigated (S02: measured on a probe boot: `python3 -c pass` 3.5 s from the tree, 2.5 s from `lib/python314.zip`, 0.4 s of it CPU; the rest is reading the program and its imports from FAT, every time, as Burrow keeps no file data between reads; the zip it is, and a file cache is later work) |
 | PIT-113 | W29 | CPython's tests know Linux well (`/proc/self`, `resource`, `sched_*`, `getloadavg`, signal timing, `SO_REUSEPORT`): a failure on Burrow alone is a kernel bug or a named gap, never a silent skip | open |
 | PIT-114 | W29 | `multiprocessing` uses everything at once: 3.14's `forkserver` passes descriptors over Unix sockets, workers fork with threads running, locks are POSIX semaphores in `/dev/shm` | open (S02: found three things: `SO_DOMAIN` on Unix sockets, futexes on shared pages keyed by address space, and BUG-0039; `fork` and `forkserver` Pools and Processes pass in the census on four CPUs) |
-| PIT-115 | W29 | TCG is slow: regression tests and TLS handshakes take minutes; per-test timeouts, the long list out of `make test`, budgets measured before they are set | open |
+| PIT-115 | W29 | TCG is slow: regression tests and TLS handshakes take minutes; per-test timeouts, the long list out of `make test`, budgets measured before they are set | S03: `python-tests` is out of `make test` (1 h 49 min on four CPUs) with `--timeout 5400`; nine cases with limits TCG cannot meet are in `skips.txt` and three that hang their file under `-j0` in `regrtest-ignore.txt`; open for S04's TLS |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

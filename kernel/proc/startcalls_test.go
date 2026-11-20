@@ -132,8 +132,13 @@ func TestSchedAndMembarrier(t *testing.T) {
 	if e := r.call(p, 203, 0, 8, scratch); e != -int64(syscall.EINVAL) {
 		t.Errorf("sched_setaffinity(cpu 4 only) on four CPUs = %d, want EINVAL", e)
 	}
+	if e := r.call(p, 204, 0, 8, scratch); e != 8 || le.Uint64(read(p, scratch, 8)) != 0x2 {
+		t.Errorf("sched_getaffinity after setting cpu 1 = %d, mask %#x, want 0x2 (kept since W29-S03)", e, le.Uint64(read(p, scratch, 8)))
+	}
+	r.put(p, scratch, []byte{0xFF})
+	r.call(p, 203, 0, 8, scratch)
 	if e := r.call(p, 204, 0, 8, scratch); e != 8 || le.Uint64(read(p, scratch, 8)) != 0xF {
-		t.Errorf("sched_getaffinity on four CPUs = %d, mask %#x", e, le.Uint64(read(p, scratch, 8)))
+		t.Errorf("sched_getaffinity of every CPU on four = %d, mask %#x, want the online 0xF", e, le.Uint64(read(p, scratch, 8)))
 	}
 	if n := r.call(p, 324, 0, 0); n != 0 {
 		t.Errorf("membarrier QUERY = %d, want 0 (no commands)", n)

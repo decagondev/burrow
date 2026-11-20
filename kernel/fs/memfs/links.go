@@ -62,7 +62,7 @@ func (f *FS) follow(name string) (*node, error) {
 
 // Lstat implements fs.ReadLinkFS: a final link is described itself.
 func (f *FS) Lstat(name string) (fs.FileInfo, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, &fs.PathError{Op: "lstat", Path: name, Err: fs.ErrInvalid}
 	}
 	f.mu.RLock()
@@ -80,7 +80,7 @@ func (f *FS) Lstat(name string) (fs.FileInfo, error) {
 
 // ReadLink implements fs.ReadLinkFS.
 func (f *FS) ReadLink(name string) (string, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return "", &fs.PathError{Op: "readlink", Path: name, Err: fs.ErrInvalid}
 	}
 	f.mu.RLock()
@@ -117,7 +117,7 @@ func (f *FS) Symlink(target, name string, n fsattr.New) error {
 func (f *FS) Link(oldname, newname string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !fs.ValidPath(oldname) {
+	if !fsattr.ValidPath(oldname) {
 		return &fs.PathError{Op: "link", Path: oldname, Err: fs.ErrInvalid}
 	}
 	n, ok := f.lookup(oldname)

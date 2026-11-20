@@ -49,6 +49,7 @@ if [ -n "$KEYS" ]; then
   # sendkeys gives up a little before QEMU is killed, so the kernel's dump
   # (SysRq, W20-S01) of a hang still reaches the log
   python3 "$(dirname "$0")/sendkeys.py" "$MON" "$LOG" "$KEYS" "$((TIMEOUT > 12 ? TIMEOUT - 6 : TIMEOUT))" "$QMP" &
+  SENDKEYS=$!
 fi
 
 # W26: with OVMF_CODE and OVMF_VARS set, UEFI firmware (OVMF) boots the image
@@ -85,7 +86,9 @@ timeout "$TIMEOUT" "$QEMU" -machine "${MACHINE:-pc}" -cpu "${QEMU_CPU:-$CPU_DEFA
   "${DEBUG_EXIT[@]}" \
   "${MONITOR[@]}" ${QEMU_EXTRA:-} -serial "file:$LOG" -display none "${NO_REBOOT[@]}"
 STATUS=$?
-[ -n "$KEYS" ] && wait
+# QEMU is gone, so nothing sendkeys still waits for can come (W29-S03: a
+# panic left it polling the log until its own deadline, hours for a long run)
+[ -n "$KEYS" ] && { kill "$SENDKEYS" 2>/dev/null; wait; }
 set -e
 
 fail() { echo "SMOKE FAIL [$NAME]: $*"; echo "---- serial log ($LOG) ----"; cat "$LOG"; exit 1; }

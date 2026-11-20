@@ -10,16 +10,16 @@ package proc
 
 import (
 	"encoding/binary"
-	"path"
 	"sync/atomic"
 	"syscall"
 )
 
 // Thread is one thread of a process.
 type Thread struct {
-	p   *Process
-	nt  uint64 // the nucleus thread
-	TID int    // the Linux thread id
+	name string // its comm (comm.go); "" is the program's base name
+	p    *Process
+	nt   uint64 // the nucleus thread
+	TID  int    // the Linux thread id
 
 	// guarded by p.mu
 	sigMask     uint64 // blocked signals
@@ -34,10 +34,16 @@ type Thread struct {
 	altSize     uint64
 	clearTID    uint64 // set_tid_address / CLONE_CHILD_CLEARTID
 	robustList  uint64 // set_robust_list's head (robust.go, W24-S02)
+	affinity    uint64 // sched_setaffinity's CPUs, 0 = every one (affinity.go)
 	exited      bool
 
 	inNr    atomic.Int64 // the system call in flight, -1 for none (dump.go)
 	inSince atomic.Int64 // when it began, Unix nanoseconds
+	calls   atomic.Int64 // calls made so far (dump.go: a thread spinning on one)
+	lastNr  atomic.Int64 // the last call answered and its result
+	lastRes atomic.Int64
+	recent  [recentCalls]atomic.Int64 // the last calls, nr<<48 | result's low 48 bits (dump.go)
+	recentN atomic.Uint64
 }
 
 // thandler is a system call that needs the calling thread.
@@ -159,25 +165,10 @@ func sysExitGroupFn(t *Thread, a [6]uint64) (int64, bool) {
 // sched_yield: the nucleus schedules ring-3 threads; answering is a yield.
 func sysSchedYieldFn(*Thread, [6]uint64) (int64, bool) { return ok(0) }
 
-// sched_getaffinity: every CPU online (W20-S08: the nucleus tells the Go
-// runtime, whose NumCPU is the count; nproc and sysconf follow).
-func sysSchedGetaffinityFn(t *Thread, a [6]uint64) (int64, bool) {
-	if a[1] < 8 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	var mask [8]byte
-	binary.LittleEndian.PutUint64(mask[:], onlineMask())
-	if err := t.p.mem.CopyOut(a[2], mask[:]); err != nil {
-		return ok(errno(err))
-	}
-	return ok(8) // bytes of mask written
-
-}
-
 func init() {
 	for nr, h := range map[uint64]thandler{
 		60: sysExitThreadFn, 231: sysExitGroupFn, 186: sysGettidFn, 218: sysSetTidAddressFn,
-		24: sysSchedYieldFn, 204: sysSchedGetaffinityFn,
+		24: sysSchedYieldFn,
 	} {
 		ttable[nr] = h
 	}
@@ -208,22 +199,6 @@ func sysArchPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		var b [8]byte
 		binary.LittleEndian.PutUint64(b[:], fs)
 		return ok(errno(p.mem.CopyOut(a[1], b[:])))
-	}
-	return ok(-int64(syscall.EINVAL))
-}
-
-// prctl: only the thread name. PR_SET_NAME is accepted and ignored (ps
-// shows the program path); PR_GET_NAME returns the path's base name.
-func sysPrctlFn(p *Process, a [6]uint64) (int64, bool) {
-	switch a[0] {
-	case prSetName:
-		return ok(0)
-	case prGetName:
-		p.mu.Lock()
-		name := make([]byte, 16) // TASK_COMM_LEN, NUL-padded
-		copy(name[:15], path.Base(p.Path))
-		p.mu.Unlock()
-		return ok(errno(p.mem.CopyOut(a[1], name)))
 	}
 	return ok(-int64(syscall.EINVAL))
 }

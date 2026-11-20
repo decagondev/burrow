@@ -1,8 +1,15 @@
 package proc
 
 // limits.go - madvise, prlimit64, getrlimit and setrlimit (W12-S02): what
-// the Go runtime and libc ask at start-up. Limits are fixed and reported
-// honestly; raising a soft limit up to the hard one is accepted. Docs:
+// the Go runtime and libc ask at start-up. RLIMIT_NOFILE and RLIMIT_STACK
+// are fixed by the kernel (the descriptor table, the 8 MiB stack): their
+// hard limits cannot be raised, by root either. Since W29-S03 every limit
+// is kept per process as it is set, and inherited by fork (CPython's
+// test_resource sets RLIMIT_FSIZE and reads it back): soft above hard is
+// EINVAL, raising a hard limit needs root. Only NOFILE and STACK are
+// enforced; the others are kept and reported, never applied. prlimit on
+// another process needs root or the same real and effective user; a pid
+// that is not there (or a negative one) is ESRCH. Never sleeps. Docs:
 // docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
@@ -29,7 +36,7 @@ func sysMadviseFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(0)
 }
 
-// limit is the (soft, hard) pair of resource r.
+// limit is the kernel's (soft, hard) pair of resource r.
 func limit(r uint64) (uint64, uint64) {
 	switch r {
 	case rlimitNofile:
@@ -40,41 +47,93 @@ func limit(r uint64) (uint64, uint64) {
 	return rlimInfinity, rlimInfinity
 }
 
-// prlimit64(pid, resource, new, old): only the caller (pid 0 or its own).
-func sysPrlimit64Fn(p *Process, a [6]uint64) (int64, bool) {
-	if a[0] != 0 && a[0] != uint64(p.PID) {
-		return ok(-int64(syscall.EPERM))
+// limits is p's (soft, hard) pair of r: what it set, else the kernel's (p.mu).
+func (p *Process) limits(r uint64) (uint64, uint64) {
+	if l, set := p.rlims[r]; set {
+		return l[0], l[1]
 	}
-	return ok(p.rlimit(a[1], a[2], a[3]))
+	return limit(r)
 }
 
-func (p *Process) rlimit(r, newVA, oldVA uint64) int64 {
+// limitTarget is the process prlimit's pid names for p, or an errno.
+func (p *Process) limitTarget(pid uint64) (*Process, int64) {
+	n := int(int32(pid))
+	if n == 0 || n == p.PID {
+		return p, 0
+	}
+	if n < 0 {
+		return nil, -int64(syscall.ESRCH)
+	}
+	p.sys.mu.Lock()
+	q := p.sys.byPID[n]
+	p.sys.mu.Unlock()
+	if q == nil || q.zombie {
+		return nil, -int64(syscall.ESRCH)
+	}
+	me, them := p.Cred(), q.Cred()
+	if !me.Root() && (me.UID[idReal] != them.UID[idReal] || me.UID[idReal] != them.UID[idEff]) {
+		return nil, -int64(syscall.EPERM)
+	}
+	return q, 0
+}
+
+// prlimit64(pid, resource, new, old).
+func sysPrlimit64Fn(p *Process, a [6]uint64) (int64, bool) {
+	q, e := p.limitTarget(a[0])
+	if e < 0 {
+		return ok(e)
+	}
+	return ok(q.rlimit(p, a[1], a[2], a[3]))
+}
+
+// rlimit reads old and sets new (either may be 0) of p's resource r for
+// the caller by, whose memory holds both.
+func (p *Process) rlimit(by *Process, r, newVA, oldVA uint64) int64 {
 	if r >= rlimitNlimit {
 		return -int64(syscall.EINVAL)
 	}
-	soft, hard := limit(r)
 	le := binary.LittleEndian
+	var nb [16]byte
 	if newVA != 0 {
-		b := make([]byte, 16)
-		if err := p.mem.CopyIn(newVA, b); err != nil {
+		if err := by.mem.CopyIn(newVA, nb[:]); err != nil {
 			return errno(err)
 		}
-		if ns, nh := le.Uint64(b), le.Uint64(b[8:]); ns > nh || nh > hard {
-			return -int64(syscall.EPERM) // the limits are fixed; asking for less is fine
+	}
+	p.mu.Lock()
+	soft, hard := p.limits(r)
+	p.mu.Unlock()
+	if oldVA != 0 {
+		var ob [16]byte
+		le.PutUint64(ob[:], soft)
+		le.PutUint64(ob[8:], hard)
+		if err := by.mem.CopyOut(oldVA, ob[:]); err != nil {
+			return errno(err)
 		}
 	}
-	if oldVA != 0 {
-		b := make([]byte, 16)
-		le.PutUint64(b, soft)
-		le.PutUint64(b[8:], hard)
-		return errno(p.mem.CopyOut(oldVA, b))
+	if newVA == 0 {
+		return 0
 	}
+	ns, nh := le.Uint64(nb[:]), le.Uint64(nb[8:])
+	_, fixed := limit(r)
+	cred := by.Cred()
+	switch {
+	case ns > nh:
+		return -int64(syscall.EINVAL)
+	case nh > fixed, nh > hard && !cred.Root():
+		return -int64(syscall.EPERM) // NOFILE and STACK cannot grow; a lowered hard limit stays down
+	}
+	p.mu.Lock()
+	if p.rlims == nil {
+		p.rlims = map[uint64][2]uint64{}
+	}
+	p.rlims[r] = [2]uint64{ns, nh}
+	p.mu.Unlock()
 	return 0
 }
 
 func init() {
 	table[28] = sysMadviseFn
 	table[302] = sysPrlimit64Fn
-	table[97] = func(p *Process, a [6]uint64) (int64, bool) { return ok(p.rlimit(a[0], 0, a[1])) }  // getrlimit
-	table[160] = func(p *Process, a [6]uint64) (int64, bool) { return ok(p.rlimit(a[0], a[1], 0)) } // setrlimit
+	table[97] = func(p *Process, a [6]uint64) (int64, bool) { return ok(p.rlimit(p, a[0], 0, a[1])) }  // getrlimit
+	table[160] = func(p *Process, a [6]uint64) (int64, bool) { return ok(p.rlimit(p, a[0], a[1], 0)) } // setrlimit
 }

@@ -101,9 +101,16 @@ func TestInetTCPLoopback(t *testing.T) {
 	if r.intOpt(p, c, 1, 3) != sockStream || r.intOpt(p, l, 1, 30) != 1 || r.intOpt(p, c, 1, 30) != 0 {
 		t.Error("SO_TYPE or SO_ACCEPTCONN")
 	}
+	if v := r.intOpt(p, c, 6, 1); v != 0 { // W29-S03: Nagle on at first, as Linux
+		t.Errorf("TCP_NODELAY of a new socket = %d, want 0", v)
+	}
 	r.put(p, scratch+3000, []byte{1, 0, 0, 0})
 	if e := r.call(p, 54, c, 6, 1, scratch+3000, 4); e != 0 || r.intOpt(p, c, 6, 1) != 1 {
 		t.Errorf("TCP_NODELAY = %d", e)
+	}
+	r.put(p, scratch+600, []byte{16, 0, 0, 0}) // W29-S03: an empty buffer at address 0 reads nothing, as Linux
+	if n := r.call(p, 45, a, 0, 0, msgDontwaitT, scratch+500, scratch+600); n != 0 {
+		t.Errorf("recvfrom of 0 bytes = %d, want 0", n)
 	}
 	if e := r.call(p, 48, c, 1); e != 0 { // SHUT_WR: the server reads the end
 		t.Fatalf("shutdown = %d", e)
@@ -259,3 +266,5 @@ func TestRawICMPSocket(t *testing.T) {
 	}
 	t.Error("no echo reply on the raw socket")
 }
+
+const msgDontwaitT = 0x40 // MSG_DONTWAIT

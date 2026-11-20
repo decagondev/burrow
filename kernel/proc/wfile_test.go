@@ -7,6 +7,7 @@ package proc
 import (
 	"bytes"
 	"io/fs"
+	"syscall"
 	"testing"
 	"testing/fstest"
 
@@ -32,7 +33,7 @@ func (c *countFS) Remove(name string) error          { delete(c.MapFS, name); re
 
 func TestWfileSmallFileWrittenAtEveryChange(t *testing.T) {
 	c := &countFS{MapFS: fstest.MapFS{}}
-	w := &wfile{fsys: c, name: "f"}
+	w := newWfile(c, "f", nil)
 	for i := 0; i < 3; i++ {
 		w.Write([]byte("abc"))
 		if got := string(c.MapFS["f"].Data); got != string(bytes.Repeat([]byte("abc"), i+1)) {
@@ -43,7 +44,7 @@ func TestWfileSmallFileWrittenAtEveryChange(t *testing.T) {
 
 func TestWfileBigFileWrittenBackByDoublings(t *testing.T) {
 	c := &countFS{MapFS: fstest.MapFS{}}
-	w := &wfile{fsys: c, name: "f"}
+	w := newWfile(c, "f", nil)
 	chunk := bytes.Repeat([]byte{7}, 1024)
 	const total = 1 << 20
 	for n := 0; n < total; n += len(chunk) {
@@ -67,5 +68,28 @@ func TestWfileBigFileWrittenBackByDoublings(t *testing.T) {
 	w.Close()
 	if c.MapFS["f"].Data[5] != 9 {
 		t.Fatal("close did not write back the last change")
+	}
+}
+
+// TestBug0040FarPastTheEndIsEFBIG: a write or truncate that would make a
+// file bigger than wfileMaxBytes fails with EFBIG and leaves it as it was
+// (it had grown a 2 GiB buffer and the Go kernel ran out of memory).
+func TestBug0040FarPastTheEndIsEFBIG(t *testing.T) {
+	c := &countFS{MapFS: fstest.MapFS{}}
+	w := newWfile(c, "f", nil)
+	if _, err := w.WriteAt([]byte("abc"), 1<<31); err != syscall.EFBIG {
+		t.Fatalf("write at 2 GiB: %v, want EFBIG", err)
+	}
+	if _, err := w.WriteAt([]byte("abc"), 1<<62); err != syscall.EFBIG {
+		t.Fatalf("write at 2^62: %v, want EFBIG", err)
+	}
+	if err := w.Truncate(wfileMaxBytes + 1); err != syscall.EFBIG {
+		t.Fatalf("truncate past the cap: %v, want EFBIG", err)
+	}
+	if len(w.c.data) != 0 || c.writes != 0 {
+		t.Fatalf("file changed: %d bytes, %d write-backs", len(w.c.data), c.writes)
+	}
+	if _, err := w.WriteAt([]byte("abc"), 10); err != nil || len(w.c.data) != 13 {
+		t.Fatalf("small write: %v, %d bytes", err, len(w.c.data))
 	}
 }

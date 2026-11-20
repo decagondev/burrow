@@ -70,6 +70,9 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	}
 	p.mu.Lock()
 	out.Comm = comm(p.Path)
+	if p.main != nil {
+		out.Comm = p.main.nameLocked()
+	}
 	out.Cmdline, out.Environ = p.argv, p.envp
 	out.Start = p.start
 	out.UID, out.GID = p.cred.UID, p.cred.GID
@@ -112,7 +115,7 @@ func (p *Process) tasksLocked() ([]procfs.Task, bool) {
 	now, running := time.Now().UnixNano(), false
 	tasks := make([]procfs.Task, 0, len(p.threads))
 	for _, t := range p.threads {
-		task := procfs.Task{TID: t.TID, State: 'S'}
+		task := procfs.Task{TID: t.TID, State: 'S', Comm: t.nameLocked()}
 		if t.running(now) {
 			task.State, running = 'R', true
 		}

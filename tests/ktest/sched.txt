@@ -9,4 +9,5 @@ futex_timeout_and_eagain
 sse_state_per_thread
 avx_state_per_thread
 bug0023_join_twice
+bug0050_many_threads
 bug0053_kprint_guard_waits

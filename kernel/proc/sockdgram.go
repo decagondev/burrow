@@ -83,7 +83,7 @@ func (s *sockEnd) target(key string) (*sockEnd, int64) {
 
 // sendDefault is write(2) on an unconnected datagram socket: to its
 // default peer (connect), ENOTCONN without one.
-func (s *sockEnd) sendDefault(b []byte, cred peerCred, cancel <-chan struct{}) (int, error) {
+func (s *sockEnd) sendDefault(b []byte, cred peerCred, block bool, cancel <-chan struct{}) (int, error) {
 	s.mu.Lock()
 	key := s.dest
 	s.mu.Unlock()
@@ -94,7 +94,7 @@ func (s *sockEnd) sendDefault(b []byte, cred peerCred, cancel <-chan struct{}) (
 	if e < 0 {
 		return 0, syscall.Errno(-e)
 	}
-	return s.sendTo(dst, b, nil, cred, true, cancel)
+	return s.sendTo(dst, b, nil, cred, block, cancel)
 }
 
 // sendTo queues one datagram from e in dst's mailbox. It owns fds.

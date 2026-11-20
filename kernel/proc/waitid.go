@@ -25,6 +25,20 @@ const (
 	siginfoSize = 128
 )
 
+// childExited wakes everyone waiting for p's children: init's reaper by
+// its token, and every thread in waitChild by closing childGen. One token
+// woke one of several threads waiting for different children, which went
+// back to sleep, and the thread the child was for never woke (BUG-0051:
+// regrtest's workers, a thread waiting for each). Called with s.mu held.
+func (p *Process) childExited() {
+	select {
+	case p.childEvent <- struct{}{}:
+	default: // already signalled
+	}
+	close(p.childGen)
+	p.childGen = make(chan struct{})
+}
+
 // waitChild waits for a child that match accepts to be a zombie and
 // returns it, reaped unless keep. -ECHILD when no child matches; with
 // noHang, (nil, 0) when none has exited yet; -EINTR on a signal.
@@ -48,6 +62,7 @@ func (t *Thread) waitChild(match func(c *Process) bool, noHang, keep bool) (*Pro
 			delete(p.children, found.PID)
 			delete(s.byPID, found.PID)
 		}
+		exited := p.childGen // closed by the next exit, which this scan missed
 		s.mu.Unlock()
 		switch {
 		case found != nil:
@@ -61,7 +76,7 @@ func (t *Thread) waitChild(match func(c *Process) bool, noHang, keep bool) (*Pro
 			return nil, 0
 		}
 		select {
-		case <-p.childEvent:
+		case <-exited:
 		case <-t.cancel():
 			return nil, -int64(syscall.EINTR)
 		}

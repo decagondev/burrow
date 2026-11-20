@@ -121,30 +121,6 @@ func onlineMask() uint64 {
 	return 1<<uint(n) - 1
 }
 
-// sched_setaffinity(pid, len, mask): accepted when the mask holds a CPU
-// that is online; the nucleus keeps running the threads anywhere (affinity
-// is not enforced, W20).
-func sysSchedSetaffinityFn(p *Process, a [6]uint64) (int64, bool) {
-	if e := p.schedTarget(a[0]); e < 0 {
-		return ok(e)
-	}
-	if a[1] == 0 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	var b [8]byte
-	n := a[1]
-	if n > 8 {
-		n = 8
-	}
-	if err := p.mem.CopyIn(a[2], b[:n]); err != nil {
-		return ok(errno(err))
-	}
-	if binary.LittleEndian.Uint64(b[:])&onlineMask() == 0 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	return ok(0)
-}
-
 // membarrier(cmd, flags, cpu): no barrier commands; QUERY says so.
 func sysMembarrierFn(p *Process, a [6]uint64) (int64, bool) {
 	if a[0] == membarrierQuery && a[1] == 0 {
@@ -156,7 +132,7 @@ func sysMembarrierFn(p *Process, a [6]uint64) (int64, bool) {
 func init() {
 	for nr, h := range map[uint64]handler{
 		318: sysGetrandomFn, 99: sysSysinfoFn, 95: sysUmaskFn,
-		143: sysSchedGetparamFn, 145: sysSchedGetschedulerFn, 203: sysSchedSetaffinityFn,
+		143: sysSchedGetparamFn, 145: sysSchedGetschedulerFn,
 		324: sysMembarrierFn,
 	} {
 		table[nr] = h

@@ -41,7 +41,6 @@
 #define CR4_PCIDE        (1ull << 17)     /* needs long mode already: never set by the trampoline */
 #define OP_JMP_SELF      0xFEEBu          /* "jmp $": REG-0008 writes it over the trampoline (a hlt resumes on the next SIPI) */
 /* AP stacks: per CPU an idle stack and three IST stacks, each above a guard page. */
-#define AP_STACK_REGION  0xFFFFFFFFC0200000ull
 #define AP_STACK_BYTES   16384ull
 #define AP_STACK_SLOT    (AP_STACK_BYTES + PAGE_4K)
 #define AP_STACKS        4u

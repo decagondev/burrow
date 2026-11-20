@@ -59,6 +59,18 @@ type VT struct {
 func New() *VT { return &VT{kb: KXlate} }
 
 func (v *VT) KbMode() int { v.mu.Lock(); defer v.mu.Unlock(); return v.kb }
+
+// KeyboardOwner is the process that took the keyboard out of K_XLATE (0:
+// none). It reads the console as Linux's X server reads the VT it opened
+// for itself (BUG-0058).
+func (v *VT) KeyboardOwner() int {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.kb == KXlate {
+		return 0
+	}
+	return v.kbPID
+}
 func (v *VT) KDMode() int { v.mu.Lock(); defer v.mu.Unlock(); return v.kd }
 func (v *VT) VTMode() Mode {
 	v.mu.Lock()

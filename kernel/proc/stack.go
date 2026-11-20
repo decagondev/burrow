@@ -5,10 +5,14 @@ import (
 	"errors"
 )
 
-// The user stack: StackSize bytes ending at StackTop, mapped up front.
+// The user stack: StackSize bytes ending at StackTop, a demand-zero area
+// (pages get frames when touched), so it costs only what a program uses.
+// 8 MiB is Linux's RLIMIT_STACK default, which programs assume (BUG-0043:
+// CPython on musl takes 4 MB of C stack for granted, and the 256 KiB
+// Burrow mapped up front until W29 ran out in deep recursion: SIGSEGV).
 const (
 	StackTop  = 0x7FFF_FFFF_0000
-	StackSize = 256 << 10
+	StackSize = 8 << 20
 )
 
 // auxv types (Linux include/uapi/linux/auxvec.h)

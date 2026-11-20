@@ -3,7 +3,10 @@ package proc
 import (
 	"encoding/binary"
 	"io"
+	"io/fs"
 	"syscall"
+
+	"gvisor.dev/gvisor/pkg/tcpip"
 )
 
 // Linux x86-64 numbers of the calls implemented (docs/02-architecture/POSIX_COVERAGE.md).
@@ -50,9 +53,9 @@ type handler func(p *Process, a [6]uint64) (res int64, exited bool)
 func ok(r int64) (int64, bool) { return r, false }
 
 var table = map[uint64]handler{
-	sysOpen: sysOpenFn, sysClose: sysCloseFn,
+	sysClose: sysCloseFn,
 	sysFstat: sysFstatFn, sysLseek: sysLseekFn, sysMmap: sysMmapFn, sysMunmap: sysMunmapFn,
-	sysBrk: sysBrkFn, sysPrctl: sysPrctlFn, sysClockGettime: sysClockGettimeFn, sysOpenat: sysOpenatFn,
+	sysBrk:     sysBrkFn,
 	sysGetppid: sysGetppidFn, sysGetpid: pidFn,
 }
 
@@ -92,6 +95,13 @@ func (t *Thread) write(fd uint64, b []byte) int64 {
 	return r
 }
 
+// nowWriter is a file whose writes may block (a pipe), with the write
+// O_NONBLOCK asks for: what fits now, EAGAIN if nothing does.
+type nowWriter interface {
+	Canceller
+	WriteNow(b []byte) (int, error)
+}
+
 func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	p := t.p
 	f := p.fds.get(fd)
@@ -107,10 +117,19 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	}
 	var n int
 	var err error
+	block := f.flags&oNonblock == 0
 	switch w := device(f).(type) {
 	case *sockEnd: // a socket: the chunk carries the writer's pid (SCM_CREDENTIALS)
-		n, err = w.sendFrom(b, p.peerCred(), t.cancel())
-	case Canceller: // a pipe: may block until a reader makes room
+		n, err = w.sendFrom(b, p.peerCred(), block, t.cancel())
+	case *inetSock: // O_NONBLOCK writes what fits (BUG-0049)
+		n, err = w.send(b, tcpip.WriteOptions{}, block, t.cancel())
+	case nowWriter: // a pipe: O_NONBLOCK writes what fits (BUG-0044)
+		if !block {
+			n, err = w.WriteNow(b)
+		} else {
+			n, err = w.WriteCancel(b, t.cancel()) // may block until a reader makes room
+		}
+	case Canceller:
 		n, err = w.WriteCancel(b, t.cancel())
 	case io.Writer: // a device or a writable file
 		n, err = w.Write(b)
@@ -207,6 +226,11 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	if wouldBlock(f, pollIn) {
 		return nil, -int64(syscall.EAGAIN)
 	}
+	if tf, isT := device(f).(ttyFile); isT { // the foreground job reads its terminal (BUG-0041)
+		if e := t.backgroundRead(tf.t); e != 0 {
+			return nil, e
+		}
+	}
 	buf := make([]byte, min(n, maxIO))
 	var k int
 	var err error
@@ -228,7 +252,13 @@ func sysLseekFn(p *Process, a [6]uint64) (int64, bool) {
 	if f == nil {
 		return ok(-int64(syscall.EBADF))
 	}
+	if _, isDir := f.f.(fs.ReadDirFile); isDir {
+		return ok(seekDir(f, int64(a[1]), int(a[2])))
+	}
 	s, isSeeker := f.f.(io.Seeker)
+	if !isSeeker {
+		s, isSeeker = device(f).(io.Seeker) // a device that seeks (/dev/null)
+	}
 	if !isSeeker {
 		return ok(-int64(syscall.ESPIPE))
 	}

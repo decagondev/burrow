@@ -9,7 +9,9 @@ package proc
 // Docs: POSIX_COVERAGE.md.
 
 import (
+	"errors"
 	"io/fs"
+	"path"
 	"syscall"
 
 	"burrow/kernel/vfs"
@@ -69,7 +71,8 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	id := execCred(&cred, s.files, file)
 	im, err := s.prepare("/"+file, prog, argv, envp, id)
 	if err != nil {
-		return -int64(syscall.ENOEXEC)
+		s.log.Warnf("pid %d (%s): execve /%s: %v", p.PID, path.Base(p.Path), file, err)
+		return execErrno(err)
 	}
 	t.endOthers()
 	if err := s.nu.SetSpace(t.nt, im.mem.Space()); err != nil {
@@ -84,7 +87,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	old := p.mem
 	p.mu.Lock()
 	delete(p.threads, t.TID)
-	t.TID, t.fs, t.altSP, t.altSize, t.clearTID = p.PID, 0, 0, 0, 0
+	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
 	p.threads[t.TID], p.main = t, t
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
 	if len(argv) == 0 {
@@ -176,4 +179,17 @@ func (p *Process) strings(va uint64) ([]string, error) {
 		return nil, nil
 	}
 	return nil, syscall.E2BIG
+}
+
+// execErrno is execve's answer when loading the new image failed: the
+// errno underneath (ENOMEM when memory or a nucleus table ran out, EIO for
+// a read the disk refused) or, for a program that is not one Burrow runs,
+// ENOEXEC (BUG-0042: every failure had been ENOEXEC, so CPython's test
+// runner reported "Exec format error" for its own python3 under load).
+func execErrno(err error) int64 {
+	var e syscall.Errno
+	if errors.As(err, &e) {
+		return -int64(e)
+	}
+	return -int64(syscall.ENOEXEC)
 }

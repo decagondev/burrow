@@ -9,6 +9,7 @@
 #include "boot.h"
 #include "errno.h"
 #include "lib_string.h"
+#include "spinlock.h"
 
 #define INTERRUPT 0xFFFF0100ull
 #define MS        (1000ull * 1000)
@@ -138,5 +139,30 @@ int kt_uthread_fork_exec(void) {
     KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);
     parent.as = nu(0x1010, 0, 0, 0, 0, 0);                    /* uproc_free destroys a space */
     KT_CHECK(uproc_free(&parent) == 0 && uproc_free(&child) == 0 && uproc_free(&image) == 0);
+    return 0;
+}
+
+/* BUG-0060: a kill joins the thread and unmaps its kernel stack, where its
+ * saved frame lives; until the slot is free the thread is still found, so a
+ * register read beside the kill must be refused once the kill has begun
+ * (uthread_kill sets killed first, under the lock uthread_regs holds). */
+int kt_bug0060_regs_of_a_killed_thread(void) {
+    struct uproc p;
+    KT_CHECK(uproc_new(&p, two_exits, sizeof two_exits, CODE_VA) == 0);
+    long tid = nu(0x1020, p.as, CODE_VA, STACK_TOP, 0, 0);
+    KT_CHECK(tid > 0);
+    KT_CHECK(next_req() == 1 && g_req[1] == 39);
+    struct thread *t = thread_find((uint32_t)tid);
+    KT_CHECK(t != 0);
+    uint64_t f = irq_save();
+    t->killed = 1;                                            /* a kill's first step */
+    irq_restore(f);
+    long read = regs(tid, 0), write = regs(tid, 1);
+    f = irq_save();
+    t->killed = 0;                                            /* let the real kill own the join */
+    irq_restore(f);
+    KT_CHECK(read == -EBUSY && write == -EBUSY);
+    KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);
+    KT_CHECK(uproc_free(&p) == 0);
     return 0;
 }

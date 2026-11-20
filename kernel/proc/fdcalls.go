@@ -2,7 +2,9 @@ package proc
 
 import (
 	"encoding/binary"
+	"io"
 	"io/fs"
+	"path"
 	"syscall"
 	"time"
 )
@@ -11,7 +13,7 @@ import (
 func init() {
 	for nr, h := range map[uint64]handler{
 		4: sysStatFn, 6: sysLstatFn, 21: sysAccessFn, 22: sysPipeFn, 32: sysDupFn, 33: sysDup2Fn,
-		63: sysUnameFn, 72: sysFcntlFn, 79: sysGetcwdFn, 80: sysChdirFn, 81: sysFchdirFn,
+		63: sysUnameFn, 79: sysGetcwdFn, 80: sysChdirFn, 81: sysFchdirFn,
 		83: sysMkdirFn, 84: sysRmdirFn, 87: sysUnlinkFn, 217: sysGetdents64Fn, 258: sysMkdiratFn,
 		262: sysNewfstatatFn, 263: sysUnlinkatFn, 269: sysFaccessatFn, 292: sysDup3Fn,
 		293: sysPipe2Fn, 439: sysFaccessat2Fn,
@@ -105,6 +107,8 @@ const (
 	fSetlkw       = 7
 	fUnlck        = 2 // struct flock's l_type: F_UNLCK
 	fDupfdCloexec = 1030
+	fSetpipeSz    = 1031 // W29-S03
+	fGetpipeSz    = 1032
 	fdCloexec     = 1
 	oStatusFlags  = oAppend | 0x800 /* O_NONBLOCK */
 )
@@ -139,17 +143,27 @@ func sysFcntlFn(p *Process, a [6]uint64) (int64, bool) {
 		f.flags = f.flags&^oStatusFlags | int(a[2])&oStatusFlags
 		f.mu.Unlock()
 		if w, isW := f.f.(*wfile); isW {
-			w.mu.Lock()
+			w.c.mu.Lock()
 			w.append = int(a[2])&oAppend != 0
-			w.mu.Unlock()
+			w.c.mu.Unlock()
 		}
 		return ok(0)
-	case fSetlk, fSetlkw:
-		return ok(0) // record locks are not kept: every lock is granted (busybox's passwd asks for one)
-	case fGetlk: // and none is ever held: l_type = F_UNLCK
-		var t [2]byte
-		t[0] = fUnlck
-		return ok(errno(p.mem.CopyOut(a[2], t[:])))
+	case fGetpipeSz, fSetpipeSz:
+		end, isPipe := f.f.(interface{ pipeOf() *pipe })
+		if !isPipe {
+			return ok(-int64(syscall.EBADF)) // Linux: not a pipe
+		}
+		pp := end.pipeOf()
+		if a[1] == fGetpipeSz {
+			pp.mu.Lock()
+			defer pp.mu.Unlock()
+			return ok(int64(pp.capacity()))
+		}
+		n, err := pp.resize(a[2], p.Cred().UID[1] == 0)
+		if err != nil {
+			return ok(errno(err))
+		}
+		return ok(int64(n))
 	}
 	return ok(-int64(syscall.EINVAL))
 }
@@ -167,7 +181,11 @@ func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.dirRead {
-		ents, err := rd.ReadDir(-1)
+		ents, err := rd.ReadDir(-1) // the handle lists its entries once
+		if f.dirListed && f.path != "" {
+			ents, err = fs.ReadDir(p.sys.files, f.path) // after a rewind: the directory as it is now
+		}
+		f.dirListed = true
 		if err != nil {
 			return ok(errno(err))
 		}
@@ -175,23 +193,23 @@ func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) {
 		f.dirRead = true
 	}
 	var out []byte
-	for len(f.dirents) > 0 {
-		e := f.dirents[0]
+	for f.dirPos < len(f.dirents) {
+		e := f.dirents[f.dirPos]
 		rec := 19 + len(e.Name()) + 1
 		rec = (rec + 7) &^ 7
 		if uint64(len(out)+rec) > a[2] {
 			break
 		}
 		b := make([]byte, rec)
-		binary.LittleEndian.PutUint64(b[0:], uint64(len(out)+1)|1<<40) // a made-up inode
-		binary.LittleEndian.PutUint64(b[8:], uint64(len(out)+rec))
+		binary.LittleEndian.PutUint64(b[0:], p.direntIno(f, e))
+		binary.LittleEndian.PutUint64(b[8:], uint64(f.dirPos+1)) // d_off: where the next entry is, for lseek
 		binary.LittleEndian.PutUint16(b[16:], uint16(rec))
 		b[18] = direntType(e.Type())
 		copy(b[19:], e.Name())
 		out = append(out, b...)
-		f.dirents = f.dirents[1:]
+		f.dirPos++
 	}
-	if len(out) == 0 && len(f.dirents) > 0 {
+	if len(out) == 0 && f.dirPos < len(f.dirents) {
 		return ok(-int64(syscall.EINVAL)) // buffer smaller than one entry
 	}
 	if err := p.mem.CopyOut(a[1], out); err != nil {
@@ -246,3 +264,59 @@ func sysUnameFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	return ok(errno(p.mem.CopyOut(a[0], b)))
 }
+
+// direntIno is the inode number stat gives e in f's directory (BUG-0045:
+// getdents64 made one up, so os.scandir's inode() differed from stat's).
+func (p *Process) direntIno(f *file, e fs.DirEntry) uint64 {
+	name := path.Join(f.path, e.Name())
+	var info fs.FileInfo
+	var err error
+	switch e.Name() {
+	case ".":
+		info, err = f.f.Stat()
+	case "..":
+		name = path.Dir(f.path)
+		info, err = fs.Stat(p.sys.files, name)
+	default:
+		info, err = e.Info()
+	}
+	if err != nil {
+		return inoOf(name, nil)
+	}
+	return inoOf(name, info)
+}
+
+// seekDir is lseek on a directory (BUG-0045): SEEK_SET to a position
+// getdents64 gave as d_off (0 reads the directory again, as rewinddir
+// expects), SEEK_CUR 0 tells where it is; anything else is EINVAL.
+func seekDir(f *file, off int64, whence int) int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case whence == io.SeekStart && off == 0:
+		f.dirRead, f.dirents, f.dirPos = false, nil, 0
+		return 0
+	case whence == io.SeekStart && off > 0:
+		f.dirPos = int(min(off, 1<<30))
+		return off
+	case whence == io.SeekCurrent && off == 0:
+		return int64(f.dirPos)
+	}
+	return -int64(syscall.EINVAL)
+}
+
+// fcntl: the lock commands (locks.go) need the calling thread, as
+// F_SETLKW waits; everything else is sysFcntlFn.
+func sysFcntlThreadFn(t *Thread, a [6]uint64) (int64, bool) {
+	switch a[1] {
+	case fGetlk, fSetlk, fSetlkw, fOfdGetlk, fOfdSetlk, fOfdSetlkw:
+		f := t.p.fds.get(a[0])
+		if f == nil {
+			return ok(-int64(syscall.EBADF))
+		}
+		return ok(t.fcntlLock(f, a[1], a[2]))
+	}
+	return sysFcntlFn(t.p, a)
+}
+
+func init() { ttable[72] = sysFcntlThreadFn }

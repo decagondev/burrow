@@ -104,6 +104,8 @@ func (m *Mem) maps(exe string, brkStart, brk uint64) []procfs.Map {
 			e.Name, e.Offset = "/"+a.shm.name, uint64(a.off)
 		case a.start >= brkStart && a.end <= pageUp(brk):
 			e.Name = "[heap]"
+		case a.start >= StackTop-StackSize && a.end <= StackTop: // a demand-zero area since BUG-0043
+			e.Name = "[stack]"
 		}
 		out = append(out, e)
 	}

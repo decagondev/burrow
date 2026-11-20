@@ -28,6 +28,9 @@ type System struct {
 	console io.Writer
 	log     *klog.Logger
 	names   sockNames // bound Unix socket names (socknames.go)
+	written written   // regular files' contents while open for writing (wshare.go)
+	locks   lockTable // record locks (locks.go)
+	fifos   fifoTable // open named pipes (fifo.go)
 
 	mu                   sync.Mutex
 	byTID                map[uint64]*Thread  // live threads, by nucleus thread
@@ -134,7 +137,7 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 		err = s.loadInterp(mem, &img)
 	}
 	if err == nil {
-		err = mem.MapAnon(StackTop-StackSize, StackSize, ProtWrite)
+		err = mem.Reserve(StackTop-StackSize, StackSize, ProtWrite, false) // demand-zero (BUG-0043)
 	}
 	if err == nil {
 		id.Sysinfo, err = s.mapVdso(mem) // W25-S02: AT_SYSINFO_EHDR
@@ -191,9 +194,21 @@ func (s *System) Spawn(file string, argv, envp []string) (*Process, error) {
 }
 
 func (s *System) newProcess(file string, mem *Mem, fds *fdTable) *Process {
-	return &Process{PID: s.newID(), Path: file, sys: s, mem: mem, fds: fds, mmapNext: mmapBase,
-		cwd: "/", umask: defaultUmask, children: map[int]*Process{}, childEvent: make(chan struct{}, 1), done: make(chan struct{}),
+	p := &Process{PID: s.newID(), Path: file, sys: s, mem: mem, fds: fds, mmapNext: mmapBase,
+		cwd: "/", umask: defaultUmask, children: map[int]*Process{}, childEvent: make(chan struct{}, 1), childGen: make(chan struct{}), done: make(chan struct{}),
 		threads: map[int]*Thread{}, start: time.Since(bootTime)}
+	fds.onClose = s.lockCloser(p.PID)
+	return p
+}
+
+// lockCloser is a process's close hook: closing any descriptor of a file
+// drops the process's record locks on it (BUG-0048).
+func (s *System) lockCloser(pid int) func(*file) {
+	return func(f *file) {
+		if f.path != "" {
+			s.locks.drop(pid, f.path)
+		}
+	}
 }
 
 // newID hands out the next pid or tid.
@@ -277,7 +292,7 @@ func (s *System) handle(r Request) {
 	}
 	t.enter(r.Nr)
 	res, exited := t.syscall(r.Nr, r.Args)
-	t.leave()
+	t.leave(res)
 	if !exited {
 		t.finish(res, r.Nr) // a pending signal runs before the thread returns
 	}

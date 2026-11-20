@@ -137,7 +137,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(SMP) $(QEMU_ACCEL) $(
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: python python-census python-smoke python-smoke-run nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: python python-census python-smoke python-smoke-run python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -548,7 +548,10 @@ busybox: | $(BUILD)
 $(BUILD)/initrd-busybox.tar: $(BUILD)/initrd.tar $(BUILD)/busybox
 	rm -rf $(BUILD)/initrd-busybox-root && cp -R $(BUILD)/initrd-root $(BUILD)/initrd-busybox-root
 	cp $(BUILD)/busybox $(BUILD)/initrd-busybox-root/bin/busybox
-	python3 scripts/mkinitrd.py $(BUILD)/initrd-busybox-root $@  # modes by content (W19-S04)
+	# modes by content (W19-S04); /bin/sh is busybox's ash, a POSIX shell, as
+	# programs that run "sh -c" or #!/bin/sh scripts expect (W29-S03: CPython's
+	# subprocess, os.system and test scripts); user/sh stays /bin/sh elsewhere
+	python3 scripts/mkinitrd.py $(BUILD)/initrd-busybox-root $@ 'bin/sh->busybox'
 GO_BUSYBOX_PAYLOADS = -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd-busybox.tar
 $(BUILD)/go-busybox.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-busybox.tar
 	$(MKIMAGE_GO) $(GO_BUSYBOX_PAYLOADS) >/dev/null
@@ -1130,17 +1133,46 @@ $(BUILD)/python-data.img: $(BUILD)/python-root/bin/python3 user/python/python.en
 # PYDATA disk on hdb and the test scripts (tests/py, the PYTESTS disk, at
 # /mnt) on hdc: python3 -c, its start-up timed, tests/py/census.py (every
 # area ok, as on the host), a failing script, json.tool in a pipe and the
-# basic REPL (skips without make busybox python).
-PY_TESTS := $(wildcard tests/py/*.py)
+# basic REPL (skips without make busybox python); since W29-S03 five of
+# CPython's own test files (test_stat, poll, epoll, pty, fcntl).
+# W29-S03: the disk also holds CPython's test package (build/python-test,
+# made by make python) at /mnt/lib/test.
+PY_TESTS := $(wildcard tests/py/*.py tests/py/*.txt)
 PY_DRIVES = $(call data_drive,$(BUILD)/python-data.img,1) $(call data_drive,$(BUILD)/py-tests.img,2)
-$(BUILD)/py-tests.img: $(PY_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
-	rm -rf $(BUILD)/py-tests && mkdir -p $(BUILD)/py-tests && cp $(PY_TESTS) $(BUILD)/py-tests/
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label pytests -size 64 ../$(BUILD)/py-tests
+$(BUILD)/py-tests.img: $(PY_TESTS) $(BUILD)/python-root/bin/python3 $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
+	rm -rf $(BUILD)/py-tests && mkdir -p $(BUILD)/py-tests/lib && cp $(PY_TESTS) $(BUILD)/py-tests/
+	cp -R $(BUILD)/python-test/test $(BUILD)/py-tests/lib/
+	grep -v '^#' tests/py/regrtest-ignore.txt | grep . > $(BUILD)/py-tests/regrtest-ignore  # no comments for --ignorefile
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label pytests -size 192 ../$(BUILD)/py-tests
 python-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/python-root/bin/python3 ]; then $(MAKE) --no-print-directory python-smoke-run; \
 	else echo "PYTHON SMOKE SKIP (make busybox python builds what it needs)"; fi
 python-smoke-run: $(BUILD)/go-busybox.img $(BUILD)/python-data.img $(BUILD)/py-tests.img
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/python.txt 300 tests/smoke/keys/python.keys
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/python.txt 900 tests/smoke/keys/python.keys
+
+# CPython's own tests (W29-S03): python-host-tests runs
+# tests/py/regrtest-list.txt on the host with build/python-root and the
+# test tree (JUnit XML in build/regrtest-host.xml; some cases fail there
+# too: musl's, and the zipped library's); python-tests boots go-busybox.img
+# with 2 GiB, runs the same list (-j0) with its log and JUnit XML on a copy
+# of the PYTESTS disk, reads them back with mkfat -cat and compares case by
+# case (tests/py/regrtest-compare.py, skips.txt). Not in make test: hours
+# on TCG.
+PY_TEST_LIST = $(shell grep -v '^\#' tests/py/regrtest-list.txt)
+python-host-tests: $(BUILD)/python-root/bin/python3
+	cd /tmp && PYTHONPATH=$(CURDIR)/$(BUILD)/python-test $(CURDIR)/$(BUILD)/python-root/bin/python3 -m test -j8 --timeout 600 \
+		--junit-xml $(CURDIR)/$(BUILD)/regrtest-host.xml $(PY_TEST_LIST) > $(CURDIR)/$(BUILD)/regrtest-host.log 2>&1 || true
+	tail -6 $(BUILD)/regrtest-host.log
+python-tests: $(BUILD)/go-busybox.img $(BUILD)/python-data.img $(BUILD)/py-tests.img
+	@[ -f $(BUILD)/regrtest-host.xml ] || $(MAKE) --no-print-directory python-host-tests
+	cp $(BUILD)/py-tests.img $(BUILD)/py-tests-run.img
+	MEM=2G QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/python-data.img,1) $(call data_drive,$(BUILD)/py-tests-run.img,2)" \
+		SMOKE_NAME=python-tests tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/python-tests.txt 21600 tests/smoke/keys/python-tests.keys
+	cd kernel && $(GO) run ./cmd/mkfat -cat ../$(BUILD)/py-tests-run.img regrtest.log > ../$(BUILD)/regrtest-burrow.log
+	-cd kernel && $(GO) run ./cmd/mkfat -cat ../$(BUILD)/py-tests-run.img free.log > ../$(BUILD)/regrtest-burrow-free.log
+	cd kernel && $(GO) run ./cmd/mkfat -cat ../$(BUILD)/py-tests-run.img regrtest.xml > ../$(BUILD)/regrtest-burrow.xml
+	tail -8 $(BUILD)/regrtest-burrow.log
+	python3 tests/py/regrtest-compare.py $(BUILD)/regrtest-host.xml $(BUILD)/regrtest-burrow.xml tests/py/skips.txt
 
 # ssh (W24-S02): `make ssh-census` takes dropbear's system calls on the
 # host; ssh-smoke boots go-unix.img on a fresh test root with the NETDATA

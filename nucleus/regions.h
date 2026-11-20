@@ -3,13 +3,15 @@
  * A reservation owns addresses, not memory: frames appear only when part
  * of it is committed (vm_region.c). The Go runtime reserves far more than
  * the machine's RAM up front (PIT-05), so this must never allocate frames.
- * Kept sorted by start; neighbours are never merged (simpler, and release
- * can split one in two). */
+ * Kept sorted by start, and a reservation that touches a neighbour joins
+ * it, so no two entries are adjacent: the Go heap grows by many small
+ * neighbouring mmaps, which filled 64 separate entries (BUG-0052).
+ * Release may split one in two. */
 #ifndef NUCLEUS_REGIONS_H
 #define NUCLEUS_REGIONS_H
 #include <stdint.h>
 
-#define REGIONS_MAX 64u
+#define REGIONS_MAX 512u /* separate ranges at once (64 until BUG-0052) */
 
 struct region { uint64_t start, len; };
 

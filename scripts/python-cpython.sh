@@ -43,8 +43,18 @@ tar -C "$STAGE$MOUNT/lib" -cf - \
 "$HOSTPY/bin/python$PYV" "$ROOT/scripts/python-zip.py" "$OUT/lib"
 cp "$ROOT/user/python/python.env" "$OUT/python.env"
 
+# W29-S03: CPython's own tests, for the PYTESTS disk (never the PYDATA
+# disk): the test package as a tree with unchecked-hash .pyc, which the
+# smokes find at /mnt/lib/test (PYTHONPATH=/mnt/lib). Some of its files are
+# not valid Python on purpose, so compileall's status is not checked.
+TESTOUT="${PY_TEST_OUT:-$(dirname "$OUT")/python-test}"
+rm -rf "$TESTOUT" && mkdir -p "$TESTOUT"
+tar -C "$STAGE$MOUNT/lib/python$PYV" -cf - --exclude='__pycache__' test | tar -C "$TESTOUT" -xf -
+"$HOSTPY/bin/python$PYV" -m compileall -q -j0 --invalidation-mode unchecked-hash -d /mnt/lib/test "$TESTOUT/test" \
+  > "$CACHE/build/compile-tests.log" 2>&1 || true
+
 # FAT folds case: two names that differ only in case would be one file.
-"$HOSTPY/bin/python$PYV" - "$OUT" <<'EOF'
+"$HOSTPY/bin/python$PYV" - "$OUT" "$TESTOUT" <<'EOF'
 import os, sys
 for top in sys.argv[1:]:
     seen = {}
@@ -56,3 +66,4 @@ for top in sys.argv[1:]:
             seen[k] = os.path.join(d, n)
 EOF
 echo "python: CPython $PY ($(du -m "$OUT/bin/python3" | cut -f1) MiB) and its library ($(du -sm "$OUT/lib" | cut -f1) MiB) -> $OUT"
+echo "python: its tests ($(du -sm "$TESTOUT" | cut -f1) MiB) -> $TESTOUT"

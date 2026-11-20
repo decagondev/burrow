@@ -3,9 +3,12 @@ package proc
 // itimer.go - interval timers (W16-S02: TinyX's scheduler runs on SIGALRM):
 // setitimer, getitimer and alarm. ITIMER_REAL counts wall time and sends
 // SIGALRM, again every interval when one is set; a Go timer does the
-// waiting. ITIMER_VIRTUAL and ITIMER_PROF are kept and reported but never
-// fire: Burrow does not measure a process's CPU time. As on Linux, timers
-// survive execve, a fork's child starts with none, and exit stops them.
+// waiting. ITIMER_VIRTUAL counts the process's user time and sends
+// SIGVTALRM, ITIMER_PROF its user and system time and sends SIGPROF
+// (W29-S03: the nucleus has counted CPU time since W23-S02; until then they
+// were kept and never fired): while one is armed a goroutine reads the
+// process's CPU time every cpuTimerTick. As on Linux, timers survive
+// execve, a fork's child starts with none, and exit stops them.
 // Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
@@ -19,7 +22,10 @@ const (
 	itimerVirtual = 1
 	itimerProf    = 2
 	sigALRM       = 14
-	itimervalLen  = 32 // struct itimerval {timeval interval, value}
+	sigVTALRM     = 26
+	sigPROF       = 27
+	cpuTimerTick  = 10 * time.Millisecond // how often an armed CPU timer looks at the time used
+	itimervalLen  = 32                    // struct itimerval {timeval interval, value}
 )
 
 // itimer is one interval timer; p.mu guards it.
@@ -27,16 +33,35 @@ type itimer struct {
 	t        *time.Timer // ITIMER_REAL only
 	due      time.Time   // when it next fires; zero when disarmed
 	interval time.Duration
-	value    time.Duration // the CPU-time timers: kept, never counted down
+	target   time.Duration // the CPU-time timers: the CPU time they fire at (0: disarmed)
+}
+
+// cpuNow is the CPU time timer which counts: user time, or user and system.
+func cpuNow(which int, c cpuTimes) time.Duration {
+	if which == itimerVirtual {
+		return c.user
+	}
+	return c.total()
 }
 
 // arm sets p's timer which to fire after value, then every interval; it
-// returns what was left of the old one (p.mu held).
-func (p *Process) arm(which int, value, interval time.Duration) (oldValue, oldInterval time.Duration) {
+// returns what was left of the old one (p.mu held; used is p's CPU time).
+func (p *Process) arm(which int, value, interval time.Duration, used cpuTimes) (oldValue, oldInterval time.Duration) {
 	it := &p.timers[which]
 	oldInterval = it.interval
 	if which != itimerReal {
-		oldValue, it.value, it.interval = it.value, value, interval
+		now := cpuNow(which, used)
+		if it.target != 0 {
+			oldValue = max(it.target-now, time.Microsecond)
+		}
+		it.target, it.interval = 0, interval
+		if value > 0 {
+			it.target = now + value
+			if !p.cpuWatch {
+				p.cpuWatch = true
+				go p.watchCPU()
+			}
+		}
 		return oldValue, oldInterval
 	}
 	if !it.due.IsZero() {
@@ -71,6 +96,42 @@ func (p *Process) alarm() {
 	}
 }
 
+// watchCPU fires the CPU-time timers while either is armed.
+func (p *Process) watchCPU() {
+	for {
+		time.Sleep(cpuTimerTick)
+		used := p.cpu()
+		var sigs []int
+		p.mu.Lock()
+		armed := false
+		for which, sig := range map[int]int{itimerVirtual: sigVTALRM, itimerProf: sigPROF} {
+			it := &p.timers[which]
+			if it.target == 0 {
+				continue
+			}
+			if now := cpuNow(which, used); now >= it.target {
+				sigs = append(sigs, sig)
+				it.target = 0
+				if it.interval > 0 {
+					it.target = now + it.interval
+				}
+			}
+			armed = armed || it.target != 0
+		}
+		done := p.exited || !armed
+		if done {
+			p.cpuWatch = false
+		}
+		p.mu.Unlock()
+		for _, sig := range sigs {
+			p.send(sig, sigInfo{signo: int32(sig), code: siKernel})
+		}
+		if done {
+			return
+		}
+	}
+}
+
 // stopTimers is exit's: nothing fires for a dead process.
 func (p *Process) stopTimers() {
 	p.mu.Lock()
@@ -94,11 +155,14 @@ func putTimeval(b []byte, d time.Duration) {
 	binary.LittleEndian.PutUint64(b[8:], uint64(d%time.Second/time.Microsecond))
 }
 
-// remaining is what getitimer reports for which (p.mu held).
-func (p *Process) remaining(which int) (time.Duration, time.Duration) {
+// remaining is what getitimer reports for which (p.mu held; used is p's CPU time).
+func (p *Process) remaining(which int, used cpuTimes) (time.Duration, time.Duration) {
 	it := p.timers[which]
 	if which != itimerReal {
-		return it.value, it.interval
+		if it.target == 0 {
+			return 0, it.interval
+		}
+		return max(it.target-cpuNow(which, used), time.Microsecond), it.interval
 	}
 	if it.due.IsZero() {
 		return 0, it.interval
@@ -125,8 +189,9 @@ func sysSetitimerFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(-int64(syscall.EINVAL))
 		}
 	}
+	used := p.cpu()
 	p.mu.Lock()
-	oldValue, oldInterval := p.arm(which, value, interval)
+	oldValue, oldInterval := p.arm(which, value, interval, used)
 	p.mu.Unlock()
 	if a[2] != 0 {
 		b := make([]byte, itimervalLen)
@@ -143,8 +208,9 @@ func sysGetitimerFn(p *Process, a [6]uint64) (int64, bool) {
 	if which < itimerReal || which > itimerProf {
 		return ok(-int64(syscall.EINVAL))
 	}
+	used := p.cpu()
 	p.mu.Lock()
-	value, interval := p.remaining(which)
+	value, interval := p.remaining(which, used)
 	p.mu.Unlock()
 	b := make([]byte, itimervalLen)
 	putTimeval(b[0:], interval)
@@ -155,7 +221,7 @@ func sysGetitimerFn(p *Process, a [6]uint64) (int64, bool) {
 // alarm(seconds): ITIMER_REAL once; the seconds left on the old one, rounded.
 func sysAlarmFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mu.Lock()
-	oldValue, _ := p.arm(itimerReal, time.Duration(uint32(a[0]))*time.Second, 0)
+	oldValue, _ := p.arm(itimerReal, time.Duration(uint32(a[0]))*time.Second, 0, cpuTimes{})
 	p.mu.Unlock()
 	return ok(int64((oldValue + time.Second/2) / time.Second))
 }

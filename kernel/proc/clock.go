@@ -53,16 +53,25 @@ func (p *Process) putTime(va uint64, d, unit time.Duration) int64 {
 	return errno(p.mem.CopyOut(va, b[:]))
 }
 
-func sysClockGettimeFn(p *Process, a [6]uint64) (int64, bool) {
+// clock_gettime(clock, tp): a CPU-time clock reads the caller's (or a named
+// process's or thread's) CPU time (cpuclock.go), every other clock its time.
+func sysClockGettimeFn(t *Thread, a [6]uint64) (int64, bool) {
+	if isCPUClock(a[0]) {
+		d, e := t.cpuClock(a[0])
+		if e < 0 {
+			return ok(e)
+		}
+		return ok(t.p.putTime(a[1], d, time.Nanosecond))
+	}
 	if !validClock(a[0]) {
 		return ok(-int64(syscall.EINVAL))
 	}
-	return ok(p.putTime(a[1], clockNow(a[0]), time.Nanosecond))
+	return ok(t.p.putTime(a[1], clockNow(a[0]), time.Nanosecond))
 }
 
 // clock_getres: every clock reads the TSC, to the nanosecond.
 func sysClockGetresFn(p *Process, a [6]uint64) (int64, bool) {
-	if !validClock(a[0]) {
+	if !validClock(a[0]) && !isCPUClock(a[0]) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	if a[1] == 0 {
@@ -148,4 +157,5 @@ func init() {
 		table[nr] = h
 	}
 	ttable[230] = sysClockNanosleepFn
+	ttable[sysClockGettime] = sysClockGettimeFn // W29-S03: CPU-time clocks need the caller
 }

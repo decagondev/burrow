@@ -61,6 +61,7 @@ type Task struct {
 	TID       int
 	State     byte
 	User, Sys time.Duration
+	Comm      string // its name (W29-S03)
 }
 
 // Load is /proc/loadavg: the 1, 5 and 15 minute averages of runnable

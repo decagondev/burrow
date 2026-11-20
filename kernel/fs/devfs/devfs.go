@@ -206,6 +206,10 @@ type Null struct{}
 func (Null) Read([]byte) (int, error)    { return 0, io.EOF }
 func (Null) Write(p []byte) (int, error) { return len(p), nil }
 
+// Seek stays at 0, as Linux's /dev/null and /dev/zero (W29-S03: Python's
+// open(os.devnull, "r+") asks whether the file seeks).
+func (Null) Seek(int64, int) (int64, error) { return 0, nil }
+
 // Zero reads as an endless run of zero bytes and swallows writes.
 type Zero struct{}
 
@@ -213,7 +217,8 @@ func (Zero) Read(p []byte) (int, error) {
 	clear(p)
 	return len(p), nil
 }
-func (Zero) Write(p []byte) (int, error) { return len(p), nil }
+func (Zero) Write(p []byte) (int, error)    { return len(p), nil }
+func (Zero) Seek(int64, int) (int64, error) { return 0, nil }
 
 // WriteOnly turns a writer (the console) into a device that reads as empty.
 type WriteOnly struct{ io.Writer }

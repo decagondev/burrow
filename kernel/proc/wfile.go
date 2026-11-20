@@ -3,7 +3,6 @@ package proc
 import (
 	"io"
 	"io/fs"
-	"sync"
 	"syscall"
 	"time"
 
@@ -20,105 +19,108 @@ type WritableFS interface {
 	Remove(name string) error
 }
 
-// wfile is a regular file opened for writing. The VFS stores whole files,
-// so it keeps the contents here and writes them back: after every change
-// while the file is small (wfileEagerBytes), and for a bigger one when it
-// has doubled since the last write-back, at the last close and at fsync
-// (W24-S03: an scp of 1 MiB wrote the whole file back for every KiB, O(n^2)
-// on the disk). So another opener of a big file being written may see an
-// older copy until then, and a big file renamed while open with unwritten
-// changes gets them under its old name at close; a page cache can come
-// later. Reads see the same buffer (O_RDWR).
+// wfile is a description of a regular file open for writing (or for
+// reading while a writer has it: W29-S03). Its bytes are contents shared
+// with every other description of the same name (wshare.go); it keeps its
+// own offset. The VFS stores whole files, so the contents are written
+// back: after every change while the file is small (wfileEagerBytes), and
+// for a bigger one when it has doubled since the last write-back, at the
+// last close and at fsync (W24-S03: an scp of 1 MiB wrote the whole file
+// back for every KiB, O(n^2) on the disk). Until then the file system
+// holds an older copy; descriptions of the name never see it.
 type wfile struct {
-	mu      sync.Mutex
-	fsys    WritableFS
-	name    string
-	data    []byte
-	off     int64
-	append  bool
-	dirty   bool  // changed since the last write-back
-	flushed int64 // the size at the last write-back
+	c      *contents
+	w      *written // the table its contents are shared through (nil: alone, in tests)
+	off    int64    // c.mu guards it too
+	append bool
 }
 
 // wfileEagerBytes is the size up to which every change is written back.
 const wfileEagerBytes = 64 << 10
 
+// wfileMaxBytes is the largest file a wfile holds: its contents live in the
+// kernel's own memory (twice, while written back), so a write or truncate
+// past it is EFBIG, as Linux past a file system's largest file (BUG-0040: a
+// test's write at 2 GiB grew the buffer until the Go kernel ran out).
+const wfileMaxBytes = 256 << 20
+
+// fits says whether a file of size bytes may be held.
+func fits(size int64) bool { return size >= 0 && size <= wfileMaxBytes }
+
+// newWfile is a description of name alone, with data: no other
+// description shares its contents (tests; the System opens through its
+// table).
+func newWfile(fsys WritableFS, name string, data []byte) *wfile {
+	return &wfile{c: &contents{fsys: fsys, name: name, data: data, flushed: int64(len(data)), opens: 1}}
+}
+
 func (w *wfile) Read(b []byte) (int, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.off >= int64(len(w.data)) {
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
+	if w.off >= int64(len(w.c.data)) {
 		return 0, io.EOF
 	}
-	n := copy(b, w.data[w.off:])
+	n := copy(b, w.c.data[w.off:])
 	w.off += int64(n)
 	return n, nil
 }
 
 func (w *wfile) Write(b []byte) (int, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
 	if w.append {
-		w.off = int64(len(w.data))
+		w.off = int64(len(w.c.data))
 	}
-	n, err := w.writeAtLocked(b, w.off)
+	n, err := w.c.writeAtLocked(b, w.off)
 	w.off += int64(n)
 	return n, err
 }
 
 // WriteAt is pwrite (W18-S03): at off, the offset unmoved.
 func (w *wfile) WriteAt(b []byte, off int64) (int, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
 	if off < 0 {
 		return 0, fs.ErrInvalid
 	}
-	return w.writeAtLocked(b, off)
+	return w.c.writeAtLocked(b, off)
 }
 
-func (w *wfile) writeAtLocked(b []byte, off int64) (int, error) {
-	end := off + int64(len(b))
-	if end > int64(len(w.data)) {
-		w.data = append(w.data, make([]byte, end-int64(len(w.data)))...)
+func (c *contents) writeAtLocked(b []byte, off int64) (int, error) {
+	if off > wfileMaxBytes || !fits(off+int64(len(b))) {
+		return 0, syscall.EFBIG
 	}
-	copy(w.data[off:], b)
-	w.dirty = true
-	size := int64(len(w.data))
-	if size > wfileEagerBytes && size < 2*w.flushed {
+	end := off + int64(len(b))
+	if end > int64(len(c.data)) {
+		c.data = append(c.data, make([]byte, end-int64(len(c.data)))...)
+	}
+	copy(c.data[off:], b)
+	c.dirty = true
+	size := int64(len(c.data))
+	if size > wfileEagerBytes && size < 2*c.flushed {
 		return len(b), nil
 	}
-	if err := w.flushLocked(); err != nil {
+	if err := c.flushLocked(); err != nil {
 		return 0, err
 	}
 	return len(b), nil
 }
 
-// flushLocked writes the contents back if they changed.
-func (w *wfile) flushLocked() error {
-	if !w.dirty {
-		return nil
-	}
-	if err := w.fsys.WriteFile(w.name, append([]byte(nil), w.data...)); err != nil {
-		return err
-	}
-	w.dirty, w.flushed = false, int64(len(w.data))
-	return nil
-}
-
 // Sync is fsync: what is unwritten goes back now.
 func (w *wfile) Sync() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.flushLocked()
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
+	return w.c.flushLocked()
 }
 
 func (w *wfile) Seek(offset int64, whence int) (int64, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
 	switch whence {
 	case io.SeekCurrent:
 		offset += w.off
 	case io.SeekEnd:
-		offset += int64(len(w.data))
+		offset += int64(len(w.c.data))
 	}
 	if offset < 0 {
 		return 0, fs.ErrInvalid
@@ -129,52 +131,64 @@ func (w *wfile) Seek(offset int64, whence int) (int64, error) {
 
 // Truncate makes the file n bytes long (cut, or zero-filled) and writes it back.
 func (w *wfile) Truncate(n int64) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
 	if n < 0 {
 		return fs.ErrInvalid
 	}
-	if n <= int64(len(w.data)) {
-		w.data = w.data[:n]
-	} else {
-		w.data = append(w.data, make([]byte, n-int64(len(w.data)))...)
+	if !fits(n) {
+		return syscall.EFBIG
 	}
-	w.dirty = true
-	return w.flushLocked()
+	if n <= int64(len(w.c.data)) {
+		w.c.data = w.c.data[:n]
+	} else {
+		w.c.data = append(w.c.data, make([]byte, n-int64(len(w.c.data)))...)
+	}
+	w.c.dirty = true
+	return w.c.flushLocked()
 }
 
-// ReadAt serves mmap (W14-S05): a mapped page fills from the file as it is
-// at the first touch.
+// ReadAt serves pread and mmap (W14-S05): a mapped page fills from the
+// file as it is at the first touch.
 func (w *wfile) ReadAt(b []byte, off int64) (int, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.c.mu.Lock()
+	defer w.c.mu.Unlock()
 	if off < 0 {
 		return 0, fs.ErrInvalid
 	}
-	if off >= int64(len(w.data)) {
+	if off >= int64(len(w.c.data)) {
 		return 0, io.EOF
 	}
-	n := copy(b, w.data[off:])
+	n := copy(b, w.c.data[off:])
 	if n < len(b) {
 		return n, io.EOF
 	}
 	return n, nil
 }
 
-// Close is the last close of the description: what is unwritten goes back.
-func (w *wfile) Close() error { return w.Sync() }
+// Close is the last close of the description: what is unwritten goes back,
+// and its share of the contents ends.
+func (w *wfile) Close() error {
+	err := w.Sync()
+	if w.w != nil {
+		w.w.release(w.c)
+	}
+	return err
+}
 
 // Stat is the file system's description of the file (its owner, mode and
 // inode: BUG-0025, busybox's passwd copies them from it), with the size of
-// what has been written; a file removed while open is described as before.
+// the contents; a file removed while open is described as before.
 func (w *wfile) Stat() (fs.FileInfo, error) {
-	w.mu.Lock()
-	size := int64(len(w.data))
-	w.mu.Unlock()
-	if info, err := fs.Stat(w.fsys, w.name); err == nil && info.Mode().IsRegular() {
-		return sizedInfo{info, size}, nil
+	w.c.mu.Lock()
+	size, name := int64(len(w.c.data)), w.c.name
+	w.c.mu.Unlock()
+	if name != "" {
+		if info, err := fs.Stat(w.c.fsys, name); err == nil && info.Mode().IsRegular() {
+			return sizedInfo{info, size}, nil
+		}
 	}
-	return wfileInfo{name: baseName(w.name), size: size}, nil
+	return wfileInfo{size: size}, nil
 }
 
 // sizedInfo is a file's info with the size of an open file's buffer.

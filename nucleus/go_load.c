@@ -65,7 +65,7 @@ static void map_go_elf(struct addr_space *as, const uint8_t *img, uint64_t len, 
         if ((st = elf64_segment_at(img, len, i, &s)) != ELF_OK) panic("go kernel ELF: %s", elf_status_str(st));
         if (s.memsz == 0) continue;
         uint64_t lo = page_down(s.vaddr), hi = page_up(s.vaddr + s.memsz), got;
-        if (!regions_covers(&as->regions, lo, hi - lo) &&
+        if (!regions_covers(as->regions, lo, hi - lo) &&
             (vm_reserve(as, lo, hi - lo, &got) != 0 || got != lo))
             panic("go: segment %llx..%llx is not free", (unsigned long long)lo, (unsigned long long)hi);
         uint64_t flags = (s.flags & PF_W ? PTE_W : 0) | (s.flags & PF_X ? 0 : PTE_NX);

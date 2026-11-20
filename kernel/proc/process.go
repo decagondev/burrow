@@ -31,21 +31,25 @@ type Process struct {
 	brkStart, brk uint64
 	mmapNext      uint64
 	cwd           string
-	umask         uint32         // umask(2); applied from W19-S04
-	cred          Cred           // who it is (W19-S03, cred.go); the zero value is root
-	timers        [3]itimer      // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
-	ctty          *tty.TTY       // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
-	argv, envp    []string       // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
-	start         time.Duration  // since boot (/proc/<pid>/stat's starttime)
-	ended         cpuTimes       // CPU time of its threads that have ended (cputime.go, W23-S02)
-	final         cpuTimes       // its own CPU time, fixed at exit before it is a zombie
-	finalRSS      uint64         // its memory at exit (wait4's ru_maxrss)
-	kids          cpuTimes       // its reaped children's CPU time, and theirs
-	semAdj        map[semKey]int // SEM_UNDO's adjustments, applied at exit (sem.go, W23-S06)
+	umask         uint32               // umask(2); applied from W19-S04
+	nice          int                  // getpriority/setpriority (priority.go): kept, not weighed
+	rlims         map[uint64][2]uint64 // limits it set (limits.go); fork copies them
+	cred          Cred                 // who it is (W19-S03, cred.go); the zero value is root
+	timers        [3]itimer            // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
+	cpuWatch      bool                 // a goroutine watches the CPU-time timers (itimer.go)
+	ctty          *tty.TTY             // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
+	argv, envp    []string             // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
+	start         time.Duration        // since boot (/proc/<pid>/stat's starttime)
+	ended         cpuTimes             // CPU time of its threads that have ended (cputime.go, W23-S02)
+	final         cpuTimes             // its own CPU time, fixed at exit before it is a zombie
+	finalRSS      uint64               // its memory at exit (wait4's ru_maxrss)
+	kids          cpuTimes             // its reaped children's CPU time, and theirs
+	semAdj        map[semKey]int       // SEM_UNDO's adjustments, applied at exit (sem.go, W23-S06)
 	kidsRSS       uint64
 
 	children   map[int]*Process // live and zombie (s.mu)
-	childEvent chan struct{}    // a child exited (capacity 1)
+	childEvent chan struct{}    // a child exited (capacity 1): init's reaper
+	childGen   chan struct{}    // closed and replaced at every child exit (s.mu; BUG-0051)
 	zombie     bool             // exited, waiting to be reaped (s.mu)
 	exitCode   int
 	termSig    int
@@ -151,18 +155,12 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 	p.children = nil
 	if adopted { // zombies it never reaped: init does it now
-		select {
-		case s.init.childEvent <- struct{}{}:
-		default:
-		}
+		s.init.childExited()
 	}
 	parent := s.byPID[p.PPID]
 	if parent != nil && !parent.zombie {
 		p.zombie = true
-		select {
-		case parent.childEvent <- struct{}{}:
-		default: // already signalled
-		}
+		parent.childExited()
 	} else {
 		delete(s.byPID, p.PID) // nobody will wait: reaped now
 	}
@@ -194,11 +192,18 @@ func (t *Thread) forkOnto(stack uint64) int64 {
 	c := s.newProcess(p.Path, mem, p.fds.clone())
 	p.mu.Lock()
 	c.brkStart, c.brk, c.mmapNext, c.cwd, c.umask = p.brkStart, p.brk, p.mmapNext, p.cwd, p.umask
+	c.nice = p.nice
+	for r, l := range p.rlims {
+		if c.rlims == nil {
+			c.rlims = map[uint64][2]uint64{}
+		}
+		c.rlims[r] = l
+	}
 	c.ctty = p.ctty
 	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
 	c.cred = p.cred.clone()
 	c.actions = p.actions // pending signals are not inherited
-	mask, fs, altSP, altSize := t.sigMask, t.fs, t.altSP, t.altSize
+	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
 	p.mu.Unlock()
 	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID
 	regs.RAX = 0
@@ -214,7 +219,7 @@ func (t *Thread) forkOnto(stack uint64) int64 {
 		return errno(err)
 	}
 	ct := s.register(c, tid)
-	ct.sigMask, ct.fs, ct.altSP, ct.altSize = mask, fs, altSP, altSize
+	ct.sigMask, ct.fs, ct.altSP, ct.altSize, ct.affinity = mask, fs, altSP, altSize, cpus
 	p.children[c.PID] = c
 	return int64(c.PID)
 }

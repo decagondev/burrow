@@ -37,8 +37,9 @@ func TestSharedAnonymousAcrossFork(t *testing.T) {
 func TestMemfdLifetime(t *testing.T) {
 	r := newRig(t)
 	p := r.spawn()
+	name := r.str(p, scratch, "lifetime") // the stack's page gets its frame first (BUG-0043)
 	base := r.nu.FramesInUse()
-	fd := uint64(r.call(p, 319, r.str(p, scratch, "lifetime"), 0))
+	fd := uint64(r.call(p, 319, name, 0))
 	if r.call(p, 77, fd, 8192) != 0 { // ftruncate
 		t.Fatal("ftruncate")
 	}

@@ -24,18 +24,20 @@ func (e *sockEnd) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 }
 
 func (e *sockEnd) WriteCancel(b []byte, cancel <-chan struct{}) (int, error) {
-	return e.sendFrom(b, peerCred{}, cancel)
+	return e.sendFrom(b, peerCred{}, true, cancel)
 }
 
-// sendFrom is write(2) by the process cred names (write passes it: SCM_CREDENTIALS).
-func (e *sockEnd) sendFrom(b []byte, cred peerCred, cancel <-chan struct{}) (int, error) {
+// sendFrom is write(2) by the process cred names (write passes it:
+// SCM_CREDENTIALS); without block (O_NONBLOCK) a stream writes what fits
+// and a datagram that does not fit is EAGAIN (BUG-0049).
+func (e *sockEnd) sendFrom(b []byte, cred peerCred, block bool, cancel <-chan struct{}) (int, error) {
 	if e.unpairedDgram() { // W23-S06
-		return e.sendDefault(b, cred, cancel)
+		return e.sendDefault(b, cred, block, cancel)
 	}
 	if e.pair() == nil {
 		return 0, syscall.ENOTCONN
 	}
-	return e.send(b, nil, cred, true, cancel)
+	return e.send(b, nil, cred, block, cancel)
 }
 
 // shutdown(how): SHUT_RD 0, SHUT_WR 1, SHUT_RDWR 2.
@@ -217,6 +219,10 @@ func (e *sockEnd) option(level, name uint64) ([]byte, int64) {
 		}
 	case soPeercred:
 		return ucred(e.peerCred), 0
+	case soReuseaddr, soKeepalive, soBroadcast:
+		if e.flags&sockFlag(name) != 0 {
+			v = 1
+		}
 	default:
 		return nil, -int64(syscall.ENOPROTOOPT)
 	}
@@ -250,6 +256,12 @@ func (e *sockEnd) setOption(level, name uint64, v uint32) int64 {
 		e.rcvbuf = size
 	case soPasscred:
 		e.passcred = v != 0
+	case soReuseaddr, soKeepalive, soBroadcast: // W29-S03: socketserver sets SO_REUSEADDR on Unix sockets
+		if v != 0 {
+			e.flags |= sockFlag(name)
+		} else {
+			e.flags &^= sockFlag(name)
+		}
 	default:
 		return -int64(syscall.ENOPROTOOPT)
 	}
@@ -257,4 +269,15 @@ func (e *sockEnd) setOption(level, name uint64, v uint32) int64 {
 		sp.notify()
 	}
 	return 0
+}
+
+// sockFlag is the bit a Unix socket keeps for a generic SOL_SOCKET flag.
+func sockFlag(name uint64) uint8 {
+	switch name {
+	case soReuseaddr:
+		return 1
+	case soKeepalive:
+		return 2
+	}
+	return 4 // soBroadcast
 }

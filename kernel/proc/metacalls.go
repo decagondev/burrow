@@ -55,7 +55,7 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 	if !ok {
 		return -int64(syscall.EROFS)
 	}
-	return errno(r.Rename(from, to))
+	return errno(p.sys.written.change(from, to, func() error { return r.Rename(from, to) })) // BUG-0047
 }
 
 const atFDCWDArg = uint64(atFDCWD & 0xFFFFFFFF)

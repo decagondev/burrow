@@ -61,10 +61,27 @@ func (v *VFS) MakeSocketAs(name string, n NewFile) error {
 	return v.MakeSocket(name)
 }
 
+// MakeFifoAs makes a named pipe's node with n's owner and mode (W29-S03):
+// on a file system that keeps them (memfs, ext2), else EPERM, as Linux
+// says where a file system cannot hold one.
+func (v *VFS) MakeFifoAs(name string, n NewFile) error {
+	w, rel, err := v.writable("mknod", name)
+	if err != nil {
+		return err
+	}
+	m, ok := w.(interface {
+		MakeFifoAs(string, fsattr.New) error
+	})
+	if !ok {
+		return &fs.PathError{Op: "mknod", Path: name, Err: syscall.EPERM}
+	}
+	return wrap("mknod", name, m.MakeFifoAs(rel, n))
+}
+
 // owner is the fsattr.Owner holding name, and name inside it ("." for a
 // mount's root, which chmod may change: /tmp's mode is its root's).
 func (v *VFS) owner(op, name string) (fsattr.Owner, string, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
 	m, rel, ok := v.resolve(name)
@@ -100,7 +117,7 @@ func (v *VFS) Chown(name string, uid, gid uint32) error {
 // time leaves that one. A file system that keeps no times a program may
 // set (tarfs, devfs) is read-only to it: EROFS.
 func (v *VFS) Chtimes(name string, atime, mtime time.Time) error {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return &fs.PathError{Op: "utimes", Path: name, Err: fs.ErrInvalid}
 	}
 	m, rel, ok := v.resolve(name)

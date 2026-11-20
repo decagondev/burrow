@@ -80,7 +80,7 @@ func (f *FS) change(opName, name string, op func() error) error {
 
 // parentOf is the directory that holds name, and name's last element.
 func (f *FS) parentOf(name string) (*inode, string, error) {
-	if !fs.ValidPath(name) || name == "." {
+	if !fsattr.ValidPath(name) || name == "." {
 		return nil, "", fs.ErrInvalid
 	}
 	dir, base := path.Split(name)
@@ -210,6 +210,17 @@ func (f *FS) MakeSocketAs(name string, n fsattr.New) error {
 			return err
 		}
 		return f.create(dir, base, modeSock, n, nil)
+	})
+}
+
+// MakeFifoAs makes a named pipe's node (W29-S03).
+func (f *FS) MakeFifoAs(name string, n fsattr.New) error {
+	return f.change("mknod", name, func() error {
+		dir, base, err := f.parentOf(name)
+		if err != nil {
+			return err
+		}
+		return f.create(dir, base, modeFifo, n, nil)
 	})
 }
 

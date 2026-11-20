@@ -50,6 +50,8 @@ int kt_sched_stack_guard(void);
 int kt_sse_state_per_thread(void);
 int kt_avx_state_per_thread(void);   /* W20-S03 */
 int kt_bug0023_join_twice(void);
+int kt_bug0050_many_threads(void);
+int kt_bug0050_many_spaces(void);
 
 /* ktest_sync.c */
 int kt_spinlock_counter(void);
@@ -88,6 +90,7 @@ int kt_uthread_regs(void);
 int kt_uthread_fault_resumes(void);
 int kt_uthread_interrupt(void);
 int kt_uthread_fork_exec(void);
+int kt_bug0060_regs_of_a_killed_thread(void);
 
 /* ktest_smp.c (W20-S05): suite "smp" runs on -smp 4 */
 int kt_uthread_gs_reload(void);

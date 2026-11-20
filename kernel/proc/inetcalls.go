@@ -205,11 +205,15 @@ func (t *Thread) inetSend(s *inetSock, f *file, b []byte, flags, toVA, toLen uin
 // or the end. It returns the bytes, the datagram's whole length and where
 // they came from.
 func (t *Thread) inetRecv(s *inetSock, f *file, n, flags uint64) ([]byte, int, tcpip.FullAddress, int64) {
+	var from tcpip.FullAddress
+	if n == 0 && s.typ == sockStream { // Linux reads nothing and returns at once (W29-S03)
+		from, _ = s.ep.GetRemoteAddress()
+		return nil, 0, from, 0
+	}
 	b := make([]byte, min(n, maxIO))
 	opts := tcpip.ReadOptions{Peek: flags&msgPeek != 0, NeedRemoteAddr: s.typ != sockStream}
 	block := f.flags&oNonblock == 0 && flags&msgDontwait == 0
 	got, total := 0, 0
-	var from tcpip.FullAddress
 	for {
 		res, err := s.recv(b[got:], opts, block, t.cancel())
 		if err != nil && got == 0 {

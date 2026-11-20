@@ -19,6 +19,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"burrow/kernel/fsattr"
 )
 
 // Writable is a file system that can change (memfs, devfs).
@@ -61,7 +63,7 @@ func Clean(p string) string {
 
 // Mount attaches fsys at point (an io/fs path). Points are unique.
 func (v *VFS) Mount(point string, fsys fs.FS, kind string) error {
-	if !fs.ValidPath(point) {
+	if !fsattr.ValidPath(point) {
 		return &fs.PathError{Op: "mount", Path: point, Err: fs.ErrInvalid}
 	}
 	v.mu.Lock()
@@ -136,7 +138,7 @@ func (v *VFS) children(dir string) []mount {
 
 // Open implements fs.FS.
 func (v *VFS) Open(name string) (fs.File, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
 	m, rel, ok := v.resolve(name)
@@ -169,7 +171,7 @@ func unwrap(err error) error {
 }
 
 func (v *VFS) writable(op, name string) (Writable, string, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
 	m, rel, ok := v.resolve(name)

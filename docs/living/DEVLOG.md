@@ -14,6 +14,18 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-19 — W29-S03 CPython's own tests on Burrow
+
+**Did:** `make python-host-tests` and `make python-tests`: 44 of CPython's test files on the host and on Burrow, compared case by case through their JUnit XML; every case that passes on the host passes on Burrow or is named in `tests/py/skips.txt` with its reason. Thirteen bugs (BUG-0040 to BUG-0052) and a dozen missing calls (timerfd, named pipes, record locks, priorities, thread names, CPU clocks, sendfile) found and fixed, each with a test; a quick part of the list joins `python-smoke`.
+
+**Surprise:** the deepest bugs came from load, not from any one test: six workers under `-j0` ran the nucleus out of threads and address spaces (BUG-0050), then the Go kernel out of reservations it never joined (BUG-0052), and a thread waiting for one child could swallow the wake-up meant for a brother waiting for another (BUG-0051). Each test passed alone.
+
+**Learned:** compare against the same build on the host, never against expectations: 29 cases fail on the host too, and a list of what may differ, each line with a reason, stays honest because the compare says when a line is no longer needed.
+
+**KVM:** the whole suite then ran under KVM, `make ACCEL=kvm test` passing on four CPUs and on one (72 and 74 min) and `python-tests` in 56 min on four CPUs; its parallelism found BUG-0060 (a nucleus panic, fixed) and BUG-0059 (a woken thread's wait for a CPU, open, mitigated by `python-smoke` at `-j1`).
+
+**Next:** S04, networking from Python: OpenSSL for `ssl`, `urllib` over HTTPS, `http.server` and asyncio servers.
+
 ## 2026-11-19 — KVM: ACCEL=kvm for every boot
 
 **Did:** `ACCEL ?= tcg` in the Makefile, exported with `QEMU_CPU` (`host` under KVM) to `smoke.sh`, `poweroff.py` and `run_all.sh`; the loader reads a sector per `rep insw`. `make ACCEL=kvm test` runs the whole suite under KVM; TCG stays the reference, as CI has no KVM.

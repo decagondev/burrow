@@ -84,6 +84,9 @@ func newInetSock(st *stack.Stack, family, typ, proto int) (*inetSock, int64) {
 		return nil, inetErrno(err)
 	}
 	s.ep = ep
+	if typ == sockStream {
+		ep.SocketOptions().SetDelayOption(true) // Nagle on, TCP_NODELAY 0, as Linux starts (W29-S03)
+	}
 	s.entry = waiter.NewFunctionEntry(allEvents, func(waiter.EventMask) { s.wake() })
 	s.wq.EventRegister(&s.entry)
 	return s, 0

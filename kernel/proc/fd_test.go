@@ -306,3 +306,25 @@ func TestBUG0016PipeFIONREAD(t *testing.T) {
 		t.Errorf("FIONREAD = %d, %d bytes", e, le.Uint32(read(p, scratch+128, 4)))
 	}
 }
+
+// A path with no NUL in PATH_MAX bytes is ENAMETOOLONG, as on Linux, not
+// EFAULT (W29-S03: tarfile's test_realpath_limit_attack).
+func TestPathTooLongIsENAMETOOLONG(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	long := make([]byte, 4200)
+	for i := range long {
+		long[i] = 'd'
+	}
+	long[len(long)-1] = 0
+	r.put(p, scratch, long)
+	if e := r.call(p, 21, scratch, 0); e != -int64(syscall.ENAMETOOLONG) { // access
+		t.Errorf("access of a 4199-byte path = %d, want ENAMETOOLONG", e)
+	}
+	if e := r.call(p, 257, ^uint64(99), scratch, 0, 0); e != -int64(syscall.ENAMETOOLONG) { // openat AT_FDCWD
+		t.Errorf("openat of a 4199-byte path = %d, want ENAMETOOLONG", e)
+	}
+	if e := r.call(p, 21, 0x10, 0); e != -int64(syscall.EFAULT) { // a bad address stays EFAULT
+		t.Errorf("access of a bad address = %d, want EFAULT", e)
+	}
+}

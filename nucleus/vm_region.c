@@ -19,8 +19,14 @@ static uint64_t prot_to_pte(int prot) {
     return f;                                  /* supervisor-only: the Go kernel is ring 0 */
 }
 
+/* The one region table: the Go kernel's (BUG-0052: 8 KiB, too big for each
+ * of USPACE_MAX user spaces, which never reserve through here). */
+static struct regions g_go_regions;
+
 void vm_region_init(struct addr_space *as) {
-    regions_init(&as->regions, VM_LO, VM_HI, VM_SEARCH_BASE);
+    if (g_go_regions.hi) panic("vm: a second region table");
+    as->regions = &g_go_regions;
+    regions_init(as->regions, VM_LO, VM_HI, VM_SEARCH_BASE);
     as->lock = (struct kmutex)KMUTEX_INIT;
 }
 
@@ -32,13 +38,13 @@ static long nomem(struct addr_space *as, int why) {
     static const char *const what[2] = { "region table full", "no free frame" };
     if (!said[why]++)
         kprintf("[vm] ENOMEM: %s (%llu regions, %llu frames free, %llu pages mapped below the kernel half)\n",
-                what[why], (unsigned long long)as->regions.count, (unsigned long long)frames_free_count(),
+                what[why], (unsigned long long)as->regions->count, (unsigned long long)frames_free_count(),
                 (unsigned long long)vm_lower_half_pages(as));
     return -ENOMEM;
 }
 
 static long reserve_locked(struct addr_space *as, uint64_t hint, uint64_t len, uint64_t *out) {
-    return regions_reserve(&as->regions, hint, len, out) ? nomem(as, 0) : 0;
+    return regions_reserve(as->regions, hint, len, out) ? nomem(as, 0) : 0;
 }
 
 /* One page: make it accessible, re-protect it, or un-back it (PROT_NONE).
@@ -62,7 +68,7 @@ static long commit_page(struct addr_space *as, uint64_t va, int prot, int fresh)
 }
 
 static long commit_locked(struct addr_space *as, uint64_t addr, uint64_t len, int prot, int fresh) {
-    if (!regions_covers(&as->regions, addr, len)) return -EINVAL;
+    if (!regions_covers(as->regions, addr, len)) return -EINVAL;
     for (uint64_t off = 0; off < len; off += PAGE_4K) {
         long rc = commit_page(as, addr + off, prot, fresh);
         if (rc) return rc;                     /* pages before stay committed */
@@ -73,7 +79,7 @@ static long commit_locked(struct addr_space *as, uint64_t addr, uint64_t len, in
 static long release_locked(struct addr_space *as, uint64_t addr, uint64_t len) {
     long rc = commit_locked(as, addr, len, VM_PROT_NONE, 0);
     if (rc) return rc;
-    return regions_release(&as->regions, addr, len) ? nomem(as, 0) : 0;
+    return regions_release(as->regions, addr, len) ? nomem(as, 0) : 0;
 }
 
 /* ---- public ------------------------------------------------------------ */
@@ -117,7 +123,7 @@ long vm_map_anon(struct addr_space *as, uint64_t addr, uint64_t len, int prot, i
     long rc;
     kmutex_lock(&as->lock);
     if (flags & (VM_MAP_FIXED | VM_MAP_NOREPLACE)) {
-        if (regions_covers(&as->regions, addr, len)) {
+        if (regions_covers(as->regions, addr, len)) {
             rc = flags & VM_MAP_NOREPLACE ? -EEXIST : 0;
         } else {
             uint64_t got;

@@ -1,0 +1,26 @@
+# CPython's own regression tests on Burrow (W29-S03, make python-tests):
+# go-busybox.img with 2 GiB, the PYDATA disk and the PYTESTS disk (the test
+# package at /mnt/lib/test, the list at /mnt/regrtest-list.txt). The run's
+# log and JUnit XML go to /mnt, never the console (its "FAILURE" lines
+# would fail the smoke: some cases fail on the host too), and the host
+# compares them case by case (tests/py/regrtest-compare.py). Memory and
+# load are logged to /mnt/free.log every minute. HOME is /tmp: the console's
+# shell has none, and test_site skips itself without a writable user site.
+# Expect file: tests/smoke/expect/python-tests.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type (while :; do uptime; free; sleep 60; done) > /mnt/free.log 2>&1 </dev/null &
+key ret
+wait #
+type cd /tmp; HOME=/tmp PYTHONPATH=/mnt/lib /opt/python/bin/python3 -m test -j0 --timeout 5400 --junit-xml /mnt/regrtest.xml --ignorefile /mnt/regrtest-ignore $(grep -v '^#' /mnt/regrtest-list.txt) > /mnt/regrtest.log 2>&1; echo "regrtest"" ran: $?"
+key ret
+wait regrtest ran:
+# the shell prompt again before typing (BUG-0041: keys typed while a command runs can be lost)
+wait #
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

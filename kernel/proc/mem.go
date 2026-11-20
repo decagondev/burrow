@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+	"syscall"
 )
 
 // ErrFault is EFAULT: an address the process has no (suitable) page at.
@@ -197,7 +198,11 @@ func (m *Mem) load(va uint64, src []byte) error {
 	return m.access(va, len(src), 0, true, func(f []byte, off, done, k int) { copy(f[off:off+k], src[done:done+k]) })
 }
 
-// CString reads a NUL-terminated string of at most max bytes.
+// CString reads a NUL-terminated string of fewer than max bytes; one
+// with no NUL in max bytes is ENAMETOOLONG, as Linux says for a path of
+// PATH_MAX (callers reading other strings map it to their own errno:
+// E2BIG, EINVAL). It was EFAULT, which tarfile's CVE-2025-4517 test took
+// for a bad address (W29-S03).
 func (m *Mem) CString(va uint64, max int) (string, error) {
 	var out []byte
 	b := make([]byte, 1)
@@ -210,7 +215,7 @@ func (m *Mem) CString(va uint64, max int) (string, error) {
 		}
 		out = append(out, b[0])
 	}
-	return "", ErrFault
+	return "", syscall.ENAMETOOLONG
 }
 
 // Pages lists the mapped pages in address order (for tests and `ps`).

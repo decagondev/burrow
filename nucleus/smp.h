@@ -7,6 +7,9 @@
 #define NUCLEUS_SMP_H
 #include <stdint.h>
 
+/* AP stacks (smp.c): 16 MiB above the threads' kernel stacks, which thread.c
+ * asserts end below it (BUG-0050: at 0xFFFFFFFFC0200000 the 103rd met them). */
+#define AP_STACK_REGION  0xFFFFFFFFC1000000ull
 #define VEC_WAKE 0xF0   /* wake IPI: a mailbox has work, or a thread a CPU may run */
 
 void smp_init(void);              /* after syscall_init; prints "[nucleus] smp: N CPUs online" */

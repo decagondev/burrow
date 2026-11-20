@@ -55,10 +55,13 @@ static struct thread *find_user(uint64_t tid) {
     return t && t->uspace ? t : 0;
 }
 
+/* Not once a kill has begun (BUG-0060): its join unmaps the kernel stack
+ * that uframe points into, while the slot still finds the thread. killed
+ * is set under g_lock, which the caller holds until it is done. */
 struct thread *uthread_held(uint64_t tid, uint64_t *flags) {
     *flags = spin_lock_irqsave(&g_lock);
     struct thread *t = find_user(tid);
-    return t && t->req_state == REQ_TAKEN && t->uframe ? t : 0;
+    return t && !t->killed && t->req_state == REQ_TAKEN && t->uframe ? t : 0;
 }
 
 void uthread_unlock(uint64_t flags) { spin_unlock_irqrestore(&g_lock, flags); }
@@ -97,7 +100,13 @@ static long post_and_wait(struct trap_frame *f, uint64_t nr, const uint64_t args
         spin_lock_irqsave(&g_lock);              /* IF is already off: flags unused */
     }
     if (me->lat[LAT_GATE]) me->lat[LAT_RESUMED] = rdtsc();
-    if (me->killed) { unlink_req(me); spin_unlock_irqrestore(&g_lock, fl); die(); }
+    if (me->killed) {
+        unlink_req(me);
+        me->req_state = REQ_NONE;
+        me->uframe = 0;                     /* its stack goes at the join (BUG-0060) */
+        spin_unlock_irqrestore(&g_lock, fl);
+        die();
+    }
     me->req_state = REQ_NONE;
     me->uframe = 0;
     long r = me->req_result;

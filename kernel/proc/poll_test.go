@@ -123,8 +123,8 @@ func TestPrctlName(t *testing.T) {
 	}
 	b := make([]byte, 16)
 	p.Mem().CopyIn(scratch+64, b)
-	if string(b[:5]) != "prog\x00" {
-		t.Errorf("PR_GET_NAME %q", b)
+	if string(b[:7]) != "worker\x00" { // W29-S03: the name is kept, as Linux
+		t.Errorf("PR_GET_NAME %q, want the name set", b)
 	}
 	if e := r.call(p, 157, 999); e != -int64(syscall.EINVAL) {
 		t.Errorf("unknown option = %d", e)

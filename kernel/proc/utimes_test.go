@@ -157,3 +157,20 @@ func TestShmLink(t *testing.T) {
 		t.Errorf("read under the new name = %d %q", n, read(p, scratch+600, 4))
 	}
 }
+
+// TestUtimensatNofollowOnADanglingLink: AT_SYMLINK_NOFOLLOW sets a links
+
+// TestUtimensatNofollowOnADanglingLink: AT_SYMLINK_NOFOLLOW sets a link's
+// own times, so a link to nothing is fine (shutil.copystat of a link).
+func TestUtimensatNofollowOnADanglingLink(t *testing.T) {
+	r, root := permRig(t)
+	if e := r.call(root, 88, r.str(root, scratch, "/tmp/nothing"), r.str(root, scratch+512, "/tmp/dangle")); e != 0 { // symlink
+		t.Fatalf("symlink = %d", e)
+	}
+	if e := r.utimes(root, "/tmp/dangle", []int64{5, 0, 5, 0}, 0x100); e != 0 {
+		t.Errorf("utimensat(AT_SYMLINK_NOFOLLOW) on a dangling link = %d", e)
+	}
+	if e := r.utimes(root, "/tmp/dangle", []int64{5, 0, 5, 0}, 0); e != -int64(syscall.ENOENT) {
+		t.Errorf("utimensat following a dangling link = %d, want ENOENT", e)
+	}
+}

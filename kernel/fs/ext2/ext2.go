@@ -18,6 +18,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"burrow/kernel/fsattr"
 )
 
 // FS is a mounted ext2 volume. It keeps the geometry, and for writing the
@@ -91,7 +93,7 @@ var errNotLink = fs.ErrInvalid
 // stops at the root. kernel/vfs resolves links across mounts (W19-S05);
 // this is for the volume on its own.
 func (f *FS) walk(name string, followLast bool) (*inode, error) {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return nil, fs.ErrInvalid
 	}
 	root, err := f.inode(rootIno)

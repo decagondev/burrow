@@ -72,6 +72,11 @@ func (f *FS) MakeSocketAs(name string, n fsattr.New) error {
 	return f.add("bind", name, fs.ModeSocket, n)
 }
 
+// MakeFifoAs creates a named pipe's node with n's owner and mode (W29-S03).
+func (f *FS) MakeFifoAs(name string, n fsattr.New) error {
+	return f.add("mknod", name, fs.ModeNamedPipe, n)
+}
+
 func (f *FS) add(op, name string, typ fs.FileMode, n fsattr.New) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -92,7 +97,7 @@ func (f *FS) add(op, name string, typ fs.FileMode, n fsattr.New) error {
 
 // changeNode runs fn on name's node ("." is the root) under the write lock.
 func (f *FS) changeNode(op, name string, fn func(*node)) error {
-	if !fs.ValidPath(name) {
+	if !fsattr.ValidPath(name) {
 		return &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
 	f.mu.Lock()

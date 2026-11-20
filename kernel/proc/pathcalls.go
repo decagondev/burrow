@@ -30,18 +30,24 @@ const (
 
 // at and atNoFollow (lookup.go, W19-S05) resolve the names of these calls.
 
-func sysOpenFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.openAt(uint64(atFDCWD&0xFFFFFFFF), a[0], int(a[1]), uint32(a[2])))
+func sysOpenFn(t *Thread, a [6]uint64) (int64, bool) {
+	return ok(t.p.openAtCancel(uint64(atFDCWD&0xFFFFFFFF), a[0], int(a[1]), uint32(a[2]), t.cancel()))
 }
 
-func sysOpenatFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.openAt(a[0], a[1], int(a[2]), uint32(a[3])))
+func sysOpenatFn(t *Thread, a [6]uint64) (int64, bool) {
+	return ok(t.p.openAtCancel(a[0], a[1], int(a[2]), uint32(a[3]), t.cancel()))
 }
 
 // openAt opens or creates (with mode, less the umask) a file; since W19-S04
 // with the permission checks of perm.go (terminals, pseudo-terminals and
 // /dev/shm are not files of the tree and are not checked).
 func (p *Process) openAt(dirfd, nameVA uint64, flags int, mode uint32) int64 {
+	return p.openAtCancel(dirfd, nameVA, flags, mode, nil)
+}
+
+// openAtCancel is openAt whose wait for a named pipe's other side a
+// signal (cancel) ends.
+func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, cancel <-chan struct{}) int64 {
 	follow := flags&oNofollow == 0 && flags&(oCreat|oExcl) != oCreat|oExcl // O_EXCL creates the link's own name
 	// /proc/<pid>/fd/N of a pipe, socket or the like: the same description (W23-S03)
 	if res, done := p.openProcFD(dirfd, nameVA, flags); done {
@@ -58,6 +64,21 @@ func (p *Process) openAt(dirfd, nameVA uint64, flags int, mode uint32) int64 {
 			return errno(err)
 		}
 		tf.path, isTTY = name, true
+	}
+	if flags&oAccMode != oRDONLY { // a thread's name (comm.go)
+		if cf, e, isComm := p.openComm(name); isComm {
+			if e < 0 {
+				return e
+			}
+			d := newFile(cf, nil)
+			d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+			n, err := p.fds.add(d, 0, flags&oCloexec != 0)
+			if err != nil {
+				d.unref()
+				return errno(err)
+			}
+			return int64(n)
+		}
 	}
 	if isShmPath(name) { // POSIX shared memory (W18-S03)
 		f, err := p.sys.openShm(name, flags)
@@ -90,18 +111,29 @@ func (p *Process) openAt(dirfd, nameVA uint64, flags int, mode uint32) int64 {
 	if e := p.mayOpen(&c, name, info, exists, flags); e != 0 {
 		return e
 	}
+	slash := p.endsInSlash(nameVA) // "name/": only a directory (W29-S03)
 	var f fs.File
 	switch {
 	case !exists && flags&oCreat == 0:
 		return errno(statErr)
+	case !exists && slash:
+		return -int64(syscall.EISDIR) // O_CREAT of "name/", as Linux (shutil.copyfile to "dir/")
+	case exists && slash && !info.IsDir():
+		return -int64(syscall.ENOTDIR)
 	case exists && flags&oCreat != 0 && flags&oExcl != 0:
 		return -int64(syscall.EEXIST)
 	case exists && info.IsDir() && flags&oAccMode != oRDONLY:
 		return -int64(syscall.EISDIR)
 	case exists && !info.IsDir() && flags&oDirectory != 0:
 		return -int64(syscall.ENOTDIR)
+	case exists && info.Mode().Type() == fs.ModeNamedPipe: // a named pipe (fifo.go)
+		if f, err = p.sys.fifos.open(name, flags, cancel); err != nil {
+			return errno(err)
+		}
 	case exists && info.Mode().Type() == fs.ModeSocket:
 		return -int64(syscall.ENXIO) // a socket node is reached with connect, not open
+	case flags&oAccMode == oRDONLY && exists && info.Mode().IsRegular() && p.sys.written.has(name):
+		f = &wfile{c: p.sys.written.share(name), w: &p.sys.written} // a writer has it: its contents (BUG-0047)
 	case flags&oAccMode == oRDONLY && exists, exists && info.Mode()&fs.ModeDevice != 0:
 		if f, err = fsys.Open(name); err != nil { // a device opened for writing writes to it
 			return errno(err)
@@ -153,16 +185,17 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 	if !isW {
 		return nil, syscall.EROFS
 	}
-	var data []byte
-	if exists && flags&oTrunc == 0 {
-		var err error
-		if data, err = fs.ReadFile(wfs, name); err != nil {
-			return nil, err
+	trunc := !exists || flags&oTrunc != 0
+	c, err := p.sys.written.open(wfs, name, trunc, func() ([]byte, error) {
+		if !trunc {
+			return fs.ReadFile(wfs, name)
 		}
-	} else if err := wfs.WriteFileAs(name, nil, n); err != nil { // create (as n says) or truncate
+		return nil, wfs.WriteFileAs(name, nil, n) // create (as n says) or truncate
+	})
+	if err != nil {
 		return nil, err
 	}
-	return &wfile{fsys: wfs, name: name, data: data, append: flags&oAppend != 0}, nil
+	return &wfile{c: c, w: &p.sys.written, append: flags&oAppend != 0}, nil
 }
 
 // access/faccessat(path, mode): F_OK (0) asks only whether it exists;
@@ -320,10 +353,22 @@ func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
 	if err := p.mayRemove(&c, name, info); err != nil {
 		return errno(err)
 	}
-	if err := wfs.Remove(name); errors.Is(err, fs.ErrExist) {
+	if err := p.sys.written.change(name, "", func() error { return wfs.Remove(name) }); errors.Is(err, fs.ErrExist) {
 		return -int64(syscall.ENOTEMPTY) // a directory with entries
 	} else if err != nil {
 		return errno(err)
 	}
 	return 0
+}
+
+// endsInSlash says whether the path at nameVA ends in "/" (a name a
+// lookup cleans away, but open must refuse for anything but a directory).
+func (p *Process) endsInSlash(nameVA uint64) bool {
+	name, err := p.mem.CString(nameVA, 4096)
+	return err == nil && len(name) > 1 && name[len(name)-1] == '/'
+}
+
+func init() {
+	ttable[sysOpen] = sysOpenFn // W29-S03: a named pipe's open waits, and a signal ends it
+	ttable[sysOpenat] = sysOpenatFn
 }

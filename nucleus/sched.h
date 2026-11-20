@@ -15,7 +15,7 @@
 #include "fpu.h"
 #include <stdint.h>
 
-#define THREADS_MAX      64u
+#define THREADS_MAX      512u   /* every thread at once: kernel, Go and user (64 until BUG-0050) */
 #define KSTACK_BYTES     16384u
 #define TIMESLICE_TICKS  10u
 

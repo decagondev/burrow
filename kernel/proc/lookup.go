@@ -108,10 +108,17 @@ func (p *Process) statPath(name string, follow bool) (fs.FileInfo, error) {
 	if isPTYPath(name) { // a table, not the tree (procfd.go, W23-S03)
 		return p.sys.ptyInfo(name)
 	}
+	var info fs.FileInfo
+	var err error
 	if rl, ok := p.sys.files.(fs.ReadLinkFS); ok && !follow {
-		return rl.Lstat(name)
+		info, err = rl.Lstat(name)
+	} else {
+		info, err = fs.Stat(p.sys.files, name)
 	}
-	return fs.Stat(p.sys.files, name)
+	if err != nil {
+		return nil, err
+	}
+	return p.sys.written.statSize(name, info), nil // the size an open writer's contents have (BUG-0047)
 }
 
 func isLink(info fs.FileInfo) bool { return info != nil && info.Mode()&fs.ModeSymlink != 0 }

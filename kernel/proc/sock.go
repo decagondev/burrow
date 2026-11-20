@@ -58,6 +58,7 @@ type sockEnd struct {
 	peerName string
 	peerCred peerCred // SO_PEERCRED
 	passcred bool
+	flags    uint8     // SO_REUSEADDR, SO_KEEPALIVE, SO_BROADCAST as set (sockFlag): kept, as Linux keeps them on any socket
 	lis      *listenQ  // listening
 	box      *sockPair // an unconnected datagram socket's mailbox (sockdgram.go, W23-S06)
 	dest     string    // its default peer's table key (connect)

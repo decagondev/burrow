@@ -51,7 +51,7 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64) int6
 		regs.RSP = stack
 	}
 	p.mu.Lock()
-	fs, mask := t.fs, t.sigMask
+	fs, mask, cpus := t.fs, t.sigMask, t.affinity
 	p.mu.Unlock()
 	if flags&cloneSettls != 0 {
 		fs = tls
@@ -75,7 +75,7 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64) int6
 	}
 	c := p.addThread(nt, tid)
 	p.mu.Lock()
-	c.sigMask, c.fs = mask, fs // the alternate signal stack is not inherited (Linux)
+	c.sigMask, c.fs, c.affinity = mask, fs, cpus // the alternate signal stack is not inherited (Linux)
 	if flags&cloneChildCleartid != 0 {
 		c.clearTID = childTID
 	}

@@ -41,6 +41,9 @@ func (f *FS) taskNode(p *Proc, a fsattr.Attr, rest []string) (node, error) {
 	}
 	tp := *p // the thread's view: its id, state and time
 	tp.TGID, tp.PID, tp.State, tp.User, tp.Sys = p.PID, task.TID, task.State, task.User, task.Sys
+	if task.Comm != "" {
+		tp.Comm = task.Comm
+	}
 	a.Ino = inoTask | uint64(p.PID)<<24 | uint64(tid)<<4
 	if len(rest) == 1 {
 		return f.dir(rest[0], a, func() []string { return taskFiles }), nil

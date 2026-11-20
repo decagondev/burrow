@@ -20,9 +20,13 @@ type file struct {
 	path    string // io/fs path it was opened at ("" for pipes, the console)
 	flags   int    // O_ACCMODE and the status flags F_GETFL reports
 
-	mu      sync.Mutex
-	dirents []fs.DirEntry // getdents64: entries not returned yet
-	dirRead bool          // ...and whether they were read
+	mu        sync.Mutex
+	dirents   []fs.DirEntry // getdents64: the directory's entries, "." and ".." first
+	dirRead   bool          // ...and whether they were read
+	dirPos    int           // the next entry getdents64 returns (lseek sets it: BUG-0045)
+	dirListed bool          // the handle has listed its entries (a rewind lists by path again)
+
+	locked atomic.Pointer[lockTable] // set once it takes an OFD lock: its last close drops them (locks.go)
 }
 
 func newFile(f fs.File, console io.Writer) *file {
@@ -34,7 +38,13 @@ func newFile(f fs.File, console io.Writer) *file {
 func (d *file) ref() *file { d.refs.Add(1); return d }
 
 func (d *file) unref() error {
-	if d.refs.Add(-1) == 0 && d.f != nil {
+	if d.refs.Add(-1) != 0 {
+		return nil
+	}
+	if lt := d.locked.Load(); lt != nil {
+		lt.drop(d, "")
+	}
+	if d.f != nil {
 		return d.f.Close()
 	}
 	return nil
@@ -48,8 +58,16 @@ type fd struct {
 
 // fdTable is a process's file descriptors.
 type fdTable struct {
-	mu  sync.Mutex
-	fds map[int]fd
+	mu      sync.Mutex
+	fds     map[int]fd
+	onClose func(*file) // run for every descriptor dropped (the owner's locks: locks.go)
+}
+
+// dropped runs the close hook for f, a descriptor going away.
+func (t *fdTable) dropped(f *file) {
+	if t.onClose != nil {
+		t.onClose(f)
+	}
 }
 
 const maxFDs = 256
@@ -93,6 +111,7 @@ func (t *fdTable) put(n int, f *file, cloexec bool) error {
 	t.fds[n] = fd{f, cloexec}
 	t.mu.Unlock()
 	if had {
+		t.dropped(old.file)
 		old.file.unref()
 	}
 	return nil
@@ -106,6 +125,7 @@ func (t *fdTable) close(n uint64) error {
 	if !ok {
 		return syscall.EBADF
 	}
+	t.dropped(e.file)
 	return e.file.unref()
 }
 
@@ -115,6 +135,7 @@ func (t *fdTable) closeAll() {
 	t.fds = map[int]fd{}
 	t.mu.Unlock()
 	for _, e := range fds {
+		t.dropped(e.file)
 		e.file.unref()
 	}
 }
@@ -157,6 +178,7 @@ func (t *fdTable) closeOnExec() {
 	}
 	t.mu.Unlock()
 	for _, f := range drop {
+		t.dropped(f)
 		f.unref()
 	}
 }

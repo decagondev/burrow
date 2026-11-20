@@ -15,6 +15,10 @@
 #include "kprintf.h"
 #include "panic.h"
 #include "cputime.h"
+#include "smp.h"
+
+_Static_assert(KSTACK_REGION + THREADS_MAX * KSTACK_SLOT <= AP_STACK_REGION,
+               "the threads' kernel stacks must end below the AP stacks (BUG-0050)");
 
 #define MSR_FS_BASE 0xC0000100u
 

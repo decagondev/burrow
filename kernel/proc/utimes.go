@@ -8,7 +8,8 @@ package proc
 // permission (EACCES); any other time needs the owner or root (EPERM);
 // UTIME_OMIT for both is a success that checks nothing; a NULL path is the
 // descriptor itself (futimens). AT_SYMLINK_NOFOLLOW names a link, whose
-// times the file systems do not keep apart: its target's are set.
+// own times are set (memfs and ext2 keep them; W29-S03: a dangling link's
+// had been ENOENT, as its target's were asked for).
 // Docs: POSIX_COVERAGE.md (Files), WAVE-29-python.md.
 
 import (
@@ -58,7 +59,7 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 	if name == "" {
 		return ok(0) // a descriptor without a path (a pipe): no times to keep
 	}
-	info, err := p.statPath(name, true)
+	info, err := p.statPath(name, a[1] == 0 || a[3]&atSymlinkNofollw == 0) // NOFOLLOW: the link itself, dangling or not
 	if err != nil {
 		return ok(errno(err))
 	}

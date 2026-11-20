@@ -158,3 +158,27 @@ func TestExecve(t *testing.T) {
 		t.Errorf("execve of a missing file = %d", e)
 	}
 }
+
+// BUG-0051: two threads each wait for their own child; the child the second
+// waits for exits first, then the first's. Both must be answered.
+func TestBUG0051EveryWaiterWakes(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	_, nt := r.spawnThread(p, scratch+8192, 0, 0, 0)
+	a := r.call(p, 57)
+	ka := r.newestThread(nt)
+	b := r.call(p, 57)
+	kb := r.newestThread(ka)
+	r.nu.Inject(proc.Request{TID: p.TID(), Nr: 61, Args: [6]uint64{uint64(a), 0, 0}})
+	time.Sleep(20 * time.Millisecond) // the first thread is first in line
+	r.nu.Inject(proc.Request{TID: nt, Nr: 61, Args: [6]uint64{uint64(b), 0, 0}})
+	time.Sleep(20 * time.Millisecond) // both block
+	r.nu.Inject(proc.Request{TID: kb, Nr: 231})
+	if got := r.await(nt); got != b {
+		t.Fatalf("the second thread's wait4 = %d, want %d", got, b)
+	}
+	r.nu.Inject(proc.Request{TID: ka, Nr: 231})
+	if got := r.await(p.TID()); got != a {
+		t.Fatalf("the first thread's wait4 = %d, want %d", got, a)
+	}
+}
