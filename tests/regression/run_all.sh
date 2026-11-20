@@ -7,6 +7,10 @@
 set -euo pipefail
 IMG="${1:-build/disk.img}"
 QEMU="${QEMU:-qemu-system-x86_64}"
+# ACCEL=kvm boots the cases under KVM with the host's CPU (QEMU's default
+# accelerator, single-threaded TCG, otherwise)
+if [ "${ACCEL:-tcg}" = kvm ]; then ACCEL_ARGS=(-accel kvm); CPU_DEFAULT=host
+else ACCEL_ARGS=(); CPU_DEFAULT=Broadwell-noTSX-IBRS; fi
 WORK="$(dirname "$IMG")/regression"
 mkdir -p "$WORK"
 pass=0; failn=0
@@ -18,7 +22,7 @@ boot() { # boot <img> <log> -> sets STATUS; REG_UEFI=1 boots OVMF instead of Sea
     fw=(-drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,unit=1,file=$2.vars")
   fi
   set +e
-  timeout 20 "$QEMU" -machine pc -cpu "${QEMU_CPU:-Broadwell-noTSX-IBRS}" -m 128M ${REG_SMP:+-smp $REG_SMP} \
+  timeout 20 "$QEMU" -machine pc -cpu "${QEMU_CPU:-$CPU_DEFAULT}" -m 128M ${REG_SMP:+-smp $REG_SMP} ${ACCEL_ARGS[@]+"${ACCEL_ARGS[@]}"} \
     "${fw[@]}" -drive "file=$1,format=raw,if=ide,index=0,media=disk" \
     -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
     -serial "file:$2" -display none -no-reboot

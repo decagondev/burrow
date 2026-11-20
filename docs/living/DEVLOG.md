@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-19 — KVM: ACCEL=kvm for every boot
+
+**Did:** `ACCEL ?= tcg` in the Makefile, exported with `QEMU_CPU` (`host` under KVM) to `smoke.sh`, `poweroff.py` and `run_all.sh`; the loader reads a sector per `rep insw`. `make ACCEL=kvm test` runs the whole suite under KVM; TCG stays the reference, as CI has no KVM.
+
+**Surprise:** under nested KVM (WSL inside Hyper-V) every port access is a round trip through two hypervisors, so the loader's `inw` per word took minutes to read the kernel, and the serial line became slow enough that kprintf's guard, bounded in spins, gave up inside a line (BUG-0053). KVM's 8259 also raises the spurious IRQ 7 that a ktest assumed never comes (BUG-0054). And the first full run found real corruption: a `REP INSW` into a Go buffer whose page was not mapped yet lost words under KVM, so Doom read a broken WAD (BUG-0055); TCG restarts such an instruction cleanly. Then `CLOCK_MONOTONIC` went back a few nanoseconds between threads, since a plain `RDTSC` may run before the loads ahead of it (BUG-0056); TCG never reorders. A tick-counting ktest also met a paused virtual CPU (BUG-0057). frames.c's double-free bitmap covers all of RAM, in pages taken from RAM at boot (`pmm_find_space`), instead of a fixed 4 GiB array.
+
+**Learned:** the nucleus boots to the console in a few seconds under KVM; `cpubench` runs at the host's speed (191 ms against TCG's 503 ms on four CPUs).
+
+**Next:** W29-S03's suites under KVM.
+
 ## 2026-11-19 — W29-S02 Python on Burrow: scripts and the basic REPL
 
 **Did:** `make python-smoke`: python3 on go-busybox.img runs a one-liner, the census, a failing script, `json.tool` and the basic REPL. Nine gaps found by booting and closed, each with a test: `FIONBIO` and friends on every file, a real `utimensat` (memfs, ext2 and FAT keep times now), `link` inside `/dev/shm`, `SO_DOMAIN`/`SO_PROTOCOL` on Unix sockets, futexes on shared pages keyed by frame, BUG-0039 (a mapping holds its shared object), `/etc/group` in the initrd, `lib-dynload` kept, the census's shell configurable. The library is a zip now.

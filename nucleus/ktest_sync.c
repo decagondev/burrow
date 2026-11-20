@@ -74,3 +74,16 @@ int kt_futex_timeout_and_eagain(void) {
     KT_CHECK(futex_wake(&word, 10) == 0);                        /* queue is empty again */
     return 0;
 }
+
+/* BUG-0053: a held guard keeps another printer out for KPRINT_WAIT_CYCLES of
+ * the TSC, however fast it spins (a spin count was too short under KVM). */
+int kt_bug0053_kprint_guard_waits(void) {
+    uint64_t outer = kprint_enter();             /* this CPU holds the guard */
+    uint64_t t0 = rdtsc();
+    uint64_t inner = kprint_enter();             /* waits it out, then goes on */
+    uint64_t waited_cycles = rdtsc() - t0;
+    kprint_leave(inner);
+    kprint_leave(outer);
+    KT_CHECK(waited_cycles >= KPRINT_WAIT_CYCLES);
+    return 0;
+}

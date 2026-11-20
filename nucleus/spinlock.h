@@ -33,8 +33,10 @@ static inline void spin_lock(struct spinlock *l) {
     }
 }
 
-/* kprintf's guard (W20-S06): one line at a time across CPUs. The spin is
- * bounded, so a panic while a line is half out still prints. */
+/* kprintf's guard (W20-S06): one line at a time across CPUs. The wait is
+ * bounded by the TSC (about a second at 3-4 GHz; BUG-0053), so a panic while
+ * a line is half out still prints. */
+#define KPRINT_WAIT_CYCLES (1ull << 32)
 uint64_t kprint_enter(void);
 void kprint_leave(uint64_t flags);
 

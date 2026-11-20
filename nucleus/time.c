@@ -81,7 +81,7 @@ void time_init_cpu(void) {
 }
 
 uint64_t time_monotonic_ns(void) {
-    unsigned __int128 p = (unsigned __int128)(rdtsc() - g_tsc0) * g_ns_mult;   /* mul only: no libgcc */
+    unsigned __int128 p = (unsigned __int128)(rdtsc_ordered() - g_tsc0) * g_ns_mult;   /* mul only: no libgcc; ordered: BUG-0056 */
     return (uint64_t)(p >> 32);
 }
 

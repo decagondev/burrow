@@ -27,7 +27,8 @@ TEST(elf_load_rejects_overlap_and_bad_entry);
 TEST(vm_physmap_size_rounds_to_2m); TEST(vm_physmap_skips_the_pci_hole); TEST(vm_build_three_mappings);
 TEST(vm_build_nucleus_is_w_xor_x); TEST(vm_build_without_nx); TEST(vm_build_rejects_shared_pages); TEST(vm_build_maps_the_loader);
 TEST(pmm_counts_usable_frames); TEST(pmm_never_hands_out_reserved); TEST(pmm_alloc_all_free_all);
-TEST(pmm_skips_frame_zero);
+TEST(pmm_skips_frame_zero); TEST(pmm_usable_top_is_the_highest_end);
+TEST(pmm_find_space_skips_what_is_taken);
 TEST(regions_hint_or_first_fit); TEST(regions_first_fit_uses_gaps); TEST(regions_covers_neighbours);
 TEST(regions_release_splits_and_trims); TEST(regions_full_table);
 TEST(acpi_qemu_like); TEST(acpi_xsdt_ebda_override); TEST(acpi_bad_checksums); TEST(acpi_error_names); TEST(acpi_rsdp_from_firmware);
@@ -71,6 +72,7 @@ int main(void) {
                         RUN(vm_build_rejects_shared_pages); RUN(vm_build_maps_the_loader);
     puts("[pmm]");      RUN(pmm_counts_usable_frames); RUN(pmm_never_hands_out_reserved);
                         RUN(pmm_alloc_all_free_all); RUN(pmm_skips_frame_zero);
+                        RUN(pmm_usable_top_is_the_highest_end); RUN(pmm_find_space_skips_what_is_taken);
     puts("[regions]");  RUN(regions_hint_or_first_fit); RUN(regions_first_fit_uses_gaps);
                         RUN(regions_covers_neighbours); RUN(regions_release_splits_and_trims);
                         RUN(regions_full_table);

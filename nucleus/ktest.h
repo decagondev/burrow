@@ -55,6 +55,7 @@ int kt_bug0023_join_twice(void);
 int kt_spinlock_counter(void);
 int kt_futex_ping_pong(void);
 int kt_futex_timeout_and_eagain(void);
+int kt_bug0053_kprint_guard_waits(void);
 
 /* ktest_syscall.c */
 int kt_syscall_getpid(void);

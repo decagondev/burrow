@@ -143,9 +143,12 @@ int go_kernel_start(void) {
     f.rflags = RFLAGS_IF | RFLAGS_RESERVED1;
     f.rsp = sp;
     f.ss = SEL_KDATA;
-    if (!thread_create_from_frame("go-m0", &f, 0)) panic("go: cannot create thread m0");
+    /* Both lines before go-m0 exists (BUG-0053): another CPU may run it at
+     * once, and its first line would race these. */
     kprintf("[nucleus] go kernel mapped (entry=%llx, text %llx..%llx, rsp=%llx)\n",
             (unsigned long long)ex.entry, (unsigned long long)go_text_lo,
             (unsigned long long)go_text_hi, (unsigned long long)sp);
+    kprintf("[nucleus] starting the Go kernel\n");
+    if (!thread_create_from_frame("go-m0", &f, 0)) panic("go: cannot create thread m0");
     return 0;
 }

@@ -90,10 +90,8 @@ void __attribute__((noreturn)) nucleus_main(struct boot_info *bi) {
 
     kprintf("BURROW:NUCLEUS:OK\n");
     screen_release();                  /* W26-S04: the Go kernel's from here (a panic takes it back) */
-    if (go_kernel_start() == 0) {
-        kprintf("[nucleus] starting the Go kernel\n");
+    if (go_kernel_start() == 0)        /* prints its lines before go-m0 can run (BUG-0053) */
         thread_exit();                 /* "main" is done; Go threads take over */
-    }
     qemu_exit(QEMU_EXIT_SUCCESS);      /* no Go kernel on this disk: nucleus-only boot */
     cpu_halt_forever();
 }

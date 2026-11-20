@@ -61,8 +61,19 @@ NUCLEUS_OBJ := $(patsubst nucleus/%.c,$(BUILD)/nucleus/%.o,$(wildcard nucleus/*.
 # The nucleus-only images run in 128 MiB; the Go images get more (W14-S01).
 GO_MEM ?= 512M
 # W20-S02, S03: a CPU with SMEP and SMAP (the nucleus switches them on), XSAVE and
-# AVX; qemu64 with +xsave hangs QEMU 10.0 TCG at the CR4.OSXSAVE write
-QEMU_CPU    ?= Broadwell-noTSX-IBRS
+# AVX; qemu64 with +xsave hangs QEMU 10.0 TCG at the CR4.OSXSAVE write.
+# ACCEL=kvm boots every target under KVM (/dev/kvm, read-write for the user)
+# with the host's own CPU, which needs those four and an XSAVE area of at
+# most 1024 bytes (no AVX-512: QEMU_CPU=Broadwell-noTSX-IBRS on such a host);
+# ACCEL ?= tcg stays the reference, as CI has no KVM. Exported, as SMP is,
+# to smoke.sh, poweroff.py and run_all.sh.
+ACCEL       ?= tcg
+QEMU_ACCEL_tcg := -accel tcg,thread=multi
+QEMU_ACCEL_kvm := -accel kvm
+QEMU_ACCEL   = $(QEMU_ACCEL_$(ACCEL))
+$(if $(QEMU_ACCEL),,$(error ACCEL is tcg or kvm, not "$(ACCEL)"))
+QEMU_CPU    ?= $(if $(filter kvm,$(ACCEL)),host,Broadwell-noTSX-IBRS)
+export ACCEL QEMU_CPU
 # W20-S08: four CPUs on multi-threaded TCG for every boot (SMP=1 for one);
 # tests/smoke/smoke.sh and poweroff.py read SMP from the environment.
 SMP         ?= 4
@@ -122,7 +133,7 @@ else
 run_img = $(BUILD)/$(1).img
 endif
 run_common = $(RUN_FW) $(subst $(BUILD)/disk.img,$(call run_img,$(1)),$(QEMU_COMMON))
-QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(SMP) -accel tcg,thread=multi $(RUN_SOUND) $(RUN_TABLET) $(RUN_NIC) \
+QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(SMP) $(QEMU_ACCEL) $(RUN_SOUND) $(RUN_TABLET) $(RUN_NIC) \
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
@@ -357,7 +368,7 @@ usb-initrd: $(BUILD)/burrow-initrd-usb.img
 # by tests/smoke/bootbench.py and checked against tests/smoke/boot-budgets.py
 # (not in make test; needs the ovmf package).
 BOOT_BENCH_RUNS ?= 3
-BOOT_BENCH_QEMU = $(QEMU) -machine pc -cpu $(QEMU_CPU) -m $(GO_MEM) -smp $(SMP) -accel tcg,thread=multi -display none -no-reboot
+BOOT_BENCH_QEMU = $(QEMU) -machine pc -cpu $(QEMU_CPU) -m $(GO_MEM) -smp $(SMP) $(QEMU_ACCEL) -display none -no-reboot
 BOOT_BENCH_OUT = $(BUILD)/boot-bench.txt
 boot-bench: $(BUILD)/go.img $(BUILD)/go-uefi.img
 	@if [ ! -f "$(OVMF_CODE)" ] || [ ! -f "$(OVMF_VARS)" ]; then echo "BOOT BENCH needs $(OVMF_CODE): apt install ovmf"; exit 1; fi

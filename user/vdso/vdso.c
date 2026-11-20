@@ -28,9 +28,13 @@ struct timezone { int tz_minuteswest, tz_dsttime; };
 /* The data page, one page below this image (vdso.lds). */
 extern const volatile struct vdso_data vvar_page __attribute__((visibility("hidden")));
 
+/* RDTSCP, not RDTSC (BUG-0056): it waits for every earlier instruction, so
+ * the TSC is read after the loads before it. A plain RDTSC may run early, and
+ * a thread that saw another CPU's later reading got an earlier time (KVM;
+ * TCG runs in order). */
 static inline uint64_t rdtsc(void) {
-    uint32_t lo, hi;
-    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    uint32_t lo, hi, aux;
+    __asm__ volatile("rdtscp" : "=a"(lo), "=d"(hi), "=c"(aux) :: "memory");
     return ((uint64_t)hi << 32) | lo;
 }
 

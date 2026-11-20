@@ -1,11 +1,12 @@
 /* spinlock.c - the deadlock report, and kprintf's cross-CPU guard. The guard
- * never waits for ever: after KPRINT_SPINS it prints anyway, so a CPU that
- * panics inside a line (or while another CPU is stuck holding it) is heard.
+ * never waits for ever: after KPRINT_WAIT_CYCLES of the TSC it prints
+ * anyway, so a CPU that panics inside a line (or while another CPU is stuck
+ * holding it) is heard. The bound is time, not spins (BUG-0053): under
+ * nested KVM a serial character is a slow exit, and a line outlasted four
+ * million spins, so lines came out interleaved a character at a time.
  * spinlock.h; ADR-0011. */
 #include "spinlock.h"
 #include "panic.h"
-
-#define KPRINT_SPINS (1u << 22)
 
 static volatile uint32_t g_kprint_locked;
 
@@ -15,7 +16,8 @@ void spin_deadlock(const struct spinlock *l) {
 
 uint64_t kprint_enter(void) {
     uint64_t f = irq_save();
-    for (uint32_t spins = 0; spins < KPRINT_SPINS; spins++) {
+    uint64_t start_tsc = rdtsc();
+    while (rdtsc() - start_tsc < KPRINT_WAIT_CYCLES) {
         if (!__atomic_exchange_n(&g_kprint_locked, 1, __ATOMIC_ACQUIRE)) return f;
         tlb_poll();                     /* contended: other CPUs run, so GS is bound */
         __asm__ volatile("pause");

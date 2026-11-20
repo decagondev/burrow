@@ -12,22 +12,24 @@
 
 #define LOW_MEMORY_END 0x100000ull   /* firmware, boot_info, E820, manifest, loader */
 
-#define TRACKED_FRAMES (1u << 20)    /* 4 GiB of RAM; frames above are not checked */
-
 static struct pmm g_pmm;
 static struct spinlock g_frames_lock = SPINLOCK_INIT("frames");
-static struct pmm_range g_reserved[BOOT_MODULES_MAX + 1];
+static struct pmm_range g_reserved[BOOT_MODULES_MAX + 2];   /* low memory, the modules, the bitmap */
 static uint32_t g_nreserved;
 /* 1 = the frame is on the free list. Catches a double free or a frame handed
- * out twice the moment it happens, instead of as silent aliasing later. */
-static uint8_t g_on_free_list[TRACKED_FRAMES / 8];
+ * out twice the moment it happens, instead of as silent aliasing later. One
+ * bit for every frame below the top of usable RAM, in frames taken from RAM
+ * at boot (a fixed 4 GiB array in the image until W29: RAM above was never
+ * checked). */
+static uint8_t *g_on_free_list;
+static uint64_t g_tracked_frames;
 
 static void *physmap_ptr(void *env, uint64_t pa) { (void)env; return phys_to_virt(pa); }
 
 /* Flips the frame's bit from `from` to !from, or panics with `what`. */
 static void track(uint64_t pa, int from, const char *what) {
     uint64_t n = pa / PMM_FRAME;
-    if (n >= TRACKED_FRAMES) return;
+    if (n >= g_tracked_frames) return;   /* not RAM: never on the list */
     uint8_t bit = (uint8_t)(1u << (n % 8));
     if (!!(g_on_free_list[n / 8] & bit) != from) panic("frames: %s %llx", what, (unsigned long long)pa);
     g_on_free_list[n / 8] ^= bit;
@@ -44,6 +46,13 @@ void frames_init(void) {
     }
     uint32_t n;
     const struct e820_entry *map = boot_e820(&n);
+    g_tracked_frames = pmm_usable_top(map, n) / PMM_FRAME;
+    uint64_t bitmap_bytes = (g_tracked_frames + 7) / 8;
+    uint64_t bitmap_pa = pmm_find_space(map, n, g_reserved, g_nreserved, bitmap_bytes);
+    if (!bitmap_pa) panic("frames: no room for a %llu-byte bitmap", (unsigned long long)bitmap_bytes);
+    g_reserved[g_nreserved++] = (struct pmm_range){ bitmap_pa, (bitmap_bytes + PMM_FRAME - 1) & ~(PMM_FRAME - 1) };
+    g_on_free_list = phys_to_virt(bitmap_pa);
+    memset(g_on_free_list, 0, bitmap_bytes);
     pmm_init(&g_pmm, physmap_ptr, 0);
     pmm_add_e820(&g_pmm, map, n, g_reserved, g_nreserved);
     if (g_pmm.free_frames == 0) panic("no free physical memory");

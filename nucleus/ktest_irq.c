@@ -44,22 +44,35 @@ int kt_lapic_self_ipi(void) {
     return 0;
 }
 
-/* Two independent clocks must agree: a 100 ms TSC busy-wait sees 100 +- 5
- * LAPIC timer ticks, and monotonic time never goes backwards. */
-int kt_time_tick_rate(void) {
+/* Ticks of the LAPIC timer in a 100 ms TSC busy-wait; 0 if time went back. */
+static uint64_t ticks_in_100ms(void) {
     uint64_t last = time_monotonic_ns();
-    uint64_t flags = read_rflags();
-    cpu_sti();
-    uint64_t t0 = time_monotonic_ns(), k0 = time_ticks();
-    while (time_monotonic_ns() - t0 < 100ull * 1000 * 1000) {
+    uint64_t t0 = last, k0 = time_ticks();
+    while (last - t0 < 100ull * 1000 * 1000) {
         uint64_t now = time_monotonic_ns();
-        KT_CHECK(now >= last);
+        if (now < last) return 0;
         last = now;
     }
-    uint64_t ticks = time_ticks() - k0;
+    return time_ticks() - k0;
+}
+
+/* Two independent clocks must agree: a 100 ms TSC busy-wait sees 100 +- 5
+ * LAPIC timer ticks, and monotonic time never goes backwards. A hypervisor
+ * that stops running this CPU for a while drops the ticks it missed (KVM
+ * under load: 86 once; BUG-0057), so a short count is measured up to three
+ * times; a miscalibrated timer is wrong every time, and too many ticks fail
+ * at once. */
+int kt_time_tick_rate(void) {
+    uint64_t flags = read_rflags();
+    cpu_sti();
+    uint64_t ticks = 0;
+    for (int try = 0; try < 3; try++) {
+        ticks = ticks_in_100ms();
+        kprintf("[ktest] time: %llu ticks in 100 ms (tsc %llu Hz)\n",
+                (unsigned long long)ticks, (unsigned long long)time_tsc_hz());
+        if (ticks == 0 || ticks >= 95) break;
+    }
     if (!(flags & RFLAGS_IF)) cpu_cli();
-    kprintf("[ktest] time: %llu ticks in 100 ms (tsc %llu Hz)\n",
-            (unsigned long long)ticks, (unsigned long long)time_tsc_hz());
     KT_CHECK(ticks >= 95 && ticks <= 105);
     return 0;
 }
@@ -142,6 +155,13 @@ int kt_irq_masked_until_ack(void) {
     return 0;
 }
 
+/* BUG-0054: an 8259 may raise a spurious IRQ 7 or 15 (KVM's does, as real
+ * ones do; TCG's never did): it is counted and dropped (PIT-28), so neither
+ * line, which no device uses in these suites, ever sees a wake-up. */
+static int spurious_were_dropped(void) {
+    return irq_count(7) == 0 && !irq_pending(7) && irq_count(15) == 0 && !irq_pending(15);
+}
+
 static long sys1(long nr, long a0) {
     long ret;
     __asm__ volatile("syscall" : "=a"(ret) : "a"(nr), "D"(a0) : "rcx", "r11", "memory");
@@ -157,7 +177,7 @@ int kt_irq_syscall(void) {
     KT_CHECK(sys1(0x1000, 2) == -EINVAL);    /* the cascade */
     KT_CHECK(sys1(0x1000, 16) == -EINVAL);
     KT_CHECK(sys1(0x1001, 1ll << 32) == -EINVAL);
-    KT_CHECK(irq_spurious() == 0);
+    KT_CHECK(spurious_were_dropped());
     return 0;
 }
 
@@ -208,6 +228,6 @@ int kt_irq_msi_self(void) {
     KT_CHECK(irq_pending((uint64_t)line));
     KT_CHECK(irq_wait((uint64_t)line) == 0 && irq_ack((uint64_t)line) == 0);
     if (!(flags & RFLAGS_IF)) cpu_cli();
-    KT_CHECK(irq_spurious() == 0);
+    KT_CHECK(spurious_were_dropped());
     return 0;
 }

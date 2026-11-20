@@ -15,4 +15,5 @@
 [ktest] sse_state_per_thread ok
 [ktest] avx_state_per_thread ok
 [ktest] bug0023_join_twice ok
+[ktest] bug0053_kprint_guard_waits ok
 BURROW:KTEST:OK

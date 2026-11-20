@@ -40,7 +40,8 @@ static int ata_read(struct block_device *dev, uint64_t lba, uint32_t count, void
             delay400ns(ch);
             int rc = wait_ready(ch);
             if (rc) return rc;
-            for (int w = 0; w < 256; w++) *out++ = inw(ch->io + REG_DATA);
+            insw_rep(ch->io + REG_DATA, out, 256);  /* a sector in one rep insw: one KVM exit, not 256 */
+            out += 256;
         }
         lba += n;
         count -= n;

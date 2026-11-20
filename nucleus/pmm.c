@@ -49,3 +49,34 @@ void pmm_free(struct pmm *p, uint64_t pa) {
     p->free_head = pa;
     p->free_frames++;
 }
+
+uint64_t pmm_usable_top(const struct e820_entry *map, uint32_t count) {
+    uint64_t top = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        uint64_t end = (map[i].base + map[i].length) & ~(PMM_FRAME - 1);
+        if (map[i].type == E820_USABLE && end > top) top = end;
+    }
+    return top;
+}
+
+uint64_t pmm_find_space(const struct e820_entry *map, uint32_t count,
+                        const struct pmm_range *reserved, uint32_t nreserved, uint64_t size_bytes) {
+    uint64_t need = (size_bytes + PMM_FRAME - 1) / PMM_FRAME;
+    uint64_t best = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        if (map[i].type != E820_USABLE || need == 0) continue;
+        uint64_t start = (map[i].base + PMM_FRAME - 1) & ~(PMM_FRAME - 1);
+        uint64_t end = (map[i].base + map[i].length) & ~(PMM_FRAME - 1);
+        if (start == 0) start = PMM_FRAME;
+        uint64_t run_base = 0, run = 0;
+        for (uint64_t pa = start; pa + PMM_FRAME <= end && pa >= start; pa += PMM_FRAME) {
+            if (!frame_is_free_ram(pa, map, count, reserved, nreserved)) { run = 0; continue; }
+            if (run++ == 0) run_base = pa;
+            if (run == need) {
+                if (!best || run_base < best) best = run_base;
+                break;
+            }
+        }
+    }
+    return best;
+}

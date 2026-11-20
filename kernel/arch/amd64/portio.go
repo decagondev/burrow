@@ -5,6 +5,8 @@
 // it, which is exactly why the host tests can run without a VM.
 package amd64
 
+import "unsafe"
+
 // Implemented in portio_amd64.s. Valid only at CPL 0 (or with IOPL set).
 func inb(port uint16) uint8
 func outb(port uint16, v uint8)
@@ -28,12 +30,44 @@ func (Ports) Out16(port uint16, v uint16) { outw(port, v) }
 // InWords and OutWords are hal.PortIOString (REP INSW / REP OUTSW).
 func (Ports) InWords(port uint16, dst []byte) {
 	if len(dst) >= 2 {
+		prefault(dst)
 		insw(port, &dst[0], len(dst)/2)
 	}
 }
 
+// prefault writes a byte on every page of b before a REP INSW fills it
+// (BUG-0055). The Go kernel's memory is demand-zero (BUG-0012), so a fresh
+// buffer's pages are not mapped yet; under KVM a page fault in the middle
+// of a REP INSW from QEMU's emulated disk lost the words already taken from
+// the device, so the first read into a new buffer came back wrong. TCG
+// restarted the instruction at the word it reached, which hid it.
+func prefault(b []byte) {
+	const pageBytes = 4096
+	for i := 0; i < len(b); {
+		b[i] = 0
+		i += pageBytes - int(uintptr(unsafe.Pointer(&b[i]))%pageBytes)
+	}
+	b[len(b)-1] = 0
+}
+
 func (Ports) OutWords(port uint16, src []byte) {
 	if len(src) >= 2 {
+		prefaultRead(src)
 		outsw(port, &src[0], len(src)/2)
 	}
+}
+
+// prefaultSink keeps prefaultRead's loads from being optimised away.
+var prefaultSink byte
+
+// prefaultRead reads a byte on every page of b before a REP OUTSW sends it
+// (BUG-0055): a buffer never written is not mapped yet either.
+func prefaultRead(b []byte) {
+	const pageBytes = 4096
+	var sum byte
+	for i := 0; i < len(b); {
+		sum += b[i]
+		i += pageBytes - int(uintptr(unsafe.Pointer(&b[i]))%pageBytes)
+	}
+	prefaultSink = sum + b[len(b)-1]
 }

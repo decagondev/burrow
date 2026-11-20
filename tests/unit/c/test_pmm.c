@@ -71,3 +71,21 @@ TEST(pmm_skips_frame_zero) {
     CHECK(pmm_alloc(&p) != 0 && pmm_alloc(&p) != 0);
     CHECK_EQ_U64(pmm_alloc(&p), 0);
 }
+TEST(pmm_usable_top_is_the_highest_end) {
+    CHECK_EQ_U64(pmm_usable_top(map, 2), FAKE_PHYS + FRAMES * 4096ull);
+    static const struct e820_entry none[] = { { 0x1000, 0x1000, E820_RESERVED, 1 } };
+    CHECK_EQ_U64(pmm_usable_top(none, 1), 0);
+}
+TEST(pmm_find_space_skips_what_is_taken) {
+    struct pmm_range res[] = { { FAKE_PHYS + 0x3000, 0x2000 } };   /* frames 3, 4 */
+    /* frame 0 is partial, 1-2 too short, 3-4 reserved: 5-7 fit three frames */
+    CHECK_EQ_U64(pmm_find_space(map, 2, res, 1, 3 * 4096), FAKE_PHYS + 0x5000);
+    CHECK_EQ_U64(pmm_find_space(map, 2, res, 1, 2 * 4096 - 100), FAKE_PHYS + 0x1000);  /* rounded up */
+    CHECK_EQ_U64(pmm_find_space(map, 2, res, 1, 8 * 4096), FAKE_PHYS + 0x9000);        /* past E820's frame 8 */
+    CHECK_EQ_U64(pmm_find_space(map, 2, res, 1, FRAMES * 4096ull), 0);
+    struct pmm_range taken[] = { res[0], { FAKE_PHYS + 0x5000, 0x3000 } };
+    struct pmm p;                                     /* what it found is never handed out */
+    pmm_init(&p, ram_ptr, 0);
+    pmm_add_e820(&p, map, 2, taken, 2);
+    CHECK_EQ_U64(p.total_frames, FRAMES - 7);
+}

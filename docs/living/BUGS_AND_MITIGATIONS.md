@@ -35,6 +35,56 @@ None (BUG-0036 closed in its own commit after W26-S06: QEMU's, not Burrow's).
 
 ## Closed
 
+### BUG-0057: A ktest counted timer ticks as if the CPU ran without a break
+- Found: 2026-11-19, `make ACCEL=kvm test`'s `ktest` (the `irq-pic` boot): `[ktest] time: 86 ticks in 100 ms`, then `time_tick_rate FAIL`.
+- Severity: minor (a test's assumption; the nucleus keeps time by the TSC, never by counting ticks).
+- Symptom: 86 LAPIC timer ticks in a 100 ms TSC busy-wait, where 95 to 105 were expected; three earlier rounds passed.
+- Root cause: under KVM the host may stop running a virtual CPU for a while (here a build was running beside the suite); the timer ticks it missed are dropped, not delivered late, while the TSC keeps counting. TCG never paused a CPU that way.
+- Fix: `kt_time_tick_rate` measures a short count up to three times (a miscalibrated timer is wrong every time) and still fails at once on too many ticks or on time going back.
+- Mitigation: a test of a virtual machine's timer allows for the machine being paused.
+- Regression: `make ACCEL=kvm ktest`.
+- Lesson: a guest's ticks are a request, not a promise.
+
+### BUG-0056: CLOCK_MONOTONIC went back a few nanoseconds across threads under KVM
+- Found: 2026-11-19, `make ACCEL=kvm test`'s `ports-smoke`: `vdsotest: FAIL monotonic stepped back 9 ns on CPU 3` (and 2 ns on CPU 0).
+- Severity: minor in size, real in kind (a monotonic clock that another thread saw ahead of this one; on real hardware too).
+- Symptom: vdsotest's readers each load the latest reading any thread made, then read the clock; one got a time a few nanoseconds before what it had just loaded.
+- Root cause: the vDSO (`user/vdso/vdso.c`) and the nucleus (`time_monotonic_ns`) read the TSC with `RDTSC`, which is not ordered after earlier loads: the CPU may run it before the load of the other thread's reading completes. TCG executes in order, so it never showed; KVM runs on a real out-of-order CPU.
+- Fix: both read the TSC with `RDTSCP`, which waits for every earlier instruction (`rdtsc_ordered` in `common/cpu.h`), as Linux's vDSO orders its read.
+- Mitigation: a clock read is ordered after the loads it is compared with.
+- Regression: `user/vdsotest`'s cross-thread readers in `make ACCEL=kvm ports-smoke` (failed without the fix; three runs clean with it).
+- Lesson: an emulator that executes in order proves nothing about ordering.
+
+### BUG-0055: Under KVM the first disk read into a new buffer came back wrong
+- Found: 2026-11-19, the first `make ACCEL=kvm test`: `uefi-smoke`'s Doom exited with `R_TextureNumForName:  not found`; `doom-smoke` the same, `disk-smoke`'s `linktest` failed its cleanup, and FAT said `hdb: fat: no boot signature`.
+- Severity: major (silent corruption of data read from IDE disks, and possibly of data written, on KVM and so on real hardware with any such fault).
+- Symptom: wrong bytes from the first read of a sector into a buffer the Go kernel had just allocated; later reads into the same buffer were right.
+- Root cause: `amd64.Ports.InWords` reads a sector with one `REP INSW` straight into a Go buffer, and the Go kernel's memory is demand-zero (BUG-0012): a fresh buffer's pages are mapped at first touch, by a page fault. Under KVM a `REP INSW` from QEMU's emulated disk is emulated by KVM, and a page fault in the middle of it lost the words already taken from the device. TCG restarted the instruction at the word it had reached, so ten waves of tests never saw it.
+- Fix: `InWords` writes a byte on every page of the buffer first (`prefault`), `OutWords` reads one (`prefaultRead`), so no fault comes inside the string instruction (`kernel/arch/amd64/portio.go`).
+- Mitigation: a string instruction that moves device data never meets a fault; memory that faults on first touch is touched first.
+- Regression: `make ACCEL=kvm doom-smoke` and `disk-smoke` (failed without the fix), and the whole `make ACCEL=kvm test`.
+- Lesson: an instruction that cannot be repeated cannot be restarted.
+
+### BUG-0054: An irq ktest asserted that an 8259 never raises a spurious interrupt
+- Found: 2026-11-19, the first `make ACCEL=kvm ktest`: `irq-pic` (the irq suite with kargs `irq=pic`) failed `kt_irq_syscall`'s `irq_spurious() == 0`.
+- Severity: minor (a test's assumption; the nucleus did the right thing).
+- Symptom: `[ktest] irq_syscall FAIL: nucleus/ktest_irq.c:160: irq_spurious() == 0` under KVM, never under TCG.
+- Root cause: KVM's in-kernel 8259 raises a spurious IRQ 7 when a line is masked between its request and the acknowledge, as a real 8259 does; TCG's never did, so the check held only there. `on_isa_irq` counted it and dropped it, as PIT-28 asks.
+- Fix: `kt_irq_syscall` and `kt_irq_msi_self` check what matters: lines 7 and 15, which no device uses in these suites, saw no wake-up (`spurious_were_dropped`).
+- Mitigation: a ktest checks the nucleus's behaviour, not the emulator's quietness.
+- Regression: `make ACCEL=kvm ktest`, three rounds clean; TCG's `make ktest` unchanged.
+- Lesson: one emulator is one machine; a second finds what the first never did.
+
+### BUG-0053: Under KVM the nucleus's last lines and the Go kernel's first came out interleaved
+- Found: 2026-11-19, the first `make ACCEL=kvm go-smoke`: `missing (or out of order): '[nucleus] go kernel mapped'`.
+- Severity: minor (a log garbled; every later marker check could fail on a line that raced another CPU's).
+- Symptom: `[nucleu] go[k ekernrnele]l  mIapNFpeOd` in the serial log: `[nucleus] go kernel mapped` and `[kernel] INFO: hello from Go` a character at a time.
+- Root cause: two faults. `go_kernel_start` made `go-m0` runnable before it printed `go kernel mapped`, and `main` printed `starting the Go kernel` after, so on four CPUs the Go kernel's first line always raced them. And kprintf's cross-CPU guard gave up after four million spins and printed over the holder: under nested KVM each serial character is a slow exit, so a single line outlasted the spins and the guard never held.
+- Fix: both lines are printed before `go-m0` is created (`go_load.c`); the guard waits `KPRINT_WAIT_CYCLES` (2^32) of the TSC, about a second, before it prints over a holder (`spinlock.c`).
+- Mitigation: a bound meant as time is measured in time; a thread is announced before it can run.
+- Regression: `kt_bug0053_kprint_guard_waits` (the sched suite: a held guard keeps a second printer out for the full bound), `make ACCEL=kvm go-smoke` three times.
+- Lesson: TCG's timing hid both for nine waves.
+
 ### BUG-0039: An unlinked /dev/shm object lost its contents before its mapping was touched
 - Found: 2026-11-19, W29-S02's `make python-smoke`: CPython's `multiprocessing` Pool with the fork method hung, both workers in `futex`.
 - Severity: major (process-shared semaphores, and any object unlinked and closed while mapped, read as zero).

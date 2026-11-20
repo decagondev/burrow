@@ -73,10 +73,14 @@ elif [ "${BOOT_IF:-ide}" = usbhub ]; then
         -device usb-storage,bus=bootxhci.0,port=1.1,drive=bootstick)   # no bootindex: OVMF matches no hub path
 fi
 
+# ACCEL=kvm boots under KVM with the host's CPU (the Makefile exports it;
+# tcg, the default, is the reference)
+if [ "${ACCEL:-tcg}" = kvm ]; then ACCEL_ARGS=(-accel kvm); CPU_DEFAULT=host
+else ACCEL_ARGS=(-accel tcg,thread=multi); CPU_DEFAULT=Broadwell-noTSX-IBRS; fi
 NO_REBOOT=(-no-reboot)
 [ "${ALLOW_REBOOT:-0}" = 1 ] && NO_REBOOT=()
 set +e
-timeout "$TIMEOUT" "$QEMU" -machine "${MACHINE:-pc}" -cpu "${QEMU_CPU:-Broadwell-noTSX-IBRS}" -m "${MEM:-128M}" -smp "${SMP:-1}" -accel tcg,thread=multi \
+timeout "$TIMEOUT" "$QEMU" -machine "${MACHINE:-pc}" -cpu "${QEMU_CPU:-$CPU_DEFAULT}" -m "${MEM:-128M}" -smp "${SMP:-1}" "${ACCEL_ARGS[@]}" \
   "${FIRMWARE[@]}" "${BOOT[@]}" \
   "${DEBUG_EXIT[@]}" \
   "${MONITOR[@]}" ${QEMU_EXTRA:-} -serial "file:$LOG" -display none "${NO_REBOOT[@]}"
