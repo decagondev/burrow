@@ -60,6 +60,12 @@ NUCLEUS_OBJ := $(patsubst nucleus/%.c,$(BUILD)/nucleus/%.o,$(wildcard nucleus/*.
 
 # The nucleus-only images run in 128 MiB; the Go images get more (W14-S01).
 GO_MEM ?= 512M
+# The interactive targets (run, run-go, run-dev, run-unix, run-desktop, ...)
+# get room for building and running big ports: RUN_SMP CPUs and RUN_MEM of
+# RAM (RAM above 4 GiB is used, and checked by frames.c's bitmap since
+# W29). The smokes keep SMP and their own MEM, so their budgets compare.
+RUN_SMP ?= 8
+RUN_MEM ?= 8G
 # W20-S02, S03: a CPU with SMEP and SMAP (the nucleus switches them on), XSAVE and
 # AVX; qemu64 with +xsave hangs QEMU 10.0 TCG at the CR4.OSXSAVE write.
 # ACCEL=kvm boots every target under KVM (/dev/kvm, read-write for the user)
@@ -133,7 +139,7 @@ else
 run_img = $(BUILD)/$(1).img
 endif
 run_common = $(RUN_FW) $(subst $(BUILD)/disk.img,$(call run_img,$(1)),$(QEMU_COMMON))
-QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(SMP) $(QEMU_ACCEL) $(RUN_SOUND) $(RUN_TABLET) $(RUN_NIC) \
+QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL) $(RUN_SOUND) $(RUN_TABLET) $(RUN_NIC) \
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
@@ -785,7 +791,7 @@ x11-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img
 # session script untouched, then fsck.fat checks the disk.
 X11_DRIVE_HDC := -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=2,media=disk
 run-desktop: $(call run_img,go-dev) $(RUN_FW_DEP) $(HOME_IMG) $(BUILD)/x11-data.img
-	$(QEMU) $(call run_common,go-dev) -m $(GO_MEM) \
+	$(QEMU) $(call run_common,go-dev) -m $(RUN_MEM) \
 		$(call run_drive,$(HOME_IMG),1) $(call run_drive,$(BUILD)/x11-data.img,2) -serial mon:stdio -display $(DEV_DISPLAY)
 desktop-smoke:
 	@if [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ] && \
@@ -862,7 +868,7 @@ qtpad-smoke: $(BUILD)/go-dev.img $(BUILD)/qt-data.img
 # The Qt workbench in a QEMU window (W15-S06): run-dev's image and home disk,
 # with the Qt disk at /opt/qt: run /opt/qt/bin/qtpad /home/hello.c
 run-qt: $(call run_img,go-dev) $(RUN_FW_DEP) $(HOME_IMG) $(BUILD)/qt-data.img
-	$(QEMU) $(call run_common,go-dev) -m $(GO_MEM) \
+	$(QEMU) $(call run_common,go-dev) -m $(RUN_MEM) \
 		$(call run_drive,$(HOME_IMG),1) $(call run_drive,$(BUILD)/qt-data.img,2) -serial mon:stdio -display $(DEV_DISPLAY)
 
 # Downloaded ports (W12-S04..S06): `make ports` fetches Lua, TinyCC and a
@@ -903,7 +909,7 @@ $(BUILD)/go-dev.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-dev.tar
 $(BUILD)/go-dev-uefi.img: $(UEFI_PARTS) $(BUILD)/initrd-dev.tar
 	$(call uefi_go_image,go-dev-uefi,$(GO_DEV_PAYLOADS))
 run-dev: $(call run_img,go-dev) $(RUN_FW_DEP) $(HOME_IMG)
-	$(QEMU) $(call run_common,go-dev) -m $(GO_MEM) \
+	$(QEMU) $(call run_common,go-dev) -m $(RUN_MEM) \
 		$(call run_drive,$(HOME_IMG),1) -serial mon:stdio -display $(DEV_DISPLAY)
 
 # A multi-user Unix (W19-S06): go-unix.img's kargs say "login", so the
@@ -955,7 +961,7 @@ RUN_SSH_FWD ?= 2222
 UNIX_NET_IMG := $(if $(wildcard $(BUILD)/net-root/bin/curl),$(BUILD)/net-data.img)
 UNIX_X11_IMG := $(if $(wildcard $(BUILD)/x11-root/bin/Xfbdev),$(BUILD)/x11-data.img)
 run-unix: $(call run_img,go-unix) $(RUN_FW_DEP) $(ROOT_IMG) $(UNIX_NET_IMG) $(UNIX_X11_IMG)
-	$(QEMU) $(filter-out $(RUN_NIC),$(call run_common,go-unix)) -m $(GO_MEM) \
+	$(QEMU) $(filter-out $(RUN_NIC),$(call run_common,go-unix)) -m $(RUN_MEM) \
 		$(call run_drive,$(ROOT_IMG),1) $(if $(UNIX_NET_IMG),$(call run_drive,$(UNIX_NET_IMG),2)) \
 		$(if $(UNIX_X11_IMG),$(call run_drive,$(UNIX_X11_IMG),3)) \
 		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_SSH_FWD)-:22 -serial mon:stdio -display $(DEV_DISPLAY)
@@ -976,7 +982,7 @@ $(USB_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-root.img $(UNIX_NET_IMG) $(UN
 uefi-usb: $(USB_IMG)
 run-usb: $(USB_IMG) $(BUILD)/run-ovmf-vars.fd
 	$(QEMU) -drive if=pflash,format=raw,unit=0,readonly=on,file=$(OVMF_CODE) -drive if=pflash,format=raw,unit=1,file=$(BUILD)/run-ovmf-vars.fd \
-		$(subst $(BUILD)/disk.img,$(USB_IMG),$(filter-out $(RUN_NIC),$(QEMU_COMMON))) -m $(GO_MEM) \
+		$(subst $(BUILD)/disk.img,$(USB_IMG),$(filter-out $(RUN_NIC),$(QEMU_COMMON))) -m $(RUN_MEM) \
 		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_SSH_FWD)-:22 -serial mon:stdio -display $(DEV_DISPLAY)
 $(BUILD)/run-ovmf-vars.fd: | $(BUILD)
 	cp "$(OVMF_VARS)" $@
@@ -1036,7 +1042,7 @@ net-bench: $(BUILD)/go-dev.img
 # Burrow: `httpd -p 8080 -h /home` there, then http://localhost:8080 here.
 RUN_NET_FWD ?= 8080
 run-net: $(call run_img,go-dev) $(RUN_FW_DEP) $(HOME_IMG)
-	$(QEMU) $(filter-out $(RUN_NIC),$(call run_common,go-dev)) -m $(GO_MEM) \
+	$(QEMU) $(filter-out $(RUN_NIC),$(call run_common,go-dev)) -m $(RUN_MEM) \
 		$(call run_drive,$(HOME_IMG),1) \
 		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_NET_FWD)-:8080 -serial mon:stdio -display $(DEV_DISPLAY)
 
@@ -1320,18 +1326,18 @@ hostsim:
 # quits). GO_DISPLAY=gtk (or sdl) also shows the screen and takes the keyboard.
 GO_DISPLAY ?= none
 run-go: $(call run_img,go) $(RUN_FW_DEP) $(BUILD)/data.img
-	$(QEMU) $(call run_common,go) -m $(GO_MEM) $(DATA_DRIVE) -serial mon:stdio -display $(GO_DISPLAY)
+	$(QEMU) $(call run_common,go) -m $(RUN_MEM) $(DATA_DRIVE) -serial mon:stdio -display $(GO_DISPLAY)
 
 # busybox, interactive (W10-S08, vi since W13-S01): needs `make busybox`
 # first. At burrow> type `run /bin/busybox sh`; vi draws on the screen
 # console (VT100 since W13-S02) and on this terminal (the serial line).
 run-busybox: $(call run_img,go-busybox) $(RUN_FW_DEP) $(BUILD)/data.img
-	$(QEMU) $(call run_common,go-busybox) -m $(GO_MEM) $(DATA_DRIVE) -serial mon:stdio -display $(GO_DISPLAY)
+	$(QEMU) $(call run_common,go-busybox) -m $(RUN_MEM) $(DATA_DRIVE) -serial mon:stdio -display $(GO_DISPLAY)
 
 # Doom, interactive (W11): needs `make doom` first. At burrow> type
 #   run /bin/doom -iwad /mnt/freedoom1.wad
 run-doom: $(call run_img,go-doom) $(RUN_FW_DEP) $(BUILD)/doom-data.img
-	$(QEMU) $(call run_common,go-doom) -m $(GO_MEM) $(DOOM_DRIVE) -serial mon:stdio -display $(GO_DISPLAY)
+	$(QEMU) $(call run_common,go-doom) -m $(RUN_MEM) $(DOOM_DRIVE) -serial mon:stdio -display $(GO_DISPLAY)
 
 # W20-S06: every suite on one CPU and on four (smp only on four). W27-S01:
 # the irq suite once more with kargs irq=pic, the 8259 kept (irq-pic.txt).

@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-20 — Run targets on 8 CPUs and 8 GiB
+
+**Did:** `RUN_SMP ?= 8` and `RUN_MEM ?= 8G` for the interactive run targets (`run`, `run-go`, `run-dev`, `run-unix`, `run-desktop`, `run-usb`, ...), room for the GCC and GTK ports to come; the smokes and benches keep `SMP` and `GO_MEM`/`MEM`, so their budgets still compare.
+
+**Surprise:** the first 8 GiB boot that ran a program out of memory panicked the nucleus: the 32 MiB kept for the kernels since W14 was too little for the Go kernel's bookkeeping of 2 M pages (BUG-0061; the reserve is now a sixteenth of RAM).
+
+**Learned:** under KVM, 6 GiB touched, an out-of-memory kill and 6 GiB again take about two minutes on 8 CPUs.
+
+**Next:** BUG-0059's scheduler slice, then W29-S04.
+
 ## 2026-11-19 — W29-S03 CPython's own tests on Burrow
 
 **Did:** `make python-host-tests` and `make python-tests`: 44 of CPython's test files on the host and on Burrow, compared case by case through their JUnit XML; every case that passes on the host passes on Burrow or is named in `tests/py/skips.txt` with its reason. Thirteen bugs (BUG-0040 to BUG-0052) and a dozen missing calls (timerfd, named pipes, record locks, priorities, thread names, CPU clocks, sendfile) found and fixed, each with a test; a quick part of the list joins `python-smoke`.

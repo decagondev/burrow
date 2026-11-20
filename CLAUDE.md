@@ -103,6 +103,7 @@ make proc-smoke   # busybox ps, free, uptime, pidof and pkill over /proc, a spin
 # user/*.c are built with musl-gcc (musl-tools); MUSL_GCC=/path/to/musl-gcc overrides it
 make regress      # boot deliberately broken images, assert they fail loudly (REG_SMP=n gives a case n CPUs)
 # Every boot has SMP CPUs (SMP ?= 4, exported to tests/smoke/smoke.sh); SMP=1 make test runs the suite on one; make smoke keeps a one-CPU boot
+# The interactive run targets boot with RUN_SMP ?= 8 CPUs and RUN_MEM ?= 8G (room for big ports); the smokes and benches keep SMP and GO_MEM/MEM
 make sizes        # how full stage1 / stage2 / loader are
 make docs-check   # parse every Mermaid block (needs node + npm)
 make site         # the docs website in build/site (tools/site; docs/06-guides/PUBLISHING_THE_SITE.md), links checked
