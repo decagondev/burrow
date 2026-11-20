@@ -43,6 +43,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0061: With 8 GiB, a process using all of it left the Go kernel no frames
+- **Found:** setting the run targets to 8 CPUs and 8 GiB (after W29-S03): `memtest oom` under KVM.
+- **Severity:** critical (a nucleus panic from a user program).
+- **Symptom:** `[nucleus] PANIC: out of memory: no frame for the page at 3ed4e969e000 (rip 7e000008a135)` after `memtest: touched 7808 MiB`.
+- **Root cause:** `nu_page_alloc` kept a fixed 32 MiB (`USER_RESERVE_FRAMES`, W14-S01) for the kernels, but the Go kernel's heap grows with the pages processes hold: `proc.Mem.pages` has an entry of about 50 bytes per page, about 100 MiB for 2 M pages, doubled by the collector and again while the map grows. With 2 GiB the 32 MiB sufficed; with 8 GiB the Go kernel's next page found none.
+- **Fix:** `user_reserve_frames(total)` in `nucleus/uspace.h`: a sixteenth of RAM, at least 32 MiB (512 MiB of 8 GiB, 128 MiB of 2 GiB).
+- **Regression:** ktest `bug0061_reserve_scales` (mm suite); the 8 GiB memtest boot (6 GiB touched, an out-of-memory kill, 6 GiB again) under KVM.
+- **Lesson:** a reserve sized for the machine of its day needs to scale with the machine.
+
 ### BUG-0060: A register read beside a kill read the dying thread's freed kernel stack
 - Found: 2026-11-20, W29-S03's `make test` on four CPUs under KVM: `virtio-net-smoke` panicked right after `gofetch` (a Go program) exited: `#PF` in the nucleus's `uthread_regs`, reading `uframe`.
 - Severity: critical (the nucleus panicked; any process's exit could do it while the kernel was signalling one of its threads).

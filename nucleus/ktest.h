@@ -65,6 +65,7 @@ int kt_syscall_write(void);
 int kt_shim_unknown_once(void);
 int kt_madvise_dontneed_zeroes(void);
 int kt_madvise_returns_frames(void);
+int kt_bug0061_reserve_scales(void);
 int kt_bug0027_fault_in_present(void);
 int kt_pat_wc_mapping(void);          /* W21-S04 */
 int kt_screen_gop_text(void);         /* W26-S04 */

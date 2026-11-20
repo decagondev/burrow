@@ -8,6 +8,7 @@
 #include "trap.h"
 #include "vm_region.h"
 #include "errno.h"
+#include "uspace.h"
 
 #define TEST_VA 0x0000400000200000ull   /* lower half, unused until W6 */
 
@@ -172,5 +173,19 @@ int kt_pat_wc_mapping(void) {
     KT_CHECK(vm_map_mmio_type(UC_TEST_PA, PAGE_4K, PTE_PCD | PTE_PWT, &va) == 0);
     KT_CHECK(vm_translate(vmm_kernel(), (uint64_t)(uintptr_t)va, &pa, &flags) == PT_OK);
     KT_CHECK((flags & PTE_PCD) && (flags & PTE_PWT));
+    return 0;
+}
+
+/* BUG-0061: the frames kept from user programs grow with RAM. The Go kernel's
+ * own heap grows with the pages processes hold (a map entry each, doubled by
+ * its collector), and a fixed 32 MiB ran out with 8 GiB under memtest. */
+int kt_bug0061_reserve_scales(void) {
+    const uint64_t mib = (1ull << 20) / 4096;               /* frames in a MiB */
+    KT_CHECK(user_reserve_frames(512 * mib) == 32 * mib);  /* the floor */
+    KT_CHECK(user_reserve_frames(2048 * mib) == 128 * mib);
+    KT_CHECK(user_reserve_frames(8192 * mib) == 512 * mib);
+    uint64_t total = frames_total_count();
+    KT_CHECK(user_reserve_frames(total) >= total / 16);
+    KT_CHECK(user_reserve_frames(total) >= 32 * mib);
     return 0;
 }

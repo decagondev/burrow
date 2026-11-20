@@ -47,6 +47,7 @@ static const struct ktest g_tests[] = {
     { "shim_unknown_once",  kt_shim_unknown_once },
     { "madvise_dontneed_zeroes", kt_madvise_dontneed_zeroes },
     { "madvise_returns_frames", kt_madvise_returns_frames },
+    { "bug0061_reserve_scales", kt_bug0061_reserve_scales },
     { "bug0027_fault_in_present", kt_bug0027_fault_in_present },
     { "pat_wc_mapping",     kt_pat_wc_mapping },
     { "screen_gop_text",    kt_screen_gop_text },

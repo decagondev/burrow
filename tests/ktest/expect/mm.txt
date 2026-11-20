@@ -13,4 +13,5 @@
 [ktest] bug0027_fault_in_present ok
 [ktest] pat_wc_mapping ok
 [ktest] screen_gop_text ok
+[ktest] bug0061_reserve_scales ok
 BURROW:KTEST:OK

@@ -11,3 +11,5 @@ bug0027_fault_in_present
 pat_wc_mapping
 # W26-S04: the nucleus's lines on a GOP framebuffer (passes, saying so, without one)
 screen_gop_text
+# BUG-0061: the frames kept from user programs grow with RAM
+bug0061_reserve_scales

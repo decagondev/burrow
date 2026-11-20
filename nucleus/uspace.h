@@ -12,9 +12,17 @@
 #define UPROT_WRITE  1u
 #define UPROT_EXEC   2u
 #define UPROT_WC     4u              /* write-combining device memory (W21-S04, pat.h) */
-/* nu_page_alloc leaves this many frames for the kernel (W14-S01): a process
- * that asks for the last of RAM gets -ENOMEM, not the Go kernel's next page. */
-#define USER_RESERVE_FRAMES ((32ull << 20) / 4096)
+/* nu_page_alloc leaves frames for the kernel (W14-S01): a process that asks
+ * for the last of RAM gets -ENOMEM, not the Go kernel's next page. The Go
+ * kernel's heap grows with the pages processes hold (a map entry each, doubled
+ * by its collector), so the reserve is a sixteenth of RAM, at least 32 MiB; a
+ * fixed 32 MiB ran out with 8 GiB (BUG-0061). */
+#define USER_RESERVE_MIN_FRAMES ((32ull << 20) / 4096)
+#define USER_RESERVE_SHIFT      4u   /* a sixteenth of RAM */
+static inline uint64_t user_reserve_frames(uint64_t total_frames) {
+    uint64_t share = total_frames >> USER_RESERVE_SHIFT;
+    return share > USER_RESERVE_MIN_FRAMES ? share : USER_RESERVE_MIN_FRAMES;
+}
 
 long uspace_create(void);
 long uspace_map(uint64_t h, uint64_t va, uint64_t pa, uint64_t len, uint64_t prot);
