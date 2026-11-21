@@ -1,0 +1,31 @@
+# Python on the network (W29-S04, make python-net-smoke), run by
+# tests/smoke/python-net.sh through net-smoke.sh (@PORT@ is the host's
+# http.server, @TLSPORT@ its TLS server, @SUM@ big.bin's md5): the census's
+# TLS run (census.py tls, as on the host), then net_check.py
+# fetches over HTTP and HTTPS, sees TLS refused for another name and an
+# unknown CA, runs asyncio echo servers and looks names up; then Python's
+# http.server serves the PYTESTS disk on 8000 until the host, through
+# hostfwd, has fetched census.py and asked for /pynet-done.
+# Expect file: tests/smoke/expect/python-net.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type /opt/python/bin/python3 /mnt/census.py tls
+key ret
+wait census: 2 of 2 areas
+type /opt/python/bin/python3 /mnt/net_check.py @PORT@ @TLSPORT@ @SUM@
+key ret
+wait pynet: all ok
+type cd /mnt; /opt/python/bin/python3 -m http.server 8000 &
+key ret
+wait Serving HTTP
+wait GET /pynet-done
+type kill %1; cd /; echo http.server stop''ped
+key ret
+wait http.server stopped
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -2,8 +2,8 @@ package proc
 
 // inetmsg.go - recvfrom and recvmsg on inet sockets (W17-S03): the bytes
 // into the caller's buffers, the sender's address, MSG_TRUNC with a
-// datagram's real length; no control messages (msg_controllen comes back
-// 0). Docs: POSIX_COVERAGE.md.
+// datagram's real length; since W29-S04 IPv6's hop limit and traffic class
+// as control messages (inetcmsg.go). Docs: POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -47,9 +47,15 @@ func (t *Thread) inetRecvfrom(s *inetSock, f *file, a [6]uint64) int64 {
 // recvmsg(fd, msghdr, flags) with h, the msghdr's bytes raw, and its iovecs.
 func (t *Thread) inetRecvmsg(s *inetSock, f *file, a [6]uint64, h msghdr, raw []byte, iov [][2]uint64, n uint64) int64 {
 	p := t.p
-	b, total, from, e := t.inetRecv(s, f, n, a[2])
+	b, total, from, cm, e := t.inetRecvCM(s, f, n, a[2])
 	if e < 0 {
 		return e
+	}
+	ctl, ctrunc := inetControl(cm, h.controllen) // W29-S04: IPv6's hop limit and class
+	if len(ctl) > 0 {
+		if err := p.mem.CopyOut(h.control, ctl); err != nil {
+			return errno(err)
+		}
 	}
 	rest := b
 	for _, v := range iov {
@@ -68,7 +74,10 @@ func (t *Thread) inetRecvmsg(s *inetSock, f *file, a [6]uint64, h msghdr, raw []
 	if total > len(b) {
 		flags |= msgTrunc
 	}
-	binary.LittleEndian.PutUint64(raw[40:], 0) // no control messages
+	if ctrunc {
+		flags |= msgCtrunc
+	}
+	binary.LittleEndian.PutUint64(raw[40:], uint64(len(ctl)))
 	binary.LittleEndian.PutUint32(raw[48:], flags)
 	if err := p.mem.CopyOut(a[1]+40, raw[40:]); err != nil {
 		return errno(err)

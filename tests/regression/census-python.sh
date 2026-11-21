@@ -3,7 +3,8 @@
 # static python3 (build/python-root, from make python) on the host under
 # strace -f with tests/py/census.py (files, processes, threads, signals,
 # poll/epoll, sockets, asyncio, multiprocessing, mmap, locks and ptys,
-# clocks, sqlite3/zlib/hashlib, the system's tables), checks that every area
+# clocks, sqlite3/zlib/hashlib, the system's tables) and, since W29-S04, its
+# TLS run (census.py tls: OpenSSL behind ssl and hashlib), checks that every area
 # printed ok, and compares the set of names with
 # tests/regression/census-python.txt, the way census-net.sh does for TLS.
 #
@@ -23,9 +24,14 @@ command -v strace >/dev/null || { echo "PYTHON CENSUS FAIL: strace is not instal
 strace -f -qq -o "$B/census-python.strace" "$PY" tests/py/census.py > "$B/census-python.out" 2>&1 ||
   { echo "PYTHON CENSUS FAIL: census.py failed on the host:"; cat "$B/census-python.out"; exit 1; }
 grep 'census: ' "$B/census-python.out"
+# W29-S04: the TLS run (census.py tls: OpenSSL behind ssl and hashlib)
+strace -f -qq -o "$B/census-python-tls.strace" "$PY" tests/py/census.py tls > "$B/census-python-tls.out" 2>&1 ||
+  { echo "PYTHON CENSUS FAIL: census.py tls failed on the host:"; cat "$B/census-python-tls.out"; exit 1; }
+grep 'census: ' "$B/census-python-tls.out"
 
 # Only python3's own processes: /bin/sh and what it runs are the host's.
-python3 tests/regression/census-own.py "$B/census-python.strace" python3 | sort > "$B/census-python.seen"
+{ python3 tests/regression/census-own.py "$B/census-python.strace" python3
+  python3 tests/regression/census-own.py "$B/census-python-tls.strace" python3; } | sort -u > "$B/census-python.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-python.expected"
 new=$(comm -23 "$B/census-python.seen" "$B/census-python.expected")
 gone=$(comm -13 "$B/census-python.seen" "$B/census-python.expected")

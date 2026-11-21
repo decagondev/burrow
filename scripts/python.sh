@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # python.sh - fetch, verify and build CPython for Burrow (W29-S01): a build
 # Python of the same version for the host (cross-compiling CPython needs
-# one), then zlib, SQLite's amalgamation and CPython 3.14 static for musl
+# one), then zlib, SQLite's amalgamation, OpenSSL (W29-S04, for ssl and
+# _hashlib, its roots curl.se's CA bundle) and CPython 3.14 static for musl
 # with the ports' cross toolchain (make ports first), every extension module
 # built into one python3 (MODULE_BUILDTYPE=static). Downloads go once into
 # $PY_CACHE (default ~/.cache/burrow-python) and are refused unless their
@@ -28,6 +29,11 @@ SQLITE=3540100
 SQLITE_SHA256=926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e
 ZLIB=1.3.1
 ZLIB_SHA256=9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+OPENSSL=3.5.9 # W29-S04: ssl and _hashlib; the pin is openssl.org's published sha256
+OPENSSL_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+CACERT=cacert-2024-12-31.pem # curl.se's CA bundle, the one scripts/net-ports.sh pins
+CACERT_SHA256=a3f328c21e39ddd1f2be1cea43ac0dec819eaa20a90425d7da901a11531b3aa5
+NET_CACHE="${NET_CACHE:-$HOME/.cache/burrow-net}"
 MOUNT=/opt/python # where the PYDATA disk is mounted on Burrow
 
 CROSS="$PORTS/cross/x86_64-linux-musl-cross"
@@ -59,7 +65,10 @@ fail() { echo "python: $1 failed; the end of $2:"; tail -40 "$2"; exit 1; }
 fetch "https://www.python.org/ftp/python/$PY/Python-$PY.tar.xz" "Python-$PY.tar.xz" "$PY_SHA256"
 fetch "https://www.sqlite.org/2026/sqlite-autoconf-$SQLITE.tar.gz" "sqlite-autoconf-$SQLITE.tar.gz" "$SQLITE_SHA256"
 fetch "https://zlib.net/fossils/zlib-$ZLIB.tar.gz" "zlib-$ZLIB.tar.gz" "$ZLIB_SHA256" "$X11_CACHE/dl/zlib-$ZLIB.tar.gz"
+fetch "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/openssl-$OPENSSL.tar.gz" "openssl-$OPENSSL.tar.gz" "$OPENSSL_SHA256"
+fetch "https://curl.se/ca/$CACERT" "$CACERT" "$CACERT_SHA256" "$NET_CACHE/dl/$CACERT"
 unpack "Python-$PY.tar.xz" "Python-$PY"
+unpack "openssl-$OPENSSL.tar.gz" "openssl-$OPENSSL"
 unpack "sqlite-autoconf-$SQLITE.tar.gz" "sqlite-autoconf-$SQLITE"
 unpack "zlib-$ZLIB.tar.gz" "zlib-$ZLIB"
 mkdir -p "$CACHE/build" "$CACHE/stamp"
@@ -97,7 +106,17 @@ if [ ! -f "$CACHE/stamp/sqlite-$SQLITE" ]; then
     "$SYS" > "$SYS/lib/pkgconfig/sqlite3.pc"
   touch "$CACHE/stamp/sqlite-$SQLITE"
 fi
-echo "python: zlib $ZLIB, SQLite $SQLITE -> $SYS"
+# OpenSSL (W29-S04): static, no dlopen (no-dso); its default certificates
+# are /opt/python/ssl/cert.pem on the disk (the CA bundle, copied there).
+if [ ! -f "$CACHE/stamp/openssl-$OPENSSL" ]; then
+  log="$CACHE/build/openssl.log"
+  rm -rf "$CACHE/build/openssl" && cp -R "$CACHE/src/openssl-$OPENSSL" "$CACHE/build/openssl"
+  (cd "$CACHE/build/openssl" && ./Configure linux-x86_64 no-shared no-dso no-tests no-docs \
+      --prefix="$SYS" --libdir=lib --openssldir="$MOUNT/ssl" CC="$CC" AR="$AR" -O2 > "$log" 2>&1 &&
+    make -j"$JOBS" >> "$log" 2>&1 && make install_sw >> "$log" 2>&1) || fail OpenSSL "$log"
+  touch "$CACHE/stamp/openssl-$OPENSSL"
+fi
+echo "python: zlib $ZLIB, SQLite $SQLITE, OpenSSL $OPENSSL -> $SYS"
 
 # CPython for musl: configure's run-time checks answered in config.site
 # (user/python/config.site, PIT-111), every module static.

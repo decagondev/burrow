@@ -9,7 +9,8 @@
 # starts using a name not listed here; kernel/proc's TestCensusPython fails
 # if a listed call has no handler, unless its line names the slice that adds
 # it (# W29-Sxx). The census found clock_nanosleep, flock, listxattr,
-# pidfd_open, rt_sigpending and rt_sigtimedwait, all added in W29-S01.
+# pidfd_open, rt_sigpending and rt_sigtimedwait, all added in W29-S01. Since
+# W29-S04 the TLS run (census.py tls) is counted too; it asked for no new call.
 accept4 288
 access 21
 arch_prctl 158

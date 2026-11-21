@@ -1,0 +1,32 @@
+# Ordered markers for Python on the network (make python-net-smoke, W29-S04;
+# keys tests/smoke/keys/python-net.keys). Append-only. go-busybox-dhcp.img
+# takes its address by DHCP, mounts PYDATA and PYTESTS; net_check.py's checks
+# pass in order; Python's http.server in Burrow serves the host through
+# hostfwd.
+[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+[fat] INFO: hdb: FAT32 volume "PYDATA" mounted at /opt/python
+[fat] INFO: hdc: FAT32 volume "PYTESTS" mounted at /mnt
+burrow> run /bin/busybox sh
+census: tls ok
+census: hashlib_openssl ok
+census: 2 of 2 areas ok
+pynet: http ok
+pynet: http big file ok
+pynet: openssl ok
+pynet: hashlib from openssl ok
+pynet: default roots ok
+pynet: https ok
+pynet: https big file ok
+pynet: another name refused ok
+pynet: unknown ca refused ok
+pynet: asyncio tcp 64 clients ok
+pynet: asyncio unix 64 clients ok
+pynet: getaddrinfo hosts ok
+pynet: getaddrinfo localhost ok
+pynet: resolver ok
+pynet: dns ok
+pynet: all ok
+Serving HTTP on
+"GET /census.py HTTP/1.1" 200
+"GET /pynet-done HTTP/1.1" 404
+http.server stopped

@@ -4,6 +4,7 @@ servers inside Burrow through QEMU's forwarded ports and checks every byte.
 
 Usage: fetch.py <httpd-port> <goserve-port> <dir> <file> <count>
        fetch.py bench <port> <dir> <file> <count>   (make net-bench)
+       fetch.py sha <port> <path> <file>   (make python-net-smoke, W29-S04)
 
 Phase 1: busybox httpd on the first port: <count> short connections, each
 fetching <file> and comparing it with <dir>/<file>; then /phase1-done,
@@ -13,8 +14,11 @@ of /home, so home/<file> answers only once it is up; /phase2-done.
 Phase 3: goserve (Go's net/http) on the second port, <count> fetches,
 /phase3-done. Prints one line per phase and exits 1 on any
 mismatch or timeout. The bench form is phase 1 alone, ending with
-/bench-done. Talks to 127.0.0.1 only. Docs: WAVE-17-networking.md.
+/bench-done. The sha form waits for <path> from Python's http.server in
+Burrow, compares its sha256 with <file>'s, and asks for /pynet-done.
+Talks to 127.0.0.1 only. Docs: WAVE-17-networking.md, WAVE-29-python.md.
 """
+import hashlib
 import sys
 import time
 import urllib.error
@@ -61,9 +65,20 @@ def bench():
     get(port, "bench-done")
 
 
+def sha():
+    port, path, name = int(sys.argv[2]), sys.argv[3], sys.argv[4]
+    want = hashlib.sha256(open(name, "rb").read()).hexdigest()
+    until(lambda: (b := get(port, path)) and hashlib.sha256(b).hexdigest() == want,
+          WAIT_S * 2, f"http.server to serve {path}")
+    print(f"fetch: {path} from python's http.server, sha256 {want[:16]}... ok", flush=True)
+    get(port, "pynet-done")
+
+
 def main():
     if sys.argv[1] == "bench":
         return bench()
+    if sys.argv[1] == "sha":
+        return sha()
     p1, p2, root, name, count = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4], int(sys.argv[5])
     want = open(f"{root}/{name}", "rb").read()
     many(p1, name, want, count, "httpd")

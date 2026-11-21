@@ -1,6 +1,6 @@
 # python-cpython.sh - the CPython half of scripts/python.sh (W29-S01),
-# sourced by it with CACHE, ROOT, OUT, SYS, HOSTPY, PY, PYV, CC, AR, STRIP
-# and JOBS set: configure CPython for musl with the build Python and
+# sourced by it with CACHE, ROOT, OUT, SYS, HOSTPY, PY, PYV, CC, AR, STRIP,
+# JOBS, OPENSSL and CACERT set: configure CPython for musl with the build Python and
 # user/python/config.site, every module static (MODULE_BUILDTYPE=static),
 # linked -static; install into a staging tree (the build Python compiles
 # every module to .pyc there) and copy what the PYDATA disk holds into OUT.
@@ -10,7 +10,8 @@
 SRC="$CACHE/src/Python-$PY"
 OBJ="$CACHE/build/cpython"
 STAGE="$CACHE/build/stage"
-if [ ! -f "$CACHE/stamp/cpython-$PY" ] || [ "$ROOT/user/python/config.site" -nt "$CACHE/stamp/cpython-$PY" ]; then
+if [ ! -f "$CACHE/stamp/cpython-$PY" ] || [ "$ROOT/user/python/config.site" -nt "$CACHE/stamp/cpython-$PY" ] ||
+   [ "$CACHE/stamp/openssl-$OPENSSL" -nt "$CACHE/stamp/cpython-$PY" ]; then
   log="$CACHE/build/cpython.log"
   rm -rf "$OBJ" "$STAGE" && mkdir -p "$OBJ"
   (cd "$OBJ" && CONFIG_SITE="$ROOT/user/python/config.site" MODULE_BUILDTYPE=static \
@@ -18,7 +19,7 @@ if [ ! -f "$CACHE/stamp/cpython-$PY" ] || [ "$ROOT/user/python/config.site" -nt 
     CC="$CC" AR="$AR" CFLAGS="-O2" CPPFLAGS="-I$SYS/include" LDFLAGS="-L$SYS/lib -static" \
     "$SRC/configure" --host=x86_64-linux-musl --build=x86_64-pc-linux-gnu \
       --with-build-python="$HOSTPY/bin/python$PYV" --prefix="$MOUNT" \
-      --disable-shared --enable-ipv6 --with-ensurepip=no --without-system-libmpdec --without-system-expat \
+      --disable-shared --enable-ipv6 --with-ensurepip=no --without-system-libmpdec --without-system-expat --with-openssl="$SYS" \
     > "$log" 2>&1) || fail "CPython configure" "$log"
   make -C "$OBJ" -j"$JOBS" >> "$log" 2>&1 || fail "CPython" "$log"
   make -C "$OBJ" install DESTDIR="$STAGE" >> "$log" 2>&1 || fail "CPython install" "$log"
@@ -42,6 +43,8 @@ tar -C "$STAGE$MOUNT/lib" -cf - \
 # and site-packages for pip and venv.
 "$HOSTPY/bin/python$PYV" "$ROOT/scripts/python-zip.py" "$OUT/lib"
 cp "$ROOT/user/python/python.env" "$OUT/python.env"
+# W29-S04: OpenSSL's default roots (--openssldir=/opt/python/ssl).
+mkdir -p "$OUT/ssl" && cp "$CACHE/dl/$CACERT" "$OUT/ssl/cert.pem"
 
 # W29-S03: CPython's own tests, for the PYTESTS disk (never the PYDATA
 # disk): the test package as a tree with unchecked-hash .pyc, which the

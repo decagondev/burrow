@@ -126,8 +126,12 @@ func sysSendmsgFn(t *Thread, a [6]uint64) (int64, bool) {
 		}
 		all = append(all, b...)
 	}
-	if is, f := p.inetFD(a[0]); is != nil { // control messages are not kept
-		return ok(t.inetSend(is, f, all, a[2], h.name, h.namelen))
+	if is, f := p.inetFD(a[0]); is != nil { // IPv6's hop limit and class, W29-S04
+		return ok(t.inetSendmsg(is, f, all, a[2], h))
+	}
+	if ns, _ := p.netlinkFD(a[0]); ns != nil {
+		n, _ := ns.WriteCancel(all, nil)
+		return ok(int64(n))
 	}
 	fds, e := p.controlFDs(h.control, h.controllen)
 	if e < 0 {
@@ -152,6 +156,9 @@ func sysRecvmsgFn(t *Thread, a [6]uint64) (int64, bool) {
 	}
 	if is, f := p.inetFD(a[0]); is != nil {
 		return ok(t.inetRecvmsg(is, f, a, h, raw, iov, total))
+	}
+	if ns, f := p.netlinkFD(a[0]); ns != nil {
+		return ok(t.netlinkRecvmsg(ns, f, a, h, raw, iov, total))
 	}
 	r, e := t.recvBytes(a[0], total, a[2])
 	if e < 0 {

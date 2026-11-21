@@ -183,7 +183,11 @@ func (s *inetSock) shutdown(how uint64) int64 {
 // a stream ignores it, as Linux's TCP does). EPIPE raises SIGPIPE unless
 // MSG_NOSIGNAL.
 func (t *Thread) inetSend(s *inetSock, f *file, b []byte, flags, toVA, toLen uint64) int64 {
-	var opts tcpip.WriteOptions
+	return t.inetSendOpts(s, f, b, flags, toVA, toLen, tcpip.WriteOptions{})
+}
+
+// inetSendOpts is inetSend with sendmsg's control messages in opts (inetcmsg.go).
+func (t *Thread) inetSendOpts(s *inetSock, f *file, b []byte, flags, toVA, toLen uint64, opts tcpip.WriteOptions) int64 {
 	if toVA != 0 && s.typ != sockStream {
 		to, _, e := t.p.inetAddr(s.family, toVA, toLen)
 		if e < 0 {
@@ -205,10 +209,17 @@ func (t *Thread) inetSend(s *inetSock, f *file, b []byte, flags, toVA, toLen uin
 // or the end. It returns the bytes, the datagram's whole length and where
 // they came from.
 func (t *Thread) inetRecv(s *inetSock, f *file, n, flags uint64) ([]byte, int, tcpip.FullAddress, int64) {
+	b, total, from, _, e := t.inetRecvCM(s, f, n, flags)
+	return b, total, from, e
+}
+
+// inetRecvCM is inetRecv with the datagram's control messages (W29-S04).
+func (t *Thread) inetRecvCM(s *inetSock, f *file, n, flags uint64) ([]byte, int, tcpip.FullAddress, tcpip.ReceivableControlMessages, int64) {
 	var from tcpip.FullAddress
+	var cm tcpip.ReceivableControlMessages
 	if n == 0 && s.typ == sockStream { // Linux reads nothing and returns at once (W29-S03)
 		from, _ = s.ep.GetRemoteAddress()
-		return nil, 0, from, 0
+		return nil, 0, from, cm, 0
 	}
 	b := make([]byte, min(n, maxIO))
 	opts := tcpip.ReadOptions{Peek: flags&msgPeek != 0, NeedRemoteAddr: s.typ != sockStream}
@@ -217,10 +228,10 @@ func (t *Thread) inetRecv(s *inetSock, f *file, n, flags uint64) ([]byte, int, t
 	for {
 		res, err := s.recv(b[got:], opts, block, t.cancel())
 		if err != nil && got == 0 {
-			return nil, 0, from, errno(err)
+			return nil, 0, from, cm, errno(err)
 		}
 		if got == 0 {
-			from = res.RemoteAddr
+			from, cm = res.RemoteAddr, res.ControlMessages
 		}
 		got += res.Count
 		total = max(total, res.Total)
@@ -234,5 +245,5 @@ func (t *Thread) inetRecv(s *inetSock, f *file, n, flags uint64) ([]byte, int, t
 	if from.Addr.Len() == 0 && s.typ == sockStream {
 		from, _ = s.ep.GetRemoteAddress()
 	}
-	return b[:got], total, from, 0
+	return b[:got], total, from, cm, 0
 }

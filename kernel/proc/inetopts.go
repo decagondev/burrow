@@ -4,7 +4,9 @@ package proc
 // gVisor's socket options: SO_REUSEADDR, SO_REUSEPORT, SO_KEEPALIVE,
 // SO_BROADCAST, SO_SNDBUF, SO_RCVBUF, SO_ERROR, SO_TYPE, SO_DOMAIN,
 // SO_PROTOCOL, SO_ACCEPTCONN; TCP_NODELAY and the keepalive timers;
-// IP_TTL; IPV6_V6ONLY. Timeouts and linger are accepted and not kept
+// IP_TTL; IPV6_V6ONLY; since W29-S04 TCP_QUICKACK, IPV6_RECVHOPLIMIT,
+// IPV6_RECVTCLASS, IPV6_TCLASS and IPV6_UNICAST_HOPS (the control messages
+// in inetcmsg.go). Timeouts and linger are accepted and not kept
 // (Go and musl programs use poll for timeouts). Docs: POSIX_COVERAGE.md.
 
 import (
@@ -57,6 +59,9 @@ func (p *Process) optioner(fd uint64) (sockOptioner, int64) {
 	if s, _ := p.inetFD(fd); s != nil {
 		return s, 0
 	}
+	if s, _ := p.netlinkFD(fd); s != nil {
+		return s, 0
+	}
 	s, _, e := p.socket(fd)
 	if e < 0 {
 		return nil, e
@@ -105,6 +110,19 @@ func (s *inetSock) option(level, name uint64) ([]byte, int64) {
 		v, _ = s.ep.GetSockOptInt(tcpip.MaxSegOption)
 	case level == solIPv6 && name == ipv6Only && s.family == afInet6:
 		v = boolInt(so.GetV6Only())
+	case level == solTCP && name == tcpQuickack && s.typ == sockStream:
+		v = boolInt(so.GetQuickAck())
+	case level == solIPv6 && name == ipv6RecvHoplimit && s.family == afInet6:
+		v = boolInt(so.GetReceiveHopLimit())
+	case level == solIPv6 && name == ipv6RecvTclass && s.family == afInet6:
+		v = boolInt(so.GetReceiveTClass())
+	case level == solIPv6 && name == ipv6Tclass && s.family == afInet6:
+		v, _ = s.ep.GetSockOptInt(tcpip.IPv6TrafficClassOption)
+	case level == solIPv6 && name == ipv6UnicastHops && s.family == afInet6:
+		v, _ = s.ep.GetSockOptInt(tcpip.IPv6HopLimitOption)
+		if v < 0 {
+			v = 64 // the default, as Linux reports it
+		}
 	default:
 		return nil, -int64(syscall.ENOPROTOOPT)
 	}
@@ -144,6 +162,22 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 		err = s.ep.SetSockOptInt(tcpip.IPv4TTLOption, int(int32(v)))
 	case level == solIPv6 && name == ipv6Only && s.family == afInet6:
 		so.SetV6Only(v != 0)
+	case level == solTCP && name == tcpQuickack && s.typ == sockStream: // W29-S04
+		so.SetQuickAck(v != 0)
+	case level == solIPv6 && name == ipv6RecvHoplimit && s.family == afInet6:
+		so.SetReceiveHopLimit(v != 0)
+	case level == solIPv6 && name == ipv6RecvTclass && s.family == afInet6:
+		so.SetReceiveTClass(v != 0)
+	case level == solIPv6 && name == ipv6Tclass && s.family == afInet6:
+		if int32(v) < -1 || int32(v) > 255 {
+			return -int64(syscall.EINVAL)
+		}
+		err = s.ep.SetSockOptInt(tcpip.IPv6TrafficClassOption, int(max(int32(v), 0)))
+	case level == solIPv6 && name == ipv6UnicastHops && s.family == afInet6:
+		if int32(v) < -1 || int32(v) > 255 {
+			return -int64(syscall.EINVAL)
+		}
+		err = s.ep.SetSockOptInt(tcpip.IPv6HopLimitOption, int(int32(v)))
 	case s.typ == sockRaw && (level == solIP && name == ipMulticastTTL || level == solICMPv6 && name == icmp6Filter ||
 		level == solRaw && name == ipv6Checksum || level == solIPv6 && name == ipv6Hoplimit):
 		// accepted, not kept: busybox ping and ping6 set them; replies are

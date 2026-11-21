@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-21 — W29-S04 Networking from Python: sockets, servers and TLS
+
+**Did:** OpenSSL 3.5.9 static in `python3` (`ssl`, `_hashlib`, roots in `/opt/python/ssl/cert.pem`); the census's TLS run (`census.py tls`); `make python-net-smoke`: urllib over HTTP and HTTPS, both refusals, asyncio echo servers with 64 clients over TCP and a Unix socket, names, and the host fetching from `http.server` in Burrow through hostfwd. In the kernel, the 41 cases S03 left for this slice: IPv6 hop limit and traffic class as control messages, `TCP_QUICKACK`, and `AF_NETLINK` route dumps with the interface ioctls, so `if_nameindex` works. `python-tests` now differs from the host in 21 cases, all named.
+
+**Surprise:** the smoke passed on its first boot: gVisor's stack already kept the hop limit and traffic class, and only the system calls between it and the program were missing. And musl asks for an interface's index with an ioctl on an AF_UNIX socket, not on the netlink socket it lists them with.
+
+**Learned:** a netlink dump must be ready when `send` returns: musl reads it with `MSG_DONTWAIT` at once and gives up on `EAGAIN`.
+
+**Next:** W29-S05.
+
 ## 2026-11-21 — BUG-0059: a woken thread runs at the next tick
 
 **Did:** the scheduler's choice moved to `nucleus/sched_pick.c`: a virtual run time per thread (the least runs; a wake-up is placed at most 5 ms behind the others), woken kernel threads first at the next tick for one slice, and a thread waiting 30 ms goes first. ktests `bug0059_wake_runs_at_next_tick` and `bug0059_woken_never_starve`.

@@ -205,6 +205,10 @@ func sysSendtoFn(t *Thread, a [6]uint64) (int64, bool) {
 	if is, f := t.p.inetFD(a[0]); is != nil {
 		return ok(t.inetSend(is, f, b, a[3], a[4], a[5]))
 	}
+	if ns, _ := t.p.netlinkFD(a[0]); ns != nil {
+		n, _ := ns.WriteCancel(b, nil)
+		return ok(int64(n))
+	}
 	return ok(t.sendBytes(a[0], b, nil, a[3], a[4], a[5]))
 }
 
@@ -212,6 +216,9 @@ func sysSendtoFn(t *Thread, a [6]uint64) (int64, bool) {
 func sysRecvfromFn(t *Thread, a [6]uint64) (int64, bool) {
 	if is, f := t.p.inetFD(a[0]); is != nil {
 		return ok(t.inetRecvfrom(is, f, a))
+	}
+	if ns, f := t.p.netlinkFD(a[0]); ns != nil {
+		return ok(t.netlinkRecvfrom(ns, f, a))
 	}
 	r, e := t.recvBytes(a[0], a[2], a[3])
 	if e < 0 {

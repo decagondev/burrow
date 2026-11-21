@@ -33,47 +33,6 @@ test.test_io.PyIOTest.test_large_file_ops  # BUG-0040: a written file is held in
 test.test_os.TimerfdTests.test_timerfd_ns_TFD_TIMER_ABSTIME  # PIT-115: TCG timing (an absolute timerfd within 1 ms)
 test.test_os.TimerfdTests.test_timerfd_TFD_TIMER_ABSTIME  # PIT-115: TCG timing (an absolute timerfd within 10 ms: 0.994 s, not 1)
 test.test_mmap.MmapTests.test_trackfd_parameter  # mmap: writable MAP_SHARED of files
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testCmsgTruncNoBufSize  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testOddCmsgSize  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testRecvHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testRecvHopLimitCMSG_SPACE  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testRecvTrafficClassAndHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testRecvTrafficClassAndHopLimitCMSG_SPACE  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSecondCmsgTrunc0  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSecondCmsgTrunc1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSecondCmsgTrunc2Int  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSecondCmsgTruncInData  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSecondCmsgTruncLen0Minus1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSetHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSetTrafficClassAndHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSingleCmsgTrunc0  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSingleCmsgTrunc1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSingleCmsgTrunc2Int  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSingleCmsgTruncInData  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgIntoRFC3542AncillaryUDP6Test.testSingleCmsgTruncLen0Minus1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testCmsgTruncNoBufSize  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testOddCmsgSize  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testRecvHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testRecvHopLimitCMSG_SPACE  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testRecvTrafficClassAndHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testRecvTrafficClassAndHopLimitCMSG_SPACE  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSecondCmsgTrunc0  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSecondCmsgTrunc1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSecondCmsgTrunc2Int  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSecondCmsgTruncInData  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSecondCmsgTruncLen0Minus1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSetHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSetTrafficClassAndHopLimit  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSingleCmsgTrunc0  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSingleCmsgTrunc1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSingleCmsgTrunc2Int  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSingleCmsgTruncInData  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.RecvmsgRFC3542AncillaryUDP6Test.testSingleCmsgTruncLen0Minus1  # W29-S04: IPv6 ancillary data (IPV6_RECVHOPLIMIT, IPV6_TCLASS) in recvmsg
-test.test_socket.GeneralModuleTests.testInterfaceNameIndex  # W29-S04: if_nameindex (musl asks netlink, which Burrow has not)
-test.test_socket.GeneralModuleTests.testInvalidInterfaceIndexToName  # W29-S04: if_nameindex (musl asks netlink, which Burrow has not)
-test.test_socket.GeneralModuleTests.test_getaddrinfo_ipv6_scopeid_symbolic  # W29-S04: if_nameindex (musl asks netlink, which Burrow has not)
-test.test_socket.GeneralModuleTests.test_getnameinfo_ipv6_scopeid_symbolic  # W29-S04: if_nameindex (musl asks netlink, which Burrow has not)
-test.test_socket.TestQuickackFlag.test_set_quickack  # W29-S04: TCP_QUICKACK
 test.test_subprocess.ProcessTestCase.test_communicate_timeout_large_input  # PIT-115: TCG timing (a 10 s limit that includes starting python3: 4-6 s on an idle Burrow, more under -j0; passes alone)
 test.test_subprocess.ProcessTestCaseNoPoll.test_communicate_timeout_large_input  # PIT-115: TCG timing (a 10 s limit that includes starting python3: 4-6 s on an idle Burrow, more under -j0; passes alone)
 test.test_subprocess.POSIXProcessTestCase.test_pipe_cloexec_real_tools  # PIT-115: TCG timing (a 10 s limit that includes starting python3: 4-6 s on an idle Burrow, more under -j0; passes alone)

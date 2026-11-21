@@ -140,6 +140,9 @@ func sysSocketFn(p *Process, a [6]uint64) (int64, bool) {
 	if a[0] == afInet || a[0] == afInet6 {
 		return ok(p.inetSocket(a))
 	}
+	if a[0] == afNetlink { // W29-S04
+		return ok(p.netlinkSocket(a))
+	}
 	typ, e := sockType(a[0], a[1], a[2])
 	if e < 0 {
 		return ok(e)
@@ -161,6 +164,9 @@ func sysSocketFn(p *Process, a [6]uint64) (int64, bool) {
 func sysBindFn(p *Process, a [6]uint64) (int64, bool) {
 	if is, _ := p.inetFD(a[0]); is != nil {
 		return ok(p.inetBind(is, a[1], a[2]))
+	}
+	if ns, _ := p.netlinkFD(a[0]); ns != nil {
+		return ok(p.netlinkBind(ns, a[1], a[2]))
 	}
 	s, _, e := p.socket(a[0])
 	if e < 0 {

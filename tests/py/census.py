@@ -1,7 +1,8 @@
 """census.py - what CPython asks of the system (W29-S01, S02).
 
 Runs the parts of the standard library a Unix program leans on, one area at
-a time (census_os.py and census_io.py hold them), and prints
+a time (census_os.py and census_io.py hold them; `census.py tls` runs
+census_tls.py's instead, W29-S04), and prints
 `census: <area> ok` for each (or `census: <area> FAIL: ...` and goes on),
 then `census: N of M areas ok`. The same script runs on the
 host under strace (tests/regression/census-python.sh: which system calls)
@@ -13,9 +14,10 @@ waiting, so the smoke's dump finds it. Docs: docs/04-plan/waves/WAVE-29-python.m
 """
 import faulthandler, os, sys, time, tempfile, shutil, traceback
 
-import census_os, census_io
+import census_os, census_io, census_tls
 
-AREAS = census_os.AREAS + census_io.AREAS
+# `census.py tls` (W29-S04): the TLS run, census_tls.py's areas alone.
+AREAS = census_tls.AREAS if sys.argv[1:] == ["tls"] else census_os.AREAS + census_io.AREAS
 AREA_LIMIT_S = 90 # TCG: the slowest area takes about 20 s
 
 
