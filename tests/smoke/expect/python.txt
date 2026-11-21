@@ -2,10 +2,12 @@
 # tests/smoke/keys/python.keys). Append-only. go-busybox.img mounts the
 # PYDATA disk at /opt/python and the test scripts at /mnt; python3 runs a
 # one-liner, the census (every area ok, as on the host), a failing script
-# with its traceback, json.tool in a pipe and the basic REPL.
+# with its traceback, json.tool in a pipe and the basic REPL; W29-S05 adds
+# an ext2 home on virtio-blk (vda) and what is checked at the end.
 [fat] INFO: hdb: FAT32 volume "PYDATA" mounted at /opt/python
-[fat] INFO: opt/python/python.env: 0 variables for every program
+[fat] INFO: opt/python/python.env: 1 variables for every program
 [fat] INFO: hdc: FAT32 volume "PYTESTS" mounted at /mnt
+[ext2] INFO: vda: ext2 volume "BURROWHOME" mounted at /home (read-write)
 burrow> run /bin/busybox sh
 py (3, 14) linux 1267650600228229401496703205376
 census: files ok
@@ -32,3 +34,22 @@ status 1
 KeyError: 'burrow'
 repl done
 Tests result: SUCCESS
+# W29-S05: the full REPL (its history read back from the ext2 home: the
+# lines as typed, the indent kept), processes on every CPU, a venv with pip
+# on ext2
+1337
+1879080904
+7 * 191
+def cube(x):
+    return x ** 3
+hist done
+pyproc: pool fork on
+pyproc: pool forkserver on
+pyproc: pool spawn on
+pyproc: lock, shared memory and queue ok
+pyproc: concurrent.futures processes and threads ok
+pyproc: register_at_fork ok
+pyproc: all ok
+pip 26.2.2 from /home/v1/lib/python3.14/site-packages/pip (python 3.14)
+venv /home/v1 /opt/python
+v1/bin/python3 -> /opt/python/bin/python3

@@ -45,6 +45,22 @@ tar -C "$STAGE$MOUNT/lib" -cf - \
 cp "$ROOT/user/python/python.env" "$OUT/python.env"
 # W29-S04: OpenSSL's default roots (--openssldir=/opt/python/ssl).
 mkdir -p "$OUT/ssl" && cp "$CACHE/dl/$CACERT" "$OUT/ssl/cert.pem"
+# W29-S05: the terminfo entries 3.14's REPL reads (_pyrepl/terminfo.py, no
+# curses): linux for the screen console and xterm-256color from the host's
+# ncurses-base, st-256color compiled by the host's tic from st's own st.info
+# when make x11 has unpacked it (the st that runs on Burrow); TERMINFO_DIRS
+# in python.env points there.
+mkdir -p "$OUT/share/terminfo/l" "$OUT/share/terminfo/x"
+for t in l/linux x/xterm-256color; do
+  src=
+  for d in /usr/share/terminfo /lib/terminfo; do [ -f "$d/$t" ] && { src="$d/$t"; break; }; done
+  [ -n "$src" ] || { echo "python: the host has no terminfo entry $t (ncurses-base)"; exit 1; }
+  cp "$src" "$OUT/share/terminfo/$t"
+done
+STINFO=
+for f in "$X11_CACHE"/src/st-*/st.info; do [ -f "$f" ] && STINFO="$f"; done
+if [ -n "$STINFO" ]; then tic -x -e st-256color -o "$OUT/share/terminfo" "$STINFO"
+else echo "python: no st.info (make x11 unpacks st); the REPL in st falls back to its basic editor"; fi
 
 # W29-S03: CPython's own tests, for the PYTESTS disk (never the PYDATA
 # disk): the test package as a tree with unchecked-hash .pyc, which the

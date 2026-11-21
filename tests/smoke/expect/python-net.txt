@@ -26,6 +26,8 @@ pynet: getaddrinfo localhost ok
 pynet: resolver ok
 pynet: dns ok
 pynet: all ok
+# W29-S05: pip in a venv installs the host's wheel, and its script runs
+burrowhello 1.0 from /tmp/v/lib/python3.14/site-packages/burrowhello/__init__.py
 Serving HTTP on
 "GET /census.py HTTP/1.1" 200
 "GET /pynet-done HTTP/1.1" 404

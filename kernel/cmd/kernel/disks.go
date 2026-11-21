@@ -112,16 +112,21 @@ type volume struct {
 	kind, shown string // the mount table's name for it, and the log's
 }
 
+// ext2CacheBytes is the cache of small reads each ext2 volume gets
+// (block.Cache, BUG-0065).
+const ext2CacheBytes = 4 << 20
+
 // openVolume mounts what d holds: ext2 when its superblock says so, else FAT32.
 func openVolume(d block.Device) (volume, error) {
 	r := block.ReaderAt(d)
 	if ext2.Probe(r) {
 		var e *ext2.FS
 		var err error
-		if w, isW := d.(block.Writer); isW {
-			e, err = ext2.MountRW(fatDisk{r, block.WriterAt(w), w})
+		c := block.NewCache(d, ext2CacheBytes) // BUG-0065: ext2 reads its metadata again and again
+		if _, isW := d.(block.Writer); isW {
+			e, err = ext2.MountRW(fatDisk{block.ReaderAt(c), block.WriterAt(c), c})
 		} else {
-			e, err = ext2.Mount(r)
+			e, err = ext2.Mount(block.ReaderAt(c))
 		}
 		if err != nil {
 			return volume{}, err

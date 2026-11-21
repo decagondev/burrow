@@ -6,7 +6,8 @@
 # Burrow's /etc/hosts). Burrow's busybox fetches both files and pings the
 # gateway; the expect file checks what it printed, including the 1 MiB
 # file's size and checksum. W17-S06: a second, HTTPS server (a self-signed
-# certificate made here with openssl) for gofetch's TLS handshake. Needs
+# certificate made here with openssl) for gofetch's TLS handshake. W29-S05:
+# NET_WWW_MORE, a directory whose contents join the served one. Needs
 # nothing beyond the host: no internet.
 #
 # Usage: tests/smoke/net-smoke.sh <build-dir> <img> <name> [timeout]
@@ -16,6 +17,7 @@ WWW="$B/net-www"
 rm -rf "$WWW" && mkdir -p "$WWW"
 echo "burrow fetched this from the host" > "$WWW/hello.txt"
 python3 -c 'import random, sys; random.seed(17); sys.stdout.buffer.write(random.randbytes(1 << 20))' > "$WWW/big.bin"
+[ -z "${NET_WWW_MORE:-}" ] || cp -R "$NET_WWW_MORE"/. "$WWW"/ # W29-S05: python-net.sh's wheels
 PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WWW" > "$B/net-www.log" 2>&1 &
 SERVER=$!

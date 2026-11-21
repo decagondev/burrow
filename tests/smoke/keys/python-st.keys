@@ -1,0 +1,53 @@
+# Python's REPL in st (W29-S05, the second half of make python-smoke):
+# go-dev.img with the X disk and the PYDATA disk (on virtio-blk). st runs
+# python3 on a pseudo-terminal with TERM=st-256color, whose terminfo entry
+# is on the PYDATA disk (TERMINFO_DIRS from python.env). A start-up file
+# says on the console (/dev/tty1, which reaches the serial line while X owns
+# the screen) that the REPL is about to take input; xfocus waits for st's
+# window first; HOME is set inside st's shell (st sets it from the password
+# file: /, where the history cannot be written). The lines typed go through
+# X's keyboard into the REPL: a function over two lines (the indent kept
+# after the colon), a line that prints to the console whether this is
+# 3.14's own REPL (_pyrepl's console module loaded) or the basic one, and
+# one that finds the function in the history the REPL keeps after each line.
+# Expect file: tests/smoke/expect/python-st.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type echo 'open("/dev/tty1", "w").write("pyrepl: starting\n")' > /tmp/up.py
+key ret
+type /opt/x11/bin/Xfbdev :0 -nolock > /tmp/x.log 2>&1 & sleep 6; PYTHONSTARTUP=/tmp/up.py /opt/x11/bin/st -e /bin/busybox sh -c '/opt/x11/bin/xfocus st-256color > /dev/tty1; HOME=/tmp exec /opt/python/bin/python3'; kill %1; wait; echo st'' gone
+key ret
+wait xfocus: st-256color
+wait pyrepl: starting
+sleep 3
+# keyslint: typed into X (the REPL in st echoes it; the result reaches the console by /dev/tty1)
+type import sys; out = open("/dev/tty1", "w")
+key ret
+# keyslint: typed into X
+type def sq(x):
+key ret
+# keyslint: typed into X
+type return x * x
+key ret
+key ret
+# keyslint: typed into X
+type print("st repl", sq(12345), sys.stdin.isatty(), "_pyrepl.unix_console" in sys.modules, file=out, flush=True)
+key ret
+wait st repl 152399025
+# keyslint: typed into X
+type print("st history", open("/tmp/.python_history").read().count("def sq"), file=out, flush=True)
+key ret
+wait st history
+sleep 1
+screendump build/screen-python-st.ppm
+# keyslint: typed into X
+type exit
+key ret
+wait st gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

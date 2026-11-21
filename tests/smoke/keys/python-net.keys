@@ -3,7 +3,8 @@
 # http.server, @TLSPORT@ its TLS server, @SUM@ big.bin's md5): the census's
 # TLS run (census.py tls, as on the host), then net_check.py
 # fetches over HTTP and HTTPS, sees TLS refused for another name and an
-# unknown CA, runs asyncio echo servers and looks names up; then Python's
+# unknown CA, runs asyncio echo servers and looks names up; pip installs a
+# wheel from the host into a venv (W29-S05); then Python's
 # http.server serves the PYTESTS disk on 8000 until the host, through
 # hostfwd, has fetched census.py and asked for /pynet-done.
 # Expect file: tests/smoke/expect/python-net.txt.
@@ -17,6 +18,12 @@ wait census: 2 of 2 areas
 type /opt/python/bin/python3 /mnt/net_check.py @PORT@ @TLSPORT@ @SUM@
 key ret
 wait pynet: all ok
+# W29-S05: pip installs the host's wheel offline into a venv in /tmp (its
+# own pip from ensurepip; the index is the host's directory listing, over
+# plain HTTP, which pip takes only from a --trusted-host)
+type /opt/python/bin/python3 -m venv /tmp/v && /tmp/v/bin/pip install -q --no-index --disable-pip-version-check --trusted-host host --find-links http://host:@PORT@/wheels/ burrowhello && /tmp/v/bin/burrow-hello
+key ret
+wait burrowhello 1.0 from
 type cd /mnt; /opt/python/bin/python3 -m http.server 8000 &
 key ret
 wait Serving HTTP

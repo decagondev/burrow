@@ -31,6 +31,14 @@ flowchart LR
 
 ## Open
 
+### BUG-0066: A command to QEMU's IDE disk takes about 3.5 ms under KVM
+- Found: 2026-11-21, W29-S05, while finding BUG-0065: with ext2's reads cached, unpacking pip's wheel (about 800 files) on an ext2 home still took 52 s on IDE and 7.7 s on virtio-blk, and compiling it 68 s against 14 s.
+- Severity: minor (slow, not wrong; the run targets put their disks on virtio-blk since W23-S07).
+- Symptom: each of the roughly 15,000 writes and flushes the unpacking makes takes 3 to 4 ms on IDE; QEMU ignoring flushes (`cache=unsafe`) and the image on WSL's own disk instead of `/mnt/c` changed little.
+- Root cause: not known. WRITE MULTIPLE instead of WRITE SECTORS (a block of 16 sectors per data request, as BUG-0017 did for reads) changed nothing, so it is not the sectors one by one; `drivers/ata` polls the status port for every command, and QEMU may finish the write only when the polling CPU lets its main loop run.
+- Mitigation: `python-smoke`'s ext2 home is on virtio-blk.
+- Next: time one command with `/dev/lattrace`-style stamps; try waiting on the IDE interrupt instead of polling.
+
 ### BUG-0062: Beside busy workers on one CPU, a system call's round trip can take over 10 ms
 - Found: 2026-11-21, checking BUG-0059's fix: `python-smoke` with its five files at once (`-j0`) on one CPU under KVM still fails `test_epoll`'s 10 ms limits in about four runs of five, with each version of the scheduler (three, four and five of five).
 - Severity: minor (latency under load on one CPU only).
@@ -40,6 +48,15 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0065: ext2 read its metadata from the disk for every operation
+- Found: 2026-11-21, W29-S05: `python3 -m venv` on an ext2 home took 10 minutes under KVM (5 s of processor time), almost all of it pip from ensurepip unpacking and compiling itself; on the host it takes 5 s.
+- Severity: major (pip on an ext2 home was too slow to use).
+- Symptom: unpacking pip's wheel took 5 s in `/tmp` and 93 s on ext2; compiling it to `.pyc` 206 s.
+- Root cause: `kernel/fs/ext2` keeps only the bitmaps and group descriptors in memory and reads inodes, directory blocks and indirect blocks from the disk each time: on the host, writing 800 files of 9 KB made 33,000 reads and 13,000 writes, about 40 reads a file. Each read is a disk command, and an IDE command costs milliseconds (BUG-0066).
+- Fix: `kernel/block/cache.go`, `block.Cache`: a write-through cache of a disk's small reads (4 KiB chunks, least recently used out first, 4 MiB per ext2 volume; a run of missing chunks is one command; reads over 64 KiB bypass it, writes reach the disk before the cached copy), under every ext2 mount (`openVolume` in `cmd/kernel/disks.go`). The disk never differs from the cache, so a flush means what it meant.
+- Regression: `TestBUG0065CacheServesSmallReadsAgain` and the cache's conformance tests (`kernel/block`), `make python-smoke` (a venv with pip on an ext2 home, then e2fsck). Unpacking 93 s to 52 s and compiling 206 s to 68 s on IDE; 7.7 s and 14 s on virtio-blk.
+- Lesson: count the disk commands a file system makes per operation on the host before blaming the disk.
 
 ### BUG-0064: With the scheduler's lock busy, CPU 0 could lose it for seconds
 - Found: 2026-11-21, W29-S04's `make test` on one CPU under KVM: `make ktest`'s sched suite on `-smp 4` timed out after 20 s; reruns under KVM timed out in four to five runs of ten, at different tests (`bug0050_many_threads`, `bug0053_kprint_guard_waits`, `bug0059_woken_never_starve`); under TCG and with the commit before BUG-0059 none did.

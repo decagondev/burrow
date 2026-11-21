@@ -132,3 +132,17 @@ func TestCursorIsDrawn(t *testing.T) {
 		t.Error("the cursor did not move, or left its old line behind")
 	}
 }
+
+// W29-S05: ESC [ n @ / P / X, which the linux terminfo entry's ich, dch and
+// ech send (Python's REPL edits a line with them).
+func TestInsertDeleteEraseChars(t *testing.T) {
+	c, _ := term(t, 10, 2)
+	c.Write([]byte("abcdefghij\x1b[1;3H\x1b[2@XY"))
+	want(t, c, "abXYcdefgh")
+	c.Write([]byte("\x1b[1;2H\x1b[3P"))
+	want(t, c, "acdefgh")
+	c.Write([]byte("\x1b[1;1H\x1b[2X"))
+	want(t, c, "  defgh")
+	c.Write([]byte("\x1b[1;9H\x1b[99P\x1b[1;5H\x1b[99@Z"))
+	want(t, c, "  deZ")
+}

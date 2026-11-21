@@ -14,6 +14,18 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-21 — W29-S05 The REPL, processes and packages
+
+**Did:** 3.14's own REPL on the screen console and in st, with `linux`, `xterm-256color` and `st-256color` terminfo entries on the PYDATA disk and the console's insert, delete and erase character; its history on an ext2 home. `tests/py/proc_check.py`: pools with fork, forkserver and spawn on every CPU, a lock, shared memory and a queue, `concurrent.futures`, `register_at_fork`. A venv with pip on the ext2 home, and pip installing a wheel the host makes from its `http.server` (`tests/smoke/mkwheel.py`) in `python-net-smoke`. `ensurepip` and `venv` stay out of the library's zip. BUG-0065: `block.Cache` under every ext2 mount.
+
+**Surprise:** the REPL and multiprocessing worked on their first boot; the kernel needed nothing for them. Packaging was where the work was: from a zip, ensurepip handed pip its wheel under a temporary name pip cannot parse, and venv wrote no `activate`; venv cannot work on FAT at all (it links `lib64` even with `--copies`, which Linux's vfat refuses too). Then pip unpacking itself on ext2 took ten minutes for 5 s of processor time: ext2 read its metadata from the disk for every operation (BUG-0065), and an IDE command costs about 3.5 ms under KVM whatever the transfer (BUG-0066, open; WRITE MULTIPLE changed nothing and was not kept).
+
+**Learned:** count a file system's disk commands per operation on the host (a counting disk in a Go test) before guessing at the device; and compare against another device (virtio-blk: 7 times faster) before tuning one driver.
+
+**Next:** W29-S06 (M29).
+
+**Links:** BUG-0065, BUG-0066.
+
 ## 2026-11-21 — BUG-0064: a ticket lock
 
 **Did:** `nucleus/spinlock.h` is a ticket lock: CPUs get a lock in the order they asked for it. ktest `bug0064_spinlock_in_order` in the smp suite (CPU 0 holds the lock while CPUs 1, 2 and 3 queue one after another; they must get it 1, 2, 3). `bug0059_woken_never_starve` waits for its wakers to finish before it joins them. `make ACCEL=kvm test` passes on 4 CPUs and on 1.

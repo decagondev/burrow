@@ -1,0 +1,12 @@
+# Ordered markers for Python's REPL in st (W29-S05, the second half of make
+# python-smoke; keys tests/smoke/keys/python-st.keys). Append-only. The X
+# and PYDATA disks are mounted; st's REPL is 3.14's own (_pyrepl), on a
+# terminal, and the function typed over two lines answers.
+mounted at /opt/x11
+[fat] INFO: vda: FAT32 volume "PYDATA" mounted at /opt/python
+burrow> run /bin/busybox sh
+xfocus: st-256color
+pyrepl: starting
+st repl 152399025 True True
+st history 1
+st gone

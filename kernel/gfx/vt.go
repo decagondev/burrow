@@ -4,7 +4,8 @@ package gfx
 // busybox vi, ash's line editor and small editors like kilo send. ESC [
 // sequences: cursor position and moves (H f A B C D G d), erase in screen
 // and line (J K), insert and delete lines (L M), colours and attributes
-// (m: 0 1 7 22 27 30-37 39 40-47 49 90-97 100-107), the scrolling region
+// (m: 0 1 7 22 27 30-37 39 40-47 49 90-97 100-107), inserting, deleting and
+// erasing characters (@ P X, W29-S05), the scrolling region
 // (r), cursor visibility (?25) and the alternate screen (?1049, ?47).
 // ESC 7 / ESC 8 save and restore the cursor, ESC M is a reverse index,
 // ESC c resets. Everything else is swallowed whole, never printed: unknown
@@ -168,6 +169,8 @@ func (c *Console) csi(final byte, p []int, private bool) {
 		if c.row >= c.top && c.row <= c.bottom {
 			c.scrollUp(c.row, c.bottom, arg(p, 0, 1))
 		}
+	case '@', 'P', 'X':
+		c.editChars(final, col, arg(p, 0, 1))
 	case 'm':
 		c.sgr(p)
 	case 'r':
@@ -176,6 +179,28 @@ func (c *Console) csi(final byte, p []int, private bool) {
 			c.top, c.bottom = top, bottom
 			c.row, c.col = 0, 0
 		}
+	}
+}
+
+// editChars is ESC [ n @ (insert n blanks at the cursor, the rest of the
+// line moving right), ESC [ n P (delete n, the rest moving left, blanks at
+// the end) and ESC [ n X (blank n, nothing moves) (W29-S05: the linux
+// terminfo entry's ich, dch and ech, which Python's REPL sends).
+func (c *Console) editChars(final byte, col, n int) {
+	start, end := c.row*c.cols+col, (c.row+1)*c.cols
+	n = min(n, end-start)
+	switch final {
+	case '@':
+		copy(c.cells[start+n:end], c.cells[start:end-n])
+		c.clearCells(start, start+n)
+	case 'P':
+		copy(c.cells[start:end-n], c.cells[start+n:end])
+		c.clearCells(end-n, end)
+	default:
+		c.clearCells(start, start+n)
+	}
+	for i := col; i < c.cols; i++ {
+		c.drawCell(i, c.row)
 	}
 }
 

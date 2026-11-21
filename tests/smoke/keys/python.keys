@@ -4,7 +4,9 @@
 # area's line, as on the host; its shell is busybox's through /tmp/sh, as
 # this image's /bin/sh is user/sh), a script that fails with a traceback and
 # exit status 1, json.tool in a pipe, and the basic REPL typed at: an
-# expression, a function over two lines, an exception, exit().
+# expression, a function over two lines, an exception, exit(). W29-S05:
+# the full REPL with its history on the ext2 home, tests/py/proc_check.py,
+# a venv with pip on the home.
 # Expect file: tests/smoke/expect/python.txt.
 wait burrow>
 type run /bin/busybox sh
@@ -56,6 +58,42 @@ type cd /tmp; PYTHONPATH=/mnt/lib /opt/python/bin/python3 -m test -q -j1 --timeo
 key ret
 wait Tests result: SUCCESS
 wait #
+# W29-S05: 3.14's own REPL (_pyrepl: colours, the indent kept after a
+# colon) on the screen console with the linux terminfo entry from the
+# PYDATA disk; its history lands in ~/.python_history on an ext2 home
+# (BURROWHOME at /home, on virtio-blk)
+type cd /; export HOME=/home TERM=linux; /opt/python/bin/python3
+key ret
+wait >>>
+type 7 * 191
+key ret
+wait 1337
+type def cube(x):
+key ret
+type return x ** 3
+key ret
+key ret
+type cube(1234)
+key ret
+wait 1879080904
+screendump build/screen-python-repl.ppm
+type exit
+key ret
+wait #
+type cat /home/.python_history; echo hist'' done
+key ret
+wait hist done
+# multiprocessing on every CPU: pools with fork, forkserver and spawn, a
+# lock, shared memory and a queue, concurrent.futures, register_at_fork
+type /opt/python/bin/python3 /mnt/proc_check.py
+key ret
+wait pyproc: all ok
+# a venv on the ext2 home (links to /opt/python/bin/python3) with pip from
+# ensurepip, offline (none on FAT: venv links lib64 to lib even with
+# --copies, which vfat refuses on Linux too)
+type cd /home && /opt/python/bin/python3 -m venv v1 && v1/bin/python -m pip --version && v1/bin/python -c 'import sys; print("venv", sys.prefix, sys.base_prefix)'; ls -l v1/bin/python3; cd /
+key ret
+wait venv /home/v1 /opt/python
 type exit
 key ret
 wait burrow>
