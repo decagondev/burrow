@@ -30,7 +30,7 @@ export function waves(root) {
     return { id: r[0], title: plain(r[1]), milestone: r[2], status: plain(r[3]).toLowerCase(), src, ...sliceCounts(read(root, src)) };
   });
   const next = out.find((w) => w.status !== 'done');
-  if (next && next.status === 'planned') next.status = 'next';
+  if (next && (next.status === 'planned' || next.status === 'in progress')) next.status = 'next';
   return out;
 }
 
