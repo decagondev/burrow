@@ -19,6 +19,20 @@ extern struct spinlock g_sched_lock;
 extern uint32_t g_next_id;
 
 void sched_kick(const struct thread *t);   /* g_sched_lock held: wake an idle CPU for t */
+
+static inline int sched_can_run_on(const struct thread *t, uint32_t cpu) {
+    return !t->is_idle && (t->pin_cpu == PIN_ANY || (uint32_t)t->pin_cpu == cpu);
+}
+
+/* The picking policy (sched_pick.c, BUG-0059), all with g_sched_lock held. */
+struct percpu;
+void sched_new(struct thread *t);          /* a new thread: runnable */
+void sched_make_woken(struct thread *t);   /* runnable through a wake-up: a kernel thread goes first */
+struct thread *sched_pick(struct percpu *c, struct thread *from, uint64_t now_ns);
+void sched_picked(struct thread *t, uint64_t now_ns);   /* t runs now: a woken one keeps a slice of priority */
+void sched_left(struct thread *t, uint64_t now_ns);     /* charge t's stint so far to its virtual run time */
+void sched_preempted(struct thread *t, uint64_t now_ns);   /* running -> runnable */
+int sched_tick_preempts(struct percpu *c, uint64_t now_ns); /* a tick: should c switch now? */
 void sched_on_tick(void);                  /* time.c's hook on every CPU */
 void sched_start_tail(void);               /* a new thread drops the lock it was switched to with */
 #endif

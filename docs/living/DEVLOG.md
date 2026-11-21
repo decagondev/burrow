@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-21 — BUG-0059: a woken thread runs at the next tick
+
+**Did:** the scheduler's choice moved to `nucleus/sched_pick.c`: a virtual run time per thread (the least runs; a wake-up is placed at most 5 ms behind the others), woken kernel threads first at the next tick for one slice, and a thread waiting 30 ms goes first. ktests `bug0059_wake_runs_at_next_tick` and `bug0059_woken_never_starve`.
+
+**Surprise:** how far round robin let a wake-up slip: with two more busy threads than CPUs, a 1 ms sleep woke 29 ms late on one CPU and 49 ms late on four; now about a tick. And that `test_epoll`, which found it, still fails on one CPU with each of three versions: BUG-0062, open, with `python-smoke` at `-j1` and the two skips back. The new order also showed a race in `user/threads` (BUG-0063), and one boot each of a 100 ms sleep at 110.9 ms and `gc_stress` at 135 MiB on one CPU, neither seen again in reruns.
+
+**Learned:** woken-first alone starved a busy thread beside two that woke each other, which the second ktest showed; and making user threads woken gave the busiest the most priority, since every system call wakes them. Prove a fix with a test of its own cause, not of the symptom it was found by.
+
+**Next:** W29-S04.
+
 ## 2026-11-20 — Run targets on 8 CPUs and 8 GiB
 
 **Did:** `RUN_SMP ?= 8` and `RUN_MEM ?= 8G` for the interactive run targets (`run`, `run-go`, `run-dev`, `run-unix`, `run-desktop`, `run-usb`, ...), room for the GCC and GTK ports to come; the smokes and benches keep `SMP` and `GO_MEM`/`MEM`, so their budgets still compare.
@@ -22,7 +32,7 @@ Links:     BUG-xxxx, ADR-xxxx
 
 **Learned:** under KVM, 6 GiB touched, an out-of-memory kill and 6 GiB again take about two minutes on 8 CPUs.
 
-**Next:** BUG-0059's scheduler slice, then W29-S04.
+**Next:** BUG-0059's scheduler fix, then W29-S04.
 
 ## 2026-11-19 — W29-S03 CPython's own tests on Burrow
 

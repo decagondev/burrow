@@ -17,4 +17,6 @@
 [ktest] bug0023_join_twice ok
 [ktest] bug0050_many_threads ok
 [ktest] bug0053_kprint_guard_waits ok
+[ktest] bug0059_wake_runs_at_next_tick ok
+[ktest] bug0059_woken_never_starve ok
 BURROW:KTEST:OK

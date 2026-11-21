@@ -51,7 +51,7 @@ wait repl done
 # A fast part of CPython's own tests (W29-S03; make python-tests runs all
 # of them): files that pass on the host and on Burrow, fcntl's locks among them;
 # one file at a time: epoll's 10 ms limits fail on one CPU with busy
-# workers beside them (BUG-0059)
+# workers beside them (BUG-0062)
 type cd /tmp; PYTHONPATH=/mnt/lib /opt/python/bin/python3 -m test -q -j1 --timeout 300 test_stat test_poll test_epoll test_pty test_fcntl
 key ret
 wait Tests result: SUCCESS

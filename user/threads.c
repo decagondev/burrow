@@ -24,7 +24,7 @@ static int queue[ITEMS], head, tail, done;
 
 static __thread int who;              /* thread-local: which worker this is */
 static volatile sig_atomic_t handled_by;
-static volatile int go_on;
+static volatile int go_on, worker_ready;
 
 static void *add(void *arg) {
     who = (int)(long)arg;
@@ -68,6 +68,7 @@ static void on_usr1(int sig) { (void)sig; handled_by = who; }
 
 static void *wait_for_signal(void *arg) {
     who = (int)(long)arg;
+    worker_ready = 1;
     while (!go_on) sched_yield();
     return 0;
 }
@@ -103,6 +104,9 @@ int main(void) {
     who = 0;
     pthread_t w;
     pthread_create(&w, 0, wait_for_signal, (void *)7L);
+    /* Only once it has set who: a signal taken while musl's thread start
+     * unblocks signals would see who == 0 (and this loop would never end). */
+    while (!worker_ready) sched_yield();
     pthread_kill(w, SIGUSR1);
     while (!handled_by) sched_yield();
     go_on = 1;

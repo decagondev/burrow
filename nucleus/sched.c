@@ -5,7 +5,10 @@
  * so no CPU can pick a thread whose registers another CPU is still saving.
  * Lock order: an object's lock (futex bucket, irq, uthread FIFO) first,
  * then g_sched_lock; never another lock while holding it. Thread creation
- * and lookup live in thread.c. */
+ * and lookup live in thread.c.
+ *
+ * Which thread runs next is sched_pick.c's (BUG-0059: virtual run time,
+ * woken kernel threads first at the next tick; nobody starves). */
 #include "sched_priv.h"
 #include "fpu.h"
 #include "percpu.h"
@@ -31,42 +34,27 @@ struct thread g_threads[THREADS_MAX];
 struct spinlock g_sched_lock = SPINLOCK_INIT("sched");
 uint32_t g_next_id;
 static uint64_t g_switches;
-static uint32_t g_cursor;           /* where a search from an idle CPU starts */
 
 struct thread *thread_current(void) { return (struct thread *)(uintptr_t)read_gs_qword(16); }   /* one load: percpu.current */
 uint32_t thread_id(const struct thread *t) { return t->id; }
 uint64_t sched_switch_count(void) { return __atomic_load_n(&g_switches, __ATOMIC_RELAXED); }
 
-static int can_run_on(const struct thread *t, uint32_t cpu) {
-    return !t->is_idle && (t->pin_cpu == PIN_ANY || (uint32_t)t->pin_cpu == cpu);
-}
-
-/* Next runnable thread for CPU c after `from` in slot order; from again if it
- * may go on, else c's idle thread. */
-static struct thread *pick_next(struct percpu *c, struct thread *from) {
-    uint32_t start = from->is_idle ? g_cursor : (uint32_t)(from - g_threads);
-    for (uint32_t k = 1; k <= THREADS_MAX; k++) {
-        uint32_t i = (start + k) % THREADS_MAX;
-        struct thread *t = &g_threads[i];
-        if (t->state == T_RUNNABLE && can_run_on(t, c->index)) {
-            g_cursor = i;
-            return t;
-        }
-    }
-    return from->state == T_RUNNING ? from : c->idle;
-}
-
 /* IF=0, g_sched_lock held; returns (in prev, maybe on another CPU) with it
  * held again. PIT-22's list, all of it per CPU. */
 static void schedule_locked(void) {
     struct percpu *c = this_cpu();
-    struct thread *prev = c->current, *next = pick_next(c, prev);
+    uint64_t now = time_monotonic_ns();
+    struct thread *prev = c->current, *next = sched_pick(c, prev, now);
     c->slice = 0;
+    if (!prev->is_idle) sched_left(prev, now);   /* its virtual run time (sched_pick.c) */
     if (next == prev) {                 /* also: woken again before it could switch out */
+        if (prev->state != T_RUNNING) sched_picked(prev, now);
         prev->state = T_RUNNING;
         return;
     }
-    if (prev->state == T_RUNNING) prev->state = T_RUNNABLE;
+    sched_picked(next, now);
+    if (prev->state == T_RUNNING && !prev->is_idle) sched_preempted(prev, now);
+    else if (prev->state == T_RUNNING) prev->state = T_RUNNABLE;
     next->state = T_RUNNING;
     next->cpu = c->index;
     c->current = next;
@@ -81,7 +69,7 @@ static void schedule_locked(void) {
     if ((next->uspace != 0) != c->lstar_user) syscall_set_entry(next->uspace != 0);   /* ADR-0011 */
     fpu_save(prev->fx);
     fpu_restore(next->fx);
-    cputime_switch(prev, next, time_monotonic_ns());   /* W23-S02 */
+    cputime_switch(prev, next, now);   /* W23-S02 */
     g_switches++;
     switch_to(prev, next);              /* returns when prev is picked again, on any CPU */
 }
@@ -98,7 +86,7 @@ void sched_kick(const struct thread *t) {
     uint32_t self = this_cpu()->index, n = smp_cpu_count();
     for (uint32_t i = 0; i < n; i++) {
         struct percpu *c = &g_cpus[i];
-        if (i == self || !c->idle || c->current != c->idle || !can_run_on(t, i) || c->kicked) continue;
+        if (i == self || !c->idle || c->current != c->idle || !sched_can_run_on(t, i) || c->kicked) continue;
         __atomic_store_n(&c->kicked, 1, __ATOMIC_SEQ_CST);
         if (__atomic_load_n(&c->halted, __ATOMIC_SEQ_CST)) lapic_send_ipi((uint8_t)c->apic_id, VEC_WAKE);
         return;
@@ -126,20 +114,22 @@ static void wake_sleepers(void) {
         if ((t->state == T_SLEEPING || t->state == T_BLOCKED) && t->wake_ns && now >= t->wake_ns) {
             if (t->state == T_BLOCKED) t->timed_out = 1;
             t->wake_ns = 0;
-            t->state = T_RUNNABLE;
+            sched_make_woken(t);
             sched_kick(t);
         }
     }
 }
 
-/* Every CPU's timer tick (IRQ context, IF=0). CPU 0 wakes the sleepers. */
+/* Every CPU's timer tick (IRQ context, IF=0). CPU 0 wakes the sleepers. A
+ * slice ends after TIMESLICE_TICKS, or now if sched_pick.c's rules say so. */
 void sched_on_tick(void) {
     struct percpu *c = this_cpu();
     if (!c->idle) return;               /* this CPU does not schedule yet */
     spin_lock(&g_sched_lock);
     cputime_tick(c->current, time_monotonic_ns());   /* a reader is never more than a tick behind */
     if (c->index == 0) wake_sleepers();
-    if (++c->slice >= TIMESLICE_TICKS || c->current == c->idle) schedule_locked();
+    if (++c->slice >= TIMESLICE_TICKS || c->current == c->idle || sched_tick_preempts(c, time_monotonic_ns()))
+        schedule_locked();
     spin_unlock(&g_sched_lock);
 }
 
@@ -197,7 +187,7 @@ void thread_wake(struct thread *t) {
     uint64_t f = spin_lock_irqsave(&g_sched_lock);
     if (t->state == T_BLOCKED) {
         t->wake_ns = 0;
-        t->state = T_RUNNABLE;
+        sched_make_woken(t);
         sched_kick(t);
     }
     spin_unlock_irqrestore(&g_sched_lock, f);

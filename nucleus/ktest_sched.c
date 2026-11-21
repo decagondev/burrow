@@ -7,6 +7,8 @@
 #include "trap.h"
 #include "cpu.h"
 #include "kprintf.h"
+#include "smp.h"
+#include "spinlock.h"
 
 #define MSR_FS_BASE 0xC0000100u
 
@@ -197,5 +199,92 @@ int kt_bug0023_join_twice(void) {
     thread_join(a);
     thread_join(b);
     KT_CHECK(g_joined == 2);
+    return 0;
+}
+
+/* BUG-0059: a woken thread runs at the next tick, not after every busy
+ * thread's 10 ms slice. Two more spinners than CPUs; main (on CPU 0) sleeps
+ * 1 ms ten times, and no wake-up may come more than 5 ms late. */
+#define WAKE_SPINNERS_EXTRA 2u
+#define WAKE_ROUNDS         10u
+#define WAKE_SLEEP_NS       1000000ull
+#define WAKE_LATE_MAX_NS    5000000ull
+static volatile int g_spin_stop;
+static void busy(void *arg) { (void)arg; while (!g_spin_stop) cpu_pause(); }
+
+int kt_bug0059_wake_runs_at_next_tick(void) {
+    uint32_t n = smp_cpu_count() + WAKE_SPINNERS_EXTRA;
+    struct thread *spin[8 + WAKE_SPINNERS_EXTRA];
+    if (n > sizeof spin / sizeof spin[0]) n = sizeof spin / sizeof spin[0];
+    g_spin_stop = 0;
+    for (uint32_t i = 0; i < n; i++) KT_CHECK((spin[i] = thread_create("busy", busy, 0)) != 0);
+    thread_sleep_ns(20 * WAKE_SLEEP_NS);           /* every spinner is running or queued */
+    uint64_t late_max = 0;
+    for (uint32_t r = 0; r < WAKE_ROUNDS; r++) {
+        uint64_t t0 = time_monotonic_ns();
+        thread_sleep_ns(WAKE_SLEEP_NS);
+        uint64_t late = time_monotonic_ns() - t0 - WAKE_SLEEP_NS;
+        if (late > late_max) late_max = late;
+    }
+    g_spin_stop = 1;
+    for (uint32_t i = 0; i < n; i++) thread_join(spin[i]);
+    kprintf("[ktest] wake-up at most %u us late with %u spinners\n", (unsigned)(late_max / 1000), n);
+    KT_CHECK(late_max <= WAKE_LATE_MAX_NS);
+    return 0;
+}
+
+/* BUG-0059's other half: woken threads go first, but never for ever. Two
+ * pairs of wakers per CPU hand the CPU to each other (spin a fifth of a tick,
+ * wake the partner, block), so a woken thread is always waiting; a plain
+ * spinner must still get the CPU at least every 100 ms over half a second.
+ * A wait is 2 ms at most, so a wake-up lost between the two never stops them. */
+#define STARVE_WAKERS_PER_CPU 4u
+#define STARVE_SPIN_NS        200000ull
+#define STARVE_BLOCK_NS       2000000ull
+#define STARVE_RUN_NS         500000000ull
+#define STARVE_GAP_MAX_NS     100000000ull
+static volatile uint64_t g_starve_gap, g_starve_seen;
+static struct thread *volatile g_wakers[8 * STARVE_WAKERS_PER_CPU];
+static void waker(void *arg) {
+    uint32_t me = (uint32_t)(uintptr_t)arg;
+    while (!g_spin_stop) {
+        uint64_t until = time_monotonic_ns() + STARVE_SPIN_NS;
+        while (time_monotonic_ns() < until) cpu_pause();
+        struct thread *partner = g_wakers[me ^ 1];
+        if (partner) thread_wake(partner);
+        uint64_t f = irq_save();
+        thread_block(STARVE_BLOCK_NS);
+        irq_restore(f);
+    }
+}
+static void watched(void *arg) {
+    (void)arg;
+    uint64_t last = time_monotonic_ns();
+    while (!g_spin_stop) {
+        uint64_t now = time_monotonic_ns();
+        if (now - last > g_starve_gap) g_starve_gap = now - last;
+        last = now;
+        g_starve_seen++;
+    }
+}
+
+int kt_bug0059_woken_never_starve(void) {
+    uint32_t n = smp_cpu_count() * STARVE_WAKERS_PER_CPU;
+    struct thread *w[8 * STARVE_WAKERS_PER_CPU];
+    if (n > sizeof w / sizeof w[0]) n = sizeof w / sizeof w[0];
+    g_spin_stop = 0;
+    g_starve_gap = 0;
+    g_starve_seen = 0;
+    for (uint32_t i = 0; i < n; i++) g_wakers[i] = 0;
+    for (uint32_t i = 0; i < n; i++) KT_CHECK((g_wakers[i] = w[i] = thread_create("waker", waker, (void *)(uintptr_t)i)) != 0);
+    struct thread *s = thread_create("watched", watched, 0);
+    KT_CHECK(s != 0);
+    thread_sleep_ns(STARVE_RUN_NS);
+    g_spin_stop = 1;
+    thread_join(s);
+    for (uint32_t i = 0; i < n; i++) thread_join(w[i]);
+    for (uint32_t i = 0; i < n; i++) g_wakers[i] = 0;
+    kprintf("[ktest] a busy thread waited at most %u ms beside %u wakers\n", (unsigned)(g_starve_gap / 1000000), n);
+    KT_CHECK(g_starve_seen > 0 && g_starve_gap <= STARVE_GAP_MAX_NS);
     return 0;
 }

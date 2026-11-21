@@ -1,6 +1,8 @@
-/* sched.h - kernel threads and the scheduler: preemptive round robin with a
- * 10 ms timeslice from each CPU's 1 kHz tick, one run queue (g_threads under
- * one spinlock) for every CPU (W20-S06, ADR-0011). Every thread may run on
+/* sched.h - kernel threads and the scheduler: preemptive, with a 10 ms
+ * timeslice from each CPU's 1 kHz tick, one run queue (g_threads under one
+ * spinlock) for every CPU (W20-S06, ADR-0011). The least virtual run time
+ * runs, and a kernel thread a wake-up made runnable goes first, at the next
+ * tick of a CPU that may run it (sched_pick.c, BUG-0059). Every thread may run on
  * any CPU (since TLB shootdown, S07) except main and the idle threads.
  *
  * Every thread owns a 16 KiB kernel stack with an unmapped guard page below
@@ -46,6 +48,11 @@ struct thread {
     uint64_t lat[4];            /* round-trip stamps while traced (lattrace.h, W25-S01); lat[0] = 0: not traced */
     int      pin_cpu;           /* CPU index it may run on, -1 = any (sched_priv.h) */
     int      is_idle;           /* a CPU's idle thread: never picked by the queue */
+    int      woken;             /* a kernel thread runnable since a wake-up, not yet run: goes first (sched_pick.c, BUG-0059) */
+    uint32_t boost_ticks;       /* ticks of a woken thread's priority left while it runs */
+    uint64_t runnable_ns;       /* when it last became an ordinary runnable thread */
+    uint64_t vruntime_ns;       /* CPU time used, placed forward on wake-ups (sched_pick.c) */
+    uint64_t run_start_ns;      /* when its current stint on a CPU began */
     uint32_t cpu;               /* CPU index it last ran on */
     /* CPU time (cputime.c, W23-S02): written by the CPU running it */
     uint64_t user_ns, sys_ns;   /* in ring 3; in the kernel (an idle thread: idle) */

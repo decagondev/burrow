@@ -31,17 +31,33 @@ flowchart LR
 
 ## Open
 
-### BUG-0059: A woken thread waits behind busy threads' whole slices
-- Found: 2026-11-20, W29-S03's `make test` on one CPU under KVM: `python-smoke` failed in five runs of five on `test_epoll`'s 10 ms limits (`test_control_and_wait`: an `epoll_wait` after a loopback `sendall`; `test_unregister_closed`: one `epoll_wait` on a socket already writable); on four CPUs it passes.
-- Severity: minor (latency only; nothing is lost, and with a free CPU it does not show).
-- Symptom: with three CPython workers busy on one CPU, a system call that need not wait takes tens of milliseconds, and so does the event for data sent over loopback TCP.
-- Root cause: the nucleus's scheduler (`nucleus/sched.c`) is round robin in slot order with 10 ms slices and nothing for a thread that has just woken. Every request wakes a thread of the Go kernel, and gVisor delivers loopback data in one of its goroutines; that thread, once woken, waits until the running thread's slice ends and then behind every runnable thread before it in slot order. Linux runs a woken thread at once (wake-up preemption), and the network stack delivers loopback data inside `send`.
-- Fix: open, a slice of its own: a woken thread runs at the next 1 ms tick, ahead of threads its CPU preempted, with a ktest timing a wake behind busy threads on one CPU; then the suites on one CPU and four. Probably also part of RISKS R-09's blocking round trips.
-- Mitigation: until then `python-smoke` runs its five files one at a time (`-j1` in `tests/smoke/keys/python.keys`), and `tests/py/skips.txt` names the two cases for `python-tests` (`-j0`).
-- Regression: to come with the fix (the ktest, and `python-smoke` back to `-j0`).
-- Lesson: a timing case that only fails on one CPU says what a thread waits behind; read it before calling it a flake.
+### BUG-0062: Beside busy workers on one CPU, a system call's round trip can take over 10 ms
+- Found: 2026-11-21, checking BUG-0059's fix: `python-smoke` with its five files at once (`-j0`) on one CPU under KVM still fails `test_epoll`'s 10 ms limits in about four runs of five, with each version of the scheduler (three, four and five of five).
+- Severity: minor (latency under load on one CPU only).
+- Symptom: as BUG-0059's: an `epoll_wait` that need not wait, or one for loopback data, takes more than 10 ms while `test_stat`, `test_poll` and `test_fcntl` run beside it.
+- Root cause: not known. The nucleus runs a woken thread within a tick (BUG-0059's ktests), so the time goes elsewhere in the round trip: the Go kernel's one P on one CPU serving three busy processes' calls, gVisor's loopback delivery, or the collector.
+- Mitigation: `python-smoke` runs its files one at a time (`-j1`) again, and the two cases are in `tests/py/skips.txt`.
+- Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0063: user/threads could send its signal before the worker knew who it was
+- Found: 2026-11-21, BUG-0059's `make test` on one CPU under KVM: `ports-smoke` timed out in `/bin/threads`; the hang dump showed both threads calling `sched_yield` (8 million calls each).
+- Severity: minor (a test's own race; the kernel delivered the signal correctly).
+- Symptom: `threads: SIGUSR1 handled by worker ...` never printed; `main` waited for ever for `handled_by`.
+- Root cause: `main` sent `SIGUSR1` to the worker right after `pthread_create`. musl starts a thread with signals blocked and unblocks them in the new thread before its function runs, so the signal could be taken before the worker set its thread-local `who`: the handler stored 0, and `while (!handled_by)` never ended. With the old scheduler the new thread always ran first; BUG-0059's lets `main` go on.
+- Fix: the worker sets `worker_ready` after `who`, and `main` waits for it before `pthread_kill` (`user/threads.c`).
+- Regression: `ports-smoke` (three runs on one CPU after the fix).
+- Lesson: a test that depends on which thread runs first breaks the first time the scheduler changes.
+
+### BUG-0059: A woken thread waited behind busy threads' whole slices
+- Found: 2026-11-20, W29-S03's `make test` on one CPU under KVM: `python-smoke` failed in five runs of five on `test_epoll`'s 10 ms limits (`test_control_and_wait`: an `epoll_wait` after a loopback `sendall`; `test_unregister_closed`: one `epoll_wait` on a socket already writable); on four CPUs it passes.
+- Severity: minor (latency only; nothing is lost, and with a free CPU it does not show).
+- Symptom: with busy threads beside it, a thread that wakes from a 1 ms sleep runs 29 ms late on one CPU and 49 ms late on four.
+- Root cause: the nucleus's scheduler (`nucleus/sched.c`) was round robin in slot order with 10 ms slices and nothing for a thread that has just woken: it waited until the running thread's slice ended and then behind every runnable thread before it in slot order. Linux runs a woken thread at once (wake-up preemption).
+- Fix: the picking policy moved to `nucleus/sched_pick.c`. Every thread has a virtual run time, the CPU time it has used, placed on a wake-up at most 5 ms behind the least of the others; the least runs, and a tick switches to a thread more than 2 ms behind the one running. A kernel thread (Go's or the nucleus's) a wake-up made runnable is `woken`: it goes first, at the next tick of a CPU that may run it, and keeps that for one slice once it runs (`boost_ticks`). User threads are never woken: they wait for the Go kernel on every system call, so the busiest would be woken the most (the version that woke them too still failed `test_epoll`). An ordinary thread that has waited 30 ms (`STARVE_NS`) goes first, one such pick per 10 ms; a version without that let two threads that wake each other keep a busy thread off the CPU for ever.
+- Regression: ktests `bug0059_wake_runs_at_next_tick` (two more spinners than CPUs, ten 1 ms sleeps, none more than 5 ms late: 29 ms on one CPU and 49 ms on four before, 1.0 to 1.2 ms after, under KVM and TCG) and `bug0059_woken_never_starve` (two pairs of threads per CPU waking each other; a busy thread beside them must run at least every 100 ms: it never ran in half a second with the version without the rule, 30 to 69 ms now), both in the sched suite.
+- Lesson: a priority needs a limit, and a test of the limit; and a fix is proven by the test of its own cause: `test_epoll` still fails (BUG-0062), for a reason past the scheduler's pick.
 
 ### BUG-0061: With 8 GiB, a process using all of it left the Go kernel no frames
 - **Found:** setting the run targets to 8 CPUs and 8 GiB (after W29-S03): `memtest oom` under KVM.

@@ -70,6 +70,8 @@ static void reset_fields(struct thread *t, const char *name, int pin) {
     t->interrupt = 0;
     t->timed_out = 0;
     t->wait_next = 0;
+    t->woken = 0;
+    t->boost_ticks = 0;
     t->name = name;
     t->pin_cpu = pin;
     t->cpu = 0;
@@ -103,7 +105,7 @@ static struct thread *thread_publish(struct thread *t, uint64_t *sp) {
     t->rsp = (uint64_t)(uintptr_t)sp;
     uint64_t f = spin_lock_irqsave(&g_sched_lock);
     t->id = g_next_id++;
-    t->state = T_RUNNABLE;
+    sched_new(t);                       /* runnable, at the least virtual run time (sched_pick.c) */
     sched_kick(t);
     spin_unlock_irqrestore(&g_sched_lock, f);
     return t;

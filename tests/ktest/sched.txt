@@ -11,3 +11,5 @@ avx_state_per_thread
 bug0023_join_twice
 bug0050_many_threads
 bug0053_kprint_guard_waits
+bug0059_wake_runs_at_next_tick
+bug0059_woken_never_starve

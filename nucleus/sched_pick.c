@@ -1,0 +1,157 @@
+/* sched_pick.c - which thread a CPU runs next (BUG-0059): the policy half of
+ * the scheduler; sched.c does the switching. Everything here runs with
+ * g_sched_lock held and IF=0, and must never take another lock or block.
+ *
+ * Every thread has a virtual run time: the CPU time it has used, placed on a
+ * wake-up no further back than SLEEP_CREDIT_NS behind the least of the
+ * others (g_min_vr), so a thread that mostly waits is ahead of busy ones but
+ * cannot save up a long sleep. The rules, in order:
+ *  - an ordinary runnable thread that has waited STARVE_NS goes first, one
+ *    such pick per STARVE_GAP_NS, so threads that keep waking each other
+ *    never starve it and starving ones never queue ahead of a wake-up;
+ *  - a kernel thread (Go's or the nucleus's) a wake-up made runnable is
+ *    "woken": it goes next, and the next tick of a CPU that may run it
+ *    switches to it. Once picked it keeps that priority for one slice
+ *    (boost_ticks). User threads are never woken: they wait for the Go kernel
+ *    on every system call, so the busiest would be woken the most;
+ *  - else the least virtual run time; a tick switches to a thread more than
+ *    GRAN_NS behind the one running, and a slice (10 ticks) ends anyway.
+ * Docs: BUGS_AND_MITIGATIONS.md BUG-0059; ADR-0011 for the one run queue. */
+#include "sched_priv.h"
+#include "percpu.h"
+#include "time.h"
+
+#define MS_NS           1000000ull
+#define STARVE_NS       (3ull * TIMESLICE_TICKS * MS_NS)   /* 30 ms */
+#define STARVE_GAP_NS   (TIMESLICE_TICKS * MS_NS)          /* 10 ms */
+#define SLEEP_CREDIT_NS (5ull * MS_NS)
+#define GRAN_NS         (2ull * MS_NS)
+
+static uint32_t g_cursor;      /* where a search from an idle CPU starts */
+static uint32_t g_woken;       /* runnable threads marked woken */
+static uint64_t g_min_vr;      /* never decreases: the least virtual run time seen */
+static uint64_t g_last_starve; /* when a starving thread was last picked */
+
+static int runnable_here(const struct thread *t, const struct percpu *c) {
+    return t->state == T_RUNNABLE && sched_can_run_on(t, c->index);
+}
+
+/* Its virtual run time now, counting the stint it is in if it is running. */
+static uint64_t vr_now(const struct thread *t, uint64_t now_ns) {
+    return t->state == T_RUNNING && now_ns > t->run_start_ns ? t->vruntime_ns + now_ns - t->run_start_ns
+                                                             : t->vruntime_ns;
+}
+
+static void place(struct thread *t, uint64_t now_ns, uint64_t credit_ns) {
+    uint64_t floor = g_min_vr > credit_ns ? g_min_vr - credit_ns : 0;
+    if (t->vruntime_ns < floor) t->vruntime_ns = floor;
+    t->state = T_RUNNABLE;
+    t->runnable_ns = now_ns;
+}
+
+void sched_new(struct thread *t) {
+    t->vruntime_ns = 0;
+    place(t, time_monotonic_ns(), 0);
+}
+
+void sched_make_woken(struct thread *t) {
+    place(t, time_monotonic_ns(), SLEEP_CREDIT_NS);
+    if (!t->uspace && !t->woken) {
+        t->woken = 1;
+        g_woken++;
+    }
+}
+
+/* A woken runnable thread CPU c may run, or 0; cheap while there is none. */
+static struct thread *find_woken(const struct percpu *c) {
+    if (g_woken == 0) return 0;
+    for (uint32_t k = 1; k <= THREADS_MAX; k++) {
+        struct thread *t = &g_threads[(g_cursor + k) % THREADS_MAX];
+        if (t->woken && runnable_here(t, c)) return t;
+    }
+    return 0;
+}
+
+struct pick {
+    struct thread *starving, *woken, *least;
+    uint64_t least_vr;
+};
+
+/* One look in slot order after `start` at every thread c may run. */
+static void survey(struct pick *p, const struct percpu *c, uint32_t start, uint64_t now_ns) {
+    int may_starve = now_ns - g_last_starve >= STARVE_GAP_NS;
+    *p = (struct pick){0, 0, 0, ~0ull};
+    for (uint32_t k = 1; k <= THREADS_MAX; k++) {
+        struct thread *t = &g_threads[(start + k) % THREADS_MAX];
+        if (!runnable_here(t, c)) continue;
+        if (t->woken) {
+            if (!p->woken) p->woken = t;
+            continue;
+        }
+        if (may_starve && now_ns - t->runnable_ns >= STARVE_NS &&
+            (!p->starving || t->runnable_ns < p->starving->runnable_ns))
+            p->starving = t;
+        if (t->vruntime_ns < p->least_vr) {
+            p->least = t;
+            p->least_vr = t->vruntime_ns;
+        }
+    }
+}
+
+struct thread *sched_pick(struct percpu *c, struct thread *from, uint64_t now_ns) {
+    struct pick p;
+    survey(&p, c, from->is_idle ? g_cursor : (uint32_t)(from - g_threads), now_ns);
+    int from_on = from->state == T_RUNNING && !from->is_idle;
+    uint64_t from_vr = from_on ? vr_now(from, now_ns) : ~0ull;
+    uint64_t least = from_vr < p.least_vr ? from_vr : p.least_vr;
+    if (least != ~0ull && least > g_min_vr) g_min_vr = least;
+    struct thread *next = p.starving ? p.starving : p.woken;
+    if (p.starving) g_last_starve = now_ns;
+    if (!next && from_on && (from->boost_ticks || from_vr <= p.least_vr)) return from;
+    if (!next) next = p.least;
+    if (!next) return from_on ? from : c->idle;
+    g_cursor = (uint32_t)(next - g_threads);
+    return next;
+}
+
+void sched_picked(struct thread *t, uint64_t now_ns) {
+    t->run_start_ns = now_ns;
+    if (t->woken) {
+        t->woken = 0;
+        g_woken--;
+        t->boost_ticks = TIMESLICE_TICKS;
+    } else {
+        t->boost_ticks = 0;
+    }
+}
+
+void sched_left(struct thread *t, uint64_t now_ns) {
+    if (now_ns > t->run_start_ns) t->vruntime_ns += now_ns - t->run_start_ns;
+    t->run_start_ns = now_ns;
+}
+
+void sched_preempted(struct thread *t, uint64_t now_ns) {
+    if (t->boost_ticks) {
+        sched_make_woken(t);        /* still within the slice its wake-up gave it */
+    } else {
+        t->state = T_RUNNABLE;
+        t->runnable_ns = now_ns;
+    }
+}
+
+/* A tick: switch for a woken thread, or (unless the one running is boosted)
+ * for a thread more than GRAN_NS of run time behind it. */
+int sched_tick_preempts(struct percpu *c, uint64_t now_ns) {
+    struct thread *cur = c->current;
+    if (cur->boost_ticks) cur->boost_ticks--;
+    if (find_woken(c)) return 1;
+    if (cur->boost_ticks) return 0;
+    uint64_t limit = vr_now(cur, now_ns);
+    if (limit < GRAN_NS) return 0;
+    limit -= GRAN_NS;
+    for (uint32_t k = 0; k < THREADS_MAX; k++) {
+        const struct thread *t = &g_threads[k];
+        if (runnable_here(t, c) && t->vruntime_ns < limit) return 1;
+    }
+    return 0;
+}

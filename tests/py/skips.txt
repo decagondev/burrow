@@ -25,8 +25,8 @@ test.test_io.PySignalsTest.test_interrupted_write_text # PIT-115: TCG timing, no
 test.test_socket.GeneralModuleTests.test_sendall_interrupted # PIT-115: TCG timing, not run
 test.test_socket.GeneralModuleTests.test_sendall_interrupted_with_timeout # PIT-115: TCG timing, not run
 test.test_zipfile.test_core.PyZipFileTests.test_write_filtered_python_package # PIT-115: an hour of compiling on Burrow (35 s on the host), not run
-test.test_epoll.TestEPoll.test_control_and_wait  # BUG-0059: a woken thread waits behind busy threads' slices (one CPU)
-test.test_epoll.TestEPoll.test_unregister_closed  # BUG-0059: a woken thread waits behind busy threads' slices (one CPU)
+test.test_epoll.TestEPoll.test_control_and_wait  # BUG-0062: a system call round trip over 10 ms beside busy workers (one CPU)
+test.test_epoll.TestEPoll.test_unregister_closed  # BUG-0062: a system call round trip over 10 ms beside busy workers (one CPU)
 test.test_socket.UnbufferedFileObjectClassTestCase.testWriteNonBlocking  # PIT-115: the server half closes after 5 s; on one CPU the client's 16 MiB writes take longer (EPIPE)
 test.test_io.CIOTest.test_large_file_ops  # BUG-0040: a written file is held in memory, at most 256 MiB (EFBIG past it)
 test.test_io.PyIOTest.test_large_file_ops  # BUG-0040: a written file is held in memory, at most 256 MiB (EFBIG past it)

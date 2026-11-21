@@ -48,6 +48,8 @@ static const struct ktest g_tests[] = {
     { "madvise_dontneed_zeroes", kt_madvise_dontneed_zeroes },
     { "madvise_returns_frames", kt_madvise_returns_frames },
     { "bug0061_reserve_scales", kt_bug0061_reserve_scales },
+    { "bug0059_wake_runs_at_next_tick", kt_bug0059_wake_runs_at_next_tick },
+    { "bug0059_woken_never_starve", kt_bug0059_woken_never_starve },
     { "bug0027_fault_in_present", kt_bug0027_fault_in_present },
     { "pat_wc_mapping",     kt_pat_wc_mapping },
     { "screen_gop_text",    kt_screen_gop_text },
