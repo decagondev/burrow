@@ -17,4 +17,5 @@
 [ktest] smp_user_threads_everywhere ok
 [ktest] smp_pat_everywhere ok
 [ktest] bug0064_spinlock_in_order ok
+[ktest] bug0067_pinned_thread_stays ok
 BURROW:KTEST:OK

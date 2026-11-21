@@ -111,8 +111,8 @@ static struct thread *thread_publish(struct thread *t, uint64_t *sp) {
     return t;
 }
 
-struct thread *thread_create(const char *name, void (*fn)(void *), void *arg) {
-    struct thread *t = thread_alloc(name, PIN_ANY);
+static struct thread *create_kernel(const char *name, void (*fn)(void *), void *arg, int pin) {
+    struct thread *t = thread_alloc(name, pin);
     if (!t) return 0;
     /* Initial stack, read by switch_to's pops and ret (see switch.asm):
      * [top-8] 0  [top-16] thread_start  then r15 r14 r13=arg r12=fn rbx rbp */
@@ -126,6 +126,15 @@ struct thread *thread_create(const char *name, void (*fn)(void *), void *arg) {
     *--sp = 0;                          /* r14 */
     *--sp = 0;                          /* r15 */
     return thread_publish(t, sp);
+}
+
+struct thread *thread_create(const char *name, void (*fn)(void *), void *arg) {
+    return create_kernel(name, fn, arg, PIN_ANY);
+}
+
+/* BUG-0067: pinned before it is published, so it never runs elsewhere. */
+struct thread *thread_create_on(const char *name, void (*fn)(void *), void *arg, uint32_t cpu) {
+    return create_kernel(name, fn, arg, (int)cpu);
 }
 
 struct thread *thread_create_from_frame(const char *name, const struct trap_frame *frame,

@@ -21,6 +21,8 @@
 #define WATCH_NS       20000000ull
 #define KILL_BUDGET_NS 50000000ull
 #define SPINNERS       3u
+#define WRITER_CPU     1u   /* not main's CPU 0 (BUG-0067) */
+#define PINNED_LOOPS   2000u
 
 static uint32_t bits(uint64_t v) { uint32_t n = 0; for (; v; v &= v - 1) n++; return n; }   /* no libgcc */
 
@@ -47,10 +49,11 @@ static int writer_loses_page(int unmap) {
     uint64_t pa = frame_alloc_zeroed();
     KT_CHECK(pa && vm_map(vmm_kernel(), TEST_VA, pa, PAGE_4K, PTE_W | PTE_NX) == PT_OK);
     g_writes = 0, g_writer_cpu = 0, g_faulted = 0;
-    struct thread *w = thread_create("tlb-writer", writer, 0);
+    KT_CHECK(smp_cpu_count() > WRITER_CPU);
+    struct thread *w = thread_create_on("tlb-writer", writer, 0, WRITER_CPU);
     KT_CHECK(w);
     KT_CHECK(wait_for(&g_writes, 1000));
-    KT_CHECK(g_writer_cpu != this_cpu()->index);   /* the entry to shoot is on another CPU */
+    KT_CHECK(g_writer_cpu == WRITER_CPU && g_writer_cpu != this_cpu()->index);   /* the entry to shoot is elsewhere */
     if (unmap) KT_CHECK(vm_unmap(vmm_kernel(), TEST_VA, PAGE_4K, 0) == PT_OK);
     else KT_CHECK(vm_protect(vmm_kernel(), TEST_VA, PAGE_4K, PTE_NX) == PT_OK);   /* read-only */
     time_busy_wait_ns(SETTLE_NS);
@@ -67,6 +70,31 @@ static int writer_loses_page(int unmap) {
 
 int kt_smp_shootdown_protect(void) { return writer_loses_page(0); }
 int kt_smp_shootdown_unmap(void) { return writer_loses_page(1); }
+
+/* BUG-0067: the shootdown tests' writer ran on main's CPU once, as any
+ * unpinned thread may. A thread made by thread_create_on stays on its CPU
+ * through yields and ticks. */
+static volatile uint32_t g_pinned_moved, g_pinned_done;
+
+static void pinned(void *arg) {
+    uint32_t cpu = (uint32_t)(uintptr_t)arg;
+    for (uint32_t i = 0; i < PINNED_LOOPS; i++) {
+        if (this_cpu()->index != cpu) g_pinned_moved = 1;
+        if (i % 16 == 0) thread_yield();
+    }
+    g_pinned_done = 1;
+}
+
+int kt_bug0067_pinned_thread_stays(void) {
+    uint32_t cpu = smp_cpu_count() - 1;
+    KT_CHECK(cpu > 0);
+    g_pinned_moved = 0, g_pinned_done = 0;
+    struct thread *t = thread_create_on("pinned", pinned, (void *)(uintptr_t)cpu, cpu);
+    KT_CHECK(t);
+    thread_join(t);
+    KT_CHECK(g_pinned_done && !g_pinned_moved);
+    return 0;
+}
 
 /* Three ring-3 threads spin ("jmp $") on the CPUs main (CPU 0) leaves free;
  * each is killed promptly although it never enters the kernel by itself. */

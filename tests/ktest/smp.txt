@@ -10,3 +10,4 @@ smp_shootdown_unmap
 smp_user_threads_everywhere
 smp_pat_everywhere
 bug0064_spinlock_in_order
+bug0067_pinned_thread_stays

@@ -66,6 +66,8 @@ void sched_init(void);          /* the boot flow becomes thread 0 "main"; enable
 struct thread *thread_current(void);
 uint32_t thread_id(const struct thread *t);
 struct thread *thread_create(const char *name, void (*fn)(void *), void *arg);   /* 0 = no slot/memory */
+/* The same, run only on CPU index cpu (< smp_cpu_count()): tests that need a thread elsewhere. */
+struct thread *thread_create_on(const char *name, void (*fn)(void *), void *arg, uint32_t cpu);
 struct trap_frame;
 /* A thread whose first run restores *frame with IRETQ: every register, RIP,
  * RSP and RFLAGS as given (Go threads: go_load.c, clone in shim.c). */

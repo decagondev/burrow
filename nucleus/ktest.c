@@ -81,6 +81,7 @@ static const struct ktest g_tests[] = {
     { "smp_migration",      kt_smp_migration },
     { "smp_shootdown_protect", kt_smp_shootdown_protect },
     { "smp_shootdown_unmap", kt_smp_shootdown_unmap },
+    { "bug0067_pinned_thread_stays", kt_bug0067_pinned_thread_stays },
     { "smp_user_threads_everywhere", kt_smp_user_threads_everywhere },
 };
 

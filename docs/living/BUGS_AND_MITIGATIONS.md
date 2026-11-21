@@ -49,6 +49,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0067: The shootdown ktests' writer could run on main's CPU
+- Found: 2026-11-21, W29-S05's `make ACCEL=kvm test` on 4 CPUs: `[ktest] smp_shootdown_unmap FAIL: nucleus/ktest_tlb.c:53: g_writer_cpu != this_cpu()->index`; the rerun of the ktests passed.
+- Severity: minor (a test's precondition, not the shootdown).
+- Symptom: the test stops before it unmaps anything: the writer thread last wrote its CPU's index as 0, main's.
+- Root cause: the writer was an unpinned thread, so the scheduler may run it on any CPU, CPU 0 included while main spins in `wait_for` (since BUG-0059 a woken or new thread gets a CPU within a tick, the one main is on too). The test assumed it would land elsewhere.
+- Fix: `thread_create_on(name, fn, arg, cpu)` (`nucleus/thread.c`, `sched.h`) makes a kernel thread pinned before it is published; the shootdown tests run their writer on CPU 1 and check it is there.
+- Regression: ktest `bug0067_pinned_thread_stays` in the smp suite (a thread made on the last CPU checks its CPU through 2,000 loops with yields). The smp suite passed 10 runs of 10 under KVM and 3 of 3 under TCG.
+- Lesson: a test that needs two CPUs must place its threads, not hope the scheduler does.
+
 ### BUG-0065: ext2 read its metadata from the disk for every operation
 - Found: 2026-11-21, W29-S05: `python3 -m venv` on an ext2 home took 10 minutes under KVM (5 s of processor time), almost all of it pip from ensurepip unpacking and compiling itself; on the host it takes 5 s.
 - Severity: major (pip on an ext2 home was too slow to use).

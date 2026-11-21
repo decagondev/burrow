@@ -110,6 +110,7 @@ int kt_smp_migration(void);
 /* ktest_tlb.c (W20-S07) */
 int kt_smp_shootdown_protect(void);
 int kt_smp_shootdown_unmap(void);
+int kt_bug0067_pinned_thread_stays(void);
 int kt_smp_user_threads_everywhere(void);
 /* 1 if the ktest boot module names this test (smp.c breaks the trampoline for one). */
 int ktest_listed(const char *name);

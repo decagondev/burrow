@@ -14,6 +14,18 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-21 — BUG-0067: the shootdown tests place their writer
+
+**Did:** `thread_create_on` makes a kernel thread pinned to one CPU before it can run; `smp_shootdown_protect` and `smp_shootdown_unmap` run their writer on CPU 1. ktest `bug0067_pinned_thread_stays`. The smp suite passed 10 of 10 under KVM.
+
+**Surprise:** the failure was the test's own check that the writer was on another CPU, once in W29-S05's 4-CPU suite: nothing ever pinned it, and since BUG-0059 a new thread may start on main's CPU within a tick.
+
+**Learned:** a ktest about several CPUs states where each thread runs.
+
+**Next:** W29-S06.
+
+**Links:** BUG-0067, BUG-0059.
+
 ## 2026-11-21 — W29-S05 The REPL, processes and packages
 
 **Did:** 3.14's own REPL on the screen console and in st, with `linux`, `xterm-256color` and `st-256color` terminfo entries on the PYDATA disk and the console's insert, delete and erase character; its history on an ext2 home. `tests/py/proc_check.py`: pools with fork, forkserver and spawn on every CPU, a lock, shared memory and a queue, `concurrent.futures`, `register_at_fork`. A venv with pip on the ext2 home, and pip installing a wheel the host makes from its `http.server` (`tests/smoke/mkwheel.py`) in `python-net-smoke`. `ensurepip` and `venv` stay out of the library's zip. BUG-0065: `block.Cache` under every ext2 mount.
