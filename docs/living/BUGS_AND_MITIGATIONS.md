@@ -41,6 +41,16 @@ flowchart LR
 
 ## Closed
 
+### BUG-0064: With the scheduler's lock busy, CPU 0 could lose it for seconds
+- Found: 2026-11-21, W29-S04's `make test` on one CPU under KVM: `make ktest`'s sched suite on `-smp 4` timed out after 20 s; reruns under KVM timed out in four to five runs of ten, at different tests (`bug0050_many_threads`, `bug0053_kprint_guard_waits`, `bug0059_woken_never_starve`); under TCG and with the commit before BUG-0059 none did.
+- Severity: major (a CPU could make no progress for seconds; no data lost).
+- Symptom: `SMOKE FAIL [sched]: timed out after 20s`; given a minute, every run finished. The QEMU monitor showed three CPUs in `spin_lock` inside `thread_yield` and `sched_on_tick`, and the fourth in `sched_pick`.
+- Root cause: `spin_lock` was an exchange loop, which gives a contended lock to whichever CPU's exchange lands first, with no order. BUG-0059's `sched_pick` looks at every one of the 512 thread slots while it holds `g_sched_lock` (the old round robin stopped at the first runnable one), and 300 threads spinning on `thread_yield` (`bug0050_many_threads`, `thread_join`) kept the lock busy all the time. CPU 0, which wakes every sleeper and runs the ktests, then lost the race again and again. Only real parallel CPUs (KVM) showed it.
+- Fix: `struct spinlock` is a ticket lock (`nucleus/spinlock.h`): `next` and `owner`, each CPU waits for its own ticket, so they get the lock in the order they asked. `bug0059_woken_never_starve` also joined a waker while its partner could still wake it; every waker now counts itself done before any is joined (`nucleus/ktest_sched.c`).
+- Mitigation: every spinlock is fair, so a busy lock delays each CPU by the queue in front of it, not without limit.
+- Regression: ktest `bug0064_spinlock_in_order` in the smp suite: CPU 0 holds a lock while CPUs 1, 2 and 3 queue for it one after another, and they must get it in that order. The sched suite on `-smp 4` under KVM passed 30 runs of 30 after the fix, against 8 of 10 before in the same conditions.
+- Lesson: a scheduler change also changes how long its lock is held; an unfair lock turns a longer hold into starvation once the CPUs are truly parallel.
+
 ### BUG-0063: user/threads could send its signal before the worker knew who it was
 - Found: 2026-11-21, BUG-0059's `make test` on one CPU under KVM: `ports-smoke` timed out in `/bin/threads`; the hang dump showed both threads calling `sched_yield` (8 million calls each).
 - Severity: minor (a test's own race; the kernel delivered the signal correctly).

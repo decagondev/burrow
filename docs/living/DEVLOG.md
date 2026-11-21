@@ -14,6 +14,18 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-21 — BUG-0064: a ticket lock
+
+**Did:** `nucleus/spinlock.h` is a ticket lock: CPUs get a lock in the order they asked for it. ktest `bug0064_spinlock_in_order` in the smp suite (CPU 0 holds the lock while CPUs 1, 2 and 3 queue one after another; they must get it 1, 2, 3). `bug0059_woken_never_starve` waits for its wakers to finish before it joins them. `make ACCEL=kvm test` passes on 4 CPUs and on 1.
+
+**Surprise:** only the 1-CPU run of the suite found it, through the ktest sched image, which always boots on 4 CPUs: under KVM it timed out about half the time, under TCG never. BUG-0059's scheduler holds `g_sched_lock` longer (it scans every thread slot), and with 300 threads spinning on `thread_yield` the exchange lock went to whichever CPU won the race, so CPU 0, which wakes the sleepers, could lose it for seconds. The same hunt found a use-after-free in BUG-0059's own test.
+
+**Learned:** a lock that is correct can still be unfair, and only real parallel CPUs show it: TCG runs its CPUs in turns. When a change makes a lock's holds longer, look at who waits for it.
+
+**Next:** W29-S05.
+
+**Links:** BUG-0064, BUG-0059.
+
 ## 2026-11-21 — W29-S04 Networking from Python: sockets, servers and TLS
 
 **Did:** OpenSSL 3.5.9 static in `python3` (`ssl`, `_hashlib`, roots in `/opt/python/ssl/cert.pem`); the census's TLS run (`census.py tls`); `make python-net-smoke`: urllib over HTTP and HTTPS, both refusals, asyncio echo servers with 64 clients over TCP and a Unix socket, names, and the host fetching from `http.server` in Burrow through hostfwd. In the kernel, the 41 cases S03 left for this slice: IPv6 hop limit and traffic class as control messages, `TCP_QUICKACK`, and `AF_NETLINK` route dumps with the interface ioctls, so `if_nameindex` works. `python-tests` now differs from the host in 21 cases, all named.

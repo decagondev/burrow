@@ -244,6 +244,7 @@ int kt_bug0059_wake_runs_at_next_tick(void) {
 #define STARVE_RUN_NS         500000000ull
 #define STARVE_GAP_MAX_NS     100000000ull
 static volatile uint64_t g_starve_gap, g_starve_seen;
+static uint32_t g_wakers_done;
 static struct thread *volatile g_wakers[8 * STARVE_WAKERS_PER_CPU];
 static void waker(void *arg) {
     uint32_t me = (uint32_t)(uintptr_t)arg;
@@ -256,6 +257,9 @@ static void waker(void *arg) {
         thread_block(STARVE_BLOCK_NS);
         irq_restore(f);
     }
+    /* Last touch of anything shared: no waker is joined (and freed) until
+     * every one has stopped waking its partner. */
+    __atomic_fetch_add(&g_wakers_done, 1, __ATOMIC_SEQ_CST);
 }
 static void watched(void *arg) {
     (void)arg;
@@ -275,6 +279,7 @@ int kt_bug0059_woken_never_starve(void) {
     g_spin_stop = 0;
     g_starve_gap = 0;
     g_starve_seen = 0;
+    g_wakers_done = 0;
     for (uint32_t i = 0; i < n; i++) g_wakers[i] = 0;
     for (uint32_t i = 0; i < n; i++) KT_CHECK((g_wakers[i] = w[i] = thread_create("waker", waker, (void *)(uintptr_t)i)) != 0);
     struct thread *s = thread_create("watched", watched, 0);
@@ -282,6 +287,7 @@ int kt_bug0059_woken_never_starve(void) {
     thread_sleep_ns(STARVE_RUN_NS);
     g_spin_stop = 1;
     thread_join(s);
+    while (__atomic_load_n(&g_wakers_done, __ATOMIC_SEQ_CST) < n) thread_sleep_ns(STARVE_BLOCK_NS);
     for (uint32_t i = 0; i < n; i++) thread_join(w[i]);
     for (uint32_t i = 0; i < n; i++) g_wakers[i] = 0;
     kprintf("[ktest] a busy thread waited at most %u ms beside %u wakers\n", (unsigned)(g_starve_gap / 1000000), n);

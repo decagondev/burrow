@@ -16,4 +16,5 @@
 [ktest] smp_shootdown_unmap ok
 [ktest] smp_user_threads_everywhere ok
 [ktest] smp_pat_everywhere ok
+[ktest] bug0064_spinlock_in_order ok
 BURROW:KTEST:OK

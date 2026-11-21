@@ -54,6 +54,7 @@ static const struct ktest g_tests[] = {
     { "pat_wc_mapping",     kt_pat_wc_mapping },
     { "screen_gop_text",    kt_screen_gop_text },
     { "smp_pat_everywhere", kt_smp_pat_everywhere },
+    { "bug0064_spinlock_in_order", kt_bug0064_spinlock_in_order },
     { "nu_bootinfo_mmio",   kt_nu_bootinfo_mmio },
     { "nu_mem_info",        kt_nu_mem_info },
     { "nu_set_realtime",    kt_nu_set_realtime },
