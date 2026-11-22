@@ -1195,15 +1195,16 @@ $(BUILD)/gcc-data.img: $(BUILD)/gcc-root/bin/gcc user/gcc/gcc.env scripts/mkext2
 # W30-S02: make gcc-smoke: burrow on go-unix.img (a fresh ext2 root, GCCDATA
 # and the GCCTESTS disk of tests/gcc at /mnt, on virtio-blk) runs
 # tests/gcc/list.sh; tests/gcc/compare.py wants its lines the same as the
-# host's run of the same list with the same toolchain; e2fsck checks the root
-# afterwards (skips without make busybox gcc).
+# host's run of the same list with the same toolchain; a second boot on the
+# same root runs tests/gcc/cxx.sh, the C++ list (W30-S04), compared the same
+# way; e2fsck checks the root afterwards (skips without make busybox gcc).
 GCC_MEM ?= 2G
 GCC_LUA_TGZ ?= $(HOME)/.cache/burrow-ports/dl/lua-5.4.9.tar.gz
 GCC_BB_TBZ ?= $(HOME)/.cache/burrow-busybox/dl/busybox-1.36.1.tar.bz2
 GCC_PORT_SRC := $(wildcard $(GCC_LUA_TGZ) $(GCC_BB_TBZ) $(BUILD)/busybox.config)
-GCC_TESTS := tests/gcc/list.sh tests/gcc/ports.sh $(wildcard tests/gcc/src/*) $(GCC_PORT_SRC)
+GCC_TESTS := tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh $(wildcard tests/gcc/src/* tests/gcc/cxx/*) user/cxx/cxxtest.cpp $(GCC_PORT_SRC)
 $(BUILD)/gcc-tests.img: $(GCC_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
-	rm -rf $(BUILD)/gcc-tests && mkdir -p $(BUILD)/gcc-tests && cp -R tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/src $(GCC_PORT_SRC) $(BUILD)/gcc-tests/
+	rm -rf $(BUILD)/gcc-tests && mkdir -p $(BUILD)/gcc-tests && cp -R tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh tests/gcc/src tests/gcc/cxx user/cxx/cxxtest.cpp $(GCC_PORT_SRC) $(BUILD)/gcc-tests/
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label gcctests -size 40 ../$(BUILD)/gcc-tests
 GCC_DRIVES = $(call virtio_drive,$(BUILD)/gcc-test-root.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/gcc-tests.img)
 gcc-smoke:
@@ -1215,6 +1216,10 @@ gcc-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-dat
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc.txt 900 tests/smoke/keys/gcc.keys
 	python3 tests/gcc/compare.py $(BUILD)/gcc-list-host.txt $(BUILD)/smoke-gcc.log
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/cxx.sh $$w/cxx user/cxx/cxxtest.cpp > $(BUILD)/gcc-cxx-host.txt 2>&1; rm -rf $$w
+	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_DRIVES) $(FIXED_RTC)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-cxx.txt 1800 tests/smoke/keys/gcc-cxx.keys
+	python3 tests/gcc/compare.py $(BUILD)/gcc-cxx-host.txt $(BUILD)/smoke-gcc-cxx.log
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-test-root.img >/dev/null \
 		&& echo "GCC DISK PASS (e2fsck after compiling on the root)" \
 		|| { echo "GCC SMOKE FAIL: e2fsck rejects build/gcc-test-root.img"; exit 1; }

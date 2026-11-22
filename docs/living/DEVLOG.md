@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — W30-S04 C++ on Burrow
+Did:       `make gcc-smoke` boots a second time on the same ext2 root and runs `tests/gcc/cxx.sh`: a C++20 list (exceptions across frames and threads, `std::thread`/`async`/atomics, `std::filesystem`, iostreams) built static and dynamic against `libshapes.so` and `libstdc++.so.6`, a `dlopen` plugin, and `cxxtest` rebuilt from source; `compare.py` wants the host's 20 lines.
+Surprise:  Nothing broke: S02 and S03 had already found what g++ needs (the loader in `/lib`, `pselect6`'s mask, Linux's argument sizes). A static C++20 program takes 50 s to compile under KVM, four times the host.
+Learned:   A second boot on the same root is a cheap way to add checks to a smoke whose expect file is append-only, and it also proves the root survives a reboot after a build.
+Next:      S05: a dynamic python3 built for musl's loader, and pip building a C extension with Burrow's gcc.
+Links:     WAVE-30-gcc.md
+
 ## 2026-11-22 — W30-S03 make -j4 builds Lua and busybox on Burrow
 Did:       `make gcc-ports-smoke` (not in `make test`): `tests/gcc/ports.sh` unpacks Lua's and busybox's source tarballs with busybox `tar` on the ext2 home and builds them with `make -j4` on four CPUs (busybox out of tree with Burrow's own configuration, `build/busybox.config`), runs what they built, and `compare.py` wants the host's `port:` lines. busybox gained the applets a build calls (`awk`, `cmp`, `diff`, `patch`, `install`, `find`'s predicates, `tar` with gzip and bzip2, ...).
 Surprise:  Two kernel bugs a host simulation could not show: `make -j4` hung on its first four jobs, waiting in `pselect6` for a `SIGCHLD` only its mask argument unblocked, which was ignored (BUG-0069); and busybox built with no applets because `execve` refused `sed` with 600 file names (256 arguments at most, BUG-0070) and Kbuild went on. Burrow builds busybox 18 times slower than the host; unpacking its 4,500 files takes a minute.

@@ -1,0 +1,19 @@
+# Ordered markers for C++ on Burrow (W30-S04, make gcc-smoke's second boot,
+# tests/smoke/keys/gcc-cxx.keys): the root from the first boot mounts again,
+# tests/gcc/cxx.sh builds and runs the C++ list static and dynamic, a dlopen
+# plugin and cxxtest; tests/gcc/compare.py then compares its lines with the
+# host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+g++: exceptions bottom 0 left, thread rethrown, nested 2
+g++: threads sum 8002000 async 204 atomic 40000 queue 5050
+g++: filesystem 4 files 900 bytes, link to f2.txt, newer 1, 8 removed, gone 1
+g++: shapes square rect area 19 made 2
+g++: cxx-dyn needs libstdc++.so.6
+g++: dyn shapes square rect area 19 made 2
+gcc: dlopen plugin twice 42 calls 2 missing absent
+g++: cxxtest ok
+g++: cxx done
+gcc-cxx: exit 0
+burrow> poweroff

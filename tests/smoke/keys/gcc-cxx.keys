@@ -1,0 +1,22 @@
+# C++ on Burrow (W30-S04, make gcc-smoke's second boot on the same root):
+# burrow logs in again and runs tests/gcc/cxx.sh in the home: the C++ list
+# (exceptions, threads, std::filesystem, iostreams and std::format, regex
+# and variant) built static and against a shared library of its own and
+# libstdc++.so, a C plugin by dlopen, and user/cxx/cxxtest.cpp rebuilt. Its
+# "g++: "/"gcc: " lines are compared with the host's run (tests/gcc/compare.py).
+# Expect file: tests/smoke/expect/gcc-cxx.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type set -o pipefail; time sh /mnt/cxx.sh $HOME/cxx /mnt/cxxtest.cpp 2>&1 | tee $HOME/cxx.out; echo gcc-c''xx: exit $?
+key ret
+wait gcc-cxx: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
