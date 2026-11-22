@@ -52,3 +52,12 @@ At `burrow>`, `run /opt/qt/bin/qtpad /home/hello.c` opens the file in a Qt edito
 ## virtio by default (W23-S07)
 
 The run targets attach their data disks as virtio-blk (`vda`, `vdb`, ... in the log, mounted by label as before) and their network card as virtio-net: both are much faster under QEMU (`make disk-bench`, `make net-bench`). `RUN_DISK_IF=ide` and `NIC=e1000` bring back the IDE disks and the e1000. The boot disk is IDE either way: the BIOS reads it.
+
+## Python (W29)
+
+```sh
+make busybox ports net-ports python   # once: downloads (pinned) and builds CPython 3.14 and its disk
+make run-unix                         # log in (burrow/burrow) on the ext2 root, with the Python disk at /opt/python
+```
+
+After logging in, `python3` is in `PATH`: `python3` alone starts 3.14's REPL (colours, multi-line editing, history in `~/.python_history`; `TERM=linux python3` on the screen console, where the login's `TERM` is `dumb`), `python3 script.py` runs a script, and `python3 -m http.server 8000` serves the current directory. Modules are the standard library's, built in: `sqlite3`, `ssl` and `hashlib` (OpenSSL), `json`, `asyncio`, `multiprocessing` (on every CPU), `socket`; not `ctypes`, `tkinter`, `curses` or `readline`. For packages, make a venv in your home, which is ext2 (`python3 -m venv ~/env`), and give pip wheels you have: `~/env/bin/pip install --no-index --find-links DIR NAME`; pip from PyPI over the internet and packages with C code are not there yet. A root made by `make run-unix` before W29-S06 is 64 MiB, small for a venv with pip: delete `burrow-root.img` (your files in it go with it) to get a 256 MiB one. In `st` (`startx`) the REPL works the same, with `TERM=st-256color`.

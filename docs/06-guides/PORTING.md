@@ -74,6 +74,18 @@ CPU time is counted: `times`, `getrusage` (`RUSAGE_SELF`, `CHILDREN`, `THREAD`),
 
 Named datagram Unix sockets work as on Linux: bind a path or an abstract name, `sendto` by name, or `connect` to set a default peer; `recvfrom` names the sender (length 0 for an unnamed one). SysV semaphores (`semget`, `semop`, `semtimedop`, `semctl`, `SEM_UNDO`) are there beside the shared-memory segments; busybox `syslogd -C` and `logread` use both.
 
+## Python (W29)
+
+`make python` builds CPython 3.14 the way any big C program with a build-time interpreter is cross-built for Burrow (`scripts/python.sh`, `python-cpython.sh`):
+
+- **A build Python first.** CPython cross-compiles only with a host `python3` of exactly its version, so the script builds one for the host into the cache before the musl build (`--with-build-python`).
+- **Configure's run-time checks answered.** A cross build cannot run its test programs, so `user/python/config.site` answers them (`CONFIG_SITE`); a wrong answer builds and misbehaves later (PIT-111). Change it and the build reruns.
+- **Every module static.** `MODULE_BUILDTYPE=static` links every extension module into `python3`, so no `Setup.local` is needed and nothing is loaded at run time (a static program has no `dlopen`, so `ctypes` is left out). SQLite, zlib, OpenSSL, libmpdec and expat are built static beside it.
+- **The library in a zip.** `scripts/python-zip.py` packs the standard library into `lib/python314.zip` (one open file instead of thousands of small ones on FAT) but leaves `ensurepip` and `venv` as directories (its `UNZIPPED`), since pip opens its bundled wheel as a file.
+- **The census, then the tests.** `make python-census` runs `tests/py/census.py` under `strace` on the host and writes `tests/regression/census-python.txt`; `TestCensusPython` in `kernel/proc` fails for any call there that Burrow does not serve. Then CPython's own tests: `tests/py/regrtest-list.txt` names the files run (`make python-host-tests` on the host, `make python-tests` on Burrow, hours under TCG), `regrtest-compare.py` compares them case by case, `tests/py/skips.txt` names every case that passes on the host and not on Burrow with its reason, and `regrtest-ignore.txt` lists the cases that hang their file.
+
+On Burrow, `python3` is `/opt/python/bin/python3`, in a login's `PATH` (`/etc/profile`) when the disk is mounted. `make run-unix` attaches it when it is built; `make python-demo-smoke` is the whole M29 session and `make python-bench` its speed beside the host's.
+
 ## Dynamic linking (W18)
 
 Burrow runs dynamically linked programs since W18: `execve` loads the program and the interpreter its `PT_INTERP` names, starts the interpreter with `AT_BASE` in the auxiliary vector, and musl's loader does the rest. The initrd's `/lib` holds musl's loader, `/lib/ld-musl-x86_64.so.1` (the `libc.so` of the host's `musl-gcc`, `MUSL_LOADER` in the Makefile), and the libraries; `/lib` is on the loader's default path, so nothing needs `LD_LIBRARY_PATH`. To port a dynamic program: build it with `musl-gcc` without `-static` (shared libraries with `-shared -fPIC`), check it on the host's Linux first with `LD_LIBRARY_PATH` at the build's libraries, and put its libraries in the initrd's `/lib`; `user/dyn/` (`dynhello`, a library it links against and a plug-in it opens with `dlopen`) is the example. Everything that existed before W18 is still static, and static stays the simpler way to ship one program; dynamic linking is for sharing code between several and for plug-ins. Shared Qt and X libraries are later work.

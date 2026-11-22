@@ -1,0 +1,20 @@
+# Ordered markers for the M29 demo (W29-S06, tests/smoke/keys/python-demo.keys,
+# run by tests/smoke/python-demo.sh). Append-only. burrow logs in on the
+# ext2 root, finds python3 in PATH, uses the REPL (its history on the home),
+# pip installs the host's wheel into a venv in the home, and demo.py fetches
+# over HTTPS, runs its pool and serves the host its report.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+volume "PYDATA" mounted at /opt/python
+burrow login: burrow
+demo: /opt/python/bin/python3 /opt/python/share/terminfo
+burrow
+2053351
+demo: history 1
+demo: repl done
+burrowhello 1.0 from /home/burrow/pyenv/lib/python3.14/site-packages/burrowhello/__init__.py
+demo: https big.bin 1048576 bytes
+demo: pool of
+demo: serving the report on 8000
+demo: the host fetched the report
+demo: all ok
+burrow> poweroff

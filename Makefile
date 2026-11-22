@@ -143,7 +143,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -625,7 +625,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 test-unit: test-c test-go keys-lint
 
@@ -932,8 +932,10 @@ $(BUILD)/go-unix-uefi.img: $(UEFI_PARTS) $(BUILD)/initrd.tar $(BUILD)/kargs-unix
 	$(call uefi_go_image,go-unix-uefi,$(GO_UNIX_PAYLOADS))
 $(BUILD)/root-test.img: $(ROOT_SRC) $(ROOT_XSERVER)
 	$(MKROOT) $(BUILD)/busybox initrd/etc $@
+# W29-S06: a new root has room for a venv with pip (the test roots keep 64M)
+ROOT_SIZE ?= 256M
 $(ROOT_IMG):
-	$(MKROOT) $(BUILD)/busybox initrd/etc $(abspath $@)
+	$(MKROOT) $(BUILD)/busybox initrd/etc $(abspath $@) $(ROOT_SIZE)
 UNIX_DRIVE = $(call data_drive,$(BUILD)/unix-test.img,1)
 unix-smoke:
 	@if [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory unix-smoke-run; \
@@ -960,10 +962,16 @@ unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(call xp,tests/smok
 RUN_SSH_FWD ?= 2222
 UNIX_NET_IMG := $(if $(wildcard $(BUILD)/net-root/bin/curl),$(BUILD)/net-data.img)
 UNIX_X11_IMG := $(if $(wildcard $(BUILD)/x11-root/bin/Xfbdev),$(BUILD)/x11-data.img)
-run-unix: $(call run_img,go-unix) $(RUN_FW_DEP) $(ROOT_IMG) $(UNIX_NET_IMG) $(UNIX_X11_IMG)
+# W29-S06: the PYDATA disk (/opt/python, python3 in a login's PATH) when
+# make python has built it; on virtio-blk even with RUN_DISK_IF=ide, whose
+# four slots the boot, root, net and X disks fill.
+UNIX_PY_IMG := $(if $(wildcard $(BUILD)/python-root/bin/python3),$(BUILD)/python-data.img)
+UNIX_PY_IF = $(if $(filter ide,$(RUN_DISK_IF)),virtio,$(RUN_DISK_IF))
+run-unix: $(call run_img,go-unix) $(RUN_FW_DEP) $(ROOT_IMG) $(UNIX_NET_IMG) $(UNIX_X11_IMG) $(UNIX_PY_IMG)
 	$(QEMU) $(filter-out $(RUN_NIC),$(call run_common,go-unix)) -m $(RUN_MEM) \
 		$(call run_drive,$(ROOT_IMG),1) $(if $(UNIX_NET_IMG),$(call run_drive,$(UNIX_NET_IMG),2)) \
 		$(if $(UNIX_X11_IMG),$(call run_drive,$(UNIX_X11_IMG),3)) \
+		$(if $(UNIX_PY_IMG),$(call drive_on,$(UNIX_PY_IMG),4,$(UNIX_PY_IF))) \
 		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_SSH_FWD)-:22 -serial mon:stdio -display $(DEV_DISPLAY)
 
 # A USB stick (W26-S05): go-unix-uefi.img's boot partition with a fresh root
@@ -1188,6 +1196,33 @@ python-net-smoke:
 	else echo "PYTHON NET SMOKE SKIP (make busybox python builds what it needs)"; fi
 python-net-smoke-run: $(BUILD)/go-busybox-dhcp.img $(BUILD)/python-data.img $(BUILD)/py-tests.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_DRIVES)" tests/smoke/python-net.sh $(BUILD) $(BUILD)/go-busybox-dhcp.img 600
+
+# The M29 demo (W29-S06): burrow logs in on go-unix.img with a fresh 256 MiB
+# ext2 root (room for a venv with pip; on virtio-blk, as are PYDATA and
+# PYTESTS: BUG-0066) and NETDATA on IDE; the REPL, a venv in the home that
+# pip fills with the host's wheel, and tests/py/demo.py (HTTPS from the
+# host, a pool on every CPU, a report the host fetches and checks:
+# tests/smoke/python-demo.sh, pydemo-host.py); e2fsck checks the root
+# afterwards (skips without make busybox net-ports python).
+PY_DEMO_DRIVES = $(call virtio_drive,$(BUILD)/py-demo-root.img) $(call virtio_drive,$(BUILD)/python-data.img) 	$(call virtio_drive,$(BUILD)/py-tests.img) $(NET_DRIVE)
+python-demo-smoke:
+	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/python-root/bin/python3 ] && [ -f $(BUILD)/net-root/bin/curl ]; then 		$(MAKE) --no-print-directory python-demo-smoke-run; else echo "PYTHON DEMO SMOKE SKIP (make busybox net-ports python builds what it needs)"; fi
+python-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/python-data.img $(BUILD)/py-tests.img $(BUILD)/net-data.img
+	rm -f $(BUILD)/py-demo-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/py-demo-root.img 256M
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_DEMO_DRIVES)" tests/smoke/python-demo.sh $(BUILD) $(BUILD)/go-unix.img 1500
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/py-demo-root.img >/dev/null 		|| { echo "PYTHON DEMO SMOKE FAIL: e2fsck rejects build/py-demo-root.img"; exit 1; }
+
+# How fast Python is (W29-S06, not in make test): tests/py/bench.py on
+# go-busybox.img with the PYDATA and PYTESTS disks (on virtio-blk, as the
+# run targets have them: on IDE start-up takes twice as long and the pool's
+# speed-up on four CPUs drops from 3 to 2, BUG-0066), then on the host with
+# the same build on four of its CPUs (build/pybench-host.txt);
+# tests/smoke/python-budgets.py compares them (budgets for ACCEL=tcg and kvm).
+PY_BENCH_DRIVES = $(call virtio_drive,$(BUILD)/python-data.img) $(call virtio_drive,$(BUILD)/py-tests.img)
+python-bench: $(BUILD)/go-busybox.img $(BUILD)/python-data.img $(BUILD)/py-tests.img
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_BENCH_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/python-bench.txt 1200 tests/smoke/keys/python-bench.keys
+	taskset -c 0-3 $(BUILD)/python-root/bin/python3 -I tests/py/bench.py > $(BUILD)/pybench-host.txt
+	python3 tests/smoke/python-budgets.py $(BUILD)/smoke-python-bench.log $(BUILD)/pybench-host.txt
 
 # CPython's own tests (W29-S03): python-host-tests runs
 # tests/py/regrtest-list.txt on the host with build/python-root and the

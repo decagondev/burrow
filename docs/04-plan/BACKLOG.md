@@ -243,11 +243,11 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 ## E26 Python
 *Exit: CPython runs scripts, its REPL, threads and processes, sockets and TLS, venv and pip on Burrow, and passes its own regression tests for what Burrow serves.* [W29]
 
-- [ ] E26.F01 As a user, I want CPython 3.14 on a disk of its own, with its system calls taken on the host first, so that Python scripts and the interpreter run on Burrow. [W29-S01, S02]
-- [ ] E26.F02 As a kernel dev, I want CPython's own regression tests run on Burrow against the same build on Linux, so that every difference is a bug found or a gap named. [W29-S03]
-- [ ] E26.F03 As a user, I want Python's sockets, servers, `asyncio` and `ssl`, so that Python programs fetch and serve over TCP and TLS. [W29-S04]
-- [ ] E26.F04 As a user, I want Python's full REPL, `multiprocessing` on every CPU, and `venv` with pip installing a wheel offline, so that I work in Python on Burrow as on Linux. [W29-S05]
-- [ ] E26.F05 As a user, I want one session that shows all of it and benchmarks beside the host's, so that Python on Burrow is a demo with numbers. [W29-S06]
+- [x] E26.F01 As a user, I want CPython 3.14 on a disk of its own, with its system calls taken on the host first, so that Python scripts and the interpreter run on Burrow. [W29-S01, S02]
+- [x] E26.F02 As a kernel dev, I want CPython's own regression tests run on Burrow against the same build on Linux, so that every difference is a bug found or a gap named. [W29-S03]
+- [x] E26.F03 As a user, I want Python's sockets, servers, `asyncio` and `ssl`, so that Python programs fetch and serve over TCP and TLS. [W29-S04]
+- [x] E26.F04 As a user, I want Python's full REPL, `multiprocessing` on every CPU, and `venv` with pip installing a wheel offline, so that I work in Python on Burrow as on Linux. [W29-S05]
+- [x] E26.F05 As a user, I want one session that shows all of it and benchmarks beside the host's, so that Python on Burrow is a demo with numbers. [W29-S06]
 - Later: `ctypes` and C extensions through a dynamic build · building extensions on Burrow · `tkinter` · `curses` and `readline` · pip from PyPI · numpy.
 
 ## E12 Hardening & Evolution

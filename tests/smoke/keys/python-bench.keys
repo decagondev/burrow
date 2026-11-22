@@ -1,0 +1,17 @@
+# make python-bench (W29-S06, not in make test): go-busybox.img with the
+# PYDATA and PYTESTS disks runs tests/py/bench.py (start-up, a pure-Python
+# loop, json, re, a pool of one against a pool per CPU); the host runs the
+# same script with the same build and tests/smoke/python-budgets.py
+# compares them. Expect file: tests/smoke/expect/python-bench.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type /opt/python/bin/python3 /mnt/bench.py; echo bench'' finished
+key ret
+wait bench finished
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

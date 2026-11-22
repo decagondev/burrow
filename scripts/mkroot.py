@@ -41,8 +41,9 @@ SPECIAL = {  # path: (mode, uid, gid)
 # sessions): /opt/net holds the NETDATA disk's programs (W24); W25-S05: the
 # variables of the data disks' .env files (which the kernel gives programs
 # the console starts, but login clears), PATH last so neither file's hides
-# the other's programs.
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env; do
+# the other's programs. W29-S06: the PYDATA disk's python.env too, and
+# /opt/python/bin last in PATH when the disk is there.
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -53,6 +54,7 @@ PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env; do
 done
 PATH=/bin:/opt/net/bin
 [ -d /opt/x11/bin ] && PATH=/opt/x11/bin:$PATH
+[ -d /opt/python/bin ] && PATH=$PATH:/opt/python/bin
 export PATH
 '''
 

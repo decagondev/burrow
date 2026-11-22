@@ -1,0 +1,10 @@
+# make python-bench (W29-S06; tests/smoke/keys/python-bench.keys). Append-only.
+volume "PYDATA" mounted at /opt/python
+pybench: startup
+pybench: loop
+pybench: json
+pybench: re
+pybench: pool1
+pybench: speedup
+pybench: done
+bench finished

@@ -1,0 +1,47 @@
+# The M29 demo (W29-S06, make python-demo-smoke), run by
+# tests/smoke/python-demo.sh through net-smoke.sh (@PORT@ is the host's
+# http.server, @TLSPORT@ its TLS server): burrow logs in on go-unix.img (an
+# ext2 root; /etc/profile puts /opt/python/bin in PATH and exports
+# python.env); 3.14's REPL on the console with TERM=linux, a function over
+# two lines, its history kept in ~/.python_history on the ext2 home; a venv
+# in the home, which pip fills offline with the host's wheel (plain HTTP:
+# --trusted-host); then tests/py/demo.py fetches over HTTPS, runs a pool on
+# every CPU and serves a report until the host has checked it
+# (tests/smoke/pydemo-host.py). Expect file: tests/smoke/expect/python-demo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf 'demo: %s %s\n' "$(command -v python3)" "$TERMINFO_DIRS"; id -un
+key ret
+wait demo: /opt/python/bin/python3
+type TERM=linux python3
+key ret
+wait >>>
+type def tri(n):
+key ret
+type return n * (n + 1) // 2
+key ret
+key ret
+type tri(2026)
+key ret
+wait 2053351
+type exit
+key ret
+type echo demo: history $(grep -c 'def tri' ~/.python_history); echo demo: repl do''ne
+key ret
+wait demo: repl done
+type cd && python3 -m venv pyenv && pyenv/bin/pip install -q --no-index --disable-pip-version-check --trusted-host host --find-links http://host:@PORT@/wheels/ burrowhello && pyenv/bin/burrow-hello
+key ret
+wait burrowhello 1.0 from
+type python3 /mnt/demo.py @PORT@ @TLSPORT@
+key ret
+wait demo: all ok
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

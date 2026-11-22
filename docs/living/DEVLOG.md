@@ -14,6 +14,24 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — W29 done: Python (M29)
+
+**Did:** the wave in six slices. CPython 3.14 built static for musl on its own disk, with a census of its system calls taken on the host (S01); scripts, the census and the basic REPL on Burrow, which found `FIONBIO`, a real `utimensat`, shared futexes keyed by frame and BUG-0039 (S02); CPython's own regression tests on Burrow compared case by case with the host's, which found most of the wave's bugs (BUG-0040 to BUG-0052) and many calls (S03); OpenSSL behind `ssl` and `hashlib`, servers and clients over TCP, TLS and Unix sockets, netlink route dumps (S04); 3.14's full REPL on the console and in st, `multiprocessing` with every start method, a venv with pip on ext2 and the ext2 block cache (BUG-0065) (S05); the M29 run, `make python-bench`, ARCHITECTURE.md §7.14 (S06). At the wave's exit `make python-tests` (44 files, 55 min under KVM): 7,465 cases on Burrow, 6,264 passing on both, the 21 that differ all named in `skips.txt`. `make test` green on four CPUs and on one.
+
+**Surprise:** almost nothing in CPython needed Burrow: the work was all in the kernel, and the regression tests, not the census, found it: the census lists the calls a program makes, the tests show what it expects of them (writers sharing a file's contents, record locks, `getdents64` positions, signals in `sigtimedwait`). And the bench found that a disk on IDE slows a pool of workers on four CPUs that never touch it (BUG-0066).
+
+**Learned:** compare against the same build on the host, case by case, and name every difference: a test list that "mostly passes" hides the kernel's bugs among the program's own.
+
+**Next:** W30, GCC (E27); first an image with every port on one USB stick for real PCs.
+
+## 2026-11-22 — W29-S06 M29
+
+**Did:** `make python-demo-smoke` (`tests/smoke/python-demo.sh`, `tests/py/demo.py`, `tests/smoke/pydemo-host.py`): burrow logs in on go-unix.img, uses the REPL, pip-installs the host's wheel into a venv in the home, fetches over HTTPS, runs a pool on every CPU and serves a report the host checks; `/etc/profile` reads `python.env` and finds `python3`; `make run-unix` attaches the Python disk and a new root is 256 MiB; `make python-bench` with budgets per accelerator (under KVM the loop 1.07x the host's time, json 1.5x, re 1.3x, the pool 3.4-3.9x faster on four CPUs; start-up 0.7 s against 0.08, PIT-112); ARCHITECTURE.md §7.14, PORTING.md's and WORKBENCH.md's Python sections, RISKS.md R-10.
+
+**Surprise:** the demo passed on its first boot; the bench did not: with the Python disks on IDE start-up took twice as long and the pool's speed-up on four CPUs was 2 instead of 3, though the pool reads nothing from the disk (BUG-0066's new evidence). On virtio-blk both match the host's shape.
+
+**Next:** see the wave entry above.
+
 ## 2026-11-21 — BUG-0067: the shootdown tests place their writer
 
 **Did:** `thread_create_on` makes a kernel thread pinned to one CPU before it can run; `smp_shootdown_protect` and `smp_shootdown_unmap` run their writer on CPU 1. ktest `bug0067_pinned_thread_stays`. The smp suite passed 10 of 10 under KVM.

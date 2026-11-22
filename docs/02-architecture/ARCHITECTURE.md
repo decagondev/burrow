@@ -691,6 +691,61 @@ DHCP, the ICH9's HD Audio recording Doom, a restart through the reset register
 into a second boot, and a power-off. Its hardware report names a driver for
 every PCI function but the two bridges and the SMBus controller.
 
+### 7.14 Python (Wave 29)
+
+CPython 3.14 is the biggest Linux program Burrow runs, and it needed no
+Burrow-specific code: `python3` is built static against musl on the host
+(`scripts/python.sh`; every extension module linked in, OpenSSL 3.5.9 behind
+`ssl` and `_hashlib`), and it lives with its library on the PYDATA FAT disk
+at `/opt/python`. The standard library is one zip file
+(`lib/python314.zip`), so an `import` is a read from an open file and not a
+walk of thousands of small ones; `ensurepip` and `venv` stay plain
+directories, since pip reads its bundled wheel as a file. The work was on the
+kernel's side, found two ways. The census (`tests/py/census.py`, under
+`strace` on the host) lists every system call the interpreter makes in each
+area (files, processes, signals, sockets, TLS), and `TestCensusPython`
+checks `kernel/proc` serves each one. CPython's own regression tests then
+run on Burrow and on the host with the same build, and are compared case by
+case (`tests/py/regrtest-compare.py`): a case that passes on the host must
+pass on Burrow or be named, with its reason, in `tests/py/skips.txt`. That
+comparison found most of the wave's bugs (BUG-0040 to BUG-0052): writers
+that must share a file's contents, record locks, an 8 MiB demand-zero
+stack, the nucleus's thread and address-space limits, and more.
+
+```mermaid
+flowchart TB
+    subgraph host["On the host"]
+        B["scripts/python.sh: CPython 3.14, OpenSSL, SQLite, zlib, static for musl"] --> D["PYDATA disk: bin/python3, lib/python314.zip, ssl/cert.pem, share/terminfo"]
+        B --> C["census.py under strace: census-python.txt"]
+        B --> R["regrtest on the host: the expected results"]
+    end
+    subgraph burrow["On Burrow"]
+        D --> P["python3: a static Linux program in ring 3"]
+        P -->|"Linux system calls"| K["kernel/proc: files, fork and exec, signals, sockets, futexes, mmap"]
+        K --> V["vfs: FAT /opt/python, ext2 home through block.Cache"]
+        K --> N["netstack: TCP, TLS's sockets, AF_NETLINK route dumps"]
+        P --> T["regrtest on Burrow: compared case by case with skips.txt"]
+    end
+    C -. "TestCensusPython" .-> K
+    R -. "regrtest-compare.py" .-> T
+```
+
+Three things of the system's own came out of it. `block.Cache`
+(`kernel/block/cache.go`, BUG-0065) is a write-through cache of small reads
+under every ext2 mount: ext2 re-reads its inodes and directory blocks for
+each operation, and pip unpacking itself made tens of thousands of reads. The
+screen console learnt the `linux` terminfo entry's insert, delete and erase
+character, so 3.14's own REPL (`_pyrepl`, which reads terminfo itself, with
+no curses) draws on it as it does in `st` and over ssh. And
+`multiprocessing`'s default start method, `forkserver`, put fork with
+threads running, descriptors over Unix sockets and POSIX semaphores in
+`/dev/shm` together on four CPUs. The M29 run (`make python-demo-smoke`) is
+one boot of `go-unix.img`: burrow logs in on the ext2 root, uses the REPL,
+pip-installs the host's wheel into a venv in the home, and runs a script that
+fetches from the host over HTTPS, runs a pool on every CPU and serves the
+host a report it checks. `make python-bench` puts its numbers beside the
+host's run of the same build.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

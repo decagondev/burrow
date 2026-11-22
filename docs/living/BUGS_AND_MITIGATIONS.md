@@ -37,7 +37,8 @@ flowchart LR
 - Symptom: each of the roughly 15,000 writes and flushes the unpacking makes takes 3 to 4 ms on IDE; QEMU ignoring flushes (`cache=unsafe`) and the image on WSL's own disk instead of `/mnt/c` changed little.
 - Root cause: not known. WRITE MULTIPLE instead of WRITE SECTORS (a block of 16 sectors per data request, as BUG-0017 did for reads) changed nothing, so it is not the sectors one by one; `drivers/ata` polls the status port for every command, and QEMU may finish the write only when the polling CPU lets its main loop run.
 - Mitigation: `python-smoke`'s ext2 home is on virtio-blk.
-- Next: time one command with `/dev/lattrace`-style stamps; try waiting on the IDE interrupt instead of polling.
+- More (W29-S06, `make python-bench` under KVM on four CPUs): with the PYDATA and PYTESTS disks on IDE, `python3 -c pass` takes 1.32-1.35 s (0.69-0.77 on virtio-blk) and a pool of four workers is 1.93-2.01 times faster than one (3.03-3.89 on virtio-blk), in three runs each, though the pool's workers read nothing from the disk while they are timed. So the IDE path costs CPU time elsewhere too, not only its own commands' latency; `python-bench` and `python-demo-smoke` put their disks on virtio-blk.
+- Next: time one command with `/dev/lattrace`-style stamps; try waiting on the IDE interrupt instead of polling; look for a thread spinning while the pool runs (the hang dump's thread list, or `top`).
 
 ### BUG-0062: Beside busy workers on one CPU, a system call's round trip can take over 10 ms
 - Found: 2026-11-21, checking BUG-0059's fix: `python-smoke` with its five files at once (`-j0`) on one CPU under KVM still fails `test_epoll`'s 10 ms limits in about four runs of five, with each version of the scheduler (three, four and five of five).
