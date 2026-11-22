@@ -1,0 +1,11 @@
+# Ordered markers for make gcc-bench (W30-S06, tests/smoke/keys/gcc-bench.keys):
+# tests/gcc/bench.sh's compiles all finish; tests/smoke/gcc-budgets.py
+# judges the times. Append-only.
+burrow login: burrow
+bench: cpus
+bench: c-hello
+bench: cxx-static
+bench: lua-j1
+bench: lua-jN
+gcc-bench: exit 0
+burrow> poweroff

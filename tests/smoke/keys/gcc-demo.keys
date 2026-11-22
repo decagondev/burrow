@@ -1,0 +1,21 @@
+# The M30 demo (W30-S06, make gcc-demo-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; GCCDATA at /opt/gcc, PYDYN at /opt/pydyn,
+# the GCCTESTS disk at /mnt) and runs tests/gcc/demo.sh in the home: Lua
+# with make -j on every CPU, the C++ list, and pip building a C extension
+# in a venv. Its result lines are compared with the host's run
+# (tests/gcc/compare.py). Expect file: tests/smoke/expect/gcc-demo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type set -o pipefail; time sh /mnt/demo.sh $HOME/demo /mnt/lua-5.4.9.tar.gz /mnt/cxxtest.cpp /opt/pydyn/bin/python3 2>&1 | tee $HOME/demo.out; echo gcc-de''mo: exit $?
+key ret
+wait gcc-demo: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

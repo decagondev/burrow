@@ -746,6 +746,26 @@ fetches from the host over HTTPS, runs a pool on every CPU and serves the
 host a report it checks. `make python-bench` puts its numbers beside the
 host's run of the same build.
 
+### 7.15 A native toolchain (Wave 30)
+
+GCC, binutils and GNU make run on Burrow as ordinary static musl programs
+from an ext2 disk at `/opt/gcc` (`scripts/gcc.sh`: cross-built on the host
+as a cross-native toolchain, `--prefix=/opt/gcc`, musl's sysroot inside), so
+the kernel sees a compiler as a storm of `fork`, `execve`, pipes and small
+files: `gcc` runs `cc1`, `as` and `collect2`/`ld`, and `make -j` runs many
+of those at once on every CPU. Nothing in the nucleus changed; two things in
+`kernel/proc` did, both found by make: the temporary signal mask of
+`pselect6`, `ppoll` and `epoll_pwait` (`sigtemp.go`, which GNU make's
+jobserver waits on, BUG-0069) and Linux's 2 MiB of `execve` arguments
+(BUG-0070). Every test is a script run twice with the same toolchain, once
+on the host and once on Burrow, and `tests/gcc/compare.py` wants the same
+result lines: a wrong answer shows as a difference, not as a hand-written
+expectation that might be wrong too. A second CPython (`scripts/python-dyn.sh`,
+the PYDYN disk) runs on musl's loader with its modules as shared objects and
+a sysconfig naming Burrow's `gcc`, so pip builds C extensions in place. The
+M30 run is `make gcc-demo-smoke`; `make gcc-bench` puts compile times beside
+the host's.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

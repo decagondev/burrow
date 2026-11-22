@@ -61,3 +61,12 @@ make run-unix                         # log in (burrow/burrow) on the ext2 root,
 ```
 
 After logging in, `python3` is in `PATH`: `python3` alone starts 3.14's REPL (colours, multi-line editing, history in `~/.python_history`; `TERM=linux python3` on the screen console, where the login's `TERM` is `dumb`), `python3 script.py` runs a script, and `python3 -m http.server 8000` serves the current directory. Modules are the standard library's, built in: `sqlite3`, `ssl` and `hashlib` (OpenSSL), `json`, `asyncio`, `multiprocessing` (on every CPU), `socket`; not `ctypes`, `tkinter`, `curses` or `readline`. For packages, make a venv in your home, which is ext2 (`python3 -m venv ~/env`), and give pip wheels you have: `~/env/bin/pip install --no-index --find-links DIR NAME`; pip from PyPI over the internet and packages with C code are not there yet. A root made by `make run-unix` before W29-S06 is 64 MiB, small for a venv with pip: delete `burrow-root.img` (your files in it go with it) to get a 256 MiB one. In `st` (`startx`) the REPL works the same, with `TERM=st-256color`.
+
+## A compiler (W30)
+
+```sh
+make busybox ports gcc python python-dyn   # once: downloads (pinned) and builds the toolchain and its disk
+make run-unix                              # log in (burrow/burrow); /opt/gcc/bin is in PATH
+```
+
+`gcc hello.c -o hello && ./hello`, `g++ -std=c++20`, and `make -j4` all run on Burrow; `vi` edits the source in the home. `/opt/pydyn/bin/python3 -m venv v && v/bin/pip install ./mypkg` builds a package's C code with the same `gcc`. `make gcc-demo-smoke` is the whole M30 session, unattended.

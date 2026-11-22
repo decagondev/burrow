@@ -1,0 +1,19 @@
+# Ordered markers for the M30 demo (W30-S06, make gcc-demo-smoke,
+# tests/smoke/keys/gcc-demo.keys): one boot builds Lua with make -j on every
+# CPU, the C++ list and a Python C extension with Burrow's toolchain;
+# tests/gcc/compare.py then compares every result line with the host's.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GCCDATA" mounted at /opt/gcc
+ext2 volume "PYDYN" mounted at /opt/pydyn
+burrow login: burrow
+time: cpus
+port: lua Lua 5.4 sum 333833500 gsub buRRow
+g++: threads sum 8002000 async 204 atomic 40000 queue 5050
+g++: cxxtest ok
+g++: cxx done
+pydyn: installed burrowext 1.0
+pydyn: burrowext burrowext.cpython-314-x86_64-linux-musl.so built_on burrow
+pydyn: python 3.14 done
+gcc-demo: exit 0
+burrow> poweroff

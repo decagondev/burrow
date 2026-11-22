@@ -1,0 +1,19 @@
+# Compile times on Burrow (W30-S06, make gcc-bench): burrow logs in on
+# go-unix.img (a fresh ext2 root, GCCDATA, the GCCTESTS disk at /mnt) and
+# runs tests/gcc/bench.sh; tests/smoke/gcc-budgets.py reads its "bench: "
+# lines beside the host's. Expect file: tests/smoke/expect/gcc-bench.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/bench.sh $HOME/bench /mnt/lua-5.4.9.tar.gz 2>&1; echo gcc-be''nch: exit $?
+key ret
+wait gcc-bench: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

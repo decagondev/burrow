@@ -14,6 +14,30 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — W30 done: GCC (M30)
+
+**Did:** the wave in six slices. GCC 14.3, binutils 2.44 and make 4.4.1 cross-built static for musl on their own ext2 disk, with a census of their calls on the host (S01); C compiled on Burrow and compared with the host's run of the same list (S02); Lua and busybox built from their tarballs with `make -j4` on Burrow, which found BUG-0069 (`pselect6`'s signal mask, make's jobserver) and BUG-0070 (Linux's 2 MiB of `execve` arguments) (S03); C++20 with libstdc++, static and dynamic, and `dlopen` (S04); a second CPython on musl's loader whose pip builds a C extension with Burrow's gcc, and both REPLs saying `on burrow` (S05); the M30 demo in one boot and `make gcc-bench` (S06).
+
+**Surprise:** the compiler needed almost nothing new: two kernel bugs, both from make, and none from gcc, as, ld or libstdc++. Meanwhile the first real PC (a ThinkCentre E73) went from a still screen to the Go kernel's drivers through six bugs, each found by making the previous stop visible (BUG-0071 to BUG-0076).
+
+**Learned:** a stop nobody can see is the worst bug a real machine has: each stage that owns the screen must hand its last words back when it dies.
+
+**Next:** the E73's USB fixes (BUG-0077..0082: it boots to a login and runs Python, Doom and X), the GCC disk on the stick, then a parallel test suite (E32.F01, decided before Node so every Node slice gains from it), then W31, Node.js (E28), then W32, GTK (E29).
+
+## 2026-11-22 — W30-S06 M30
+Did:       `make gcc-demo-smoke` (in `make test`): one boot builds Lua with `make -j` on every CPU, the C++ list and pip's C extension (`tests/gcc/demo.sh`), compared line by line with the host's run; `make gcc-bench`: compile times beside the host's with KVM budgets (`tests/smoke/gcc-budgets.py`); the wave's docs; the waves index had W29 still "in progress".
+Surprise:  `make -j4` makes Lua only 2.5 times faster on four CPUs: its archive and link steps run alone. A gcc-tests disk older than the Makefile's file list kept old files (S05); the image now depends on the Makefile.
+Learned:   Measure a bench once before writing its budget, and write the budget as a margin over the measurement, never a guess.
+Next:      the E73's next photo; then W31.
+Links:     WAVE-30-gcc.md, BUG-0069..0076
+
+## 2026-11-22 — W30-S05 A dynamic python3 builds a C extension
+Did:       `make python-dyn` builds a second CPython 3.14 on musl's loader with its extension modules as shared objects (the `PYDYN` disk at `/opt/pydyn`, its sysconfig naming Burrow's `gcc`); `make gcc-pyext-smoke` (in `make test`) makes a venv on Burrow, pip builds `tests/gcc/pyext` (a C extension with its own PEP 517 backend) with Burrow's gcc, and `check.py` imports it beside the shared `zlib`, `sqlite3`, `ssl` and `hashlib`; `compare.py` wants the host's lines. Both pythons' REPL banners say `on burrow` (`scripts/python-banner.sh`); `sys.platform` stays `linux`.
+Surprise:  Nothing in the kernel: `dlopen` of 60 shared modules, pip and a compile all worked on the first boot that reached them. Two test mistakes: a disk image older than the Makefile's new file list kept the old files, and `check.py`'s last line broke `compare.py`'s "ends in done" rule.
+Learned:   A build backend in the package's own tree needs no setuptools, which keeps the test free of downloads; a real PyPI package needs setuptools and waits for one.
+Next:      S06: the M30 demo in one boot and `make gcc-bench`.
+Links:     WAVE-30-gcc.md
+
 ## 2026-11-22 — W30-S04 C++ on Burrow
 Did:       `make gcc-smoke` boots a second time on the same ext2 root and runs `tests/gcc/cxx.sh`: a C++20 list (exceptions across frames and threads, `std::thread`/`async`/atomics, `std::filesystem`, iostreams) built static and dynamic against `libshapes.so` and `libstdc++.so.6`, a `dlopen` plugin, and `cxxtest` rebuilt from source; `compare.py` wants the host's 20 lines.
 Surprise:  Nothing broke: S02 and S03 had already found what g++ needs (the loader in `/lib`, `pselect6`'s mask, Linux's argument sizes). A static C++20 program takes 50 s to compile under KVM, four times the host.

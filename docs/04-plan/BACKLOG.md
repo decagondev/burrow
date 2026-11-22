@@ -251,11 +251,11 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - Later: `ctypes` and C extensions through a dynamic build · building extensions on Burrow (E27) · `tkinter` · `curses` and `readline` · pip from PyPI · numpy.
 
 ## E27 A native toolchain
-*Exit: GCC, binutils and make run on Burrow and build C and C++ programs against musl, so ports and extensions can be built in place.* [W30, planned]
+*Exit: GCC, binutils and make run on Burrow and build C and C++ programs against musl, so ports and extensions can be built in place.* [W30, done]
 
-- [ ] E27.F01 As a porter, I want GCC, binutils and make on a disk of their own, with their system calls taken on the host first, so that C and C++ programs are compiled on Burrow. [W30]
-- [ ] E27.F02 As a porter, I want a port built on Burrow with `make -j` on every CPU, so that the compiler's fork, exec and file storms are proved. [W30]
-- [ ] E27.F03 As a user, I want Python C extensions built on Burrow, so that pip can install packages with C code (E26's later list). [W30]
+- [x] E27.F01 As a porter, I want GCC, binutils and make on a disk of their own, with their system calls taken on the host first, so that C and C++ programs are compiled on Burrow. [W30]
+- [x] E27.F02 As a porter, I want a port built on Burrow with `make -j` on every CPU, so that the compiler's fork, exec and file storms are proved. [W30]
+- [x] E27.F03 As a user, I want Python C extensions built on Burrow, so that pip can install packages with C code (E26's later list). [W30]
 - Later: GDB · a dynamic toolchain · Rust.
 
 ## E28 Node.js and npm
@@ -286,6 +286,29 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - [ ] E30.F04 As an operator, I want OCI images run by podman through a Burrow runtime, so that containers deploy as on Linux.
 - [ ] E30.F05 As an operator, I want signed boot payloads and a verified root, and the kernel fuzzed, so that "secure" is earned.
 - Later: a hypervisor in the nucleus (VT-x/AMD-V, EPT) serving Linux's `/dev/kvm`, so that QEMU runs guests at full speed and microVMs stand beside jails.
+
+## E31 ext3 and ext4
+*Exit: Burrow reads and writes the ext4 volumes Linux makes, and its own root survives a power cut.* [later, unscheduled: maybe after W31, maybe not]
+
+Why: nice to have, not needed. ext4 is what Linux makes, so Burrow could read and share Linux disks, and a root that lives on an internal disk would want a journal. Nothing waits on it: the first real PC's internal disk (a ThinkCentre E73's, `incompatible features 0x2c0`: extents, 64-bit, flex_bg) is a spare NixOS install that can be wiped and given any file system, and ext2 (ADR-0010) stays the simple default.
+
+- [ ] E31.F01 As a user, I want ext3 and ext4 volumes mounted read-only (extents, 64-bit block numbers, flex_bg; checksums not checked; a journal that needs replaying refused or read as of its last clean state), so that Burrow reads a Linux disk. (About 2-3 slices.)
+- [ ] E31.F02 As a user, I want ext4 written without journal transactions (extents allocated, every crc32c checksum kept, `e2fsck`-clean, the random-operation tests ext2 has), so that Burrow and Linux share a volume. (About 3-4 slices.)
+- [ ] E31.F03 As a user, I want jbd2 journaling (transactions, ordered writes, replay at mount, tested by cutting QEMU's power mid-write), so that a root on an internal disk survives a power cut. (About 3-4 slices; the hard part.)
+- Later: installing Burrow onto an internal disk (an installer; ext2 or ext4 without a journal would do for a start, its own ADR).
+
+## E32 Quality of life and faster tests
+*Exit: the full suite in about an hour, and a real PC that is pleasant to test on.* [F01 next, before W31 (decided 2026-11-22: Node's many test runs gain from it at once); the rest small slices, any time]
+
+Why: the full suite takes about 3.5 hours for each CPU count, and most of a slice's time is spent waiting for it, not on code; and the first real PC (W30, a ThinkCentre E73) showed what makes testing on hardware slow.
+
+- [ ] E32.F01 As a kernel dev, I want `make test`'s boots run in parallel (independent QEMU instances, each with its own copies of the images it writes, on a host with many threads; the 4-CPU and 1-CPU runs side by side), without the typed smokes losing keys under load (S03's 1-CPU run lost keys beside another QEMU), so that the full suite takes about an hour instead of seven. (1-2 slices; the biggest win here.)
+- [ ] E32.F02 As a user on a real PC, I want scrollback on the screen console (Shift+PageUp/PageDown), so that a boot log that scrolled away can be read. (About 1 slice.)
+- [ ] E32.F03 As a user on a real PC, I want the monitor's native resolution from GOP (the loader picks 1024x768 today) with a font scaled to it, so that the screen is sharp and a photo of it readable. (About 1 slice.)
+- [ ] E32.F04 As a user, I want `TERM=linux` for logins on the screen console (it is `dumb`), so that Python's REPL, `top` and `vi` draw properly there. (Tiny.)
+- [ ] E32.F05 As a user on a real PC, I want each boot's kernel log saved to `/var/log/boot.log` on the root, so that the last boot can be read after a reboot, or from another machine through the stick. (Tiny.)
+- [ ] E32.F06 As a user, I want Doom in X to take the keyboard while it has focus (BUG-0083), so that it neither flickers over st nor leaks keys into it. (Tiny.)
+- Later: a boot menu in the UEFI loader (normal, hardware report, one CPU, no login) · a Realtek RTL8111 driver for the E73 (ssh and `scp` into a real PC) · an installer to an internal disk (E31's later list).
 
 ## E12 Hardening & Evolution
 *Exit: a platform worth extending.* [W20, then later]
