@@ -3,7 +3,8 @@
 # Downloads the pinned source release once into $BUSYBOX_CACHE (default
 # ~/.cache/burrow-busybox), refuses it unless its sha256 matches the pin,
 # configures it from user/busybox.config on top of allnoconfig, builds it
-# static with musl-gcc out of tree, and copies the binary to <out>.
+# static with musl-gcc out of tree, and copies the binary to <out> (and,
+# since W30-S03, its configuration to <out>.config).
 # Never builds inside the unpacked source and never runs anything from it
 # but its own Makefile. Docs: docs/04-plan/waves/WAVE-10-a-unix.md (S08).
 #
@@ -51,4 +52,5 @@ if [ ! -f "$BUILD/.config" ] || [ "$CONFIG" -nt "$BUILD/.config" ]; then
 fi
 make -s -C "$BUILD" -j"$(nproc)" CC="$MUSL_GCC" HOSTCC=gcc >/dev/null
 cp "$BUILD/busybox" "$OUT"
+cp "$BUILD/.config" "$OUT.config"  # W30-S03: the configuration, for building busybox on Burrow
 echo "busybox: $VERSION -> $OUT ($(stat -c %s "$OUT") bytes)"

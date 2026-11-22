@@ -1,0 +1,16 @@
+# Ordered markers for ports built on Burrow (W30-S03, make gcc-ports-smoke,
+# tests/smoke/keys/gcc-ports.keys): Lua and busybox unpacked by tar and
+# built by make -j4 on four CPUs, then the programs they made run;
+# tests/gcc/compare.py compares the "port: " lines with the host's.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+time: lua-make
+port: lua Lua 5.4 sum 333833500 gsub buRRow
+port: luac Lua 5.4.9
+time: busybox-make
+port: busybox sh 42
+port: ports done
+gcc-ports: exit 0
+burrow> poweroff

@@ -1,0 +1,23 @@
+# Ports built on Burrow with make -j4 (W30-S03, make gcc-ports-smoke):
+# burrow logs in on go-unix.img (a fresh ext2 root; GCCDATA at /opt/gcc;
+# the GCCTESTS disk at /mnt with tests/gcc, Lua's and busybox's source
+# tarballs and busybox's configuration) and runs tests/gcc/ports.sh in the
+# home: tar unpacks each, make -j4 builds Lua and then busybox (Kbuild,
+# with busybox's applets as the only tools), and the built programs run
+# their checks. The "port: " lines are compared with the host's run of the
+# same script (tests/gcc/compare.py). Expect file: expect/gcc-ports.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type set -o pipefail; time sh /mnt/ports.sh $HOME/ports /mnt/lua-5.4.9.tar.gz /mnt/busybox-1.36.1.tar.bz2 /mnt/busybox.config 2>&1 | tee $HOME/ports.out; echo gcc-por''ts: exit $?
+key ret
+wait gcc-ports: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

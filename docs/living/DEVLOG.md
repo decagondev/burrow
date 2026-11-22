@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — W30-S03 make -j4 builds Lua and busybox on Burrow
+Did:       `make gcc-ports-smoke` (not in `make test`): `tests/gcc/ports.sh` unpacks Lua's and busybox's source tarballs with busybox `tar` on the ext2 home and builds them with `make -j4` on four CPUs (busybox out of tree with Burrow's own configuration, `build/busybox.config`), runs what they built, and `compare.py` wants the host's `port:` lines. busybox gained the applets a build calls (`awk`, `cmp`, `diff`, `patch`, `install`, `find`'s predicates, `tar` with gzip and bzip2, ...).
+Surprise:  Two kernel bugs a host simulation could not show: `make -j4` hung on its first four jobs, waiting in `pselect6` for a `SIGCHLD` only its mask argument unblocked, which was ignored (BUG-0069); and busybox built with no applets because `execve` refused `sed` with 600 file names (256 arguments at most, BUG-0070) and Kbuild went on. Burrow builds busybox 18 times slower than the host; unpacking its 4,500 files takes a minute.
+Learned:   A script that ignores a failed command builds something broken rather than failing: check what a build made by running it.
+Next:      S04: the C++ list (exceptions, threads, `std::filesystem`, streams, a shared library, `dlopen`) and `cxxtest` rebuilt in `gcc-smoke`.
+Links:     BUG-0069, BUG-0070, WAVE-30-gcc.md
+
 ## 2026-11-22 — W30-S02 Compiling C on Burrow
 Did:       `make gcc-smoke` (in `make test`): burrow logs in on go-unix.img with a fresh ext2 root, `GCCDATA` and the `GCCTESTS` disk of `tests/gcc` (at `/mnt`) on virtio-blk, and runs `tests/gcc/list.sh` in the home: a static hello, a static library through `ar` and `ranlib`, `-O2 -g -pthread` read back by `nm`, `objdump` and `readelf`, a dynamic hello on musl's loader, C++; `tests/gcc/compare.py` wants its lines the same as the host's run of the list with the same toolchain; e2fsck afterwards. Every root `scripts/mkroot.py` makes now has `/lib/ld-musl-x86_64.so.1` (`ROOT_LIB`, `--extra build/root-lib`).
 Surprise:  Nothing in the kernel: the list runs in 16 s under KVM on four CPUs. busybox's `command -v` prints only its first name.

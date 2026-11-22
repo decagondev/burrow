@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""compare.py - the toolchain's list on Burrow against the host's (W30-S02).
+"""compare.py - the toolchain's lists on Burrow against the host's (W30-S02).
 
-Reads the result lines ("gcc: ..." and "g++: ...") that tests/gcc/list.sh
-printed on the host (its output file) and on Burrow (the smoke's serial
-log, where the typed command lines start with the shell's prompt and are
-not results), and fails (exit 1) unless Burrow printed the same lines in
-the same order, ending with "gcc: list done". The programs the list builds
+Reads the result lines ("gcc: ", "g++: ", "port: " and "pydyn: ") that
+tests/gcc's scripts (list.sh, ports.sh from S03, cxx.sh from S04, pydyn.sh
+from S05) printed on the host (their output file) and on Burrow (the
+smoke's serial log, where the typed command lines start with the shell's
+prompt and are not results), and fails (exit 1) unless Burrow printed the
+same lines in the same order, the host's last ending with " done". The programs the list builds
 print the same thing wherever they run, so any difference is the toolchain
 or the kernel under it.
 
@@ -15,8 +16,7 @@ Docs: docs/04-plan/waves/WAVE-30-gcc.md.
 import re
 import sys
 
-RESULT = re.compile(r"^(gcc|g\+\+): .*$")
-DONE = "gcc: list done"
+RESULT = re.compile(r"^(gcc|g\+\+|port|pydyn): .*$")
 
 
 def results(path):
@@ -30,7 +30,7 @@ def results(path):
 
 def main():
     host, burrow = results(sys.argv[1]), results(sys.argv[2])
-    if not host or host[-1] != DONE:
+    if not host or not host[-1].endswith(" done"):
         print("GCC COMPARE FAIL: the host's run did not finish (%d lines)" % len(host))
         return 1
     if burrow != host:
