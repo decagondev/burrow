@@ -225,9 +225,13 @@ func (t *Thread) forkOnto(stack uint64) int64 {
 }
 
 const (
-	wNoHang     = 1
-	maxExecArgs = 256
-	maxExecSize = 128 << 10
+	wNoHang = 1
+	// execve's arguments and environment as Linux's with an 8 MiB stack
+	// (BUG-0070): all strings and their pointers within a quarter of the
+	// stack, each string within MAX_ARG_STRLEN. busybox's Kbuild passes
+	// sed every source file at once.
+	maxExecSize   = 2 << 20
+	maxExecString = 128 << 10
 )
 
 // wait4(pid, status, options, rusage): pid > 0 that child, -1 any child,

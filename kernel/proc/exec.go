@@ -32,11 +32,12 @@ func (t *Thread) execve(pathVA, argvVA, envpVA uint64) int64 {
 // follow is set (execveat's AT_SYMLINK_NOFOLLOW clears it).
 func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64 {
 	p, s := t.p, t.p.sys
-	argv, err := p.strings(argvVA)
+	budget := maxExecSize
+	argv, err := p.strings(argvVA, &budget)
 	if err != nil {
 		return errno(err)
 	}
-	envp, err := p.strings(envpVA)
+	envp, err := p.strings(envpVA, &budget)
 	if err != nil {
 		return errno(err)
 	}
@@ -154,11 +155,15 @@ func (t *Thread) endOthers() {
 	}
 }
 
-// strings reads a NULL-terminated array of string pointers (argv, envp).
-func (p *Process) strings(va uint64) ([]string, error) {
+// strings reads a NULL-terminated array of string pointers (argv, envp),
+// taking each string and its pointer from *budget (E2BIG when it runs out).
+func (p *Process) strings(va uint64, budget *int) ([]string, error) {
 	var out []string
-	total := 0
-	for i := 0; va != 0 && i < maxExecArgs; i++ {
+	for i := 0; va != 0; i++ {
+		if *budget < 8 {
+			return nil, syscall.E2BIG
+		}
+		*budget -= 8
 		var b [8]byte
 		if err := p.mem.CopyIn(va+uint64(8*i), b[:]); err != nil {
 			return nil, err
@@ -168,17 +173,14 @@ func (p *Process) strings(va uint64) ([]string, error) {
 		if ptr == 0 {
 			return out, nil
 		}
-		str, err := p.mem.CString(ptr, maxExecSize-total)
+		str, err := p.mem.CString(ptr, min(*budget, maxExecString))
 		if err != nil {
 			return nil, syscall.E2BIG
 		}
-		total += len(str) + 1
+		*budget -= len(str) + 1
 		out = append(out, str)
 	}
-	if va == 0 {
-		return nil, nil
-	}
-	return nil, syscall.E2BIG
+	return nil, nil
 }
 
 // execErrno is execve's answer when loading the new image failed: the

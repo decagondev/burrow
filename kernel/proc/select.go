@@ -3,7 +3,8 @@ package proc
 // select.go - select(2) and pselect6(2) (W14-S03): the fd_sets become
 // pollfds and wait as poll does, so every Poller works with all three. The
 // time left is not written back into the timeout (Linux does; musl and Qt
-// do not read it), and pselect6's signal mask is ignored, as ppoll's is.
+// do not read it), and pselect6's signal mask is the thread's while it waits (sigtemp.go,
+// BUG-0069).
 // Never holds a file's lock while blocked. Docs: POSIX_COVERAGE.md.
 
 import (
@@ -38,6 +39,9 @@ func sysSelectFn(t *Thread, a [6]uint64) (int64, bool) {
 func sysPselect6Fn(t *Thread, a [6]uint64) (int64, bool) {
 	timeout, e := t.p.timeArg(a[4], time.Nanosecond)
 	if e < 0 {
+		return ok(e)
+	}
+	if e := t.pselectMask(a[5]); e < 0 {
 		return ok(e)
 	}
 	return ok(t.sel(a[0], [3]uint64{a[1], a[2], a[3]}, timeout))

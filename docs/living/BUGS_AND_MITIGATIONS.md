@@ -50,6 +50,24 @@ flowchart LR
 
 ## Closed
 
+### BUG-0070: execve took at most 256 arguments
+- Found: 2026-11-22, W30-S03's busybox build on Burrow: the busybox it built had no applets; `bb-config.log` said `gen_build_files.sh: line 72: sed: Argument list too long`.
+- Severity: major (any build that passes a directory's files on one command line fails, and a script that ignores the error builds something broken).
+- Symptom: `execve` answers `E2BIG` for a command line of more than 256 words; busybox's Kbuild runs `sed -n 's@^//applet:@@p' */*.c */*/*.c` (about 600 files), so `applets.h` and `usage.h` were generated empty and the build went on.
+- Root cause: `maxExecArgs = 256` and 128 KiB for all of argv (and again for envp) in `kernel/proc` (`process.go`, `exec.go`), limits from W10's small programs. Linux allows a quarter of the stack limit (2 MiB with 8 MiB) for argv and envp together, their pointers included, and 128 KiB (`MAX_ARG_STRLEN`) for one string.
+- Fix: Linux's limits (`maxExecSize`, `maxExecString`; one budget for both arrays in `Process.strings`); `Mem.CString` reads the rest of a page at a time, not a byte, so 2 MiB of arguments cost a few hundred copies.
+- Regression: `TestBug0070ExecveTakesLinuxSizedArguments` (`kernel/proc/execargs_test.go`: 3000 arguments reach the new program; a 128 KiB string and 2.4 MiB in all are `E2BIG`); `make gcc-ports-smoke`'s busybox runs its applets.
+- Lesson: the host simulation of the build (busybox's applets only in `PATH`) ran on Linux's `execve`; the kernel's own limits only show on Burrow.
+
+### BUG-0069: pselect6, ppoll and epoll_pwait ignored their signal mask
+- Found: 2026-11-22, W30-S03's first `make -j4` of Lua on Burrow: the build stopped after its first four `gcc` jobs, which were zombies; the hang dump showed the third `make` in `pselect6` (270) for an hour with `SIGCHLD` blocked and pending.
+- Severity: major (GNU make with `-j` hangs on its first jobs; any program that waits for a signal through these calls' masks never wakes).
+- Symptom: `make -jN` hangs with N zombie children; `make` alone works (it waits in `wait4`).
+- Root cause: GNU make's jobserver blocks `SIGCHLD` and waits for a job slot or a child in `pselect6` with a mask that unblocks it, so the signal ends the wait with `EINTR`. `sysPselect6Fn` (`kernel/proc/select.go`), `sysPpollFn` (`poll.go`) and `sysEpollPwaitFn` (`epoll.go`) dropped the mask (POSIX_COVERAGE.md said so), so `SIGCHLD` stayed pending behind the thread's own mask. And `select` and `pselect6` were restarted after a handler with `SA_RESTART`, which Linux never does (`ERESTARTNOHAND`): the restarted call would wait again.
+- Fix: `kernel/proc/sigtemp.go`: the mask the call names is the thread's while it waits, kept as `rt_sigsuspend`'s (`suspendMask`), so a signal it unblocks wakes the wait and its handler's frame holds the mask from before the call; a call that returns anything but `EINTR` puts the old mask back before a signal is taken (`finishLeavingReply`), so the signal waits, as on Linux; `select` and `pselect6` are in `neverRestarted`.
+- Regression: `TestBug0069PselectMaskUnblocksPendingSignal` and `TestBug0069PpollReadyKeepsSignalPending` (`kernel/proc/sigtemp_test.go`); `make gcc-ports-smoke` builds Lua and busybox with `make -j4`.
+- Lesson: an argument the coverage table calls "ignored" is a bug waiting for its first program; make's jobserver was that program.
+
 ### BUG-0068: execve said ENOEXEC when a dynamic program's loader was missing
 - Found: 2026-11-22, W30-S01's first compile on Burrow: `gcc -o hd h.c && ./hd` on go-unix.img's ext2 root, which has no `/lib/ld-musl-x86_64.so.1`; busybox ash printed `./hd: line 1: can't create ...: nonexistent directory` and a syntax error.
 - Severity: minor (the program could not run either way; the error was wrong).

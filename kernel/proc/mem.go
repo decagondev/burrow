@@ -1,6 +1,7 @@
 package proc
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"sort"
@@ -205,15 +206,17 @@ func (m *Mem) load(va uint64, src []byte) error {
 // for a bad address (W29-S03).
 func (m *Mem) CString(va uint64, max int) (string, error) {
 	var out []byte
-	b := make([]byte, 1)
-	for len(out) < max {
-		if err := m.CopyIn(va+uint64(len(out)), b); err != nil {
+	var page [4096]byte
+	for len(out) < max { // a page's rest at a time, never past a page it may not have
+		at := va + uint64(len(out))
+		chunk := page[:min(4096-int(at&4095), max-len(out))]
+		if err := m.CopyIn(at, chunk); err != nil {
 			return "", err
 		}
-		if b[0] == 0 {
-			return string(out), nil
+		if i := bytes.IndexByte(chunk, 0); i >= 0 {
+			return string(append(out, chunk[:i]...)), nil
 		}
-		out = append(out, b[0])
+		out = append(out, chunk...)
 	}
 	return "", syscall.ENAMETOOLONG
 }

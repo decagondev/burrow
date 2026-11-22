@@ -169,9 +169,12 @@ func (t *Thread) takeSignal() (int, sigaction, sigInfo) {
 
 // neverRestarted are the calls Linux fails with EINTR after a handler even
 // with SA_RESTART (signal(7)): poll, ppoll, pause, nanosleep, rt_sigsuspend,
-// epoll_wait, epoll_pwait. (FUTEX_WAIT is restarted.)
+// epoll_wait, epoll_pwait, and select and pselect6 after a handler
+// (ERESTARTNOHAND; BUG-0069: make's pselect6 waits for its SIGCHLD).
+// (FUTEX_WAIT is restarted.)
 var neverRestarted = map[uint64]bool{7: true, 271: true, 34: true, 35: true, 130: true, 232: true, 281: true,
-	230: true, 128: true} // clock_nanosleep and rt_sigtimedwait (W29-S01)
+	230: true, 128: true, // clock_nanosleep and rt_sigtimedwait (W29-S01)
+	23: true, 270: true} // select and pselect6 (BUG-0069)
 
 // finish answers a system call: before the thread returns to ring 3, a
 // pending signal runs its handler (or its default action) first.
@@ -191,6 +194,13 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 	p.mu.Unlock()
 	if gone { // its process ended while the call waited: the nucleus thread is
 		return false // gone, a reply would only fail (BUG-0026; ids are never reused)
+	}
+	if res != -int64(syscall.EINTR) { // a temporary mask's signal waits for the old mask (BUG-0069)
+		p.mu.Lock()
+		if t.suspended {
+			t.sigMask, t.suspended = t.suspendMask, false
+		}
+		p.mu.Unlock()
 	}
 	sig, act, info := t.takeSignal()
 	if sig == 0 {

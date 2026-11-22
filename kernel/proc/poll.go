@@ -45,10 +45,14 @@ func sysPollFn(t *Thread, a [6]uint64) (int64, bool) {
 	return ok(t.poll(a[0], a[1], timeout))
 }
 
-// ppoll: like poll with a timespec; the signal mask argument is ignored.
+// ppoll: like poll with a timespec, waiting with the signal mask it names
+// (sigtemp.go, BUG-0069).
 func sysPpollFn(t *Thread, a [6]uint64) (int64, bool) {
 	timeout, e := t.p.timeArg(a[2], time.Nanosecond)
 	if e < 0 {
+		return ok(e)
+	}
+	if e := t.tempMask(a[3], a[4]); e < 0 {
 		return ok(e)
 	}
 	return ok(t.poll(a[0], a[1], timeout))

@@ -136,8 +136,13 @@ func sysEpollWaitFn(t *Thread, a [6]uint64) (int64, bool) {
 	return ok(t.epollWait(a[0], a[1], int(int32(a[2])), int32(a[3])))
 }
 
-// epoll_pwait: as epoll_wait; the signal mask argument is ignored.
-func sysEpollPwaitFn(t *Thread, a [6]uint64) (int64, bool) { return sysEpollWaitFn(t, a) }
+// epoll_pwait: epoll_wait with the signal mask it names (sigtemp.go, BUG-0069).
+func sysEpollPwaitFn(t *Thread, a [6]uint64) (int64, bool) {
+	if e := t.tempMask(a[4], a[5]); e < 0 {
+		return ok(e)
+	}
+	return sysEpollWaitFn(t, a)
+}
 
 // epollWait reports up to max ready items at va, waiting up to timeoutMs
 // (negative: forever) for one; EINTR on a signal.
