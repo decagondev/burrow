@@ -1,0 +1,24 @@
+# Ordered markers for compiling C on Burrow (W30-S02, make gcc-smoke,
+# tests/smoke/keys/gcc.keys): burrow logs in on an ext2 root, finds the
+# toolchain on the GCCDATA disk, and tests/gcc/list.sh compiles, links and
+# runs every case; tests/gcc/compare.py then compares the "gcc: " lines
+# with the host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+gcc (GCC) 14.3.0
+/opt/gcc/bin/gcc
+/opt/gcc/bin/make
+gcc: hello 42
+gcc: libcalc sum 5050 fib 12586269025
+gcc: opt hash 130bfaba
+gcc: nm finds opt_hash
+gcc: objdump disassembles opt_hash
+gcc: readelf finds .debug_info
+gcc: hello-dyn asks for ld-musl
+gcc: hello 42
+g++: gcc 7 42 caught 1
+gcc: list done
+gcc-smoke: exit 0
+gcc-smoke: loader /lib/ld-musl-x86_64.so.1
+burrow> poweroff

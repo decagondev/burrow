@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — W30-S02 Compiling C on Burrow
+Did:       `make gcc-smoke` (in `make test`): burrow logs in on go-unix.img with a fresh ext2 root, `GCCDATA` and the `GCCTESTS` disk of `tests/gcc` (at `/mnt`) on virtio-blk, and runs `tests/gcc/list.sh` in the home: a static hello, a static library through `ar` and `ranlib`, `-O2 -g -pthread` read back by `nm`, `objdump` and `readelf`, a dynamic hello on musl's loader, C++; `tests/gcc/compare.py` wants its lines the same as the host's run of the list with the same toolchain; e2fsck afterwards. Every root `scripts/mkroot.py` makes now has `/lib/ld-musl-x86_64.so.1` (`ROOT_LIB`, `--extra build/root-lib`).
+Surprise:  Nothing in the kernel: the list runs in 16 s under KVM on four CPUs. busybox's `command -v` prints only its first name.
+Learned:   Compare against the host's run of the same build rather than a hand-written expect list: a wrong answer shows as a difference.
+Next:      S03: `make -j4` builds Lua and busybox on Burrow; busybox gets the applets a build calls.
+Links:     WAVE-30-gcc.md, BUG-0068
+
 ## 2026-11-22 — W30-S01 GCC cross-built for musl, and its census
 Did:       `scripts/gcc.sh` (`make gcc`): GCC 14.3.0, binutils 2.44, GMP, MPFR, MPC and make 4.4.1 from ftp.gnu.org, signatures checked against GNU's keyring once and sha256 pinned; a cross binutils and GCC 14 for the host, then the native toolchain built by them, every program static for musl, `--prefix=/opt/gcc` with musl in `/opt/gcc/sysroot`. The 229 MiB tree lives in `~/.cache/burrow-gcc/root` (`build/gcc-root` links to it); `scripts/mkext2.py` makes the ext2 `GCCDATA` disk, mounted at `/opt/gcc`; `/etc/profile` adds `/opt/gcc/bin`. `tests/gcc/list.sh` is the compile-and-run list for the host and Burrow; `make gcc-census` (39 calls, all served; `TestCensusGcc`). A first boot compiled C and C++ on Burrow and found BUG-0068.
 Surprise:  The ports' GCC 11 cannot build GCC 14's libstdc++, so the cross compiler is built twice in effect; libtool dropped `-static` even inside `CC`, and `as`/`ld` came out dynamic until `-all-static` after `make configure-host`; `/mnt/c` is case-insensitive and lost `xt_MARK.h` beside `xt_mark.h`. The toolchain itself asked for no new system call.

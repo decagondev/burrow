@@ -1,0 +1,28 @@
+# Compiling C on Burrow (W30-S02, make gcc-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root with musl's loader in /lib; GCCDATA at
+# /opt/gcc, gcc in PATH from /etc/profile; the list on the GCCTESTS disk at
+# /mnt) and runs tests/gcc/list.sh in the home: C, a static library, -O2 -g
+# read back by nm, objdump and readelf, a dynamic program, C++. Its
+# "gcc: " lines are compared with the host's run of the same list
+# (tests/gcc/compare.py). Expect file: tests/smoke/expect/gcc.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type gcc --version | head -1; for p in gcc g++ as ld ar make; do command -v $p; done
+key ret
+wait /opt/gcc/bin/make
+type set -o pipefail; time sh /mnt/list.sh $HOME/list 2>&1 | tee $HOME/list.out; echo gcc-smo''ke: exit $? lines $(grep -c . $HOME/list.out)
+key ret
+wait gcc-smoke: exit
+type ls -l /lib/ld-musl-x86_64.so.1 | sed 's/.* \//gcc-smo''ke: loader \//'
+key ret
+wait gcc-smoke: loader
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
