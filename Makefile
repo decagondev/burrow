@@ -143,7 +143,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: gcc gcc-census gcc-smoke gcc-smoke-run gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: gcc gcc-census gcc-smoke gcc-smoke-run gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -625,7 +625,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 test-unit: test-c test-go keys-lint
 
@@ -1202,9 +1202,9 @@ GCC_MEM ?= 2G
 GCC_LUA_TGZ ?= $(HOME)/.cache/burrow-ports/dl/lua-5.4.9.tar.gz
 GCC_BB_TBZ ?= $(HOME)/.cache/burrow-busybox/dl/busybox-1.36.1.tar.bz2
 GCC_PORT_SRC := $(wildcard $(GCC_LUA_TGZ) $(GCC_BB_TBZ) $(BUILD)/busybox.config)
-GCC_TESTS := tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh $(wildcard tests/gcc/src/* tests/gcc/cxx/*) user/cxx/cxxtest.cpp $(GCC_PORT_SRC)
+GCC_TESTS := tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh tests/gcc/pydyn.sh $(wildcard tests/gcc/src/* tests/gcc/cxx/* tests/gcc/pyext/*) user/cxx/cxxtest.cpp $(GCC_PORT_SRC)
 $(BUILD)/gcc-tests.img: $(GCC_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
-	rm -rf $(BUILD)/gcc-tests && mkdir -p $(BUILD)/gcc-tests && cp -R tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh tests/gcc/src tests/gcc/cxx user/cxx/cxxtest.cpp $(GCC_PORT_SRC) $(BUILD)/gcc-tests/
+	rm -rf $(BUILD)/gcc-tests && mkdir -p $(BUILD)/gcc-tests && cp -R tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh tests/gcc/pydyn.sh tests/gcc/src tests/gcc/cxx tests/gcc/pyext user/cxx/cxxtest.cpp $(GCC_PORT_SRC) $(BUILD)/gcc-tests/
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label gcctests -size 40 ../$(BUILD)/gcc-tests
 GCC_DRIVES = $(call virtio_drive,$(BUILD)/gcc-test-root.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/gcc-tests.img)
 gcc-smoke:
@@ -1244,6 +1244,31 @@ gcc-ports-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/g
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-ports-root.img >/dev/null \
 		&& echo "GCC PORTS DISK PASS (e2fsck after two builds on the root)" \
 		|| { echo "GCC PORTS SMOKE FAIL: e2fsck rejects build/gcc-ports-root.img"; exit 1; }
+# W30-S05: a second CPython, dynamic (scripts/python-dyn.sh: python3 on
+# musl's loader, its extension modules shared objects; needs make python),
+# the PYDYN ext2 disk at /opt/pydyn; make gcc-pyext-smoke: burrow on
+# go-unix.img runs tests/gcc/pydyn.sh, pip builds tests/gcc/pyext with
+# Burrow's gcc in a venv and check.py imports it; compare.py wants the host's
+# lines; e2fsck afterwards (skips without make busybox gcc python-dyn).
+python-dyn: | $(BUILD)
+	scripts/python-dyn.sh $(BUILD)/pydyn-root
+$(BUILD)/pydyn-data.img: $(BUILD)/pydyn-root/bin/python3 user/python/pydyn.env scripts/mkext2.py
+	cp user/python/pydyn.env $(BUILD)/pydyn-root/pydyn.env
+	python3 scripts/mkext2.py $(BUILD)/pydyn-root PYDYN $@ 192M
+GCC_PYEXT_DRIVES = $(GCC_DRIVES) $(call virtio_drive,$(BUILD)/pydyn-data.img)
+gcc-pyext-smoke:
+	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/gcc-root/bin/gcc ] && [ -f $(BUILD)/pydyn-root/bin/python3 ]; then \
+		$(MAKE) --no-print-directory gcc-pyext-smoke-run; \
+	else echo "GCC PYEXT SMOKE SKIP (make busybox gcc python-dyn builds what it needs)"; fi
+gcc-pyext-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.img $(BUILD)/gcc-tests.img $(BUILD)/pydyn-data.img tests/gcc/compare.py
+	rm -f $(BUILD)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/gcc-test-root.img 256M
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/pydyn.sh $$w/pydyn $(abspath $(BUILD)/pydyn-root/bin/python3) > $(BUILD)/gcc-pyext-host.txt 2>&1; rm -rf $$w
+	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_PYEXT_DRIVES) $(FIXED_RTC)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-pyext.txt 1800 tests/smoke/keys/gcc-pyext.keys
+	python3 tests/gcc/compare.py $(BUILD)/gcc-pyext-host.txt $(BUILD)/smoke-gcc-pyext.log
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-test-root.img >/dev/null \
+		&& echo "GCC PYEXT DISK PASS (e2fsck after pip built an extension on the root)" \
+		|| { echo "GCC PYEXT SMOKE FAIL: e2fsck rejects build/gcc-test-root.img"; exit 1; }
 python-census:
 	tests/regression/census-python.sh $(BUILD)
 $(BUILD)/python-data.img: $(BUILD)/python-root/bin/python3 user/python/python.env $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)

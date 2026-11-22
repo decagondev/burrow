@@ -86,6 +86,7 @@ var dataDisks = map[string]struct{ point, env string }{
 	"NETDATA": {"opt/net", "opt/net/net.env"},
 	"PYDATA":  {"opt/python", "opt/python/python.env"},
 	"GCCDATA": {"opt/gcc", "opt/gcc/gcc.env"},
+	"PYDYN":   {"opt/pydyn", "opt/pydyn/pydyn.env"},
 }
 
 // mountData mounts every data disk (hdb, and since W15-S06 the secondary

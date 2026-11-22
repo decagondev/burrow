@@ -1,0 +1,13 @@
+# burrowext (W30-S05): a C extension pip builds on Burrow through its own
+# in-tree backend (burrow_build.py: sysconfig's CC and LDSHARED, gcc from
+# /opt/gcc), which needs no other package.
+[build-system]
+requires = []
+build-backend = "burrow_build"
+backend-path = ["."]
+
+[project]
+name = "burrowext"
+version = "1.0"
+description = "A Python C extension built on Burrow"
+requires-python = ">=3.14"

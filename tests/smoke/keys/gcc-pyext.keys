@@ -1,0 +1,29 @@
+# A dynamic python3 and a C extension (W30-S05, make gcc-pyext-smoke):
+# burrow logs in on go-unix.img (a fresh ext2 root; GCCDATA at /opt/gcc,
+# PYDYN at /opt/pydyn, the GCCTESTS disk at /mnt) and runs
+# tests/gcc/pydyn.sh in the home: a venv of /opt/pydyn/bin/python3, pip
+# builds tests/gcc/pyext (burrowext.c) with Burrow's gcc, and check.py
+# imports it beside python3's shared modules. Its "pydyn: " lines are
+# compared with the host's run (tests/gcc/compare.py).
+# Expect file: tests/smoke/expect/gcc-pyext.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type set -o pipefail; time sh /mnt/pydyn.sh $HOME/pydyn /opt/pydyn/bin/python3 2>&1 | tee $HOME/pydyn.out; echo gcc-py''ext: exit $?
+key ret
+wait gcc-pyext: exit
+type /opt/pydyn/bin/python3
+key ret
+wait on burrow
+type exit()
+key ret
+wait $
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

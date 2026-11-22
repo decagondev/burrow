@@ -1,0 +1,18 @@
+# Ordered markers for a dynamic python3 and a C extension on Burrow (W30-S05,
+# make gcc-pyext-smoke, tests/smoke/keys/gcc-pyext.keys): the PYDYN disk
+# mounts at /opt/pydyn, pip builds burrowext with Burrow's gcc in a venv, and
+# check.py imports it and python3's shared modules; tests/gcc/compare.py then
+# compares the "pydyn: " lines with the host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GCCDATA" mounted at /opt/gcc
+ext2 volume "PYDYN" mounted at /opt/pydyn
+burrow login: burrow
+pydyn: installed burrowext 1.0
+pydyn: shared modules zlib _json _sqlite3 _ssl _hashlib load
+pydyn: ssl OpenSSL 3.5.9
+pydyn: sysconfig CC gcc EXT_SUFFIX .cpython-314-x86_64-linux-musl.so
+pydyn: burrowext burrowext.cpython-314-x86_64-linux-musl.so built_on burrow
+pydyn: python 3.14 done
+gcc-pyext: exit 0
+on burrow
+burrow> poweroff

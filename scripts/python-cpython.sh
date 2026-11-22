@@ -7,13 +7,17 @@
 # It never writes outside $CACHE and $OUT.
 # Docs: docs/04-plan/waves/WAVE-29-python.md.
 
-SRC="$CACHE/src/Python-$PY"
+# W30-S05: built from a copy whose REPL banner says "on burrow"
+# (scripts/python-banner.sh; sys.platform stays "linux").
+SRC="$CACHE/build/cpython-src"
 OBJ="$CACHE/build/cpython"
 STAGE="$CACHE/build/stage"
 if [ ! -f "$CACHE/stamp/cpython-$PY" ] || [ "$ROOT/user/python/config.site" -nt "$CACHE/stamp/cpython-$PY" ] ||
-   [ "$CACHE/stamp/openssl-$OPENSSL" -nt "$CACHE/stamp/cpython-$PY" ]; then
+   [ "$CACHE/stamp/openssl-$OPENSSL" -nt "$CACHE/stamp/cpython-$PY" ] ||
+   [ "$ROOT/scripts/python-banner.sh" -nt "$CACHE/stamp/cpython-$PY" ]; then
   log="$CACHE/build/cpython.log"
   rm -rf "$OBJ" "$STAGE" && mkdir -p "$OBJ"
+  sh "$ROOT/scripts/python-banner.sh" "$CACHE/src/Python-$PY" "$SRC"
   (cd "$OBJ" && CONFIG_SITE="$ROOT/user/python/config.site" MODULE_BUILDTYPE=static \
     PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$SYS/lib/pkgconfig" \
     CC="$CC" AR="$AR" CFLAGS="-O2" CPPFLAGS="-I$SYS/include" LDFLAGS="-L$SYS/lib -static" \
