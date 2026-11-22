@@ -1,0 +1,37 @@
+# The all-programs stick (make usb-all-smoke): build/burrow-all-usb.img
+# booted by OVMF on q35 from usb-storage alone, typed on the USB keyboard.
+# burrow logs in on the stick's root and finds every program in PATH, then
+# runs a little of each: Python, Lua and a C program tcc compiles; then su runs
+# Doom's timedemo as root on /dev/fb0 (root's alone: burrow plays Doom in
+# X), and the console powers off.
+# Expect file: tests/smoke/expect/usb-all.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type for p in python3 lua tcc kilo freedoom doom paint startx dwm st dmenu netsurf curl dropbear qtpad; do command -v $p >/dev/null || echo all: missing $p; done; echo all: path do''ne
+key ret
+wait all: path done
+type python3 -c 'import ssl, sqlite3; print("all: python", sum(range(10)))'
+key ret
+wait all: python 45
+type lua -e 'print("all: lua " .. 6 * 7)'
+key ret
+wait all: lua 42
+type printf '#include <stdio.h>\nint main(void){printf("all: tcc %%d\\n", 6 * 7);return 0;}\n' > /tmp/t.c && tcc -static -o /tmp/t /tmp/t.c && /tmp/t
+key ret
+wait all: tcc 42
+type su -c 'freedoom -timedemo demo1 > /tmp/doom.txt 2>&1' root; grep -o 'timed [0-9]* gametics' /tmp/doom.txt | sed 's/^/all: doom /'
+key ret
+wait Password:
+type root
+key ret
+wait all: doom timed
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

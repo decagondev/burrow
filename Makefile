@@ -143,7 +143,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -994,6 +994,41 @@ run-usb: $(USB_IMG) $(BUILD)/run-ovmf-vars.fd
 		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_SSH_FWD)-:22 -serial mon:stdio -display $(DEV_DISPLAY)
 $(BUILD)/run-ovmf-vars.fd: | $(BUILD)
 	cp "$(OVMF_VARS)" $@
+
+# The all-programs stick (after W29), for trying a real PC: burrow-usb.img's
+# boot partition and root, which also holds the initrd's programs and
+# libraries, Doom with its WAD (/opt/doom; freedoom runs it), and the ports
+# (lua, tcc with its /usr sysroot, kilo, cxxtest), with the NETDATA, X11DATA,
+# PYDATA and QTDATA disks as partitions. Logs in to root/root or
+# burrow/burrow; startx, python3, qtpad, netsurf and Doom in X from dmenu.
+USB_ALL_IMG := $(BUILD)/burrow-all-usb.img
+USB_ALL_ROOT_SIZE ?= 512M
+USB_ALL_DEPS := $(BUILD)/initrd.tar $(BUILD)/doom-root/doom $(BUILD)/doom-root/freedoom1.wad $(BUILD)/ports-root/bin/lua \
+	$(BUILD)/net-data.img $(BUILD)/x11-data.img $(BUILD)/python-data.img $(BUILD)/qt-data.img
+$(BUILD)/usb-all-root.img: $(ROOT_SRC) $(ROOT_XSERVER) $(USB_ALL_DEPS)
+	rm -rf $(BUILD)/usb-all-extra && mkdir -p $(BUILD)/usb-all-extra/bin $(BUILD)/usb-all-extra/opt/doom
+	cp -R $(BUILD)/initrd-root/bin $(BUILD)/initrd-root/lib $(BUILD)/usb-all-extra/
+	cp $(BUILD)/doom-root/doom $(BUILD)/usb-all-extra/bin/doom
+	cp $(BUILD)/doom-root/freedoom1.wad $(BUILD)/usb-all-extra/opt/doom/
+	printf '#!/bin/sh\nexec /bin/doom -iwad /opt/doom/freedoom1.wad "$$@"\n' > $(BUILD)/usb-all-extra/bin/freedoom
+	$(MKROOT) --extra $(BUILD)/usb-all-extra --extra $(BUILD)/ports-root $(BUILD)/busybox initrd/etc $@ $(USB_ALL_ROOT_SIZE)
+$(USB_ALL_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-all-root.img
+	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-unix-uefi.fat -part "Burrow root=$(BUILD)/usb-all-root.img" \
+		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
+		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" -o $@ >/dev/null
+	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA"
+usb-all: $(USB_ALL_IMG)
+# make usb-all-smoke: the stick booted the way usb-desktop-smoke boots the
+# M27 one (OVMF, q35 with no PS/2 controller, usb-storage alone, a USB
+# keyboard), every program found and four of them run (not in make test).
+usb-all-smoke: $(USB_ALL_IMG)
+	cp $(USB_ALL_IMG) $(BUILD)/usb-all-test.img
+	SMOKE_NAME=usb-all MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
+		tests/smoke/smoke.sh $(BUILD)/usb-all-test.img tests/smoke/expect/usb-all.txt 600 tests/smoke/keys/usb-all.keys
+run-usb-all: $(USB_ALL_IMG) $(BUILD)/run-ovmf-vars.fd
+	$(QEMU) -drive if=pflash,format=raw,unit=0,readonly=on,file=$(OVMF_CODE) -drive if=pflash,format=raw,unit=1,file=$(BUILD)/run-ovmf-vars.fd \
+		$(subst $(BUILD)/disk.img,$(USB_ALL_IMG),$(filter-out $(RUN_NIC),$(QEMU_COMMON))) -m $(RUN_MEM) \
+		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_SSH_FWD)-:22 -serial mon:stdio -display $(DEV_DISPLAY)
 
 # The network from busybox (W17-S04): tests/smoke/net-smoke.sh serves two
 # files from the host (python3 -m http.server on a free port) and boots

@@ -9,10 +9,13 @@ modes). Accounts: root (password "root") and burrow (uid 1000, password
 "burrow"): a test machine's. W25-S05: with --xserver, a set-user-id root
 copy of TinyX's Xfbdev at /usr/bin/Xfbdev (the X disk is FAT, which keeps
 no set-id bits), which startx prefers, so a user can start X; /etc/profile
-gives login sessions the data disks' environment files. Never writes
-outside a temporary directory and the output image.
+gives login sessions the data disks' environment files. With --extra DIR
+(any number of times), DIR's tree is copied in as well, never replacing
+what is already there (busybox's links win), for the all-programs stick
+(make usb-all). Never writes outside a temporary directory and the output
+image.
 
-Usage: scripts/mkroot.py [--xserver Xfbdev] <busybox> <etc-dir> <out.img> [size]
+Usage: scripts/mkroot.py [--xserver Xfbdev] [--extra DIR]... <busybox> <etc-dir> <out.img> [size]
 Docs: docs/06-guides/UNIX.md, docs/04-plan/waves/WAVE-19-unix.md (S06),
 docs/04-plan/waves/WAVE-25-speed.md (S05).
 """
@@ -42,8 +45,9 @@ SPECIAL = {  # path: (mode, uid, gid)
 # variables of the data disks' .env files (which the kernel gives programs
 # the console starts, but login clears), PATH last so neither file's hides
 # the other's programs. W29-S06: the PYDATA disk's python.env too, and
-# /opt/python/bin last in PATH when the disk is there.
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env; do
+# /opt/python/bin last in PATH when the disk is there; the Qt disk's qt.env
+# and /opt/qt/bin the same way (the all-programs stick, make usb-all).
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -55,6 +59,7 @@ done
 PATH=/bin:/opt/net/bin
 [ -d /opt/x11/bin ] && PATH=/opt/x11/bin:$PATH
 [ -d /opt/python/bin ] && PATH=$PATH:/opt/python/bin
+[ -d /opt/qt/bin ] && PATH=$PATH:/opt/qt/bin
 export PATH
 '''
 
@@ -86,6 +91,18 @@ def etc_files(etc_src, etc):
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))
     with open(os.path.join(etc, 'profile'), 'w') as f:
         f.write(PROFILE)
+
+
+def merge(src, root):
+    """Copy src's tree into root, keeping whatever root already has."""
+    for dirpath, dirnames, filenames in os.walk(src):
+        rel = os.path.relpath(dirpath, src)
+        dest = os.path.normpath(os.path.join(root, rel))
+        os.makedirs(dest, exist_ok=True)
+        for name in sorted(filenames):
+            to = os.path.join(dest, name)
+            if not os.path.lexists(to):
+                shutil.copy(os.path.join(dirpath, name), to)
 
 
 def tree(root, busybox, etc_src, xserver):
@@ -128,15 +145,21 @@ def debugfs_script(root):
 
 
 def main():
-    args, xserver = sys.argv[1:], None
-    if args[:1] == ['--xserver']:
-        xserver, args = args[1], args[2:]
+    args, xserver, extras = sys.argv[1:], None, []
+    while args[:1] in (['--xserver'], ['--extra']):
+        if args[0] == '--xserver':
+            xserver = args[1]
+        else:
+            extras.append(args[1])
+        args = args[2:]
     busybox, etc_src, out = args[0], args[1], args[2]
     size = args[3] if len(args) > 3 else '64M'
     work = tempfile.mkdtemp(prefix='burrow-root-')
     try:
         root = os.path.join(work, 'root')
         tree(root, busybox, etc_src, xserver)
+        for extra in extras:
+            merge(extra, root)
         if os.path.exists(out):
             os.remove(out)
         subprocess.run([tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', 'BURROWROOT', '-E', 'root_owner=0:0',

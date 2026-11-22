@@ -8,6 +8,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 |---|---|---|---|
 | `build/burrow-initrd-usb.img` (about 100 MiB) | `make busybox doom usb-initrd` | the firmware, the screen and a USB keyboard | the Go console, busybox and Doom, all in the initrd: no disk driver at all. The hardware report is printed on the screen before the prompt. **Try this one first.** |
 | `build/burrow-usb.img` (about 260 MiB) | `make busybox x11 net-ports browser uefi-usb` | the above, and the stick read as a disk (USB storage) | a login on an ext2 root from the stick, the X desktop, the network ports. The hardware report is saved in `/var/log/hw.txt`. |
+| `build/burrow-all-usb.img` (about 930 MiB) | `make busybox doom ports x11 net-ports browser python qt usb-all` | the same as `burrow-usb.img` | every program on one stick: the root also holds the initrd's programs, Doom with its WAD (`freedoom` runs it on the console, as root), Lua, TinyCC with its C library, kilo; the X desktop (dwm, st, dmenu, NetSurf, Doom in a window), curl, dropbear, Python 3.14 and the Qt programs (`qtpad`) on their own partitions. `make usb-all-smoke` boots it under OVMF as a PC would and runs a little of each. |
 
 `build/burrow-usb.img` is a GPT disk with these partitions:
 
@@ -17,6 +18,8 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 | 2 | `BURROWROOT` (ext2) | a fresh root, made by `scripts/mkroot.py`: busybox, `/etc` with the `root` and `burrow` accounts, the set-user-id X server |
 | 3 | `NETDATA` (FAT32) | `/opt/net`: curl, dropbear, NetSurf (when `make net-ports browser` ran) |
 | 4 | `X11DATA` (FAT32) | `/opt/x11`: the X server, dwm, st, dmenu (when `make x11` ran) |
+
+`build/burrow-all-usb.img` has the same four, a 512 MiB root with every program, and two more: 5, `PYDATA` (`/opt/python`), and 6, `QTDATA` (`/opt/qt`). Use a stick of 1 GB or more for it. Doom on the console needs root (`/dev/fb0` is root's): log in as `root` and run `freedoom`, or as `burrow` run `startx` and start `doom` from dmenu (Alt+p).
 
 `build/burrow-initrd-usb.img` has only the first partition; its initrd also holds `/bin/busybox`, `/bin/doom` and `/opt/doom/freedoom1.wad`, and its kargs say `hwreport`.
 

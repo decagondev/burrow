@@ -1,0 +1,20 @@
+# Ordered markers for the all-programs stick (make usb-all-smoke,
+# tests/smoke/keys/usb-all.keys): build/burrow-all-usb.img booted by OVMF on
+# q35 from a usb-storage stick alone; its root and four data partitions
+# found by label; burrow finds every program and runs Python, Lua, tcc and
+# Doom's timedemo. Append-only.
+BURROW:EFI:OK
+BURROW:GO:OK goroutine says 42
+[block] INFO: uba: GPT, boot partition "BURROWBOOT"
+uba2: ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+uba3: FAT32 volume "NETDATA" mounted at /opt/net
+uba4: FAT32 volume "X11DATA" mounted at /opt/x11
+volume "PYDATA" mounted at /opt/python
+volume "QTDATA" mounted at /opt/qt
+burrow login: burrow
+all: path done
+all: python 45
+all: lua 42
+all: tcc 42
+all: doom timed
+burrow> poweroff
