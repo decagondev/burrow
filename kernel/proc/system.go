@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"burrow/kernel/klog"
@@ -336,8 +337,8 @@ func (s *System) loadInterp(mem *Mem, img *Image) error {
 		return fmt.Errorf("elf: interpreter %q is not an absolute path", img.Interp)
 	}
 	r, _, err := s.openProgram(img.Interp[1:])
-	if err != nil {
-		return fmt.Errorf("elf: interpreter %s: %w", img.Interp, err)
+	if err != nil { // BUG-0068: a missing loader is ENOENT (as on Linux), not ENOEXEC
+		return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
 	}
 	img.Base, img.Start, err = LoadInterp(mem, r)
 	return err

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — BUG-0068: a missing loader is ENOENT
+Did:       W30-S01's first compile on Burrow linked a dynamic hello on an ext2 root with no `/lib/ld-musl-x86_64.so.1`; execve said ENOEXEC and busybox ash ran the ELF as a script. `loadInterp` now gives the open's errno (ENOENT); `TestBug0068MissingInterpreterIsENOENT`.
+Surprise:  GCC 14, g++ and the static libstdc++ worked on Burrow at the first try; the only failure was this errno.
+Learned:   An errno is behaviour: a shell decides what to do with a file by it.
+Next:      W30-S01: the toolchain's census and its disk; S02 puts musl's loader on the root.
+Links:     BUG-0068, BUG-0042
+
 ## 2026-11-22 — W29 done: Python (M29)
 
 **Did:** the wave in six slices. CPython 3.14 built static for musl on its own disk, with a census of its system calls taken on the host (S01); scripts, the census and the basic REPL on Burrow, which found `FIONBIO`, a real `utimensat`, shared futexes keyed by frame and BUG-0039 (S02); CPython's own regression tests on Burrow compared case by case with the host's, which found most of the wave's bugs (BUG-0040 to BUG-0052) and many calls (S03); OpenSSL behind `ssl` and `hashlib`, servers and clients over TCP, TLS and Unix sockets, netlink route dumps (S04); 3.14's full REPL on the console and in st, `multiprocessing` with every start method, a venv with pip on ext2 and the ext2 block cache (BUG-0065) (S05); the M29 run, `make python-bench`, ARCHITECTURE.md §7.14 (S06). At the wave's exit `make python-tests` (44 files, 55 min under KVM): 7,465 cases on Burrow, 6,264 passing on both, the 21 that differ all named in `skips.txt`. `make test` green on four CPUs and on one.

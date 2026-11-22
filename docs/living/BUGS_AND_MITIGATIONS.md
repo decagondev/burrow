@@ -50,6 +50,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0068: execve said ENOEXEC when a dynamic program's loader was missing
+- Found: 2026-11-22, W30-S01's first compile on Burrow: `gcc -o hd h.c && ./hd` on go-unix.img's ext2 root, which has no `/lib/ld-musl-x86_64.so.1`; busybox ash printed `./hd: line 1: can't create ...: nonexistent directory` and a syntax error.
+- Severity: minor (the program could not run either way; the error was wrong).
+- Symptom: the shell ran the ELF file as a shell script.
+- Root cause: `System.loadInterp` (`kernel/proc/system.go`) wrapped the open's `fs.ErrNotExist`, which is no `syscall.Errno`, so `execErrno` fell back to `ENOEXEC`; a POSIX shell runs a file that `execve` calls `ENOEXEC` as a script. Linux says `ENOENT` for a missing interpreter.
+- Fix: the open's error becomes its errno (`errno` in `files.go`: `ENOENT`, `EACCES`, ...) before it is wrapped.
+- Regression: `TestBug0068MissingInterpreterIsENOENT` (`kernel/proc/interperr_test.go`: a program whose PT_INTERP names a missing loader, then a static one in the same process).
+- Lesson: every error execve can meet needs its errno; BUG-0042 fixed the memory ones, the file ones were still format errors.
+
 ### BUG-0067: The shootdown ktests' writer could run on main's CPU
 - Found: 2026-11-21, W29-S05's `make ACCEL=kvm test` on 4 CPUs: `[ktest] smp_shootdown_unmap FAIL: nucleus/ktest_tlb.c:53: g_writer_cpu != this_cpu()->index`; the rerun of the ktests passed.
 - Severity: minor (a test's precondition, not the shootdown).
