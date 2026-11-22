@@ -7,6 +7,7 @@
  * Docs: docs/04-plan/waves/WAVE-26-uefi.md (S04), BOOT_PROTOCOL.md. */
 #ifndef NUCLEUS_SCREEN_H
 #define NUCLEUS_SCREEN_H
+#include <stdint.h>
 #include "char_sink.h"
 
 /* screen_sink wraps the serial sink: every character goes on to it, and is
@@ -15,6 +16,9 @@ struct char_sink screen_sink(struct char_sink serial);
 void screen_init(void);      /* after pat_init: maps a GOP framebuffer, draws the lines so far */
 void screen_release(void);   /* the Go kernel takes the screen */
 void screen_panic(void);     /* a panic or a fatal trap: draw again */
+/* BUG-0073: what the Go kernel writes to fds 1 and 2 (golog.h); after the
+ * screen was handed over, screen_panic draws it above the PANIC line. */
+void screen_go_output(const char *buf, uint64_t n);
 
 /* For ktest (kt_screen_gop_text): the console drawn on, 0 without a GOP
  * screen; screen_draw turns drawing off (0) and on (1) without a message. */

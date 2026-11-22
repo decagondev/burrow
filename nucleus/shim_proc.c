@@ -2,6 +2,7 @@
  * (accepted, never delivered: no signals in ring 0, PIT-06), the three
  * console fds, limits, CPU count, TLS, time, randomness. Pointer arguments
  * come from the Go kernel, which shares our address space and is trusted. */
+#include "screen.h"
 #include "shim.h"
 #include "sched.h"
 #include "time.h"
@@ -31,6 +32,7 @@ long sys_write(struct syscall_frame *f) {
     const char *buf = (const char *)SYSARG1(f);
     uint64_t n = SYSARG2(f), flags = kprint_enter();   /* not inside another CPU's kprintf line */
     for (uint64_t i = 0; i < n; i++) serial_putc(COM1_PORT, buf[i]);
+    screen_go_output(buf, n);   /* BUG-0073: kept for the screen if the Go kernel dies */
     kprint_leave(flags);
     return (long)n;
 }

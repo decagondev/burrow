@@ -53,9 +53,9 @@ Under UEFI the firmware owns memory until `ExitBootServices`, and the loader tak
 
 | Range | Contents | How the loader gets it |
 |---|---|---|
-| `0x01000 - 0x02FFF` | `struct boot_info`, the module table, the E820 records (the firmware's map converted, rewritten after `ExitBootServices`) | claimed with `AllocatePages(AllocateAddress)` |
-| `0x08000 - 0x08FFF` | the APs' trampoline, as on the BIOS path | claimed the same way |
-| `0x100000 - 0x3FFFFF` | the nucleus's segments | claimed the same way |
+| `0x01000 - 0x02FFF` | `struct boot_info`, the module table, the E820 records (the firmware's map converted, rewritten after `ExitBootServices`) | claimed with `AllocatePages(AllocateAddress)`; when the firmware keeps it (BUG-0072), two pages anywhere below 1 GiB with the same layout, recorded as the `boot_info` module |
+| `0x08000 - 0x08FFF` | the APs' trampoline, as on the BIOS path | claimed the same way, or used after `ExitBootServices` when it is boot-services memory (BUG-0072) |
+| `0x100000 - 0x3FFFFF` | the nucleus's segments | claimed the same way, or, when it is boot-services memory, built in a stage below 1 GiB and copied there after `ExitBootServices` (BUG-0072) |
 | where the firmware loads it (about `0x1E200000` with 512 MiB, `0x7E237000` with 2 GiB) | the UEFI loader's image, 40 KiB; identity-mapped by the hand-off wherever it is | the firmware's choice |
 | firmware pages below 1 GiB (`0x1C98F000..0x1E226010` here) | the payloads (`kernel`, `initrd`, `video` modules), and one block for the page tables (32 pages plus two per GiB of physmap, the `loader-frames` module) | `AllocatePages(AllocateMaxAddress)` below 1 GiB, as loader data |
 | `0x80000000` on QEMU's VGA | GOP's framebuffer (SeaBIOS's VBE mode puts it at `0xFD000000`) | GOP's mode |

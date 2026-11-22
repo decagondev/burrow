@@ -75,3 +75,56 @@ const char *efimap_status_str(enum efimap_status s) {
     }
     return "unknown";
 }
+
+/* BUG-0072: what owns a range the loader wants, and whether it is free once
+ * the boot services end. */
+static void read_desc(const uint8_t *d, struct efimap_desc *out) {
+    out->type = (uint32_t)d[0] | (uint32_t)d[1] << 8 | (uint32_t)d[2] << 16 | (uint32_t)d[3] << 24;
+    out->base = 0;
+    out->pages = 0;
+    for (int i = 7; i >= 0; i--) {
+        out->base = out->base << 8 | d[8 + i];
+        out->pages = out->pages << 8 | d[24 + i];
+    }
+}
+
+uint32_t efimap_overlaps(const void *map, uint64_t map_bytes, uint64_t desc_bytes, uint64_t phys,
+                         uint64_t bytes, struct efimap_desc *out, uint32_t cap) {
+    uint32_t n = 0;
+    if (desc_bytes < EFIMAP_DESC_MIN || desc_bytes % 8 != 0) return 0;
+    for (uint64_t off = 0; off + desc_bytes <= map_bytes; off += desc_bytes) {
+        struct efimap_desc d;
+        read_desc((const uint8_t *)map + off, &d);
+        uint64_t end = d.base + d.pages * EFIMAP_PAGE_BYTES;
+        if (d.pages == 0 || end <= phys || d.base >= phys + bytes) continue;
+        if (n < cap) out[n] = d;
+        n++;
+    }
+    return n;
+}
+
+int efimap_free_after_exit(const void *map, uint64_t map_bytes, uint64_t desc_bytes, uint64_t phys,
+                           uint64_t bytes) {
+    struct efimap_desc ds[EFIMAP_OVERLAPS_MAX];
+    uint32_t n = efimap_overlaps(map, map_bytes, desc_bytes, phys, bytes, ds, EFIMAP_OVERLAPS_MAX);
+    if (n == 0 || n > EFIMAP_OVERLAPS_MAX) return 0;
+    uint64_t covered = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        if (ds[i].type != EFIMAP_BS_CODE && ds[i].type != EFIMAP_BS_DATA && ds[i].type != EFIMAP_CONVENTIONAL)
+            return 0;
+        uint64_t lo = ds[i].base > phys ? ds[i].base : phys;
+        uint64_t end = ds[i].base + ds[i].pages * EFIMAP_PAGE_BYTES;
+        uint64_t hi = end < phys + bytes ? end : phys + bytes;
+        covered += hi - lo;
+    }
+    return covered == bytes;   /* descriptors never overlap: no hole means the sum is the range */
+}
+
+const char *efimap_type_name(uint32_t type) {
+    static const char *const names[] = {
+        "reserved", "loader code", "loader data", "boot services code", "boot services data",
+        "runtime code", "runtime data", "conventional", "unusable", "ACPI reclaim", "ACPI NVS",
+        "MMIO", "MMIO port space", "PAL code", "persistent",
+    };
+    return type < sizeof names / sizeof names[0] ? names[type] : "OEM or unknown";
+}

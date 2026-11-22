@@ -89,3 +89,26 @@ TEST(pmm_find_space_skips_what_is_taken) {
     pmm_add_e820(&p, map, 2, taken, 2);
     CHECK_EQ_U64(p.total_frames, FRAMES - 7);
 }
+
+/* BUG-0074: the APs' boot tables must be below 4 GiB, and the list hands out
+ * the highest frames first on a machine with RAM above it. */
+TEST(pmm_alloc_below_skips_high_frames) {
+    struct pmm p = fresh(0, 0);
+    uint64_t total = p.free_frames;
+    uint64_t limit = FAKE_PHYS + 0x5000;                 /* frames 1..4 qualify */
+    uint64_t got[4];
+    for (int i = 0; i < 4; i++) {
+        got[i] = pmm_alloc_below(&p, limit);
+        CHECK(got[i] >= FAKE_PHYS + 0x1000 && got[i] < limit);
+    }
+    CHECK_EQ_U64(pmm_alloc_below(&p, limit), 0);         /* none left below it */
+    CHECK_EQ_U64(p.free_frames, total - 4);
+    uint64_t pa, n = 0;
+    while ((pa = pmm_alloc(&p)) != 0) {                  /* the list is still whole */
+        CHECK(pa >= limit);
+        n++;
+    }
+    CHECK_EQ_U64(n, total - 4);
+    for (int i = 0; i < 4; i++) pmm_free(&p, got[i]);
+    CHECK_EQ_U64(pmm_alloc_below(&p, FAKE_PHYS), 0);     /* nothing below the RAM */
+}

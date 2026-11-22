@@ -80,8 +80,8 @@ static int map_ap_stacks(uint32_t index) {
 /* The temporary PML4 (and the PDPT and PD of its identity map); 0 ok. */
 static int build_boot_tables(uint64_t pa[3]) {
     for (int i = 0; i < 3; i++) {
-        pa[i] = frame_alloc_zeroed();
-        if (!pa[i] || pa[i] >= FOUR_GIB) return -1;   /* the trampoline loads CR3 in real mode */
+        pa[i] = frame_alloc_below_zeroed(FOUR_GIB);   /* the trampoline loads CR3 in 32-bit mode */
+        if (!pa[i]) return -1;                         /* BUG-0074: the list's top is above 4 GiB */
     }
     uint64_t *pml4 = phys_to_virt(pa[0]), *pdpt = phys_to_virt(pa[1]), *pd = phys_to_virt(pa[2]);
     memcpy(pml4, phys_to_virt(g_kernel_cr3 & PTE_ADDR_MASK), PAGE_4K);
@@ -138,7 +138,10 @@ void smp_init(void) {
     tlb_init();
     uint64_t tables[3] = {0, 0, 0};
     uint64_t tramp_bytes = (uint64_t)(ap_tramp_end - ap_tramp_start);
-    if (m && m->ncpus > 1 && tramp_bytes <= PAGE_4K && build_boot_tables(tables) == 0) {
+    const char *why = !m ? "no ACPI tables" : m->ncpus < 2 ? 0 : tramp_bytes > PAGE_4K ? "trampoline too big"
+                    : build_boot_tables(tables) != 0 ? "no frames below 4 GiB for the boot tables" : 0;
+    if (why) kprintf("[nucleus] smp: the other CPUs stay off: %s\n", why);   /* BUG-0074: never silent */
+    if (m && m->ncpus > 1 && !why) {
         memcpy(phys_to_virt(TRAMPOLINE_PA), ap_tramp_start, tramp_bytes);
         if (ktest_listed("smp_broken_trampoline")) *(uint16_t *)phys_to_virt(TRAMPOLINE_PA) = OP_JMP_SELF;
         struct ap_boot *b = phys_to_virt(TRAMPOLINE_PA + (uint64_t)(ap_tramp_data - ap_tramp_start));

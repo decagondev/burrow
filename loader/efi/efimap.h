@@ -34,4 +34,18 @@ uint32_t efimap_e820_type(uint32_t efi_type);
 enum efimap_status efimap_to_e820(const void *map, uint64_t map_bytes, uint64_t desc_bytes,
                                   struct e820_entry *out, uint32_t cap, uint32_t *count);
 const char *efimap_status_str(enum efimap_status s);
+
+/* BUG-0072: a firmware descriptor, and the ones overlapping a range. */
+struct efimap_desc { uint32_t type; uint64_t base, pages; };
+#define EFIMAP_OVERLAPS_MAX 16u
+/* How many descriptors overlap [phys, phys+bytes); the first cap go in out. */
+uint32_t efimap_overlaps(const void *map, uint64_t map_bytes, uint64_t desc_bytes, uint64_t phys,
+                         uint64_t bytes, struct efimap_desc *out, uint32_t cap);
+/* 1 when every byte of the range is boot-services code or data or
+ * conventional memory: free once ExitBootServices returns, so what only the
+ * nucleus writes may go there (the AP trampoline); never loader memory,
+ * which holds the page tables the nucleus starts on. */
+int efimap_free_after_exit(const void *map, uint64_t map_bytes, uint64_t desc_bytes, uint64_t phys,
+                           uint64_t bytes);
+const char *efimap_type_name(uint32_t type);
 #endif

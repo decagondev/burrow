@@ -145,3 +145,22 @@ func TestRegBytes(t *testing.T) {
 		t.Fatalf("%#x", n)
 	}
 }
+
+// BUG-0075: an Intel 8 Series xHCI's legacy-support capability is at 0x8000
+// of its 64 KiB BAR; mapped only to the doorbells, reading it panicked.
+func TestBug0075LegacyCapabilityPastTheMapping(t *testing.T) {
+	var warned string
+	short := make(mmio, 0x4000)
+	h := &Controller{r: short, Warn: func(f string, a ...any) { warned = f }}
+	h.takeFromFirmware(0x8000) // must not panic
+	if warned == "" {
+		t.Fatal("no warning for a capability past the mapping")
+	}
+	whole := make(mmio, 0x10000)
+	le.PutUint32(whole[0x8000:], xcapLegacy) // the firmware owns nothing
+	h = &Controller{r: whole, Warn: func(string, ...any) { t.Error("warned with the whole BAR mapped") }}
+	h.takeFromFirmware(0x8000)
+	if whole.R32(0x8000)&legacyOSOwned == 0 || whole.R32(0x8000+legacyCtlSts)&legacySMIOff == 0 {
+		t.Fatalf("not taken: %#x %#x", whole.R32(0x8000), whole.R32(0x8000+legacyCtlSts))
+	}
+}

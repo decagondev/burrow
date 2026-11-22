@@ -17,6 +17,11 @@
 #include "vmsetup.h"
 #include "manifest.h"
 
+/* BUG-0072: where boot_info's block is; the UEFI loader may have moved it. */
+static uint64_t bootinfo_phys(const struct handoff *h) {
+    return h->bootinfo_phys ? h->bootinfo_phys : BOOTINFO_PHYS_ADDR;
+}
+
 void handoff_panic(const struct handoff *h, const char *what) {
     kprintf("[%s] PANIC: %s\n", h->tag, what);
     qemu_exit(QEMU_EXIT_FAILURE);
@@ -40,7 +45,8 @@ void handoff_add_module(struct handoff *h, const char *name, uint64_t start, uin
 }
 
 void handoff_load_nucleus(struct handoff *h, const uint8_t *img, uint64_t size_bytes, struct elf_loaded *out) {
-    struct load_window win = { NUCLEUS_PHYS_BASE, NUCLEUS_PHYS_LIMIT, (uint8_t *)(uintptr_t)NUCLEUS_PHYS_BASE };
+    uint8_t *dest = h->nucleus_stage ? h->nucleus_stage : (uint8_t *)(uintptr_t)NUCLEUS_PHYS_BASE;
+    struct load_window win = { NUCLEUS_PHYS_BASE, NUCLEUS_PHYS_LIMIT, dest };   /* BUG-0072: staged or in place */
     enum elf_status st = elf64_load(img, size_bytes, &win, out);
     if (st != ELF_OK) handoff_panic(h, elf_status_str(st));
     for (uint32_t i = 0; i < out->count; i++) {
@@ -69,8 +75,8 @@ uint64_t handoff_page_tables(struct handoff *h, const struct elf_loaded *n) {
         kprintf("[%s] %s: %s\n", h->tag, what, pt_status_str(st));
         handoff_panic(h, "could not build page tables");
     }
-    uint64_t pa, fl;
-    if (pt_translate(&c, PHYSMAP_BASE + BOOTINFO_PHYS_ADDR, &pa, &fl) != PT_OK || pa != BOOTINFO_PHYS_ADDR ||
+    uint64_t pa, fl, bi = bootinfo_phys(h);
+    if (pt_translate(&c, PHYSMAP_BASE + bi, &pa, &fl) != PT_OK || pa != bi ||
         pt_translate(&c, n->entry, &pa, &fl) != PT_OK || (fl & PTE_NX) ||
         pt_translate(&c, h->loader_base, &pa, &fl) != PT_OK || pa != h->loader_base || (fl & PTE_NX))
         handoff_panic(h, "page tables fail their own walk");
@@ -87,12 +93,16 @@ void handoff_boot_info(struct handoff *h, struct boot_info *bi, const struct elf
     nucleus_end = (nucleus_end + PAGE_SIZE - 1) & ~(uint64_t)(PAGE_SIZE - 1);
     handoff_add_module(h, "nucleus", NUCLEUS_PHYS_BASE, nucleus_end - NUCLEUS_PHYS_BASE);
     handoff_add_module(h, "loader-frames", h->frames->first, h->frames->end - h->frames->first);
+    uint64_t bi_phys = bootinfo_phys(h);
+    if (bi_phys != BOOTINFO_PHYS_ADDR)   /* out of low memory: the nucleus keeps it as a module */
+        handoff_add_module(h, "boot_info", bi_phys, E820_PHYS_ADDR - BOOTINFO_PHYS_ADDR + PAGE_SIZE);
 
-    struct boot_module *mods = (struct boot_module *)(uintptr_t)BOOT_MODULES_PHYS_ADDR;
+    uint64_t mods_phys = bi_phys + (BOOT_MODULES_PHYS_ADDR - BOOTINFO_PHYS_ADDR);
+    struct boot_module *mods = (struct boot_module *)(uintptr_t)mods_phys;
     memset(mods, 0, BOOT_MODULES_MAX * sizeof *mods);
     memcpy(mods, h->modules, h->module_count * sizeof *mods);
     bi->physmap_base = PHYSMAP_BASE;
-    bi->modules_addr = BOOT_MODULES_PHYS_ADDR;
+    bi->modules_addr = mods_phys;
     bi->module_count = h->module_count;
     bi->version      = BOOTINFO_VERSION;
     for (uint32_t i = 0; i < bi->module_count; i++)

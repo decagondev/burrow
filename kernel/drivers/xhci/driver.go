@@ -58,6 +58,12 @@ func (x *xhciDriver) Start(env *driver.Env) error {
 
 type mmio []byte
 
+// maxBARBytes bounds what start maps of a BAR that says it is bigger.
+const maxBARBytes = 1 << 20
+
+// Len lets the controller check an extended capability's offset (BUG-0075).
+func (m mmio) Len() int { return len(m) }
+
 func (m mmio) R32(off uint32) uint32 { return atomic.LoadUint32((*uint32)(unsafe.Pointer(&m[off]))) }
 func (m mmio) W32(off uint32, v uint32) {
 	atomic.StoreUint32((*uint32)(unsafe.Pointer(&m[off])), v)
@@ -82,11 +88,21 @@ func start(env *driver.Env, dev pci.Device, index int) error {
 		return err
 	}
 	pci.EnableBusMaster(pci.PortConfig{IO: env.Ports32}, dev)
+	if usb3, usb2, ok := routeIntelPorts(pci.PortConfig{IO: env.Ports32}, dev); ok {
+		env.Log.Infof("controller %d: Intel ports moved from EHCI (usb3 %#x, usb2 %#x)", index, usb3, usb2)
+	}
 	caps, err := env.MapMMIO(base, pageBytes)
 	if err != nil {
 		return fmt.Errorf("map BAR 0 at %#x: %w", base, err)
 	}
-	mem, err := env.MapMMIO(base, regBytes(mmio(caps)))
+	// BUG-0075: the whole BAR, as Linux maps it: the extended capabilities
+	// (the firmware hand-off among them) may sit past the registers, at
+	// 0x8000 of an Intel 8 Series controller's 64 KiB.
+	n := regBytes(mmio(caps))
+	if bar := pci.MemSize(pci.PortConfig{IO: env.Ports32}, dev, 0); bar > n && bar <= maxBARBytes {
+		n = bar
+	}
+	mem, err := env.MapMMIO(base, n)
 	if err != nil {
 		return fmt.Errorf("map BAR 0 at %#x: %w", base, err)
 	}

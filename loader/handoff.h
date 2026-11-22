@@ -21,6 +21,8 @@ struct handoff {
     const struct e820_entry *map;          /* RAM for the physmap                       */
     uint32_t map_count;
     uint64_t loader_base, loader_bytes;    /* also identity-mapped (UEFI: anywhere)     */
+    uint64_t bootinfo_phys;                /* boot_info's block; 0 = BOOTINFO_PHYS_ADDR (BUG-0072) */
+    uint8_t *nucleus_stage;                /* 0, or where the 1-4 MiB window is built first */
     uint32_t module_count;
     struct boot_module modules[BOOT_MODULES_MAX];
 };

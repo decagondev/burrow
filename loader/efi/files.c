@@ -60,6 +60,7 @@ int efi_file_exists(const char16 *path) {
 
 const struct manifest *efi_read_manifest(void) {
     uint64_t size = sizeof g_manifest;
+    efi_sayf("Burrow: reading the manifest");
     efi_status st = read_file(u"\\burrow\\manifest", g_manifest, &size);
     if (st != EFI_SUCCESS) efi_panic("no burrow/manifest on the boot partition", st);
     const struct manifest *m = (const struct manifest *)g_manifest;
@@ -79,6 +80,7 @@ const struct manifest *efi_read_manifest(void) {
 struct efi_payload efi_read_payload(const struct manifest_entry *e) {
     char16 path[PATH_CHARS];
     payload_path(e->name, path);
+    efi_sayf("Burrow: reading %s (%llu KiB)", e->name, (unsigned long long)(e->size_bytes >> 10));
     uint64_t phys = efi_alloc_low(e->size_bytes + 1, e->name);
     uint64_t size = e->size_bytes + 1;
     efi_status st = read_file(path, (void *)(uintptr_t)phys, &size);

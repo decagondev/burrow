@@ -9,6 +9,8 @@
  * and boot_info v4 through the BIOS loader's back half (loader/handoff.c),
  * then ExitBootServices, interrupts off, and the jump. S04: the screen from
  * GOP (gop.c) in boot_info, and every line on it too (common/fbcon.c).
+ * BUG-0071: until then, progress and a panic's last lines on the firmware's
+ * console (say.c), for PCs without a serial port.
  *
  * RULE: firmware is called only through the EFIAPI pointers of efi.h; the
  * loader never writes to the firmware's memory or tables.
@@ -45,6 +47,7 @@ static const char *volatile k_probe_ptr = k_probe;
 
 void __attribute__((noreturn)) efi_panic(const char *what, efi_status st) {
     kprintf("[efi] PANIC: %s (status %llx)\n", what, (unsigned long long)st);
+    efi_say_show_log();                  /* BUG-0071: a PC with no COM1 shows why */
     qemu_exit(QEMU_EXIT_FAILURE);
     cpu_halt_forever();
 }
@@ -71,16 +74,38 @@ static struct efi_loaded_image *say_hello(void) {
     return li;
 }
 
-/* The pages the nucleus will expect at fixed addresses (MEMORY_MAP.md).
- * burrow/efitest asks for one more claim, of this loader's own first page,
- * which the firmware cannot give: tests/regression's proof that a taken
- * address stops the boot loudly (REG-0011). */
-static void claim_fixed_pages(const struct efi_loaded_image *li) {
-    efi_claim(BOOTINFO_PHYS_ADDR, 2 * EFI_PAGE_BYTES, "boot_info, modules, e820");
-    efi_claim(EFI_TRAMPOLINE_PHYS, EFI_PAGE_BYTES, "ap trampoline");
-    efi_claim(EFI_NUCLEUS_PHYS, EFI_NUCLEUS_LIMIT - EFI_NUCLEUS_PHYS, "nucleus");
+/* The pages the nucleus expects (MEMORY_MAP.md). BUG-0072: real firmware
+ * (a ThinkCentre E73's AMI) keeps some of them. boot_info's block goes
+ * wherever the firmware gives two pages (its address travels in RDI and
+ * a "boot_info" module). The AP trampoline and the nucleus's window are
+ * fixed, but only the nucleus writes the trampoline, after
+ * ExitBootServices, and the nucleus can be staged and copied then: either
+ * may sit in boot-services memory. Anything else stops the boot, after every
+ * claim was tried and its owners printed. burrow/efitest claims this
+ * loader's own first page too (REG-0011); burrow/efitest-bootinfo takes
+ * 0x1000 first, as the E73 does, and the trampoline's page and the
+ * nucleus's window too, so one boot moves, defers and stages (REG-0013). */
+static uint64_t claim_fixed_pages(const struct efi_loaded_image *li, int *staged) {
+    if (efi_file_exists(u"\\burrow\\efitest-bootinfo")) {   /* all three, as boot-services data */
+        uint64_t take[3][2] = { { BOOTINFO_PHYS_ADDR, 2 }, { EFI_TRAMPOLINE_PHYS, 1 },
+                                { EFI_NUCLEUS_PHYS, (EFI_NUCLEUS_LIMIT - EFI_NUCLEUS_PHYS) / EFI_PAGE_BYTES } };
+        for (int i = 0; i < 3; i++)
+            g_st->boot_services->allocate_pages(EFI_ALLOCATE_ADDRESS, EFI_BS_DATA, take[i][1], &take[i][0]);
+    }
+    uint64_t bi_phys = BOOTINFO_PHYS_ADDR;
+    if (efi_try_claim(BOOTINFO_PHYS_ADDR, EFI_BI_BLOCK_BYTES, "boot_info, modules, e820") != EFI_CLAIM_OK) {
+        bi_phys = efi_alloc_low(EFI_BI_BLOCK_BYTES, "boot_info");
+        kprintf("[efi] boot_info moved to %llx\n", (unsigned long long)bi_phys);
+    }
+    enum efi_claim tramp = efi_try_claim(EFI_TRAMPOLINE_PHYS, EFI_PAGE_BYTES, "ap trampoline");
+    enum efi_claim win = efi_try_claim(EFI_NUCLEUS_PHYS, EFI_NUCLEUS_LIMIT - EFI_NUCLEUS_PHYS, "nucleus");
+    if (tramp == EFI_CLAIM_AFTER_EXIT) kprintf("[efi] ap trampoline: free after the boot services, used then\n");
+    *staged = win == EFI_CLAIM_AFTER_EXIT;
+    if (*staged) kprintf("[efi] nucleus: staged, copied to %llx after the boot services\n", EFI_NUCLEUS_PHYS);
+    if (tramp == EFI_CLAIM_TAKEN || win == EFI_CLAIM_TAKEN) efi_panic("a fixed address is taken", 0);
     if (efi_file_exists(u"\\burrow\\efitest"))
         efi_claim((uint64_t)(uintptr_t)li->image_base, EFI_PAGE_BYTES, "efitest: the loader's own image");
+    return bi_phys;
 }
 
 /* Every payload checked; the nucleus's image returned, the rest become boot
@@ -100,12 +125,13 @@ static struct efi_payload read_payloads(const struct manifest *m) {
 }
 
 /* What stage2 fills on the BIOS path; the rest is handoff_boot_info's. */
-static struct boot_info *start_boot_info(uint32_t e820_count, uint64_t rsdp, const struct efi_loaded_image *li) {
-    struct boot_info *bi = (struct boot_info *)(uintptr_t)BOOTINFO_PHYS_ADDR;
+static struct boot_info *start_boot_info(uint64_t bi_phys, uint32_t e820_count, uint64_t rsdp,
+                                         const struct efi_loaded_image *li) {
+    struct boot_info *bi = (struct boot_info *)(uintptr_t)bi_phys;
     memset(bi, 0, sizeof *bi);
     bi->magic = BOOTINFO_MAGIC;
     bi->size = sizeof *bi;
-    bi->e820_addr = E820_PHYS_ADDR;
+    bi->e820_addr = bi_phys + EFI_BI_E820_OFFSET;
     bi->e820_count = e820_count;
     bi->loader_base = (uint64_t)(uintptr_t)li->image_base;
     bi->rsdp_addr = rsdp;
@@ -133,7 +159,7 @@ static void report_cpu_state(void) {
 efi_status EFIAPI efi_main(efi_handle image, struct efi_system_table *st) {
     g_com1 = COM1_PORT;
     serial_init(g_com1);
-    fbcon_tee_init(&g_tee, serial_sink(&g_com1));
+    fbcon_tee_init(&g_tee, efi_say_sink(&g_com1));   /* COM1, and kept for a panic (BUG-0071) */
     kprintf_set_sink(fbcon_tee_sink(&g_tee));
     g_st = st;
     g_image = image;
@@ -143,11 +169,14 @@ efi_status EFIAPI efi_main(efi_handle image, struct efi_system_table *st) {
     const struct efi_loaded_image *li = say_hello();
     kprintf("BURROW:EFI:OK\n");          /* the UEFI application runs where the firmware put it */
 
-    claim_fixed_pages(li);
-    struct e820_entry *e820 = (struct e820_entry *)(uintptr_t)E820_PHYS_ADDR;
+    efi_sayf("Burrow: claiming memory");
+    int staged = 0;
+    uint64_t bi_phys = claim_fixed_pages(li, &staged);
+    struct e820_entry *e820 = (struct e820_entry *)(uintptr_t)(bi_phys + EFI_BI_E820_OFFSET);
     uint32_t n = efi_read_memory_map(e820, E820_MAX_ENTRIES);
-    struct boot_info *bi = start_boot_info(n, efi_find_rsdp(), li);
+    struct boot_info *bi = start_boot_info(bi_phys, n, efi_find_rsdp(), li);
     g_handoff.tag = "efi";
+    g_handoff.bootinfo_phys = bi_phys;
     g_handoff.map = e820;
     g_handoff.map_count = n;
     g_handoff.loader_base = (uint64_t)(uintptr_t)li->image_base;
@@ -155,19 +184,30 @@ efi_status EFIAPI efi_main(efi_handle image, struct efi_system_table *st) {
     struct efi_payload img = read_payloads(efi_read_manifest());
     kprintf("[efi] payloads ok\n");
     struct fbcon_screen screen;          /* S04: the lines so far, and every one after, on it */
-    if (efi_setup_screen(bi, g_video, &screen) && fbcon_init(&g_con, &screen)) fbcon_tee_attach(&g_tee, &g_con);
+    efi_sayf("Burrow: starting the screen");
+    if (efi_setup_screen(bi, g_video, &screen) && fbcon_init(&g_con, &screen)) {
+        efi_say_close();                 /* fbcon has the screen, and the lines so far */
+        fbcon_tee_attach(&g_tee, &g_con);
+    }
 
     struct elf_loaded nucleus;           /* S03: the BIOS loader's back half */
+    uint64_t window_bytes = EFI_NUCLEUS_LIMIT - EFI_NUCLEUS_PHYS;
+    if (staged) g_handoff.nucleus_stage = (uint8_t *)(uintptr_t)efi_alloc_low(window_bytes, "nucleus stage");
     handoff_load_nucleus(&g_handoff, (const uint8_t *)(uintptr_t)img.phys, img.size_bytes, &nucleus);
     table_frames(e820, n);
     uint64_t pml4 = handoff_page_tables(&g_handoff, &nucleus);
     handoff_boot_info(&g_handoff, bi, &nucleus);
     uint64_t physmap_bytes = vm_physmap_size(e820, n);
     kprintf("[efi] leaving boot services\n");
+    efi_say_close();                     /* no firmware call between the map and the exit */
 
     bi->e820_count = n = efi_leave_boot_services(e820, E820_MAX_ENTRIES);
     kprintf("[efi] boot services exited (%u memory records)\n", n);
     if (vm_physmap_size(e820, n) != physmap_bytes) efi_panic("the last memory map moved the physmap", 0);
+    if (staged) {                        /* BUG-0072: the window is ours now */
+        memcpy((void *)(uintptr_t)EFI_NUCLEUS_PHYS, g_handoff.nucleus_stage, window_bytes);
+        kprintf("[efi] nucleus copied to %llx\n", (unsigned long long)EFI_NUCLEUS_PHYS);
+    }
     report_cpu_state();
     kprintf("[efi] jumping to nucleus\n");
     handoff_enter(pml4, &nucleus, bi);

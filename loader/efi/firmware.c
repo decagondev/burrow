@@ -5,8 +5,8 @@
  * table; and leaving the boot services (S03).
  *
  * RULE: only boot services, only before ExitBootServices; a page the
- * firmware will not give is a loud failure naming the address, never a
- * silent move (PIT-94).
+ * firmware will not give is named with its owners (BUG-0072), and only
+ * main.c decides whether the boot can go on without it (PIT-94).
  * Docs: efi_loader.h, docs/04-plan/waves/WAVE-26-uefi.md.
  */
 #include "efi_loader.h"
@@ -27,6 +27,37 @@ void efi_claim(uint64_t phys, uint64_t bytes, const char *what) {
         efi_panic("a fixed address is taken", st);
     }
     kprintf("[efi] claimed %llx-%llx (%s)\n", (unsigned long long)phys, (unsigned long long)(phys + bytes - 1), what);
+}
+
+/* BUG-0072: a fixed range the firmware may keep. Not given: every
+ * descriptor over it is printed, and the answer says whether the range is
+ * free once ExitBootServices returns (boot-services memory). */
+enum efi_claim efi_try_claim(uint64_t phys, uint64_t bytes, const char *what) {
+    struct efi_boot_services *bs = g_st->boot_services;
+    uint64_t addr = phys;
+    if (bs->allocate_pages(EFI_ALLOCATE_ADDRESS, EFI_LOADER_DATA, pages_of(bytes), &addr) == EFI_SUCCESS) {
+        kprintf("[efi] claimed %llx-%llx (%s)\n", (unsigned long long)phys, (unsigned long long)(phys + bytes - 1), what);
+        return EFI_CLAIM_OK;
+    }
+    uint64_t size = 0, key, desc;
+    uint32_t version;
+    void *map = 0;
+    efi_status st = bs->get_memory_map(&size, 0, &key, &desc, &version);
+    if (st != EFI_BUFFER_TOO_SMALL) efi_panic("GetMemoryMap gave no size", st);
+    size += 8 * desc;
+    if ((st = bs->allocate_pool(EFI_LOADER_DATA, size, &map)) != EFI_SUCCESS) efi_panic("no pool for the memory map", st);
+    if ((st = bs->get_memory_map(&size, map, &key, &desc, &version)) != EFI_SUCCESS) efi_panic("GetMemoryMap", st);
+    struct efimap_desc ds[EFIMAP_OVERLAPS_MAX];
+    uint32_t n = efimap_overlaps(map, size, desc, phys, bytes, ds, EFIMAP_OVERLAPS_MAX);
+    int free_after = efimap_free_after_exit(map, size, desc, phys, bytes);
+    bs->free_pool(map);
+    kprintf("[efi] the firmware keeps %llx-%llx (%s):\n", (unsigned long long)phys,
+            (unsigned long long)(phys + bytes - 1), what);
+    for (uint32_t i = 0; i < n && i < EFIMAP_OVERLAPS_MAX; i++)
+        kprintf("  %llx-%llx %s\n", (unsigned long long)ds[i].base,
+                (unsigned long long)(ds[i].base + ds[i].pages * EFI_PAGE_BYTES - 1), efimap_type_name(ds[i].type));
+    if (n == 0) kprintf("  (no descriptor: not memory the map knows)\n");
+    return free_after ? EFI_CLAIM_AFTER_EXIT : EFI_CLAIM_TAKEN;
 }
 
 uint64_t efi_alloc_low(uint64_t bytes, const char *what) {

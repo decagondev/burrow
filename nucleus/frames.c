@@ -70,6 +70,15 @@ uint64_t frame_alloc(void) {
     return pa;
 }
 
+uint64_t frame_alloc_below_zeroed(uint64_t limit) {   /* BUG-0074 */
+    uint64_t f = spin_lock_irqsave(&g_frames_lock);
+    uint64_t pa = pmm_alloc_below(&g_pmm, limit);
+    if (pa) track(pa, 1, "handed out but not free");
+    spin_unlock_irqrestore(&g_frames_lock, f);
+    if (pa) memset(phys_to_virt(pa), 0, PMM_FRAME);
+    return pa;
+}
+
 uint64_t frame_alloc_zeroed(void) {
     uint64_t pa = frame_alloc();
     if (pa) memset(phys_to_virt(pa), 0, PMM_FRAME);

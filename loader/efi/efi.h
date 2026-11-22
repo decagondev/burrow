@@ -66,7 +66,7 @@ struct efi_memory_descriptor {
 };
 
 enum efi_allocate_type { EFI_ALLOCATE_ANY_PAGES, EFI_ALLOCATE_MAX_ADDRESS, EFI_ALLOCATE_ADDRESS };
-enum { EFI_LOADER_DATA = 2 };
+enum { EFI_LOADER_DATA = 2, EFI_BS_DATA = 4 };   /* BS data: efitest-bootinfo (BUG-0072) */
 
 /* EFI_BOOT_SERVICES, in the specification's order. */
 struct efi_boot_services {

@@ -76,6 +76,10 @@ func wait(d time.Duration, cond func() bool) bool {
 // SMIs off (spec §4.22.1; what Linux does: the reserved bits kept).
 func (h *Controller) takeFromFirmware(off uint32) {
 	for i := 0; off != 0 && i < 64; i++ {
+		if s, ok := h.r.(interface{ Len() int }); ok && int(off)+legacyCtlSts+4 > s.Len() {
+			h.Warn("extended capability at %#x is past the %#x bytes mapped; the firmware keeps it", off, s.Len())
+			return // BUG-0075: a panic here stopped the Go kernel on an Intel 8 Series xHCI
+		}
 		v := h.r.R32(off)
 		if v&0xFF == xcapLegacy {
 			h.r.W32(off, v|legacyOSOwned)

@@ -9,7 +9,7 @@ TEST(kprintf_int_min); TEST(kprintf_no_sink_is_safe);
 TEST(manifest_valid); TEST(manifest_bad_magic); TEST(manifest_bad_count);
 TEST(manifest_too_small); TEST(manifest_overlap_stage2); TEST(manifest_find);
 TEST(e820_usable_sum); TEST(e820_max_addr); TEST(e820_names);
-TEST(efimap_types); TEST(efimap_merges_sorts); TEST(efimap_capacity);
+TEST(efimap_types); TEST(efimap_merges_sorts); TEST(efimap_capacity); TEST(efimap_overlaps_and_free_after_exit);
 TEST(elf_valid); TEST(elf_load_segment); TEST(elf_non_load_is_skipped);
 TEST(elf_rejects); TEST(elf_rejects_segment_past_end);
 TEST(palloc_bumps_from_floor); TEST(palloc_skips_reserved_ranges); TEST(palloc_jumps_holes);
@@ -28,7 +28,7 @@ TEST(vm_physmap_size_rounds_to_2m); TEST(vm_physmap_skips_the_pci_hole); TEST(vm
 TEST(vm_build_nucleus_is_w_xor_x); TEST(vm_build_without_nx); TEST(vm_build_rejects_shared_pages); TEST(vm_build_maps_the_loader);
 TEST(pmm_counts_usable_frames); TEST(pmm_never_hands_out_reserved); TEST(pmm_alloc_all_free_all);
 TEST(pmm_skips_frame_zero); TEST(pmm_usable_top_is_the_highest_end);
-TEST(pmm_find_space_skips_what_is_taken);
+TEST(pmm_find_space_skips_what_is_taken); TEST(pmm_alloc_below_skips_high_frames);
 TEST(regions_hint_or_first_fit); TEST(regions_first_fit_uses_gaps); TEST(regions_covers_neighbours);
 TEST(regions_release_splits_and_trims); TEST(regions_full_table); TEST(regions_bug0052_neighbours_join);
 TEST(acpi_qemu_like); TEST(acpi_xsdt_ebda_override); TEST(acpi_bad_checksums); TEST(acpi_error_names); TEST(acpi_rsdp_from_firmware);
@@ -36,7 +36,9 @@ TEST(acpi_s5_in_ssdt_and_reset_register); TEST(acpi_s5_encodings); TEST(acpi_res
 TEST(irqroute_isa_defaults); TEST(irqroute_overrides); TEST(irqroute_elcr); TEST(irqroute_entry_and_msi);
 TEST(lattrace_sums_the_steps); TEST(lattrace_skips_bad_stamps);
 TEST(fbdesc_vbe_modes); TEST(fbdesc_refusals); TEST(fbdesc_gop_and_sources);
+TEST(golog_short_output_whole); TEST(golog_head_and_tail); TEST(golog_tail_without_a_gap);
 TEST(gopmode_formats); TEST(gopmode_pick_and_fill);
+TEST(textlog_replays_lines); TEST(textlog_splits_long_lines); TEST(textlog_wraps_to_a_whole_line);
 TEST(textgrid_lines); TEST(textgrid_controls);
 TEST(fbcon_draws_glyphs); TEST(fbcon_rgb565_and_scale); TEST(fbcon_tee_keeps_early_lines);
 TEST(go_stack_layout); TEST(go_stack_sysinfo_ehdr);
@@ -50,7 +52,7 @@ int main(void) {
     puts("[manifest]"); RUN(manifest_valid); RUN(manifest_bad_magic); RUN(manifest_bad_count);
                         RUN(manifest_too_small); RUN(manifest_overlap_stage2); RUN(manifest_find);
     puts("[memmap]");   RUN(e820_usable_sum); RUN(e820_max_addr); RUN(e820_names);
-    puts("[efimap]");   RUN(efimap_types); RUN(efimap_merges_sorts); RUN(efimap_capacity);
+    puts("[efimap]");   RUN(efimap_types); RUN(efimap_merges_sorts); RUN(efimap_capacity); RUN(efimap_overlaps_and_free_after_exit);
     puts("[elf64]");    RUN(elf_valid); RUN(elf_load_segment); RUN(elf_non_load_is_skipped);
                         RUN(elf_rejects); RUN(elf_rejects_segment_past_end);
     puts("[palloc]");   RUN(palloc_bumps_from_floor); RUN(palloc_skips_reserved_ranges);
@@ -72,7 +74,7 @@ int main(void) {
                         RUN(vm_build_rejects_shared_pages); RUN(vm_build_maps_the_loader);
     puts("[pmm]");      RUN(pmm_counts_usable_frames); RUN(pmm_never_hands_out_reserved);
                         RUN(pmm_alloc_all_free_all); RUN(pmm_skips_frame_zero);
-                        RUN(pmm_usable_top_is_the_highest_end); RUN(pmm_find_space_skips_what_is_taken);
+                        RUN(pmm_usable_top_is_the_highest_end); RUN(pmm_find_space_skips_what_is_taken); RUN(pmm_alloc_below_skips_high_frames);
     puts("[regions]");  RUN(regions_hint_or_first_fit); RUN(regions_first_fit_uses_gaps);
                         RUN(regions_covers_neighbours); RUN(regions_release_splits_and_trims);
                         RUN(regions_full_table); RUN(regions_bug0052_neighbours_join);
@@ -83,7 +85,9 @@ int main(void) {
     puts("[irqroute]"); RUN(irqroute_isa_defaults); RUN(irqroute_overrides); RUN(irqroute_elcr);
                         RUN(irqroute_entry_and_msi);
     puts("[fbdesc]");   RUN(fbdesc_vbe_modes); RUN(fbdesc_refusals); RUN(fbdesc_gop_and_sources);
+    puts("[golog]");    RUN(golog_short_output_whole); RUN(golog_head_and_tail); RUN(golog_tail_without_a_gap);
     puts("[gopmode]");  RUN(gopmode_formats); RUN(gopmode_pick_and_fill);
+    puts("[textlog]");  RUN(textlog_replays_lines); RUN(textlog_splits_long_lines); RUN(textlog_wraps_to_a_whole_line);
     puts("[textgrid]"); RUN(textgrid_lines); RUN(textgrid_controls);
     puts("[fbcon]");    RUN(fbcon_draws_glyphs); RUN(fbcon_rgb565_and_scale); RUN(fbcon_tee_keeps_early_lines);
     puts("[lattrace]"); RUN(lattrace_sums_the_steps); RUN(lattrace_skips_bad_stamps);

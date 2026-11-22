@@ -6,6 +6,7 @@
 #include "boot.h"
 #include "fbcon.h"
 #include "fbdesc.h"
+#include "golog.h"
 #include "kprintf.h"
 #include "pat.h"
 #include "vmm.h"
@@ -13,6 +14,8 @@
 static struct fbcon_tee g_tee;
 static struct fbcon g_con;
 static int g_have;   /* g_con draws on a mapped framebuffer */
+static int g_released;           /* the Go kernel has the screen */
+static struct golog g_golog;     /* what it wrote to fds 1 and 2 (BUG-0073) */
 
 struct char_sink screen_sink(struct char_sink serial) {
     fbcon_tee_init(&g_tee, serial);
@@ -49,8 +52,30 @@ void screen_release(void) {
     if (!g_have) return;
     kprintf("[nucleus] screen: handed to the Go kernel\n");
     screen_draw(0);
+    g_released = 1;
 }
 
-void screen_panic(void) { screen_draw(1); }
+void screen_go_output(const char *buf, uint64_t n) {
+    for (uint64_t i = 0; i < n; i++) golog_put(&g_golog, buf[i]);
+}
+
+static void fb_putc(void *ctx, char c) { fbcon_putc(ctx, (unsigned char)c); }
+
+static void fb_puts(const char *s) {
+    while (*s) fbcon_putc(&g_con, (unsigned char)*s++);
+}
+
+/* BUG-0073: after the hand-over, the Go kernel's own words come first: its
+ * panic went to COM1 alone, and a PC without a serial port showed only the
+ * nucleus's line. Drawn on the screen only; COM1 has had all of it. */
+void screen_panic(void) {
+    screen_draw(1);
+    if (!g_have || !g_released || !g_golog.total_bytes) return;
+    struct fbcon_screen s = g_con.s;   /* a clean screen: the grid wraps, and the old lines would mix */
+    if (!fbcon_init(&g_con, &s)) return;
+    fb_puts("--- the Go kernel's last output (COM1 has all of it) ---\n");
+    golog_replay(&g_golog, fb_putc, &g_con);
+    fb_puts("\n--- end of the Go kernel's output ---\n");
+}
 
 const struct fbcon *screen_console(void) { return g_have ? &g_con : 0; }

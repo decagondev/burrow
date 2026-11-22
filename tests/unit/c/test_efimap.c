@@ -62,3 +62,26 @@ TEST(efimap_capacity) {
     CHECK(efimap_to_e820(map, sizeof map, 36, e, 2, &n) == EFIMAP_BAD_DESC_SIZE);
     CHECK_STR(efimap_status_str(EFIMAP_TOO_MANY), "too many memory regions");
 }
+
+/* BUG-0072: the AMI firmware of a ThinkCentre E73 keeps 0x1000-0x2fff. */
+TEST(efimap_overlaps_and_free_after_exit) {
+    uint8_t map[48 * 5];
+    put_desc(map, 0, 48, EFIMAP_BS_DATA, 0x0, 1);                /* page 0 */
+    put_desc(map, 1, 48, EFIMAP_BS_CODE, 0x1000, 2);             /* 0x1000-0x2fff */
+    put_desc(map, 2, 48, EFIMAP_CONVENTIONAL, 0x3000, 5);        /* 0x3000-0x7fff */
+    put_desc(map, 3, 48, EFIMAP_RT_DATA, 0x8000, 1);             /* 0x8000 */
+    put_desc(map, 4, 48, EFIMAP_LOADER_DATA, 0x9000, 1);
+    struct efimap_desc d[4];
+    CHECK_EQ_U64(efimap_overlaps(map, sizeof map, 48, 0x1000, 0x2000, d, 4), 1);
+    CHECK(d[0].type == EFIMAP_BS_CODE && d[0].base == 0x1000 && d[0].pages == 2);
+    CHECK_EQ_U64(efimap_overlaps(map, sizeof map, 48, 0x2000, 0x7000, d, 4), 3);   /* 2000..8fff */
+    CHECK_EQ_U64(efimap_overlaps(map, sizeof map, 48, 0x2000, 0x7000, d, 1), 3);   /* counted past cap */
+    CHECK(efimap_free_after_exit(map, sizeof map, 48, 0x1000, 0x2000));
+    CHECK(efimap_free_after_exit(map, sizeof map, 48, 0x0, 0x8000));               /* three of them */
+    CHECK(!efimap_free_after_exit(map, sizeof map, 48, 0x8000, 0x1000));           /* runtime data */
+    CHECK(!efimap_free_after_exit(map, sizeof map, 48, 0x9000, 0x1000));           /* the loader's own */
+    CHECK(!efimap_free_after_exit(map, sizeof map, 48, 0xA000, 0x1000));           /* not in the map */
+    CHECK(!efimap_free_after_exit(map, sizeof map, 44, 0x1000, 0x1000));           /* a bad descriptor size: no */
+    CHECK(strcmp(efimap_type_name(EFIMAP_BS_CODE), "boot services code") == 0);
+    CHECK(strcmp(efimap_type_name(0x80000001u), "OEM or unknown") == 0);
+}

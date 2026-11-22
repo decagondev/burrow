@@ -33,6 +33,8 @@ Validation rules (`loader/manifest.c`, unit-tested): magic, version, count range
 
 ## 3. `struct boot_info` (physical 0x1000)
 
+On the BIOS path always at 0x1000; the UEFI loader puts the same two-page block (the module table at +0x100, the E820 records at +0x1000) elsewhere when the firmware keeps 0x1000 (BUG-0072), so the nucleus takes `boot_info` from `RDI` and checks only that it is a page-aligned physmap address below 4 GiB.
+
 Defined in `include/burrow/boot_info.h` with `_Static_assert` offsets.
 
 | Offset | Field | Filled by | Meaning |
@@ -102,7 +104,7 @@ Every stage prints a one-letter code on COM1 and the screen (real mode only), th
 | stage2 | `K` | loader CRC mismatch | corrupted image / chunked read bug (REG-0001) |
 | stage2 | `V` | the `video` payload is corrupt, or VBE would not set a mode it listed (W21) | rebuild with `mkimage -video`; another VGA device |
 | loader | `PANIC: <text>` | see the message | `build/smoke-*.log` |
-| UEFI loader | `[efi] PANIC: the firmware owns A-B (<what>)` | a fixed page is the firmware's (PIT-94, REG-0011) | report the firmware; the fix is a movable `boot_info` |
+| UEFI loader | `[efi] the firmware keeps A-B (<what>):` and its descriptors, then `[efi] PANIC: a fixed address is taken` | the trampoline or the nucleus's window is held by something other than boot-services memory (BUG-0072); `boot_info` moves by itself (`[efi] boot_info moved to ...`) | report the firmware and the descriptors |
 | UEFI loader | `[efi] PANIC: <name> CRC mismatch` | a payload file differs from `burrow/manifest` (REG-0010) | rebuild the image; the stick was written whole |
 | UEFI loader | `[efi] PANIC: <call> (status S)` | a firmware call failed (`GetMemoryMap`, `ExitBootServices`, `OpenVolume`, ...) | the status is EFI's (high bit set: an error) |
 | nucleus | `[nucleus] PANIC: <text>` | see the message | boot_info v2 fields; `make debug` + `add-symbol-file build/nucleus.elf` |

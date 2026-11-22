@@ -44,6 +44,20 @@ uint64_t pmm_alloc(struct pmm *p) {
     return pa;
 }
 
+uint64_t pmm_alloc_below(struct pmm *p, uint64_t limit) {
+    uint64_t prev = 0, pa = p->free_head;
+    while (pa && pa >= limit) {
+        prev = pa;
+        pa = *(uint64_t *)p->phys_to_ptr(p->env, pa);
+    }
+    if (!pa) return 0;
+    uint64_t next = *(uint64_t *)p->phys_to_ptr(p->env, pa);
+    if (prev) *(uint64_t *)p->phys_to_ptr(p->env, prev) = next;
+    else p->free_head = next;
+    p->free_frames--;
+    return pa;
+}
+
 void pmm_free(struct pmm *p, uint64_t pa) {
     *(uint64_t *)p->phys_to_ptr(p->env, pa) = p->free_head;
     p->free_head = pa;

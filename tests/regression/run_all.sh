@@ -22,7 +22,7 @@ boot() { # boot <img> <log> -> sets STATUS; REG_UEFI=1 boots OVMF instead of Sea
     fw=(-drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,unit=1,file=$2.vars")
   fi
   set +e
-  timeout 20 "$QEMU" -machine pc -cpu "${QEMU_CPU:-$CPU_DEFAULT}" -m 128M ${REG_SMP:+-smp $REG_SMP} ${ACCEL_ARGS[@]+"${ACCEL_ARGS[@]}"} \
+  timeout "${REG_TIMEOUT:-20}" "$QEMU" -machine pc -cpu "${QEMU_CPU:-$CPU_DEFAULT}" -m "${REG_MEM:-128M}" ${REG_SMP:+-smp $REG_SMP} ${ACCEL_ARGS[@]+"${ACCEL_ARGS[@]}"} \
     "${fw[@]}" -drive "file=$1,format=raw,if=ide,index=0,media=disk" \
     -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
     -serial "file:$2" -display none -no-reboot
@@ -124,6 +124,15 @@ efi_page_taken() {
   echo claim-self > "$WORK/efitest.txt"
   MTOOLS_SKIP_CHECK=1 mcopy -o -i "$1@@1M" "$WORK/efitest.txt" ::/burrow/efitest
 }
+# BUG-0072: the firmware keeps 0x1000-0x2fff (a ThinkCentre E73's AMI);
+# burrow/efitest-bootinfo takes it first, and the boot must go on with
+# boot_info elsewhere, the trampoline used after ExitBootServices and the
+# nucleus staged and copied (it takes those two as well), to the nucleus's end.
+efi_bootinfo_taken() {
+  uefi_copy "$1" || return 1
+  echo take-bootinfo > "$WORK/efitest.txt"
+  MTOOLS_SKIP_CHECK=1 mcopy -o -i "$1@@1M" "$WORK/efitest.txt" ::/burrow/efitest-bootinfo
+}
 # A Go panic prints itself and every goroutine, then exit_group fails the run.
 go_panic()         { with_kargs panic=boot "$1"; }
 # PIT-07: a nil write in Go is a #PF in Go text; the report must say so.
@@ -135,6 +144,10 @@ case_run REG-0002-manifest     "[stage2] FAIL F"            35  corrupt_manifest
 case_run REG-0003-stage2-magic "[stage1] FAIL M"            35  corrupt_stage2
 case_run REG-0004-nucleus-crc  "PANIC: nucleus CRC"         35  corrupt_nucleus
 case_run REG-0005-unhandled-ud "[trap] #UD at"              35  unhandled_ud
+# BUG-0074: with RAM above 4 GiB the frame list's top is there, and the APs'
+# boot tables (loaded by 32-bit code) must still come from below it. The
+# nucleus touches every frame once, so 4.5 GiB may take the host over 20 s.
+REG_TIMEOUT=90 REG_MEM=4608M REG_SMP=2 case_run REG-0014-bug0074-smp-above-4g "[nucleus] smp: cpu 1 online" 33 true
 REG_SMP=2 case_run REG-0008-broken-trampoline "smp: cpu with apic id 1 did not start" 35 broken_trampoline
 case_run REG-0006-go-panic     "panic: kargs asked for a panic" 35  go_panic
 case_run REG-0007-go-nil-fault "[trap] fault in the Go kernel"  35  go_nil_fault
@@ -142,8 +155,12 @@ case_run REG-0009-vbe-no-mode "[nucleus] framebuffer: none (dispi fallback)" any
 if [ -f "$OVMF_CODE" ] && [ -f "$(dirname "$IMG")/uefi.img" ] && command -v mcopy >/dev/null; then
   REG_UEFI=1 case_run REG-0010-efi-payload-crc "[efi] PANIC: nucleus CRC mismatch" 35 efi_payload_crc
   REG_UEFI=1 case_run REG-0011-efi-page-taken "[efi] PANIC: the firmware owns" 35 efi_page_taken
+  # BUG-0071: the same stop, its last lines replayed through the firmware's
+  # console (OVMF copies it to the serial line this case reads).
+  REG_UEFI=1 case_run REG-0012-bug0071-efi-panic-shown "Burrow's loader stopped. Its last lines:" 35 efi_page_taken
+  REG_UEFI=1 case_run REG-0013-bug0072-efi-bootinfo-moved "[efi] boot_info moved to" 33 efi_bootinfo_taken
 else
-  echo "  skip  REG-0010, REG-0011 (no OVMF, build/uefi.img or mtools)"
+  echo "  skip  REG-0010..REG-0013 (no OVMF, build/uefi.img or mtools)"
 fi
 echo "$pass passed, $failn failed"
 [ "$failn" -eq 0 ]

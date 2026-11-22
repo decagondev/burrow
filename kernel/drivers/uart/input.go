@@ -14,7 +14,7 @@ type Input struct {
 func NewInput(u *UART, name string, irq int) *Input { return &Input{u: u, name: name, irq: irq} }
 
 func (in *Input) Name() string           { return in.name }
-func (in *Input) Probe(*driver.Env) bool { return true } // Init already talked to it
+func (in *Input) Probe(*driver.Env) bool { return in.u.Present() } // Init already looked (BUG-0071)
 
 func (in *Input) Start(env *driver.Env) error {
 	in.u.EnableRX()

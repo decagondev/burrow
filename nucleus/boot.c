@@ -19,7 +19,9 @@ void boot_init(struct boot_info *bi) {
     if (bi->magic != BOOTINFO_MAGIC)     panic("boot_info magic mismatch");
     if (bi->version != BOOTINFO_VERSION) panic("boot_info version is not %u", BOOTINFO_VERSION);
     if (bi->size != sizeof *bi)          panic("boot_info size mismatch");
-    if ((uint64_t)(uintptr_t)bi != bi->physmap_base + BOOTINFO_PHYS_ADDR) panic("boot_info not in the physmap");
+    uint64_t bi_phys = (uint64_t)(uintptr_t)bi - bi->physmap_base;   /* BUG-0072: anywhere, page-aligned */
+    if ((uint64_t)(uintptr_t)bi < bi->physmap_base || (bi_phys & 0xFFF) || bi_phys >= (1ull << 32))
+        panic("boot_info not in the physmap");
     if (bi->module_count == 0 || bi->module_count > BOOT_MODULES_MAX) panic("bad module count");
     g_bi = bi;
 
