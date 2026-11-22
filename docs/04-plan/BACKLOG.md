@@ -147,7 +147,7 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - [x] E16.F03 As a user, I want pseudo-terminals (`/dev/ptmx`, `/dev/pts`), so that terminal emulators can run a shell. [W16]
 - [x] E16.F04 As a user, I want dwm, st and dmenu started by `startx`, so that I have a tiling desktop. [W16]
 - [x] E16.F05 As a user, I want Doom in an X window, so that games and the desktop mix. [W16]
-- Later: the 1.20-branch kdrive `Xfbdev` (XKB, XInput 2: GTK3 needs XInput 2) · GTK3 · Qt's `xcb` platform · MIT-SHM (needs E18).
+- Later: the 1.20-branch kdrive `Xfbdev` (XKB, XInput 2: GTK3 needs XInput 2) · GTK3 · Qt's `xcb` platform (all three planned in E29, W32) · MIT-SHM (needs E18).
 
 ## E17 Networking
 *Exit: user programs on Burrow talk TCP/IP to the host and the internet.* [W17]
@@ -248,7 +248,44 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - [x] E26.F03 As a user, I want Python's sockets, servers, `asyncio` and `ssl`, so that Python programs fetch and serve over TCP and TLS. [W29-S04]
 - [x] E26.F04 As a user, I want Python's full REPL, `multiprocessing` on every CPU, and `venv` with pip installing a wheel offline, so that I work in Python on Burrow as on Linux. [W29-S05]
 - [x] E26.F05 As a user, I want one session that shows all of it and benchmarks beside the host's, so that Python on Burrow is a demo with numbers. [W29-S06]
-- Later: `ctypes` and C extensions through a dynamic build · building extensions on Burrow · `tkinter` · `curses` and `readline` · pip from PyPI · numpy.
+- Later: `ctypes` and C extensions through a dynamic build · building extensions on Burrow (E27) · `tkinter` · `curses` and `readline` · pip from PyPI · numpy.
+
+## E27 A native toolchain
+*Exit: GCC, binutils and make run on Burrow and build C and C++ programs against musl, so ports and extensions can be built in place.* [W30, planned]
+
+- [ ] E27.F01 As a porter, I want GCC, binutils and make on a disk of their own, with their system calls taken on the host first, so that C and C++ programs are compiled on Burrow. [W30]
+- [ ] E27.F02 As a porter, I want a port built on Burrow with `make -j` on every CPU, so that the compiler's fork, exec and file storms are proved. [W30]
+- [ ] E27.F03 As a user, I want Python C extensions built on Burrow, so that pip can install packages with C code (E26's later list). [W30]
+- Later: GDB · a dynamic toolchain · Rust.
+
+## E28 Node.js and npm
+*Exit: Node.js runs with its JIT, serves and fetches over HTTP and TLS, passes its own tests for what Burrow serves, and npm installs packages, native addons included.* [W31, planned]
+
+- [ ] E28.F01 As a user, I want Node.js on a disk of its own, with its system calls taken on the host first (`--jitless` before the JIT), so that JavaScript runs on Burrow. [W31]
+- [ ] E28.F02 As a kernel dev, I want V8's JIT pages (`mprotect` to and from `PROT_EXEC`) and large `PROT_NONE` reservations served, so that Node runs at full speed. [W31]
+- [ ] E28.F03 As a kernel dev, I want Node's own tests run on Burrow against the same build on Linux, so that every difference is a bug found or a gap named. [W31]
+- [ ] E28.F04 As a user, I want `http`/`https` servers and `fetch` with a CA bundle, so that Node programs serve the host and fetch over TLS. [W31]
+- [ ] E28.F05 As a user, I want npm installing from a local registry, native addons built by node-gyp with E27's compiler, so that npm works as on Linux. [W31]
+- Later: npm from the public registry.
+
+## E29 GTK
+*Exit: the newer X server, the GTK3 stack, and GTK programs in dwm windows.* [W32, planned]
+
+- [ ] E29.F01 As a user, I want the 1.20-branch kdrive `Xfbdev` with XKB and XInput 2, so that toolkits that need them run, with dwm, st, NetSurf and Doom in X as before. [W32]
+- [ ] E29.F02 As a porter, I want glib, freetype, fontconfig, harfbuzz, cairo, pango and gdk-pixbuf for musl, each with its census, so that GTK and other ports build on them. [W32]
+- [ ] E29.F03 As a user, I want GTK3 programs in dwm windows, a code editor among them, so that GTK applications port to Burrow. [W32]
+- [ ] E29.F04 As a user, I want Qt's `xcb` platform beside GTK, so that Qt programs run in X windows too (optional; E16's later list). [W32]
+- Later: Firefox (needs GTK3) · GTK4 · SDL2 (X11 and fbdev video, evdev, OSS) and the emulators on it: Amiberry or FS-UAE with AROS's free Kickstart, DOSBox, 86Box, ScummVM · QEMU on Burrow (glib from E29, TCG's code pages as V8's in E28; Burrow booting inside Burrow).
+
+## E30 A secure server
+*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W32, planned; `docs/research/SECURITY_AND_SERVER.md`]
+
+- [ ] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules).
+- [ ] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, ASLR and W^X, so that services run with only what they need.
+- [ ] E30.F03 As an operator, I want jails with namespaces and cgroups, so that services are isolated from each other.
+- [ ] E30.F04 As an operator, I want OCI images run by podman through a Burrow runtime, so that containers deploy as on Linux.
+- [ ] E30.F05 As an operator, I want signed boot payloads and a verified root, and the kernel fuzzed, so that "secure" is earned.
+- Later: a hypervisor in the nucleus (VT-x/AMD-V, EPT) serving Linux's `/dev/kvm`, so that QEMU runs guests at full speed and microVMs stand beside jails.
 
 ## E12 Hardening & Evolution
 *Exit: a platform worth extending.* [W20, then later]
