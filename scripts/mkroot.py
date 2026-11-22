@@ -46,8 +46,9 @@ SPECIAL = {  # path: (mode, uid, gid)
 # the console starts, but login clears), PATH last so neither file's hides
 # the other's programs. W29-S06: the PYDATA disk's python.env too, and
 # /opt/python/bin last in PATH when the disk is there; the Qt disk's qt.env
-# and /opt/qt/bin the same way (the all-programs stick, make usb-all).
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env; do
+# and /opt/qt/bin the same way (the all-programs stick, make usb-all);
+# W30-S01: the GCCDATA disk's gcc.env and /opt/gcc/bin.
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -60,6 +61,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/x11/bin ] && PATH=/opt/x11/bin:$PATH
 [ -d /opt/python/bin ] && PATH=$PATH:/opt/python/bin
 [ -d /opt/qt/bin ] && PATH=$PATH:/opt/qt/bin
+[ -d /opt/gcc/bin ] && PATH=$PATH:/opt/gcc/bin
 export PATH
 '''
 

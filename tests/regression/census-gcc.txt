@@ -1,0 +1,52 @@
+# System calls of the native toolchain (W30-S01): binutils 2.44, GCC 14.3.0
+# (C and C++) and GNU make 4.4.1, static for musl (scripts/gcc.sh), running
+# tests/gcc/list.sh on the host under strace -f: C and C++ programs
+# compiled and linked, a static library (ar, ranlib), -O2 -g read back by
+# nm, objdump and readelf, a dynamic program, and Lua built with make -j4.
+# Only the toolchain's own processes are counted (every program under
+# build/gcc-root; tests/regression/census-own.py): the host's /bin/sh, which
+# make runs recipes with, and the programs the list builds are not. Name
+# and Linux x86-64 number. tests/regression/census-gcc.sh (make gcc-census)
+# fails if the toolchain starts using a name not listed here; kernel/proc's
+# TestCensusGcc fails if a listed call has no handler, unless its line names
+# the slice that adds it (# W30-Sxx). make's -j jobserver is a named pipe
+# (mknod) waited on with pselect6.
+access 21
+arch_prctl 158
+brk 12
+chdir 80
+clone 56
+close 3
+dup 32
+dup2 33
+exit_group 231
+faccessat2 439
+fcntl 72
+fstat 5
+getcwd 79
+getdents64 217
+getpid 39
+ioctl 16
+lseek 8
+madvise 28
+mknod 133
+mmap 9
+munmap 11
+open 2
+pipe 22
+pipe2 293
+prlimit64 302
+pselect6 270
+read 0
+readlink 89
+readv 19
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+set_robust_list 273
+set_tid_address 218
+stat 4
+unlink 87
+wait4 61
+write 1
+writev 20

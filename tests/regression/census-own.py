@@ -7,10 +7,14 @@ say): from that execve on, the process and everything it forks belong to the
 other program, whose calls are not the census's (on the host they are
 glibc's; on Burrow they are busybox's, counted by its own census). A
 child's calls between fork and execve stay the program's own. execve itself
-is left out, as in the other censuses.
+is left out, as in the other censuses. W30-S01: a <program> with a slash
+is a directory, and every program under it is the census's own (a
+toolchain: gcc, cc1, as, ld, make), wherever it is started from, so a
+process that executes one of them is counted again even when /bin/sh
+started it (make runs its recipes through the host's shell).
 
-Usage: python3 tests/regression/census-own.py <strace-log> <program-name>
-Docs: docs/04-plan/waves/WAVE-29-python.md.
+Usage: python3 tests/regression/census-own.py <strace-log> <program-name | dir/>
+Docs: docs/04-plan/waves/WAVE-29-python.md, WAVE-30-gcc.md.
 """
 import re
 import sys
@@ -22,6 +26,7 @@ FORKS = {"clone", "clone3", "fork", "vfork"}
 
 
 def own_calls(path, program):
+    prefix = "/" in program  # W30-S01: every program under a directory
     foreign = set()     # pids running another program
     exec_target = {}    # pid -> the path of its execve in progress
     names = set()
@@ -32,6 +37,13 @@ def own_calls(path, program):
         pid, resumed, started, rest = int(m.group(1)), m.group(2), m.group(3), m.group(4)
         call = resumed or started
         ret = RET.search(rest)
+        if pid in foreign and prefix and call == "execve":
+            if started:
+                t = TARGET.match(rest)
+                exec_target[pid] = t.group(1) if t else ""
+            if ret and ret.group(1) == "0" and exec_target.get(pid, "").startswith(program):
+                foreign.discard(pid)
+            continue
         if pid in foreign:
             if call in FORKS and ret and int(ret.group(1)) > 0:
                 foreign.add(int(ret.group(1)))
@@ -40,7 +52,9 @@ def own_calls(path, program):
             if started:
                 t = TARGET.match(rest)
                 exec_target[pid] = t.group(1) if t else ""
-            if ret and ret.group(1) == "0" and not exec_target.get(pid, "").endswith(program):
+            target = exec_target.get(pid, "")
+            mine = target.startswith(program) if prefix else target.endswith(program)
+            if ret and ret.group(1) == "0" and not mine:
                 foreign.add(pid)
             continue
         if started:

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — W30-S01 GCC cross-built for musl, and its census
+Did:       `scripts/gcc.sh` (`make gcc`): GCC 14.3.0, binutils 2.44, GMP, MPFR, MPC and make 4.4.1 from ftp.gnu.org, signatures checked against GNU's keyring once and sha256 pinned; a cross binutils and GCC 14 for the host, then the native toolchain built by them, every program static for musl, `--prefix=/opt/gcc` with musl in `/opt/gcc/sysroot`. The 229 MiB tree lives in `~/.cache/burrow-gcc/root` (`build/gcc-root` links to it); `scripts/mkext2.py` makes the ext2 `GCCDATA` disk, mounted at `/opt/gcc`; `/etc/profile` adds `/opt/gcc/bin`. `tests/gcc/list.sh` is the compile-and-run list for the host and Burrow; `make gcc-census` (39 calls, all served; `TestCensusGcc`). A first boot compiled C and C++ on Burrow and found BUG-0068.
+Surprise:  The ports' GCC 11 cannot build GCC 14's libstdc++, so the cross compiler is built twice in effect; libtool dropped `-static` even inside `CC`, and `as`/`ld` came out dynamic until `-all-static` after `make configure-host`; `/mnt/c` is case-insensitive and lost `xt_MARK.h` beside `xt_mark.h`. The toolchain itself asked for no new system call.
+Learned:   Check what a build made (every ELF static), not only that it finished.
+Next:      S02: `make gcc-smoke`: the list on Burrow compared with the host's, musl's loader on the root for the dynamic case.
+Links:     BUG-0068, PIT-116..120, WAVE-30-gcc.md
+
 ## 2026-11-22 — BUG-0068: a missing loader is ENOENT
 Did:       W30-S01's first compile on Burrow linked a dynamic hello on an ext2 root with no `/lib/ld-musl-x86_64.so.1`; execve said ENOEXEC and busybox ash ran the ELF as a script. `loadInterp` now gives the open's errno (ENOENT); `TestBug0068MissingInterpreterIsENOENT`.
 Surprise:  GCC 14, g++ and the static libstdc++ worked on Burrow at the first try; the only failure was this errno.
