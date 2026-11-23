@@ -122,11 +122,18 @@ func start(env *driver.Env, dev pci.Device, index int) error {
 		index, h.Version>>8, h.Version&0xFF, h.Ports, h.Slots, int(h.ctx), vec)
 	env.Log.Infof("%s", ctl)
 	usb.Note(ctl)
-	for port := 1; port <= h.Ports; port++ {
-		if h.Connected(port) {
-			attach(env, h, port)
-		}
+	// BUG-0078: power the ports (an Intel controller leaves them off), let
+	// the devices connect, attach them now (the boot stick before the disks
+	// are mounted), then watch for the ones that come later.
+	roots := &rootPorts{h: h, attached: map[int]bool{},
+		attach:   func(port int) { attach(env, h, port) },
+		detached: func(port int) { env.Log.Infof("port %d: disconnected", port) }}
+	if n := h.powerPorts(); n > 0 {
+		env.Log.Infof("controller %d: powered %d ports", index, n)
+		h.settle(n)
 	}
+	roots.scan()
+	go roots.watch()
 	return nil
 }
 

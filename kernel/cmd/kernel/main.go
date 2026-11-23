@@ -71,7 +71,9 @@ func main() {
 	k := &kernel{boot: time.Now()}
 	com1 := uart.New(amd64.Ports{}, uart.COM1)
 	com1.Init()
-	log := klog.New(com1, klog.Info)
+	ring := klog.NewRing(512) // BUG-0077: the last lines, for dmesg and a boot with no /bin/login
+	bootLogLines = ring.Lines
+	log := klog.New(io.MultiWriter(com1, ring), klog.Info)
 	k.log = log
 	log.Infof("hello from Go %s", "(Burrow kernel)")
 	testFaults()
@@ -169,8 +171,12 @@ func main() {
 	k.con = con
 	addCommands(con, k)
 	if loginAtBoot() { // W19-S06: someone logs in first; after they log out, the console
-		log.With("console").Infof("login: /bin/login on the console")
-		runProgram(k, []string{"/bin/login"}, out)
+		if loginMissing(k) { // BUG-0077: no root, so say why on the screen
+			writeBootTrouble(k, out)
+		} else {
+			log.With("console").Infof("login: /bin/login on the console")
+			runProgram(k, []string{"/bin/login"}, out)
+		}
 	}
 	log.With("console").Infof("ready: type on the keyboard or the serial line (help lists commands)")
 	con.Run()

@@ -1,0 +1,22 @@
+# The all-programs stick's compiler (W30, make usb-all-smoke's second boot):
+# burrow logs in on build/burrow-all-usb.img booted from usb-storage alone
+# on q35, gcc builds and runs a C program in the home, and the dynamic
+# python3 loads a shared module. Expect file: tests/smoke/expect/usb-all-gcc.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf '#include <stdio.h>\nint main(void){printf("all: gcc %%d\\n", 6 * 7);return 0;}\n' > $HOME/g.c && gcc -O2 -o $HOME/g $HOME/g.c && $HOME/g
+key ret
+wait all: gcc 42
+type /opt/pydyn/bin/python3 -c 'import zlib; print("all: pydyn", zlib.__file__.endswith(".so"))'
+key ret
+wait all: pydyn True
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

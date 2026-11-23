@@ -8,7 +8,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 |---|---|---|---|
 | `build/burrow-initrd-usb.img` (about 100 MiB) | `make busybox doom usb-initrd` | the firmware, the screen and a USB keyboard | the Go console, busybox and Doom, all in the initrd: no disk driver at all. The hardware report is printed on the screen before the prompt. **Try this one first.** |
 | `build/burrow-usb.img` (about 260 MiB) | `make busybox x11 net-ports browser uefi-usb` | the above, and the stick read as a disk (USB storage) | a login on an ext2 root from the stick, the X desktop, the network ports. The hardware report is saved in `/var/log/hw.txt`. |
-| `build/burrow-all-usb.img` (about 930 MiB) | `make busybox doom ports x11 net-ports browser python qt usb-all` | the same as `burrow-usb.img` | every program on one stick: the root also holds the initrd's programs, Doom with its WAD (`freedoom` runs it on the console, as root), Lua, TinyCC with its C library, kilo; the X desktop (dwm, st, dmenu, NetSurf, Doom in a window), curl, dropbear, Python 3.14 and the Qt programs (`qtpad`) on their own partitions. `make usb-all-smoke` boots it under OVMF as a PC would and runs a little of each. |
+| `build/burrow-all-usb.img` (about 930 MiB; about 1.9 GiB with W30's GCCDATA and PYDYN partitions, added when `make gcc python-dyn` built them: `gcc`, `g++` and `make` at `/opt/gcc`, the dynamic `python3` at `/opt/pydyn`) | `make busybox doom ports x11 net-ports browser python qt usb-all` | the same as `burrow-usb.img` | every program on one stick: the root also holds the initrd's programs, Doom with its WAD (`freedoom` runs it on the console, as root), Lua, TinyCC with its C library, kilo; the X desktop (dwm, st, dmenu, NetSurf, Doom in a window), curl, dropbear, Python 3.14 and the Qt programs (`qtpad`) on their own partitions. `make usb-all-smoke` boots it under OVMF as a PC would and runs a little of each. |
 
 `build/burrow-usb.img` is a GPT disk with these partitions:
 
@@ -41,6 +41,10 @@ Use a stick of 512 MB or more. **Everything on the stick is erased.**
 - **Don't use Ventoy.** Ventoy boots an image as a file inside its own partition, so the firmware does start Burrow's loader. But the kernel sees Ventoy's disk, not Burrow's partitions, and finds no root and no data volumes.
 
 The images have no BIOS boot code: their MBR is only GPT's protective one. To boot Burrow on a BIOS-only PC, write `build/go.img` or another BIOS image instead.
+
+## Tested on
+
+- **Lenovo ThinkCentre E73** (Haswell i5-4430S, Intel H81, AMI UEFI 4028e, 4 GiB): boots `burrow-all-usb.img` from a USB stick to `burrow login:`, with the USB keyboard and mouse, Python, Doom and the X desktop (2026-11-22, after BUG-0071 to BUG-0082). No network (its Realtek card has no driver) and no sound (its HD Audio codec does not answer yet). One of its USB ports gave the stick transaction errors on every try: if the boot waits for the stick and then finds no root, try another port (a rear one is wired straight to the board).
 
 ## Boot it
 

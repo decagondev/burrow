@@ -27,6 +27,7 @@ const manifestMagic = "BRWMNFST"
 // other partitions are mountData's, dataVolumes in bootparts.go). Since
 // W27-S02 the boot disk may be on any interface (bootDisk).
 func checkBootDisk(log *klog.Logger) {
+	waitForBootDisk(log) // BUG-0082: a USB stick may attach after the drivers start
 	name, d := bootDisk()
 	if d == nil {
 		log.Warnf("no boot disk among %v", orderedDisks())

@@ -1,0 +1,11 @@
+# Ordered markers for the all-programs stick's compiler (W30, make
+# usb-all-smoke's second boot, tests/smoke/keys/usb-all-gcc.keys): the
+# GCCDATA and PYDYN partitions mount, gcc compiles and runs a C program,
+# the dynamic python3 loads a shared module. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GCCDATA" mounted at /opt/gcc
+ext2 volume "PYDYN" mounted at /opt/pydyn
+burrow login: burrow
+all: gcc 42
+all: pydyn True
+burrow> poweroff

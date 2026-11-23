@@ -49,8 +49,30 @@ type Device struct {
 	lastDCI int
 }
 
-// Control runs a control transfer (spec §4.11.2.2).
+// controlRetries are the pauses before each retry of a control transfer
+// that failed with a transaction error or babble (BUG-0081): a real device
+// may miss a request while it wakes up (a ThinkCentre E73's boot stick
+// missed one setup packet in two), and Linux's usb_get_descriptor retries
+// too. The endpoint was reset by result, so the retry starts clean.
+var controlRetries = []time.Duration{10 * time.Millisecond, 50 * time.Millisecond, 100 * time.Millisecond}
+
+// Control runs a control transfer (spec §4.11.2.2), retrying one the bus
+// lost (BUG-0081); a stall is the device's answer and is never retried.
 func (d *Device) Control(s usb.Setup, data []byte) (int, error) {
+	n, err := d.control1(s, data)
+	for _, pause := range controlRetries {
+		var cc ccError
+		if err == nil || !errors.As(err, &cc) || !cc.lost() {
+			break
+		}
+		time.Sleep(pause)
+		n, err = d.control1(s, data)
+	}
+	return n, err
+}
+
+// control1 is one try of a control transfer.
+func (d *Device) control1(s usb.Setup, data []byte) (int, error) {
 	if len(data) > pageBytes || len(data) != int(s.Length) {
 		return 0, fmt.Errorf("control transfer of %d bytes (wLength %d)", len(data), s.Length)
 	}
@@ -76,40 +98,57 @@ func (d *Device) Control(s usb.Setup, data []byte) (int, error) {
 	}
 	td = append(td, TRB{Control: trbStatus<<ctlTypeSh | statusDir | ctlIOC})
 	pas := d.ep0.Push(td...)
-	var dataCh chan TRB
+	// BUG-0080: an error is reported on the TRB it hit, the Setup stage's
+	// too (a transaction error while a device wakes up), so every stage
+	// has a waiter; one that was missed looked like a 2 s timeout, and the
+	// halted endpoint failed every request after it.
+	stage := map[uint64]string{pas[0]: "setup stage", pas[len(pas)-1]: "status stage"}
 	if len(data) > 0 {
-		dataCh = d.h.expect(pas[1])
+		stage[pas[1]] = "data stage"
 	}
-	last := pas[len(pas)-1]
-	statusCh := d.h.expect(last)
+	ch := make(chan TRB, len(pas))
+	for _, pa := range pas {
+		d.h.expectOn(pa, ch)
+	}
 	d.h.ring(uint32(d.Slot), 1)
-	n := 0
-	if dataCh != nil {
-		ev, err := d.h.await(dataCh, pas[1], controlTimeout)
-		if err == nil {
-			err = d.result(ev, 1, d.ep0)
-		}
+	n, done := 0, map[uint64]bool{}
+	for {
+		ev, err := d.h.awaitAny(ch, controlTimeout)
 		if err != nil {
-			d.h.forget(last)
-			return 0, fmt.Errorf("request %#x: data stage: %w", s.Request, err)
+			d.h.forgetAll(pas)
+			pending := "status stage"
+			for _, pa := range pas[1:] {
+				if !done[pa] {
+					pending = stage[pa]
+					break
+				}
+			}
+			if serr := d.stopEndpoint(1, d.ep0); serr != nil {
+				err = fmt.Errorf("%w, then %v", err, serr)
+			}
+			return 0, fmt.Errorf("request %#x: %s: %w", s.Request, pending, err)
 		}
-		n = len(data) - int(ev.Status&0xFFFFFF)
-		if s.In() {
-			copy(data, d.data[:n])
+		done[ev.Param] = true
+		if err := d.result(ev, 1, d.ep0); err != nil {
+			d.h.forgetAll(pas)
+			return 0, fmt.Errorf("request %#x: %s: %w", s.Request, stage[ev.Param], err)
+		}
+		if len(data) > 0 && ev.Param == pas[1] {
+			n = len(data) - int(ev.Status&0xFFFFFF)
+			if s.In() {
+				copy(data, d.data[:n])
+			}
+		}
+		if done[pas[len(pas)-1]] && (len(data) == 0 || done[pas[1]]) { // both, in either order
+			return n, nil
 		}
 	}
-	ev, err := d.h.await(statusCh, last, controlTimeout)
-	if err == nil {
-		err = d.result(ev, 1, d.ep0)
-	}
-	if err != nil {
-		return 0, fmt.Errorf("request %#x: status stage: %w", s.Request, err)
-	}
-	return n, nil
 }
 
-// result turns a transfer event into an error; a stall resets the
-// endpoint first, so its next transfer runs.
+// result turns a transfer event into an error; an error that halts the
+// endpoint (a stall, and since BUG-0080 a transaction error, babble or a
+// split transaction error, spec §4.10.2) resets it first, so its next
+// transfer runs.
 func (d *Device) result(ev TRB, dci int, r *Ring) error {
 	switch ev.code() {
 	case ccSuccess, ccShortPacket:
@@ -119,8 +158,34 @@ func (d *Device) result(ev TRB, dci int, r *Ring) error {
 			return fmt.Errorf("stall, then %w", err)
 		}
 		return usb.ErrStall
+	case ccBabble, ccTransaction, ccSplit:
+		if err := d.resetEndpoint(dci, r); err != nil {
+			return fmt.Errorf("%w, then %w", ccError(ev.code()), err)
+		}
 	}
-	return fmt.Errorf("completion code %d", ev.code())
+	return ccError(ev.code())
+}
+
+// ccError is a transfer's completion code as an error (BUG-0081).
+type ccError int
+
+func (c ccError) Error() string { return fmt.Sprintf("completion code %d", int(c)) }
+
+// lost says the bus lost the transfer (no handshake, babble): worth a retry.
+func (c ccError) lost() bool { return c == ccTransaction || c == ccBabble || c == ccSplit }
+
+// stopEndpoint takes back a transfer that never finished (BUG-0080): Stop
+// Endpoint (or Reset Endpoint, when it halted without a word), then the
+// dequeue pointer past it, so the next request is not queued behind it.
+func (d *Device) stopEndpoint(dci int, r *Ring) error {
+	slot := uint32(d.Slot) << ctlSlotSh
+	if _, err := d.h.command(TRB{Control: cmdStopEP<<ctlTypeSh | slot | uint32(dci)<<ctlEPSh}); err != nil {
+		if _, rerr := d.h.command(TRB{Control: cmdResetEP<<ctlTypeSh | slot | uint32(dci)<<ctlEPSh}); rerr != nil {
+			return fmt.Errorf("stop: %v; reset: %v", err, rerr)
+		}
+	}
+	_, err := d.h.command(TRB{Param: r.EnqueuePA(), Control: cmdSetDequeue<<ctlTypeSh | slot | uint32(dci)<<ctlEPSh})
+	return err
 }
 
 // resetEndpoint clears a halted endpoint and moves its dequeue pointer to

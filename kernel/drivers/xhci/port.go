@@ -20,15 +20,21 @@ var errNoDevice = errors.New("nothing connected")
 
 const (
 	resetRecovery   = 10 * time.Millisecond // USB 2.0 §7.1.7.5, TRSTRCY
-	addressRecovery = 2 * time.Millisecond  // §9.2.6.3, SetAddress
+	addressRecovery = 10 * time.Millisecond // §9.2.6.3 asks 2 ms; Linux and real sticks want 10 (BUG-0081)
 	powerSettle     = 20 * time.Millisecond
 )
 
 // Connected says whether a device is on the port.
 func (h *Controller) Connected(port int) bool { return h.portsc(port)&portCCS != 0 }
 
-// resetPort enables the port and returns the device's speed.
-func (h *Controller) resetPort(port int) (usb.Speed, error) {
+// enumerateTries and the pauses before the second and third: a device the
+// firmware was using a moment ago (the boot stick) may not answer its
+// first descriptor request until it has been reset again (BUG-0079).
+var enumerateTries = []time.Duration{0, 100 * time.Millisecond, 500 * time.Millisecond}
+
+// resetPort enables the port and returns the device's speed; force resets
+// it even when it is enabled already (a retry, BUG-0079).
+func (h *Controller) resetPort(port int, force ...bool) (usb.Speed, error) {
 	if h.portsc(port)&portPP == 0 {
 		h.portWrite(port, portPP, 0)
 		time.Sleep(powerSettle)
@@ -38,7 +44,7 @@ func (h *Controller) resetPort(port int) (usb.Speed, error) {
 		return 0, errNoDevice
 	}
 	h.portWrite(port, 0, sc&portChanges)
-	if sc&portPED == 0 {
+	if sc&portPED == 0 || len(force) > 0 && force[0] {
 		h.portWrite(port, portPR, 0)
 		if !wait(500*time.Millisecond, func() bool { return h.portsc(port)&portPRC != 0 }) {
 			return 0, fmt.Errorf("reset did not finish (PORTSC %#x)", h.portsc(port))
@@ -64,12 +70,30 @@ type place struct {
 
 // Enumerate addresses the device on root-hub port and reads its
 // descriptors.
+// BUG-0079: up to three tries, the port reset again before each retry, as
+// Linux's hub_port_init retries; a failed try gives its slot back.
 func (h *Controller) Enumerate(port int) (*Device, error) {
-	speed, err := h.resetPort(port)
-	if err != nil {
-		return nil, err
+	var last error
+	for try, pause := range enumerateTries {
+		time.Sleep(pause)
+		speed, err := h.resetPort(port, try > 0)
+		if err != nil {
+			last = err
+			continue
+		}
+		d, err := h.enumerate(place{rootPort: port, path: strconv.Itoa(port)}, speed)
+		if err == nil {
+			return d, nil
+		}
+		last = fmt.Errorf("%v: %w", speed, err)
+		if h.Warn != nil {
+			h.Warn("port %d: try %d of %d: %v", port, try+1, len(enumerateTries), last)
+		}
+		if errors.Is(err, errNoDevice) {
+			break
+		}
 	}
-	return h.enumerate(place{rootPort: port, path: strconv.Itoa(port)}, speed)
+	return nil, last
 }
 
 // enumerate gives the device at p a slot and an address and reads its

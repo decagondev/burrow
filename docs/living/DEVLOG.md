@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-22 — The first real PC boots Burrow to a login
+Did:       a Lenovo ThinkCentre E73 (i5-4430S, Intel H81, AMI UEFI) boots `burrow-all-usb.img` from a USB stick to `burrow login:`; root runs Python 3.14, Freedoom and the X desktop with a USB keyboard and mouse. Twelve bugs from the firmware's first line to the login, each found from a photo of the screen: the loader's lines and the Go kernel's panic on the screen (BUG-0071, BUG-0073), memory the firmware keeps (BUG-0072), one CPU above 4 GiB (BUG-0074), the xHCI's BAR, port routing, port power and hot-plug (BUG-0075, BUG-0076, BUG-0078), enumeration tries, control-transfer errors and retries (BUG-0079..0081), the boot waiting for a late stick (BUG-0082), and a report of a missing root plus `dmesg` (BUG-0077). The stick now carries GCCDATA and PYDYN when they are built.
+Surprise:  QEMU hid every one of them: its firmware leaves page 1 free, its xHCI keeps its capabilities in 16 KiB, powers its ports and never loses a packet, and its USB stick is there the moment the drivers start.
+Learned:   On a machine with no serial cable, the first fix is always to make the failure visible; each photo then named the next bug.
+Next:      BUG-0083 (Doom in X from st), a parallel test suite (E32.F01), then W31.
+Links:     BUG-0071..BUG-0083, REAL_HARDWARE.md
+
 ## 2026-11-22 — W30 done: GCC (M30)
 
 **Did:** the wave in six slices. GCC 14.3, binutils 2.44 and make 4.4.1 cross-built static for musl on their own ext2 disk, with a census of their calls on the host (S01); C compiled on Burrow and compared with the host's run of the same list (S02); Lua and busybox built from their tarballs with `make -j4` on Burrow, which found BUG-0069 (`pselect6`'s signal mask, make's jobserver) and BUG-0070 (Linux's 2 MiB of `execve` arguments) (S03); C++20 with libstdc++, static and dynamic, and `dlopen` (S04); a second CPython on musl's loader whose pip builds a C extension with Burrow's gcc, and both REPLs saying `on burrow` (S05); the M30 demo in one boot and `make gcc-bench` (S06).

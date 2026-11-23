@@ -239,6 +239,45 @@ func (h *Controller) expect(pa uint64) chan TRB {
 	return ch
 }
 
+// expectOn registers ch for the event of the TRB at pa; several TRBs may
+// share one channel (a control transfer's stages, BUG-0080).
+func (h *Controller) expectOn(pa uint64, ch chan TRB) {
+	h.wmu.Lock()
+	h.waits[pa] = ch
+	h.wmu.Unlock()
+}
+
+func (h *Controller) forgetAll(pas []uint64) {
+	h.wmu.Lock()
+	for _, pa := range pas {
+		delete(h.waits, pa)
+	}
+	h.wmu.Unlock()
+}
+
+// awaitAny waits up to d for any event on ch, draining the event ring every
+// 20 ms meanwhile; the caller forgets its TRBs on a timeout.
+func (h *Controller) awaitAny(ch chan TRB, d time.Duration) (TRB, error) {
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	end := time.After(d)
+	for {
+		select {
+		case t := <-ch:
+			return t, nil
+		case <-tick.C:
+			h.drain()
+		case <-end:
+			select {
+			case t := <-ch: // it came after all
+				return t, nil
+			default:
+			}
+			return TRB{}, errTimeout
+		}
+	}
+}
+
 func (h *Controller) forget(pa uint64) {
 	h.wmu.Lock()
 	delete(h.waits, pa)

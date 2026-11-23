@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0083: Doom started from st in X flickers, and keys reach the terminal behind it
+- Found: 2026-11-22, the ThinkCentre E73 (and earlier under QEMU): `doom` typed into st under dwm flickers the terminal through Doom's window, and keys pressed in Doom appear in st (`acac`); started from dmenu (Alt+P), Doom does not flicker.
+- Severity: minor.
+- Symptom: as above.
+- Root cause (suspected, not proven): dwm focuses the window under the pointer, Doom's X front end does not grab the keyboard, and st below redraws as it receives the keys.
+- Next: start Doom from dmenu or use monocle (Alt+M); fix by having Doom's X window grab the keyboard while it has focus, then check on the E73.
+
 ### BUG-0066: A command to QEMU's IDE disk takes about 3.5 ms under KVM
 - Found: 2026-11-21, W29-S05, while finding BUG-0065: with ext2's reads cached, unpacking pip's wheel (about 800 files) on an ext2 home still took 52 s on IDE and 7.7 s on virtio-blk, and compiling it 68 s against 14 s.
 - Severity: minor (slow, not wrong; the run targets put their disks on virtio-blk since W23-S07).
@@ -49,6 +56,53 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0082: a USB boot stick that attached after the drivers started left no root
+- Found: 2026-11-22, the ThinkCentre E73 with BUG-0081's image: the stick attached as `uba` (`port 2: high-speed 058f:6387 "Mass Storage"`) only after `[console] ready`, so the boot had found no boot disk (`no boot disk among [sda]`), mounted no root and had no `/bin/login`; unplugging and plugging it in later attached it, too late.
+- Severity: critical for booting from USB on real hardware.
+- Root cause: the boot looked for its boot disk once, when the drivers had started; a stick that was the firmware's a moment ago, on ports just moved to the xHCI, takes seconds to come back.
+- Fix: `block.Await` (pure) and `cmd/kernel/rootwait.go`: when UEFI started Burrow (so a boot disk exists) and none is there yet, the boot waits up to 20 s, saying so (`waiting up to 20s for the boot disk`, `boot disk uba after N s`), as Linux's `rootwait` does.
+- Regression: `TestBug0082AwaitLateDisk`; under QEMU the stick pulled out when the Go kernel says hello and plugged back 4 s later (QMP `device_del`/`device_add`): the boot waited 3.8 s and reached `burrow login:`. On the E73: login, Python, Doom and X.
+- Lesson: a removable boot device may arrive after the drivers have started; wait for the root when the firmware says there is one.
+
+### BUG-0081: one lost setup packet failed a USB device's whole enumeration
+- Found: 2026-11-22, the E73 with BUG-0080's image: `setup stage: completion code 4` (USB Transaction Error) on the boot stick's requests, on every try, though some got further than others.
+- Severity: major (a device that misses one packet in several never enumerated).
+- Root cause: a control transfer was tried once; Linux's `usb_get_descriptor` retries, and a stick waking up drops packets. SET_ADDRESS was given the 2 ms minimum to settle.
+- Fix: `Device.Control` retries a transfer that failed with a transaction error, babble or a split error, up to four times (10, 50, 100 ms between; the endpoint was reset by BUG-0080); never a stall; 10 ms after Address Device, as Linux waits.
+- Regression: `TestBug0081LostSetupIsRetried`, `TestBug0081StallIsNotRetried`.
+- Lesson: a USB bus loses packets; the protocol expects the host to retry.
+
+### BUG-0080: an error on a control transfer's Setup stage looked like a 2 s timeout, and left endpoint 0 halted
+- Found: 2026-11-22, the E73 with BUG-0079's image: `device descriptor: request 0x6: data stage: xhci: timed out`, try after try.
+- Severity: major.
+- Root cause: `Control` waited for the Data and Status TRBs' events only; the controller reports an error on the TRB it hit, the Setup TRB included, and nobody waited for that one; and only a stall reset the halted endpoint, so after a transaction error every later request waited out its timeout too.
+- Fix: every TRB of the transfer has a waiter (`expectOn`, one channel), the transfer ends on the first error and names its stage; a transaction error, babble or split error resets the endpoint like a stall (`ccError`); a transfer that never finishes is stopped (Stop Endpoint, else Reset Endpoint) and its dequeue pointer moved past it; data and status events are taken in either order.
+- Regression: `TestBug0080SetupStageErrorIsSeen` (a fake controller: before the fix, `data stage: xhci: timed out` after 2 s), `TestBug0080ControlStillWorks`; 50 runs under `-race`.
+- Lesson: wait for every place an error can be reported, not only where success is.
+
+### BUG-0079: a USB device got one try
+- Found: 2026-11-22, the E73 with BUG-0078's image: the boot stick's first descriptor request timed out and the port was given up.
+- Severity: major.
+- Root cause: `Enumerate` reset a port once and tried once; a port already enabled was never reset again.
+- Fix: up to three tries, 100 ms and 500 ms apart, the port reset again before each retry even when enabled (`resetPort(port, force)`); each failed try is logged with the device's speed.
+- Regression: `TestBug0079ForcedReset`.
+- Lesson: Linux's `hub_port_init` retries for a reason: real devices fail their first enumeration.
+
+### BUG-0078: an Intel xHCI's root ports were never powered, and late devices never seen
+- Found: 2026-11-22, the E73 with BUG-0077's report: `Intel ports moved from EHCI (usb3 0x3, usb2 0xfff)`, then no `port N:` line at all: no keyboard, no stick.
+- Severity: critical for real hardware (no USB device on any Intel xHCI).
+- Root cause: a controller with port power control leaves its ports unpowered after the reset; start scanned only ports already connected, and the power bit was set only for a connected port, so nothing ever connected. QEMU's ports are powered from the start. The root ports' change events (`PortHint`) had no reader either.
+- Fix: `xhci/rootports.go`: every port powered, the devices given power-good and the 100 ms debounce to connect, attached, then a goroutine attaches what connects later (on a port change event, or every 250 ms) and logs what leaves.
+- Regression: `TestBug0078RootPortsPoweredAndWatched`.
+- Lesson: read the capability bits QEMU's model happens to leave clear (PPC) as carefully as the ones it sets.
+
+### BUG-0077: a boot without its root said nothing on the screen
+- Found: 2026-11-22, the E73: the console printed `run: /bin/login: open bin/login: file does not exist`; the reason was in the driver log, on COM1, and the USB keyboard did not work, so `hw` could not be typed.
+- Severity: major (a real PC with no root could not be diagnosed).
+- Fix: `klog.Ring` keeps the log's last 512 lines; when `/bin/login` is on no disk, the console prints the drivers' warnings and their USB and disk lines and the hardware report's USB, disk and mount sections (`cmd/kernel/bootreport.go`); the console's `dmesg` prints the kept log any time.
+- Regression: `TestBug0077RingKeepsTheLastLines`; seen on a screendump of a q35 boot with no root partition.
+- Lesson: the report must not need the device that failed.
 
 ### BUG-0076: an Intel 7/8 Series xHCI left every USB port on EHCI
 - Found: 2026-11-22, while fixing BUG-0075 for the ThinkCentre E73 (H81, xHCI 8086:8c31), before the machine got that far: anticipated from the chipset's documentation and Linux's `usb_enable_intel_xhci_ports`, not seen on the screen yet.

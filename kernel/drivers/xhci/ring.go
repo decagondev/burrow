@@ -31,6 +31,7 @@ const (
 	cmdConfigureEP  = 12
 	cmdEvaluate     = 13
 	cmdResetEP      = 14
+	cmdStopEP       = 15 // BUG-0080
 	cmdSetDequeue   = 16
 	cmdNoOp         = 23
 	evTransfer      = 32
@@ -58,9 +59,11 @@ const (
 // Completion codes (spec §6.4.5).
 const (
 	ccSuccess     = 1
+	ccBabble      = 3 // BUG-0080: these halt the endpoint too
 	ccTransaction = 4
 	ccStall       = 6
 	ccShortPacket = 13
+	ccSplit       = 36
 )
 
 // TRB is one transfer request block.

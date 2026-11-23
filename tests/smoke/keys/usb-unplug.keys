@@ -9,7 +9,11 @@ type cat /mnt/hello.txt
 key ret
 wait Hello from the FAT32
 monitor device_del stickdev
-sleep 2
+# The xHCI's port watcher (BUG-0078) says the stick left, on whatever line
+# the prompt is on; a fresh prompt first, so the command has a line of its own.
+wait port 1: disconnected
+key ret
+wait burrow>
 type ls /mnt/docs
 key ret
 type run /bin/hello

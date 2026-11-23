@@ -164,3 +164,22 @@ func TestBug0075LegacyCapabilityPastTheMapping(t *testing.T) {
 		t.Fatalf("not taken: %#x %#x", whole.R32(0x8000), whole.R32(0x8000+legacyCtlSts))
 	}
 }
+
+// BUG-0079: a retry resets the port even when it reads enabled; without
+// force an enabled port is left alone, as before.
+func TestBug0079ForcedReset(t *testing.T) {
+	const opBase = 0x20
+	regs := make(mmio, opBase+opPorts+portStride+16)
+	h := &Controller{r: regs, opBase: opBase, Ports: 1}
+	off := uint32(opBase + opPorts)
+	regs.W32(off, portPP|portCCS|portPED)
+	if _, err := h.resetPort(1); err != nil {
+		t.Fatalf("an enabled port without force: %v", err)
+	}
+	if regs.R32(off)&portPR != 0 {
+		t.Fatal("reset an enabled port without force")
+	}
+	if _, err := h.resetPort(1, true); err == nil || regs.R32(off)&portPR == 0 {
+		t.Fatalf("forced: PR %#x, err %v", regs.R32(off)&portPR, err) // the fake never finishes a reset
+	}
+}
