@@ -1,0 +1,98 @@
+# System calls of Node 24.22.3 (W31-S01), static for musl (scripts/node.sh),
+# running tests/node/census.js on the host under strace -f, once with
+# --jitless and once with V8's JIT: files, child processes, worker threads,
+# TCP and Unix sockets on loopback, an HTTP server and client and fetch,
+# crypto, zlib, timers and a signal, os. Only node's own processes are
+# counted (tests/regression/census-own.py: programs under build/node-root);
+# the host's /bin/sh that child_process.exec runs is not. Name and Linux
+# x86-64 number. tests/regression/census-node.sh (make node-census) fails if
+# Node starts using a name not listed here; kernel/proc's TestCensusNode
+# fails if a listed call has no handler, unless its line names the slice
+# that adds it (# W31-Sxx).
+accept4 288
+access 21
+arch_prctl 158
+bind 49
+brk 12
+capget 125
+chmod 90
+clock_getres 229
+clone 56
+close 3
+connect 42
+copy_file_range 326
+dup2 33
+epoll_create1 291
+epoll_ctl 233
+epoll_pwait 281
+eventfd2 290
+exit 60
+exit_group 231
+fchmod 91
+fchown 93
+fcntl 72
+fork 57
+fstat 5
+fsync 74
+ftruncate 77
+futex 202
+getcwd 79
+getdents64 217
+getegid 108
+geteuid 107
+getgid 104
+getpeername 52
+getpid 39
+getrandom 318
+getsockname 51
+getsockopt 55
+gettid 186
+getuid 102
+ioctl 16
+io_uring_enter 426
+io_uring_setup 425
+kill 62
+link 86
+listen 50
+lseek 8
+lstat 6
+madvise 28
+mkdir 83
+mmap 9
+mprotect 10
+mremap 25
+munmap 11
+nanosleep 35
+open 2
+openat 257
+pipe2 293
+prctl 157
+prlimit64 302
+read 0
+readlink 89
+readv 19
+recvfrom 45
+rename 82
+rmdir 84
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+sched_getaffinity 204
+sched_getparam 143
+sched_getscheduler 145
+sendto 44
+setsockopt 54
+set_tid_address 218
+shutdown 48
+socket 41
+socketpair 53
+statx 332
+symlink 88
+tkill 200
+umask 95
+uname 63
+unlink 87
+unlinkat 263
+utimensat 280
+wait4 61
+write 1

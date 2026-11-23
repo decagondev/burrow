@@ -82,12 +82,13 @@ const rootLabel = "BURROWROOT"
 // console runs (the Qt disk, W15-S02; the X disk, W16-S02; the network
 // ports' disk, W24-S01; Python's, W29-S01; the toolchain's, ext2, W30-S01).
 var dataDisks = map[string]struct{ point, env string }{
-	"QTDATA":  {"opt/qt", "opt/qt/qt.env"},
-	"X11DATA": {"opt/x11", "opt/x11/x11.env"},
-	"NETDATA": {"opt/net", "opt/net/net.env"},
-	"PYDATA":  {"opt/python", "opt/python/python.env"},
-	"GCCDATA": {"opt/gcc", "opt/gcc/gcc.env"},
-	"PYDYN":   {"opt/pydyn", "opt/pydyn/pydyn.env"},
+	"QTDATA":   {"opt/qt", "opt/qt/qt.env"},
+	"X11DATA":  {"opt/x11", "opt/x11/x11.env"},
+	"NETDATA":  {"opt/net", "opt/net/net.env"},
+	"PYDATA":   {"opt/python", "opt/python/python.env"},
+	"GCCDATA":  {"opt/gcc", "opt/gcc/gcc.env"},
+	"PYDYN":    {"opt/pydyn", "opt/pydyn/pydyn.env"},
+	"NODEDATA": {"opt/node", "opt/node/node.env"},
 }
 
 // mountData mounts every data disk (hdb, and since W15-S06 the secondary

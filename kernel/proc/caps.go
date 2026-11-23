@@ -1,0 +1,142 @@
+package proc
+
+// caps.go - capget(2) and capset(2), and the io_uring calls refused
+// (W31-S01: Node's census). Burrow has no capabilities (cred.go: root is an
+// effective uid of 0), so capget reports what Linux reports for the same
+// ids without file capabilities: every capability permitted and effective
+// when the effective uid is 0, none otherwise, none inheritable. Node asks
+// (node_credentials.cc) whether it holds only CAP_NET_BIND_SERVICE before
+// trusting its environment in a set-id start. capset may only ask for what
+// a process already has, so it succeeds when it asks for nothing new.
+// libuv tries io_uring for file operations first and falls back to its
+// thread pool when io_uring_setup fails; Burrow answers ENOSYS, as a Linux
+// built without io_uring does. Never changes a process's credentials.
+// Docs: POSIX_COVERAGE.md (Processes), WAVE-31-node.md.
+
+import (
+	"encoding/binary"
+	"syscall"
+)
+
+const (
+	capVersion1   = 0x19980330 // _LINUX_CAPABILITY_VERSION_1: one 32-bit set
+	capVersion2   = 0x20071026 // _LINUX_CAPABILITY_VERSION_2, deprecated: two
+	capVersion3   = 0x20080522 // _LINUX_CAPABILITY_VERSION_3: two
+	capLast       = 40         // CAP_CHECKPOINT_RESTORE, Linux's last
+	capHeaderSize = 8          // struct __user_cap_header_struct
+	capDataSize   = 12         // struct __user_cap_data_struct
+)
+
+// capWords is how many 32-bit sets a header's version carries, or 0 for a
+// version Linux does not know.
+func capWords(version uint32) int {
+	switch version {
+	case capVersion1:
+		return 1
+	case capVersion2, capVersion3:
+		return 2
+	}
+	return 0
+}
+
+// capTarget reads the header: the process it names (0 is the caller) and
+// how many sets its version carries. An unknown version is answered as
+// Linux does: the version it prefers is written back and the call is
+// EINVAL.
+func (p *Process) capTarget(hdr uint64) (*Process, int, int64) {
+	var h [capHeaderSize]byte
+	if err := p.mem.CopyIn(hdr, h[:]); err != nil {
+		return nil, 0, -int64(syscall.EFAULT)
+	}
+	words := capWords(binary.LittleEndian.Uint32(h[:]))
+	if words == 0 {
+		binary.LittleEndian.PutUint32(h[:], capVersion3)
+		if err := p.mem.CopyOut(hdr, h[:4]); err != nil {
+			return nil, 0, -int64(syscall.EFAULT)
+		}
+		return nil, 0, -int64(syscall.EINVAL)
+	}
+	pid := int32(binary.LittleEndian.Uint32(h[4:]))
+	if pid < 0 {
+		return nil, 0, -int64(syscall.EINVAL)
+	}
+	if pid == 0 || int(pid) == p.PID {
+		return p, words, 0
+	}
+	p.sys.mu.Lock()
+	q := p.sys.byPID[int(pid)]
+	p.sys.mu.Unlock()
+	if q == nil {
+		return nil, 0, -int64(syscall.ESRCH)
+	}
+	return q, words, 0
+}
+
+// capSets is a process's capabilities as Linux would hold them: all of
+// them for an effective uid of 0, else none.
+func capSets(q *Process) uint64 {
+	c := q.Cred()
+	if c.Root() {
+		return 1<<(capLast+1) - 1
+	}
+	return 0
+}
+
+// capget(header, data).
+func sysCapgetFn(p *Process, a [6]uint64) (int64, bool) {
+	q, words, errno := p.capTarget(a[0])
+	if errno != 0 {
+		return ok(errno)
+	}
+	if a[1] == 0 { // only asking for the version
+		return ok(0)
+	}
+	set := capSets(q)
+	b := make([]byte, words*capDataSize)
+	for i := range words {
+		w := uint32(set >> (32 * i))
+		binary.LittleEndian.PutUint32(b[i*capDataSize:], w)   // effective
+		binary.LittleEndian.PutUint32(b[i*capDataSize+4:], w) // permitted
+	}
+	if err := p.mem.CopyOut(a[1], b); err != nil {
+		return ok(-int64(syscall.EFAULT))
+	}
+	return ok(0)
+}
+
+// capset(header, data): only for the caller, and only sets it already
+// holds; anything more is EPERM, as for a Linux process without them.
+func sysCapsetFn(p *Process, a [6]uint64) (int64, bool) {
+	q, words, errno := p.capTarget(a[0])
+	if errno != 0 {
+		return ok(errno)
+	}
+	if q != p {
+		return ok(-int64(syscall.EPERM))
+	}
+	b := make([]byte, words*capDataSize)
+	if err := p.mem.CopyIn(a[1], b); err != nil {
+		return ok(-int64(syscall.EFAULT))
+	}
+	have := capSets(p)
+	for i := range words {
+		w := uint32(have >> (32 * i))
+		for _, off := range []int{0, 4, 8} { // effective, permitted, inheritable
+			if binary.LittleEndian.Uint32(b[i*capDataSize+off:])&^w != 0 {
+				return ok(-int64(syscall.EPERM))
+			}
+		}
+	}
+	return ok(0)
+}
+
+// io_uring_setup, io_uring_enter, io_uring_register: ENOSYS.
+func sysIOUringFn(*Process, [6]uint64) (int64, bool) { return ok(-int64(syscall.ENOSYS)) }
+
+func init() {
+	table[125] = sysCapgetFn
+	table[126] = sysCapsetFn
+	for _, nr := range []uint64{425, 426, 427} {
+		table[nr] = sysIOUringFn
+	}
+}
