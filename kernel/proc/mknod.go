@@ -76,5 +76,5 @@ func (p *Process) mkfifoAt(dirfd, nameVA uint64, mode uint32) int64 {
 	if err := p.mayCreate(&c, name); err != nil {
 		return errno(err)
 	}
-	return errno(m.MakeFifoAs(name, p.newAttrs(&c, name, unixToMode(mode&0o7777), false)))
+	return p.sys.onOK(errno(m.MakeFifoAs(name, p.newAttrs(&c, name, unixToMode(mode&0o7777), false))), func() { p.sys.noteCreated(name, false) })
 }

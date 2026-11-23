@@ -14,8 +14,8 @@ import (
 // Chtimes sets name's access and modification times; a zero time leaves
 // that one as it is.
 func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.lockWrite()
+	defer f.unlockWrite()
 	if name == "." { // the root has no entry to keep times in
 		return nil
 	}

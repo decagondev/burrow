@@ -302,6 +302,8 @@ func sysSetsockoptFn(p *Process, a [6]uint64) (int64, bool) {
 	switch {
 	case e < 0:
 		return ok(e)
+	case a[1] == solSocket && a[2] == soLinger: // a struct linger (inetlinger.go)
+		return ok(p.setLinger(s, a[3], a[4]))
 	case a[4] < 4:
 		return ok(-int64(syscall.EINVAL))
 	}

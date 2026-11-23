@@ -31,6 +31,7 @@ type FS struct {
 	fsInfo   int64          // byte offset of FSInfo, or 0
 	dirty    map[int64]bool // FAT sectors (by index) changed since the last commit
 	nextFree uint32         // where the next allocation starts looking
+	dirs     dirCache       // decoded directories for lookups (dircache.go)
 }
 
 // Mount reads the boot sector and the first FAT of the volume behind r.
@@ -102,8 +103,12 @@ type entry struct {
 
 func (e *entry) info() fs.FileInfo { return fileInfo{e} }
 
-// readDir decodes a directory's entries ("." and ".." left out).
+// readDir decodes a directory's entries ("." and ".." left out), from the
+// cache when it has them (dircache.go). The slice is shared: never change it.
 func (f *FS) readDir(first uint32) ([]*entry, error) {
+	if ents, ok := f.dirs.get(first); ok {
+		return ents, nil
+	}
 	d, err := f.scan(first)
 	if err != nil {
 		return nil, err
@@ -114,6 +119,7 @@ func (f *FS) readDir(first uint32) ([]*entry, error) {
 			out = append(out, r.e)
 		}
 	}
+	f.dirs.put(first, out)
 	return out, nil
 }
 
@@ -133,23 +139,29 @@ type dirData struct {
 	recs []dirRec
 }
 
-// scan reads and decodes the directory whose first cluster is first.
+// scan reads and decodes the directory whose first cluster is first. Each
+// run of clusters that lie in a row on the disk is one read (BUG-0085: one
+// read per 512-byte cluster, as file reads were before W15-S05).
 func (f *FS) scan(first uint32) (*dirData, error) {
 	clusters, err := f.chain(first)
 	if err != nil {
 		return nil, err
 	}
-	d := &dirData{}
-	for _, c := range clusters {
-		buf := make([]byte, f.clusterBytes)
-		base := f.dataStart + int64(c-2)*f.clusterBytes
-		if _, err := f.r.ReadAt(buf, base); err != nil {
+	d := &dirData{raw: make([]byte, int64(len(clusters))*f.clusterBytes)}
+	for i := 0; i < len(clusters); {
+		run := 1
+		for i+run < len(clusters) && clusters[i+run] == clusters[i]+uint32(run) {
+			run++
+		}
+		base := f.dataStart + int64(clusters[i]-2)*f.clusterBytes
+		at := int64(i) * f.clusterBytes
+		if _, err := f.r.ReadAt(d.raw[at:at+int64(run)*f.clusterBytes], base); err != nil {
 			return nil, err
 		}
-		d.raw = append(d.raw, buf...)
-		for off := int64(0); off < f.clusterBytes; off += dirEntry {
+		for off := int64(0); off < int64(run)*f.clusterBytes; off += dirEntry {
 			d.offs = append(d.offs, base+off)
 		}
+		i += run
 	}
 	var long []uint16
 	var sum byte

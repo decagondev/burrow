@@ -115,6 +115,10 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	if wouldBlock(f, pollOut) {
 		return -int64(syscall.EAGAIN)
 	}
+	b, e := p.fsizeLimited(f, b, -1) // RLIMIT_FSIZE (fsize.go)
+	if e < 0 {
+		return e
+	}
 	var n int
 	var err error
 	block := f.flags&oNonblock == 0
@@ -139,6 +143,7 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	if err != nil && n == 0 {
 		return errno(err)
 	}
+	f.modified(n)
 	return int64(n)
 }
 
@@ -153,11 +158,12 @@ func sysWritevFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(errno(err))
 	}
 	var all []byte
-	for i := uint64(0); i < a[2]; i++ {
+	for i := uint64(0); i < a[2] && len(all) < maxIO; i++ {
 		base, n := binary.LittleEndian.Uint64(iov[16*i:]), binary.LittleEndian.Uint64(iov[16*i+8:])
-		if uint64(len(all))+n > maxIO {
-			return ok(-int64(syscall.EINVAL))
+		if int64(n) < 0 {
+			return ok(-int64(syscall.EINVAL)) // more than SSIZE_MAX
 		}
+		n = min(n, maxIO-uint64(len(all))) // BUG-0086: a short write, as Linux's for a pipe or a socket, not EINVAL
 		b := make([]byte, n)
 		if err := p.mem.CopyIn(base, b); err != nil {
 			return ok(errno(err))
@@ -223,6 +229,9 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	case f.console != nil:
 		return nil, 0 // console input reaches processes with the TTY (W10-S05): EOF until then
 	}
+	if _, isDir := f.f.(fs.ReadDirFile); isDir {
+		return nil, -int64(syscall.EISDIR) // BUG-0086: as Linux (Node's readFile of a directory)
+	}
 	if wouldBlock(f, pollIn) {
 		return nil, -int64(syscall.EAGAIN)
 	}
@@ -241,6 +250,9 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	}
 	if err != nil && err != io.EOF {
 		return nil, errno(err)
+	}
+	if k > 0 && f.notes != nil {
+		p.sys.note(f.path, inAccess, false)
 	}
 	return buf[:k], 0
 }

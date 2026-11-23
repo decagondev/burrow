@@ -18,8 +18,9 @@ Design (a port, and the kernel only where the port shows a gap):
 ### [x] W31-S02 Node on Burrow, first without the JIT and then with it (E28.F01, F02)
 `make node-smoke` (in `make test`): `node -e`, `--jitless` first, then the JIT; a script, the REPL typed into, `child_process` and `worker_threads`; whatever V8 and libuv ask of `mmap`, `mprotect`, `madvise` and the scheduler served or refused as Linux does.
 
-### [ ] W31-S03 Node's own tests on Burrow (E28.F03)
+### [x] W31-S03 Node's own tests on Burrow (E28.F03)
 `tests/node/test-list.txt` of `test/parallel` files, `make node-host-tests` and `make node-tests` (not in `make test`: long), compared case by case by `tests/node/compare.py` against `tests/node/skips.txt`; `node-smoke` runs a handful of them. Every bug found gets its BUG-NNNN.
+Done: 2059 files that pass on the host; 2052 pass on Burrow and 7 are named in `skips.txt` (BUG-0093, open, and six differences of the test boot or busybox). The run went from 2 h 43 min to 35 min under KVM with BUG-0085. Found and fixed: BUG-0085..BUG-0092, inotify (`kernel/proc/inotify.go`, `inotifywatch.go`), a UDP socket's multicast options (`inetmcast.go`); `node-smoke` runs `tests/node/smoke-list.txt`.
 
 ### [ ] W31-S04 Node on the network (E28.F04)
 `make node-net-smoke` (in `make test`): an `http` server the host fetches from through hostfwd, `https` with the test CA, `fetch` with the CA bundle (`NODE_EXTRA_CA_CERTS`) and a wrong name refused, `net` and Unix-socket echo servers with many clients, `dns.lookup` through `/etc/hosts` and the resolver.

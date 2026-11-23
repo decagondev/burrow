@@ -28,10 +28,11 @@ type System struct {
 	files   fs.FS
 	console io.Writer
 	log     *klog.Logger
-	names   sockNames // bound Unix socket names (socknames.go)
-	written written   // regular files' contents while open for writing (wshare.go)
-	locks   lockTable // record locks (locks.go)
-	fifos   fifoTable // open named pipes (fifo.go)
+	names   sockNames  // bound Unix socket names (socknames.go)
+	written written    // regular files' contents while open for writing (wshare.go)
+	locks   lockTable  // record locks (locks.go)
+	fifos   fifoTable  // open named pipes (fifo.go)
+	watches watchTable // inotify watches (inotifywatch.go)
 
 	mu                   sync.Mutex
 	byTID                map[uint64]*Thread  // live threads, by nucleus thread

@@ -38,7 +38,7 @@ const (
 // the entry RSP (16-byte aligned, at argc): the Go twin of nucleus/go_stack.c.
 //
 //	[rsp] argc, argv..., NULL, envp..., NULL, auxv (type, value)..., AT_NULL
-//	higher: the strings and 16 AT_RANDOM bytes
+//	higher: 16 AT_RANDOM bytes, then the strings up to StackTop
 //
 // AuxIDs are the ids the auxiliary vector reports, and AT_SECURE (W19-S03:
 // set when the effective ids differ from the real ones, so musl ignores
@@ -53,33 +53,13 @@ func BuildStack(m *Mem, img Image, argv, envp []string, random [16]byte, id AuxI
 	if len(argv) == 0 {
 		return 0, errors.New("proc: argv needs at least the program name")
 	}
-	sp := uint64(StackTop)
-	push := func(b []byte) (uint64, error) {
-		sp -= uint64(len(b))
-		return sp, m.CopyOut(sp, b)
-	}
-	str := func(s string) (uint64, error) { return push(append([]byte(s), 0)) }
-
-	rnd, err := push(random[:])
+	av, ev, sp, err := putStrings(m, argv, envp)
 	if err != nil {
 		return 0, err
 	}
-	addrs := func(list []string) ([]uint64, error) {
-		out := make([]uint64, len(list))
-		for i, s := range list {
-			var err error
-			if out[i], err = str(s); err != nil {
-				return nil, err
-			}
-		}
-		return out, nil
-	}
-	av, err := addrs(argv)
-	if err != nil {
-		return 0, err
-	}
-	ev, err := addrs(envp)
-	if err != nil {
+	sp -= uint64(len(random))
+	rnd := sp
+	if err := m.CopyOut(rnd, random[:]); err != nil {
 		return 0, err
 	}
 	secure := uint64(0)
@@ -106,4 +86,29 @@ func BuildStack(m *Mem, img Image, argv, envp []string, random [16]byte, id AuxI
 		binary.LittleEndian.PutUint64(b[i*8:], w)
 	}
 	return sp, m.CopyOut(sp, b)
+}
+
+// putStrings writes argv's strings and then envp's, in order and with no
+// gap, ending at StackTop, as Linux lays them out (BUG-0089: libuv's
+// uv_setup_args takes argv[0] to the end of the last argument as one
+// block for the process title, and a layout that ran downwards made that
+// block's length negative: node --title crashed). It returns each
+// string's address and the lowest one.
+func putStrings(m *Mem, argv, envp []string) (av, ev []uint64, low uint64, err error) {
+	total := 0
+	for _, s := range append(append([]string(nil), argv...), envp...) {
+		total += len(s) + 1
+	}
+	low = uint64(StackTop) - uint64(total)
+	b := make([]byte, 0, total)
+	place := func(list []string) []uint64 {
+		out := make([]uint64, len(list))
+		for i, s := range list {
+			out[i] = low + uint64(len(b))
+			b = append(append(b, s...), 0)
+		}
+		return out
+	}
+	av, ev = place(argv), place(envp)
+	return av, ev, low, m.CopyOut(low, b)
 }

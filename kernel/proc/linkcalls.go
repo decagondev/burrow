@@ -47,7 +47,7 @@ func (p *Process) symlinkAt(targetVA, dirfd, nameVA uint64) int64 {
 	if err := p.mayCreate(&c, name); err != nil {
 		return errno(err)
 	}
-	return errno(l.Symlink(target, name, p.newAttrs(&c, name, 0o777, false)))
+	return p.sys.onOK(errno(l.Symlink(target, name, p.newAttrs(&c, name, 0o777, false))), func() { p.sys.noteCreated(name, false) })
 }
 
 // linkat(olddirfd, oldpath, newdirfd, newpath, flags)
@@ -73,6 +73,8 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	switch {
 	case err != nil:
 		return errno(err)
+	case !p.sameMount(from, to): // after the old name's lookup, before the rest, as Linux (BUG-0090)
+		return -int64(syscall.EXDEV)
 	case src.IsDir():
 		return -int64(syscall.EPERM)
 	}
@@ -90,7 +92,10 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	if !ok {
 		return -int64(syscall.EPERM)
 	}
-	return errno(l.Link(from, to))
+	return p.sys.onOK(errno(l.Link(from, to)), func() {
+		p.sys.note(from, inAttrib, false) // its link count
+		p.sys.noteCreated(to, false)
+	})
 }
 
 func init() {

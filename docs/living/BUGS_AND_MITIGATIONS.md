@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
+- Found: 2026-11-23, W31-S03, the fourth full run of Node's test list (`make node-tests`, four files at once under KVM): `test-child-process-dgram-reuseport` (a parent forks two Node children that bind one UDP port with `reusePort`) ended with `SIGSEGV`: `[proc] WARN: pid 649 (node) killed: page fault at 0x100012b1fff8 (rip 0x16d2c18)`.
+- Severity: unknown (once in four runs of the list, never in 20 runs of the file alone).
+- Symptom: the faulting instruction is a `push` in the prologue of a function that next saves `errno` and sets a flag with `xchg`, the shape of libuv's signal handler; the address is 8 bytes below a page boundary in the mmap area, so the handler started with its stack pointer at the very bottom of a mapping (a thread stack above its guard page).
+- Root cause: not found. The frame placement (`sigframe.go`'s `pushFrame`: below the interrupted RSP, or the top of the alternate stack with `SA_ONSTACK`) and clone's clearing of the alternate stack for new threads look right; suspects are a signal delivered to a thread at a moment its saved RSP is not its own (a thread just made by `clone`, or one in the middle of a `fork` with copy-on-write), or a thread stack that really ran out.
+- Next: catch it with the hang dump's registers of the dying thread (the kill path could print the thread's RSP and its mapping), loop the file under load (four at once with the rest of the dgram list), and compare the RSP with the thread's stack bounds from `/proc/<pid>/maps`. Named in `tests/node/skips.txt` until then.
+
 ### BUG-0083: Doom started from st in X flickers, and keys reach the terminal behind it
 - Found: 2026-11-22, the ThinkCentre E73 (and earlier under QEMU): `doom` typed into st under dwm flickers the terminal through Doom's window, and keys pressed in Doom appear in st (`acac`); started from dmenu (Alt+P), Doom does not flicker.
 - Severity: minor.
@@ -56,6 +63,70 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0092: stat reported whole seconds, and statx no device
+- Found: 2026-11-23, W31-S03: Node's `test-fs-stat-date` sets times to the millisecond (and before 1970) and read back whole seconds; `test-fs-cp-async-dest-symlink-points-to-src-error` wanted `fs.cp` to see that a link's target is the source, which it decides by comparing `dev` and `ino`.
+- Severity: major (sub-second times are what `make`, rsync and Node's watchers compare; every `statx` caller saw device 0, so Node's `fs.cp` and the `dev:ino` cache of its `realpath` could not tell files apart).
+- Root cause: `statBuf` wrote only the seconds of `st_atim`, `st_mtim` and `st_ctim`, their nanoseconds left 0 though every file system here keeps them; `statx` (libuv's way to stat) built its answer from the stat buffer and never set `stx_dev_*` or `stx_rdev_*`.
+- Fix: `kernel/proc/stat.go` writes each time's seconds (rounded down before 1970, as a `timespec`) and nanoseconds; `kernel/proc/statx.go` (split out of `stat.go`) splits `st_dev` and `st_rdev` into major and minor as glibc's `gnu_dev_major`/`minor`.
+- Regression: `TestStatNanosecondsBug0092` (three times, two before 1970, through `stat` and `statx`, and `statx`'s device against `st_dev`; fails on the old `stat`); both Node files pass on Burrow.
+- Lesson: a second encoding of the same answer (`statx` beside `stat`) must carry every field the first does, not only the ones its first caller used.
+
+### BUG-0091: RLIMIT_FSIZE was kept and never applied
+- Found: 2026-11-23, W31-S03: Node's `test-fs-write-sigxfsz` runs a child under `ulimit -f 1` and wants its 64 KiB write to fail with `EFBIG`; on Burrow it wrote.
+- Severity: minor (a limit a shell user sets to stop a runaway program filling the disk).
+- Root cause: W29-S03 made every limit kept, inherited and reported, but only `RLIMIT_NOFILE` and `RLIMIT_STACK` were enforced.
+- Fix: `kernel/proc/fsize.go`: writes to regular files (`write`, `writev`, `sendfile` through `writeFile`, `pwrite`, `pwritev`, `ftruncate`) are cut short at the soft limit, and one that would start at or past it raises `SIGXFSZ` and is `-EFBIG`, as Linux's `generic_write_check_limits`; pipes, sockets and devices have no size.
+- Regression: `TestFileSizeLimitBug0091` (a write across the limit is short, one at it is `EFBIG`, `pwrite` and `ftruncate` the same, stdout unaffected; fails without the fix); Node's file passes on Burrow.
+- Lesson: a limit that is reported but not applied tells a program it is protected when it is not.
+
+### BUG-0090: rename and link across mounts said EACCES, not EXDEV
+- Found: 2026-11-23, W31-S03: Node's `test-fs-error-messages` renames a directory from `/tmp` onto one on the FAT test disk and accepts `ENOTEMPTY`, `EXDEV` or `EEXIST`; Burrow said `EACCES`.
+- Severity: minor (`mv` and every program that falls back to copy-and-delete look for `EXDEV`; `EACCES` makes them give up).
+- Root cause: `renameAt` and `linkAt` checked permissions on both names first; the VFS answered `EXDEV` only after them, so a directory the caller may not write on the other mount said `EACCES`. Linux's `do_renameat2` compares the two mounts before it looks at the names, and `do_linkat` right after looking up the old one.
+- Fix: `kernel/proc/metacalls.go`'s `sameMount` (`VFS.MountOf`), checked by `rename` after both paths resolve and by `link` after the old name's lookup.
+- Regression: `TestRenameAcrossMountsBug0090` (rename and link onto a read-only mount are `EXDEV`, a missing old name is still `ENOENT` first; fails without the fix); Node's file passes on Burrow.
+- Lesson: when Linux checks things in a fixed order, the errno tells the caller which check failed; the order is part of the interface.
+
+### BUG-0089: a new program's argument strings ran downwards, and node --title crashed
+- Found: 2026-11-23, W31-S03: Node's `test-process-title-cli` (`node --title=...`) died with `SIGSEGV` at once on Burrow.
+- Severity: major (any program that sets its title by writing over its arguments: libuv, so Node, and the `setproctitle` idiom of servers).
+- Root cause: `BuildStack` pushed each argument and environment string below the one before it, so `argv[0]` lay highest and the strings ran downwards. Linux lays them out upwards, `argv`'s then `envp`'s, packed below the top of the stack, and libuv's `uv_setup_args` takes `argv[0]` to the end of the last argument as one block: here that length came out negative, and the copy ran off the stack.
+- Fix: `kernel/proc/stack.go`'s `putStrings`: the strings in order with no gap, ending at `StackTop`; the `AT_RANDOM` bytes below them, as Linux. The same session gave the ext2 root a `nobody` user and group (65534, no password, `/bin/false`; `scripts/mkroot.py`), which Linux systems have and Node's `test-process-euid-egid` names.
+- Regression: `TestBuildStack` checks the strings lie in a row ending at `StackTop` and that `AT_RANDOM` is below them (fails on the old layout); on Burrow `test-process-title-cli`, `-euid-egid`, `-uid-gid` and `child-process-uid-gid` pass.
+- Lesson: the entry stack's layout is ABI beyond what the auxiliary vector promises; programs rely on where the strings lie, not only on the pointers to them.
+
+### BUG-0088: a zero SO_LINGER never reset a connection, and any user could bind port 80
+- Found: 2026-11-23, W31-S03: four of Node's test files that end a connection with `socket.resetAndDestroy()` (`test-net-connect-reset-after-destroy`, `-until-connected`, `test-net-server-reset`, `test-net-socket-reset-send`) waited for an `ECONNRESET` that never came; `test-net-boundsocket` and two cluster tests wanted `EACCES` when a normal user bound a port below 1024.
+- Severity: major (an RST on close is how servers drop a bad client at once; a user taking port 22 or 80 can stand in for a system service).
+- Root cause: `setsockopt(SO_LINGER)` was accepted and ignored, and read only the first 4 bytes of the 8-byte `struct linger`; `close` therefore always ended with a FIN. gVisor resets on close when linger is on with a zero timeout, but it never saw the option. `bind` handed every port to gVisor without Linux's `CAP_NET_BIND_SERVICE` check.
+- Fix: `kernel/proc/inetlinger.go`: `SO_LINGER` reads the whole struct (`-EINVAL` for fewer than 8 bytes) and sets gVisor's linger option, and `getsockopt` returns it; `inetcalls.go`'s `inetBind` refuses a port in 1..1023 to an effective uid other than 0 (`-EACCES`). Every smoke that binds a low port does it as root (dropbear on 22, busybox `httpd` on 80 in browser-smoke).
+- Regression: `TestLingerZeroResetsBug0088` (the peer's read is `ECONNRESET`; without the fix it was EOF) and `TestPrivilegedPortBug0088`; on Burrow 275 of the 279 networking files in Node's list pass, the rest being multicast.
+- Lesson: an option accepted and ignored is worse than `ENOPROTOOPT`, because a program cannot tell it did nothing; and a struct-valued option is not an int.
+
+### BUG-0087: anyone could connect to a Unix socket whatever its mode
+- Found: 2026-11-23, W31-S03: Node's `test-net-pipe-connect-errors` chmods its listening socket to 0 and wants the next `connect` to fail with `EACCES`; on Burrow it connected.
+- Severity: major (a socket's mode is its access control: `/dev/log`, X's socket, a user's agent socket).
+- Root cause: `connect` and `sendto` by path checked that the node was a socket and never asked for write permission on it, which Linux's `unix_find_bsd` does (`MAY_WRITE`).
+- Fix: `kernel/proc/sockconn.go`'s `socketNode`: the node must be a socket (`ECONNREFUSED` otherwise, as before) the caller may write (`EACCES`); stream `connect`, datagram `connect` and `sendto` all use it (`sockdgram.go`). Root passes, as on Linux.
+- Regression: `TestConnectNeedsWriteBug0087` (fails without the fix: a mode-0 socket connected, a read-only datagram socket took a datagram); Node's file passes on Burrow.
+- Lesson: every path that reaches a file by name checks the file's permission, sockets included; a socket node is not exempt because it is opened with `connect`.
+
+### BUG-0086: no /dev/stdin, and the pipe calls around it differed from Linux
+- Found: 2026-11-23, W31-S03: about a dozen of Node's own test files (`fs.readFile('/dev/stdin')` with a pipe or a file on stdin, `fs.realpath('/dev/stdin')`, a big write to a child's stdin, `readFile` of a directory) failed on Burrow: `ENOENT` for `/dev/stdin`, `EINVAL` for `read` of a directory and for a `writev` of more than 1 MiB.
+- Severity: major (`/dev/stdin`, `/dev/stdout` and `/dev/fd/N` are how shells, test suites and many tools name their standard streams).
+- Root cause: devfs had no links, so `/dev/stdin` and its kin did not exist; and once they did, the walker followed `/dev/stdin` to `/proc/self/fd/0`, whose target for a pipe is `pipe:[N]`, which no walk can follow: `openProcFD` (W23-S03) only knew the `/proc/<pid>/fd/N` name itself, and `stat` of either name failed. Separately `read` of a directory answered the directory's `EINVAL`, where Linux says `EISDIR`, and `writev` refused more than one write moves (1 MiB) where Linux writes what it can.
+- Fix: `kernel/fs/devfs/links.go` (`Link`, `ReadLink`, `Lstat`: devfs is an `fs.ReadLinkFS`), `stdin`, `stdout`, `stderr` and `fd` registered by `cmd/kernel/initrd.go`; `kernel/proc/procfd.go`'s `towardProcFD` follows a name's final links toward `/proc/<pid>/fd/N`, `pathlessFD` finds a descriptor without a path, used by `open` and by `stat` (`statPathless`, tried only when the walk fails); `read` of a directory is `EISDIR`; `writev` takes up to 1 MiB and returns a short count.
+- Regression: `TestDevStdinReachesAPipeBug0086` (open and stat through `/dev/stdin` and `/dev/fd/4` with a pipe on fd 0, `O_NOFOLLOW` is `ELOOP`), `TestReadOfADirectoryBug0086`, `TestBigWritevIsShortBug0086` (all fail without the fix), `TestLinksBug0086` in devfs. On Burrow 253 of the 259 pipe, `readFile`, `realpath`, stdio and child-process files in the list pass; three are environment differences named in `tests/node/skips.txt` (busybox's `pwd`, no `python3` on the test boot's disks, a 2 GiB `/tmp`). The same work turned on busybox's `mkfifo` and fractional `sleep` and gave the ext2 root `/usr/bin/env`, which Node's tests use.
+- Lesson: a magic link (`/proc/self/fd/N`) has to be handled on every route that can reach it, through other links too, and for `stat` as well as `open`.
+
+### BUG-0085: every lookup in a big FAT directory read it again, a cluster at a time
+- Found: 2026-11-23, W31-S03: Node's own test files took about 16 s each on Burrow (0.1 s on the host); `test-buffer-ascii.js`, which only loads `test/common` and checks a string, took 36 s alone, and `ls` of the NODESUITE disk's `test/parallel` (2059 files) ran for minutes. The hang dump had `lstat` in `fat.(*FS).lookup` → `readDir` → `scan` → `virtioblk.ReadSectors` of 512 bytes.
+- Severity: major (any program that stats paths in a big directory on a FAT disk; Node's loader stats dozens per program).
+- Root cause: `fs/fat` decoded every directory on the path afresh for every lookup, and `scan` read the directory one cluster per disk read: `test/parallel` is about 400 clusters of 512 bytes, so each `stat` there was about 400 virtio requests. File reads had been given runs of clusters in W15-S05; directory reads had not.
+- Fix: `scan` reads each run of clusters that lie in a row in one read, and `fs/fat/dircache.go` keeps what `readDir` decodes, keyed by the directory's first cluster, for lookups and `ReadDir`; every writer takes the volume's lock through `lockWrite` and lets go through `unlockWrite`, which both empty the cache (a writer's own path walk may cache a directory it is about to change); writers still scan the disk for slot offsets.
+- Regression: `TestBigDirectoryLookupBug0085` (the first lookup in a 2059-file directory is at most three reads, 100 more are none; fails with the cache switched off: 303 reads) and `TestDirCacheSeesChangesBug0085` (a new file, a grown one, a rename, a directory, a removal all seen at once). On Burrow under KVM: `test-buffer-ascii.js` 36 s to 1.05 s, `require('./common')` 1654 ms to 231 ms.
+- Lesson: a fix for one kind of read (file data in runs, W15-S05) belongs to every read of the same disk; and a path walk that decodes from the disk each time is quadratic for a program that walks the same directory over and over.
 
 ### BUG-0084: keys never reached a program that waited on the console with epoll
 - Found: 2026-11-23, W31-S02: Node's REPL on the console printed its `>` and took no keys, not even an echo; `process.stdin.once('data')` hung the same way, and the hang dump had node's main thread in `epoll_pwait` after three `epoll_ctl`s.

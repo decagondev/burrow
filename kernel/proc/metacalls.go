@@ -31,6 +31,9 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 	if err != nil {
 		return errno(err)
 	}
+	if !p.sameMount(from, to) {
+		return -int64(syscall.EXDEV) // before the names' own checks, as Linux (BUG-0090)
+	}
 	c := p.Cred()
 	src, err := p.statPath(from, false)
 	if err != nil {
@@ -55,10 +58,20 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 	if !ok {
 		return -int64(syscall.EROFS)
 	}
-	return errno(p.sys.written.change(from, to, func() error { return r.Rename(from, to) })) // BUG-0047
+	return p.sys.onOK(errno(p.sys.written.change(from, to, func() error { return r.Rename(from, to) })), // BUG-0047
+		func() { p.sys.noteMoved(from, to, src.IsDir(), dst != nil) })
 }
 
 const atFDCWDArg = uint64(atFDCWD & 0xFFFFFFFF)
+
+// sameMount says whether a and b lie in one mount. Linux's rename and link
+// answer EXDEV for two mounts before looking at the names or their
+// permissions (BUG-0090: Node's test-fs-error-messages renames from /tmp
+// onto a directory on the FAT test disk and wants EXDEV, not EACCES).
+func (p *Process) sameMount(a, b string) bool {
+	m, ok := p.sys.files.(interface{ MountOf(string) string })
+	return !ok || m.MountOf(a) == m.MountOf(b)
+}
 
 func sysRenameFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(p.renameAt(atFDCWDArg, a[0], atFDCWDArg, a[1], 0))

@@ -13,21 +13,47 @@ package proc
 
 import (
 	"io/fs"
+	"path"
 	"strconv"
 	"strings"
 	"syscall"
+
+	"burrow/kernel/vfs"
 )
 
-// openProcFD opens /proc/<pid>/fd/N when N has no path; done is false for
-// every other name (the usual open follows a path's link).
+// openProcFD opens /proc/<pid>/fd/N when N has no path, also through the
+// links that lead there (/dev/stdin, BUG-0086); done is false for every
+// other name (the usual open follows a path's link).
 func (p *Process) openProcFD(dirfd, nameVA uint64, flags int) (res int64, done bool) {
 	name, err := p.atNoFollow(dirfd, nameVA)
-	if err != nil || p.kindOf(name) != "proc" {
+	if err == nil && flags&oNofollow == 0 {
+		name = p.towardProcFD(name)
+	}
+	if err != nil {
 		return 0, false
 	}
-	parts := strings.Split(name, "/")
-	if len(parts) != 4 || parts[2] != "fd" {
+	d, e := p.pathlessFD(name)
+	switch {
+	case e != 0:
+		return e, true
+	case d == nil:
 		return 0, false
+	}
+	got, err := p.fds.add(d.ref(), 0, flags&oCloexec != 0)
+	if err != nil {
+		d.unref()
+		return errno(err), true
+	}
+	return int64(got), true
+}
+
+// pathlessFD is the description /proc/<pid>/fd/N names when it has no
+// path (a pipe, a socket, the console), or -EACCES when the caller may not
+// trace pid; nil and 0 for any other name (a path the walker follows).
+func (p *Process) pathlessFD(name string) (*file, int64) {
+	parts := strings.Split(name, "/")
+	if p.kindOf(name) != "proc" || len(parts) != 4 || parts[2] != "fd" {
+		return nil, 0
 	}
 	pid, err1 := strconv.Atoi(parts[1])
 	n, err2 := strconv.Atoi(parts[3])
@@ -36,21 +62,48 @@ func (p *Process) openProcFD(dirfd, nameVA uint64, flags int) (res int64, done b
 	q := s.byPID[pid]
 	s.mu.Unlock()
 	if err1 != nil || err2 != nil || q == nil {
-		return 0, false
+		return nil, 0
 	}
 	d := q.fds.get(uint64(n))
 	if d == nil || strings.HasPrefix(target(d), "/") && d.console == nil && !strings.HasSuffix(target(d), " (deleted)") {
-		return 0, false // a path: the walker follows it
+		return nil, 0
 	}
 	if !s.MayTrace(p.caller(), pid) {
-		return -int64(syscall.EACCES), true
+		return nil, -int64(syscall.EACCES)
 	}
-	got, err := p.fds.add(d.ref(), 0, flags&oCloexec != 0)
-	if err != nil {
-		d.unref()
-		return errno(err), true
+	return d, 0
+}
+
+// towardProcFD follows name's final links while they lead to other names
+// of the tree (/dev/stdin to /proc/<pid>/fd/0), stopping at a name in
+// /proc: there a descriptor without a path is a link the walker cannot
+// follow ("pipe:[N]"), and openProcFD gives the same description instead.
+func (p *Process) towardProcFD(name string) string {
+	cl, isCL := p.sys.files.(interface {
+		ReadLinkAs(string, vfs.Caller) (string, error)
+	})
+	if !isCL {
+		return name
 	}
-	return int64(got), true
+	c := p.Cred()
+	for hops := 0; hops < 8 && p.kindOf(name) != "proc"; hops++ {
+		if info, err := p.statPath(name, false); err != nil || !isLink(info) {
+			return name
+		}
+		target, err := cl.ReadLinkAs(name, p.caller())
+		if err != nil {
+			return name
+		}
+		if !strings.HasPrefix(target, "/") {
+			target = "/" + path.Join(path.Dir(name), target)
+		}
+		next, err := p.lookupAs(&c, target, false)
+		if err != nil {
+			return name
+		}
+		name = next
+	}
+	return name
 }
 
 // ptyInfo describes /dev/ptmx and an open pair's /dev/pts/N.

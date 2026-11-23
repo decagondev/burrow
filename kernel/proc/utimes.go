@@ -74,7 +74,7 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 	if !isT {
 		return ok(-int64(syscall.EROFS))
 	}
-	return ok(errno(t.Chtimes(name, atime, mtime)))
+	return ok(p.sys.onOK(errno(t.Chtimes(name, atime, mtime)), func() { p.sys.note(name, inAttrib, false) }))
 }
 
 // readUtimes reads times[2] at va (0: both now): a zero time for

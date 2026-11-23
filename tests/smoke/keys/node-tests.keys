@@ -1,0 +1,30 @@
+# Node's own test files on Burrow (W31-S03, make node-tests): burrow logs in
+# on go-unix.img (a fresh ext2 root; NODEDATA at /opt/node; the NODESUITE
+# disk at /mnt with tests/node/run.js, the list and Node's test tree) and
+# runs every listed file, four at once, with a 600 s limit each. The
+# results go to ~/node-tests.out, not the serial line (smoke.sh fails on a
+# FAIL line); NODE_TESTS_PROGRESS=/dev/tty puts a lower-case "nt:" line per
+# file on the console as it finishes; TERM=linux as on the host (the
+# console's own is dumb, BACKLOG E32.F04, and readline's tests skip
+# then); the Makefile reads them from the root image with debugfs and
+# tests/node/compare.py compares them with the host's. Expect file:
+# tests/smoke/expect/node-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type TERM=linux NODE_TESTS_PROGRESS=/dev/tty node /mnt/run.js /mnt/test /mnt/test-list.txt /tmp/nt 4 600 > ~/node-tests.out 2>&1; tail -1 ~/node-tests.out | tr A-Z a-z
+key ret
+wait node-tests: done
+wait $
+type sync; echo node-tes''ts: synced
+key ret
+wait node-tests: synced
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

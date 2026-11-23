@@ -27,6 +27,9 @@ type file struct {
 	dirListed bool          // the handle has listed its entries (a rewind lists by path again)
 
 	locked atomic.Pointer[lockTable] // set once it takes an OFD lock: its last close drops them (locks.go)
+
+	notes   *System // set for a file opened by path: its last close is IN_CLOSE_* (inotifywatch.go)
+	noteDir bool    // ...and whether it is a directory
 }
 
 func newFile(f fs.File, console io.Writer) *file {
@@ -43,6 +46,9 @@ func (d *file) unref() error {
 	}
 	if lt := d.locked.Load(); lt != nil {
 		lt.drop(d, "")
+	}
+	if d.notes != nil {
+		d.notes.noteClosed(d)
 	}
 	if d.f != nil {
 		return d.f.Close()

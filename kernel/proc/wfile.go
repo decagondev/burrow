@@ -234,7 +234,12 @@ func sysFtruncateFn(p *Process, a [6]uint64) (int64, bool) {
 	if !isT {
 		return ok(-int64(syscall.EINVAL))
 	}
-	return ok(errno(t.Truncate(int64(a[1]))))
+	if n := int64(a[1]); n > 0 { // longer than RLIMIT_FSIZE lets a file be: SIGXFSZ, EFBIG (fsize.go)
+		if _, e := p.fsizeLimited(f, []byte{0}, n-1); e < 0 {
+			return ok(e)
+		}
+	}
+	return ok(p.sys.onOK(errno(t.Truncate(int64(a[1]))), func() { f.modified(1) }))
 }
 
 // truncate(path, length): open for writing, truncate, close.

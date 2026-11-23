@@ -231,6 +231,16 @@ func TestBuildStack(t *testing.T) {
 		!bytes.Equal(got, rnd[:]) || aux[31] != word(1) {
 		t.Errorf("auxv %v", aux)
 	}
+	// BUG-0089: the strings lie in order, argv's then envp's, with no gap,
+	// ending at StackTop, as Linux lays them out (libuv's process title
+	// takes argv[0] to the end of the last argument as one block)
+	if word(2) != word(1)+uint64(len("/bin/hello")+1) || word(4) != word(2)+uint64(len("-v")+1) ||
+		word(4)+uint64(len("HOME=/")+1) != proc.StackTop {
+		t.Errorf("strings at %#x %#x %#x, want them in a row ending at %#x", word(1), word(2), word(4), proc.StackTop)
+	}
+	if aux[25]+16 > word(1) {
+		t.Errorf("AT_RANDOM at %#x overlaps the strings at %#x", aux[25], word(1))
+	}
 }
 
 // W18-S02: loading reads nothing it does not have to. A 1 MiB data

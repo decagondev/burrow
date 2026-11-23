@@ -34,3 +34,5 @@ node: census done
 node-smoke: jit exit 0
 11-22-33
 node-smoke: done
+files: pass 9, fail 0, skip 0, timeout 0
+node-smoke: own tests

@@ -15,8 +15,8 @@ import (
 
 // Rename moves oldname to newname.
 func (f *FS) Rename(oldname, newname string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.lockWrite()
+	defer f.unlockWrite()
 	for _, n := range []string{oldname, newname} {
 		if err := f.writable("rename", n); err != nil {
 			return err

@@ -49,7 +49,7 @@ func (f *FS) Stat(name string) (fs.FileInfo, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if e, ok := f.devs[name]; ok {
-		return info{path.Base(name), e.mode}, nil
+		return e.describe(name), nil
 	}
 	if f.isDir(name) {
 		return info{path.Base(name), fs.ModeDir | 0o755}, nil

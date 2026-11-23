@@ -52,10 +52,15 @@ func sysPwriteFn(p *Process, a [6]uint64) (int64, bool) {
 	if err := p.mem.CopyIn(a[1], b); err != nil {
 		return ok(errno(err))
 	}
+	b, e := p.fsizeLimited(f, b, int64(a[3])) // RLIMIT_FSIZE (fsize.go)
+	if e < 0 {
+		return ok(e)
+	}
 	n, err := w.WriteAt(b, int64(a[3]))
 	if err != nil {
 		return ok(errno(err))
 	}
+	f.modified(n)
 	return ok(int64(n))
 }
 
@@ -140,10 +145,15 @@ func sysPwritevFn(p *Process, a [6]uint64) (int64, bool) {
 		}
 		b = append(b, part...)
 	}
+	b, e = p.fsizeLimited(f, b, int64(a[3])) // RLIMIT_FSIZE (fsize.go)
+	if e < 0 {
+		return ok(e)
+	}
 	n, err := w.WriteAt(b, int64(a[3]))
 	if err != nil && n == 0 {
 		return ok(errno(err))
 	}
+	f.modified(n)
 	return ok(int64(n))
 }
 
@@ -172,7 +182,7 @@ func sysFallocateFn(p *Process, a [6]uint64) (int64, bool) {
 		short := int64(len(w.c.data)) < off+n
 		w.c.mu.Unlock()
 		if a[1] == 0 && short {
-			return ok(errno(w.Truncate(off + n)))
+			return ok(p.sys.onOK(errno(w.Truncate(off+n)), func() { f.modified(1) }))
 		}
 		return ok(0)
 	case interface{ pipeOf() *pipe }:

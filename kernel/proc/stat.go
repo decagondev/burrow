@@ -13,6 +13,7 @@ import (
 	"hash/fnv"
 	"io/fs"
 	"syscall"
+	"time"
 
 	"burrow/kernel/vfs"
 )
@@ -31,11 +32,11 @@ const (
 func statBuf(name string, info fs.FileInfo) []byte {
 	st := make([]byte, statBytes)
 	put := func(off int, v uint64) { binary.LittleEndian.PutUint64(st[off:], v) }
-	mtime := uint64(info.ModTime().Unix())
+	mtime := info.ModTime()
 	ino, nlink, atime, ctime := inoOf(name, info), uint64(1), mtime, mtime
 	if a, ok := vfs.AttrOf(info); ok {
 		nlink = uint64(a.Nlink)
-		atime, ctime = uint64(a.Atime.Unix()), uint64(a.Ctime.Unix())
+		atime, ctime = a.Atime, a.Ctime
 		binary.LittleEndian.PutUint32(st[28:], a.UID) // st_uid
 		binary.LittleEndian.PutUint32(st[32:], a.GID) // st_gid
 	}
@@ -43,11 +44,12 @@ func statBuf(name string, info fs.FileInfo) []byte {
 	put(16, nlink)
 	binary.LittleEndian.PutUint32(st[24:], uint32(unixMode(info.Mode()))) // st_mode
 	put(48, uint64(info.Size()))
-	put(56, PageSize)                    // st_blksize
-	put(64, uint64(info.Size()+511)/512) // st_blocks
-	put(88, mtime)                       // st_mtim
-	put(72, atime)                       // st_atim
-	put(104, ctime)                      // st_ctim
+	put(56, PageSize)                                                         // st_blksize
+	put(64, uint64(info.Size()+511)/512)                                      // st_blocks
+	for off, t := range map[int]time.Time{72: atime, 88: mtime, 104: ctime} { // st_atim, st_mtim, st_ctim
+		put(off, uint64(t.Unix()))         // seconds, rounded down before 1970 as a timespec is
+		put(off+8, uint64(t.Nanosecond())) // BUG-0092: the nanoseconds too (they were 0)
+	}
 	return st
 }
 
@@ -108,6 +110,11 @@ func (p *Process) fdStat(fd uint64) ([]byte, int64) {
 	if f == nil {
 		return nil, -int64(syscall.EBADF)
 	}
+	return p.fileStat(f)
+}
+
+// fileStat is struct stat for an open description.
+func (p *Process) fileStat(f *file) ([]byte, int64) {
 	if f.console != nil {
 		return p.withDev(statBuf("dev/console", consoleInfo{}), "dev/console"), 0
 	}
@@ -139,14 +146,40 @@ func (p *Process) statOf(dirfd, nameVA, flags uint64) ([]byte, int64) {
 	}
 	follow := flags&atSymlinkNofollw == 0
 	name, err := p.atFollow(dirfd, nameVA, follow)
-	if err != nil {
-		return nil, errno(err)
+	var info fs.FileInfo
+	if err == nil {
+		info, err = p.statPath(name, follow)
 	}
-	info, err := p.statPath(name, follow)
 	if err != nil {
+		if st, e, done := p.statPathless(dirfd, nameVA, follow); done {
+			return st, e
+		}
 		return nil, errno(err)
 	}
 	return p.withDev(statBuf(name, info), name), 0
+}
+
+// statPathless is stat of /proc/<pid>/fd/N for a descriptor without a path
+// (a pipe), or of a link that leads there (/dev/stdin): the walker cannot
+// follow its "pipe:[N]", so it is the description's (BUG-0086, Node's
+// realpath of /dev/stdin). done is false for any other name.
+func (p *Process) statPathless(dirfd, nameVA uint64, follow bool) ([]byte, int64, bool) {
+	if !follow {
+		return nil, 0, false
+	}
+	last, err := p.atNoFollow(dirfd, nameVA)
+	if err != nil {
+		return nil, 0, false
+	}
+	d, e := p.pathlessFD(p.towardProcFD(last))
+	switch {
+	case e != 0:
+		return nil, e, true
+	case d == nil:
+		return nil, 0, false
+	}
+	st, e := p.fileStat(d)
+	return st, e, true
 }
 
 func (p *Process) copyStat(st []byte, e int64, bufVA uint64) int64 {
@@ -189,26 +222,6 @@ func sysStatxFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(e)
 	}
 	return ok(errno(p.mem.CopyOut(a[4], statx(st))))
-}
-
-// statx converts a struct stat into a struct statx.
-func statx(st []byte) []byte {
-	le := binary.LittleEndian
-	x := make([]byte, statxBytes)
-	le.PutUint32(x[0:], statxBasicStats)
-	le.PutUint32(x[4:], uint32(le.Uint64(st[56:])))              // blksize
-	le.PutUint32(x[16:], uint32(le.Uint64(st[16:])))             // nlink
-	le.PutUint32(x[20:], le.Uint32(st[28:]))                     // uid
-	le.PutUint32(x[24:], le.Uint32(st[32:]))                     // gid
-	le.PutUint16(x[28:], uint16(le.Uint32(st[24:])))             // mode
-	le.PutUint64(x[32:], le.Uint64(st[8:]))                      // ino
-	le.PutUint64(x[40:], le.Uint64(st[48:]))                     // size
-	le.PutUint64(x[48:], le.Uint64(st[64:]))                     // blocks
-	for _, t := range [][2]int{{64, 72}, {96, 104}, {112, 88}} { // atime, ctime, mtime
-		le.PutUint64(x[t[0]:], le.Uint64(st[t[1]:]))
-		le.PutUint32(x[t[0]+8:], uint32(le.Uint64(st[t[1]+8:])))
-	}
-	return x
 }
 
 // readlink and readlinkat (W19-S05): the target, at most size bytes of it

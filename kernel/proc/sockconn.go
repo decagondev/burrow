@@ -40,12 +40,8 @@ func sysConnectFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	if name[0] != 0 {
-		st, err := fs.Stat(p.sys.files, key)
-		if err != nil {
-			return ok(errno(err))
-		}
-		if st.Mode().Type() != fs.ModeSocket {
-			return ok(-int64(syscall.ECONNREFUSED))
+		if e := p.socketNode(key); e != 0 {
+			return ok(e)
 		}
 	}
 	l := p.sys.names.lookup(key)
@@ -53,6 +49,24 @@ func sysConnectFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.ECONNREFUSED))
 	}
 	return ok(t.connectTo(s, l, f.flags&oNonblock == 0))
+}
+
+// socketNode checks a path name a client reaches: a socket node the
+// caller may write (EACCES otherwise, BUG-0087: Linux's unix_find_bsd asks
+// for MAY_WRITE; Node's test-net-pipe-connect-errors), ECONNREFUSED for
+// another kind of file.
+func (p *Process) socketNode(key string) int64 {
+	st, err := fs.Stat(p.sys.files, key)
+	switch {
+	case err != nil:
+		return errno(err)
+	case st.Mode().Type() != fs.ModeSocket:
+		return -int64(syscall.ECONNREFUSED)
+	}
+	if c := p.Cred(); !c.allows(st, mayWrite) {
+		return -int64(syscall.EACCES)
+	}
+	return 0
 }
 
 // connectTo queues a new server end on listener l and joins s to it.

@@ -2,7 +2,9 @@
 # (a fresh ext2 root; NODEDATA at /opt/node, node in PATH from
 # /etc/profile; tests/node on the NODETESTS disk at /mnt) and runs
 # tests/node/census.js twice in the home, with --jitless and then with V8's
-# JIT, then node -e, and the REPL typed into. Expect file:
+# JIT, then node -e, and the REPL typed into; since W31-S03 a handful of
+# Node's own test files (tests/node/smoke-list.txt, run.js, test/common on
+# the same disk), the result's last line on the console. Expect file:
 # tests/smoke/expect/node.txt.
 wait login:
 type burrow
@@ -38,6 +40,9 @@ wait $
 type echo node-smo''ke: done
 key ret
 wait node-smoke: done
+type TERM=linux node /mnt/run.js /mnt/test /mnt/smoke-list.txt /tmp/nts 4 120 > ~/own.out 2>&1; tail -1 ~/own.out; grep -v 'PASS\|tests: done' ~/own.out | head -20 | tr A-Z a-z; echo node-smo''ke: own tests
+key ret
+wait node-smoke: own tests
 type exit
 key ret
 wait burrow>

@@ -6,8 +6,9 @@ package proc
 // hard limits cannot be raised, by root either. Since W29-S03 every limit
 // is kept per process as it is set, and inherited by fork (CPython's
 // test_resource sets RLIMIT_FSIZE and reads it back): soft above hard is
-// EINVAL, raising a hard limit needs root. Only NOFILE and STACK are
-// enforced; the others are kept and reported, never applied. prlimit on
+// EINVAL, raising a hard limit needs root. NOFILE and STACK are enforced,
+// and since W31-S03 FSIZE on writes to regular files (fsize.go, BUG-0091);
+// the others are kept and reported, never applied. prlimit on
 // another process needs root or the same real and effective user; a pid
 // that is not there (or a negative one) is ESRCH. Never sleeps. Docs:
 // docs/02-architecture/POSIX_COVERAGE.md.

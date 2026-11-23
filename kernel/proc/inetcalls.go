@@ -60,6 +60,10 @@ func (p *Process) installSock(s *inetSock, flags uint64) int64 {
 	return int64(n)
 }
 
+// privilegedPorts is Linux's ip_unprivileged_port_start: below it, bind
+// wants CAP_NET_BIND_SERVICE.
+const privilegedPorts = 1024
+
 func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 	addr, unspec, e := p.inetAddr(s.family, va, n)
 	switch {
@@ -67,6 +71,9 @@ func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 		return e
 	case unspec:
 		return -int64(syscall.EAFNOSUPPORT)
+	}
+	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.Root() {
+		return -int64(syscall.EACCES) // BUG-0088: CAP_NET_BIND_SERVICE, which only root holds (caps.go)
 	}
 	if err := s.ep.Bind(addr); err != nil {
 		return inetErrno(err)

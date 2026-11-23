@@ -145,11 +145,19 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	}
 	d := newFile(f, nil)
 	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+	d.notes, d.noteDir = p.sys, exists && info.IsDir()
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()
 		return errno(err)
 	}
+	switch {
+	case !exists:
+		p.sys.noteCreated(name, false)
+	case flags&oTrunc != 0 && flags&oAccMode != oRDONLY:
+		p.sys.note(name, inModify, false)
+	}
+	p.sys.note(name, inOpen, d.noteDir)
 	return int64(n)
 }
 
@@ -316,7 +324,7 @@ func (p *Process) mkdirAt(dirfd, nameVA uint64, mode uint32) int64 {
 	if err := p.mayCreate(&c, name); err != nil {
 		return errno(err)
 	}
-	return errno(wfs.MkdirAs(name, p.newAttrs(&c, name, unixToMode(mode), true)))
+	return p.sys.onOK(errno(wfs.MkdirAs(name, p.newAttrs(&c, name, unixToMode(mode), true))), func() { p.sys.noteCreated(name, true) })
 }
 
 func sysUnlinkFn(p *Process, a [6]uint64) (int64, bool) {
@@ -358,6 +366,7 @@ func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
 	} else if err != nil {
 		return errno(err)
 	}
+	p.sys.noteRemoved(name, info.IsDir())
 	return 0
 }
 

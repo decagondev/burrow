@@ -210,7 +210,7 @@ func (p *Process) makeSocketNode(rel string) int64 {
 	if err := p.mayCreate(&c, rel); err != nil { // W19-S04
 		return errno(err)
 	}
-	return errno(m.MakeSocketAs(rel, p.newAttrs(&c, rel, 0o777, false)))
+	return p.sys.onOK(errno(m.MakeSocketAs(rel, p.newAttrs(&c, rel, 0o777, false))), func() { p.sys.noteCreated(rel, false) })
 }
 
 // listen(fd, backlog).

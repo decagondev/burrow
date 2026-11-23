@@ -155,6 +155,7 @@ func sysCopyFileRangeFn(p *Process, a [6]uint64) (int64, bool) {
 			break
 		}
 	}
+	out.modified(int(done))
 	if e := p.xferMoved(in, a[1], inOff, done); e < 0 {
 		return ok(e)
 	}

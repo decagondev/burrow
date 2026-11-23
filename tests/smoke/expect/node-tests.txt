@@ -1,0 +1,9 @@
+# Ordered markers for Node's own tests on Burrow (W31-S03, make node-tests,
+# tests/smoke/keys/node-tests.keys): burrow logs in, the suite disk mounts
+# at /mnt and run.js finishes the list; tests/node/compare.py judges the
+# results. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "NODEDATA" mounted at /opt/node
+burrow login: burrow
+node-tests: done
+node-tests: synced

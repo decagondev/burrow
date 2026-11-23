@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: test-par node node-census node-smoke node-smoke-run gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: test-par node node-census node-smoke node-smoke-run node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -1247,11 +1247,15 @@ $(BUILD)/node-data.img: $(BUILD)/node-root/bin/node user/node/node.env scripts/m
 # W31-S02: make node-smoke: burrow on go-unix.img (a fresh ext2 root,
 # NODEDATA at /opt/node, the NODETESTS disk of tests/node at /mnt, on
 # virtio-blk) runs tests/node/census.js with --jitless and then with V8's
-# JIT, a script and the REPL; e2fsck afterwards.
+# JIT, a script and the REPL; since W31-S03 also the handful of Node's own
+# test files in tests/node/smoke-list.txt (with test/common from the
+# source tree, NODE_SRC below); e2fsck afterwards.
 NODE_MEM ?= 2G
 NODE_TESTS := $(wildcard tests/node/*.js)
-$(BUILD)/node-tests.img: $(NODE_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) Makefile | $(BUILD)
-	rm -rf $(BUILD)/node-tests && mkdir -p $(BUILD)/node-tests && cp $(NODE_TESTS) $(BUILD)/node-tests/
+$(BUILD)/node-tests.img: $(NODE_TESTS) tests/node/smoke-list.txt $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) Makefile | $(BUILD)
+	rm -rf $(BUILD)/node-tests && mkdir -p $(BUILD)/node-tests/test/parallel && cp $(NODE_TESTS) tests/node/smoke-list.txt $(BUILD)/node-tests/
+	cp -R $(NODE_SRC)/test/common $(BUILD)/node-tests/test/
+	grep -v '^#' tests/node/smoke-list.txt | sed 's#^#$(NODE_SRC)/test/#' | xargs cp -t $(BUILD)/node-tests/test/parallel/
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label nodetests -size 40 ../$(BUILD)/node-tests
 NODE_DRIVES = $(call virtio_drive,$(OUT)/node-test-root.img) $(call virtio_drive,$(BUILD)/node-data.img) $(call virtio_drive,$(BUILD)/node-tests.img)
 node-smoke:
@@ -1264,6 +1268,39 @@ node-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/node-d
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/node-test-root.img >/dev/null \
 		&& echo "NODE DISK PASS (e2fsck after Node on the root)" \
 		|| { echo "NODE SMOKE FAIL: e2fsck rejects $(OUT)/node-test-root.img"; exit 1; }
+# W31-S03: Node's own test files (tests/node/test-list.txt, from the
+# source tarball's test/) by tests/node/run.js: make node-host-tests runs
+# them on the host with the same build (build/node-tests-host.out, about a
+# minute); make node-tests runs them on Burrow (go-unix.img with a fresh
+# 512 MiB ext2 root, NODEDATA and the NODESUITE disk at /mnt on virtio-blk;
+# not in make test: long) and tests/node/compare.py wants every file that
+# passed on the host to pass there, or be named in tests/node/skips.txt.
+# The results stay in the home (smoke.sh fails on a FAIL line) and are read
+# back from the root image with debugfs; run.js's lower-case "nt:" lines on
+# the serial line show how far a run got and are compared too, so a boot that
+# hangs or runs out of time still reports what it finished.
+NODE_SRC ?= $(HOME)/.cache/burrow-node/src/node-v24.22.3
+node-host-tests: tests/node/run.js tests/node/test-list.txt
+	rm -rf /tmp/burrow-node-host-tests
+	$(BUILD)/node-root/bin/node tests/node/run.js $(NODE_SRC)/test tests/node/test-list.txt /tmp/burrow-node-host-tests 12 60 > $(BUILD)/node-tests-host.out 2>&1
+	tail -1 $(BUILD)/node-tests-host.out
+$(BUILD)/node-suite.img: tests/node/run.js tests/node/census.js tests/node/test-list.txt $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
+	rm -rf $(BUILD)/node-suite && mkdir -p $(BUILD)/node-suite/test/parallel
+	cp tests/node/run.js tests/node/census.js tests/node/test-list.txt $(BUILD)/node-suite/
+	cp -R $(NODE_SRC)/test/common $(NODE_SRC)/test/fixtures $(BUILD)/node-suite/test/
+	mkdir -p $(BUILD)/node-suite/doc/api $(BUILD)/node-suite/deps/acorn/acorn $(BUILD)/node-suite/deps/undici/src
+	cp $(NODE_SRC)/doc/api/cli.md $(BUILD)/node-suite/doc/api/ # what listed tests read outside test/
+	cp $(NODE_SRC)/deps/acorn/acorn/package.json $(BUILD)/node-suite/deps/acorn/acorn/
+	cp $(NODE_SRC)/deps/undici/src/package.json $(BUILD)/node-suite/deps/undici/src/
+	cp $(NODE_SRC)/config.gypi $(BUILD)/node-suite/
+	grep -v '^#' tests/node/test-list.txt | sed 's#^#$(NODE_SRC)/test/#' | xargs cp -t $(BUILD)/node-suite/test/parallel/
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label nodesuite -size 160 ../$(BUILD)/node-suite
+NODE_SUITE_DRIVES = $(call virtio_drive,$(OUT)/node-suite-root.img) $(call virtio_drive,$(BUILD)/node-data.img) $(call virtio_drive,$(BUILD)/node-suite.img)
+node-tests: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/node-data.img $(BUILD)/node-suite.img tests/node/compare.py
+	@[ -f $(BUILD)/node-tests-host.out ] || $(MAKE) --no-print-directory node-host-tests
+	rm -f $(OUT)/node-suite-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/node-suite-root.img 512M
+	MEM=$(NODE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(NODE_SUITE_DRIVES) $(FIXED_RTC)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/node-tests.txt 18000 tests/smoke/keys/node-tests.keys > $(OUT)/node-tests-smoke.out 2>&1; 	boot=$$?; tail -3 $(OUT)/node-tests-smoke.out; 	PATH="$$PATH:/usr/sbin:/sbin" debugfs -R 'cat /home/burrow/node-tests.out' $(OUT)/node-suite-root.img > $(OUT)/node-tests-burrow.out 2>/dev/null; 	python3 tests/node/compare.py $(BUILD)/node-tests-host.out $(OUT)/node-tests-burrow.out,$(OUT)/smoke-node-tests.log tests/node/skips.txt && exit $$boot
 # W30-S02: make gcc-smoke: burrow on go-unix.img (a fresh ext2 root, GCCDATA
 # and the GCCTESTS disk of tests/gcc at /mnt, on virtio-blk) runs
 # tests/gcc/list.sh; tests/gcc/compare.py wants its lines the same as the

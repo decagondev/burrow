@@ -32,6 +32,11 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	for _, name := range []string{"tty", "tty0", "tty1"} {           // listed here; proc opens the terminal (W14-S08)
 		dev.Register(name, devfs.WriteOnly{Writer: console}, 0o620)
 	}
+	for name, target := range map[string]string{ // BUG-0086: as Linux's udev makes them
+		"stdin": "/proc/self/fd/0", "stdout": "/proc/self/fd/1", "stderr": "/proc/self/fd/2", "fd": "/proc/self/fd",
+	} {
+		dev.Link(name, target)
+	}
 	k.fs.Mount(".", mountInitrd(k.modules, k.log.With("initrd")), "tarfs")
 	tmp := memfs.New()
 	tmp.Chmod(".", fs.ModeSticky|0o777) // W19-S04: anyone may create in /tmp, only owners delete

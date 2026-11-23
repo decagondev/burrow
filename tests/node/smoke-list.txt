@@ -1,0 +1,15 @@
+# Node's own test files make node-smoke runs (W31-S03): quick ones (0.1 to
+# 0.4 s each on the host) that need only test/common, one or two for each
+# group S03 fixed: inotify, SO_LINGER's reset, the argument strings'
+# layout (--title), stat's nanoseconds, RLIMIT_FSIZE, multicast options,
+# readline (TERM=linux) and a child's environment (/usr/bin/env). The full
+# list is test-list.txt, run by make node-tests.
+parallel/test-fs-watch.js
+parallel/test-fs-promises-watch.js
+parallel/test-net-server-reset.js
+parallel/test-process-title-cli.js
+parallel/test-fs-stat-date.mjs
+parallel/test-fs-write-sigxfsz.js
+parallel/test-dgram-multicast-setTTL.js
+parallel/test-readline-interface.js
+parallel/test-child-process-env.js

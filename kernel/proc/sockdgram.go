@@ -10,7 +10,6 @@ package proc
 // lock while blocked. Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
-	"io/fs"
 	"syscall"
 )
 
@@ -49,10 +48,8 @@ func (p *Process) dgramTarget(s *sockEnd, toVA, toLen uint64) (*sockEnd, int64) 
 			return nil, -int64(syscall.EINVAL)
 		}
 		if name[0] != 0 {
-			if st, err := fs.Stat(p.sys.files, k); err != nil {
-				return nil, errno(err)
-			} else if st.Mode().Type() != fs.ModeSocket {
-				return nil, -int64(syscall.ECONNREFUSED)
+			if e := p.socketNode(k); e != 0 {
+				return nil, e
 			}
 		}
 		key = k
@@ -142,6 +139,11 @@ func (e *sockEnd) sendTo(dst *sockEnd, b []byte, fds []*file, cred peerCred, blo
 func (p *Process) connectDgram(s *sockEnd, name, key string) int64 {
 	if s.pair() != nil {
 		return -int64(syscall.EISCONN)
+	}
+	if name != "" && name[0] != 0 {
+		if e := p.socketNode(key); e != 0 {
+			return e
+		}
 	}
 	if name != "" {
 		dst := p.sys.names.lookup(key)

@@ -1,0 +1,11 @@
+# Node's test files that pass on the host and not on Burrow (W31-S03), one
+# per line with the reason after a '#': a BUG-NNNN, or a limit Burrow names
+# (POSIX_COVERAGE.md). tests/node/compare.py fails on any other difference,
+# and reports a file listed here that passes again.
+parallel/test-child-process-prototype-tampering.mjs  # busybox pwd ignores its arguments, so `pwd '-L && echo "tampered"'` succeeds where GNU's fails
+parallel/test-child-process-set-blocking.js  # spawns python3, which is on the PYDATA disk; make node-tests does not attach it
+parallel/test-fs-readfile.js  # skips its 2 GiB part: /tmp is a ramfs of half the guest's 2 GiB (statfs), so tmpdir.hasEnoughSpace says no
+parallel/test-dgram-udp6-link-local-address.js  # eth0 has no IPv6 address: net.conf gives it IPv4 only, and Burrow makes no fe80:: link-local address as Linux does for every interface
+parallel/test-child-process-dgram-reuseport.js  # BUG-0093 (open): a SIGSEGV once in four runs of the list, never alone
+parallel/test-child-process-spawn-timeout-clear-on-error.js  # timing: spawns a node and wants its error within 2 s; with three other files running a node starts in about 1.5 s on Burrow (passes alone)
+parallel/test-fs-promises-file-handle-readFile.js  # skips its 2 GiB part, as test-fs-readfile.js: /tmp is a ramfs of half the guest's 2 GiB

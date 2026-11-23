@@ -44,8 +44,8 @@ func find(d *dirData, name string) *dirRec {
 
 // WriteFile makes name hold data, creating it or replacing its contents.
 func (f *FS) WriteFile(name string, data []byte, _ fs.FileMode, mtime time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.lockWrite()
+	defer f.unlockWrite()
 	if err := f.writable("write", name); err != nil {
 		return err
 	}
@@ -87,8 +87,8 @@ func (f *FS) WriteFile(name string, data []byte, _ fs.FileMode, mtime time.Time)
 
 // Mkdir makes an empty directory: one zeroed cluster holding "." and "..".
 func (f *FS) Mkdir(name string, _ fs.FileMode, mtime time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.lockWrite()
+	defer f.unlockWrite()
 	if err := f.writable("mkdir", name); err != nil {
 		return err
 	}
@@ -125,8 +125,8 @@ func (f *FS) Mkdir(name string, _ fs.FileMode, mtime time.Time) error {
 
 // Remove deletes a file, or a directory that holds nothing.
 func (f *FS) Remove(name string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.lockWrite()
+	defer f.unlockWrite()
 	if err := f.writable("remove", name); err != nil {
 		return err
 	}

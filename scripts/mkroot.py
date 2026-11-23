@@ -30,7 +30,7 @@ SALT = 'burrowsalt'  # fixed: the same image every build
 USERS = [  # name, uid, gid, password, home
     ('root', 0, 0, 'root', '/root'),
     ('burrow', 1000, 1000, 'burrow', '/home/burrow'),
-]
+]  # and nobody (65534, no password, no shell; etc_files), which Linux systems have (W31-S03)
 SPECIAL = {  # path: (mode, uid, gid)
     'root': (0o040700, 0, 0),
     'home/burrow': (0o040700, 1000, 1000),
@@ -87,12 +87,15 @@ def etc_files(etc_src, etc):
     with open(os.path.join(etc, 'passwd'), 'w') as f:
         for name, uid, gid, _, home in USERS:
             f.write('%s:x:%d:%d:%s:%s:/bin/sh\n' % (name, uid, gid, name, home))
+        f.write('nobody:x:65534:65534:nobody:/:/bin/false\n')
     with open(os.path.join(etc, 'group'), 'w') as f:
         for name, _, gid, _, _ in USERS:
             f.write('%s:x:%d:\n' % (name, gid))
+        f.write('nobody:x:65534:\n')
     with open(os.path.join(etc, 'shadow'), 'w') as f:
         for name, _, _, password, _ in USERS:
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))
+        f.write('nobody:*:19000:0:99999:7:::\n')  # no password: never logs in
     with open(os.path.join(etc, 'profile'), 'w') as f:
         f.write(PROFILE)
 
@@ -119,6 +122,9 @@ def tree(root, busybox, etc_src, xserver):
     for a in applets:
         if a != 'busybox':
             os.symlink('busybox', os.path.join(root, 'bin', a))
+    # W31-S03: #!/usr/bin/env lines, and programs that spawn it by that path (Node's tests)
+    if 'env' in applets:
+        os.symlink('../../bin/busybox', os.path.join(root, 'usr/bin/env'))
     etc_files(etc_src, os.path.join(root, 'etc'))
 
 

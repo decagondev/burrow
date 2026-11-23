@@ -77,6 +77,12 @@ func boolInt(b bool) int {
 }
 
 func (s *inetSock) option(level, name uint64) ([]byte, int64) {
+	if level == solSocket && name == soLinger {
+		return s.lingerOption(), 0
+	}
+	if s.isMulticastOption(level, name) { // inetmcast.go
+		return s.multicast(name), 0
+	}
 	so := s.ep.SocketOptions()
 	var v int
 	switch {
@@ -132,6 +138,9 @@ func (s *inetSock) option(level, name uint64) ([]byte, int64) {
 }
 
 func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
+	if s.isMulticastOption(level, name) { // inetmcast.go
+		return s.setMulticast(name, v)
+	}
 	so := s.ep.SocketOptions()
 	var err tcpip.Error
 	switch {
@@ -147,7 +156,7 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 		so.SetSendBufferSize(2*int64(v), true) // Linux keeps twice what was asked
 	case level == solSocket && name == soRcvbuf:
 		so.SetReceiveBufferSize(2*int64(v), true)
-	case level == solSocket && (name == soLinger || name == soRcvtimeo || name == soSndtimeo):
+	case level == solSocket && (name == soRcvtimeo || name == soSndtimeo):
 	case level == solTCP && name == tcpNodelay && s.typ == sockStream:
 		so.SetDelayOption(v == 0)
 	case level == solTCP && name == tcpKeepidle && s.typ == sockStream:

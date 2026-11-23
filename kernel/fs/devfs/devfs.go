@@ -39,8 +39,9 @@ type FS struct {
 }
 
 type entry struct {
-	dev  Device
-	mode fs.FileMode
+	dev    Device
+	mode   fs.FileMode
+	target string // a symbolic link's (links.go); dev is nil
 }
 
 func New() *FS { return &FS{devs: map[string]entry{}} }
@@ -55,7 +56,7 @@ func (f *FS) Register(name string, d Device, perm fs.FileMode) error {
 	if _, dup := f.devs[name]; dup || f.isDir(name) {
 		return &fs.PathError{Op: "register", Path: name, Err: fs.ErrExist}
 	}
-	f.devs[name] = entry{d, fs.ModeDevice | fs.ModeCharDevice | perm.Perm()}
+	f.devs[name] = entry{dev: d, mode: fs.ModeDevice | fs.ModeCharDevice | perm.Perm()}
 	return nil
 }
 
@@ -79,7 +80,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if e, ok := f.devs[name]; ok {
-		if e.dev == nil { // a socket node (sockets.go): reached with connect, not open
+		if e.dev == nil { // a socket node (sockets.go), reached with connect, or a link the walker follows (links.go)
 			return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 		}
 		d := e.dev
@@ -113,7 +114,7 @@ func (f *FS) list(dir string) []fs.DirEntry {
 		if child, _, sub := strings.Cut(rest, "/"); sub {
 			seen[child] = fs.FileInfoToDirEntry(info{child, fs.ModeDir | 0o755})
 		} else {
-			seen[rest] = fs.FileInfoToDirEntry(info{rest, e.mode})
+			seen[rest] = fs.FileInfoToDirEntry(e.describe(rest))
 		}
 	}
 	out := make([]fs.DirEntry, 0, len(seen))
@@ -129,8 +130,8 @@ func (f *FS) WriteFile(name string, data []byte, _ fs.FileMode, _ time.Time) err
 	f.mu.RLock()
 	e, ok := f.devs[name]
 	f.mu.RUnlock()
-	if !ok {
-		return &fs.PathError{Op: "write", Path: name, Err: fs.ErrPermission} // no new files in /dev
+	if !ok || e.dev == nil { // no new files in /dev; a socket node or a link has no device
+		return &fs.PathError{Op: "write", Path: name, Err: fs.ErrPermission}
 	}
 	_, err := e.dev.Write(data)
 	return err

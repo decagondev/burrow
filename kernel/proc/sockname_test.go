@@ -202,3 +202,36 @@ func TestSCMRights(t *testing.T) {
 		t.Errorf("credentials of a write(): % x", ctl)
 	}
 }
+
+// BUG-0087: connecting to (or sending to) a socket node needs write
+// permission on it, as Linux's unix_find_bsd; root needs none (Node's
+// test-net-pipe-connect-errors chmods its socket to 0 and wants EACCES).
+func TestConnectNeedsWriteBug0087(t *testing.T) {
+	r, root := permRig(t)
+	u := r.user(1000)
+	r.listener(u, "/tmp/s", 4)
+	if e := r.call(u, nrChmod, r.str(u, scratch, "/tmp/s"), 0); e != 0 {
+		t.Fatalf("chmod = %d", e)
+	}
+	if _, e := r.dial(u, "/tmp/s", 0); e != -int64(syscall.EACCES) {
+		t.Errorf("connect to a mode-0 socket = %d, want EACCES", e)
+	}
+	if _, e := r.dial(root, "/tmp/s", 0); e != 0 {
+		t.Errorf("root's connect = %d, want 0", e)
+	}
+	r.create(u, "/tmp/plain", 0o644)
+	if _, e := r.dial(u, "/tmp/plain", 0); e != -int64(syscall.ECONNREFUSED) {
+		t.Errorf("connect to a regular file = %d, want ECONNREFUSED", e)
+	}
+	d := uint64(r.call(u, 41, 1, 2, 0)) // a datagram socket
+	if e := r.call(u, 49, d, scratch+3100, r.addr(u, scratch+3100, "/tmp/d")); e != 0 {
+		t.Fatalf("bind /tmp/d = %d", e)
+	}
+	r.call(u, nrChmod, r.str(u, scratch, "/tmp/d"), 0o444)
+	q := r.user(1001)
+	s := uint64(r.call(q, 41, 1, 2, 0))
+	r.put(q, scratch+3300, []byte("x"))
+	if e := r.call(q, 44, s, scratch+3300, 1, 0, scratch+3200, r.addr(q, scratch+3200, "/tmp/d")); e != -int64(syscall.EACCES) {
+		t.Errorf("sendto a socket it may not write = %d, want EACCES", e)
+	}
+}
