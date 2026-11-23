@@ -31,6 +31,8 @@ flowchart TB
 
 `make test` = unit + census + smoke + go-smoke + ktest + regress.
 
+**The same suite in parallel (E32.F01, [PARALLEL_SUITE.md](PARALLEL_SUITE.md)).** `make ACCEL=kvm test-par` runs the quick serial steps (unit, the censuses, the interop checks), builds every image the smokes need, then runs each remaining top-level target of `make test` as its own job: once with `SMP=4` and once with `SMP=1`, in `build/par/<cpus>/<target>/` (`OUT`, which the scripts see as `SMOKE_OUT`), with its own block of host ports (`PORT_BASE`) and the shared disks attached `snapshot=on`. `tests/parallel.py` starts the longest jobs first (`build/par/times.json`), keeps `PAR_JOBS ?= 4` jobs and `PAR_VCPUS ?= 12` guest CPUs at once, never retries, and stops a job that runs past three times its last time as a hang. `tests/parcompare.py <serial-log> <cpus> build/par-run.log` checks that every PASS line of a serial run appears in the parallel one. Both counts take about 55 minutes on a 16-thread host under KVM, where the serial suite takes about seven hours. A smoke that fails only in parallel has a wait that depends on speed: fix the wait (E32.F01 found two: `usb-unplug`, and the Enter after a long line on QEMU's USB keyboard, whose queue holds 16 events, `keyslint: waits for the echo`). The serial `make test` is still the reference; with `OUT` unset every path is what it was.
+
 ## 2. Rules
 
 1. **Pure core, thin shell.** If a function can take bytes and return a result, it goes in its own file with no `io.h` include, and gets host tests.

@@ -18,6 +18,17 @@
 # =============================================================================
 
 BUILD    := build
+# E32.F01: OUT is where the smokes write (their logs, scratch and test disks,
+# recordings, the host's halves); $(BUILD) for make test, a job's own folder
+# under tests/parallel.py, which the scripts see as SMOKE_OUT (smoke.sh then
+# attaches every disk outside it snapshot=on). docs/05-testing/PARALLEL_SUITE.md
+OUT      ?= $(BUILD)
+ifneq ($(OUT),$(BUILD))
+export SMOKE_OUT := $(OUT)
+$(shell mkdir -p $(OUT))
+endif
+# /tmp names for the host's halves, one set per job
+TMP_TAG  := $(if $(filter-out $(BUILD),$(OUT)),-$(subst /,-,$(OUT)))
 NASM     ?= nasm
 # On x86-64 Linux the system gcc works. Elsewhere use a cross compiler:
 #   make CC_TARGET=x86_64-elf-gcc LD_TARGET=x86_64-elf-ld
@@ -143,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: test-par gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -323,9 +334,9 @@ uefi-smoke-usb:
 	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory uefi-smoke-usb-run; \
 	else echo "UEFI USB SMOKE SKIP (make x11 busybox net-ports browser, and an ssh client on the host)"; fi
 uefi-smoke-usb-run: $(BUILD)/burrow-usb.img
-	cp $(USB_IMG) $(BUILD)/usb-test.img
+	cp $(USB_IMG) $(OUT)/usb-test.img
 	SMOKE_NAME=unix-desktop-usb MEM=$(GO_MEM) $(OVMF_ENV) EXPECT=tests/smoke/expect/unix-desktop-usb.txt \
-		tests/smoke/unix-desktop.sh $(BUILD) $(BUILD)/usb-test.img - 600
+		tests/smoke/unix-desktop.sh $(BUILD) $(OUT)/usb-test.img - 600
 
 # W27-S05: the M27 stick: build/burrow-usb.img booted by OVMF on q35 from a
 # usb-storage stick alone (smoke.sh's BOOT_IF=usb) with no PS/2 controller:
@@ -341,13 +352,13 @@ usb-desktop-smoke:
 	elif [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory usb-desktop-smoke-run; \
 	else echo "USB DESKTOP SMOKE SKIP (make x11 busybox net-ports browser, and an ssh client on the host)"; fi
 usb-desktop-smoke-run: $(BUILD)/burrow-usb.img
-	cp $(BUILD)/burrow-usb.img $(BUILD)/usb-desktop.img
+	cp $(BUILD)/burrow-usb.img $(OUT)/usb-desktop.img
 	SMOKE_NAME=usb-desktop MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) $(OVMF_ENV) QEMU_MORE="$(USB_HID)" \
-		EXPECT=tests/smoke/expect/usb-desktop.txt tests/smoke/unix-desktop.sh $(BUILD) $(BUILD)/usb-desktop.img - 900
+		EXPECT=tests/smoke/expect/usb-desktop.txt tests/smoke/unix-desktop.sh $(BUILD) $(OUT)/usb-desktop.img - 900
 usb-initrd-smoke: $(BUILD)/burrow-initrd-usb.img
-	cp $(BUILD)/burrow-initrd-usb.img $(BUILD)/usb-initrd-test.img
+	cp $(BUILD)/burrow-initrd-usb.img $(OUT)/usb-initrd-test.img
 	SMOKE_NAME=usb-initrd MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
-		tests/smoke/smoke.sh $(BUILD)/usb-initrd-test.img tests/smoke/expect/usb-initrd.txt 240 tests/smoke/keys/usb-initrd.keys
+		tests/smoke/smoke.sh $(OUT)/usb-initrd-test.img tests/smoke/expect/usb-initrd.txt 240 tests/smoke/keys/usb-initrd.keys
 
 # W27-S05: make usb-initrd writes build/burrow-initrd-usb.img, a first "does
 # it boot" stick for a real PC: one GPT disk with the boot partition only,
@@ -437,10 +448,10 @@ usb-smoke: $(BUILD)/go-uefi.img $(BUILD)/data.img
 # W27-S04: USB storage on pc: disk-smoke and dev-smoke with their data
 # disks on usb-storage (uba..), then go.img reads a stick, the stick is
 # pulled (device_del), its reads fail, and the kernel goes on.
-USB_STICK = -device qemu-xhci,id=xhci -drive file=$(BUILD)/usb-stick.img,format=raw,if=none,id=stick -device usb-storage,bus=xhci.0,drive=stick,id=stickdev
+USB_STICK = -device qemu-xhci,id=xhci -drive file=$(OUT)/usb-stick.img,format=raw,if=none,id=stick -device usb-storage,bus=xhci.0,drive=stick,id=stickdev
 usb-smoke-storage: $(BUILD)/go.img $(BUILD)/data.img
 	$(MAKE) --no-print-directory DISK_IF=usb disk-smoke dev-smoke
-	cp $(BUILD)/data.img $(BUILD)/usb-stick.img
+	cp $(BUILD)/data.img $(OUT)/usb-stick.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_STICK)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/usb-unplug.txt 120 tests/smoke/keys/usb-unplug.keys
 # W28-S05, the M28 demo: q35 under OVMF with its own devices and no PS/2
 # controller boots go-m28-uefi.img (go-doom-uefi's payloads, kargs
@@ -450,7 +461,7 @@ usb-smoke-storage: $(BUILD)/go.img $(BUILD)/data.img
 # took by DHCP, plays Doom, restarts through the FADT's reset register and
 # powers off. checkwav.py hears Doom; checkhw.py wants a driver for every
 # PCI function but the bridges and the SMBus.
-M28_WAV := $(BUILD)/m28.wav
+M28_WAV := $(OUT)/m28.wav
 M28_DEVICES = -device usb-kbd,bus=bootxhci.0,port=1.2 -device usb-mouse,bus=bootxhci.0,port=1.3 \
 	-drive file=$(BUILD)/doom-data.img,format=raw,if=none,id=m28nvme -device nvme,drive=m28nvme,serial=burrow-m28 \
 	-audiodev wav,id=snd0,path=$(M28_WAV) -device ich9-intel-hda -device hda-output,audiodev=snd0
@@ -466,7 +477,7 @@ q35-full-smoke-run: $(BUILD)/go-m28-uefi.img $(BUILD)/doom-data.img
 	ALLOW_REBOOT=1 BOOT_IF=usbhub SMOKE_NAME=m28 MACHINE=q35,i8042=off MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) \
 		QEMU_EXTRA="$(M28_DEVICES)" tests/smoke/smoke.sh $(BUILD)/go-m28-uefi.img tests/smoke/expect/m28.txt 600 tests/smoke/keys/m28.keys
 	python3 tests/smoke/checkwav.py $(M28_WAV) sounds 4
-	python3 tests/smoke/checkhw.py $(BUILD)/smoke-m28.log
+	python3 tests/smoke/checkhw.py $(OUT)/smoke-m28.log
 
 # W28-S02: hubs. QEMU's usb-hub (full speed) on a root port carries the
 # keyboard, a second hub with the mouse behind it, and a stick; the console
@@ -475,10 +486,10 @@ q35-full-smoke-run: $(BUILD)/go-m28-uefi.img $(BUILD)/doom-data.img
 # -drive with its device: stick2 is declared up front).
 USB_HUBS = -device qemu-xhci,id=xhci -device usb-hub,bus=xhci.0,port=1,id=hub1 \
 	-device usb-kbd,bus=xhci.0,port=1.1 -device usb-hub,bus=xhci.0,port=1.2,id=hub2 -device usb-mouse,bus=xhci.0,port=1.2.1 \
-	-drive file=$(BUILD)/usb-stick.img,format=raw,if=none,id=stick -device usb-storage,bus=xhci.0,port=1.3,drive=stick,id=stickdev \
-	-drive file=$(BUILD)/usb-stick2.img,format=raw,if=none,id=stick2
+	-drive file=$(OUT)/usb-stick.img,format=raw,if=none,id=stick -device usb-storage,bus=xhci.0,port=1.3,drive=stick,id=stickdev \
+	-drive file=$(OUT)/usb-stick2.img,format=raw,if=none,id=stick2
 usb-smoke-hub: $(BUILD)/go-uefi.img $(BUILD)/data.img
-	cp $(BUILD)/data.img $(BUILD)/usb-stick.img && cp $(BUILD)/data.img $(BUILD)/usb-stick2.img
+	cp $(BUILD)/data.img $(OUT)/usb-stick.img && cp $(BUILD)/data.img $(OUT)/usb-stick2.img
 	$(call USB_Q35,usb-hub) QEMU_EXTRA="$(USB_HUBS)" \
 		tests/smoke/smoke.sh $(BUILD)/go-uefi.img tests/smoke/expect/usb-hub.txt 180 tests/smoke/keys/usb-hub.keys
 usb-smoke-x11: $(BUILD)/go-dev-uefi.img $(BUILD)/x11-data.img
@@ -627,6 +638,14 @@ debug: $(BUILD)/disk.img
 # ---- tests ------------------------------------------------------------------
 test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
+# E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
+# docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
+# smoke target once on 4 CPUs and once on 1, each in its own folder under
+# build/par (OUT, SMOKE_OUT; disks outside it attached snapshot=on, ports from
+# PORT_BASE), PAR_JOBS ?= 4 at a time within PAR_VCPUS ?= 12 guest CPUs.
+test-par: test-unit census fat-interop ext2-interop uefi-interop
+	python3 tests/parallel.py
+
 test-unit: test-c test-go keys-lint
 
 # BUG-0033 (W25-S04): no keys file's wait may be satisfied by the echo of the
@@ -682,7 +701,7 @@ doom-smoke:
 	else echo "DOOM SMOKE SKIP (make doom downloads and builds it)"; fi
 # W22-S03: with an AC'97 that QEMU records; the menu's effects and a pistol
 # shot in E1M1 must be in the file as separate sounds.
-DOOM_WAV   := $(BUILD)/doom-smoke.wav
+DOOM_WAV   := $(OUT)/doom-smoke.wav
 DOOM_SOUND := -audiodev wav,id=snd0,path=$(DOOM_WAV) -device AC97,audiodev=snd0
 doom-smoke-run: $(BUILD)/go-doom.img $(BUILD)/doom-data.img
 	rm -f $(DOOM_WAV)
@@ -693,7 +712,7 @@ doom-smoke-run: $(BUILD)/go-doom.img $(BUILD)/doom-data.img
 # goes (about 70 s in QEMU, so not part of make test); fails below 20 fps.
 doom-bench: $(BUILD)/go-doom.img $(BUILD)/doom-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DOOM_DRIVE) -audiodev none,id=snd0 -device AC97,audiodev=snd0" tests/smoke/smoke.sh $(BUILD)/go-doom.img tests/smoke/expect/doom-bench.txt 300 tests/smoke/keys/doom-bench.keys
-	@python3 -c 'import re,sys; m=re.search(r"\(([0-9.]+) fps\)", open(sys.argv[1], errors="replace").read()); fps=float(m.group(1)) if m else 0; print("DOOM BENCH %.1f fps (timedemo demo1)" % fps); sys.exit(fps < 20)' $(BUILD)/smoke-doom-bench.log
+	@python3 -c 'import re,sys; m=re.search(r"\(([0-9.]+) fps\)", open(sys.argv[1], errors="replace").read()); fps=float(m.group(1)) if m else 0; print("DOOM BENCH %.1f fps (timedemo demo1)" % fps); sys.exit(fps < 20)' $(OUT)/smoke-doom-bench.log
 
 # Disk writes (W13-S03): a kernel argument (disktest=hdb) makes the Go kernel
 # overwrite the end of a fresh blank scratch disk, flush and read it back;
@@ -709,13 +728,14 @@ $(BUILD)/go-disktest-%.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd.ta
 # mass storage take 65 s (AHCI 53 s); the markers are the assertion, this is
 # only the hang guard.
 disk-smoke: $(BUILD)/go-disktest-$(DISKTEST_DISK).img $(BUILD)/ext2.img $(BUILD)/user/permtest $(BUILD)/user/linktest $(call xp,tests/smoke/expect/disk.txt)
-	rm -f $(BUILD)/scratch.img && truncate -s 1M $(BUILD)/scratch.img
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/scratch.img,1) $(call data_drive,$(BUILD)/ext2.img,2)" \
+	rm -f $(OUT)/scratch.img && truncate -s 1M $(OUT)/scratch.img
+	cp $(BUILD)/ext2.img $(OUT)/ext2-test.img   # E32.F01: a fresh copy each run, build/ext2.img unchanged
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/scratch.img,1) $(call data_drive,$(OUT)/ext2-test.img,2)" \
 		tests/smoke/smoke.sh $(BUILD)/go-disktest-$(DISKTEST_DISK).img $(call xp,tests/smoke/expect/disk.txt) 120 tests/smoke/keys/disk.keys
-	python3 tests/smoke/checkdisk.py $(BUILD)/scratch.img 64
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/ext2.img >/dev/null \
+	python3 tests/smoke/checkdisk.py $(OUT)/scratch.img 64
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/ext2-test.img >/dev/null \
 		&& echo "EXT2 DISK PASS (e2fsck after permtest and linktest wrote to it)" \
-		|| { echo "EXT2 DISK FAIL: e2fsck rejects build/ext2.img"; exit 1; }
+		|| { echo "EXT2 DISK FAIL: e2fsck rejects $(OUT)/ext2-test.img"; exit 1; }
 
 # Ported and multi-threaded programs (W12): threads (musl pthreads), more to come.
 # Memory (W14-S01): on a 2 GiB guest, 1.5 GiB touched and checked, then a
@@ -733,24 +753,24 @@ desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
 ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest
-	$(BUILD)/user/startup > $(BUILD)/startup-linux.log  # W14-S03: Linux answers alike
-	$(BUILD)/user/socktest > $(BUILD)/socktest-linux.log  # W14-S06
-	$(BUILD)/user/socknames > $(BUILD)/socknames-linux.log  # W14-S07
-	$(BUILD)/user/ptytest > $(BUILD)/ptytest-linux.log  # W16-S03
-	$(BUILD)/user/nettest > $(BUILD)/nettest-linux.log  # W17-S03
-	$(BUILD)/user/forkbench > $(BUILD)/forkbench-linux.log  # W18-S01
-	$(BUILD)/user/shmtest > $(BUILD)/shmtest-linux.log  # W18-S03
-	LD_LIBRARY_PATH=$(BUILD)/user/lib $(BUILD)/user/dynhello > $(BUILD)/dynhello-linux.log  # W18-S05
-	$(BUILD)/user/linktest /tmp/linktest-linux > $(BUILD)/linktest-linux.log  # W19-S05 (an absolute directory)
-	$(BUILD)/user/waitstress 100 > $(BUILD)/waitstress-linux.log  # W20-S01
-	$(BUILD)/user/spawntest > $(BUILD)/spawntest-linux.log  # BUG-0028: the host's Linux agrees
-	$(BUILD)/user/proctest a b > $(BUILD)/proctest-linux.log  # W23-S01: /proc reads alike
-	$(BUILD)/user/vdsotest > $(BUILD)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
+	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
+	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
+	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
+	$(BUILD)/user/ptytest > $(OUT)/ptytest-linux.log  # W16-S03
+	$(BUILD)/user/nettest > $(OUT)/nettest-linux.log  # W17-S03
+	$(BUILD)/user/forkbench > $(OUT)/forkbench-linux.log  # W18-S01
+	$(BUILD)/user/shmtest > $(OUT)/shmtest-linux.log  # W18-S03
+	LD_LIBRARY_PATH=$(BUILD)/user/lib $(BUILD)/user/dynhello > $(OUT)/dynhello-linux.log  # W18-S05
+	$(BUILD)/user/linktest /tmp/linktest-linux$(TMP_TAG) > $(OUT)/linktest-linux.log  # W19-S05 (an absolute directory)
+	$(BUILD)/user/waitstress 100 > $(OUT)/waitstress-linux.log  # W20-S01
+	$(BUILD)/user/spawntest > $(OUT)/spawntest-linux.log  # BUG-0028: the host's Linux agrees
+	$(BUILD)/user/proctest a b > $(OUT)/proctest-linux.log  # W23-S01: /proc reads alike
+	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	@# W19-S03, S04: credtest and permtest need root on Linux (and a disk without nosuid for --exec)
-	@if [ "$$(id -u)" = 0 ]; then $(BUILD)/user/credtest --exec > $(BUILD)/credtest-linux.log; \
-		$(BUILD)/user/permtest /tmp/permtest-linux > $(BUILD)/permtest-linux.log; \
-	elif sudo -n true 2>/dev/null; then sudo -n $(BUILD)/user/credtest --exec > $(BUILD)/credtest-linux.log; \
-		sudo -n $(BUILD)/user/permtest /tmp/permtest-linux > $(BUILD)/permtest-linux.log; \
+	@if [ "$$(id -u)" = 0 ]; then $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
+		$(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
+	elif sudo -n true 2>/dev/null; then sudo -n $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
+		sudo -n $(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
 	else echo "CREDTEST PERMTEST LINUX SKIP (need root or sudo -n)"; fi
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/ports.txt 120 tests/smoke/keys/ports.keys
 
@@ -801,25 +821,25 @@ desktop-smoke:
 # position moves dwm's focus) and an AC'97 recording Doom's menu sounds.
 # W24-S06 (M24): and the NETDATA disk on hdd with QEMU's user network: the
 # host logs in over ssh while the desktop runs (tests/smoke/desktop-ssh.sh).
-DESKTOP_WAV := $(BUILD)/desktop-smoke.wav
+DESKTOP_WAV := $(OUT)/desktop-smoke.wav
 DESKTOP_SOUND := -audiodev wav,id=snd0,path=$(DESKTOP_WAV) -device AC97,audiodev=snd0
 desktop-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/net-data.img $(call xp,tests/smoke/expect/desktop-1.txt) $(call xp,tests/smoke/expect/desktop-2.txt)
-	rm -f $(BUILD)/home-desktop.img
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$(BUILD)/home-desktop.img -label burrowhome -size 64 ../workbench
+	rm -f $(OUT)/home-desktop.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-desktop.img -label burrowhome -size 64 ../workbench
 	rm -f $(DESKTOP_WAV)
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/home-desktop.img,1) $(call data_drive,$(BUILD)/x11-data.img,2) $(call data_drive,$(BUILD)/net-data.img,3) $(TABLET_DEV) $(DESKTOP_SOUND)" \
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-desktop.img,1) $(call data_drive,$(BUILD)/x11-data.img,2) $(call data_drive,$(BUILD)/net-data.img,3) $(TABLET_DEV) $(DESKTOP_SOUND)" \
 		tests/smoke/desktop-ssh.sh $(BUILD) $(call xp,tests/smoke/expect/desktop-1.txt) tests/smoke/keys/desktop-1.keys 420
 	python3 tests/smoke/checkwav.py $(DESKTOP_WAV) sounds 3
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/home-desktop.img,1) $(call data_drive,$(BUILD)/x11-data.img,2)" \
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-desktop.img,1) $(call data_drive,$(BUILD)/x11-data.img,2)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/desktop-2.txt) 90 tests/smoke/keys/desktop-2.keys
-	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(BUILD)/home-desktop.img >/dev/null && echo "DESKTOP HOME PASS (fsck.fat after a desktop session)"; \
+	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(OUT)/home-desktop.img >/dev/null && echo "DESKTOP HOME PASS (fsck.fat after a desktop session)"; \
 	else echo "DESKTOP HOME SKIP (no fsck.fat)"; fi
 # How fast the desktop is (W16-S05): user/x11/xbench times the server's
 # first frame, st, and Doom's timedemo in X against the fbdev one, all in
 # one boot; tests/smoke/x11-budgets.py checks the numbers. Not in make test.
 x11-bench: $(BUILD)/go-dev.img $(BUILD)/x11-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(X11_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/x11-bench.txt 400 tests/smoke/keys/x11-bench.keys
-	python3 tests/smoke/x11-budgets.py $(BUILD)/smoke-x11-bench.log
+	python3 tests/smoke/x11-budgets.py $(OUT)/smoke-x11-bench.log
 
 # Qt (W15-S01): `make qt` fetches qtbase 6.12.0 and the DejaVu fonts once
 # (scripts/qt.sh, sha256-pinned, ~/.cache/burrow-qt), builds Qt for the host
@@ -844,7 +864,7 @@ $(BUILD)/qt-data.img: $(BUILD)/qt-root/bin/qthello user/qt/qt.env $(wildcard ker
 # tests/smoke/qt-budgets.py (the first frame, a repaint, memory, idle wakes).
 qt-bench: $(BUILD)/go.img $(BUILD)/qt-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(QT_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/qt-bench.txt 180 tests/smoke/keys/qt-bench.keys
-	python3 tests/smoke/qt-budgets.py $(BUILD)/smoke-qt-bench.log
+	python3 tests/smoke/qt-budgets.py $(OUT)/smoke-qt-bench.log
 qt-smoke:
 	@if [ -f $(BUILD)/qt-root/bin/qthello ]; then $(MAKE) --no-print-directory qt-smoke-run; \
 	else echo "QT SMOKE SKIP (make qt builds Qt)"; fi
@@ -857,13 +877,13 @@ qt-smoke-run: $(BUILD)/go.img $(BUILD)/qt-data.img
 # a second boot finds the edit.
 QT_DRIVE_HDC := -drive file=$(BUILD)/qt-data.img,format=raw,if=ide,index=2,media=disk
 qtpad-smoke: $(BUILD)/go-dev.img $(BUILD)/qt-data.img
-	rm -f $(BUILD)/home-qtpad.img
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$(BUILD)/home-qtpad.img -label burrowhome -size 64 ../workbench
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="-drive file=$(BUILD)/home-qtpad.img,format=raw,if=ide,index=1,media=disk $(QT_DRIVE_HDC)" \
+	rm -f $(OUT)/home-qtpad.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-qtpad.img -label burrowhome -size 64 ../workbench
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="-drive file=$(OUT)/home-qtpad.img,format=raw,if=ide,index=1,media=disk $(QT_DRIVE_HDC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/qtpad-1.txt 150 tests/smoke/keys/qtpad-1.keys
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="-drive file=$(BUILD)/home-qtpad.img,format=raw,if=ide,index=1,media=disk $(QT_DRIVE_HDC)" \
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="-drive file=$(OUT)/home-qtpad.img,format=raw,if=ide,index=1,media=disk $(QT_DRIVE_HDC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/qtpad-2.txt 120 tests/smoke/keys/qtpad-2.keys
-	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(BUILD)/home-qtpad.img >/dev/null && echo "QTPAD HOME PASS (fsck.fat after qtpad saved)"; \
+	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(OUT)/home-qtpad.img >/dev/null && echo "QTPAD HOME PASS (fsck.fat after qtpad saved)"; \
 	else echo "QTPAD HOME SKIP (no fsck.fat)"; fi
 # The Qt workbench in a QEMU window (W15-S06): run-dev's image and home disk,
 # with the Qt disk at /opt/qt: run /opt/qt/bin/qtpad /home/hello.c
@@ -941,23 +961,23 @@ $(BUILD)/root-test.img: $(ROOT_SRC) $(ROOT_XSERVER)
 ROOT_SIZE ?= 256M
 $(ROOT_IMG):
 	$(MKROOT) $(BUILD)/busybox initrd/etc $(abspath $@) $(ROOT_SIZE)
-UNIX_DRIVE = $(call data_drive,$(BUILD)/unix-test.img,1)
+UNIX_DRIVE = $(call data_drive,$(OUT)/unix-test.img,1)
 unix-smoke:
 	@if [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory unix-smoke-run; \
 	else echo "UNIX SMOKE SKIP (make busybox builds what the root disk needs)"; fi
 unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(call xp,tests/smoke/expect/unix-1.txt) $(call xp,tests/smoke/expect/unix-2.txt)
-	cp $(BUILD)/root-test.img $(BUILD)/unix-test.img
+	cp $(BUILD)/root-test.img $(OUT)/unix-test.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(UNIX_DRIVE) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img $(call xp,tests/smoke/expect/unix-1.txt) 120 tests/smoke/keys/unix-1.keys
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(UNIX_DRIVE)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img $(call xp,tests/smoke/expect/unix-2.txt) 90 tests/smoke/keys/unix-2.keys
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/unix-test.img >/dev/null \
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/unix-test.img >/dev/null \
 		&& echo "UNIX DISK PASS (e2fsck after two boots of logins, su, adduser, passwd)" \
 		|| { echo "UNIX DISK FAIL: e2fsck rejects build/unix-test.img"; exit 1; }
-	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "cat /etc/passwd" $(BUILD)/unix-test.img 2>/dev/null | grep -q '^alice:x:1001:1001:' \
+	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "cat /etc/passwd" $(OUT)/unix-test.img 2>/dev/null | grep -q '^alice:x:1001:1001:' \
 		&& echo "UNIX ACCOUNTS PASS (alice, added on Burrow, is in /etc/passwd)" \
 		|| { echo "UNIX ACCOUNTS FAIL: no alice in /etc/passwd"; exit 1; }
-	@! grep -aqE 'alicepw|Password: (burrow|root)' $(BUILD)/smoke-unix-1.log $(BUILD)/smoke-unix-2.log \
+	@! grep -aqE 'alicepw|Password: (burrow|root)' $(OUT)/smoke-unix-1.log $(OUT)/smoke-unix-2.log \
 		&& echo "UNIX ECHO PASS (no password reached the screen)" \
 		|| { echo "UNIX ECHO FAIL: a password was echoed"; exit 1; }
 # W24-S06 (M24): with the NETDATA disk (/opt/net) and the X disk
@@ -1040,13 +1060,13 @@ usb-all: $(USB_ALL_IMG)
 # M27 one (OVMF, q35 with no PS/2 controller, usb-storage alone, a USB
 # keyboard), every program found and four of them run (not in make test).
 usb-all-smoke: $(USB_ALL_IMG)
-	cp $(USB_ALL_IMG) $(BUILD)/usb-all-test.img
+	cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img
 	SMOKE_NAME=usb-all MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
-		tests/smoke/smoke.sh $(BUILD)/usb-all-test.img tests/smoke/expect/usb-all.txt 600 tests/smoke/keys/usb-all.keys
+		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all.txt 600 tests/smoke/keys/usb-all.keys
 	@if [ -n "$(USB_ALL_GCC)" ] && [ -n "$(USB_ALL_PYDYN)" ]; then \
-		cp $(USB_ALL_IMG) $(BUILD)/usb-all-test.img && \
+		cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img && \
 		SMOKE_NAME=usb-all-gcc MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
-		tests/smoke/smoke.sh $(BUILD)/usb-all-test.img tests/smoke/expect/usb-all-gcc.txt 600 tests/smoke/keys/usb-all-gcc.keys; \
+		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-gcc.txt 600 tests/smoke/keys/usb-all-gcc.keys; \
 	else echo "USB ALL GCC SKIP (make gcc python-dyn puts the compiler on the stick)"; fi
 run-usb-all: $(USB_ALL_IMG) $(BUILD)/run-ovmf-vars.fd
 	$(QEMU) -drive if=pflash,format=raw,unit=0,readonly=on,file=$(OVMF_CODE) -drive if=pflash,format=raw,unit=1,file=$(BUILD)/run-ovmf-vars.fd \
@@ -1064,27 +1084,27 @@ net-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ]; then $(MAKE) --no-print-directory net-smoke-run; 	else echo "NET SMOKE SKIP (make busybox ports builds what it needs)"; fi
 net-smoke-run: $(BUILD)/go-dev.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev.img net 120
-	rm -f $(BUILD)/home-net.img
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$(BUILD)/home-net.img -label burrowhome -size 64 ../workbench
-	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev.img $(BUILD)/home-net.img 240
+	rm -f $(OUT)/home-net.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
+	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev.img $(OUT)/home-net.img 240
 
 # What fork costs (W18-S06, not in make test): forkbench on go.img against
 # tests/smoke/mem-budgets.py (a small fork, a 64 MiB one, a waiting child).
 mem-bench: $(BUILD)/go.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/mem-bench.txt 120 tests/smoke/keys/mem-bench.keys
-	python3 tests/smoke/mem-budgets.py $(BUILD)/smoke-mem-bench.log
+	python3 tests/smoke/mem-budgets.py $(OUT)/smoke-mem-bench.log
 # The framebuffer from a program (W21-S04, not in make test): fbbench's fill
 # and scroll times through /dev/fb0. A baseline only: TCG ignores the WC type.
 fb-bench: $(BUILD)/go.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/fb-bench.txt 120 tests/smoke/keys/fb-bench.keys
-	@grep -a 'fbbench:' $(BUILD)/smoke-fb-bench.log
+	@grep -a 'fbbench:' $(OUT)/smoke-fb-bench.log
 # What a round trip costs (W25-S01, not in make test): user/lat on go.img
 # (getpid, a clock read, pipe, futex, socketpair and loopback TCP
 # ping-pongs; through /dev/lattrace the nucleus's steps of getpid's) against
 # tests/smoke/lat-budgets.py; lat-linux runs the same program on the host.
 lat-bench: $(BUILD)/go.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/lat-bench.txt 180 tests/smoke/keys/lat-bench.keys
-	python3 tests/smoke/lat-budgets.py $(BUILD)/smoke-lat-bench.log
+	python3 tests/smoke/lat-budgets.py $(OUT)/smoke-lat-bench.log
 lat-linux: $(BUILD)/user/lat
 	$(BUILD)/user/lat
 # Four CPUs against one (W20-S08, not in make test): cpubench (C, pthreads)
@@ -1093,7 +1113,7 @@ lat-linux: $(BUILD)/user/lat
 smp-bench: $(BUILD)/go.img
 	SMP=1 MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/smp-bench-1.txt 240 tests/smoke/keys/smp-bench.keys
 	SMP=4 MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/smp-bench-4.txt 240 tests/smoke/keys/smp-bench.keys
-	python3 tests/smoke/smp-budgets.py $(BUILD)/smoke-smp-bench-1.log $(BUILD)/smoke-smp-bench-4.log
+	python3 tests/smoke/smp-budgets.py $(OUT)/smoke-smp-bench-1.log $(OUT)/smoke-smp-bench-4.log
 # How fast the network is (W17-S06, not in make test): a 10 MB download
 # from the host with gofetch and short connections to busybox httpd,
 # against the budgets in tests/smoke/net-budgets.py; on the e1000, virtio-net
@@ -1119,28 +1139,28 @@ dev-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ]; then $(MAKE) --no-print-directory dev-smoke-run; \
 	else echo "DEV SMOKE SKIP (make busybox ports builds what the workbench needs)"; fi
 dev-smoke-run: $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-1.txt) $(call xp,tests/smoke/expect/dev-2.txt) $(call xp,tests/smoke/expect/dev-ext2-1.txt) $(call xp,tests/smoke/expect/dev-ext2-2.txt)
-	rm -f $(BUILD)/home-test.img
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$(BUILD)/home-test.img -label burrowhome -size 64 ../workbench
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/home-test.img,1) $(FIXED_RTC)" \
+	rm -f $(OUT)/home-test.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-test.img -label burrowhome -size 64 ../workbench
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-test.img,1) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-1.txt) 120 tests/smoke/keys/dev-1.keys
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/home-test.img,1)" \
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-test.img,1)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-2.txt) 90 tests/smoke/keys/dev-2.keys
-	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(BUILD)/home-test.img >/dev/null && echo "HOME DISK PASS (fsck.fat after two boots)"; \
+	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(OUT)/home-test.img >/dev/null && echo "HOME DISK PASS (fsck.fat after two boots)"; \
 	else echo "HOME DISK SKIP (no fsck.fat)"; fi
-	@if command -v mdir >/dev/null; then mdir -i $(BUILD)/home-test.img ::hello.c | grep -q 2030-01-02 \
+	@if command -v mdir >/dev/null; then mdir -i $(OUT)/home-test.img ::hello.c | grep -q 2030-01-02 \
 		&& echo "HOME DATES PASS (a file saved on Burrow carries the RTC's date)" \
 		|| { echo "HOME DATES FAIL: hello.c is not dated 2030-01-02"; exit 1; }; \
 	else echo "HOME DATES SKIP (no mtools)"; fi
 	# W19-S02: the same two boots on an ext2 home (mke2fs -d of workbench/),
 	# then e2fsck and debugfs check what the kernel wrote.
-	rm -f $(BUILD)/home-ext2.img
-	$(MKE2FS) -q -F -t ext2 -L BURROWHOME -E root_owner=0:0 -d workbench $(BUILD)/home-ext2.img 64M
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/home-ext2.img,1) $(FIXED_RTC)" \
+	rm -f $(OUT)/home-ext2.img
+	$(MKE2FS) -q -F -t ext2 -L BURROWHOME -E root_owner=0:0 -d workbench $(OUT)/home-ext2.img 64M
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-ext2.img,1) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-ext2-1.txt) 120 tests/smoke/keys/dev-1.keys
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(BUILD)/home-ext2.img,1)" \
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-ext2.img,1)" \
 		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-ext2-2.txt) 90 tests/smoke/keys/dev-2.keys
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/home-ext2.img >/dev/null && echo "EXT2 HOME PASS (e2fsck after two boots)"
-	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "stat /hello.c" $(BUILD)/home-ext2.img 2>/dev/null | grep -q "mtime:.*2030" \
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/home-ext2.img >/dev/null && echo "EXT2 HOME PASS (e2fsck after two boots)"
+	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "stat /hello.c" $(OUT)/home-ext2.img 2>/dev/null | grep -q "mtime:.*2030" \
 		&& echo "EXT2 HOME DATES PASS (hello.c carries the RTC's date)" \
 		|| { echo "EXT2 HOME DATES FAIL: hello.c is not dated 2030"; exit 1; }
 
@@ -1224,21 +1244,21 @@ GCC_TESTS := tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh tests/gcc/pyd
 $(BUILD)/gcc-tests.img: $(GCC_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) Makefile | $(BUILD)
 	rm -rf $(BUILD)/gcc-tests && mkdir -p $(BUILD)/gcc-tests && cp -R tests/gcc/list.sh tests/gcc/ports.sh tests/gcc/cxx.sh tests/gcc/pydyn.sh tests/gcc/demo.sh tests/gcc/bench.sh tests/gcc/src tests/gcc/cxx tests/gcc/pyext user/cxx/cxxtest.cpp $(GCC_PORT_SRC) $(BUILD)/gcc-tests/
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label gcctests -size 40 ../$(BUILD)/gcc-tests
-GCC_DRIVES = $(call virtio_drive,$(BUILD)/gcc-test-root.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/gcc-tests.img)
+GCC_DRIVES = $(call virtio_drive,$(OUT)/gcc-test-root.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/gcc-tests.img)
 gcc-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/gcc-root/bin/gcc ]; then $(MAKE) --no-print-directory gcc-smoke-run; \
 	else echo "GCC SMOKE SKIP (make busybox gcc builds what it needs)"; fi
 gcc-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.img $(BUILD)/gcc-tests.img tests/gcc/compare.py
-	rm -f $(BUILD)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/gcc-test-root.img 256M
-	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/list.sh $$w/list > $(BUILD)/gcc-list-host.txt 2>&1; rm -rf $$w
+	rm -f $(OUT)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/gcc-test-root.img 256M
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/list.sh $$w/list > $(OUT)/gcc-list-host.txt 2>&1; rm -rf $$w
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc.txt 900 tests/smoke/keys/gcc.keys
-	python3 tests/gcc/compare.py $(BUILD)/gcc-list-host.txt $(BUILD)/smoke-gcc.log
-	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/cxx.sh $$w/cxx user/cxx/cxxtest.cpp > $(BUILD)/gcc-cxx-host.txt 2>&1; rm -rf $$w
+	python3 tests/gcc/compare.py $(OUT)/gcc-list-host.txt $(OUT)/smoke-gcc.log
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/cxx.sh $$w/cxx user/cxx/cxxtest.cpp > $(OUT)/gcc-cxx-host.txt 2>&1; rm -rf $$w
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-cxx.txt 1800 tests/smoke/keys/gcc-cxx.keys
-	python3 tests/gcc/compare.py $(BUILD)/gcc-cxx-host.txt $(BUILD)/smoke-gcc-cxx.log
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-test-root.img >/dev/null \
+	python3 tests/gcc/compare.py $(OUT)/gcc-cxx-host.txt $(OUT)/smoke-gcc-cxx.log
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/gcc-test-root.img >/dev/null \
 		&& echo "GCC DISK PASS (e2fsck after compiling on the root)" \
 		|| { echo "GCC SMOKE FAIL: e2fsck rejects build/gcc-test-root.img"; exit 1; }
 # W30-S03: make gcc-ports-smoke: burrow on go-unix.img (a fresh 512 MiB
@@ -1255,10 +1275,10 @@ gcc-ports-smoke:
 	else echo "GCC PORTS SMOKE SKIP (make busybox gcc ports builds what it needs)"; fi
 gcc-ports-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.img $(BUILD)/gcc-tests.img tests/gcc/compare.py
 	rm -f $(BUILD)/gcc-ports-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/gcc-ports-root.img 512M
-	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/ports.sh $$w/ports $(GCC_LUA_TGZ) $(GCC_BB_TBZ) $(BUILD)/busybox.config > $(BUILD)/gcc-ports-host.txt 2>&1; rm -rf $$w
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/ports.sh $$w/ports $(GCC_LUA_TGZ) $(GCC_BB_TBZ) $(BUILD)/busybox.config > $(OUT)/gcc-ports-host.txt 2>&1; rm -rf $$w
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_PORTS_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-ports.txt 3600 tests/smoke/keys/gcc-ports.keys
-	python3 tests/gcc/compare.py $(BUILD)/gcc-ports-host.txt $(BUILD)/smoke-gcc-ports.log
+	python3 tests/gcc/compare.py $(OUT)/gcc-ports-host.txt $(OUT)/smoke-gcc-ports.log
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-ports-root.img >/dev/null \
 		&& echo "GCC PORTS DISK PASS (e2fsck after two builds on the root)" \
 		|| { echo "GCC PORTS SMOKE FAIL: e2fsck rejects build/gcc-ports-root.img"; exit 1; }
@@ -1279,12 +1299,12 @@ gcc-pyext-smoke:
 		$(MAKE) --no-print-directory gcc-pyext-smoke-run; \
 	else echo "GCC PYEXT SMOKE SKIP (make busybox gcc python-dyn builds what it needs)"; fi
 gcc-pyext-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.img $(BUILD)/gcc-tests.img $(BUILD)/pydyn-data.img tests/gcc/compare.py
-	rm -f $(BUILD)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/gcc-test-root.img 256M
-	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/pydyn.sh $$w/pydyn $(abspath $(BUILD)/pydyn-root/bin/python3) > $(BUILD)/gcc-pyext-host.txt 2>&1; rm -rf $$w
+	rm -f $(OUT)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/gcc-test-root.img 256M
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/pydyn.sh $$w/pydyn $(abspath $(BUILD)/pydyn-root/bin/python3) > $(OUT)/gcc-pyext-host.txt 2>&1; rm -rf $$w
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_PYEXT_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-pyext.txt 1800 tests/smoke/keys/gcc-pyext.keys
-	python3 tests/gcc/compare.py $(BUILD)/gcc-pyext-host.txt $(BUILD)/smoke-gcc-pyext.log
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-test-root.img >/dev/null \
+	python3 tests/gcc/compare.py $(OUT)/gcc-pyext-host.txt $(OUT)/smoke-gcc-pyext.log
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/gcc-test-root.img >/dev/null \
 		&& echo "GCC PYEXT DISK PASS (e2fsck after pip built an extension on the root)" \
 		|| { echo "GCC PYEXT SMOKE FAIL: e2fsck rejects build/gcc-test-root.img"; exit 1; }
 # W30-S06, the M30 demo: make gcc-demo-smoke (in make test): burrow on
@@ -1298,20 +1318,20 @@ gcc-demo-smoke:
 		$(MAKE) --no-print-directory gcc-demo-smoke-run; \
 	else echo "GCC DEMO SMOKE SKIP (make busybox ports gcc python-dyn builds what it needs)"; fi
 gcc-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.img $(BUILD)/gcc-tests.img $(BUILD)/pydyn-data.img tests/gcc/compare.py
-	rm -f $(BUILD)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/gcc-test-root.img 256M
-	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/demo.sh $$w/demo $(GCC_LUA_TGZ) user/cxx/cxxtest.cpp $(abspath $(BUILD)/pydyn-root/bin/python3) > $(BUILD)/gcc-demo-host.txt 2>&1; rm -rf $$w
+	rm -f $(OUT)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/gcc-test-root.img 256M
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/demo.sh $$w/demo $(GCC_LUA_TGZ) user/cxx/cxxtest.cpp $(abspath $(BUILD)/pydyn-root/bin/python3) > $(OUT)/gcc-demo-host.txt 2>&1; rm -rf $$w
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_PYEXT_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-demo.txt 2400 tests/smoke/keys/gcc-demo.keys
-	python3 tests/gcc/compare.py $(BUILD)/gcc-demo-host.txt $(BUILD)/smoke-gcc-demo.log
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/gcc-test-root.img >/dev/null \
+	python3 tests/gcc/compare.py $(OUT)/gcc-demo-host.txt $(OUT)/smoke-gcc-demo.log
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/gcc-test-root.img >/dev/null \
 		&& echo "GCC DEMO DISK PASS (e2fsck after the demo's builds on the root)" \
 		|| { echo "GCC DEMO SMOKE FAIL: e2fsck rejects build/gcc-test-root.img"; exit 1; }
 gcc-bench: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.img $(BUILD)/gcc-tests.img tests/smoke/gcc-budgets.py
-	rm -f $(BUILD)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/gcc-test-root.img 256M
-	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/bench.sh $$w/bench $(GCC_LUA_TGZ) > $(BUILD)/gcc-bench-host.txt 2>&1; rm -rf $$w
+	rm -f $(OUT)/gcc-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/gcc-test-root.img 256M
+	w=$$(mktemp -d) && PATH=$(abspath $(BUILD)/gcc-root/bin):$$PATH sh tests/gcc/bench.sh $$w/bench $(GCC_LUA_TGZ) > $(OUT)/gcc-bench-host.txt 2>&1; rm -rf $$w
 	MEM=$(GCC_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(GCC_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/gcc-bench.txt 2400 tests/smoke/keys/gcc-bench.keys
-	python3 tests/smoke/gcc-budgets.py $(BUILD)/gcc-bench-host.txt $(BUILD)/smoke-gcc-bench.log $(ACCEL)
+	python3 tests/smoke/gcc-budgets.py $(OUT)/gcc-bench-host.txt $(OUT)/smoke-gcc-bench.log $(ACCEL)
 python-census:
 	tests/regression/census-python.sh $(BUILD)
 $(BUILD)/python-data.img: $(BUILD)/python-root/bin/python3 user/python/python.env $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
@@ -1342,11 +1362,11 @@ python-smoke:
 # a fresh ext2 home (made by mke2fs for every run, on virtio-blk: BUG-0066,
 # IDE takes milliseconds a command), tests/py/proc_check.py, a venv with
 # pip on the home; e2fsck checks the home afterwards.
-PY_HOME_DRIVE = $(call virtio_drive,$(BUILD)/py-home.img)
+PY_HOME_DRIVE = $(call virtio_drive,$(OUT)/py-home.img)
 python-smoke-run: $(BUILD)/go-busybox.img $(BUILD)/python-data.img $(BUILD)/py-tests.img
-	rm -f $(BUILD)/py-home.img && $(MKE2FS) -q -F -t ext2 -L BURROWHOME -E root_owner=0:0 $(BUILD)/py-home.img 256M
+	rm -f $(OUT)/py-home.img && $(MKE2FS) -q -F -t ext2 -L BURROWHOME -E root_owner=0:0 $(OUT)/py-home.img 256M
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_DRIVES) $(PY_HOME_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/python.txt 1500 tests/smoke/keys/python.keys
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/py-home.img >/dev/null \
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/py-home.img >/dev/null \
 		|| { echo "PYTHON SMOKE FAIL: e2fsck rejects build/py-home.img"; exit 1; }
 
 # W29-S05: the REPL in st (python-smoke-st): go-dev.img with the X disk and
@@ -1379,13 +1399,13 @@ python-net-smoke-run: $(BUILD)/go-busybox-dhcp.img $(BUILD)/python-data.img $(BU
 # host, a pool on every CPU, a report the host fetches and checks:
 # tests/smoke/python-demo.sh, pydemo-host.py); e2fsck checks the root
 # afterwards (skips without make busybox net-ports python).
-PY_DEMO_DRIVES = $(call virtio_drive,$(BUILD)/py-demo-root.img) $(call virtio_drive,$(BUILD)/python-data.img) 	$(call virtio_drive,$(BUILD)/py-tests.img) $(NET_DRIVE)
+PY_DEMO_DRIVES = $(call virtio_drive,$(OUT)/py-demo-root.img) $(call virtio_drive,$(BUILD)/python-data.img) 	$(call virtio_drive,$(BUILD)/py-tests.img) $(NET_DRIVE)
 python-demo-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/python-root/bin/python3 ] && [ -f $(BUILD)/net-root/bin/curl ]; then 		$(MAKE) --no-print-directory python-demo-smoke-run; else echo "PYTHON DEMO SMOKE SKIP (make busybox net-ports python builds what it needs)"; fi
 python-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/python-data.img $(BUILD)/py-tests.img $(BUILD)/net-data.img
-	rm -f $(BUILD)/py-demo-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(BUILD)/py-demo-root.img 256M
+	rm -f $(OUT)/py-demo-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/py-demo-root.img 256M
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_DEMO_DRIVES)" tests/smoke/python-demo.sh $(BUILD) $(BUILD)/go-unix.img 1500
-	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(BUILD)/py-demo-root.img >/dev/null 		|| { echo "PYTHON DEMO SMOKE FAIL: e2fsck rejects build/py-demo-root.img"; exit 1; }
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/py-demo-root.img >/dev/null 		|| { echo "PYTHON DEMO SMOKE FAIL: e2fsck rejects build/py-demo-root.img"; exit 1; }
 
 # How fast Python is (W29-S06, not in make test): tests/py/bench.py on
 # go-busybox.img with the PYDATA and PYTESTS disks (on virtio-blk, as the
@@ -1396,8 +1416,8 @@ python-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)
 PY_BENCH_DRIVES = $(call virtio_drive,$(BUILD)/python-data.img) $(call virtio_drive,$(BUILD)/py-tests.img)
 python-bench: $(BUILD)/go-busybox.img $(BUILD)/python-data.img $(BUILD)/py-tests.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(PY_BENCH_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/python-bench.txt 1200 tests/smoke/keys/python-bench.keys
-	taskset -c 0-3 $(BUILD)/python-root/bin/python3 -I tests/py/bench.py > $(BUILD)/pybench-host.txt
-	python3 tests/smoke/python-budgets.py $(BUILD)/smoke-python-bench.log $(BUILD)/pybench-host.txt
+	taskset -c 0-3 $(BUILD)/python-root/bin/python3 -I tests/py/bench.py > $(OUT)/pybench-host.txt
+	python3 tests/smoke/python-budgets.py $(OUT)/smoke-python-bench.log $(OUT)/pybench-host.txt
 
 # CPython's own tests (W29-S03): python-host-tests runs
 # tests/py/regrtest-list.txt on the host with build/python-root and the
@@ -1434,8 +1454,8 @@ ssh-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/net-root/bin/dropbear ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory ssh-smoke-run; \
 	else echo "SSH SMOKE SKIP (make busybox ports net-ports, and an ssh client on the host)"; fi
 ssh-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img
-	cp $(BUILD)/root-test.img $(BUILD)/ssh-root.img
-	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/ssh-smoke.sh $(BUILD) $(BUILD)/go-unix.img $(BUILD)/ssh-root.img 420
+	cp $(BUILD)/root-test.img $(OUT)/ssh-root.img
+	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/ssh-smoke.sh $(BUILD) $(BUILD)/go-unix.img $(OUT)/ssh-root.img 420
 # The browser (W24-S04): `make browser` builds NetSurf's framebuffer front
 # end on libnsfb's X surface into build/net-root (scripts/browser.sh,
 # pinned downloads in ~/.cache/burrow-net; needs make x11 net-ports).
@@ -1456,8 +1476,8 @@ browser-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/net-data.i
 # key logins and a 4 MiB scp each way, then per cipher a stream alone;
 # budgets in tests/smoke/ssh-budgets.py (W24-S06).
 ssh-bench: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img
-	cp $(BUILD)/root-test.img $(BUILD)/ssh-root.img
-	SSH_MODE=bench MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/ssh-smoke.sh $(BUILD) $(BUILD)/go-unix.img $(BUILD)/ssh-root.img 420
+	cp $(BUILD)/root-test.img $(OUT)/ssh-root.img
+	SSH_MODE=bench MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/ssh-smoke.sh $(BUILD) $(BUILD)/go-unix.img $(OUT)/ssh-root.img 420
 	@grep -a "SSH BENCH" $(BUILD)/ssh-host.log
 	python3 tests/smoke/ssh-budgets.py $(BUILD)/ssh-host.log
 # The desktop as a user (W25-S05): go-unix.img on a fresh test root (made
@@ -1469,12 +1489,12 @@ unix-desktop-smoke:
 	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory unix-desktop-smoke-run; \
 	else echo "UNIX DESKTOP SMOKE SKIP (make x11 busybox net-ports browser, and an ssh client on the host)"; fi
 unix-desktop-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img $(BUILD)/x11-data.img
-	cp $(BUILD)/root-test.img $(BUILD)/unix-desktop-root.img
-	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/unix-desktop.sh $(BUILD) $(BUILD)/go-unix.img $(BUILD)/unix-desktop-root.img 600
+	cp $(BUILD)/root-test.img $(OUT)/unix-desktop-root.img
+	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/unix-desktop.sh $(BUILD) $(BUILD)/go-unix.img $(OUT)/unix-desktop-root.img 600
 # browser-bench (W24-S06; not in make test): browser-smoke's boot, then
 # NetSurf's first page against tests/smoke/browser-budgets.py.
 browser-bench: browser-smoke-run
-	python3 tests/smoke/browser-budgets.py $(BUILD)/smoke-browser.log
+	python3 tests/smoke/browser-budgets.py $(OUT)/smoke-browser.log
 
 # virtio-blk (W23-S04): disk-smoke, dev-smoke and unix-smoke again with
 # their data disks on virtio (vda, vdb), checked against expect files
@@ -1491,14 +1511,14 @@ $(BUILD)/go-dev-dhcp.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-dev.
 		-payload kargs=$(BUILD)/kargs-dhcp.txt >/dev/null
 virtio-net-smoke: $(BUILD)/go-dev-dhcp.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=virtio-net-pci tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-dhcp.img net 120
-	@grep -aq '\[virtionet\] INFO: eth0 52:54:00:12:34:56, link up' $(BUILD)/smoke-net.log \
-		&& grep -aq '\[net\] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease' $(BUILD)/smoke-net.log \
-		&& grep -aq '\[virtionet\] INFO: 10.0.2.2 is at' $(BUILD)/smoke-net.log \
+	@grep -aq '\[virtionet\] INFO: eth0 52:54:00:12:34:56, link up' $(OUT)/smoke-net.log \
+		&& grep -aq '\[net\] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease' $(OUT)/smoke-net.log \
+		&& grep -aq '\[virtionet\] INFO: 10.0.2.2 is at' $(OUT)/smoke-net.log \
 		&& echo "VIRTIO NET PASS (virtio-net's eth0 took 10.0.2.15/24 from DHCP)" \
 		|| { echo "VIRTIO NET FAIL: no virtio-net card, lease or ARP answer in build/smoke-net.log"; exit 1; }
-	rm -f $(BUILD)/home-net.img
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$(BUILD)/home-net.img -label burrowhome -size 64 ../workbench
-	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=virtio-net-pci tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-dhcp.img $(BUILD)/home-net.img 240
+	rm -f $(OUT)/home-net.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
+	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=virtio-net-pci tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-dhcp.img $(OUT)/home-net.img 240
 # W28-S01: net-smoke's two parts once more on the 82574L (QEMU's e1000e,
 # driven by drivers/e1000 on MSI), the address from DHCP.
 nic-smoke:
@@ -1506,14 +1526,14 @@ nic-smoke:
 	else echo "NIC SMOKE SKIP (make busybox ports builds what it needs)"; fi
 nic-smoke-run: $(BUILD)/go-dev-dhcp.img
 	SMOKE_NAME=net-e1000e MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=e1000e tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-dhcp.img net 120
-	@grep -aq '\[e1000\] INFO: eth0: 82574L, 52:54:00:12:34:56, link up, msi line' $(BUILD)/smoke-net-e1000e.log \
-		&& grep -aq '\[net\] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease' $(BUILD)/smoke-net-e1000e.log \
-		&& grep -aq '\[e1000\] INFO: 10.0.2.2 is at' $(BUILD)/smoke-net-e1000e.log \
+	@grep -aq '\[e1000\] INFO: eth0: 82574L, 52:54:00:12:34:56, link up, msi line' $(OUT)/smoke-net-e1000e.log \
+		&& grep -aq '\[net\] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease' $(OUT)/smoke-net-e1000e.log \
+		&& grep -aq '\[e1000\] INFO: 10.0.2.2 is at' $(OUT)/smoke-net-e1000e.log \
 		&& echo "E1000E NET PASS (the 82574L's eth0 took 10.0.2.15/24 from DHCP, on MSI)" \
 		|| { echo "E1000E NET FAIL: no 82574L, lease or ARP answer in build/smoke-net-e1000e.log"; exit 1; }
-	rm -f $(BUILD)/home-net.img
-	cd kernel && $(GO) run ./cmd/mkfat -o ../$(BUILD)/home-net.img -label burrowhome -size 64 ../workbench
-	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=e1000e tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-dhcp.img $(BUILD)/home-net.img 240
+	rm -f $(OUT)/home-net.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
+	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=e1000e tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-dhcp.img $(OUT)/home-net.img 240
 
 # The disks' speed (W23-S04, not in make test): the kernel writes and reads
 # 64 MiB of a scratch disk at boot (kargs diskbench=), on IDE then virtio,
@@ -1526,16 +1546,16 @@ disk-bench: $(BUILD)/go-diskbench-hdb.img $(BUILD)/go-diskbench-vda.img $(BUILD)
 	rm -f $(BUILD)/bench.img && truncate -s 80M $(BUILD)/bench.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call ide_drive,$(BUILD)/bench.img,1)" \
 		tests/smoke/smoke.sh $(BUILD)/go-diskbench-hdb.img tests/smoke/expect/disk-bench.txt 300 tests/smoke/keys/disk-bench.keys
-	cp $(BUILD)/smoke-disk-bench.log $(BUILD)/disk-bench-ide.log
+	cp $(OUT)/smoke-disk-bench.log $(BUILD)/disk-bench-ide.log
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call virtio_drive,$(BUILD)/bench.img)" \
 		tests/smoke/smoke.sh $(BUILD)/go-diskbench-vda.img tests/smoke/expect/disk-bench.txt 300 tests/smoke/keys/disk-bench.keys
-	cp $(BUILD)/smoke-disk-bench.log $(BUILD)/disk-bench-virtio.log
+	cp $(OUT)/smoke-disk-bench.log $(BUILD)/disk-bench-virtio.log
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call ahci_drive,$(BUILD)/bench.img,1)" \
 		tests/smoke/smoke.sh $(BUILD)/go-diskbench-sda.img tests/smoke/expect/disk-bench.txt 300 tests/smoke/keys/disk-bench.keys
-	cp $(BUILD)/smoke-disk-bench.log $(BUILD)/disk-bench-ahci.log
+	cp $(OUT)/smoke-disk-bench.log $(BUILD)/disk-bench-ahci.log
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call nvme_drive,$(BUILD)/bench.img,1)" \
 		tests/smoke/smoke.sh $(BUILD)/go-diskbench-nvme0n1.img tests/smoke/expect/disk-bench.txt 300 tests/smoke/keys/disk-bench.keys
-	cp $(BUILD)/smoke-disk-bench.log $(BUILD)/disk-bench-nvme.log
+	cp $(OUT)/smoke-disk-bench.log $(BUILD)/disk-bench-nvme.log
 	python3 tests/smoke/disk-budgets.py $(BUILD)/disk-bench-ide.log $(BUILD)/disk-bench-virtio.log $(BUILD)/disk-bench-ahci.log $(BUILD)/disk-bench-nvme.log
 $(BUILD)/virtio-expect/%.txt: tests/smoke/expect/%.txt tests/smoke/virtio-expect.py
 	@mkdir -p $(dir $@)
@@ -1601,19 +1621,19 @@ census:
 # W21-S01: stage2 sets a VBE mode from a "video" payload: an odd one with a
 # padded scanline (4F06), and one the BIOS does not have (reported, boots on).
 vbe-smoke: $(BOOT_PARTS)
-	@mkdir -p $(BUILD)/vbe
-	$(BUILD)/mkimage -o $(BUILD)/vbe/odd.img -stage1 $(BUILD)/stage1.bin -stage2 $(BUILD)/stage2.bin \
+	@mkdir -p $(OUT)/vbe
+	$(BUILD)/mkimage -o $(OUT)/vbe/odd.img -stage1 $(BUILD)/stage1.bin -stage2 $(BUILD)/stage2.bin \
 		-payload loader=$(BUILD)/loader.bin -payload nucleus=$(BUILD)/nucleus.disk.elf -video 1280x1024x32,5248 >/dev/null
-	$(BUILD)/mkimage -o $(BUILD)/vbe/none.img -stage1 $(BUILD)/stage1.bin -stage2 $(BUILD)/stage2.bin \
+	$(BUILD)/mkimage -o $(OUT)/vbe/none.img -stage1 $(BUILD)/stage1.bin -stage2 $(BUILD)/stage2.bin \
 		-payload loader=$(BUILD)/loader.bin -payload nucleus=$(BUILD)/nucleus.disk.elf -video 1000x700x32 >/dev/null
-	QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/vbe/odd.img tests/smoke/expect/vbe-odd.txt
-	QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/vbe/none.img tests/smoke/expect/vbe-none.txt
+	QEMU="$(QEMU)" tests/smoke/smoke.sh $(OUT)/vbe/odd.img tests/smoke/expect/vbe-odd.txt
+	QEMU="$(QEMU)" tests/smoke/smoke.sh $(OUT)/vbe/none.img tests/smoke/expect/vbe-none.txt
 
 # kernel/fs/fat against mkfs.fat/fsck.fat/mtools, both ways (skips without them).
 # W22-S02: sound. go.img with an AC'97 whose output QEMU records in a WAV
 # file; tone plays 440 Hz then 880 Hz through /dev/dsp, and
 # tests/smoke/checkwav.py measures both.
-SOUND_WAV := $(BUILD)/sound-smoke.wav
+SOUND_WAV := $(OUT)/sound-smoke.wav
 sound-smoke: $(BUILD)/go.img
 	rm -f $(SOUND_WAV)
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="-audiodev wav,id=snd0,path=$(SOUND_WAV) -device AC97,audiodev=snd0" \
@@ -1625,7 +1645,7 @@ sound-smoke: $(BUILD)/go.img
 # ICH9's (skipped without ovmf), then doom-smoke's recording on intel-hda
 # (skipped without make doom); checkwav.py measures each.
 HDA_SOUND = -audiodev wav,id=snd0,path=$(1) -device $(2) -device hda-output,audiodev=snd0
-HDA_WAV  := $(BUILD)/hda-smoke.wav
+HDA_WAV  := $(OUT)/hda-smoke.wav
 hda-smoke: $(BUILD)/go.img $(BUILD)/go-uefi.img
 	rm -f $(HDA_WAV)
 	SMOKE_NAME=sound-hda MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call HDA_SOUND,$(HDA_WAV),intel-hda)" \
@@ -1699,8 +1719,8 @@ fb-smoke-x11: $(BUILD)/go-dev-odd.img $(BUILD)/x11-data.img
 # W20-S04: the machine's ACPI tables on four CPUs, and a real power-off
 # (ACPI S5, with no debug-exit device: QEMU must turn itself off).
 acpi-smoke: $(BUILD)/disk.img
-	@mkdir -p $(BUILD)/acpi && cp $(BUILD)/disk.img $(BUILD)/acpi/disk.img
-	SMP=4 QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/acpi/disk.img tests/smoke/expect/acpi-smp.txt
+	@mkdir -p $(OUT)/acpi && cp $(BUILD)/disk.img $(OUT)/acpi/disk.img
+	SMP=4 QEMU="$(QEMU)" tests/smoke/smoke.sh $(OUT)/acpi/disk.img tests/smoke/expect/acpi-smp.txt
 poweroff-smoke: $(BUILD)/go.img
 	QEMU="$(QEMU)" QEMU_CPU="$(QEMU_CPU)" MEM=$(GO_MEM) python3 tests/smoke/poweroff.py $(BUILD)/go.img 90
 

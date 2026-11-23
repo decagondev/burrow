@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-23 — E32.F01: the suite in parallel
+Did:       `make ACCEL=kvm test-par` (docs/05-testing/PARALLEL_SUITE.md): every target of `make test` after the quick serial steps is a job, on 4 CPUs and on 1, in its own `build/par/<cpus>/<target>` (`OUT`, which the scripts see as `SMOKE_OUT`), with its own block of host ports (`PORT_BASE`, `tests/smoke/ports.sh`) and every disk it does not own attached `snapshot=on` by smoke.sh. `tests/parallel.py` builds the images first from make's own database, runs four jobs and at most twelve guest CPUs at once, longest first, never retries, and calls a job three times past its last time a hang; `tests/parcompare.py` checks a run against a serial log's PASS lines. 89 jobs in 51-53 minutes, where the serial suite takes about seven hours for both counts; runs 4, 5 and 6 green in a row with no serial PASS line missing, and the serial `make test` on 4 CPUs green with `OUT` unset.
+Surprise:  the first run failed only where ssh met the Windows drive: a key under `/mnt/c` is mode 0777, which OpenSSH refuses, so the ssh folders stay on Linux's file system, one per job. The two waits that load found were both keys arriving early: the Enter after a long line on QEMU's USB keyboard (its queue holds 16 events; `keyslint: waits for the echo`) and `exit`'s first key echoed before ash's prompt.
+Learned:   a parallel suite is a load test of every wait in every keys file; each failure was a wait that the serial suite's idle host had hidden.
+Next:      W31-S01, Node 24 cross-built for musl, and its census.
+Links:     E32.F01, BUG-0033
+
 ## 2026-11-22 — The first real PC boots Burrow to a login
 Did:       a Lenovo ThinkCentre E73 (i5-4430S, Intel H81, AMI UEFI) boots `burrow-all-usb.img` from a USB stick to `burrow login:`; root runs Python 3.14, Freedoom and the X desktop with a USB keyboard and mouse. Twelve bugs from the firmware's first line to the login, each found from a photo of the screen: the loader's lines and the Go kernel's panic on the screen (BUG-0071, BUG-0073), memory the firmware keeps (BUG-0072), one CPU above 4 GiB (BUG-0074), the xHCI's BAR, port routing, port power and hot-plug (BUG-0075, BUG-0076, BUG-0078), enumeration tries, control-transfer errors and retries (BUG-0079..0081), the boot waiting for a late stick (BUG-0082), and a report of a missing root plus `dmesg` (BUG-0077). The stick now carries GCCDATA and PYDYN when they are built.
 Surprise:  QEMU hid every one of them: its firmware leaves page 1 free, its xHCI keeps its capabilities in 16 KiB, powers its ports and never loses a packet, and its USB stick is there the moment the drivers start.

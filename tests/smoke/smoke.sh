@@ -37,7 +37,26 @@ set -euo pipefail
 IMG="$1"; EXPECT="$2"; TIMEOUT="${3:-20}"; KEYS="${4:-}"
 QEMU="${QEMU:-qemu-system-x86_64}"
 NAME="${SMOKE_NAME:-$(basename "$EXPECT" .txt)}"
-LOG="$(dirname "$IMG")/smoke-${NAME}.log"
+LOG="${SMOKE_OUT:-$(dirname "$IMG")}/smoke-${NAME}.log"
+
+# E32.F01: under tests/parallel.py (SMOKE_OUT, a folder of the job's own) a
+# disk outside that folder is shared with boots running beside this one, so
+# it is attached snapshot=on: the guest's writes go to a temporary overlay and
+# the file is never opened for writing (QEMU's lock would refuse a second
+# writer). Disks the job writes and checks are its own copies in SMOKE_OUT.
+OUT_ABS=""; [ -n "${SMOKE_OUT:-}" ] && { mkdir -p "$SMOKE_OUT"; OUT_ABS="$(realpath "$SMOKE_OUT")"; }
+shared() {   # prints ,snapshot=on for a shared file
+  [ -n "$OUT_ABS" ] || return 0
+  case "$(realpath -m "$1")" in "$OUT_ABS"/*) ;; *) printf ',snapshot=on' ;; esac
+}
+EXTRA=()
+prev=""
+for word in ${QEMU_EXTRA:-}; do
+  if [ "$prev" = -drive ] && [[ "$word" =~ (^|,)file=([^,]+) ]] && [[ "$word" != *readonly=on* ]]; then
+    word="$word$(shared "${BASH_REMATCH[2]}")"
+  fi
+  EXTRA+=("$word"); prev="$word"
+done
 
 MONITOR=()
 rm -f "$LOG"
@@ -65,12 +84,13 @@ fi
 DEBUG_EXIT=(-device isa-debug-exit,iobase=0xf4,iosize=0x04); WANT_STATUS=33
 if [ "${POWEROFF:-}" = acpi ]; then DEBUG_EXIT=(); WANT_STATUS=0; fi
 
-BOOT=(-drive "file=$IMG,format=raw,if=ide,index=0,media=disk")
+SNAP="$(shared "$IMG")"
+BOOT=(-drive "file=$IMG,format=raw,if=ide,index=0,media=disk$SNAP")
 if [ "${BOOT_IF:-ide}" = usb ]; then
-  BOOT=(-device qemu-xhci,id=bootxhci -drive "file=$IMG,format=raw,if=none,id=bootstick"
+  BOOT=(-device qemu-xhci,id=bootxhci -drive "file=$IMG,format=raw,if=none,id=bootstick$SNAP"
         -device usb-storage,bus=bootxhci.0,drive=bootstick,bootindex=0)
 elif [ "${BOOT_IF:-ide}" = usbhub ]; then
-  BOOT=(-device qemu-xhci,id=bootxhci -device usb-hub,bus=bootxhci.0,port=1 -drive "file=$IMG,format=raw,if=none,id=bootstick"
+  BOOT=(-device qemu-xhci,id=bootxhci -device usb-hub,bus=bootxhci.0,port=1 -drive "file=$IMG,format=raw,if=none,id=bootstick$SNAP"
         -device usb-storage,bus=bootxhci.0,port=1.1,drive=bootstick)   # no bootindex: OVMF matches no hub path
 fi
 
@@ -84,7 +104,7 @@ set +e
 timeout "$TIMEOUT" "$QEMU" -machine "${MACHINE:-pc}" -cpu "${QEMU_CPU:-$CPU_DEFAULT}" -m "${MEM:-128M}" -smp "${SMP:-1}" "${ACCEL_ARGS[@]}" \
   "${FIRMWARE[@]}" "${BOOT[@]}" \
   "${DEBUG_EXIT[@]}" \
-  "${MONITOR[@]}" ${QEMU_EXTRA:-} -serial "file:$LOG" -display none "${NO_REBOOT[@]}"
+  "${MONITOR[@]}" "${EXTRA[@]}" -serial "file:$LOG" -display none "${NO_REBOOT[@]}"
 STATUS=$?
 # QEMU is gone, so nothing sendkeys still waits for can come (W29-S03: a
 # panic left it polling the log until its own deadline, hours for a long run)

@@ -12,16 +12,18 @@
 # Usage: tests/smoke/python-net.sh <build-dir> <img> [timeout]
 set -euo pipefail
 B="$1" IMG="$2" TIMEOUT="${3:-600}"
+W="${SMOKE_OUT:-$B}"; mkdir -p "$W"   # E32.F01: what this run writes (its own folder under tests/parallel.py)
+. tests/smoke/ports.sh
 # W29-S05: a wheel for pip (tests/smoke/mkwheel.py), served at /wheels/
-rm -rf "$B/py-wheels" && python3 tests/smoke/mkwheel.py "$B/py-wheels/wheels" > /dev/null
-export NET_WWW_MORE="$B/py-wheels"
-FWD=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-python3 tests/smoke/fetch.py sha "$FWD" census.py tests/py/census.py > "$B/python-net-fetch.log" 2>&1 &
+rm -rf "$W/py-wheels" && python3 tests/smoke/mkwheel.py "$W/py-wheels/wheels" > /dev/null
+export NET_WWW_MORE="$W/py-wheels"
+FWD=$(free_port)
+python3 tests/smoke/fetch.py sha "$FWD" census.py tests/py/census.py > "$W/python-net-fetch.log" 2>&1 &
 FETCH=$!
 trap 'kill $FETCH 2>/dev/null || true' EXIT
 NIC_FWD=",hostfwd=tcp:127.0.0.1:$FWD-:8000" tests/smoke/net-smoke.sh "$B" "$IMG" python-net "$TIMEOUT"
 status=0
 wait $FETCH || status=$?
-cat "$B/python-net-fetch.log"
+cat "$W/python-net-fetch.log"
 [ "$status" -eq 0 ] || { echo "PYTHON NET FAIL: the host's fetch from http.server failed"; exit 1; }
 echo "PYTHON NET PASS (urllib, TLS, asyncio, names and pip in Burrow; the host fetched from its http.server)"

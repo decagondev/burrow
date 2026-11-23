@@ -15,9 +15,13 @@
 # Usage: tests/smoke/unix-desktop.sh <build-dir> <img> <root.img|-> [timeout]
 set -euo pipefail
 B="$1" IMG="$2" ROOT="$3" TIMEOUT="${4:-600}"
+W="${SMOKE_OUT:-$B}"; mkdir -p "$W"   # E32.F01: what this run writes (its own folder under tests/parallel.py)
+. tests/smoke/ports.sh
 WORK="${NET_CACHE:-$HOME/.cache/burrow-net}/unix-desktop"
-P=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-python3 tests/smoke/unix-desktop.py "$P" "$WORK" > "$B/unix-desktop-host.log" 2>&1 &
+# E32.F01: one per job, on Linux's file system (a key under /mnt/c is 0777 and ssh ignores it)
+[ -n "${SMOKE_OUT:-}" ] && WORK="${NET_CACHE:-$HOME/.cache/burrow-net}/par/$(echo "$SMOKE_OUT" | tr / _)/unix-desktop"
+P=$(free_port)
+python3 tests/smoke/unix-desktop.py "$P" "$WORK" > "$W/unix-desktop-host.log" 2>&1 &
 HOST=$!
 trap 'kill $HOST 2>/dev/null || true' EXIT
 DISKS="-drive file=$ROOT,format=raw,if=ide,index=1,media=disk -drive file=$B/net-data.img,format=raw,if=ide,index=2,media=disk -drive file=$B/x11-data.img,format=raw,if=ide,index=3,media=disk"
@@ -26,5 +30,5 @@ QEMU_EXTRA="$DISKS ${QEMU_MORE:-} -nic user,model=${NIC_MODEL:-e1000},hostfwd=tc
   tests/smoke/smoke.sh "$IMG" "${EXPECT:-tests/smoke/expect/unix-desktop.txt}" "$TIMEOUT" tests/smoke/keys/unix-desktop.keys
 status=0
 wait $HOST || status=$?
-cat "$B/unix-desktop-host.log"
+cat "$W/unix-desktop-host.log"
 exit $status

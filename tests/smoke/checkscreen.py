@@ -7,9 +7,20 @@ Spec lines (a line starting with '#' is a comment; a colour is #rrggbb):
     size  <ppm> <width> <height>
     pixel <ppm> <x> <y> <colour>
 The PPM paths are relative to the current directory (the repo root, where
-smoke.sh runs). Exit 1 with one line per mismatch.
+smoke.sh runs). Exit 1 with one line per mismatch. Under tests/parallel.py
+(SMOKE_OUT set) a path under build/ is read from SMOKE_OUT, where sendkeys.py
+saved it (E32.F01).
 """
+import os
 import sys
+
+
+def job_path(path):
+    """build/x.ppm in the job's own folder when one is set (E32.F01)."""
+    out = os.environ.get('SMOKE_OUT')
+    if out and path.startswith('build/'):
+        return os.path.join(out, path[len('build/'):])
+    return path
 
 
 def read_ppm(path):
@@ -42,7 +53,7 @@ def main():
             words = line.split()
             op, path = words[0], words[1]
             if path not in images:
-                images[path] = read_ppm(path)
+                images[path] = read_ppm(job_path(path))
             w, h, rgb = images[path]
             checks += 1
             if op == 'size':

@@ -222,6 +222,11 @@ def main():
                 elif op == 'sleep':
                     time.sleep(float(arg))
                 elif op == 'screendump':
+                    # E32.F01: build/x.ppm lands in the job's own folder under
+                    # tests/parallel.py (checkscreen.py reads it there)
+                    out = os.environ.get('SMOKE_OUT')
+                    if out and arg.startswith('build/'):
+                        arg = os.path.join(out, arg[len('build/'):])
                     dump(os.path.abspath(arg))
                 elif op == 'waitpixel':
                     x, y, want = arg.split()

@@ -6,7 +6,8 @@ after typing `echo demo: up''` matched the echo when the wrap did not split
 the marker, and the step after it ran 25 seconds early. Split a marker in
 the middle (`demo: u''p`) so the echo never contains it. A line typed into
 an X window (st) echoes there, not on the console: a comment containing
-"keyslint: typed into X" before it says so. sendkeys.py runs this on its
+"keyslint: typed into X" before it says so, and one containing "keyslint:
+waits for the echo" before a wait meant to match the echo. sendkeys.py runs this on its
 keys file before it starts; `make test` runs it on all of them. Never
 changes a file.
 
@@ -16,6 +17,10 @@ import sys
 
 
 EXEMPT = 'keyslint: typed into X'   # a comment: the next typed line goes to an X window, not the console
+# A comment: the next wait is meant to match the echo (E32.F01: a USB keyboard's
+# queue in QEMU holds 16 events, so on a slow guest the Enter after a long line
+# waits until the line has arrived).
+ECHO = 'keyslint: waits for the echo'
 
 
 def problems(lines):
@@ -25,6 +30,8 @@ def problems(lines):
         line = raw.rstrip('\n')
         if line.startswith('#') and EXEMPT in line:
             exempt = True
+        elif line.startswith('#') and ECHO in line:
+            typed = None
         elif line.startswith('type '):
             typed, typed_no = (None if exempt else line[5:]), no
             exempt = False

@@ -62,8 +62,12 @@ type spin
 key ret
 wait spin: spinning
 key ctrl-c
+# E32.F01: the prompt first, so a key's echo never lands before it (on a slow guest exit's e did)
+wait $
 type echo $?
 key ret
+wait 130
+wait $
 type exit
 key ret
 type ps

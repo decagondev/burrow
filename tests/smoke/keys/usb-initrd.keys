@@ -5,9 +5,13 @@
 # Quit Game from its menu (Escape, up wraps to the last item, Enter, y).
 wait burrow>
 type run /bin/busybox ls /opt/doom
+# keyslint: waits for the echo (QEMU's usb-kbd queue holds 16 events: Enter only once the line is in)
+wait run /bin/busybox ls /opt/doom
 key ret
 wait freedoom1.wad
 type run /bin/doom -iwad /opt/doom/freedoom1.wad
+# keyslint: waits for the echo (QEMU's usb-kbd queue holds 16 events: Enter only once the line is in)
+wait run /bin/doom -iwad /opt/doom/freedoom1.wad
 key ret
 wait Auto-scaling
 waitpixel 250 560 #ff801c

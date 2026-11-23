@@ -11,7 +11,7 @@ QEMU="${QEMU:-qemu-system-x86_64}"
 # accelerator, single-threaded TCG, otherwise)
 if [ "${ACCEL:-tcg}" = kvm ]; then ACCEL_ARGS=(-accel kvm); CPU_DEFAULT=host
 else ACCEL_ARGS=(); CPU_DEFAULT=Broadwell-noTSX-IBRS; fi
-WORK="$(dirname "$IMG")/regression"
+WORK="${SMOKE_OUT:-$(dirname "$IMG")}/regression"   # E32.F01: a job's own folder under tests/parallel.py
 mkdir -p "$WORK"
 pass=0; failn=0
 

@@ -13,25 +13,27 @@
 # Usage: tests/smoke/net-smoke.sh <build-dir> <img> <name> [timeout]
 set -euo pipefail
 B="$1" IMG="$2" NAME="$3" TIMEOUT="${4:-120}"
-WWW="$B/net-www"
+W="${SMOKE_OUT:-$B}"; mkdir -p "$W"   # E32.F01: what this run writes (its own folder under tests/parallel.py)
+. tests/smoke/ports.sh
+WWW="$W/net-www"
 rm -rf "$WWW" && mkdir -p "$WWW"
 echo "burrow fetched this from the host" > "$WWW/hello.txt"
 python3 -c 'import random, sys; random.seed(17); sys.stdout.buffer.write(random.randbytes(1 << 20))' > "$WWW/big.bin"
 [ -z "${NET_WWW_MORE:-}" ] || cp -R "$NET_WWW_MORE"/. "$WWW"/ # W29-S05: python-net.sh's wheels
-PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WWW" > "$B/net-www.log" 2>&1 &
+PORT=$(free_port)
+python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WWW" > "$W/net-www.log" 2>&1 &
 SERVER=$!
-TLSPORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=host -addext subjectAltName=DNS:host   -keyout "$B/net-tls.key" -out "$B/net-tls.pem" 2>/dev/null
-python3 tests/smoke/tls-server.py "$TLSPORT" "$WWW" "$B/net-tls.pem" "$B/net-tls.key" > "$B/net-tls.log" 2>&1 &
+TLSPORT=$(free_port)
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=host -addext subjectAltName=DNS:host   -keyout "$W/net-tls.key" -out "$W/net-tls.pem" 2>/dev/null
+python3 tests/smoke/tls-server.py "$TLSPORT" "$WWW" "$W/net-tls.pem" "$W/net-tls.key" > "$W/net-tls.log" 2>&1 &
 TLSSERVER=$!
 trap 'kill $SERVER $TLSSERVER 2>/dev/null || true' EXIT
 for p in $PORT $TLSPORT; do # both servers listen before Burrow boots (the first TLS fetch once came too early)
   for _ in $(seq 100); do python3 -c "import socket; socket.create_connection(('127.0.0.1', $p))" 2>/dev/null && break; sleep 0.1; done
 done
-cp "$B/net-tls.pem" "$WWW/ca.pem" # W24-S01: the test CA, for curl's --cacert on Burrow
-sed "s/@PORT@/$PORT/g; s/@TLSPORT@/$TLSPORT/g; s/@SUM@/$(md5sum < "$WWW/big.bin" | cut -d' ' -f1)/g" "tests/smoke/keys/$NAME.keys" > "$B/$NAME.keys"
+cp "$W/net-tls.pem" "$WWW/ca.pem" # W24-S01: the test CA, for curl's --cacert on Burrow
+sed "s/@PORT@/$PORT/g; s/@TLSPORT@/$TLSPORT/g; s/@SUM@/$(md5sum < "$WWW/big.bin" | cut -d' ' -f1)/g" "tests/smoke/keys/$NAME.keys" > "$W/$NAME.keys"
 # W23-S05: the card is NIC_MODEL's (QEMU's default e1000 unless set);
 # W29-S04: NIC_FWD adds options such as ,hostfwd=... (python-net.sh)
 QEMU_EXTRA="${QEMU_EXTRA:-} -nic user,model=${NIC_MODEL:-e1000}${NIC_FWD:-}" \
-  tests/smoke/smoke.sh "$IMG" "tests/smoke/expect/$NAME.txt" "$TIMEOUT" "$B/$NAME.keys"
+  tests/smoke/smoke.sh "$IMG" "tests/smoke/expect/$NAME.txt" "$TIMEOUT" "$W/$NAME.keys"

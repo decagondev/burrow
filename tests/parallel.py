@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""parallel.py - run make test's smoke targets side by side (E32.F01).
+
+Usage: tests/parallel.py [--cpus 4,1] [--jobs N] [--vcpus N] [--only t1,t2]
+
+Every top-level target of `make test` after the quick serial ones is a job,
+run once per CPU count as `make <target> SMP=<n> OUT=build/par/<n>/<target>
+PORT_BASE=<p>` with its output in that folder's make.log. Jobs start longest
+first (build/par/times.json from the last run, else the timeout sums) while
+the guest CPUs of the running jobs stay within --vcpus. A job that runs past
+three times its expected time is stopped and reported as a hang.
+
+What it must never do: retry a failed job (a smoke that fails only under load
+has a wait that depends on speed, a bug to fix), or run two jobs with the same
+folder or port block. Design: docs/05-testing/PARALLEL_SUITE.md.
+"""
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAR = os.path.join(ROOT, 'build', 'par')
+TIMES = os.path.join(PAR, 'times.json')
+SERIAL = ['test-unit', 'census', 'fat-interop', 'ext2-interop', 'uefi-interop']
+PORT_FIRST, PORT_BLOCK = 20000, 100
+# Seconds when no run was timed yet: the sums of each target's smoke timeouts
+# (a survey of 2026-11-22), which overestimate, so the order is still right.
+GUESS_S = {
+    'gcc-smoke': 2700, 'gcc-demo-smoke': 2400, 'python-smoke': 1800, 'gcc-pyext-smoke': 1800,
+    'python-demo-smoke': 1500, 'usb-smoke': 1380, 'uefi-smoke': 1140, 'usb-desktop-smoke': 1140,
+    'virtio-smoke': 1110, 'storage-smoke': 1080, 'reboot-smoke': 780, 'uefi-ktest': 630,
+}
+GUESS_DEFAULT_S = 300
+# Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.
+ONCE = {'ktest', 'uefi-ktest', 'acpi-smoke'}
+# Targets whose host halves use fixed names (ports-smoke runs socknames on
+# the host with /tmp/socknames.sock): never two of them at once.
+ALONE = {'ports-smoke'}
+
+
+def test_targets():
+    """The prerequisites of the Makefile's test: rule, in its order."""
+    with open(os.path.join(ROOT, 'Makefile')) as f:
+        for line in f:
+            if line.startswith('test:'):
+                return line.split(':', 1)[1].split()
+    raise SystemExit('parallel: no test: rule in the Makefile')
+
+
+def make_db(var_args):
+    """make -pq's rules: {target: prerequisites}, the phony set, and each
+    target's recipe lines (to follow the $(MAKE) calls inside them)."""
+    out = subprocess.run(['make', '-pq', *var_args, '.burrow-no-such-goal'], cwd=ROOT,
+                         capture_output=True, text=True, errors='replace').stdout
+    rules, recipes, phony, cur, skip = {}, {}, set(), None, False
+    for line in out.splitlines():
+        if line == '# Not a target:':
+            skip = True
+            continue
+        if line.startswith('\t') and cur:
+            recipes[cur].append(line)
+            continue
+        m = not line.startswith(('#', ' ', '\t')) and ':' in line and '=' not in line.split(':', 1)[0]
+        if not m:
+            if not line.strip():
+                cur = None
+            continue
+        name, deps = line.split(':', 1)
+        if deps.startswith(('=', ':')):
+            continue
+        cur = None
+        if skip:
+            skip = False
+            continue
+        deps = deps.replace('|', ' ').split()
+        if name == '.PHONY':
+            phony.update(deps)
+            continue
+        for n in name.split():
+            rules.setdefault(n, []).extend(deps)
+            recipes.setdefault(n, [])
+            cur = n
+    return rules, recipes, phony
+
+
+def prereq_files(targets):
+    """Every file the targets need, reached through prerequisites and the
+    $(MAKE) calls in recipes, grouped by the variables those calls set:
+    [(var_args, [files])]. Built once before the jobs fan out, so no two
+    jobs build the same file."""
+    groups, todo, seen = {}, [((), t) for t in targets], set()
+    dbs = {}
+    while todo:
+        var_args, t = todo.pop()
+        if (var_args, t) in seen:
+            continue
+        seen.add((var_args, t))
+        if var_args not in dbs:
+            dbs[var_args] = make_db(var_args)
+        rules, recipes, phony = dbs[var_args]
+        if t not in phony and (t in rules or t.startswith("build/")):   # build/x-expect/: pattern rules
+            groups.setdefault(var_args, set()).add(t)
+        for d in rules.get(t, []):
+            todo.append((var_args, d))
+        for line in recipes.get(t, []):
+            if '$(MAKE)' not in line:
+                continue
+            words = line.split('$(MAKE)', 1)[1].replace(';', ' ').split()
+            sub_vars = tuple(sorted(set(var_args) | {w for w in words if '=' in w and not w.startswith('-')}))
+            for w in words:
+                if w in ('&&', '||', '\\') or w.startswith(('-', '$', '"', "'")) or '=' in w:
+                    if w in ('&&', '||'):
+                        break
+                    continue
+                todo.append((sub_vars, w))
+    return [(v, sorted(fs)) for v, fs in groups.items()]
+
+
+def build_prereqs(targets, env_extra):
+    env = dict(os.environ, **env_extra)
+    ok = True
+    for var_args, files in prereq_files(targets):
+        print(f'prerequisites {" ".join(var_args) or "(default)"}: {len(files)} files', flush=True)
+        r = subprocess.run(['make', '-k', *var_args, *files], cwd=ROOT, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if r.returncode != 0:
+            ok = False
+            print(r.stderr[-2000:], flush=True)
+    return ok
+
+
+def load_times():
+    try:
+        with open(TIMES) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def expected_s(times, key, target):
+    return times.get(key) or GUESS_S.get(target, GUESS_DEFAULT_S)
+
+
+class Job:
+    def __init__(self, target, cpus, times):
+        self.target, self.cpus = target, cpus
+        self.key = f'{cpus}/{target}'
+        self.out = os.path.join(PAR, str(cpus), target)
+        self.expect_s = expected_s(times, self.key, target)
+        self.vcpus = 4 if target in ONCE else cpus
+        self.proc = self.start_t = self.slot = None
+        self.status = None
+
+    def start(self, slot, env_extra):
+        os.makedirs(self.out, exist_ok=True)
+        self.slot, self.start_t = slot, time.time()
+        env = dict(os.environ, SMP=str(self.cpus), OUT=os.path.relpath(self.out, ROOT),
+                   PORT_BASE=str(PORT_FIRST + slot * PORT_BLOCK), **env_extra)
+        log = open(os.path.join(self.out, 'make.log'), 'w')
+        self.proc = subprocess.Popen(['make', self.target], cwd=ROOT, env=env, stdout=log,
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+        log.close()
+
+    def poll(self):
+        if self.proc.poll() is not None:
+            self.status = 'PASS' if self.proc.returncode == 0 else 'FAIL'
+            return True
+        if time.time() - self.start_t > 3 * self.expect_s + 300:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+            self.proc.wait()
+            self.status = 'HANG'
+            return True
+        return False
+
+    def minutes(self):
+        return (time.time() - self.start_t) / 60
+
+
+def run(jobs, max_jobs, max_vcpus, env_extra):
+    pending = sorted(jobs, key=lambda j: -j.expect_s)
+    running, done, t0 = [], [], time.time()
+    while pending or running:
+        for j in [j for j in running if j.poll()]:
+            running.remove(j)
+            done.append(j)
+            print(f'{j.status} {j.key} ({j.minutes():.1f} min) {os.path.relpath(j.out, ROOT)}/make.log', flush=True)
+        busy = sum(j.vcpus for j in running)
+        free_slots = sorted(set(range(max_jobs)) - {j.slot for j in running})
+        for j in list(pending):
+            if not free_slots:
+                break
+            if running and busy + j.vcpus > max_vcpus:
+                continue   # a smaller job may still fit
+            if j.target in ALONE and any(r.target == j.target for r in running):
+                continue
+            pending.remove(j)
+            j.start(free_slots.pop(0), env_extra)
+            running.append(j)
+            busy += j.vcpus
+        time.sleep(1)
+    return done, time.time() - t0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--cpus', default='4,1')
+    ap.add_argument('--jobs', type=int, default=int(os.environ.get('PAR_JOBS', 4)))
+    ap.add_argument('--vcpus', type=int, default=int(os.environ.get('PAR_VCPUS', 12)))
+    ap.add_argument('--only', default='')
+    ap.add_argument('--no-prereqs', action='store_true', help='skip building the prerequisites first')
+    args = ap.parse_args()
+    targets = [t for t in test_targets() if t not in SERIAL]
+    if args.only:
+        want = args.only.split(',')
+        targets = [t for t in targets if t in want]
+    times = load_times()
+    cpus = [int(c) for c in args.cpus.split(',')]
+    jobs = [Job(t, c, times) for i, c in enumerate(cpus) for t in targets if i == 0 or t not in ONCE]
+    env_extra = {k: os.environ[k] for k in ('ACCEL', 'QEMU_CPU') if k in os.environ}
+    t0 = time.time()
+    if not args.no_prereqs and not build_prereqs(targets, env_extra):
+        print('parallel: some prerequisites did not build; the jobs that need them will fail', flush=True)
+    print(f'prerequisites took {(time.time() - t0) / 60:.1f} min; {len(jobs)} jobs', flush=True)
+    done, _ = run(jobs, args.jobs, args.vcpus, env_extra)
+    wall_s = time.time() - t0
+    for j in done:
+        if j.status == 'PASS':
+            times[j.key] = round(j.minutes() * 60)
+    os.makedirs(PAR, exist_ok=True)
+    with open(TIMES, 'w') as f:
+        json.dump(times, f, indent=1, sort_keys=True)
+    bad = [j for j in done if j.status != 'PASS']
+    print(f'{len(done)} jobs, {len(bad)} failed, {wall_s / 60:.1f} min wall')
+    for j in bad:
+        print(f'  {j.status} {j.key}: {os.path.relpath(j.out, ROOT)}/make.log')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
