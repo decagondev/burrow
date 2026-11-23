@@ -152,7 +152,7 @@ class Job:
         self.out = os.path.join(PAR, str(cpus), target)
         self.expect_s = expected_s(times, self.key, target)
         self.vcpus = 4 if target in ONCE else cpus
-        self.proc = self.start_t = self.slot = None
+        self.proc = self.start_t = self.end_t = self.slot = None
         self.status = None
 
     def start(self, slot, env_extra):
@@ -168,16 +168,20 @@ class Job:
     def poll(self):
         if self.proc.poll() is not None:
             self.status = 'PASS' if self.proc.returncode == 0 else 'FAIL'
+            self.end_t = time.time()
             return True
         if time.time() - self.start_t > 3 * self.expect_s + 300:
             os.killpg(self.proc.pid, signal.SIGKILL)
             self.proc.wait()
             self.status = 'HANG'
+            self.end_t = time.time()
             return True
         return False
 
     def minutes(self):
-        return (time.time() - self.start_t) / 60
+        # The job's own duration, fixed when poll saw it finish: main saves
+        # these after the whole run, so time.time() there would be the suite's end.
+        return ((self.end_t or time.time()) - self.start_t) / 60
 
 
 def run(jobs, max_jobs, max_vcpus, env_extra):
