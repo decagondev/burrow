@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-23 — W31-S02: Node on Burrow, without the JIT and with it
+Did:       `make node-smoke` (in `make test`): burrow logs in on go-unix.img with a fresh ext2 root, NODEDATA at `/opt/node` and the NODETESTS disk of `tests/node` at `/mnt` (`node-tests.img`), all on virtio-blk; `node -e` and `tests/node/census.js` with `--jitless` and then with V8's JIT (every area, about 6 s each under KVM), then the REPL typed into; e2fsck afterwards. Nothing V8 or libuv asked of memory or the scheduler was missing: the census's 87 calls were enough, generated code and all. The REPL found BUG-0084: a blocked `epoll_wait` on the console never counted as a reader, so the console kept the keys.
+Surprise:  the JIT just worked on its first boot: `mprotect` between writable and executable, V8's huge reservations (PIT-121, PIT-122) and the worker threads on four CPUs needed nothing new.
+Learned:   every way of waiting must count the same: a rule written for `poll` (a poller is a reader) was missing for epoll, the way libuv waits.
+Next:      W31-S03, Node's own tests on Burrow.
+Links:     BUG-0084, PIT-121, PIT-122
+
 ## 2026-11-23 — W31-S01: Node cross-built for musl, and its census
 Did:       `scripts/node.sh` (`make node`): Node 24.22.3 (pinned by sha256 in `~/.cache/burrow-node`) built `--fully-static` with W30's cross GCC 14 into `build/node-root` (181 MiB); `build/node-data.img`, the ext2 NODEDATA disk, mounted at `/opt/node` (`kernel/cmd/kernel/disks.go`), `/etc/profile` reads its `node.env` and adds `/opt/node/bin`. `tests/node/census.js` (files, child processes, worker threads, TCP and Unix sockets, HTTP and fetch, crypto, zlib, timers and a signal, os) under strace on the host, `--jitless` and with the JIT: 87 calls (`tests/regression/census-node.txt`, `make node-census`, `TestCensusNode`). Three had no handler: `capget`/`capset` now answer what Linux does for the same ids (`kernel/proc/caps.go`), the io_uring calls `ENOSYS`.
 Surprise:  gyp's ninja generator refuses V8's inspector headers, a target that lists both toolsets whatever configure decides, so the build uses gyp's make files. Two of census.js's own steps were wrong about Node, not Burrow: `--jitless` has no WebAssembly, so no `fetch` (undici's parser), and a signal listener does not hold the event loop open, so the host's Node exited before its own SIGUSR2 arrived.

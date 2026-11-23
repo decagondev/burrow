@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: test-par node node-census gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: test-par node node-census node-smoke node-smoke-run gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -636,7 +636,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -1244,6 +1244,26 @@ NODE_DATA_SIZE ?= 256M
 $(BUILD)/node-data.img: $(BUILD)/node-root/bin/node user/node/node.env scripts/mkext2.py
 	cp user/node/node.env $(BUILD)/node-root/node.env
 	python3 scripts/mkext2.py $(BUILD)/node-root NODEDATA $@ $(NODE_DATA_SIZE)
+# W31-S02: make node-smoke: burrow on go-unix.img (a fresh ext2 root,
+# NODEDATA at /opt/node, the NODETESTS disk of tests/node at /mnt, on
+# virtio-blk) runs tests/node/census.js with --jitless and then with V8's
+# JIT, a script and the REPL; e2fsck afterwards.
+NODE_MEM ?= 2G
+NODE_TESTS := $(wildcard tests/node/*.js)
+$(BUILD)/node-tests.img: $(NODE_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) Makefile | $(BUILD)
+	rm -rf $(BUILD)/node-tests && mkdir -p $(BUILD)/node-tests && cp $(NODE_TESTS) $(BUILD)/node-tests/
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label nodetests -size 40 ../$(BUILD)/node-tests
+NODE_DRIVES = $(call virtio_drive,$(OUT)/node-test-root.img) $(call virtio_drive,$(BUILD)/node-data.img) $(call virtio_drive,$(BUILD)/node-tests.img)
+node-smoke:
+	@if [ -f $(BUILD)/busybox ] && [ -x $(BUILD)/node-root/bin/node ]; then $(MAKE) --no-print-directory node-smoke-run; \
+	else echo "NODE SMOKE SKIP (make busybox node builds what it needs)"; fi
+node-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/node-data.img $(BUILD)/node-tests.img
+	rm -f $(OUT)/node-test-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/node-test-root.img 256M
+	MEM=$(NODE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(NODE_DRIVES) $(FIXED_RTC)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/node.txt 1800 tests/smoke/keys/node.keys
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/node-test-root.img >/dev/null \
+		&& echo "NODE DISK PASS (e2fsck after Node on the root)" \
+		|| { echo "NODE SMOKE FAIL: e2fsck rejects $(OUT)/node-test-root.img"; exit 1; }
 # W30-S02: make gcc-smoke: burrow on go-unix.img (a fresh ext2 root, GCCDATA
 # and the GCCTESTS disk of tests/gcc at /mnt, on virtio-blk) runs
 # tests/gcc/list.sh; tests/gcc/compare.py wants its lines the same as the

@@ -57,6 +57,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0084: keys never reached a program that waited on the console with epoll
+- Found: 2026-11-23, W31-S02: Node's REPL on the console printed its `>` and took no keys, not even an echo; `process.stdin.once('data')` hung the same way, and the hang dump had node's main thread in `epoll_pwait` after three `epoll_ctl`s.
+- Severity: major (any libuv or epoll program reading the console).
+- Root cause: the console gives keys to its terminal only while a program waits for input (`tty.HasReader`: a blocked read, or `poll`/`select` through `inputWaiter`, W10); a blocked `epoll_wait` never counted, so the keys stayed with the console. busybox, Python and the other ports read or `poll` the terminal, so none had waited on it with epoll.
+- Fix: `kernel/proc/epoll.go`: `scan` also returns the armed items that want `EPOLLIN` from an `inputWaiter`, and `epollWait` counts them as readers while it blocks, as `poll`'s wait does.
+- Regression: `TestEpollTerminalBug0084` (fails without the fix); `make node-smoke` types into Node's REPL.
+- Lesson: a rule that holds for one way of waiting (a poller counts as a reader) must hold for every way: `read`, `poll`, `select` and `epoll`.
+
 ### BUG-0082: a USB boot stick that attached after the drivers started left no root
 - Found: 2026-11-22, the ThinkCentre E73 with BUG-0081's image: the stick attached as `uba` (`port 2: high-speed 058f:6387 "Mass Storage"`) only after `[console] ready`, so the boot had found no boot disk (`no boot disk among [sda]`), mounted no root and had no `/bin/login`; unplugging and plugging it in later attached it, too late.
 - Severity: critical for booting from USB on real hardware.

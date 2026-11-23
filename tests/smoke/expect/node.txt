@@ -1,0 +1,36 @@
+# Ordered markers for Node on Burrow (W31-S02, make node-smoke,
+# tests/smoke/keys/node.keys): burrow logs in on an ext2 root, finds node on
+# the NODEDATA disk, and tests/node/census.js passes every area with
+# --jitless and then with V8's JIT; a one-liner each way, then the REPL.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "NODEDATA" mounted at /opt/node
+burrow login: burrow
+v24.22.3
+/opt/node/bin/node
+node-smoke: jitless 42
+node: fs ok
+node: child_process ok
+node: worker_threads ok
+node: net ok
+node: http ok
+node: crypto ok
+node: zlib ok
+node: timers ok
+node: os ok
+node: census done
+node-smoke: jitless exit 0
+node-smoke: jit 42
+node: fs ok
+node: child_process ok
+node: worker_threads ok
+node: net ok
+node: http ok
+node: crypto ok
+node: zlib ok
+node: timers ok
+node: os ok
+node: census done
+node-smoke: jit exit 0
+11-22-33
+node-smoke: done

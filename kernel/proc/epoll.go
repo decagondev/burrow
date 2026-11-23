@@ -8,7 +8,10 @@ package proc
 // something happened; EPOLLONESHOT disarms an item after one report. The
 // Go runtime's network poller is the first user. A blocked wait also wakes
 // on epoll_ctl ADD/MOD (the epoll's own change channel), so an item added by
-// another thread is seen at once (BUG-0022). Docs: WAVE-12-ports.md.
+// another thread is seen at once (BUG-0022). A blocked wait counts as a
+// reader of every terminal it waits on for input, as poll's does, so the
+// console hands it keys (BUG-0084: Node's REPL, libuv's loop over the
+// console). Docs: WAVE-12-ports.md.
 
 import (
 	"encoding/binary"
@@ -162,14 +165,21 @@ func (t *Thread) epollWait(epfd, va uint64, max int, timeoutMs int32) int64 {
 		deadline = tm.C
 	}
 	for {
-		out, waits := ep.scan(p, max)
+		out, waits, waiters := ep.scan(p, max)
 		if len(out) > 0 || timeoutMs == 0 {
 			if err := p.mem.CopyOut(va, out); err != nil {
 				return errno(err)
 			}
 			return int64(len(out) / epollEventSize)
 		}
-		switch waitAny(t.cancel(), deadline, waits) { // W25-S04: a plain select for a few files
+		for _, w := range waiters {
+			w.WaitInput(1)
+		}
+		chosen := waitAny(t.cancel(), deadline, waits) // W25-S04: a plain select for a few files
+		for _, w := range waiters {
+			w.WaitInput(-1)
+		}
+		switch chosen {
 		case 0:
 			return -int64(syscall.EINTR)
 		case 1:
@@ -179,9 +189,10 @@ func (t *Thread) epollWait(epfd, va uint64, max int, timeoutMs int32) int64 {
 }
 
 // scan collects up to max ready items as epoll_events and the channels to
-// wait on otherwise (the epoll's own first). Items whose fd was closed or
-// reused are dropped.
-func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}) {
+// wait on otherwise (the epoll's own first), and the files of armed items
+// that want input and must know someone waits for it (inputWaiter, the
+// terminal: BUG-0084). Items whose fd was closed or reused are dropped.
+func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}, []inputWaiter) {
 	ep.mu.Lock()
 	defer ep.mu.Unlock()
 	fds := make([]int, 0, len(ep.items))
@@ -191,6 +202,7 @@ func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}) {
 	sort.Ints(fds)
 	var out []byte
 	waits := []<-chan struct{}{ep.changed}
+	var waiters []inputWaiter
 	for _, fd := range fds {
 		it := ep.items[fd]
 		if p.fds.get(uint64(fd)) != it.file {
@@ -202,6 +214,9 @@ func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}) {
 		}
 		rev, ch := device(it.file).(Poller).Poll()
 		waits = append(waits, ch)
+		if w, isW := device(it.file).(inputWaiter); isW && it.events&epollIn != 0 {
+			waiters = append(waiters, w)
+		}
 		ready := uint32(uint16(rev)) & (it.events | epollErr | epollHup)
 		if rev&pollHup != 0 && it.events&epollRdhup != 0 {
 			ready |= epollRdhup
@@ -223,7 +238,7 @@ func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}) {
 		binary.LittleEndian.PutUint64(ev[4:], it.data)
 		out = append(out, ev[:]...)
 	}
-	return out, waits
+	return out, waits, waiters
 }
 
 func closed(ch <-chan struct{}) bool {

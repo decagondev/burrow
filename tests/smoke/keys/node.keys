@@ -1,0 +1,45 @@
+# Node on Burrow (W31-S02, make node-smoke): burrow logs in on go-unix.img
+# (a fresh ext2 root; NODEDATA at /opt/node, node in PATH from
+# /etc/profile; tests/node on the NODETESTS disk at /mnt) and runs
+# tests/node/census.js twice in the home, with --jitless and then with V8's
+# JIT, then node -e, and the REPL typed into. Expect file:
+# tests/smoke/expect/node.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type node --version; command -v node
+key ret
+wait /opt/node/bin/node
+type node --jitless -e 'console.log("node-smo" + "ke: jitless", 6 * 7)'
+key ret
+wait node-smoke: jitless 42
+type time node --jitless /mnt/census.js $HOME/jitless; echo node-smo''ke: jitless exit $?
+key ret
+wait node-smoke: jitless exit
+type node -e 'console.log("node-smo" + "ke: jit", 6 * 7)'
+key ret
+wait node-smoke: jit 42
+type time node /mnt/census.js $HOME/jit; echo node-smo''ke: jit exit $?
+key ret
+wait node-smoke: jit exit
+type node
+key ret
+wait >
+type [1, 2, 3].map((x) => x * 11).join('-')
+key ret
+wait 11-22-33
+type .exit
+key ret
+wait $
+type echo node-smo''ke: done
+key ret
+wait node-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

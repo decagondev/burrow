@@ -92,6 +92,31 @@ func TestPollTerminal(t *testing.T) {
 	}
 }
 
+// BUG-0084: a blocked epoll_wait on the terminal counts as a reader too, as
+// poll does, else the console never gives it keys (Node's REPL: libuv's
+// loop waits on the console with epoll).
+func TestEpollTerminalBug0084(t *testing.T) {
+	r := newRig(t)
+	term := tty.New(r.console, 30, 100)
+	r.sys.SetTerminal(term)
+	p := r.spawn()
+	ep := r.call(p, 291, 0)
+	if e := r.epollCtl(p, ep, 1, 0, 0x1, 7); e != 0 { // EPOLL_CTL_ADD fd 0, EPOLLIN
+		t.Fatalf("epoll_ctl = %d", e)
+	}
+	evs := uint64(scratch + 1400)
+	r.nu.Inject(proc.Request{TID: p.TID(), Nr: 232, Args: [6]uint64{uint64(ep), evs, 4, ^uint64(0)}})
+	r.waitFor(term.HasReader)
+	term.Input('a')
+	term.Input('\r')
+	if n := r.await(p.TID()); n != 1 || epollEvents(p, evs, 1)[0] != [2]uint64{1, 7} {
+		t.Errorf("epoll_wait = %d, %v", n, epollEvents(p, evs, 1))
+	}
+	if term.HasReader() {
+		t.Error("still counted as a reader after epoll_wait returned")
+	}
+}
+
 func TestPollInterrupted(t *testing.T) {
 	r := newRig(t)
 	p := r.spawn()

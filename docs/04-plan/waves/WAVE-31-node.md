@@ -15,7 +15,7 @@ Design (a port, and the kernel only where the port shows a gap):
 ### [x] W31-S01 Node cross-built for musl, and its census (E28.F01)
 `scripts/node.sh` (`make node`): Node 24 built static for musl with W30's cross toolchain into `build/node-root`; `node-data.img` (ext2, `NODEDATA`) mounted at `/opt/node`; `make node-census`: `tests/node/census.js` on the host under strace with `--jitless` and with the JIT, against `tests/regression/census-node.txt` (`TestCensusNode`).
 
-### [ ] W31-S02 Node on Burrow, first without the JIT and then with it (E28.F01, F02)
+### [x] W31-S02 Node on Burrow, first without the JIT and then with it (E28.F01, F02)
 `make node-smoke` (in `make test`): `node -e`, `--jitless` first, then the JIT; a script, the REPL typed into, `child_process` and `worker_threads`; whatever V8 and libuv ask of `mmap`, `mprotect`, `madvise` and the scheduler served or refused as Linux does.
 
 ### [ ] W31-S03 Node's own tests on Burrow (E28.F03)
