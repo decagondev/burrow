@@ -64,6 +64,30 @@ flowchart LR
 
 ## Closed
 
+### BUG-0096: a signal waiting at rt_sigreturn sent a thread to a stack address
+- Found: 2026-11-24, W32-S01: the parallel suite's one-CPU `x11-smoke` (and usb-x11, unix-desktop-usb) lost Xorg: `[proc] WARN: pid 20 (Xorg) killed: no stack for a signal frame`; with the message widened, `signal 11, rip 0x100001776ef0, rsp 0x1, addr 0x100001776ef0` in three runs of four on one CPU.
+- Severity: major (any program whose handler has SA_RESTART and whose interrupted call said EINTR, with a second signal arriving during the handler: Xorg's SIGALRM scheduler around `epoll_wait`, every few seconds on one CPU).
+- Root cause: when a call finishes with a signal deliverable, `finishLeavingReply` turns `-EINTR` into a restart for SA_RESTART handlers (RIP back by two, RAX the call's number). `rt_sigreturn`'s "result" is the RAX it restored; when the interrupted context had been an `epoll_wait` that returned `-EINTR`, the next pending SIGALRM made Burrow restart "call 15": the restored RIP moved back onto `epoll_wait`'s SYSCALL with RAX 15, and that `rt_sigreturn` read a frame from a stack that had none (RIP a stack address, RSP 1).
+- Fix: `kernel/proc/signal.go` never applies the restart rule to `rt_sigreturn` (`sysRtSigreturn`), as Linux marks a sigreturn with `orig_ax = -1`; the kill message now names the signal, thread, RIP, RSP and fault address.
+- Regression: `TestSigreturnIsNeverRestartedBug0096` (the second frame must save the restored RIP and `-EINTR`; it saved `0x400260` and 15 before the fix); `x11-smoke` on one CPU, four runs.
+- Lesson: a call that restores registers has no result of its own; anything that post-processes results must know which calls those are.
+
+### BUG-0095: writing events to an input device said EINVAL
+- Found: 2026-11-24, W32-S01: Xorg's log on Burrow, `(EE) evdev: keyboard: Failed to set keyboard controls`.
+- Severity: minor (Xorg went on; the keyboard's LED state was lost, and any program that injects events through an event device failed).
+- Root cause: `kernel/evdev`'s handle answered every `write` with `EINVAL`; Linux's evdev takes whole `struct input_event`s (Xorg's evdev driver writes the LEDs' state as `EV_LED` events and a `SYN_REPORT`).
+- Fix: `kernel/evdev/handle.go`'s `Write` takes whole events and drops them (Burrow drives no keyboard LEDs and injects nothing); less than one event is `EINVAL`, as on Linux.
+- Regression: `TestWritesTakeWholeEventsBug0095`.
+- Lesson: a device file's `write` is part of its ABI even when nothing seems to need it; X found it at once.
+
+### BUG-0094: NetSurf in Xorg lost PageDown and the arrows
+- Found: 2026-11-24, W32-S01: `make browser-smoke` on Xorg timed out at the PageDown step; NetSurf's own log said `fb_browser_window_input: got value 0`, while the same binary on the host's Xvfb got 281.
+- Severity: major (every extended key in any client that reads the keymap once at start).
+- Root cause: with `AutoAddDevices` off (or a server built without udev, where it defaults off), Xorg assumes the legacy `kbd` driver and gives the core keyboard the "base" rules, whose keycodes are xfree86's (117 is Menu); the evdev keyboard has evdev's (117 is PageDown), and Xorg copies its map to the core keyboard only at its first key, with a `MappingNotify`. NetSurf's xcb-keysyms read the map at start and never again.
+- Fix: `user/x11/xorg/xorg.conf` turns `AutoAddDevices` and `AutoEnableDevices` on; nothing hotplugs without udev, the configured devices are still used, and the core keyboard starts with the evdev rules.
+- Regression: `user/x11/xi2test` reads the core map before any key and `tests/smoke/expect/xi2.txt` wants `117 Next` (make x11-smoke's second boot); `make browser-smoke` scrolls again.
+- Lesson: when a server has two keymaps, compare them before the first key, not after it.
+
 ### BUG-0092: stat reported whole seconds, and statx no device
 - Found: 2026-11-23, W31-S03: Node's `test-fs-stat-date` sets times to the millisecond (and before 1970) and read back whole seconds; `test-fs-cp-async-dest-symlink-points-to-src-error` wanted `fs.cp` to see that a link's target is the source, which it decides by comparing `dev` and `ino`.
 - Severity: major (sub-second times are what `make`, rsync and Node's watchers compare; every `statx` caller saw device 0, so Node's `fs.cp` and the `dev:ino` cache of its `realpath` could not tell files apart).
@@ -1015,6 +1039,11 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-123 | W31 | libuv's thread pool and signals: four pool threads, `SIGCHLD` for `child_process`, `SIGPIPE` ignored, delivery to the right thread (W12, BUG-0069) | open (S01: a signal listener does not hold Node's event loop open, its handle is unref'd; the census's SIGUSR2 waits behind a timer) |
 | PIT-124 | W31 | Cross-building Node static for musl: a build that passes on the host can still carry an assumption only Burrow notices | mitigated (S01: one toolset (`--no-cross-compiling`) and gyp's make generator, since V8's inspector headers list both toolsets and ninja refuses the duplicate; libuv tries io_uring and falls back on `ENOSYS`; `--jitless` has no WebAssembly, so no `fetch`) |
 | PIT-125 | W31 | Node's own tests spawn many processes and time out under TCG: the list is chosen under KVM, timeouts scaled, the long runs out of `make test` | open (S03) |
+| PIT-126 | W32 | The X server swap: every X smoke depends on it, and Xorg asks more of the console (VT ioctls, `KDSETMODE`, the keyboard mode) and of `/sys` than TinyX did | S01: Xorg 21.1 runs every X smoke; it needed `/sys/class/graphics/fb0` (`cmd/kernel/sysfs.go`), event-device writes (BUG-0095) and evdev rules for the core keyboard (BUG-0094) |
+| PIT-127 | W32 | Many shared libraries at every start: musl's loader and lazy `execve` read thirty `.so` files from disk each time (PIT-112 again; the file cache is the next wave) | open |
+| PIT-128 | W32 | Caches written at first run (fontconfig, the icon theme, pixbuf loaders): made at build time, or a slow first start | open |
+| PIT-129 | W32 | No D-Bus: glib's GDBus and GTK try the session bus and must fail quietly, not wait for a timeout | open |
+| PIT-130 | W32 | Cross-building with meson: a cross file for `x86_64-linux-musl`, static dependencies need `prefer_static` (pkg-config's private libraries), and tools a build generates run on the host | S01: Xorg's static link needed `-Dprefer_static=true`; libxcvt makes only a shared library, built static by hand |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

@@ -1,0 +1,25 @@
+# XKB and XInput 2 from a client on Burrow (W32-S01), make x11-smoke's
+# second boot: Xorg on go-dev.img with the X disk, user/x11/xi2test lists
+# the keymap's symbols and XInput 2's devices, then takes keys and a click
+# through XInput 2. Expect file: tests/smoke/expect/xi2.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/xi2test; kill $!; wait; echo xi2: do''ne
+key ret
+wait xi2test: window up
+sleep 1
+type b
+wait xi2test: XI key b
+key pgdn
+wait xi2test: XI key Next
+click left
+wait xi2test: XI button 1
+type q
+wait xi2: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

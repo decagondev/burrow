@@ -56,7 +56,15 @@ func (h *handle) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 	}
 }
 
-func (h *handle) Write([]byte) (int, error) { return 0, syscall.EINVAL }
+// Write takes whole events, as Linux's evdev does (BUG-0095: Xorg's evdev
+// writes the keyboard's LED state); they are dropped, as Burrow drives no
+// LEDs and injects nothing. Less than one event is EINVAL.
+func (h *handle) Write(b []byte) (int, error) {
+	if len(b) < EventSize {
+		return 0, syscall.EINVAL
+	}
+	return len(b) / EventSize * EventSize, nil
+}
 
 func (h *handle) WriteCancel(b []byte, _ <-chan struct{}) (int, error) { return h.Write(b) }
 

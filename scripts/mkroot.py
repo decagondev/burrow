@@ -7,7 +7,7 @@ inode gets its owner and mode from here with debugfs, so the image is the
 same whoever builds it and wherever the tree lived (WSL's /mnt/c keeps no
 modes). Accounts: root (password "root") and burrow (uid 1000, password
 "burrow"): a test machine's. W25-S05: with --xserver, a set-user-id root
-copy of TinyX's Xfbdev at /usr/bin/Xfbdev (the X disk is FAT, which keeps
+copy of the X server at /usr/bin/<its name> (Xorg since W32-S01; the X disk is FAT, which keeps
 no set-id bits), which startx prefers, so a user can start X; /etc/profile
 gives login sessions the data disks' environment files. With --extra DIR
 (any number of times), DIR's tree is copied in as well, never replacing
@@ -15,7 +15,7 @@ what is already there (busybox's links win), for the all-programs stick
 (make usb-all). Never writes outside a temporary directory and the output
 image.
 
-Usage: scripts/mkroot.py [--xserver Xfbdev] [--extra DIR]... <busybox> <etc-dir> <out.img> [size]
+Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... <busybox> <etc-dir> <out.img> [size]
 Docs: docs/06-guides/UNIX.md, docs/04-plan/waves/WAVE-19-unix.md (S06),
 docs/04-plan/waves/WAVE-25-speed.md (S05).
 """
@@ -39,6 +39,7 @@ SPECIAL = {  # path: (mode, uid, gid)
     'tmp': (0o041777, 0, 0),
     'etc/dropbear': (0o040700, 0, 0),  # W24-S02: dropbear -R makes its host keys here
     'usr/bin/Xfbdev': (0o104755, 0, 0),  # W25-S05: set-uid root, as TinyX needs to start for a user
+    'usr/bin/Xorg': (0o104755, 0, 0),  # W32-S01: the same for Xorg 21.1 (/opt/x11/bin/X prefers it)
 }
 # /etc/profile, read by every login shell (the console's login, dropbear's
 # sessions): /opt/net holds the NETDATA disk's programs (W24); W25-S05: the
@@ -126,7 +127,7 @@ def tree(root, busybox, etc_src, xserver):
         os.makedirs(os.path.join(root, d))
     shutil.copy(busybox, os.path.join(root, 'bin/busybox'))
     if xserver:
-        shutil.copy(xserver, os.path.join(root, 'usr/bin/Xfbdev'))
+        shutil.copy(xserver, os.path.join(root, 'usr/bin', os.path.basename(xserver)))
     applets = subprocess.run([busybox, '--list'], check=True, capture_output=True, text=True).stdout.split()
     for a in applets:
         if a != 'busybox':

@@ -1,6 +1,6 @@
 # The Burrow desktop
 
-Burrow runs an X11 desktop (W16): the TinyX server `Xfbdev` on `/dev/fb0`, the dwm window manager, st terminals and the dmenu launcher, all static programs on a FAT disk mounted at `/opt/x11`. This guide is how to use it; [WORKBENCH.md](WORKBENCH.md) is the console workbench underneath, and [PORTING.md](PORTING.md#x11-w16) is how the X stack is built.
+Burrow runs an X11 desktop (W16): an X server on `/dev/fb0` (Xorg 21.1 since W32; TinyX's `Xfbdev` before), the dwm window manager, st terminals and the dmenu launcher, all static programs on a FAT disk mounted at `/opt/x11`. This guide is how to use it; [WORKBENCH.md](WORKBENCH.md) is the console workbench underneath, and [PORTING.md](PORTING.md#x11-w16) is how the X stack is built.
 
 ## Start it
 
@@ -55,16 +55,19 @@ The session lasts as long as the script, so dwm is last, with `exec`. To start p
 
 dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.env`). A program is an X client if it is a static x86-64 Linux binary linked with Xlib: build it the way `scripts/x11-apps.sh` builds `user/x11/*.c` (the ports' musl cross compiler and the libraries in `~/.cache/burrow-x11/sysroot`), put it in `build/x11-root/bin`, and the next `make` puts it on the X disk. TinyCC on Burrow cannot build X programs yet: the X libraries are not in its sysroot.
 
-## What TinyX leaves out
+## The X server (W32)
 
-TinyX is a small X server from 2006, and Burrow's build switches more off:
+Since W32-S01 the server is **Xorg 21.1** with `xf86-video-fbdev` on `/dev/fb0` and `xf86-input-evdev` on the event devices, started by `/opt/x11/bin/X` (which `startx` and the smokes call; it falls back to TinyX's `Xfbdev` on an X disk without Xorg). Its configuration is `/opt/x11/etc/X11/xorg.conf` (`user/x11/xorg/xorg.conf`): Burrow has no udev, so every input is named there, the keyboard (`event0`), the mouse (`event1`) and the tablet (`event2`, absolute); a missing one is logged and skipped. Its log is `/tmp/Xorg.0.log`, its keymaps are compiled by `xkbcomp` from xkeyboard-config's data in `/opt/x11/share/X11/xkb`, and it loads its drivers from `/opt/x11/lib/xorg/modules` through musl's loader. It draws X's classic root weave (`-retro`), as TinyX did.
 
-- **No XKB.** Programs that require the keyboard extension fail or fall back; this is why Doom has its own X backend (`user/x11/doom/`).
+What that adds over TinyX: **XKB** (the `us` layout with evdev's keycodes; `setxkbmap` is not built yet) and **XInput 2** (`user/x11/xi2test` lists the devices and takes keys and clicks through it), which GTK and Qt's xcb platform use. What Burrow gives Xorg for it: `/sys/class/graphics/fb0` on the platform bus (fbdevhw opens only a framebuffer that is not PCI's; `kernel/cmd/kernel/sysfs.go` is the whole of `/sys`), event devices that take writes (BUG-0095), and evdev's rules for the core keyboard from the start (BUG-0094).
+
+What is still off:
+
 - **No GLX or Xvideo.** MIT-SHM works since W18 (SysV shared memory): Doom draws through it at about three quarters of its fbdev frame rate; programs that do not use it send images through the socket, as before: Doom gets about a third of its fbdev frame rate in a window (`make x11-bench`), still above its 35 tics a second.
 - **No XINERAMA.** dmenu says so on start and carries on; one screen is all there is.
 - **One display, one screen** at 1024x768x24, no resizing (RandR) and no display manager; clients connect over the Unix socket `/tmp/.X11-unix/X0` (Burrow has no TCP until W17).
 - **Fonts:** the core font `fixed` (and the cursor font), plus DejaVu through Xft and fontconfig for st, dmenu and dwm's bar.
-- **Input:** the US keymap, read from the console with `KDGKBENT`, and the pointer through `/dev/input/mice` (the PS/2 mouse, and since W22 QEMU's tablet as moves; see below).
+- **Input:** under Xorg, the event devices (the keyboard's keymap from XKB); under TinyX, the US keymap read from the console with `KDGKBENT` and the pointer through `/dev/input/mice` (the PS/2 mouse, and since W22 QEMU's tablet as moves; see below).
 
 ## Sound and the pointer (W22)
 

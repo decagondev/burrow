@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-24 — W32-S01: Xorg 21.1 in place of TinyX
+Did:       Xorg 21.1.26 with fbdev and evdev, xkbcomp and xkeyboard-config cross-built for musl with W30's GCC (`scripts/xorg.sh`, `make xorg`); `/opt/x11/bin/X` starts it for `startx` and every smoke; `user/x11/xi2test` proves XKB and XInput 2 in `x11-smoke`'s second boot. Before starting, the sources showed kdrive has no `Xfbdev` since 1.20 and that GTK 3.24 and Qt 6.12 fall back without XKB and XInput 2; the user chose Xorg anyway, then gedit for S04 and Qt's xcb for S05. Downloads: the X.Org server (1.20.14 to read, 21.1.26), GTK 3.24.52 (to read), pixman, libxkbfile, libXfont2, libxcvt, xkbcomp, xkeyboard-config, the two drivers, libevdev, libpciaccess (its header and a static library), mtdev (Debian's mirror), libXi, libXfixes, meson 1.9.1 from PyPI.
+Surprise:  Xorg needed almost nothing from the kernel: a `/sys` link for fb0 and event-device writes (BUG-0095). The real bug was a keymap: without hotplug Xorg gives the core keyboard xfree86's keycodes until the first key, and NetSurf, which reads the map once, lost PageDown (BUG-0094). Found by running the same NetSurf binary on the host's Xvfb, where it worked. Then the parallel suite's one-CPU X runs lost Xorg to BUG-0096, a kernel bug older than W32: a signal pending when `rt_sigreturn` finished made Burrow restart it as a call when the restored RAX was `-EINTR`; Xorg's SIGALRM around `epoll_wait` hit it every few seconds.
+Learned:   when a client works on one server and not another, run the same binary on both before reading either's source.
+Next:      S02, the GTK stack for musl and its census.
+Links:     BUG-0094, BUG-0095, BUG-0096, PIT-126..130, WAVE-32-gtk.md
+
 ## 2026-11-24 — R-11: ext2's metadata waits for a sync
 Did:       the first step of faster small-file writes (between W31 and W32, the user's call). An ext2 operation still writes its inodes, directories and data at once, but its bitmaps, the group descriptors and the superblock wait in memory, and the disk is flushed only by `FS.Sync` (`fs/ext2/sync.go`): `vfs.Sync` asks every mounted file system for `sync`, `syncfs`, `fsync` and `fdatasync`, before a restart or a power-off (`cmd/kernel/power.go`, the console's poweroff), and every 5 s (`cmd/kernel/syncer.go`). `TestMetadataWaitsForSync` counts no flush and an unchanged superblock until `Sync`, then e2fsck; the tests' `mountRW` syncs when done, as an unmount would. The all-programs stick gained NODEDATA earlier the same day.
 Surprise:  `gcc-ports-smoke` under KVM: busybox's tarball unpacks in 20 s instead of 62, configure 44 s instead of 57, make 235 s instead of 316; the smoke 6 min 54 s. Every ext2 smoke's e2fsck still passes after power-off.

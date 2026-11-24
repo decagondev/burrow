@@ -5,12 +5,11 @@
 # dwm) and stops the server when that script ends, so the console comes
 # back. Run it from busybox sh, or as `run /opt/x11/bin/startx` from the
 # console. W25-S05: the ext2 root's set-user-id copy (/usr/bin/Xfbdev) when
-# there is one, so a user can start X. Never touches the home disk itself.
-# Docs: docs/06-guides/DESKTOP.md.
+# there is one, so a user can start X. W32-S01: the server is whichever
+# /opt/x11/bin/X picks, Xorg 21.1 when the disk has it.
+# Never touches the home disk itself. Docs: docs/06-guides/DESKTOP.md.
 B=/bin/busybox
-X=/opt/x11/bin/Xfbdev
-[ -u /usr/bin/Xfbdev ] && X=/usr/bin/Xfbdev
-$X :0 -nolock > /tmp/x.log 2>&1 &
+/opt/x11/bin/X :0 > /tmp/x.log 2>&1 &
 server=$!
 tries=0
 while [ ! -S /tmp/.X11-unix/X0 ] && [ $tries -lt 30 ]; do

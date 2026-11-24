@@ -1,0 +1,16 @@
+#!/bin/busybox sh
+# X for Burrow (W32-S01): the X server on display $1 (":0"), whichever this
+# X disk has: Xorg 21.1 (its set-user-id copy /usr/bin/Xorg on an ext2 root
+# first, so a user can start it), else TinyX's Xfbdev as before W32. The
+# smokes and startx call this, so the server is named in one place. Xorg
+# logs to /tmp/Xorg.0.log and reads /opt/x11/etc/X11/xorg.conf. Never
+# starts a second server. Docs: docs/06-guides/DESKTOP.md.
+d=${1:-:0}
+if [ -x /opt/x11/bin/Xorg ]; then
+	x=/opt/x11/bin/Xorg
+	[ -u /usr/bin/Xorg ] && x=/usr/bin/Xorg
+	exec $x "$d" -nolisten tcp -noreset -retro vt1 -keeptty # -retro: X's root weave, as Xfbdev drew it
+fi
+x=/opt/x11/bin/Xfbdev
+[ -u /usr/bin/Xfbdev ] && x=/usr/bin/Xfbdev
+exec $x "$d" -nolock

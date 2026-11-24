@@ -87,6 +87,18 @@ func TestPressRepeatRelease(t *testing.T) {
 	}
 }
 
+// TestWritesTakeWholeEventsBug0095: Xorg's evdev writes the LEDs' state as
+// two or more events; Linux takes whole events and refuses less than one.
+func TestWritesTakeWholeEventsBug0095(t *testing.T) {
+	h := open(t, New(clock))
+	if n, err := h.Write(make([]byte, 3*EventSize+5)); n != 3*EventSize || err != nil {
+		t.Errorf("three events and a part: %d, %v; want %d", n, err, 3*EventSize)
+	}
+	if _, err := h.Write(make([]byte, EventSize-1)); !errors.Is(err, syscall.EINVAL) {
+		t.Errorf("less than an event: %v, want EINVAL", err)
+	}
+}
+
 func TestEachOpenHasItsQueue(t *testing.T) {
 	d := New(clock)
 	a, b := open(t, d), open(t, d)

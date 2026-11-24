@@ -18,7 +18,7 @@ import re
 import sys
 
 MOST = {                       # name: (most allowed, what it measures)
-    'server-ms': (1500, "Xfbdev's exec to a client's first frame"),
+    'server-ms': (1500, "the X server's exec to a client's first frame"),
     'st-ms': (3000, "st's exec to its window mapped"),
     'st-ls-ms': (3500, "st's exec, 100 lines scrolled, st gone"),
 }

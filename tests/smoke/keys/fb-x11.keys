@@ -6,7 +6,7 @@ wait burrow>
 type run /bin/busybox sh
 key ret
 wait built-in shell
-type /opt/x11/bin/Xfbdev :0 -nolock > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/xhello & sleep 10; kill %2; kill %1; wait; echo fb-x11: done
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/xhello & sleep 10; kill %2; kill %1; wait; echo fb-x11: done
 key ret
 wait xhello: exposed
 sleep 2

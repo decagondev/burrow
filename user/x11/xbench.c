@@ -156,7 +156,7 @@ int main(void) {
     printf("xbench: doom-fbdev-fps %.1f\n", timedemo(fbdoom));
     fflush(stdout);
     int log = open("/tmp/x.log", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    char *server[] = {X11 "/bin/Xfbdev", ":0", "-nolock", NULL};
+    char *server[] = {X11 "/bin/X", ":0", NULL}; /* W32-S01: Xorg, through the X script */
     double t0 = now_ms();
     pid_t x = start(server, log);
     Display *d = first_frame();

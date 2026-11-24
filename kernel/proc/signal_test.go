@@ -139,6 +139,39 @@ func TestBlockingCallInterrupted(t *testing.T) {
 	}
 }
 
+// TestSigreturnIsNeverRestartedBug0096: Xorg's epoll_wait returned EINTR
+// for its SIGALRM (SA_RESTART); the next SIGALRM was pending when the
+// handler's rt_sigreturn finished, and Burrow took the restored RAX (-EINTR)
+// for rt_sigreturn's own answer: it moved the restored RIP back onto the
+// SYSCALL with RAX 15, and the rerun rt_sigreturn read a frame that was not
+// there (RIP a stack address, RSP 1). Linux never restarts rt_sigreturn.
+func TestSigreturnIsNeverRestartedBug0096(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	r.install(p, sigUSR1, saRestart)
+	before := r.running(p)
+	eintr := -int64(syscall.EINTR)
+	before.RIP, before.RAX = 0x400262, uint64(eintr) // after an epoll_wait that said EINTR
+	r.nu.SetRegs(p.TID(), before)
+	r.sys.Kill(int64(p.PID), sigUSR1)
+	r.waitFor(func() bool { return r.nu.Snapshot(p.TID()).RIP == handlerVA })
+	h := r.nu.Snapshot(p.TID()).Regs
+	r.sys.Kill(int64(p.PID), sigUSR1) // pending: the handler masks its own signal
+	h.RIP, h.RSP = restorerVA, h.RSP+8
+	r.nu.SetRegs(p.TID(), h)
+	r.call(p, 15) // rt_sigreturn: the mask comes back, the second USR1 runs at once
+	h2 := r.nu.Snapshot(p.TID()).Regs
+	if h2.RIP != handlerVA {
+		t.Fatalf("rip %#x after rt_sigreturn, want the handler again", h2.RIP)
+	}
+	uc := make([]byte, 304)
+	p.Mem().CopyIn(h2.RDX, uc)
+	savedRIP, savedRAX := le.Uint64(uc[40+16*8:]), int64(le.Uint64(uc[40+13*8:]))
+	if savedRIP != 0x400262 || savedRAX != -int64(syscall.EINTR) {
+		t.Errorf("second frame saved rip %#x rax %d, want the restored 0x400262 and -EINTR", savedRIP, savedRAX)
+	}
+}
+
 func TestMaskedSignalWaitsForUnblock(t *testing.T) {
 	r := newRig(t)
 	p := r.spawn()

@@ -22,8 +22,8 @@ from ssh import Host, setup, wait_port
 
 DESK_WAIT_S = 400  # X, dwm, st and NetSurf start on TCG
 POLL_S = 5
-PROGRAMS = ("Xfbdev", "dwm", "st", "netsurf")
-USERS = {"Xfbdev": "root", "dwm": "burrow", "st": "burrow", "netsurf": "burrow"}
+PROGRAMS = ("Xorg", "dwm", "st", "netsurf")
+USERS = {"Xorg": "root", "dwm": "burrow", "st": "burrow", "netsurf": "burrow"}
 
 
 def owners(ps):
@@ -70,7 +70,7 @@ def main():
         time.sleep(POLL_S)
     check("programs", found == USERS, "want %s, ps says %s:\n%s" % (USERS, found, out))
     check("page", laid, out)
-    report = "desk: the host over ssh sees Xfbdev as root, dwm, st and netsurf as burrow"
+    report = "desk: the host over ssh sees Xorg as root, dwm, st and netsurf as burrow"
     if failed:
         report = "desk: the host over ssh saw %s" % found
     st, out = h.ssh("burrow", "echo '%s' > /tmp/desk-report && pkill dwm" % report)

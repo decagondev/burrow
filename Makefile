@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: test-par node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: test-par xorg node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -331,7 +331,7 @@ uefi-smoke-net:
 uefi-smoke-net-run: $(BUILD)/go-dev-uefi.img
 	SMOKE_NAME=net-uefi MEM=$(GO_MEM) $(OVMF_ENV) tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-uefi.img net 150
 uefi-smoke-usb:
-	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory uefi-smoke-usb-run; \
+	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory uefi-smoke-usb-run; \
 	else echo "UEFI USB SMOKE SKIP (make x11 busybox net-ports browser, and an ssh client on the host)"; fi
 uefi-smoke-usb-run: $(BUILD)/burrow-usb.img
 	cp $(USB_IMG) $(OUT)/usb-test.img
@@ -349,7 +349,7 @@ usb-desktop-smoke:
 	elif [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/doom-root/freedoom1.wad ]; then $(MAKE) --no-print-directory usb-initrd-smoke; \
 	else echo "USB INITRD SMOKE SKIP (make busybox doom)"; fi
 	@if [ ! -f "$(OVMF_CODE)" ] || [ ! -f "$(OVMF_VARS)" ]; then :; \
-	elif [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory usb-desktop-smoke-run; \
+	elif [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory usb-desktop-smoke-run; \
 	else echo "USB DESKTOP SMOKE SKIP (make x11 busybox net-ports browser, and an ssh client on the host)"; fi
 usb-desktop-smoke-run: $(BUILD)/burrow-usb.img
 	cp $(BUILD)/burrow-usb.img $(OUT)/usb-desktop.img
@@ -442,7 +442,7 @@ usb-smoke: $(BUILD)/go-uefi.img $(BUILD)/data.img
 	$(call USB_Q35,usb) QEMU_EXTRA="$(Q35_EXTRA) $(USB_HID)" \
 		tests/smoke/smoke.sh $(BUILD)/go-uefi.img tests/smoke/expect/usb.txt 180 tests/smoke/keys/usb.keys && \
 	$(MAKE) --no-print-directory usb-smoke-hub && \
-	if [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ]; then \
+	if [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ]; then \
 		$(MAKE) --no-print-directory usb-smoke-x11; else echo "USB SMOKE X11 SKIP (make x11 busybox ports doom)"; fi; fi
 	$(MAKE) --no-print-directory usb-smoke-storage
 # W27-S04: USB storage on pc: disk-smoke and dev-smoke with their data
@@ -784,6 +784,12 @@ x11: | $(BUILD)
 	scripts/x11.sh $(BUILD)/x11-root
 x11-census: $(BUILD)/busybox
 	tests/regression/x11-linux.sh $(BUILD) census
+# W32-S01: `make xorg` adds Xorg 21.1 to the X tree (scripts/xorg.sh,
+# pinned in ~/.cache/burrow-gtk; needs make x11 gcc python): the server
+# with xf86-video-fbdev and xf86-input-evdev, xkbcomp and xkeyboard-config,
+# etc/X11/xorg.conf; startx runs it in place of Xfbdev once it is there.
+xorg: | $(BUILD)
+	scripts/xorg.sh $(BUILD)/x11-root
 # The X disk (W16-S02): build/x11-root as FAT32, label X11DATA, mounted at
 # /opt/x11 (x11.env joins every program's environment). x11-smoke boots
 # go-dev.img (busybox, for the shell that starts the server) with it. Doom in
@@ -791,18 +797,24 @@ x11-census: $(BUILD)/busybox
 # and the WAD: scripts/x11-doom.sh, /opt/x11/bin/doom, /opt/x11/share/doom.
 X11_DRIVE := -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk
 X11_DOOM := $(if $(wildcard $(BUILD)/doom-root/freedoom1.wad),$(BUILD)/x11-root/bin/doom)
+X11_XORG := $(wildcard $(BUILD)/x11-root/bin/Xorg user/x11/xorg/xorg.conf)
 $(BUILD)/x11-root/bin/doom: user/x11/doom/doomgeneric_x11.c user/doom/i_burrowsound.c scripts/x11-doom.sh scripts/doom-engine.sh $(BUILD)/doom-root/doom $(BUILD)/doom-root/freedoom1.wad $(BUILD)/x11-root/bin/Xfbdev
 	scripts/x11-doom.sh $(BUILD)/x11-root $(BUILD)/doom-root/freedoom1.wad
-$(BUILD)/x11-data.img: $(BUILD)/x11-root/bin/Xfbdev $(X11_DOOM) user/x11/x11.env user/x11/startx user/x11/xinitrc $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
+$(BUILD)/x11-data.img: $(BUILD)/x11-root/bin/Xfbdev $(X11_DOOM) $(X11_XORG) user/x11/x11.env user/x11/X user/x11/startx user/x11/xinitrc $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
 	cp user/x11/x11.env $(BUILD)/x11-root/x11.env
 	cp user/x11/startx $(BUILD)/x11-root/bin/startx && chmod 755 $(BUILD)/x11-root/bin/startx
+	cp user/x11/X $(BUILD)/x11-root/bin/X && chmod 755 $(BUILD)/x11-root/bin/X
 	cp user/x11/xinitrc $(BUILD)/x11-root/etc/xinitrc
+	$(if $(wildcard $(BUILD)/x11-root/bin/Xorg),cp user/x11/xorg/xorg.conf $(BUILD)/x11-root/etc/X11/xorg.conf)
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label x11data -size 96 ../$(BUILD)/x11-root
 x11-smoke:
-	@if [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ]; then \
-		$(MAKE) --no-print-directory x11-smoke-run; else echo "X11 SMOKE SKIP (make x11 busybox ports doom)"; fi
+	@if [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ]; then \
+		$(MAKE) --no-print-directory x11-smoke-run; else echo "X11 SMOKE SKIP (make x11 xorg busybox ports doom)"; fi
+# W32-S01: a second boot, user/x11/xi2test: XKB's keymap and XInput 2's
+# devices, keys and a click through XInput 2 (tests/smoke/keys/xi2.keys).
 x11-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(X11_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/x11.txt 360 tests/smoke/keys/x11.keys
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(X11_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/xi2.txt 120 tests/smoke/keys/xi2.keys
 # The desktop (W16-S06): run-dev's image and home disk with the X disk on
 # the secondary channel (hdc): `run /opt/x11/bin/startx` at the console.
 # desktop-smoke: two boots on a fresh test home (never $(HOME_IMG)): startx
@@ -814,7 +826,7 @@ run-desktop: $(call run_img,go-dev) $(RUN_FW_DEP) $(HOME_IMG) $(BUILD)/x11-data.
 	$(QEMU) $(call run_common,go-dev) -m $(RUN_MEM) \
 		$(call run_drive,$(HOME_IMG),1) $(call run_drive,$(BUILD)/x11-data.img,2) -serial mon:stdio -display $(DEV_DISPLAY)
 desktop-smoke:
-	@if [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ] && \
+	@if [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ] && [ -f $(BUILD)/doom-root/freedoom1.wad ] && \
 		[ -f $(BUILD)/net-root/bin/dropbear ] && command -v ssh >/dev/null; then \
 		$(MAKE) --no-print-directory desktop-smoke-run; else echo "DESKTOP SMOKE SKIP (make x11 busybox ports doom net-ports, and an ssh client)"; fi
 # W22-S06 (M22): the first boot with the tablet (a click by absolute
@@ -946,7 +958,7 @@ $(ROOT_LIB): $(BUILD)/initrd.tar
 	mkdir -p $(dir $@) && cp $(BUILD)/initrd-root/lib/ld-musl-x86_64.so.1 $@
 ROOT_SRC := $(BUILD)/busybox scripts/mkroot.py $(wildcard initrd/etc/*) $(ROOT_LIB)
 # W25-S05: the set-user-id X server when the X disk is built
-ROOT_XSERVER := $(wildcard $(BUILD)/x11-root/bin/Xfbdev)
+ROOT_XSERVER := $(wildcard $(BUILD)/x11-root/bin/Xorg)
 MKROOT = python3 scripts/mkroot.py $(if $(ROOT_XSERVER),--xserver $(ROOT_XSERVER)) --extra $(BUILD)/root-lib
 GO_UNIX_PAYLOADS = -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-unix.txt
 $(BUILD)/kargs-unix.txt: | $(BUILD)
@@ -986,7 +998,7 @@ unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(call xp,tests/smok
 # ssh -p $(RUN_SSH_FWD) burrow@localhost (docs/06-guides/UNIX.md).
 RUN_SSH_FWD ?= 2222
 UNIX_NET_IMG := $(if $(wildcard $(BUILD)/net-root/bin/curl),$(BUILD)/net-data.img)
-UNIX_X11_IMG := $(if $(wildcard $(BUILD)/x11-root/bin/Xfbdev),$(BUILD)/x11-data.img)
+UNIX_X11_IMG := $(if $(wildcard $(BUILD)/x11-root/bin/Xorg),$(BUILD)/x11-data.img)
 # W29-S06: the PYDATA disk (/opt/python, python3 in a login's PATH) when
 # make python has built it; on virtio-blk even with RUN_DISK_IF=ide, whose
 # four slots the boot, root, net and X disks fill.
@@ -1501,7 +1513,7 @@ $(BUILD)/py-tests.img: $(PY_TESTS) $(BUILD)/python-root/bin/python3 $(wildcard k
 python-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/python-root/bin/python3 ]; then $(MAKE) --no-print-directory python-smoke-run; \
 	else echo "PYTHON SMOKE SKIP (make busybox python builds what it needs)"; fi
-	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/python-root/bin/python3 ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/ports-root/bin/lua ]; then \
+	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/python-root/bin/python3 ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/ports-root/bin/lua ]; then \
 		$(MAKE) --no-print-directory python-smoke-st; else echo "PYTHON SMOKE ST SKIP (make busybox ports x11 python)"; fi
 # W29-S05: the REPL (_pyrepl) with the linux terminfo entry, its history on
 # a fresh ext2 home (made by mke2fs for every run, on virtio-blk: BUG-0066,
@@ -1613,7 +1625,7 @@ browser: | $(BUILD)
 browser-census:
 	tests/regression/census-browser.sh $(BUILD)
 browser-smoke:
-	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory browser-smoke-run; \
+	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory browser-smoke-run; \
 	else echo "BROWSER SMOKE SKIP (make x11 busybox net-ports browser)"; fi
 browser-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/net-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/browser-smoke.sh $(BUILD) $(BUILD)/go-dev.img browser 300
@@ -1631,7 +1643,7 @@ ssh-bench: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img
 # the host checks them over ssh (tests/smoke/unix-desktop.py) and ends the
 # session (skips without make x11 busybox net-ports browser, or ssh).
 unix-desktop-smoke:
-	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory unix-desktop-smoke-run; \
+	@if [ -f $(BUILD)/net-root/bin/netsurf ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory unix-desktop-smoke-run; \
 	else echo "UNIX DESKTOP SMOKE SKIP (make x11 busybox net-ports browser, and an ssh client on the host)"; fi
 unix-desktop-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img $(BUILD)/x11-data.img
 	cp $(BUILD)/root-test.img $(OUT)/unix-desktop-root.img
@@ -1834,7 +1846,7 @@ reboot-smoke-pc: $(BUILD)/go-busybox.img
 # "abs"). The X and Qt halves skip without their disks.
 tablet-smoke: $(BUILD)/go.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(TABLET_DEV_INTX)" 		tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/tablet.txt 90 tests/smoke/keys/tablet.keys
-	@if [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ]; then 		$(MAKE) --no-print-directory tablet-smoke-x11; else echo "TABLET X11 SKIP (make x11 busybox)"; fi
+	@if [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ]; then 		$(MAKE) --no-print-directory tablet-smoke-x11; else echo "TABLET X11 SKIP (make x11 busybox)"; fi
 	@if [ -f $(BUILD)/qt-root/bin/qthello ]; then 		$(MAKE) --no-print-directory tablet-smoke-qt; else echo "TABLET QT SKIP (make qt)"; fi
 tablet-smoke-x11: $(BUILD)/go-dev.img $(BUILD)/x11-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(X11_DRIVE) $(TABLET_DEV)" 		tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/tablet-x11.txt 180 tests/smoke/keys/tablet-x11.keys
@@ -1854,7 +1866,7 @@ $(BUILD)/go-dev-odd.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-dev.t
 fb-smoke:
 	@if [ -f $(BUILD)/doom-root/doom ]; then $(MAKE) --no-print-directory fb-smoke-doom; \
 	else echo "FB SMOKE SKIP doom half (make doom)"; fi
-	@if [ -f $(BUILD)/x11-root/bin/Xfbdev ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ]; then \
+	@if [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ]; then \
 		$(MAKE) --no-print-directory fb-smoke-x11; else echo "FB SMOKE SKIP X half (make x11 busybox ports)"; fi
 fb-smoke-doom: $(BUILD)/go-doom-odd.img $(BUILD)/doom-data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DOOM_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go-doom-odd.img tests/smoke/expect/fb-odd.txt 180 tests/smoke/keys/fb-odd.keys

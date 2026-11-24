@@ -26,7 +26,7 @@ wait Password:
 type root
 key ret
 wait desk: dropbear started
-type printf '<html><body bgcolor="#20a040"><h1>burrow</h1></body></html>' > ~/page.html; ls -l /usr/bin/Xfbdev
+type printf '<html><body bgcolor="#20a040"><h1>burrow</h1></body></html>' > ~/page.html; ls -l /usr/bin/Xorg
 key ret
 wait -rwsr-xr-x
 type printf '%s\n' 'st &' 'netsurf -v -f x -w 800 -h 600 file://$HOME/page.html > /tmp/ns.log 2>&1 &' '(sleep 10; touch /tmp/desk-go) &' 'exec dwm' > ~/.xinitrc; startx; cat /tmp/desk-report

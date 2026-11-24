@@ -1,0 +1,21 @@
+# Ordered markers for XKB and XInput 2 on Burrow (W32-S01, make x11-smoke's
+# second boot, tests/smoke/keys/xi2.keys): Xorg's keymap names the us
+# layout, XInput 2 lists the keyboard and mouse of xorg.conf, and a key and
+# a click reach a window through XInput 2. The core keymap has evdev's
+# keycodes before the first key too (PageDown is 117, Next), or clients that
+# read it once at start (NetSurf) lose their extended keys (BUG-0094).
+# Append-only.
+mounted at /opt/x11
+xi2test: XKB 1.0, symbols pc+us
+xi2test: XInput 2.
+xi2test: device keyboard
+xi2test: device mouse
+xi2test: before keys, core 8..255 x7, 117 Next
+xi2test: window up
+xi2test: XI key b
+xi2test: XI key Next
+xi2test: XI button 1
+xi2test: XI key q
+xi2test: ok
+xi2: done
+burrow> poweroff

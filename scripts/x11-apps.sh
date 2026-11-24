@@ -5,7 +5,7 @@
 # $OUT, the tree for /opt/x11. Never edits the downloaded sources: builds
 # happen in copies of them.
 
-XLIBS="-L$SYS/lib -lXft -lfontconfig -lexpat -lfreetype -lz -lXrender -lXinerama -lXext -lX11 -lxcb -lXau -lXdmcp"
+XLIBS="-L$SYS/lib -lXft -lfontconfig -lexpat -lfreetype -lz -lXrender -lXinerama -lXi -lXfixes -lXext -lX11 -lxcb -lXau -lXdmcp"
 XINCS="-I$SYS/include -I$SYS/include/freetype2"
 mkdir -p "$OUT/bin" "$OUT/fonts/misc" "$OUT/fonts/ttf" "$OUT/etc/fonts"
 

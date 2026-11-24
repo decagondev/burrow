@@ -176,6 +176,11 @@ var neverRestarted = map[uint64]bool{7: true, 271: true, 34: true, 35: true, 130
 	230: true, 128: true, // clock_nanosleep and rt_sigtimedwait (W29-S01)
 	23: true, 270: true} // select and pselect6 (BUG-0069)
 
+// sysRtSigreturn's "answer" is the RAX it restored, never a result to
+// restart: a context saved with -EINTR in RAX must come back as it was even
+// when another signal waits (BUG-0096; Linux sets orig_ax to -1).
+const sysRtSigreturn = 15
+
 // finish answers a system call: before the thread returns to ring 3, a
 // pending signal runs its handler (or its default action) first.
 func (t *Thread) finish(res int64, nr uint64) {
@@ -217,7 +222,7 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 		return false
 	}
 	r.RAX = uint64(res)
-	if res == -int64(syscall.EINTR) && act.flags&saRestart != 0 && !neverRestarted[nr] {
+	if res == -int64(syscall.EINTR) && act.flags&saRestart != 0 && !neverRestarted[nr] && nr != sysRtSigreturn {
 		r.RIP -= 2 // back onto the SYSCALL instruction: the call runs again
 		r.RAX = nr
 	}
@@ -254,7 +259,8 @@ func (t *Thread) deliver(sig int, act sigaction, info sigInfo, r *Regs) bool {
 	p.mu.Unlock()
 	h, err := p.pushFrame(*r, sig, act, old, info, alt)
 	if err != nil { // no room on the stack: as Linux, the process dies
-		p.exit(0, sigSEGV, "no stack for a signal frame")
+		p.exit(0, sigSEGV, fmt.Sprintf("no stack for a signal frame (signal %d, tid %d, rip %#x, rsp %#x, addr %#x, alternate %#x+%#x: %v)",
+			sig, t.TID, r.RIP, r.RSP, info.addr, alt.sp, alt.size, err))
 		return false
 	}
 	*r = h

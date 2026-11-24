@@ -32,14 +32,14 @@ def main():
         if st == 0:
             break
         time.sleep(POLL_S)
-    if st != 0 or "Xfbdev" not in out or "dwm" not in out:
+    if st != 0 or "Xorg" not in out or "dwm" not in out:
         print("DESKTOP SSH FAIL: no X server and dwm seen over ssh:\n" + out)
         return 1
-    st, out = h.ssh("root", "/bin/busybox echo desktop: the host over ssh sees Xfbdev and dwm > /dev/tty1")
+    st, out = h.ssh("root", "/bin/busybox echo desktop: the host over ssh sees Xorg and dwm > /dev/tty1")
     if st != 0:
         print("DESKTOP SSH FAIL: the report did not reach the console:\n" + out)
         return 1
-    print("DESKTOP SSH PASS (the host logged in over ssh while the desktop ran; ps lists Xfbdev and dwm)")
+    print("DESKTOP SSH PASS (the host logged in over ssh while the desktop ran; ps lists Xorg and dwm)")
     return 0
 
 

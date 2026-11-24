@@ -18,5 +18,5 @@ desk: dropbear started
 -rwsr-xr-x
 startx: /home/burrow/.xinitrc
 startx: done
-desk: the host over ssh sees Xfbdev as root, dwm, st and netsurf as burrow
+desk: the host over ssh sees Xorg as root, dwm, st and netsurf as burrow
 burrow> poweroff

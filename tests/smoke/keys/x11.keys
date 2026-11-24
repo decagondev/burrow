@@ -7,7 +7,7 @@ wait burrow>
 type run /bin/busybox sh
 key ret
 wait built-in shell
-type /opt/x11/bin/Xfbdev :0 -nolock > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/xhello; kill $!; wait; tail -3 /tmp/x.log
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/xhello; kill $!; wait; tail -3 /tmp/x.log
 key ret
 wait xhello: exposed
 sleep 2
@@ -40,7 +40,7 @@ screendump build/screen-x11-after.ppm
 # BUG-0035: xfocus runs in st's shell after its printf, so the two markers
 # come in the order the waits want (in the background on the console, it
 # raced the printf and could print first on four CPUs).
-type /opt/x11/bin/Xfbdev :0 -nolock > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/st -e /bin/busybox sh -c 'printf "st: shell %s\n" up > /dev/tty1; /opt/x11/bin/xfocus st-256color > /dev/tty1; exec /bin/busybox sh'; kill %1; wait; cat /tmp/st.txt
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/st -e /bin/busybox sh -c 'printf "st: shell %s\n" up > /dev/tty1; /opt/x11/bin/xfocus st-256color > /dev/tty1; exec /bin/busybox sh'; kill %1; wait; cat /tmp/st.txt
 key ret
 wait st: shell up
 wait xfocus: st-256color
@@ -60,7 +60,7 @@ wait st says 42
 # report on /dev/tty1; xhello, started from dmenu, prints to the console.
 # Alt+Shift+Enter opens st, Alt+j moves the focus, Alt+2 and Alt+1 switch
 # tags, Alt+p is dmenu, Alt+Shift+q quits dwm.
-type /opt/x11/bin/Xfbdev :0 -nolock > /tmp/x.log 2>&1 & sleep 6; X=/opt/x11/bin/xfocus; for w in dwm st-256color '-n 2 st-256color'; do $X -w -t 200 $w & done; ($X -w -t 200 dmenu && while $X -w -t 1 dmenu > /dev/null; do :; done; $X -w -t 300 dmenu) & /opt/x11/bin/dwm; kill %1; wait; echo dwm: gone
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; X=/opt/x11/bin/xfocus; for w in dwm st-256color '-n 2 st-256color'; do $X -w -t 200 $w & done; ($X -w -t 200 dmenu && while $X -w -t 1 dmenu > /dev/null; do :; done; $X -w -t 300 dmenu) & /opt/x11/bin/dwm; kill %1; wait; echo dwm: gone
 key ret
 wait xfocus: dwm
 sleep 1

@@ -41,6 +41,8 @@ libX11-1.8.12.tar.xz fa026f9bb0124f4d6c808f9aef4057aad65e7b35d8ff43951cef0abe06b
 libXext-1.3.6.tar.xz edb59fa23994e405fdc5b400afdf5820ae6160b94f35e3dc3da4457a16e89753 https://www.x.org/releases/individual/lib/libXext-1.3.6.tar.xz
 libXrender-0.9.12.tar.xz b832128da48b39c8d608224481743403ad1691bf4e554e4be9c174df171d1b97 https://www.x.org/releases/individual/lib/libXrender-0.9.12.tar.xz
 libXinerama-1.1.5.tar.xz 5094d1f0fcc1828cb1696d0d39d9e866ae32520c54d01f618f1a3c1e30c2085c https://www.x.org/releases/individual/lib/libXinerama-1.1.5.tar.xz
+libXfixes-6.0.2.tar.xz 39f115d72d9c5f8111e4684164d3d68cc1fd21f9b27ff2401b08fddfc0f409ba https://www.x.org/releases/individual/lib/libXfixes-6.0.2.tar.xz
+libXi-1.8.4.tar.xz ddd6057b89a91903bc2f884d55c8467440906945e482c36547260dff28661afc https://www.x.org/releases/individual/lib/libXi-1.8.4.tar.xz
 fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz
 libXft-2.3.9.tar.xz 60a25b78945ed6932635b3bb1899a517d31df7456e69867ffba27f89ff3976f5 https://www.x.org/releases/individual/lib/libXft-2.3.9.tar.xz
 libfontenc-1.1.8.tar.xz 7b02c3d405236e0d86806b1de9d6868fe60c313628b38350b032914aa4fd14c6 https://www.x.org/releases/individual/lib/libfontenc-1.1.8.tar.xz
@@ -115,6 +117,9 @@ auto libX11 libX11-1.8.12 --enable-malloc0returnsnull --disable-specs --without-
 auto libXext libXext-1.3.6 --enable-malloc0returnsnull --disable-specs --without-xmlto --without-fop
 auto libXrender libXrender-0.9.12 --enable-malloc0returnsnull
 auto libXinerama libXinerama-1.1.5 --enable-malloc0returnsnull
+# W32-S01: XInput 2 for user/x11/xi2test (pinned 2026-11-24, first download)
+auto libXfixes libXfixes-6.0.2 --enable-malloc0returnsnull
+auto libXi libXi-1.8.4 --enable-malloc0returnsnull --disable-docs --disable-specs --without-xmlto --without-fop --without-asciidoc
 # fontconfig reads its configuration from /opt/x11 on Burrow: install to a
 # staging tree and keep the sysroot's half.
 if [ ! -f "$CACHE/stamp/fontconfig" ]; then

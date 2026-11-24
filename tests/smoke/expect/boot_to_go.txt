@@ -89,8 +89,8 @@ forktest: my parent is 1
 burrow> run /bin/fdtest
 fdtest: the pipe carried 18 bytes: hello from ring 3
 fdtest: /tmp/note says: written by fdtest
-# W23-S01: /proc is mounted in /
-fdtest: / holds: bin dev etc lib mnt opt proc tmp
+# W23-S01: /proc is mounted in /; W32-S01: /sys too (fb0 on the platform bus, for Xorg)
+fdtest: / holds: bin dev etc lib mnt opt proc sys tmp
 fdtest: cwd is now /etc
 burrow> run /bin/sigtest
 sigtest: handler saw signal 10
@@ -107,8 +107,9 @@ spin: spinning until ^C
 ^C
 run: /bin/spin: killed by signal 2
 burrow> sh
+# W32-S01: /sys is a ninth name in /
 $ ls / | wc -l
-8
+9
 $ echo hi > /tmp/x; cat /tmp/x
 hi
 $ cd /etc; pwd; ls

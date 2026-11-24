@@ -17,7 +17,7 @@ key ret
 wait built-in shell
 type echo 'open("/dev/tty1", "w").write("pyrepl: starting\n")' > /tmp/up.py
 key ret
-type /opt/x11/bin/Xfbdev :0 -nolock > /tmp/x.log 2>&1 & sleep 6; PYTHONSTARTUP=/tmp/up.py /opt/x11/bin/st -e /bin/busybox sh -c '/opt/x11/bin/xfocus st-256color > /dev/tty1; HOME=/tmp exec /opt/python/bin/python3'; kill %1; wait; echo st'' gone
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; PYTHONSTARTUP=/tmp/up.py /opt/x11/bin/st -e /bin/busybox sh -c '/opt/x11/bin/xfocus st-256color > /dev/tty1; HOME=/tmp exec /opt/python/bin/python3'; kill %1; wait; echo st'' gone
 key ret
 wait xfocus: st-256color
 wait pyrepl: starting
