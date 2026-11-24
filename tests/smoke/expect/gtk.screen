@@ -1,0 +1,31 @@
+# Pixels of GTK 3 on Burrow (W32-S03), dumped by tests/smoke/keys/gtk.keys
+# (make gtk-smoke). Append-only.
+# The widget factory tiled by dwm (its bar in #005577): the first entry's
+# text selected (#b6d3f5), the first switch off, Page 1's tab selected
+# (Page 2's at 650,40 in the unselected #f4f3f1).
+size  build/screen-gtk-start.ppm 1024 768
+pixel build/screen-gtk-start.ppm 10 10 #005577
+pixel build/screen-gtk-start.ppm 120 99 #b6d3f5
+pixel build/screen-gtk-start.ppm 445 536 #fbfafa
+pixel build/screen-gtk-start.ppm 650 40 #f4f3f1
+# after typing and the tablet's click: the entry's selection gone, the
+# switch on in Adwaita's blue
+size  build/screen-gtk-typed.ppm 1024 768
+pixel build/screen-gtk-typed.ppm 120 99 #ffffff
+pixel build/screen-gtk-typed.ppm 445 536 #3584e4
+# Page 2 after the tab's click: its tab selected, Page 1's not, the text
+# view and the list where Page 1 had its own widgets
+size  build/screen-gtk-page2.ppm 1024 768
+pixel build/screen-gtk-page2.ppm 650 40 #cfcac4
+pixel build/screen-gtk-page2.ppm 600 48 #f1f0ee
+pixel build/screen-gtk-page2.ppm 700 300 #ffffff
+pixel build/screen-gtk-page2.ppm 160 300 #ffffff
+# gtk3-demo beside st: the Builder demo floats at the top left (its list
+# white, its status bar #f6f5f4, a toolbar icon drawn at 220,67), the demo's
+# list behind it, st's black on the right
+size  build/screen-gtk-demo.ppm 1024 768
+pixel build/screen-gtk-demo.ppm 200 180 #ffffff
+pixel build/screen-gtk-demo.ppm 200 250 #f6f5f4
+pixel build/screen-gtk-demo.ppm 220 67 #8b8e88
+pixel build/screen-gtk-demo.ppm 100 500 #ffffff
+pixel build/screen-gtk-demo.ppm 800 400 #000000

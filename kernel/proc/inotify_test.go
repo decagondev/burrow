@@ -135,6 +135,22 @@ func TestInotifyFileFollowsRename(t *testing.T) {
 		inotifyEvent{w, 0x800, 0, ""}, inotifyEvent{w, 0x2, 0, ""}, inotifyEvent{w, 0x400, 0, ""}, inotifyEvent{w, 0x8000, 0, ""})
 }
 
+// TestInotifyUnmountBitBug0097: glib's file monitor asks for IN_UNMOUNT
+// (0x2000) beside the events and got EINVAL, over and over; Linux takes
+// every bit of ALL_INOTIFY_BITS, and IN_UNMOUNT alone is an event too.
+func TestInotifyUnmountBitBug0097(t *testing.T) {
+	r, _ := vfsRig(t)
+	p := r.spawn()
+	fd := r.call(p, nrInotifyInit1, inNonblock)
+	glib := uint64(0x2 | 0x4 | 0x8 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | 0x2000 | 0x01000000)
+	if wd := r.watch(p, fd, "/tmp", glib); wd != 1 {
+		t.Errorf("add_watch(/tmp, glib's mask %#x) = %d, want 1", glib, wd)
+	}
+	if wd := r.watch(p, fd, "/tmp", 0x2000); wd != 1 {
+		t.Errorf("add_watch(/tmp, IN_UNMOUNT) = %d, want 1", wd)
+	}
+}
+
 // add_watch's rules: one wd per file per instance, IN_MASK_ADD and
 // IN_MASK_CREATE, IN_ONLYDIR, a missing path, a bad mask, another kind of
 // file; IN_ONESHOT; a read too small for the first event; FIONREAD.

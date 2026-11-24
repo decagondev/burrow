@@ -33,6 +33,7 @@ const (
 	inDelete       = 0x200
 	inDeleteSelf   = 0x400
 	inMoveSelf     = 0x800
+	inUnmount      = 0x2000 // never sent: Burrow unmounts nothing under a watch
 	inQOverflow    = 0x4000
 	inIgnored      = 0x8000
 	inAllEvents    = 0xfff
@@ -43,7 +44,12 @@ const (
 	inMaskAdd      = 0x20000000
 	inIsdir        = 0x40000000
 	inOneshot      = 0x80000000
-	inWatchFlags   = inAllEvents | inOnlydir | inDontFollow | inExclUnlink | inMaskCreate | inMaskAdd | inOneshot
+	// inWatchFlags is Linux's ALL_INOTIFY_BITS, what add_watch takes
+	// (BUG-0097: glib's file monitor asks for IN_UNMOUNT); inEventBits are
+	// the bits of which at least one must be there.
+	inWatchFlags = inAllEvents | inUnmount | inQOverflow | inIgnored | inOnlydir | inDontFollow | inExclUnlink |
+		inMaskCreate | inMaskAdd | inIsdir | inOneshot
+	inEventBits = inAllEvents | inUnmount | inQOverflow | inIgnored
 )
 
 // inWatch is one watch: an instance's wd on a path, with the events it wants.

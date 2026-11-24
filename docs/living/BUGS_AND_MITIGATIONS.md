@@ -64,6 +64,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0097: inotify_add_watch refused IN_UNMOUNT, and glib's file monitor asked again and again
+- Found: 2026-11-24, W32-S02's probe boot: the widget factory's file-monitor thread had made hundreds of `inotify_add_watch` calls, every one answered `-22`.
+- Severity: minor (no program failed, but every GLib program with a file monitor spun on it; settings and theme files were never watched).
+- Root cause: `kernel/proc/inotify.go` refused any mask bit outside the events and its watch flags; Linux takes every bit of `ALL_INOTIFY_BITS`, which includes `IN_UNMOUNT`, `IN_Q_OVERFLOW`, `IN_IGNORED` and `IN_ISDIR`, and glib's mask carries `IN_UNMOUNT`. W31-S03 had tried Node's masks only.
+- Fix: `inotifywatch.go`'s `inWatchFlags` is `ALL_INOTIFY_BITS`, and at least one of the event bits, `IN_UNMOUNT` among them, must be there (`inEventBits`); Burrow never sends `IN_UNMOUNT`, as it unmounts nothing under a watch.
+- Regression: `TestInotifyUnmountBitBug0097` (glib's mask and `IN_UNMOUNT` alone).
+- Lesson: a call's accepted inputs come from the kernel's own macro, not from the first program's arguments.
+
 ### BUG-0096: a signal waiting at rt_sigreturn sent a thread to a stack address
 - Found: 2026-11-24, W32-S01: the parallel suite's one-CPU `x11-smoke` (and usb-x11, unix-desktop-usb) lost Xorg: `[proc] WARN: pid 20 (Xorg) killed: no stack for a signal frame`; with the message widened, `signal 11, rip 0x100001776ef0, rsp 0x1, addr 0x100001776ef0` in three runs of four on one CPU.
 - Severity: major (any program whose handler has SA_RESTART and whose interrupted call said EINTR, with a second signal arriving during the handler: Xorg's SIGALRM scheduler around `epoll_wait`, every few seconds on one CPU).
@@ -1042,7 +1050,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-126 | W32 | The X server swap: every X smoke depends on it, and Xorg asks more of the console (VT ioctls, `KDSETMODE`, the keyboard mode) and of `/sys` than TinyX did | S01: Xorg 21.1 runs every X smoke; it needed `/sys/class/graphics/fb0` (`cmd/kernel/sysfs.go`), event-device writes (BUG-0095) and evdev rules for the core keyboard (BUG-0094) |
 | PIT-127 | W32 | Many shared libraries at every start: musl's loader and lazy `execve` read thirty `.so` files from disk each time (PIT-112 again; the file cache is the next wave) | open |
 | PIT-128 | W32 | Caches written at first run (fontconfig, the icon theme, pixbuf loaders): made at build time, or a slow first start | open |
-| PIT-129 | W32 | No D-Bus: glib's GDBus and GTK try the session bus and must fail quietly, not wait for a timeout | open |
+| PIT-129 | W32 | No D-Bus: glib's GDBus and GTK try the session bus and must fail quietly, not wait for a timeout | S03: no wait seen; the accessibility bridge is patched out (S02) and `GSETTINGS_BACKEND=memory` keeps GSettings off the bus |
 | PIT-130 | W32 | Cross-building with meson: a cross file for `x86_64-linux-musl`, static dependencies need `prefer_static` (pkg-config's private libraries), and tools a build generates run on the host | S01: Xorg's static link needed `-Dprefer_static=true`; libxcvt makes only a shared library, built static by hand. S02: `needs_exe_wrapper = true` (meson 1.12 otherwise runs its checks bare, without the libraries), glib's generators from a host glib, symlinked over the staged ones that glib's pkg-config file names |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |

@@ -1,0 +1,62 @@
+# GTK 3 on Burrow (W32-S03): go-dev.img with the X disk, the GTK disk
+# (GTKDATA at /opt/gtk) and QEMU's tablet. Xorg and dwm; GTK's widget
+# factory takes typed text, a click on a switch and a click on its Page 2
+# tab, each step waited for on the screen; then gtk3-demo from st runs its
+# Builder demo in a second window. xfocus reports each window on the
+# console (/dev/tty1). Expect files: tests/smoke/expect/gtk.txt, gtk.screen.
+wait burrow>
+screen 1024 768
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (F=/opt/x11/bin/xfocus; $F -w -t 300 gtk3-widget-factory && $F -w -t 300 gtk3-demo && $F -w -n 2 -t 300 gtk3-demo) > /dev/tty1 & /opt/gtk/bin/gtk3-widget-factory > /tmp/wf.log 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo gtk: go''ne
+key ret
+wait xfocus: gtk3-widget-factory
+# the first entry's text is selected (#b6d3f5); typing replaces it
+waitpixel 120 99 #b6d3f5
+screendump build/screen-gtk-start.ppm
+# keyslint: typed into X (the widget factory's entry; nothing echoes on the console)
+type burrow
+waitpixel 120 99 #ffffff
+# the tablet: the first switch turns blue
+abs 452 536
+sleep 1
+click left
+waitpixel 445 536 #3584e4
+screendump build/screen-gtk-typed.ppm
+# the Page 2 tab
+abs 683 48
+sleep 1
+click left
+waitpixel 650 40 #cfcac4
+screendump build/screen-gtk-page2.ppm
+key alt-shift-c
+sleep 2
+# st, and the demo from it; its Builder demo (fourth in the list) in a second window
+key alt-shift-ret
+sleep 3
+# keyslint: typed into X (st)
+type /opt/gtk/bin/gtk3-demo
+key ret
+wait xfocus: gtk3-demo
+sleep 3
+key down
+key down
+key down
+key ret
+wait xfocus: gtk3-demo #2
+sleep 3
+screendump build/screen-gtk-demo.ppm
+key alt-shift-c
+sleep 2
+key alt-shift-c
+sleep 2
+key alt-shift-c
+sleep 2
+key alt-shift-q
+wait gtk: gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

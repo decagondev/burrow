@@ -179,7 +179,7 @@ func sysInotifyAddWatchFn(p *Process, a [6]uint64) (int64, bool) {
 	switch {
 	case e != 0:
 		return ok(e)
-	case mask&inAllEvents == 0, mask&^inWatchFlags != 0,
+	case mask&inEventBits == 0, mask&^inWatchFlags != 0,
 		mask&inMaskAdd != 0 && mask&inMaskCreate != 0:
 		return ok(-int64(syscall.EINVAL))
 	}

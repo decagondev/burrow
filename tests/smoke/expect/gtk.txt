@@ -1,0 +1,12 @@
+# Ordered markers for GTK 3 on Burrow (W32-S03, make gtk-smoke,
+# tests/smoke/keys/gtk.keys): the X and GTK disks mount, Xorg and dwm show
+# the widget factory, then gtk3-demo and its Builder demo in a second
+# window; everything closes and the console comes back. What happens
+# inside the windows is checked on the screen (gtk.screen). Append-only.
+mounted at /opt/x11
+ext2 volume "GTKDATA" mounted at /opt/gtk
+xfocus: gtk3-widget-factory
+xfocus: gtk3-demo
+xfocus: gtk3-demo #2
+gtk: gone
+burrow> poweroff

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-24 — W32-S03: GTK 3 on Burrow
+Did:       `make gtk-smoke` (in `make test`): Xorg and dwm with GTK's widget factory, typed into and clicked with the tablet, its page changed, then gtk3-demo's Builder demo from st; every step waited for on the screen, 19 pixel checks, four runs on four CPUs and on one. BUG-0097: `inotify_add_watch` refused `IN_UNMOUNT`, and glib's file monitor asked again and again.
+Surprise:  the smoke passed on its first run; the probes did the work: two screen dumps chose every pixel, and the keys that did not do what I expected (Ctrl+PageDown in an entry, a demo that runs another program by name) were found there, not in the suite.
+Learned:   probe with screen dumps first, then write the checks from what is on the screen.
+Next:      S04, gedit: its libraries, an icon theme and an SVG loader, and `/opt/gtk/bin` in `PATH`.
+Links:     BUG-0097, WAVE-32-gtk.md
+
 ## 2026-11-24 — W32-S02: the GTK stack for musl, and its census
 Did:       `scripts/gtk.sh` builds GTK 3.24.52 and its stack (glib 2.90, pango 1.58, cairo 1.18, HarfBuzz 15, gdk-pixbuf 2.44, atk, fontconfig 2.18, libxml2 2.15 and the X client libraries) as shared libraries under `/opt/gtk`, on the ext2 `GTKDATA` disk; `make gtk-census` runs the widget factory and the demo on the host's Xvfb: 64 calls, every one served. Downloads: those sources (GNOME's and fontconfig's sums checked), meson 1.12.1.
 Surprise:  how little was Burrow's: the kernel needed nothing new, and a probe boot drew the widget factory exactly as the host's Xvfb did. The slice's work was the cross build: libffi installing into `lib64`, pango wanting a fontconfig newer than freedesktop's release page lists, meson 1.12 skipping its exe wrapper for sanity checks, GTK finding glib's tools through glib's pkg-config file.

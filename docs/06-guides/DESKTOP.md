@@ -55,6 +55,10 @@ The session lasts as long as the script, so dwm is last, with `exec`. To start p
 
 dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.env`). A program is an X client if it is a static x86-64 Linux binary linked with Xlib: build it the way `scripts/x11-apps.sh` builds `user/x11/*.c` (the ports' musl cross compiler and the libraries in `~/.cache/burrow-x11/sysroot`), put it in `build/x11-root/bin`, and the next `make` puts it on the X disk. TinyCC on Burrow cannot build X programs yet: the X libraries are not in its sysroot.
 
+## GTK programs (W32)
+
+With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `/opt/gtk/bin/gtk3-widget-factory` and `/opt/gtk/bin/gtk3-demo` from st, by their full paths (`/opt/gtk/bin` is not in `PATH` yet, so dmenu does not list them). Their settings live in memory (no D-Bus), their fonts are DejaVu, and icons come from what GTK carries until an icon theme is on the disk. `make gtk-smoke` shows both in dwm.
+
 ## The X server (W32)
 
 Since W32-S01 the server is **Xorg 21.1** with `xf86-video-fbdev` on `/dev/fb0` and `xf86-input-evdev` on the event devices, started by `/opt/x11/bin/X` (which `startx` and the smokes call; it falls back to TinyX's `Xfbdev` on an X disk without Xorg). Its configuration is `/opt/x11/etc/X11/xorg.conf` (`user/x11/xorg/xorg.conf`): Burrow has no udev, so every input is named there, the keyboard (`event0`), the mouse (`event1`) and the tablet (`event2`, absolute); a missing one is logged and skipped. Its log is `/tmp/Xorg.0.log`, its keymaps are compiled by `xkbcomp` from xkeyboard-config's data in `/opt/x11/share/X11/xkb`, and it loads its drivers from `/opt/x11/lib/xorg/modules` through musl's loader. It draws X's classic root weave (`-retro`), as TinyX did.
