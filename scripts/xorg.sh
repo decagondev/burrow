@@ -63,7 +63,8 @@ fail() { echo "xorg: $1 failed; the end of $2:"; tail -30 "$2"; exit 1; }
 [ -x "$T-gcc" ] || { echo "xorg: no $T-gcc (make gcc builds W30's cross toolchain)"; exit 1; }
 [ -x "$OUT/bin/Xfbdev" ] || { echo "xorg: $OUT is not an X tree (make x11 first)"; exit 1; }
 mkdir -p "$CACHE/dl" "$CACHE/src" "$CACHE/build" "$CACHE/stamp" "$SYS"
-[ -x "$MESON" ] || { python3 -m venv "$CACHE/venv" && "$CACHE/venv/bin/pip" -q install meson==1.9.1; }
+[ "$("$MESON" --version 2> /dev/null)" = 1.12.1 ] || # the one meson scripts/gtk.sh pins too
+  { python3 -m venv "$CACHE/venv" && "$CACHE/venv/bin/pip" -q install meson==1.12.1; }
 while read -r from file sum url; do
   [ -n "$from" ] || continue
   case $from in

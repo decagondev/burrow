@@ -80,7 +80,8 @@ const rootLabel = "BURROWROOT"
 // dataDisks are the labels of the program disks: where each mounts and the
 // file of variables that joins the environment of every program the
 // console runs (the Qt disk, W15-S02; the X disk, W16-S02; the network
-// ports' disk, W24-S01; Python's, W29-S01; the toolchain's, ext2, W30-S01).
+// ports' disk, W24-S01; Python's, W29-S01; the toolchain's, ext2, W30-S01;
+// GTK's, ext2, W32-S02).
 var dataDisks = map[string]struct{ point, env string }{
 	"QTDATA":   {"opt/qt", "opt/qt/qt.env"},
 	"X11DATA":  {"opt/x11", "opt/x11/x11.env"},
@@ -89,6 +90,7 @@ var dataDisks = map[string]struct{ point, env string }{
 	"GCCDATA":  {"opt/gcc", "opt/gcc/gcc.env"},
 	"PYDYN":    {"opt/pydyn", "opt/pydyn/pydyn.env"},
 	"NODEDATA": {"opt/node", "opt/node/node.env"},
+	"GTKDATA":  {"opt/gtk", "opt/gtk/gtk.env"}, // W32-S02
 }
 
 // mountData mounts every data disk (hdb, and since W15-S06 the secondary

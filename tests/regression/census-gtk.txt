@@ -1,0 +1,74 @@
+# System calls of GTK 3.24.52 (W32-S02) with glib 2.90, pango 1.58, cairo
+# 1.18 and gdk-pixbuf 2.44, built for musl with shared libraries under
+# /opt/gtk (scripts/gtk.sh), as gtk3-widget-factory and gtk3-demo make them
+# on the host's Xvfb under strace -f through musl's loader, driven by
+# xdotool (clicks, keys, a page change, a close). Only their own processes
+# are counted (tests/regression/census-own.py: programs under
+# build/gtk-root). Name and Linux x86-64 number.
+# tests/regression/census-gtk.sh (make gtk-census) fails if GTK starts using
+# a name not listed here; kernel/proc's TestCensusGtk fails if a listed call
+# has no handler, unless its line names the slice that adds it (# W32-Sxx).
+access 21
+arch_prctl 158
+brk 12
+chmod 90
+clone 56
+close 3
+connect 42
+dup2 33
+eventfd2 290
+exit_group 231
+fadvise64 221
+fallocate 285
+fcntl 72
+fork 57
+fstat 5
+fstatfs 138
+futex 202
+getcwd 79
+getdents64 217
+getegid 108
+geteuid 107
+getpeername 52
+getpid 39
+getrandom 318
+getuid 102
+inotify_add_watch 254
+inotify_init1 294
+inotify_rm_watch 255
+ioctl 16
+lseek 8
+lstat 6
+membarrier 324
+mkdir 83
+mmap 9
+mprotect 10
+mremap 25
+munmap 11
+open 2
+pipe 22
+poll 7
+ppoll 271
+prctl 157
+read 0
+readlink 89
+recvfrom 45
+recvmsg 47
+rename 82
+rt_sigaction 13
+rt_sigprocmask 14
+sendmsg 46
+sendto 44
+setsockopt 54
+set_tid_address 218
+shmat 30
+shmctl 31
+shmdt 67
+shmget 29
+socket 41
+stat 4
+statfs 137
+uname 63
+wait4 61
+write 1
+writev 20

@@ -157,7 +157,7 @@ func main() {
 		}
 	}
 	k.mountSys(withFB, log.With("sysfs")) // W32-S01: fb0 on the platform bus, for Xorg's fbdevhw
-	k.writeHWReport(log.With("hw"), out) // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
+	k.writeHWReport(log.With("hw"), out)  // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
 	k.procs = proc.NewSystem(amd64.Nucleus{}, k.fs, out, log.With("proc"))
 	k.procs.SetPower(k.power) // W28-S04: reboot(2) and PID 1's signals
 	k.mountProc(log.With("procfs"))

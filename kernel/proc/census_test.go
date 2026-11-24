@@ -21,6 +21,7 @@ func TestCensusBrowser(t *testing.T) { checkCensus(t, "census-browser.txt") } //
 func TestCensusPython(t *testing.T)  { checkCensus(t, "census-python.txt") }  // W29-S01
 func TestCensusGcc(t *testing.T)     { checkCensus(t, "census-gcc.txt") }     // W30-S01
 func TestCensusNode(t *testing.T)    { checkCensus(t, "census-node.txt") }    // W31-S01
+func TestCensusGtk(t *testing.T)     { checkCensus(t, "census-gtk.txt") }     // W32-S02
 
 func checkCensus(t *testing.T, file string) {
 	f, err := os.Open("../../tests/regression/" + file)
