@@ -167,6 +167,7 @@ func main() {
 	dump := func() { k.procs.Dump(out) } // SysRq (W20-S01): every process and thread, for a hang
 	keys.sysrq.Store(&dump)
 	go k.procs.Serve() // the one dispatcher for every user syscall (W9)
+	go k.syncEvery()   // R-11: ext2's metadata written out every few seconds
 	con := console.New(out, input)
 	k.con = con
 	addCommands(con, k)

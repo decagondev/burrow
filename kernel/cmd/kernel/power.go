@@ -25,6 +25,7 @@ var resetWays = []string{"register", "cf9", "kbc", "triple"}
 
 func (k *kernel) power(cmd uint32) {
 	log := k.log.With("power")
+	k.syncNow() // R-11: ext2's metadata waits in memory
 	if cmd == proc.RebootRestart {
 		log.Infof("reboot")
 		amd64.Reset(0)
@@ -43,6 +44,7 @@ func (k *kernel) reboot(args []string, out io.Writer) {
 			return
 		}
 	}
+	k.syncNow()
 	k.log.With("power").Infof("reboot from %s", resetWays[from])
 	amd64.Reset(from)
 }

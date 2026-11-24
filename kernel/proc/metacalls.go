@@ -86,16 +86,19 @@ func sysRenameat2Fn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 // fsync, fdatasync: the descriptor must be open; a file that keeps writes
-// back (wfile) writes them now.
+// back (wfile) writes them now, and then the file systems what they hold
+// back (ext2's metadata: syncFiles, reboot.go).
 func sysFsyncFn(p *Process, a [6]uint64) (int64, bool) {
 	f := p.fds.get(a[0])
 	if f == nil {
 		return ok(-int64(syscall.EBADF))
 	}
 	if s, isS := f.f.(interface{ Sync() error }); isS {
-		return ok(errno(s.Sync()))
+		if err := s.Sync(); err != nil {
+			return ok(errno(err))
+		}
 	}
-	return ok(0)
+	return ok(errno(p.sys.syncFiles()))
 }
 
 // pathExists answers the metadata calls that take a path: 0 if it exists.

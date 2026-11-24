@@ -3,10 +3,11 @@ package ext2
 // write.go - a writable mount (W19-S02): vfs.Writable (WriteFile, Mkdir,
 // Remove), MakeSocket and Rename (rename.go), and since S04 fsattr.Owner
 // (owner.go: the same with an owner, Chmod, Chown). Each operation runs under
-// the write lock and ends with a commit: the bitmaps it changed, the group
-// descriptors and the superblock (free counts, write time) are written and
-// the disk flushed, so the volume is consistent between operations. There
-// is no journal: a crash inside one can leave work for e2fsck (ADR-0010).
+// the write lock and writes its inodes, directories and data at once; the
+// bitmaps it changed, the group descriptors and the superblock (free
+// counts, write time) wait for Sync (sync.go), which writes them and
+// flushes the disk (R-11: before, every operation did). There is no
+// journal: a crash between syncs can leave work for e2fsck (ADR-0010).
 // New files get the owner and mode the caller gives (W19-S04). Never
 // writes when mounted with Mount, or when the volume has a read-only-
 // compatible feature it does not know. Docs: WAVE-19-unix.md.
@@ -43,7 +44,8 @@ func MountRW(d Disk) (*FS, error) {
 // Writable says whether writes can work: MountRW, and nothing unknown.
 func (f *FS) Writable() bool { return f.disk != nil && !f.ReadOnlyFeatures }
 
-// commit writes what the last operation changed besides inodes and data.
+// commit writes what Sync held back: the changed bitmaps, the group
+// descriptors and the superblock, then flushes the disk. f.mu is held.
 func (f *FS) commit() error {
 	for blk := range f.dirty {
 		if _, err := f.disk.WriteAt(f.bitmaps[blk], int64(blk)*f.sb.blockSize); err != nil {
@@ -58,10 +60,15 @@ func (f *FS) commit() error {
 	if _, err := f.disk.WriteAt(f.super, superOffset); err != nil {
 		return err
 	}
-	return f.disk.Flush()
+	if err := f.disk.Flush(); err != nil {
+		return err
+	}
+	f.pending = false
+	return nil
 }
 
-// change runs op under the write lock and commits, as one operation.
+// change runs op under the write lock, as one operation; what it leaves
+// for Sync is marked pending.
 func (f *FS) change(opName, name string, op func() error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -69,9 +76,7 @@ func (f *FS) change(opName, name string, op func() error) error {
 		return &fs.PathError{Op: opName, Path: name, Err: fs.ErrPermission}
 	}
 	err := op()
-	if cerr := f.commit(); err == nil {
-		err = cerr
-	}
+	f.pending = true
 	if err != nil {
 		return pathErr(opName, name, err)
 	}

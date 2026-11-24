@@ -39,6 +39,7 @@ type FS struct {
 	gdt     []byte            // the group descriptors as read, kept current
 	bitmaps map[uint32][]byte // bitmap blocks read so far, by block number
 	dirty   map[uint32]bool   // bitmap blocks changed since the last commit
+	pending bool              // an operation since the last Sync (sync.go)
 	now     func() time.Time
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.

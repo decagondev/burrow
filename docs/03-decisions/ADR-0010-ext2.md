@@ -21,3 +21,4 @@ We choose ext2 because it has every attribute W19 needs, its format is small eno
 - Host tests need e2fsprogs; they skip without it, and `make ext2-interop` (part of `make test`, CI installs e2fsprogs) makes them required.
 - The kernel's images can be made without root on the build machine only by a tool of our own that sets owners (`kernel/cmd/mkext2`, W19-S06); `mke2fs -d` copies the builder's own uid.
 - No journal: after a crash, the volume may need `e2fsck` before it is mounted read-write. Burrow does not check it at mount time.
+- Since R-11's first step (2026-11-24), the writer keeps its bitmaps, group descriptors and superblock in memory until a sync (`sync`, `syncfs`, `fsync`, a restart or power-off, or every 5 s: `fs/ext2/sync.go`, `cmd/kernel/syncer.go`) and flushes the disk only then; inodes, directories and data are still written as each operation runs. A crash can now lose up to 5 s of free counts and bitmaps, which `e2fsck` rebuilds.

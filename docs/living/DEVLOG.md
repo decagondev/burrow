@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-24 — R-11: ext2's metadata waits for a sync
+Did:       the first step of faster small-file writes (between W31 and W32, the user's call). An ext2 operation still writes its inodes, directories and data at once, but its bitmaps, the group descriptors and the superblock wait in memory, and the disk is flushed only by `FS.Sync` (`fs/ext2/sync.go`): `vfs.Sync` asks every mounted file system for `sync`, `syncfs`, `fsync` and `fdatasync`, before a restart or a power-off (`cmd/kernel/power.go`, the console's poweroff), and every 5 s (`cmd/kernel/syncer.go`). `TestMetadataWaitsForSync` counts no flush and an unchanged superblock until `Sync`, then e2fsck; the tests' `mountRW` syncs when done, as an unmount would. The all-programs stick gained NODEDATA earlier the same day.
+Surprise:  `gcc-ports-smoke` under KVM: busybox's tarball unpacks in 20 s instead of 62, configure 44 s instead of 57, make 235 s instead of 316; the smoke 6 min 54 s. Every ext2 smoke's e2fsck still passes after power-off.
+Learned:   the flush and the two metadata writes, not the data, were two thirds of an unpack.
+Next:      real write-back of dirty blocks when it matters (R-11's step 1); W32, GTK.
+Links:     R-11, ADR-0010
+
 ## 2026-11-24 — W31 done: Node.js (M31)
 
 **Did:** the wave in six slices. Node 24 cross-built for musl with W30's compiler on its own ext2 disk, its census with and without the JIT (S01); Node on Burrow, the JIT included, with nothing new asked of memory (S02); 2052 of the 2059 `test/parallel` files that pass on the host pass on Burrow, the rest named, through BUG-0085..BUG-0092 and inotify (S03); http, https, fetch and DNS with no kernel change (S04); npm from a registry on the host with a C++ addon built on Burrow, Node made dynamic for it (S05); the M31 demo in one boot and `make node-bench` (S06).

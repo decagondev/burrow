@@ -5,9 +5,9 @@ package proc
 // HALT, which powers off: Burrow has no halted state; CAD_ON and CAD_OFF
 // accepted and ignored), and the signals busybox's reboot, poweroff and
 // halt send PID 1 (SIGTERM, SIGUSR2, SIGUSR1, from root), which PID 1, kept
-// by the kernel, answers the same way. sync and syncfs have nothing to do:
-// ext2 commits after every operation and /tmp's files write back at close
-// (wfile.go). What restarting and powering off do is the kernel's
+// by the kernel, answers the same way. sync and syncfs write out what the
+// file tree holds back (ext2's metadata, vfs.Sync; /tmp's files write back
+// at close, wfile.go). What restarting and powering off do is the kernel's
 // (SetPower); this file only decides who may. Docs: POSIX_COVERAGE.md,
 // docs/04-plan/waves/WAVE-28-more-devices.md.
 
@@ -81,7 +81,15 @@ func (s *System) killInit(from *Process, sig int) (res int64, handled bool) {
 	return s.doPower(cmd), true
 }
 
-func sysSyncFn(*Process, [6]uint64) (int64, bool) { return ok(0) }
+func sysSyncFn(p *Process, _ [6]uint64) (int64, bool) { return ok(errno(p.sys.syncFiles())) }
+
+// syncFiles writes out what the file tree's file systems hold back.
+func (s *System) syncFiles() error {
+	if sy, isS := s.files.(interface{ Sync() error }); isS {
+		return sy.Sync()
+	}
+	return nil
+}
 
 func init() {
 	table[169] = sysRebootFn
