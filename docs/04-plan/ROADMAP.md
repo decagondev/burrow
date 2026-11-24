@@ -35,7 +35,7 @@
 | M28 | More of a real PC | q35 with OVMF and its own devices: Burrow boots from a stick behind a USB hub, gets an address by DHCP on the e1000e, plays Doom's sound through HD Audio, reboots and powers off by ACPI; the hardware report names no desktop device without a driver (done: `make nic-smoke`, `make usb-smoke`'s hubs, `make hda-smoke`, `make reboot-smoke`, `make q35-full-smoke`) | W28 |
 | M29 | Python | burrow logs in and works in CPython 3.14: the REPL on the console and in `st`, a script serving the host and fetching over HTTPS, `multiprocessing` on four CPUs, a venv with pip installing a wheel offline; CPython's own regression tests for what Burrow serves pass or are named (done: `make python-smoke`, `make python-net-smoke`, `make python-tests`, `make python-demo-smoke`, `make python-bench`) | W29 |
 | M30 | A native toolchain | GCC 14, binutils and make on Burrow build Lua with `make -j` on every CPU (and busybox), C++20 programs against libstdc++, and a Python C extension that pip builds in a venv; `make gcc-demo-smoke` in one boot, `make gcc-bench` beside the host | W30 |
-| M31 | Node.js and npm | Node.js with its JIT serves the host and fetches over HTTPS; its own tests pass or are named; npm installs packages from a local registry, a native addon built by node-gyp on Burrow (planned, E28) | W31 |
+| M31 | Node.js and npm | Node.js with its JIT serves the host and fetches over HTTPS; its own tests pass or are named; npm installs packages from a local registry, a native addon built by node-gyp on Burrow; `make node-demo-smoke` in one boot, `make node-bench` beside the host | W31 |
 | M32 | GTK | the newer X server with XKB and XInput 2; GTK3 programs, a code editor among them, in dwm windows, beside st, NetSurf and Doom (planned, E29) | W32 |
 
 ```mermaid
@@ -60,9 +60,9 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30 done;
-    class W31 next;
-    class W32,X later;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31 done;
+    class W32 next;
+    class X later;
 ```
 
 Green = done, yellow = next, grey = planned.

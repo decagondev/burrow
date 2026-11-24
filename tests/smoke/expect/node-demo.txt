@@ -1,0 +1,20 @@
+# Ordered markers for the M31 demo (W31-S06, tests/smoke/keys/node-demo.keys,
+# run by tests/smoke/node-demo.sh). Append-only. burrow logs in on the ext2
+# root, finds node in PATH, npm installs from the host's registry (the addon
+# built on Burrow), and demo.js fetches over HTTPS, runs its pool, uses semver
+# and the addon and serves the host its report.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+volume "NODEDATA" mounted at /opt/node
+volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+demo: /opt/node/bin/node v24.22.3
+burrow
+demo: npm exit 0
+added 10 packages
+demo: https big.bin 1048576 bytes
+demo: pool of
+demo: burrow-addon: built by g++ 14.
+demo: serving the report on 8000
+demo: the host fetched the report
+demo: all ok
+burrow> poweroff

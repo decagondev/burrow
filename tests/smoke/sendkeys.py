@@ -24,10 +24,13 @@ The keys file is a small script, one step per line ('#' comments):
     monitor <cmd>   one QEMU monitor command (W27-S04: device_del unplugs a
                     USB stick by its id)
 smoke.sh runs this in the background next to QEMU; a step that times out
-exits 1 and smoke.sh then fails on its missing markers.
+exits 1 and smoke.sh then fails on its missing markers. A PANIC or FAIL line
+in the log ends a wait at once (W31-S06): after the kernel's dump, QEMU is
+told to quit, and smoke.sh fails on that line instead of at its timeout.
 """
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -35,6 +38,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keyslint  # noqa: E402 (beside this file)
 
+FAILED = re.compile(rb'[^\n]*(PANIC|FAIL)[^\n]*')  # what smoke.sh fails a boot on
 KEY_DELAY_S = 0.02            # between keys: the guest drains the 8042 per IRQ
 BUTTONS = {'left': 1, 'right': 2, 'middle': 4}   # QEMU's mouse_button mask
 MOUSE_STEP = 400              # pixels per axis per mouse_move: what QEMU's queue holds
@@ -71,15 +75,26 @@ def connect(path, deadline):
     raise SystemExit(f'sendkeys: no monitor at {path}')
 
 
+class Failed(SystemExit):
+    """A PANIC or FAIL line in the log: smoke.sh fails the boot whatever
+    comes after, so waiting out the deadline only costs time (W31-S06: 25
+    minutes after a script's FAILED line)."""
+
+
 def wait_for(log, text, deadline, cursor):
     """Returns the log offset just past text, searching from cursor on, so
     a wait never matches output that an earlier wait already passed."""
     while time.time() < deadline:
         if os.path.exists(log):
             with open(log, 'rb') as f:
-                i = f.read().find(text.encode(), cursor)
+                data = f.read()
+            i = data.find(text.encode(), cursor)
             if i >= 0:
                 return i + len(text)
+            bad = FAILED.search(data)
+            if bad:
+                raise Failed(f'sendkeys: {bad.group().decode(errors="replace").strip()!r} in {log}: '
+                             f'stopping before {text!r}')
         time.sleep(0.05)
     raise SystemExit(f'sendkeys: {text!r} never appeared in {log} after offset {cursor}')
 
@@ -241,11 +256,13 @@ def main():
                 else:
                     raise SystemExit(f'sendkeys: unknown step {line!r}')
         s.close()
-    except SystemExit:
+    except SystemExit as e:
         # W20-S01: before giving up, ask the kernel what everyone is doing
         # (SysRq prints every process and thread to the serial log)
         s.sendall(b'sendkey alt-sysrq\n')  # plain sysrq is PrintScreen's sequence; Alt+SysRq is 0x54
         time.sleep(DUMP_WAIT_S)
+        if isinstance(e, Failed):
+            s.sendall(b'quit\n')  # W31-S06: smoke.sh then reports the line at once
         raise
 
 

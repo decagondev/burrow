@@ -1,0 +1,36 @@
+# The M31 demo (W31-S06, make node-demo-smoke), run by tests/smoke/node-demo.sh
+# through net-smoke.sh (@PORT@ is the host's http.server, @TLSPORT@ its TLS
+# server, @NPMPORT@ its npm registry): burrow logs in on go-unix.img (an
+# ext2 root; /etc/profile puts node, gcc and python3 in PATH), npm installs
+# semver, debug, chalk and burrow-addon into an app in the home (node-gyp
+# builds the addon with Burrow's g++), then tests/node/demo.js fetches over
+# HTTPS, runs a worker pool on every CPU, uses semver and the addon and
+# serves a report until the host has checked it (tests/smoke/nodedemo-host.py).
+# Expect file: tests/smoke/expect/node-demo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf 'demo: %s %s\n' "$(command -v node)" "$(node --version)"; id -un
+key ret
+wait demo: /opt/node/bin/node
+type export npm_config_registry=http://host:@NPMPORT@/ npm_config_nodedir=/opt/node npm_config_cache=/tmp/npm-cache
+key ret
+wait $
+type export npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false CC=gcc CXX=g++
+key ret
+wait $
+type mkdir app && cd app && npm init -y > /dev/null && npm install semver@7.6.3 debug@4.3.7 chalk@4.1.2 burrow-addon@1.0.0 > /tmp/npm.log 2>&1; echo demo: npm ex''it $?; grep '^added' /tmp/npm.log
+key ret
+wait demo: npm exit
+type node /mnt/demo.js @PORT@ @TLSPORT@
+key ret
+wait demo: all ok
+type cd; exit
+key ret
+wait burrow>
+type poweroff
+key ret

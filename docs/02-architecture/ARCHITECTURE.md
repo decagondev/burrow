@@ -766,6 +766,31 @@ a sysconfig naming Burrow's `gcc`, so pip builds C extensions in place. The
 M30 run is `make gcc-demo-smoke`; `make gcc-bench` puts compile times beside
 the host's.
 
+### 7.16 Node.js (Wave 31)
+
+Node 24 is the first program on Burrow that writes machine code and runs it:
+V8's JIT maps pages read-write, fills them and turns them read-execute with
+`mprotect`, on any CPU, so W18's areas and W20's TLB shootdown carry it with
+no change to the nucleus. It is cross-built on the host with W30's cross GCC
+(`scripts/node.sh`) `--partly-static`: libstdc++ inside, musl dynamic through
+`/lib/ld-musl-x86_64.so.1`, because a static musl program cannot `dlopen` the
+native addons npm builds. It lives on the ext2 NODEDATA disk at `/opt/node`.
+The census (`tests/node/census.js` under strace, with and without the JIT)
+found only `capget`/`capset` (`kernel/proc/caps.go`) and io_uring, which
+answers `ENOSYS` so libuv uses its thread pool. Node's own `test/parallel`
+files (`make node-tests`: 2052 of the 2059 that pass on the host, the rest
+named in `tests/node/skips.txt`) found the rest: a blocked `epoll_wait`
+counting as a terminal reader (BUG-0084), FAT directory lookups
+(`fs/fat/dircache.go`, BUG-0085), inotify for `fs.watch`
+(`proc/inotify.go`, `inotifywatch.go`), `/dev/stdin` and pipes through
+`/proc/self/fd` (BUG-0086), socket permissions, `SO_LINGER` and multicast
+options, the layout of the argument strings (BUG-0089), `RLIMIT_FSIZE` and
+stat's nanoseconds. npm installs from a static registry on the host
+(`tests/smoke/npm-registry.py`), and node-gyp builds a C++ addon with
+Burrow's own `g++`, which loads because the ext2 root's
+`/etc/ld-musl-x86_64.path` names `/opt/gcc/lib64`. The M31 run is
+`make node-demo-smoke`; `make node-bench` puts Node's speed beside the host's.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

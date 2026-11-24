@@ -1,0 +1,18 @@
+# make node-bench (W31-S06, not in make test): go-busybox.img with the
+# NODEDATA and NODETESTS disks runs tests/node/bench.js (start-up, a loop
+# the JIT compiles, JSON, HTTP round trips over loopback, a worker pool of
+# one against one per CPU); the host runs the same script with the same
+# build and tests/smoke/node-budgets.py compares them.
+# Expect file: tests/smoke/expect/node-bench.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type /opt/node/bin/node /mnt/bench.js; echo bench'' finished
+key ret
+wait bench finished
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

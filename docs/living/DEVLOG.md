@@ -14,6 +14,23 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-24 — W31 done: Node.js (M31)
+
+**Did:** the wave in six slices. Node 24 cross-built for musl with W30's compiler on its own ext2 disk, its census with and without the JIT (S01); Node on Burrow, the JIT included, with nothing new asked of memory (S02); 2052 of the 2059 `test/parallel` files that pass on the host pass on Burrow, the rest named, through BUG-0085..BUG-0092 and inotify (S03); http, https, fetch and DNS with no kernel change (S04); npm from a registry on the host with a C++ addon built on Burrow, Node made dynamic for it (S05); the M31 demo in one boot and `make node-bench` (S06).
+
+**Surprise:** V8's JIT, the wave's biggest risk, needed nothing: W18's areas and W20's shootdown carried it. What Node found was ordinary Unix: terminals, FAT lookups, `/dev/stdin`, argument strings, socket options, stat's nanoseconds.
+
+**Learned:** run the upstream suite before the smokes: after S03 the network and npm needed nothing from the kernel.
+
+**Next:** W32, GTK (E29); BUG-0093 stays open (RISKS R-12); ext2 write-back (R-11) is the user's call.
+
+## 2026-11-24 — W31-S06 M31
+Did:       `make node-demo-smoke` (in `make test`): burrow npm-installs from the host's registry (`tests/smoke/npm-serve.sh`, now shared with node-npm.sh), node-gyp builds the addon, `tests/node/demo.js` fetches over HTTPS, runs a worker pool on every CPU, uses semver and the addon and serves a report `tests/smoke/nodedemo-host.py` checks (the pool's sum by its closed form); 93 s under KVM. `make node-bench` (not in make test): start-up, a JIT loop, JSON, an HTTP round trip and the pool beside the host's, KVM budgets from two runs. ARCHITECTURE.md §7.16, PORTING.md's Node section, RISKS R-12, the roadmap and backlog.
+Surprise:  start-up is 24 times the host's, and 0.7 s of it is reading node's pages from ext2 again at every start (PIT-112): from `/tmp` it starts in 0.17 s. The first demo run failed on an expired certificate (a fixed 2030 clock against a certificate made today) and then waited 25 minutes for its timeout; `sendkeys.py` now stops at the first PANIC or FAIL line and quits QEMU after the dump.
+Learned:   a failure the log already shows should end the run; a timeout should be for hangs.
+Next:      W32, GTK.
+Links:     WAVE-31-node.md, R-12, PIT-112
+
 ## 2026-11-24 — W31-S05: npm and a native addon
 Did:       `make node-npm-smoke` (in `make test`): `scripts/npm-packages.sh` pins semver, debug and chalk with their dependencies (nine tarballs, sha512) and `tests/smoke/npm-registry.py` serves them on the host as registry.npmjs.org would, with `tests/node/addon` packed beside them; burrow on go-unix.img `npm install`s the ten packages into a home (about 12 s under KVM), node-gyp builds the N-API addon with Burrow's `g++`, make and python3, `tests/node/npm_check.js` loads every package and the addon, and `npx semver` runs. Node is now built `--partly-static` (musl dynamic, libstdc++ inside), and the ext2 root's `/etc/ld-musl-x86_64.path` names `/opt/gcc/lib64`.
 Surprise:  a `--fully-static` Node cannot load any addon: static musl has no `dlopen` ("Dynamic loading not supported"), which the census never touched. Then the addon built but would not load: `libstdc++.so.6` sat outside musl's default path, and W30's C++ test had hidden that with `LD_LIBRARY_PATH`. Busybox's `time` is an applet in ash, so `time npm ... > log 2>&1` put time's report into the log. A keys file keyslint refused cost a 30-minute timeout; smoke.sh now lints it before the boot.

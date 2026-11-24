@@ -32,7 +32,8 @@ for p in $PORT $TLSPORT; do # both servers listen before Burrow boots (the first
   for _ in $(seq 100); do python3 -c "import socket; socket.create_connection(('127.0.0.1', $p))" 2>/dev/null && break; sleep 0.1; done
 done
 cp "$W/net-tls.pem" "$WWW/ca.pem" # W24-S01: the test CA, for curl's --cacert on Burrow
-sed "s/@PORT@/$PORT/g; s/@TLSPORT@/$TLSPORT/g; s/@SUM@/$(md5sum < "$WWW/big.bin" | cut -d' ' -f1)/g" "tests/smoke/keys/$NAME.keys" > "$W/$NAME.keys"
+# W31-S06: NET_SED, more sed commands for the keys file (node-demo.sh's @NPMPORT@)
+sed "s/@PORT@/$PORT/g; s/@TLSPORT@/$TLSPORT/g; s/@SUM@/$(md5sum < "$WWW/big.bin" | cut -d' ' -f1)/g; ${NET_SED:-}" "tests/smoke/keys/$NAME.keys" > "$W/$NAME.keys"
 # W23-S05: the card is NIC_MODEL's (QEMU's default e1000 unless set);
 # W29-S04: NIC_FWD adds options such as ,hostfwd=... (python-net.sh)
 QEMU_EXTRA="${QEMU_EXTRA:-} -nic user,model=${NIC_MODEL:-e1000}${NIC_FWD:-}" \

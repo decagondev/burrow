@@ -259,13 +259,13 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - Later: GDB · a dynamic toolchain · Rust.
 
 ## E28 Node.js and npm
-*Exit: Node.js runs with its JIT, serves and fetches over HTTP and TLS, passes its own tests for what Burrow serves, and npm installs packages, native addons included.* [W31, planned]
+*Exit: Node.js runs with its JIT, serves and fetches over HTTP and TLS, passes its own tests for what Burrow serves, and npm installs packages, native addons included.* [W31, done]
 
-- [ ] E28.F01 As a user, I want Node.js on a disk of its own, with its system calls taken on the host first (`--jitless` before the JIT), so that JavaScript runs on Burrow. [W31]
-- [ ] E28.F02 As a kernel dev, I want V8's JIT pages (`mprotect` to and from `PROT_EXEC`) and large `PROT_NONE` reservations served, so that Node runs at full speed. [W31]
-- [ ] E28.F03 As a kernel dev, I want Node's own tests run on Burrow against the same build on Linux, so that every difference is a bug found or a gap named. [W31]
-- [ ] E28.F04 As a user, I want `http`/`https` servers and `fetch` with a CA bundle, so that Node programs serve the host and fetch over TLS. [W31]
-- [ ] E28.F05 As a user, I want npm installing from a local registry, native addons built by node-gyp with E27's compiler, so that npm works as on Linux. [W31]
+- [x] E28.F01 As a user, I want Node.js on a disk of its own, with its system calls taken on the host first (`--jitless` before the JIT), so that JavaScript runs on Burrow. [W31]
+- [x] E28.F02 As a kernel dev, I want V8's JIT pages (`mprotect` to and from `PROT_EXEC`) and large `PROT_NONE` reservations served, so that Node runs at full speed. [W31]
+- [x] E28.F03 As a kernel dev, I want Node's own tests run on Burrow against the same build on Linux, so that every difference is a bug found or a gap named. [W31]
+- [x] E28.F04 As a user, I want `http`/`https` servers and `fetch` with a CA bundle, so that Node programs serve the host and fetch over TLS. [W31]
+- [x] E28.F05 As a user, I want npm installing from a local registry, native addons built by node-gyp with E27's compiler, so that npm works as on Linux. [W31]
 - Later: npm from the public registry.
 
 ## E29 GTK

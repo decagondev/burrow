@@ -1,0 +1,10 @@
+# make node-bench (W31-S06; tests/smoke/keys/node-bench.keys). Append-only.
+volume "NODEDATA" mounted at /opt/node
+nodebench: startup
+nodebench: loop
+nodebench: json
+nodebench: http
+nodebench: pool1
+nodebench: speedup
+nodebench: done
+bench finished
