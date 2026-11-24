@@ -66,6 +66,11 @@ With `OUT` unset, every path is what it is today. The serial `make test` doesn't
 - **S01, own files:** `OUT`/`SMOKE_OUT`, smoke.sh's `snapshot=on` for shared disks, the pristine scratch disks, the wrapper scripts under `$OUT` (the ssh key folders under `~/.cache/burrow-net/par/`, one per job: a key on the Windows drive is mode 0777 and OpenSSH ignores it), sendkeys' and checkscreen's `build/` mapping, `PORT_BASE`. Proof: two different smokes that share files today (for example disk-smoke and storage-smoke) run at the same time from the shell and both pass, and the serial suite passes.
 - **S02, the scheduler:** `tests/parallel.py`, `make test-par`, `times.json`, `parcompare.py`, and the flaky smokes it finds fixed. Proof: the acceptance list above.
 
+## Hazards found since
+
+- **A script that boots QEMU itself must attach shared images `snapshot=on` too.** `tests/smoke/poweroff.py` attached `go.img` writable, and with the job order `times.json` gave after `d44c780` it booted at the same moment as `sound-smoke` on the same image: QEMU's image locking failed both (W31-S04). It attaches `snapshot=on` now, as smoke.sh's `shared` does.
+- **Keys can be lost under load.** QEMU's PS/2 keyboard queue holds 16 bytes (about 8 keys), and the guest takes one byte per interrupt. If the host stalls the guest for longer than the queue lasts at `sendkeys.py`'s 20 ms a key, keys are dropped: in W31-S04's first suite node-net-smoke's console got `run /bin/busysh` and waited out its timeout. Seen once, in a run of 91 jobs. The cure would be for `sendkeys.py` to type console lines in short chunks and wait for each chunk's echo; until then a lost key shows as a timeout whose serial log has the mangled line.
+
 ## What this must never do
 
 - Retry a failed smoke.

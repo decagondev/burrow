@@ -22,8 +22,9 @@ Design (a port, and the kernel only where the port shows a gap):
 `tests/node/test-list.txt` of `test/parallel` files, `make node-host-tests` and `make node-tests` (not in `make test`: long), compared case by case by `tests/node/compare.py` against `tests/node/skips.txt`; `node-smoke` runs a handful of them. Every bug found gets its BUG-NNNN.
 Done: 2059 files that pass on the host; 2052 pass on Burrow and 7 are named in `skips.txt` (BUG-0093, open, and six differences of the test boot or busybox). The run went from 2 h 43 min to 35 min under KVM with BUG-0085. Found and fixed: BUG-0085..BUG-0092, inotify (`kernel/proc/inotify.go`, `inotifywatch.go`), a UDP socket's multicast options (`inetmcast.go`); `node-smoke` runs `tests/node/smoke-list.txt`.
 
-### [ ] W31-S04 Node on the network (E28.F04)
+### [x] W31-S04 Node on the network (E28.F04)
 `make node-net-smoke` (in `make test`): an `http` server the host fetches from through hostfwd, `https` with the test CA, `fetch` with the CA bundle (`NODE_EXTRA_CA_CERTS`) and a wrong name refused, `net` and Unix-socket echo servers with many clients, `dns.lookup` through `/etc/hosts` and the resolver.
+Done: `tests/smoke/node-net.sh` (Python's `python-net.sh` with Node's names) boots go-busybox-dhcp.img with NODEDATA and NODETESTS; `tests/node/net_check.js` passes its 17 checks (`dns.resolve4` through c-ares too), and the host fetches from `tests/node/serve.js` through hostfwd (`fetch.py sha` takes the closing path). 40 s under KVM, 101 s under TCG on one CPU. Nothing in the kernel needed changing: S03's fixes had covered what Node's network asks.
 
 ### [ ] W31-S05 npm and a native addon (E28.F05)
 The local registry (`tests/smoke/npm-registry.py` over the pinned packages), `make node-npm-smoke` (in `make test`): `npm install` of a few packages with dependencies into a home, `npx` running one, and node-gyp building a C++ addon of the wave's own (`tests/node/addon`) with Burrow's `g++`, then loading it.

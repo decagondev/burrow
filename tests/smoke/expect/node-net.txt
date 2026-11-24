@@ -1,0 +1,30 @@
+# Ordered markers for Node on the network (make node-net-smoke, W31-S04;
+# keys tests/smoke/keys/node-net.keys). Append-only. go-busybox-dhcp.img
+# takes its address by DHCP and mounts NODEDATA and NODETESTS; net_check.js's
+# checks pass in order; serve.js in Burrow serves the host through hostfwd.
+[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+ext2 volume "NODEDATA" mounted at /opt/node
+FAT32 volume "NODETESTS" mounted at /mnt
+burrow> run /bin/busybox sh
+nodenet: http ok
+nodenet: http big file ok
+nodenet: default roots ok
+nodenet: https ok
+nodenet: https big file ok
+nodenet: another name refused ok
+nodenet: unknown ca refused ok
+nodenet: fetch http ok
+nodenet: fetch https with NODE_EXTRA_CA_CERTS ok
+nodenet: fetch another name refused ok
+nodenet: net tcp 64 clients ok
+nodenet: net unix 64 clients ok
+nodenet: lookup hosts ok
+nodenet: lookup localhost ok
+nodenet: resolver ok
+nodenet: lookup dns ok
+nodenet: resolve4 dns ok
+nodenet: all ok
+nodenet: serving /mnt on 8000
+nodenet: GET /net_check.js 200
+nodenet: GET /nodenet-done 404
+node-net: served

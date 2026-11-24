@@ -1,0 +1,24 @@
+# Node on the network (W31-S04, make node-net-smoke), run by
+# tests/smoke/node-net.sh through net-smoke.sh (@PORT@ is the host's
+# http.server, @TLSPORT@ its TLS server, @SUM@ big.bin's md5): root on
+# go-busybox-dhcp.img runs tests/node/net_check.js (http and https, TLS
+# refusals, fetch with NODE_EXTRA_CA_CERTS, net echo servers over TCP and a
+# Unix socket, dns.lookup and dns.resolve4), then tests/node/serve.js
+# serves the NODETESTS disk on 8000 until the host, through hostfwd, has
+# fetched net_check.js and asked for /nodenet-done.
+# Expect file: tests/smoke/expect/node-net.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type /opt/node/bin/node /mnt/net_check.js @PORT@ @TLSPORT@ @SUM@
+key ret
+wait nodenet: all ok
+type /opt/node/bin/node /mnt/serve.js 8000 /mnt; echo node-net: serve''d
+key ret
+wait node-net: served
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

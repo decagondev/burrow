@@ -20,7 +20,10 @@ kvm = os.environ.get('ACCEL', 'tcg') == 'kvm'  # ACCEL=kvm: KVM with the host's 
 cpu = os.environ.get('QEMU_CPU', 'host' if kvm else 'Broadwell-noTSX-IBRS')
 cmd = [qemu, '-machine', 'pc', '-cpu', cpu, '-m', os.environ.get('MEM', '512M'),
        '-smp', os.environ.get('SMP', '1'), '-accel', 'kvm' if kvm else 'tcg,thread=multi',
-       '-drive', 'file=%s,format=raw,if=ide,index=0,media=disk' % img,
+       # snapshot=on: the guest's writes stay in a temporary overlay, and the
+       # image takes no write lock, so a job of tests/parallel.py booting the
+       # same image at the same moment (sound-smoke on go.img) can start
+       '-drive', 'file=%s,format=raw,if=ide,index=0,media=disk,snapshot=on' % img,
        '-display', 'none', '-no-reboot', '-serial', 'stdio', '-monitor', 'none']
 p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 out = bytearray()
