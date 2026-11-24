@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkroot.py - Burrow's ext2 root disk (W19-S06): busybox with a link per
-applet in /bin, /etc from the initrd plus passwd, group and shadow, /root,
-/home/burrow, and the mount points /tmp, /dev, /mnt. The volume is made by
+applet in /bin, /etc from the initrd plus passwd, group, shadow and musl's
+loader path (W31-S05), /root, /home/burrow, and the mount points /tmp, /dev, /mnt. The volume is made by
 mke2fs -d (label BURROWROOT, which the kernel mounts at /), then every
 inode gets its owner and mode from here with debugfs, so the image is the
 same whoever builds it and wherever the tree lived (WSL's /mnt/c keeps no
@@ -66,6 +66,13 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/node/bin ] && PATH=$PATH:/opt/node/bin
 export PATH
 '''
+# /etc/ld-musl-x86_64.path, where musl's loader looks for shared libraries
+# (it replaces the built-in /lib:/usr/local/lib:/usr/lib, so those come
+# first). W31-S05: GCCDATA's libstdc++.so.6 and libgcc_s.so.1, which what
+# Burrow's g++ links dynamically needs (node-gyp's addons, loaded by
+# dlopen with no LD_LIBRARY_PATH); a directory that is not there costs
+# nothing.
+LOADER_PATH = '/lib\n/usr/local/lib\n/usr/lib\n/opt/gcc/lib64\n'
 
 
 def tool(name):
@@ -98,6 +105,8 @@ def etc_files(etc_src, etc):
         f.write('nobody:*:19000:0:99999:7:::\n')  # no password: never logs in
     with open(os.path.join(etc, 'profile'), 'w') as f:
         f.write(PROFILE)
+    with open(os.path.join(etc, 'ld-musl-x86_64.path'), 'w') as f:
+        f.write(LOADER_PATH)
 
 
 def merge(src, root):

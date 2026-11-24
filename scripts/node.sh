@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # node.sh - Node.js for Burrow (W31-S01): Node 24 LTS (V8, libuv, OpenSSL,
-# ICU and npm all in its source tarball) built static for musl on the host
-# with W30's cross GCC 14 (make gcc first), --fully-static, prefix /opt/node:
-# the NODEDATA disk (ext2: npm's tree has links and modes, scripts/mkext2.py).
-# Host and target are both x86-64, so the build's own tools (mksnapshot,
-# torque) are static musl programs too and run on the host. The tarball is
+# ICU and npm all in its source tarball) built for musl on the host with
+# W30's cross GCC 14 (make gcc first), prefix /opt/node: the NODEDATA disk
+# (ext2: npm's tree has links and modes, scripts/mkext2.py). Since W31-S05
+# --partly-static: libstdc++ and libgcc linked in, musl dynamic through
+# /lib/ld-musl-x86_64.so.1 (every Burrow root has it, and the host's musl
+# too), so node can dlopen native addons (node-gyp's .node files), which a
+# --fully-static node cannot ("Dynamic loading not supported"). Host and
+# target are both x86-64, so the build's own tools (mksnapshot, torque) are
+# musl programs too and run on the host through the same loader. The tarball is
 # downloaded once into $NODE_CACHE/dl and checked against the pinned sha256
 # (nodejs.org's SHASUMS256.txt for the release, fetched over HTTPS).
 # Never writes outside $NODE_CACHE and <out>.
@@ -34,10 +38,9 @@ fi
 echo "$NODE_SHA256  $tarball" | sha256sum -c --quiet - || { echo "node: $tarball does not match the pinned sha256"; exit 1; }
 [ -f "$SRC/configure" ] || tar -C "$CACHE/src" -xJf "$tarball"
 
-# Every link static, the build's tools too (they run on the host): wrappers
-# that add -static, so gyp's own link lines need no patching.
+# The cross compilers by the names configure looks for (cc, c++).
 for t in gcc:cc g++:c++; do
-  printf '#!/bin/sh\nexec %s-%s -static "$@"\n' "$X" "${t%%:*}" > "$B/bin/${t#*:}"
+  printf '#!/bin/sh\nexec %s-%s "$@"\n' "$X" "${t%%:*}" > "$B/bin/${t#*:}"
   chmod +x "$B/bin/${t#*:}"
 done
 
@@ -45,13 +48,13 @@ done
 # v8_inspector_headers lists both toolsets whatever configure says, and
 # gyp's ninja generator then writes its stamp twice ("multiple rules
 # generate"); gyp's make generator builds it once.
-stamp="$CACHE/stamp/node-$NODE"
+stamp="$CACHE/stamp/node-$NODE-partly-static"
 if [ ! -f "$stamp" ]; then
   log="$B/node-build.log"
   (cd "$SRC" &&
     CC="$B/bin/cc" CXX="$B/bin/c++" CC_host="$B/bin/cc" CXX_host="$B/bin/c++" \
     AR="$X-ar" RANLIB="$X-ranlib" AR_host="$X-ar" RANLIB_host="$X-ranlib" \
-    ./configure --prefix="$MOUNT" --fully-static --without-inspector --no-cross-compiling > "$log" 2>&1 &&
+    ./configure --prefix="$MOUNT" --partly-static --without-inspector --no-cross-compiling > "$log" 2>&1 &&
     make -j"$JOBS" >> "$log" 2>&1) || fail "the build" "$log"
   touch "$stamp"
 fi
@@ -64,5 +67,7 @@ rm -rf "$stage"
 find "$OUT" -mindepth 1 -delete
 cp -a "$stage$MOUNT"/. "$OUT"/
 "$X-strip" "$OUT/bin/node"
-file "$OUT/bin/node" | grep -q 'statically linked' || { echo "node: bin/node is not static"; exit 1; }
+file "$OUT/bin/node" | grep -q 'interpreter /lib/ld-musl-x86_64.so.1' || { echo "node: bin/node is not linked to musl's loader"; exit 1; }
+needs=$("$X-readelf" -d "$OUT/bin/node" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | tr '\n' ' ')
+[ "$needs" = "libc.so " ] || { echo "node: bin/node needs $needs, not only musl's libc.so"; exit 1; }
 echo "node: Node $NODE in $OUT ($(du -sm "$OUT" | cut -f1) MiB)"

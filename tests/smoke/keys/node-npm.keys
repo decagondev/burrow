@@ -1,0 +1,42 @@
+# npm and a native addon on Burrow (W31-S05, make node-npm-smoke), run by
+# tests/smoke/node-npm.sh (@PORT@ is the host's npm registry): burrow logs
+# in on go-unix.img (a fresh ext2 root; NODEDATA, GCCDATA, PYDATA and the
+# NODETESTS disk at /mnt; /etc/profile puts node, gcc and python3 in PATH),
+# makes an app in the home, npm installs semver, debug, chalk and
+# burrow-addon from the host (node-gyp builds the addon with Burrow's g++
+# and make, gyp on Burrow's python3, the headers from /opt/node), runs
+# tests/node/npm_check.js in it and semver's command through npx.
+# Expect file: tests/smoke/expect/node-npm.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type export npm_config_registry=http://host:@PORT@/ npm_config_nodedir=/opt/node npm_config_cache=/tmp/npm-cache
+key ret
+wait $
+type export npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false CC=gcc CXX=g++
+key ret
+wait $
+type mkdir app && cd app && npm init -y > /dev/null && echo node-npm: app ma''de
+key ret
+wait node-npm: app made
+type time npm install semver@7.6.3 debug@4.3.7 chalk@4.1.2 burrow-addon@1.0.0 > /tmp/npm.log 2>&1; echo node-npm: install ex''it $?; cat /tmp/npm.log
+key ret
+wait node-npm: install exit
+type node /mnt/npm_check.js
+key ret
+wait nodenpm: all ok
+type npx semver -r '^7' 1.0.0 7.6.3 7.0.1; echo node-npm: npx ex''it $?
+key ret
+wait node-npm: npx exit
+type cd; echo node-npm: do''ne
+key ret
+wait node-npm: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

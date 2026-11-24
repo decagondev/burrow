@@ -1,0 +1,28 @@
+# Ordered markers for npm and a native addon on Burrow (make node-npm-smoke,
+# W31-S05; keys tests/smoke/keys/node-npm.keys). Append-only. burrow logs in
+# on a fresh ext2 root with Node, GCC and Python on their disks; npm installs
+# ten packages from the host's registry (the addon built by node-gyp with
+# Burrow's g++), npm_check.js passes every check, npx runs semver.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "NODEDATA" mounted at /opt/node
+ext2 volume "GCCDATA" mounted at /opt/gcc
+FAT32 volume "PYDATA" mounted at /opt/python
+burrow login: burrow
+node-npm: app made
+node-npm: install exit 0
+added 10 packages
+nodenpm: tree ok
+nodenpm: semver ok
+nodenpm: debug and ms ok
+nodenpm: chalk and its dependencies ok
+nodenpm: addon built ok
+nodenpm: addon add ok
+nodenpm: addon hello ok
+nodenpm: addon threads ok
+nodenpm: addon type error ok
+nodenpm: burrow-addon: built by g++ 14.
+nodenpm: all ok
+7.0.1
+7.6.3
+node-npm: npx exit 0
+node-npm: done

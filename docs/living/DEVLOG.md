@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-24 — W31-S05: npm and a native addon
+Did:       `make node-npm-smoke` (in `make test`): `scripts/npm-packages.sh` pins semver, debug and chalk with their dependencies (nine tarballs, sha512) and `tests/smoke/npm-registry.py` serves them on the host as registry.npmjs.org would, with `tests/node/addon` packed beside them; burrow on go-unix.img `npm install`s the ten packages into a home (about 12 s under KVM), node-gyp builds the N-API addon with Burrow's `g++`, make and python3, `tests/node/npm_check.js` loads every package and the addon, and `npx semver` runs. Node is now built `--partly-static` (musl dynamic, libstdc++ inside), and the ext2 root's `/etc/ld-musl-x86_64.path` names `/opt/gcc/lib64`.
+Surprise:  a `--fully-static` Node cannot load any addon: static musl has no `dlopen` ("Dynamic loading not supported"), which the census never touched. Then the addon built but would not load: `libstdc++.so.6` sat outside musl's default path, and W30's C++ test had hidden that with `LD_LIBRARY_PATH`. Busybox's `time` is an applet in ash, so `time npm ... > log 2>&1` put time's report into the log. A keys file keyslint refused cost a 30-minute timeout; smoke.sh now lints it before the boot.
+Learned:   a test that sets up its own environment can hide exactly what a user's program will meet; the addon test loads with nothing set.
+Next:      W31-S06 (M31): the demo in one boot, `make node-bench`, the docs.
+Links:     W31-S05
+
 ## 2026-11-23 — W31-S04: Node on the network
 Did:       `make node-net-smoke` (in `make test`): `tests/smoke/node-net.sh`, W29's `python-net.sh` with Node's names, boots go-busybox-dhcp.img with NODEDATA and NODETESTS on virtio-blk beside net-smoke.sh's host servers. `tests/node/net_check.js` fetches over http and https with the test CA, sees another name and an unknown CA refused, runs `fetch` (undici) over http and, in a child with `NODE_EXTRA_CA_CERTS`, over https, echoes 64 clients at once over TCP and over a Unix socket, and looks names up with `dns.lookup` (getaddrinfo, `/etc/hosts`) and `dns.resolve4` (c-ares, `/etc/resolv.conf`). Then `tests/node/serve.js` serves the disk on 8000 and the host fetches through hostfwd (`fetch.py sha` now takes the closing path). 40 s under KVM, 101 s under TCG on one CPU.
 Surprise:  nothing in the kernel needed changing: Node's own network tests in S03 (BUG-0086..BUG-0088, the multicast options) had already found what its network asks of Burrow.

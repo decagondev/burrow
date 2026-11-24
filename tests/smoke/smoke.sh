@@ -61,6 +61,9 @@ done
 MONITOR=()
 rm -f "$LOG"
 if [ -n "$KEYS" ]; then
+  # a keys file sendkeys refuses would leave QEMU waiting out its timeout
+  # (W31-S05: 30 minutes at a login), so it is refused before the boot
+  python3 "$(dirname "$0")/keyslint.py" "$KEYS" || { echo "SMOKE FAIL [$NAME]: $KEYS refused by keyslint.py"; exit 1; }
   MON="$(mktemp -u "${TMPDIR:-/tmp}/burrow-qemu-${NAME}.XXXXXX")"   # not on DrvFs: no sockets there
   QMP="$MON.qmp"   # QMP too, for absolute pointer events (W22-S05)
   trap 'rm -f "$MON" "$QMP"' EXIT

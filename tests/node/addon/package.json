@@ -1,0 +1,11 @@
+{
+  "name": "burrow-addon",
+  "version": "1.0.0",
+  "description": "A native addon of Burrow's own (W31-S05): N-API in C++, built on Burrow by node-gyp with Burrow's g++",
+  "main": "index.js",
+  "gypfile": true,
+  "scripts": {
+    "install": "node-gyp rebuild"
+  },
+  "license": "MIT"
+}
