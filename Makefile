@@ -1049,12 +1049,16 @@ $(BUILD)/usb-all-root.img: $(ROOT_SRC) $(ROOT_XSERVER) $(USB_ALL_DEPS)
 # stick grows to about 1.9 GiB).
 USB_ALL_GCC := $(if $(wildcard $(BUILD)/gcc-root/bin/gcc),$(BUILD)/gcc-data.img)
 USB_ALL_PYDYN := $(if $(wildcard $(BUILD)/pydyn-root/bin/python3),$(BUILD)/pydyn-data.img)
-$(USB_ALL_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN)
+# W31: the NODEDATA disk too when make node built it (node, npm and npx at
+# /opt/node; about 2.2 GiB in all).
+USB_ALL_NODE := $(if $(wildcard $(BUILD)/node-root/bin/node),$(BUILD)/node-data.img)
+$(USB_ALL_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE)
 	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-unix-uefi.fat -part "Burrow root=$(BUILD)/usb-all-root.img" \
 		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
 		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
-		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") -o $@ >/dev/null
-	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)"
+		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
+		$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") -o $@ >/dev/null
+	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)"
 usb-all: $(USB_ALL_IMG)
 # make usb-all-smoke: the stick booted the way usb-desktop-smoke boots the
 # M27 one (OVMF, q35 with no PS/2 controller, usb-storage alone, a USB
@@ -1068,6 +1072,11 @@ usb-all-smoke: $(USB_ALL_IMG)
 		SMOKE_NAME=usb-all-gcc MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
 		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-gcc.txt 600 tests/smoke/keys/usb-all-gcc.keys; \
 	else echo "USB ALL GCC SKIP (make gcc python-dyn puts the compiler on the stick)"; fi
+	@if [ -n "$(USB_ALL_NODE)" ]; then \
+		cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img && \
+		SMOKE_NAME=usb-all-node MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
+		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-node.txt 600 tests/smoke/keys/usb-all-node.keys; \
+	else echo "USB ALL NODE SKIP (make node puts Node on the stick)"; fi
 run-usb-all: $(USB_ALL_IMG) $(BUILD)/run-ovmf-vars.fd
 	$(QEMU) -drive if=pflash,format=raw,unit=0,readonly=on,file=$(OVMF_CODE) -drive if=pflash,format=raw,unit=1,file=$(BUILD)/run-ovmf-vars.fd \
 		$(subst $(BUILD)/disk.img,$(USB_ALL_IMG),$(filter-out $(RUN_NIC),$(QEMU_COMMON))) -m $(RUN_MEM) \

@@ -1,0 +1,22 @@
+# The all-programs stick's Node (W31, make usb-all-smoke's third boot):
+# burrow logs in on build/burrow-all-usb.img booted from usb-storage alone
+# on q35, node from the NODEDATA partition runs with its JIT and a worker
+# thread, and npm starts. Expect file: tests/smoke/expect/usb-all-node.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type node -e 'const {Worker}=require("worker_threads"); new Worker("require(\"worker_threads\").parentPort.postMessage(6*7)",{eval:true}).on("message",m=>console.log("all: node", process.version.slice(0,4), m))'
+key ret
+wait all: node v24. 42
+type npm --version | sed 's/^/all: npm v/'
+key ret
+wait all: npm v11
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

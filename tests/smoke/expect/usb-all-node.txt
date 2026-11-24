@@ -1,0 +1,10 @@
+# Ordered markers for the all-programs stick's Node (W31, make
+# usb-all-smoke's third boot, tests/smoke/keys/usb-all-node.keys): the
+# NODEDATA partition mounts, node runs a worker thread, npm starts.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "NODEDATA" mounted at /opt/node
+burrow login: burrow
+all: node v24. 42
+all: npm v11
+burrow> poweroff
