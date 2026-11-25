@@ -33,6 +33,9 @@
 | W28 | More of a real PC | M28 | done | [WAVE-28](WAVE-28-more-devices.md) |
 | W29 | Python | M29 | done | [WAVE-29](WAVE-29-python.md) |
 | W30 | GCC | M30 | done | [WAVE-30](WAVE-30-gcc.md) |
+| W31 | Node.js | M31 | done | [WAVE-31](WAVE-31-node.md) |
+| W32 | GTK | M32 | done | [WAVE-32](WAVE-32-gtk.md) |
+| W33 | A file cache | M33 | planned | [WAVE-33](WAVE-33-file-cache.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 

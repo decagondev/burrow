@@ -277,8 +277,19 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - [x] E29.F04 As a user, I want Qt's `xcb` platform beside GTK, so that Qt programs run in X windows too (optional; E16's later list). [W32]
 - Later: Firefox (needs GTK3) · GTK4 · SDL2 (X11 and fbdev video, evdev, OSS) and the emulators on it: Amiberry or FS-UAE with AROS's free Kickstart, DOSBox, 86Box, ScummVM · QEMU on Burrow (glib from E29, TCG's code pages as V8's in E28; Burrow booting inside Burrow).
 
+## E33 A file cache
+*Exit: files read from the disk once and shared by every process that maps them, writes reaching the disk in the background in blocks, and a cache that yields to programs under memory pressure.* [W33, planned; decided 2026-11-24: right after W32, before E30]
+
+Why: GTK programs start eight to ten times slower than on the host because their shared libraries are read and copied from ext2 at every start (PIT-127, RISKS R-13; Node and Python the same, PIT-112), and every write rewrites a whole file from a copy in the kernel's memory, capped at 256 MiB (R-11, BUG-0040).
+
+- [ ] E33.F01 As a user, I want a file's pages read once and kept in memory, so that the second start of a program reads nothing from the disk. [W33]
+- [ ] E33.F02 As a user, I want programs and libraries mapped from the cache's pages, shared by every process, so that starting a program costs mappings, not copies. [W33]
+- [ ] E33.F03 As a user, I want writes to go into the cache and reach ext2 in blocks in the background (FAT whole files, as now; decided 2026-11-25), so that writing many or big files is fast and has no size cap but the disk's (R-11 step 1). [W33]
+- [ ] E33.F04 As a user, I want the cache to give its memory back when programs need it, so that a big program runs beside a full cache and the out-of-memory killer comes last. [W33]
+- Later: writable shared file mappings (`MAP_SHARED` with `PROT_WRITE`, `msync`; decided 2026-11-25: when a census or a port asks) · block-level writes on FAT · a journal (E31) · swap · `O_DIRECT`.
+
 ## E30 A secure server
-*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W32, planned; `docs/research/SECURITY_AND_SERVER.md`]
+*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W33, planned; `docs/research/SECURITY_AND_SERVER.md`]
 
 - [ ] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules).
 - [ ] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, ASLR and W^X, so that services run with only what they need.
