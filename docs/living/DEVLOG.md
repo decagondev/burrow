@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — BUG-0098: typed lines checked before their Enter
+Did:       `tests/smoke/echocheck.py`: sendkeys waits for a typed line's echo before the Enter, and types it again after Ctrl-U when it came back a key short; editors' lines between `echocheck: off`/`on`; smoke.sh's cleaned log drops what the console erased. Proven with `SENDKEYS_DROP` on go, busybox, dev and python smokes.
+Surprise:  a report-only pass over three smokes found one line with no clean echo, vi's, and the first near-miss rule took vi's own drawing for a lost key; editors are now named in the keys files instead of guessed.
+Learned:   check a lossy channel at the receiving end, and survey before acting on a heuristic.
+Next:      W32-S04, gedit.
+Links:     BUG-0098
+
 ## 2026-11-24 — W32-S03: GTK 3 on Burrow
 Did:       `make gtk-smoke` (in `make test`): Xorg and dwm with GTK's widget factory, typed into and clicked with the tablet, its page changed, then gtk3-demo's Builder demo from st; every step waited for on the screen, 19 pixel checks, four runs on four CPUs and on one. BUG-0097: `inotify_add_watch` refused `IN_UNMOUNT`, and glib's file monitor asked again and again.
 Surprise:  the smoke passed on its first run; the probes did the work: two screen dumps chose every pixel, and the keys that did not do what I expected (Ctrl+PageDown in an entry, a demo that runs another program by name) were found there, not in the suite.

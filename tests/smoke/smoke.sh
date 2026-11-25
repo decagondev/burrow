@@ -117,7 +117,9 @@ set -e
 fail() { echo "SMOKE FAIL [$NAME]: $*"; echo "---- serial log ($LOG) ----"; cat "$LOG"; exit 1; }
 
 [ "$STATUS" -eq 124 ] && fail "timed out after ${TIMEOUT}s"
-tr -d '\r' < "$LOG" > "$LOG.clean"
+# W32-S03: a character the console erased (backspace, space, backspace: what
+# sendkeys's Ctrl-U leaves when it types a line again) is gone, as on screen
+tr -d '\r' < "$LOG" | LC_ALL=C perl -pe '1 while s/[^\x08\n]\x08 \x08//' > "$LOG.clean"
 
 if grep -aqE 'PANIC|FAIL' "$LOG.clean"; then fail "panic/fail line found"; fi
 

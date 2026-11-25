@@ -9,8 +9,10 @@ key ret
 wait qtpad: opened /home/hello.c
 sleep 1
 key ctrl-end
+# echocheck: off (qtpad draws the line on its window; nothing echoes)
 type // edited in qtpad on burrow
 key ret
+# echocheck: on
 sleep 1
 screendump build/screen-qtpad.ppm
 key ctrl-s

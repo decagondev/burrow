@@ -23,6 +23,8 @@ The keys file is a small script, one step per line ('#' comments):
                     scaling, value * size / 32768, gives (x, y) back exactly
     monitor <cmd>   one QEMU monitor command (W27-S04: device_del unplugs a
                     USB stick by its id)
+A type step followed by `key ret` waits for the line's echo before the Enter
+and types it again if a key was lost (W32-S03, echocheck.py).
 smoke.sh runs this in the background next to QEMU; a step that times out
 exits 1 and smoke.sh then fails on its missing markers. A PANIC or FAIL line
 in the log ends a wait at once (W31-S06): after the kernel's dump, QEMU is
@@ -37,6 +39,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keyslint  # noqa: E402 (beside this file)
+import echocheck  # noqa: E402 (beside this file)
 
 FAILED = re.compile(rb'[^\n]*(PANIC|FAIL)[^\n]*')  # what smoke.sh fails a boot on
 KEY_DELAY_S = 0.02            # between keys: the guest drains the 8042 per IRQ
@@ -181,19 +184,29 @@ def main():
         s.sendall(f'sendkey {name}\n'.encode())
         time.sleep(KEY_DELAY_S)
 
+    def type_line(text):
+        for ch in text:
+            press(key_name(ch))
+
+    def say(msg):
+        print(msg, file=sys.stderr, flush=True)
+
+    with open(keys) as f:
+        checked = echocheck.checked_lines(f.readlines())
     try:
         cursor = 0
         with open(keys) as f:
-            for raw in f:
+            for no, raw in enumerate(f, 1):
                 line = raw.rstrip('\n')
                 if not line.strip() or line.lstrip().startswith('#'):
                     continue
                 op, _, arg = line.partition(' ')
                 if op == 'wait':
                     cursor = wait_for(log, arg, deadline, cursor)
+                elif op == 'type' and no in checked:   # W32-S03: Enter only once the line is in
+                    echocheck.type_checked(log, arg, no, type_line, press, say)
                 elif op == 'type':
-                    for ch in arg:
-                        press(key_name(ch))
+                    type_line(arg)
                 elif op == 'key':
                     name, _, times = arg.partition(' ')
                     for _ in range(int(times or 1)):

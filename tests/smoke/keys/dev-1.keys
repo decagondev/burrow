@@ -32,8 +32,10 @@ wait 42
 type kilo hello.c
 key ret
 sleep 2
+# echocheck: off (kilo draws the line; Ctrl-U would not clear it)
 type // edited with kilo
 key ret
+# echocheck: on
 key ctrl-s
 wait written on disk
 screendump build/screen-dev-kilo.ppm

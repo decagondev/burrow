@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
+- Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
+- Severity: minor (a test's limit; nothing in Burrow misbehaved that a program would see), but it cost a suite run.
+- Root cause: not proven. Likely the host: under `make test-par` a guest's one vCPU can wait for the host's CPUs longer than the 10 ms slack, and `checkSleep` (`kernel/selftest/selftest.go`) measures wall time. Seen once in some 20 suite runs.
+- Fix: none yet. If it comes back, loosen `SleepSlack` under `ACCEL=kvm` load or retry a round once, and keep the lower bound, which is what catches early wake-ups.
+- Regression: none yet.
+
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
 - Found: 2026-11-23, W31-S03, the fourth full run of Node's test list (`make node-tests`, four files at once under KVM): `test-child-process-dgram-reuseport` (a parent forks two Node children that bind one UDP port with `reusePort`) ended with `SIGSEGV`: `[proc] WARN: pid 649 (node) killed: page fault at 0x100012b1fff8 (rip 0x16d2c18)`.
 - Severity: unknown (once in four runs of the list, never in 20 runs of the file alone).
@@ -63,6 +70,14 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0098: a key lost while a line was typed, and the boot waited out its timeout
+- Found: 2026-11-24, W32-S01..S03's parallel suites: one job in each of three runs (usb-smoke's X half, python-smoke twice) hung after a typed line lost a character (`json.tool` arrived as `json.tol`); each passed alone.
+- Severity: minor (a test failure, never Burrow's: the guest ran what it was given), but every lost key cost a suite run.
+- Root cause: under `make test-par` many guests share the host's CPUs, and a key `sendkeys.py` sends now and then never becomes a character in the guest (PS/2 and USB alike; a doubled letter in the one log kept); the line then ran wrong and the next wait timed out.
+- Fix: `tests/smoke/echocheck.py`: a `type` step followed by `key ret` watches the serial log (escape sequences, CRs and LFs taken out) for the line's echo before the Enter: seen when the line is there, or split once by another program's line (httpd's log after the `k` of `kill`; any character anywhere was too loose: a `*` printed earlier hid `7 * 191` typed without it); when the output has stopped growing for 3 s and ends with the line short of one or two characters, Ctrl-U and type it again (twice at most); a line that echoes nowhere (a password, an X window) gets its Enter after those 3 s. Lines typed into X (`keyslint: typed into X`) and into editors and windows (`echocheck: off`/`on` comments: vi, kilo, qtpad, qtdemo, whose output comes close to the line without being it) are not checked; the first suite with the check found qtdemo's `added "second"` taken for a near miss anywhere in the log, so it must end the output. `smoke.sh`'s cleaned log drops what the console erased (backspace, space, backspace), so an expect line matches the line typed again. `SENDKEYS_ECHO=report` only reports, `=off` turns the check off.
+- Regression: `SENDKEYS_DROP=<line>,..` leaves a key out on purpose; go-smoke, busybox-smoke, dev-smoke (with vi and kilo) and python-smoke (ash, the basic REPL and 3.14's) pass with two or three keys dropped each, every one typed again.
+- Lesson: a test that types should check that what it typed arrived before acting on it, as a person does.
 
 ### BUG-0097: inotify_add_watch refused IN_UNMOUNT, and glib's file monitor asked again and again
 - Found: 2026-11-24, W32-S02's probe boot: the widget factory's file-monitor thread had made hundreds of `inotify_add_watch` calls, every one answered `-22`.

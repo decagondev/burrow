@@ -33,10 +33,12 @@ type run /bin/busybox vi /tmp/v.txt
 key ret
 sleep 2
 type i
+# echocheck: off (vi draws the line; Ctrl-U would not clear it)
 type hello from vi
 key ret
 type second line
 key esc
+# echocheck: on
 sleep 1
 screendump build/screen-busybox-vi.ppm
 type :wq

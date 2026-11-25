@@ -41,8 +41,10 @@ mouse 529 125
 sleep 1
 click left
 wait added "hello burrow"
+# echocheck: off (typed into qtdemo's window; Ctrl-U there would not clear it)
 type second
 key ret
+# echocheck: on
 wait added "second"
 mouse -508 -113
 sleep 1
