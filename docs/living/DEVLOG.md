@@ -14,6 +14,23 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W33 done: a file cache (M33)
+
+**Did:** the wave in five slices. A page cache for ext2's and FAT's reads, with read-ahead, an LRU and generations so nothing stale is kept (S01); programs and private file mappings map its frames, shared and copy-on-write (S02); ext2 files written in place, only their changed pages, in the background (S03); the cache taking all free memory above a low mark and giving it back before the out-of-memory killer (S04); the M33 demo and the benches' budgets (S05).
+
+**Surprise:** how little of a start was the CPU: gedit went from 4.2 s to 0.8 s and Node's start from 0.7 s to 0.19 s with no change to the loader, only by not reading the same bytes twice. The design changed once: dirty pages wait in the open file, not in the cache (S03), which kept the cache's coherence as S01 made it.
+
+**Learned:** the Go kernel's heap is the one consumer of memory that cannot ask the cache to give way, so it gets a margin and a watcher; and a 1 GiB file read through busybox is now system calls, not the disk (R-09).
+
+**Next:** W34, developer tools: git, Neovim, Geany.
+
+## 2026-11-25 — W33-S05 M33
+Did:       `make cache-demo-smoke` (in `make test`; `keys/cache-demo.keys`, `tests/smoke/cache-demo-check.py`): go-dev.img on a 2 GiB guest, every disk on virtio-blk. Under KVM: node -e 0 910 ms cold and 180 ms warm, python3 -c pass 220 and 90 ms, gedit 3.2 s and 1.2 s to its window; a 1 GiB file written from a 1 MiB chunk in 26 s with the kernel's own memory at 166 MB (no second copy), read back in 29 s cold and 11 s warm with 1 GiB cached, its md5 the host's three times; memtest 1200 MiB beside the full cache. The benches re-run under KVM: gtk-bench's warm first frame 374 ms and gedit 817 ms, 1.2x the host's (W32: 2.1 s and 4.2 s); node-bench's start-up 189 ms, 4.9x (budget was 35x); python-bench's 105 ms, 1.13x (12x); gcc-bench 2.0-4.7x (7-13x); budgets tightened to about twice the measurements. ARCHITECTURE.md §7.18; RISKS R-11 and R-13 re-scored to 1; PIT-112 and PIT-127 closed. The parallel suite: 102 of 107 jobs passed; cache-demo-smoke's timings went over budgets set from a quiet run (BUG-0109, budgets widened), go-smoke on one CPU lost two typed-ahead keys (BUG-0110, open), and regress and unix-smoke on four CPUs stalled with the host (BUG-0111, open); each passed alone.
+Surprise:  the first boot waited out its whole limit: the cache held exactly the 1 GiB file after `drop_caches`, and the check wanted more than that.
+Learned:   md5sum of a cached 1 GiB file takes 7-11 s: busybox reads it in small pieces, a system call each.
+Next:      W34.
+Links:     WAVE-33-file-cache.md, R-11, R-13, PIT-112, PIT-127, BUG-0109, BUG-0110, BUG-0111
+
 ## 2026-11-25 — W33-S04: memory pressure
 Did:       the cache's low mark is the larger of RAM/8 and the nucleus's reserve plus 64 MiB (was a quarter of RAM); a watcher trims it back above the mark every 250 ms; `/proc/meminfo`'s `Slab` is the Go kernel's own memory. `make mem-smoke`'s second boot on a 1 GiB guest: a 900 MB file fills the cache to 740 MB, `memtest 700` gets its memory (57 MB left cached), the file still reads back, `memtest oom` is killed only with the cache empty. The suite: 103 of 105; the other two passed alone: usb-smoke's X half with Doom firing once again (BUG-0107, still open) and dev-smoke on one CPU reaching its power-off at the 120 s guard (BUG-0108: the guards doubled).
 Surprise:  the new mem-smoke case passed before any S04 code: S01's reclaim on a failed allocation was already the whole of "the killer comes last"; S04's work was letting the cache grow further without starving the Go heap.

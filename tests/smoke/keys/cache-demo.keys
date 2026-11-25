@@ -1,0 +1,37 @@
+# The M33 demo (W33-S05, make cache-demo-smoke): go-dev.img on a 2 GiB guest
+# with the X, GTK, NODEDATA and PYDATA disks and an ext2 scratch disk at /mnt
+# holding a 1 MiB chunk, all on virtio-blk. Node and python3 started cold
+# (the page cache emptied through /proc/sys/vm/drop_caches) and warm; a
+# 1 GiB file written from the chunk, with the Go kernel's own memory (Slab)
+# small, so it never held a copy; read back cold and warm, the whole file
+# cached once; memtest takes 1200 MiB beside the full cache and the file
+# reads the same after; then gedit cold and warm under Xorg, timed by
+# xfocus -e from stopwatch's exec. tests/smoke/cache-demo-check.py checks
+# the file's md5 against 1024 chunks and the times against its budgets.
+# The X line is the last typed one: while Xorg runs it has the keyboard.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type D=/proc/sys/vm/drop_caches; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: node $w; time /opt/node/bin/node -e 0; echo cache: python $w; time /opt/python/bin/python3 -c pass; done; echo demo: starts d''one
+key ret
+wait demo: starts done
+type echo cache: write on''ce; time sh -c 'for i in $(seq 1024); do cat /mnt/chunk; done > /mnt/big; sync'; ls -l /mnt/big; awk '/^Slab:/ { print ($2 < 262144) ? "demo: kernel held no co" "py" : "demo: kernel holds " $2 " kB" }' /proc/meminfo
+key ret
+wait demo: kernel held no copy
+type for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: read $w; time md5sum /mnt/big; [ $w = cold ] && awk '/^Cached:/ { c = $2 } /^Slab:/ { s = $2 } END { print (c >= 1048576 && s < 262144) ? "demo: cached on" "ce" : "demo: cached " c " kB, kernel " s " kB" }' /proc/meminfo; done; echo demo: reads d''one
+key ret
+wait demo: cached once
+wait demo: reads done
+type /bin/memtest 1200; awk '/^(MemFree|Cached|Slab):/' /proc/meminfo; echo cache: read aga''in; md5sum /mnt/big; echo demo: hog d''one
+key ret
+wait memtest: 1200 MiB ok
+wait demo: hog done
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; echo a line > /tmp/b.txt; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: gedit $w; /bin/stopwatch /bin/busybox sh -c '/opt/gtk/bin/gedit --standalone /tmp/b.txt > /tmp/gedit.log 2>&1 & /opt/x11/bin/xfocus -w -e -t 300 gedit; kill $!; wait'; while pidof gedit > /dev/null; do sleep 1; done; sleep 2; done; kill %1; wait; echo demo: x'' stopped
+key ret
+wait demo: x stopped
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

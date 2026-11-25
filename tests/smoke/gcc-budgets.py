@@ -18,7 +18,9 @@ import sys
 BUDGETS = {
     # Measured 2026-11-22 under KVM, four CPUs, beside a 16-thread host:
     # 6.8x, 4.6x, 4.9x, 8.8x and a 2.51x speed-up; about 1.5 times that.
-    "kvm": {"c-hello": 10, "cxx-static": 7, "lua-j1": 7.5, "lua-jN": 13, "speedup": 2.0},
+    # W33-S05 (the page cache, in-place ext2 writes, 2026-11-25): c-hello 2.0,
+    # cxx-static 3.3, lua-j1 2.8, lua-jN 4.7 times the host's; about twice that.
+    "kvm": {"c-hello": 4, "cxx-static": 6.5, "lua-j1": 5.5, "lua-jN": 9.5, "speedup": 2.0},
 }
 LINE = re.compile(r"^bench: (\S+) (\d+)\s*$")
 

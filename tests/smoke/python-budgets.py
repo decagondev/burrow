@@ -26,7 +26,8 @@ import re
 import sys
 
 BUDGETS = {  # most times slower than the host, by accelerator (W29-S06)
-    "kvm": {"startup": 12.0, "loop": 1.3, "json": 1.8, "re": 1.6},
+    # W33-S05 (the page cache, 2026-11-25): start-up 105 ms, 1.13x the host's.
+    "kvm": {"startup": 3.0, "loop": 1.3, "json": 1.8, "re": 1.6},
     "tcg": {"startup": 60.0, "loop": 25.0, "json": 40.0, "re": 50.0},
 }
 TIMES = ("startup", "loop")

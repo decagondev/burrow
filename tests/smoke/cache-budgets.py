@@ -28,16 +28,17 @@ BUDGETS = {
 
 
 def runs(text):
-    """{(what, cold|warm): ms} from the log."""
+    """{(what, cold|warm|once): ms} from the log (once: cache-demo-check.py's
+    one-off runs; xfocus's up-ms lines time gedit there, W33-S05)."""
     out, at = {}, None
     for line in text.splitlines():
-        m = re.search(r'cache: (\w+) (cold|warm)$', line.strip())
+        m = re.search(r'cache: (\w+) (cold|warm|once)$', line.strip())
         if m:
             at = (m.group(1), m.group(2))
             continue
         if at is None:
             continue
-        m = re.search(r'gtkbench: first-frame-ms ([0-9.]+)', line)
+        m = re.search(r'(?:gtkbench: first-frame-ms|xfocus: \w+ up-ms) ([0-9.]+)', line)
         if m:
             out[at], at = float(m.group(1)), None
             continue

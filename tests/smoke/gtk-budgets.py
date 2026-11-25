@@ -21,9 +21,11 @@ import sys
 # the host 260 ms, 6.4 ms, 530 ms.
 BUDGETS = {
     'first-frame-cold-ms': ({'kvm': 3500, 'tcg': 15000}, "gtkbench's first run: exec to its first frame"),
-    'first-frame-warm-ms': ({'kvm': 3000, 'tcg': 15000}, 'the best of the next two runs'),
+    # W33-S05 (the page cache, 2026-11-25, KVM): warm 374 ms, gedit 817 ms,
+    # 1.2x the host's each; cold 3429 ms (the disk), its budget kept.
+    'first-frame-warm-ms': ({'kvm': 1000, 'tcg': 15000}, 'the best of the next two runs'),
     'redraw-ms': ({'kvm': 35, 'tcg': 450}, "the window's whole draw, the worst of the three runs' averages"),
-    'gedit-up-ms': ({'kvm': 6000, 'tcg': 30000}, "gedit's start to its window, the best of two"),
+    'gedit-up-ms': ({'kvm': 2500, 'tcg': 30000}, "gedit's start to its window, the best of two"),
 }
 
 

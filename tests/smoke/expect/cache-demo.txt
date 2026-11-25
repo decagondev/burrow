@@ -1,0 +1,22 @@
+# Ordered markers for make cache-demo-smoke, the M33 demo (tests/smoke/keys/cache-demo.keys, W33-S05). Append-only.
+mounted at /mnt
+cache: node cold
+cache: python cold
+cache: node warm
+cache: python warm
+demo: starts done
+cache: write once
+demo: kernel held no copy
+cache: read cold
+demo: cached once
+cache: read warm
+demo: reads done
+memtest: 1200 MiB ok
+cache: read again
+demo: hog done
+cache: gedit cold
+xfocus: gedit up-ms
+cache: gedit warm
+xfocus: gedit up-ms
+demo: x stopped
+burrow> poweroff

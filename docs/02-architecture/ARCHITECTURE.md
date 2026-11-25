@@ -819,6 +819,35 @@ host's: 2.1 s to a window's first frame and 4.2 s to gedit's window under KVM,
 eight to ten times the host's, the shared libraries read from ext2 at every
 start (PIT-127); a redraw is under twice the host's.
 
+### 7.18 A file cache (Wave 33)
+
+Since W33 a file's pages are read from the disk once. `kernel/pagecache` keeps
+4 KiB pages of ext2 and FAT files in frames from `nu_page_alloc`, named by
+volume and inode, filled in runs with a read-ahead window that grows while a
+file is read in order, in a least-recently-used list; a generation taken at
+open must still match when a fill ends, and a change drops a file's pages, so
+nothing stale is kept and reads take no lock against writes (memfs, devfs's
+`/dev/shm` and the initrd's tarfs are in memory already and stay out). A
+private file mapping or a program's segment maps the cache's own frame, pinned
+and always copy-on-write (`proc/cachemap.go`, MEMORY_MAP.md's fifth kind of
+page), so every process that maps `libgtk-3.so` shares its frames. ext2 files
+are written in place (`fs/ext2/blockfile.go`): an open file keeps only its
+changed pages (`proc/wblocks.go`) and writes them back in runs at 8 MiB, at
+`fsync` and `sync`, at the last close and from the syncer every 5 s; FAT and
+memfs keep whole files. The cache takes the free memory above a low mark
+(`cmd/kernel/pagecache.go`: RAM/8, or the nucleus's reserve plus 64 MiB for
+the Go heap) and gives it back: a program's page that finds no frame takes the
+cache's oldest pages first, so the out-of-memory killer comes only once the
+cache is empty, and a watcher trims it every 250 ms for the Go heap, which
+cannot ask. `/proc/meminfo` shows `Cached`, `Mapped` and the kernel's own
+memory as `Slab`; `/proc/sys/vm/drop_caches` empties it for cold runs. The M33
+run is `make cache-demo-smoke`: node, python3 and gedit started cold and warm,
+a 1 GiB file written and read back with the kernel holding no second copy, and
+memtest taking 1200 MiB beside the full cache. Under KVM a warm GTK window's
+first frame is 374 ms and gedit's window 817 ms, 1.2 times the host's each
+(W32: 2.1 s and 4.2 s); Node starts in 189 ms and python3 in 105 ms;
+busybox's build on Burrow takes half its W32 time.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |
