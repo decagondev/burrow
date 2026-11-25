@@ -6,7 +6,8 @@
 # back. Run it from busybox sh, or as `run /opt/x11/bin/startx` from the
 # console. W25-S05: the ext2 root's set-user-id copy (/usr/bin/Xfbdev) when
 # there is one, so a user can start X. W32-S01: the server is whichever
-# /opt/x11/bin/X picks, Xorg 21.1 when the disk has it.
+# /opt/x11/bin/X picks, Xorg 21.1 when the disk has it. W32-S05: the
+# session's QT_QPA_PLATFORM is xcb.
 # Never touches the home disk itself. Docs: docs/06-guides/DESKTOP.md.
 B=/bin/busybox
 /opt/x11/bin/X :0 > /tmp/x.log 2>&1 &
@@ -29,7 +30,9 @@ for rc in "$HOME/.xinitrc" /home/.xinitrc /opt/x11/etc/xinitrc; do
 	[ -f "$rc" ] && break
 done
 echo "startx: $rc"
-$B sh "$rc"
+# W32-S05: Qt programs draw in X windows through their xcb platform, not on
+# /dev/fb0 as the Qt disk's qt.env says for the console
+QT_QPA_PLATFORM=xcb $B sh "$rc"
 kill $server
 wait $server
 echo "startx: done"

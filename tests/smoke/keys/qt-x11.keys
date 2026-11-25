@@ -1,0 +1,56 @@
+# Qt over xcb (W32-S05, make qt-x11-smoke): burrow logs in on go-unix.img
+# (a fresh ext2 root, the X disk and the Qt disk), whose PATH has /opt/qt/bin;
+# startx gives the session QT_QPA_PLATFORM=xcb. The session: dwm, xfocus
+# reporting both Qt windows, qtdemo, then qtpad on ~/qt.txt, each program's
+# lines on the console through /dev/tty1. A line typed into qtpad and
+# Ctrl+S save the file; Alt+j gives qtdemo the focus, a line typed there
+# and Enter add it to its list; Ctrl+Q quits each; the console prints the
+# file. That they are X windows is xfocus finding them, and the screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo written by the shell > qt.txt; echo qtx: pa''th $PATH
+key ret
+wait qtx: path
+type printf '%s\n' 'dwm &' '(xfocus -w -t 300 qtdemo; xfocus -w -t 300 qtpad) > /dev/tty1 &' 'qtdemo > /dev/tty1 2>&1 &' 'sleep 2' 'exec qtpad qt.txt > /dev/tty1 2>&1' > ~/.xinitrc; startx
+key ret
+wait xfocus: qtdemo
+wait qtpad: opened
+wait xfocus: qtpad
+# qtdemo drawn beside qtpad
+waitpixel 700 100 #efefef
+screendump build/screen-qt-x11-start.ppm
+key ctrl-end
+key ret
+# keyslint: typed into X
+type typed in qtpad over xcb
+key ctrl-s
+wait qtpad: saved
+key alt-j
+# the focus on qtdemo: its border in dwm's focused colour
+waitpixel 563 300 #005577
+# keyslint: typed into X
+type from xcb
+key ret
+wait added "from xcb"
+waitpixel 611 193 #000000
+screendump build/screen-qt-x11-typed.ppm
+key ctrl-q
+wait qtdemo: quit
+# qtpad alone: it fills the screen
+waitpixel 700 100 #ffffff
+key ctrl-q
+wait qtpad: quit
+wait startx: done
+type cat qt.txt; echo; echo qtx: do''ne
+key ret
+wait qtx: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

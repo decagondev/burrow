@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W32-S05: Qt over xcb
+Did:       Qt's xcb platform beside linuxfb in the same static binaries: `scripts/qt-xcb.sh` (the xcb-util libraries, libxkbcommon, a sysroot for Qt's CMake), qtbase rebuilt with `-xcb -xkbcommon`, `startx` sets `QT_QPA_PLATFORM=xcb`, qtdemo and qtpad as windows dwm tiles; `make qt-x11-smoke`; qtpad over xcb in `make qt-census`. BUG-0102: `recvmsg` past 1 MiB was `EINVAL`. Fetched: xcb-util-renderutil, xcb-util-cursor, libxkbcommon (GitHub's tag archive), bison, each pinned; W24's xcb-util sources reused.
+Surprise:  the hard part was the build, not Burrow: CMake looks for every path under its roots (a root of `/` found the host's X headers), and Qt's FindXCB links libxcb.a alone, so its Xau and Xdmcp objects went into Qt's copy. Burrow's part was one limit shown as an error, and dwm keeping the focus on a full-screen window.
+Learned:   the dump's per-thread history named the call (`recvmsg` = -22) before any logging did.
+Next:      S06, M32: the demo on go-unix.img with GTK, gedit, Qt, NetSurf and st together.
+Links:     BUG-0102, WAVE-32-gtk.md
+
 ## 2026-11-25 — W32-S04: gedit
 Did:       gedit 51.1 and its eleven libraries for musl on the GTK disk (`scripts/gtk-gedit.sh`), Adwaita's icons as PNGs made by the host (`scripts/gtk-icons.sh`), `/opt/gtk/bin` in a login's `PATH`, gedit in the GTK census, and `make gtk-editor-smoke`: a line typed into gedit and saved to the ext2 home, there after a reboot, `e2fsck` clean. BUG-0100: `faccessat2` refused `AT_SYMLINK_NOFOLLOW`.
 Surprise:  gedit ran on Burrow at the first boot and drew as on the host; the work was the build: ICU's data is built only with its tools, enchant's manual needs groff's HTML device, gedit always makes introspection data, and an index for hicolor hid GTK's own icons (the widget factory aborted). Fetched: gedit, libgedit-gfls, -amtk, -gtksourceview, -tepl (GitLab tag archives), libpeas, gspell, enchant, libhandy, gsettings-desktop-schemas, adwaita-icon-theme, ICU, gettext, each pinned.

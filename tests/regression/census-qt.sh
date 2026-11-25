@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # census-qt.sh - W15-S01: which system calls do Qt programs make? Runs the
-# static musl builds of qthello and qtwindow (build/qt-root, from make qt)
+# static musl builds of qthello and qtwindow (build/qt-root, from make qt),
+# and since W32-S05 qtpad over xcb on the host's Xvfb,
 # on the host under strace -f and compares the set of syscall names with
 # tests/regression/census-qt.txt, the way census.sh does for Go.
 #
@@ -35,6 +36,26 @@ export QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR="$QT/fonts" XDG_RUNTIME_DIR="$B/
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
 run png "$QT/bin/qtwindow" --png "$B/qtwindow.png"
 run window "$QT/bin/qtwindow" --quit-after 300
+# W32-S05: qtpad over xcb on the host's Xvfb (when Xvfb and xdotool are
+# there): a line typed, Ctrl+S, Ctrl+Q
+if command -v Xvfb > /dev/null && command -v xdotool > /dev/null && [ -x "$QT/bin/qtpad" ]; then
+  D=:56
+  Xvfb $D -screen 0 1024x768x24 > /dev/null 2>&1 &
+  xv=$!
+  for _ in $(seq 50); do DISPLAY=$D xdotool getdisplaygeometry > /dev/null 2>&1 && break; sleep 0.1; done
+  echo "first line" > "$B/census-qt-xcb.txt"
+  QT_QPA_PLATFORM=xcb DISPLAY=$D strace -f -qq -o "$B/census-qt-xcb.strace" "$QT/bin/qtpad" "$B/census-qt-xcb.txt" \
+    > "$B/census-qt-xcb.out" 2>&1 &
+  pad=$!
+  w=""
+  for _ in $(seq 100); do w=$(DISPLAY=$D xdotool search --onlyvisible --class qtpad 2> /dev/null | head -1) && [ -n "$w" ] && break; sleep 0.2; done
+  [ -n "$w" ] || { kill $pad $xv; echo "QT CENSUS FAIL: qtpad over xcb showed no window:"; cat "$B/census-qt-xcb.out"; exit 1; }
+  DISPLAY=$D xdotool windowfocus --sync "$w" key ctrl+End type " typed over xcb"
+  DISPLAY=$D xdotool key ctrl+s sleep 1 key ctrl+q
+  wait $pad || true
+  kill $xv
+  grep -q "typed over xcb" "$B/census-qt-xcb.txt" || { echo "QT CENSUS FAIL: qtpad over xcb did not save"; exit 1; }
+fi
 
 sed -nE 's/^[0-9]+ +([a-z_][a-z0-9_]*)\(.*/\1/p' "$B"/census-qt-*.strace | grep -vx execve | sort -u > "$B/census-qt.seen"
 grep -v '^#' "$EXPECT" | grep -v '# vdso' | awk 'NF {print $1}' | sort -u > "$B/census-qt.expected"

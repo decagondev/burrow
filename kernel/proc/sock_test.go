@@ -188,3 +188,29 @@ func TestSocketAcrossFork(t *testing.T) {
 		t.Errorf("parent read = %d", n)
 	}
 }
+
+// TestRecvmsgPastMaxIOBug0102: Xorg reads a big request (Qt's 3 MB image
+// with BIG-REQUESTS) with recvmsg into a buffer the request's size; Burrow
+// answered EINVAL for iovecs past one read's 1 MiB and Xorg dropped the
+// client. Linux reads what is there: a short read.
+func TestRecvmsgPastMaxIOBug0102(t *testing.T) {
+	r, _ := vfsRig(t)
+	p := r.spawn()
+	a, b := r.pair(p, sockStream)
+	r.str(p, scratch, "hello")
+	if n := r.call(p, 1, a, scratch, 5); n != 5 {
+		t.Fatalf("write = %d", n)
+	}
+	iov, hdr := uint64(scratch+0x200), uint64(scratch+0x300)
+	v := make([]byte, 16)
+	le.PutUint64(v, scratch+0x400)
+	le.PutUint64(v[8:], 3<<20)
+	r.put(p, iov, v)
+	h := make([]byte, 56)
+	le.PutUint64(h[16:], iov)
+	le.PutUint64(h[24:], 1)
+	r.put(p, hdr, h)
+	if n := r.call(p, 47, b, hdr, 0); n != 5 || string(read(p, scratch+0x400, 5)) != "hello" {
+		t.Errorf("recvmsg into 3 MiB = %d, want 5", n)
+	}
+}

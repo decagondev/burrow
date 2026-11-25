@@ -36,7 +36,7 @@ func (p *Process) readMsghdr(va uint64) (msghdr, []byte, int64) {
 		le.Uint64(b[32:]), le.Uint64(b[40:])}, b, 0
 }
 
-// iovecs reads n struct iovec {base, len} at va.
+// iovecs reads n struct iovec {base, len} at va, cut to maxIO in all.
 func (p *Process) iovecs(va, n uint64) ([][2]uint64, int64) {
 	if n > 1024 {
 		return nil, -int64(syscall.EMSGSIZE)
@@ -49,9 +49,13 @@ func (p *Process) iovecs(va, n uint64) ([][2]uint64, int64) {
 	total := uint64(0)
 	for i := range out {
 		out[i] = [2]uint64{binary.LittleEndian.Uint64(raw[16*i:]), binary.LittleEndian.Uint64(raw[16*i+8:])}
-		if total += out[i][1]; total > maxIO {
-			return nil, -int64(syscall.EINVAL)
+		if int64(out[i][1]) < 0 {
+			return nil, -int64(syscall.EINVAL) // more than SSIZE_MAX
 		}
+		// BUG-0102: past one read's maxIO the vectors are cut, a short read or
+		// write as Linux's for a socket (Xorg reads a 3 MB request at once)
+		out[i][1] = min(out[i][1], maxIO-total)
+		total += out[i][1]
 	}
 	return out, 0
 }

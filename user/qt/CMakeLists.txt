@@ -2,7 +2,8 @@
 # static musl qtbase: qthello (QtCore only) and qtwindow (QtGui, raster).
 # Static Qt links only the plugins named here: linuxfb draws on Burrow,
 # offscreen lets the host check the same binary without a screen. qtdemo
-# (Widgets) is the keyboard and mouse demo (W15-S04).
+# (Widgets) is the keyboard and mouse demo (W15-S04). W32-S05: qtdemo and
+# qtpad also carry the xcb platform, which QT_QPA_PLATFORM=xcb picks in X.
 # Docs: docs/04-plan/waves/WAVE-15-qt.md.
 cmake_minimum_required(VERSION 3.25)
 project(burrow_qt LANGUAGES CXX)
@@ -20,11 +21,11 @@ qt_import_plugins(qtwindow INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscree
 
 qt_add_executable(qtdemo qtdemo.cpp)
 target_link_libraries(qtdemo PRIVATE Qt6::Widgets)
-qt_import_plugins(qtdemo INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin)
+qt_import_plugins(qtdemo INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin Qt6::QXcbIntegrationPlugin)
 
 qt_add_executable(qtpad qtpad.cpp highlight.cpp)
 target_link_libraries(qtpad PRIVATE Qt6::Widgets)
-qt_import_plugins(qtpad INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin)
+qt_import_plugins(qtpad INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin Qt6::QXcbIntegrationPlugin)
 
 qt_add_executable(qtbench qtbench.cpp)
 target_link_libraries(qtbench PRIVATE Qt6::Gui)

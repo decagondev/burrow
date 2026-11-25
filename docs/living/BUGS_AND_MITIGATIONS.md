@@ -37,6 +37,7 @@ flowchart LR
 - Root cause: not proven. dwm maps its bar (`updatebars`, which `xfocus -w dwm` sees) before it grabs its keys (`grabkeys`, the end of `setup()` in dwm 6.5), and the keys file waits one second between the two; or the chord was lost on a loaded host (BUG-0098 checks typed lines, not keys).
 - Fix: none yet. If it comes back: have the dwm waiter wait for something dwm sets after its grabs (its `_NET_SUPPORTING_WM_CHECK` comes just before them), or press the chord again when st has not appeared.
 - Regression: none yet.
+- Seen again: 2026-11-25, W32-S05's suite, desktop-smoke on one CPU (its Alt+Shift+Enter after `xfocus: dwm`, the same wait of one second); passed alone. Twice in two suites now: the next fix to make.
 
 ### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
 - Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
@@ -78,6 +79,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0102: recvmsg into more than 1 MiB was EINVAL, and Xorg dropped a Qt client
+- Found: 2026-11-25, W32-S05's first boot of Qt over xcb: qtpad's window mapped, then `The X11 connection broke (error 1)` and qtpad exited 1; for a while after, new clients could not connect. The dump showed Xorg's last `recvmsg` answered `-22`, then `shutdown` and `close` of that client.
+- Severity: major for X (any client whose request is over 1 MiB lost its connection: Qt sends a 1024x768 window as one 3 MB `PutImage` with BIG-REQUESTS once MIT-SHM is off).
+- Root cause: `iovecs` (`kernel/proc/sockmsg.go`) refused vectors past `maxIO` (1 MiB, one read's limit) with `EINVAL`; Xorg reads a big request into a buffer the request's size in one `recvmsg`. Linux reads what is there. `writev` had been fixed for the same reason (BUG-0086), `sendmsg`/`recvmsg` had not.
+- Fix: `iovecs` cuts the vectors at `maxIO` in all (a short read or write) and refuses only a length past `SSIZE_MAX`.
+- Regression: `TestRecvmsgPastMaxIOBug0102` (`recvmsg` into one 3 MiB iovec reads the 5 bytes there); `make qt-x11-smoke`.
+- Lesson: a limit of the kernel's own (one read moves at most 1 MiB) must show as a short count, never as an error, on every call that moves bytes.
+
 ### BUG-0100: faccessat2 refused AT_SYMLINK_NOFOLLOW, and gedit's log had GLib CRITICALs
 - Found: 2026-11-25, W32-S04's first boot of gedit: `/tmp/gedit.log` held `g_local_file_query_exists: faccessat doesn't support supplied flags` twice; the host's run of the same gedit never asked.
 - Severity: minor (gedit worked; glib treated the name as unknown and said so).
@@ -93,6 +102,7 @@ flowchart LR
 - Fix: `tests/smoke/echocheck.py`: a `type` step followed by `key ret` watches the serial log (escape sequences, CRs and LFs taken out) for the line's echo before the Enter: seen when the line is there, or split once by another program's line (httpd's log after the `k` of `kill`; any character anywhere was too loose: a `*` printed earlier hid `7 * 191` typed without it); when the output has stopped growing for 3 s and ends with the line short of one or two characters, Ctrl-U and type it again (twice at most); a line that echoes nowhere (a password, an X window) gets its Enter after those 3 s. Lines typed into X (`keyslint: typed into X`) and into editors and windows (`echocheck: off`/`on` comments: vi, kilo, qtpad, qtdemo, whose output comes close to the line without being it) are not checked; the first suite with the check found qtdemo's `added "second"` taken for a near miss anywhere in the log, so it must end the output. `smoke.sh`'s cleaned log drops what the console erased (backspace, space, backspace), so an expect line matches the line typed again. `SENDKEYS_ECHO=report` only reports, `=off` turns the check off.
 - Regression: `SENDKEYS_DROP=<line>,..` leaves a key out on purpose; go-smoke, busybox-smoke, dev-smoke (with vi and kilo) and python-smoke (ash, the basic REPL and 3.14's) pass with two or three keys dropped each, every one typed again.
 - Lesson: a test that types should check that what it typed arrived before acting on it, as a person does.
+- Limits seen (W32-S05's suite): a line that loses more than two keys gets its Enter as before (usb-desktop-smoke on one CPU, through QEMU's 16-event usb-kbd queue, lost several of a long line and hung); and once go-smoke's `cd /etc; pwd; ls` arrived as 16 bytes with a `c` that echoed nothing, so Ctrl-U erased one column too many and the expect line, which wants the prompt's space, missed after a good retype. Both passed alone.
 
 ### BUG-0097: inotify_add_watch refused IN_UNMOUNT, and glib's file monitor asked again and again
 - Found: 2026-11-24, W32-S02's probe boot: the widget factory's file-monitor thread had made hundreds of `inotify_add_watch` calls, every one answered `-22`.

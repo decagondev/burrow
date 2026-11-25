@@ -45,3 +45,22 @@ waitid 247
 # Not seen by strace: musl reads these through Linux's vDSO, which Burrow has not,
 # so on Burrow they are real system calls.
 clock_gettime 228 # vdso
+# W32-S05: qtpad over xcb (an X connection, MIT-SHM SysV, a save)
+connect 42
+fchmod 91
+fsync 74
+getpeername 52
+getpid 39
+getppid 110
+lseek 8
+poll 7
+recvfrom 45
+recvmsg 47
+rename 82
+shmat 30
+shmctl 31
+shmdt 67
+shmget 29
+shutdown 48
+socket 41
+uname 63

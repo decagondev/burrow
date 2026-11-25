@@ -1,6 +1,7 @@
 // qtdemo.cpp - Qt widgets driven by the keyboard and mouse (W15-S04): a
-// full-screen QMainWindow with a File menu (Clear, Quit on Ctrl+Q), a line
-// edit, an Add button and a list. Add (or Enter) appends the line's text to
+// full-screen QMainWindow (over xcb, W32-S05, a window dwm tiles) with a
+// File menu (Clear, Quit on Ctrl+Q), a line edit, an Add button and a
+// list. Add (or Enter) appends the line's text to
 // the list. On Burrow, Qt's evdev handlers read /dev/input/event0 (the
 // keyboard, grabbed) and event1 (the mouse, with Qt's drawn cursor).
 // Widgets sit at fixed places (no layouts), so a smoke test can aim the
@@ -81,7 +82,10 @@ int main(int argc, char **argv) {
     QObject::connect(file, &QMenu::aboutToHide, [] { say("menu closed"); });
     QObject::connect(&app, &QApplication::aboutToQuit, [] { say("quit"); });
 
-    win.showFullScreen();
+    if (QGuiApplication::platformName() == "xcb") // W32-S05: a window dwm tiles (it keeps the focus on a full-screen one)
+        win.show();
+    else
+        win.showFullScreen();
     edit->setFocus();
     QTimer::singleShot(0, [&] {
         QPoint at = win.menuBar()->actionGeometry(file->menuAction()).center();

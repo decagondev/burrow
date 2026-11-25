@@ -55,6 +55,10 @@ The session lasts as long as the script, so dwm is last, with `exec`. To start p
 
 dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.env`). A program is an X client if it is a static x86-64 Linux binary linked with Xlib: build it the way `scripts/x11-apps.sh` builds `user/x11/*.c` (the ports' musl cross compiler and the libraries in `~/.cache/burrow-x11/sysroot`), put it in `build/x11-root/bin`, and the next `make` puts it on the X disk. TinyCC on Burrow cannot build X programs yet: the X libraries are not in its sysroot.
 
+## Qt programs in X (W32)
+
+With the Qt disk (`QTDATA` at `/opt/qt`), `qtpad` and `qtdemo` run in X as ordinary windows that dwm tiles: `startx` gives its session `QT_QPA_PLATFORM=xcb`, while on the console the disk's `qt.env` keeps them on `/dev/fb0` (linuxfb). A login's `PATH` has `/opt/qt/bin`, so dmenu lists them. `make qt-x11-smoke` runs both side by side.
+
 ## GTK programs (W32)
 
 With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (no D-Bus, so gedit's preferences last only while it runs), their fonts are DejaVu, and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.

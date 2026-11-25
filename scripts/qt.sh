@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # qt.sh - fetch, verify and build Qt for Burrow (W15-S01): qtbase 6.12.0
 # (Core, Gui, Widgets) static against musl, drawn by the linuxfb platform
+# (and since W32-S05 by the xcb platform in X, scripts/qt-xcb.sh)
 # with Qt's bundled zlib, libpng, FreeType, HarfBuzz and PCRE2, plus the
 # DejaVu fonts. Qt cross-compiles against a host build of the same version
 # (QT_HOST_PATH: moc, rcc, uic), so qtbase is built twice: for the host
@@ -68,7 +69,7 @@ mkdir -p "$CACHE/src"
 
 # What Burrow lacks or does not need, switched off in both builds so that
 # moc sees the same features (bundled libraries, so nothing is probed).
-COMMON=(-release -nomake examples -nomake tests -no-opengl -no-feature-vulkan -no-xcb -no-dbus -no-glib
+COMMON=(-release -nomake examples -nomake tests -no-opengl -no-feature-vulkan -no-dbus -no-glib
   -no-icu -no-fontconfig -no-feature-sql -no-openssl -no-libjpeg -qt-zlib -qt-libpng -qt-freetype
   -qt-harfbuzz -qt-pcre)
 
@@ -76,7 +77,7 @@ COMMON=(-release -nomake examples -nomake tests -no-opengl -no-feature-vulkan -n
 HOST="$CACHE/host-$QT_VERSION"
 if [ ! -x "$HOST/libexec/moc" ]; then
   rm -rf "$CACHE/build/host" && mkdir -p "$CACHE/build/host"
-  (cd "$CACHE/build/host" && "$SRC/configure" -prefix "$HOST" "${COMMON[@]}" -qpa offscreen > configure.log 2>&1) ||
+  (cd "$CACHE/build/host" && "$SRC/configure" -prefix "$HOST" "${COMMON[@]}" -no-xcb -qpa offscreen > configure.log 2>&1) ||
     { tail -40 "$CACHE/build/host/configure.log"; exit 1; }
   cmake --build "$CACHE/build/host" --parallel "$JOBS" > "$CACHE/build/host.log" 2>&1 || { tail -40 "$CACHE/build/host.log"; exit 1; }
   cmake --install "$CACHE/build/host" > /dev/null
@@ -96,13 +97,17 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+set(CMAKE_FIND_ROOT_PATH $CACHE/xcb-sysroot) # W32-S05: the xcb platform's libraries (qt-xcb.sh)
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-static")
 EOF
-if [ ! -f "$TARGET/lib/libQt6Widgets.a" ]; then
-  rm -rf "$CACHE/build/target" && mkdir -p "$CACHE/build/target"
-  (cd "$CACHE/build/target" && PKG_CONFIG_LIBDIR=/nonexistent "$SRC/configure" -prefix "$TARGET" -static "${COMMON[@]}" \
-    -qt-host-path "$HOST" -qpa linuxfb -no-libinput -no-libudev -no-feature-inotify -no-tslib -no-mtdev \
-    -no-xkbcommon -no-feature-gtk3 -- -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" > configure.log 2>&1) ||
+. "$ROOT/scripts/qt-xcb.sh" # W32-S05: the xcb platform's libraries in $XCBP
+if [ ! -f "$TARGET/plugins/platforms/libqxcb.a" ]; then # W32-S05: a build without xcb is rebuilt
+  rm -rf "$CACHE/build/target" "$TARGET" && mkdir -p "$CACHE/build/target"
+  # pkg-config sees only qt-xcb.sh's sysroot (the rest is bundled), and names paths in it
+  (cd "$CACHE/build/target" && PKG_CONFIG_LIBDIR="$XPC" PKG_CONFIG_SYSROOT_DIR="$XROOT" PKG_CONFIG_PATH= "$SRC/configure" -prefix "$TARGET" -static \
+    "${COMMON[@]}" -qt-host-path "$HOST" -qpa linuxfb -xcb -xkbcommon -no-feature-xcb-xlib \
+    -no-libinput -no-libudev -no-feature-inotify -no-tslib -no-mtdev \
+    -no-feature-gtk3 -- -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" > configure.log 2>&1) ||
     { tail -40 "$CACHE/build/target/configure.log"; exit 1; }
   cmake --build "$CACHE/build/target" --parallel "$JOBS" > "$CACHE/build/target.log" 2>&1 || { tail -40 "$CACHE/build/target.log"; exit 1; }
   cmake --install "$CACHE/build/target" > /dev/null
@@ -112,7 +117,7 @@ fi
 # 3. Our programs (user/qt), and the tree that goes on the Qt data disk.
 [ -n "${QT_LIBS_ONLY:-}" ] && exit 0
 # Qt's own toolchain file chains to ours and knows where Qt is.
-cmake -S "$ROOT/user/qt" -B "$CACHE/build/apps" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+PKG_CONFIG_LIBDIR="$XPC" PKG_CONFIG_SYSROOT_DIR="$XROOT" PKG_CONFIG_PATH= cmake -S "$ROOT/user/qt" -B "$CACHE/build/apps" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE="$TARGET/lib/cmake/Qt6/qt.toolchain.cmake" > "$CACHE/build/apps.log" 2>&1 ||
   { tail -40 "$CACHE/build/apps.log"; exit 1; }
 cmake --build "$CACHE/build/apps" >> "$CACHE/build/apps.log" 2>&1 || { tail -40 "$CACHE/build/apps.log"; exit 1; }

@@ -1,6 +1,7 @@
 // qtpad.cpp - a small Qt text editor for Burrow (W15-S06): "qtpad <file>"
-// opens a file (or starts it), in DejaVu Sans Mono with line numbers and C
-// or Lua colouring (highlight.h). Ctrl+S saves (QSaveFile: a new file,
+// opens a file (or starts it) full-screen (a plain window over xcb,
+// W32-S05), in DejaVu Sans Mono with line numbers and C or Lua colouring
+// (highlight.h). Ctrl+S saves (QSaveFile: a new file,
 // then a rename), Ctrl+Shift+S saves under another name, Ctrl+F finds and
 // F3 finds the next, Ctrl+Q quits (twice with unsaved changes). Every
 // action prints a "qtpad:" line, which the smoke test waits for. Never
@@ -161,6 +162,9 @@ int main(int argc, char **argv) {
     font.setPixelSize(16);
     app.setFont(font);
     Pad pad(QString::fromLocal8Bit(argv[1]));
-    pad.showFullScreen();
+    if (QGuiApplication::platformName() == "xcb") // W32-S05: a window dwm tiles (it keeps the focus on a full-screen one)
+        pad.show();
+    else
+        pad.showFullScreen();
     return app.exec();
 }

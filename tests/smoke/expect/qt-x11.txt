@@ -1,0 +1,22 @@
+# Ordered markers for Qt over xcb (W32-S05, make qt-x11-smoke,
+# tests/smoke/keys/qt-x11.keys): the ext2 root, the X and Qt disks, burrow's
+# login with /opt/qt/bin in PATH, qtdemo and qtpad as X windows in dwm, the
+# file saved, a line added in qtdemo, both quit, the file's two lines, a
+# power-off. Pixels in qt-x11.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at /
+mounted at /opt/x11
+mounted at /opt/qt
+qtx: path /opt/x11/bin:/bin:/opt/net/bin:/opt/qt/bin
+startx: /home/burrow/.xinitrc
+xfocus: qtdemo
+qtpad: opened qt.txt
+xfocus: qtpad
+qtpad: saved qt.txt
+added "from xcb"
+qtdemo: quit
+qtpad: quit
+startx: done
+written by the shell
+typed in qtpad over xcb
+qtx: done
+burrow> poweroff

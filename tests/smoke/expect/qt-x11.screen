@@ -1,0 +1,23 @@
+# Pixels of Qt over xcb (W32-S05), dumped by tests/smoke/keys/qt-x11.keys
+# (make qt-x11-smoke). Append-only.
+# dwm tiles qtpad (the master, left, focused: its border at 562 in dwm's
+# #005577) and qtdemo (right, its border at 563 in #444444), its bar on top;
+# qtpad's line 3 and qtdemo's list still empty
+size  build/screen-qt-x11-start.ppm 1024 768
+pixel build/screen-qt-x11-start.ppm 10 10 #005577
+pixel build/screen-qt-x11-start.ppm 562 300 #005577
+pixel build/screen-qt-x11-start.ppm 563 300 #444444
+pixel build/screen-qt-x11-start.ppm 300 300 #ffffff
+pixel build/screen-qt-x11-start.ppm 700 100 #efefef
+pixel build/screen-qt-x11-start.ppm 80 73 #ffffff
+pixel build/screen-qt-x11-start.ppm 611 193 #ffffff
+# after the typed line, Ctrl+S, Alt+j and qtdemo's line: qtpad's line 3 has
+# text (glyphs at 33,74 and 80,73), qtdemo's list its item (610,195 and
+# 611,193), and the focus is qtdemo's (the borders swapped)
+size  build/screen-qt-x11-typed.ppm 1024 768
+pixel build/screen-qt-x11-typed.ppm 33 74 #000000
+pixel build/screen-qt-x11-typed.ppm 80 73 #000000
+pixel build/screen-qt-x11-typed.ppm 610 195 #000000
+pixel build/screen-qt-x11-typed.ppm 611 193 #000000
+pixel build/screen-qt-x11-typed.ppm 562 300 #444444
+pixel build/screen-qt-x11-typed.ppm 563 300 #005577
