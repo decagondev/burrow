@@ -16,7 +16,10 @@ wait $
 type echo written by the shell > qt.txt; echo qtx: pa''th $PATH
 key ret
 wait qtx: path
-type printf '%s\n' 'dwm &' '(xfocus -w -t 300 qtdemo; xfocus -w -t 300 qtpad) > /dev/tty1 &' 'qtdemo > /dev/tty1 2>&1 &' 'sleep 2' 'exec qtpad qt.txt > /dev/tty1 2>&1' > ~/.xinitrc; startx
+# qtpad starts once xfocus has reported qtdemo's window, so the console's
+# lines come in the expect file's order (W33-S01: with the page cache qtpad
+# opened its file before qtdemo's window was reported, after a sleep 2)
+type printf '%s\n' 'dwm &' 'qtdemo > /dev/tty1 2>&1 &' 'xfocus -w -t 300 qtdemo > /dev/tty1' '(xfocus -w -t 300 qtpad > /dev/tty1) &' 'exec qtpad qt.txt > /dev/tty1 2>&1' > ~/.xinitrc; startx
 key ret
 wait xfocus: qtdemo
 wait qtpad: opened

@@ -92,18 +92,37 @@ func report(w io.Writer, name string, run func() (string, error)) error {
 
 // checkSleep: timers go through the netpoller (epoll_pwait timeouts and the
 // eventfd break); every sleep must last at least Sleep and at most
-// Sleep*(1+SleepSlack).
+// Sleep*(1+SleepSlack). A round that overshoots is slept again once
+// (BUG-0099: on a loaded host the guest's CPU can be paused past the
+// slack, which a timer that fires late every time cannot pass twice); one
+// that wakes early fails at once.
 func checkSleep(cfg Config) (string, error) {
 	limit := cfg.Sleep + time.Duration(float64(cfg.Sleep)*cfg.SleepSlack)
 	var worst time.Duration
+	again := 0
 	for i := 0; i < cfg.SleepRounds; i++ {
-		start := time.Now()
-		time.Sleep(cfg.Sleep)
-		got := time.Since(start)
-		if got < cfg.Sleep || got > limit {
+		got := sleptFor(cfg.Sleep)
+		if got > limit {
+			again++
+			if got = sleptFor(cfg.Sleep); got > limit {
+				return "", fmt.Errorf("round %d slept %v twice over, want %v..%v", i, got, cfg.Sleep, limit)
+			}
+		}
+		if got < cfg.Sleep {
 			return "", fmt.Errorf("round %d slept %v, want %v..%v", i, got, cfg.Sleep, limit)
 		}
 		worst = max(worst, got)
 	}
-	return fmt.Sprintf("%d x %v, longest %v", cfg.SleepRounds, cfg.Sleep, worst.Round(10*time.Microsecond)), nil
+	detail := fmt.Sprintf("%d x %v, longest %v", cfg.SleepRounds, cfg.Sleep, worst.Round(10*time.Microsecond))
+	if again > 0 {
+		detail += fmt.Sprintf(", %d slept again", again)
+	}
+	return detail, nil
+}
+
+// sleptFor sleeps d and says how long it took (a variable, for tests).
+var sleptFor = func(d time.Duration) time.Duration {
+	start := time.Now()
+	time.Sleep(d)
+	return time.Since(start)
 }

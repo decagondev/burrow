@@ -4,6 +4,8 @@ import (
 	"io"
 	"io/fs"
 	"time"
+
+	"burrow/kernel/pagecache"
 )
 
 type fileInfo struct{ e *entry }
@@ -31,6 +33,7 @@ type file struct {
 	e        *entry
 	clusters []uint32
 	off      int64
+	gen      pagecache.Gen // the volume's generation in the page cache at open (W33-S01)
 }
 
 func (f *file) Stat() (fs.FileInfo, error) { return f.e.info(), nil }
@@ -42,13 +45,28 @@ func (f *file) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// ReadAt reads a run of clusters that lie in a row on the disk at once
-// (W15-S05: one disk read per 512-byte cluster made a 15 MB program take
-// 11 s to load), so a file written in one go costs one read.
+// ReadAt reads through the page cache when the volume has one (W33-S01):
+// a FAT file is named there by its first cluster, and any write to the
+// volume starts a new generation of all its files (lockWrite).
 func (f *file) ReadAt(p []byte, off int64) (int, error) {
 	if off < 0 {
 		return 0, &fs.PathError{Op: "read", Path: f.e.name, Err: fs.ErrInvalid}
 	}
+	if c := f.fsys.cache; c != nil && f.e.first != 0 {
+		return c.ReadAt(f.fsys.cacheFile(f.e), f.gen, diskReader{f}, f.e.size, p, off)
+	}
+	return f.readDisk(p, off)
+}
+
+// diskReader is a file's reads from the disk, the page cache's source.
+type diskReader struct{ f *file }
+
+func (r diskReader) ReadAt(p []byte, off int64) (int, error) { return r.f.readDisk(p, off) }
+
+// readDisk reads a run of clusters that lie in a row on the disk at once
+// (W15-S05: one disk read per 512-byte cluster made a 15 MB program take
+// 11 s to load), so a file written in one go costs one read.
+func (f *file) readDisk(p []byte, off int64) (int, error) {
 	done := 0
 	cb := f.fsys.clusterBytes
 	for done < len(p) && off < f.e.size {

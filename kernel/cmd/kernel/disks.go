@@ -168,6 +168,7 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 		log.Warnf("%s: %v", name, err)
 		return
 	}
+	k.useCache(v) // W33-S01
 	if first, dup := seen[v.label]; dup && v.label != "" {
 		log.Errorf("%s: volume %q is on %s too: not mounted twice", name, v.label, first)
 		return

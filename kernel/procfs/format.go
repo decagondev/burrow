@@ -151,17 +151,20 @@ func loadavg(l Load) string {
 	return fmt.Sprintf("%.2f %.2f %.2f %d/%d %d\n", l.Avg[0], l.Avg[1], l.Avg[2], l.Running, l.Threads, l.LastPID)
 }
 
-// meminfo is /proc/meminfo; there is no swap and no page cache.
+// meminfo is /proc/meminfo; there is no swap. The page cache (W33-S01) is
+// Cached, and counts as available: it gives its pages back on demand.
 func meminfo(m Memory) string {
+	anon := m.Total - m.Free
+	anon -= min(anon, m.Shared+m.Cached)
 	var b strings.Builder
 	for _, kv := range []struct {
 		k string
 		v uint64
 	}{
-		{"MemTotal", m.Total}, {"MemFree", m.Free}, {"MemAvailable", m.Free},
-		{"Buffers", 0}, {"Cached", 0}, {"SwapCached", 0}, {"Active", 0}, {"Inactive", 0},
+		{"MemTotal", m.Total}, {"MemFree", m.Free}, {"MemAvailable", m.Free + m.Cached},
+		{"Buffers", 0}, {"Cached", m.Cached}, {"SwapCached", 0}, {"Active", 0}, {"Inactive", 0},
 		{"SwapTotal", 0}, {"SwapFree", 0}, {"Dirty", 0}, {"Writeback", 0},
-		{"AnonPages", m.Total - m.Free - m.Shared}, {"Mapped", 0}, {"Shmem", m.Shared},
+		{"AnonPages", anon}, {"Mapped", 0}, {"Shmem", m.Shared},
 	} {
 		fmt.Fprintf(&b, "%-16s%8d kB\n", kv.k+":", kv.v>>10)
 	}

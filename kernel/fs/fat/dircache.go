@@ -49,11 +49,22 @@ func (c *dirCache) clear() {
 func (f *FS) lockWrite() {
 	f.mu.Lock()
 	f.dirs.clear()
+	f.invalidatePages()
 }
 
 // unlockWrite ends a change: whatever the writer's own lookups cached may
 // be stale now, so the cache is emptied again before readers come back.
 func (f *FS) unlockWrite() {
 	f.dirs.clear()
+	f.invalidatePages()
 	f.mu.Unlock()
+}
+
+// invalidatePages starts a new generation of every file in the page cache
+// (W33-S01): FAT files have no number that survives a change, so any write
+// drops the volume's pages, as for its directories.
+func (f *FS) invalidatePages() {
+	if f.cache != nil {
+		f.cache.InvalidateVolume(f.vol)
+	}
 }

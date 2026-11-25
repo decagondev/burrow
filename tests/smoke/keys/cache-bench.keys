@@ -1,0 +1,18 @@
+# cache-bench (W33-S01; not in make test): go-dev.img with the X, GTK and
+# NODEDATA disks. Each pair is a cold run (the page cache emptied through
+# /proc/sys/vm/drop_caches first, so its files come from the disk) and a
+# warm one (from the cache): gtkbench's first frame through stopwatch,
+# node -e 0, and a read of ICU's 33 MB data file. tests/smoke/cache-budgets.py
+# reads the lines. One typed line: while Xorg runs it has the keyboard.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type D=/proc/sys/vm/drop_caches; /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: gtk $w; /bin/stopwatch /opt/gtk/bin/gtkbench; done; kill %1; wait; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: node $w; time /opt/node/bin/node -e 0; done; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: read $w; time cat /opt/gtk/lib/libicudata.so.79.1 > /dev/null; done; grep Cached /proc/meminfo; echo cache: d''one
+key ret
+wait cache: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

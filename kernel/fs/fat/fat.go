@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf16"
+
+	"burrow/kernel/pagecache"
 )
 
 // FS is a mounted FAT32 volume. The FAT is read once at Mount and kept in
@@ -24,14 +26,28 @@ type FS struct {
 	Label        string
 
 	mu       sync.RWMutex
-	disk     Disk           // nil: read-only
-	fatStart int64          // byte offset of the first FAT
-	fatBytes int64          // one FAT's size
-	numFATs  int            // copies kept identical
-	fsInfo   int64          // byte offset of FSInfo, or 0
-	dirty    map[int64]bool // FAT sectors (by index) changed since the last commit
-	nextFree uint32         // where the next allocation starts looking
-	dirs     dirCache       // decoded directories for lookups (dircache.go)
+	disk     Disk             // nil: read-only
+	fatStart int64            // byte offset of the first FAT
+	fatBytes int64            // one FAT's size
+	numFATs  int              // copies kept identical
+	fsInfo   int64            // byte offset of FSInfo, or 0
+	dirty    map[int64]bool   // FAT sectors (by index) changed since the last commit
+	nextFree uint32           // where the next allocation starts looking
+	dirs     dirCache         // decoded directories for lookups (dircache.go)
+	cache    *pagecache.Cache // files read through it (W33-S01), or nil
+	vol      uint64           // this volume in the cache
+}
+
+// UseCache makes files read through c (W33-S01). Call it once, before the
+// volume is shared.
+func (f *FS) UseCache(c *pagecache.Cache) {
+	f.cache, f.vol = c, c.NewVolume()
+}
+
+// cacheFile is e's name in the page cache: its first cluster, unique among
+// the files the volume has now (a write anywhere starts a new generation).
+func (f *FS) cacheFile(e *entry) pagecache.File {
+	return pagecache.File{Vol: f.vol, ID: uint64(e.first)}
 }
 
 // Mount reads the boot sector and the first FAT of the volume behind r.
@@ -289,5 +305,9 @@ func (f *FS) Open(name string) (fs.File, error) {
 	if err != nil || int64(len(clusters))*f.clusterBytes < e.size {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: errors.New("fat: file shorter than its size")}
 	}
-	return &file{fsys: f, e: e, clusters: clusters}, nil
+	fl := &file{fsys: f, e: e, clusters: clusters}
+	if f.cache != nil {
+		fl.gen = f.cache.Gen(f.cacheFile(e))
+	}
+	return fl, nil
 }

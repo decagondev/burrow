@@ -238,10 +238,41 @@ func (s *System) sampleLoad() {
 	}
 }
 
-// Memory is RAM as the nucleus counts it.
+// Memory is RAM as the nucleus counts it, with what the page cache holds.
 func (s *System) Memory() procfs.Memory {
 	total, free := s.nu.MemInfo()
-	return procfs.Memory{Total: total, Free: free}
+	m := procfs.Memory{Total: total, Free: free}
+	if c := s.pageCache(); c != nil {
+		m.Cached = c.Bytes()
+	}
+	return m
+}
+
+// PageCache is what the System knows of the page cache (W33-S01): its
+// size, for /proc/meminfo, and a way to empty it.
+type PageCache interface {
+	Bytes() uint64
+	DropAll()
+}
+
+// SetPageCache tells the System about the page cache.
+func (s *System) SetPageCache(c PageCache) {
+	s.mu.Lock()
+	s.cache = c
+	s.mu.Unlock()
+}
+
+func (s *System) pageCache() PageCache {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cache
+}
+
+// DropCaches empties the page cache (/proc/sys/vm/drop_caches).
+func (s *System) DropCaches() {
+	if c := s.pageCache(); c != nil {
+		c.DropAll()
+	}
 }
 
 // Uname is what uname(2) reports.

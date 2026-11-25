@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -1070,13 +1070,16 @@ USB_ALL_PYDYN := $(if $(wildcard $(BUILD)/pydyn-root/bin/python3),$(BUILD)/pydyn
 # W31: the NODEDATA disk too when make node built it (node, npm and npx at
 # /opt/node; about 2.2 GiB in all).
 USB_ALL_NODE := $(if $(wildcard $(BUILD)/node-root/bin/node),$(BUILD)/node-data.img)
-$(USB_ALL_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE)
+# W33: the GTKDATA disk too when make gtk built it (gedit, the widget factory
+# and gtk3-demo at /opt/gtk, in a login's PATH).
+USB_ALL_GTK := $(if $(wildcard $(BUILD)/gtk-root/bin/gedit),$(BUILD)/gtk-data.img)
+$(USB_ALL_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK)
 	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-unix-uefi.fat -part "Burrow root=$(BUILD)/usb-all-root.img" \
 		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
 		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
 		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
-		$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") -o $@ >/dev/null
-	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)"
+		$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") -o $@ >/dev/null
+	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)"
 usb-all: $(USB_ALL_IMG)
 # make usb-all-smoke: the stick booted the way usb-desktop-smoke boots the
 # M27 one (OVMF, q35 with no PS/2 controller, usb-storage alone, a USB
@@ -1334,6 +1337,18 @@ gtk-editor-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/x11-d
 		| grep -q '^typed in gedit on burrow$$' \
 		&& echo "EDITOR FILE PASS (gedit's line is in /home/burrow/notes.txt)" \
 		|| { echo "EDITOR FILE FAIL: no gedit line in /home/burrow/notes.txt"; exit 1; }
+# W33-S01: make cache-bench (not in make test): cold and warm runs of
+# gtkbench, node -e 0 and a 33 MB read on go-dev.img with the X, GTK and
+# NODEDATA disks, the page cache emptied through /proc/sys/vm/drop_caches
+# before each cold run (tests/smoke/keys/cache-bench.keys), against
+# tests/smoke/cache-budgets.py's budgets per ACCEL.
+CACHE_BENCH_DRIVES = -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk,snapshot=on \
+	-drive file=$(BUILD)/gtk-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on \
+	-drive file=$(BUILD)/node-data.img,format=raw,if=ide,index=3,media=disk,snapshot=on
+CACHE_BENCH_MEM ?= 1G
+cache-bench: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/gtk-data.img $(BUILD)/node-data.img
+	MEM=$(CACHE_BENCH_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(CACHE_BENCH_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/cache-bench.txt 900 tests/smoke/keys/cache-bench.keys
+	python3 tests/smoke/cache-budgets.py $(OUT)/smoke-cache-bench.log
 # W32-S06: make gtk-bench (not in make test): user/gtk/gtkbench's first
 # frame and redraw and gedit's start-up to its window, on go-dev.img with the
 # X and GTK disks (tests/smoke/keys/gtk-bench.keys) and on the host's Xvfb

@@ -52,6 +52,7 @@ type System struct {
 	init                 *Process            // pid 1 (kernel-side, no thread)
 	loadAvg              [3]float64          // 1, 5 and 15 minutes (procsource.go, W23-S01)
 	power                func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
+	cache                PageCache           // the page cache (SetPageCache, W33-S01), or nil
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go

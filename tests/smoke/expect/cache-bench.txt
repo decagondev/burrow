@@ -1,0 +1,12 @@
+# Ordered markers for make cache-bench (tests/smoke/keys/cache-bench.keys). Append-only.
+cache: gtk cold
+gtkbench: first-frame-ms
+cache: gtk warm
+gtkbench: first-frame-ms
+cache: node cold
+cache: node warm
+cache: read cold
+cache: read warm
+Cached:
+cache: done
+burrow> poweroff

@@ -8,6 +8,8 @@ package ext2
 import (
 	"io"
 	"io/fs"
+
+	"burrow/kernel/pagecache"
 )
 
 type file struct {
@@ -16,6 +18,7 @@ type file struct {
 	name string
 	m    *blockMap
 	off  int64
+	gen  pagecache.Gen // the file's generation in the page cache at open (W33-S01)
 }
 
 func (f *file) Stat() (fs.FileInfo, error) { return f.fsys.info(f.name, f.in), nil }
@@ -34,12 +37,23 @@ func (f *file) ReadAt(p []byte, off int64) (int, error) {
 	if off < 0 {
 		return 0, &fs.PathError{Op: "read", Path: f.name, Err: fs.ErrInvalid}
 	}
-	n, err := f.m.readAt(p, off)
+	var n int
+	var err error
+	if c := f.fsys.cache; c != nil && f.in.isReg() {
+		n, err = c.ReadAt(f.fsys.cacheFile(f.in), f.gen, readerAt{f.m}, f.in.size, p, off)
+	} else {
+		n, err = f.m.readAt(p, off)
+	}
 	if err != nil && err != io.EOF {
 		return n, &fs.PathError{Op: "read", Path: f.name, Err: err}
 	}
 	return n, err
 }
+
+// readerAt is a block map as an io.ReaderAt, the page cache's source.
+type readerAt struct{ m *blockMap }
+
+func (r readerAt) ReadAt(p []byte, off int64) (int, error) { return r.m.readAt(p, off) }
 
 func (f *file) Seek(offset int64, whence int) (int64, error) {
 	switch whence {

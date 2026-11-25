@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"burrow/kernel/fsattr"
+	"burrow/kernel/pagecache"
 )
 
 // FS is a mounted ext2 volume. It keeps the geometry, and for writing the
@@ -41,6 +42,8 @@ type FS struct {
 	dirty   map[uint32]bool   // bitmap blocks changed since the last commit
 	pending bool              // an operation since the last Sync (sync.go)
 	now     func() time.Time
+	cache   *pagecache.Cache // regular files read through it (W33-S01), or nil
+	vol     uint64           // this volume in the cache
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.
 	ReadOnlyFeatures bool
@@ -189,7 +192,22 @@ func (f *FS) Open(name string) (fs.File, error) {
 		}
 		return &dir{fsys: f, info: f.info(base(name), in), ents: ents}, nil
 	}
-	return &file{fsys: f, in: in, name: base(name), m: newBlockMap(f, in)}, nil
+	fl := &file{fsys: f, in: in, name: base(name), m: newBlockMap(f, in)}
+	if f.cache != nil && in.isReg() {
+		fl.gen = f.cache.Gen(f.cacheFile(in))
+	}
+	return fl, nil
+}
+
+// UseCache makes regular files read through c (W33-S01): a file's pages
+// are read from the disk once. Call it once, before the volume is shared.
+func (f *FS) UseCache(c *pagecache.Cache) {
+	f.cache, f.vol = c, c.NewVolume()
+}
+
+// cacheFile is in's name in the page cache.
+func (f *FS) cacheFile(in *inode) pagecache.File {
+	return pagecache.File{Vol: f.vol, ID: uint64(in.ino)}
 }
 
 // Stat implements fs.StatFS; it follows symbolic links.

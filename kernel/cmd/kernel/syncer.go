@@ -19,6 +19,9 @@ func (k *kernel) syncEvery() {
 		if err := k.fs.Sync(); err != nil {
 			log.Warnf("sync: %v", err)
 		}
+		if k.cache != nil {
+			k.cache.Trim() // W33-S01: back above its low mark
+		}
 	}
 }
 

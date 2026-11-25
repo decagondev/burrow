@@ -31,12 +31,11 @@ flowchart LR
 
 ## Open
 
-
-### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
-- Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
-- Severity: minor (a test's limit; nothing in Burrow misbehaved that a program would see), but it cost a suite run.
-- Root cause: not proven. Likely the host: under `make test-par` a guest's one vCPU can wait for the host's CPUs longer than the 10 ms slack, and `checkSleep` (`kernel/selftest/selftest.go`) measures wall time. Seen once in some 20 suite runs.
-- Fix: none yet. If it comes back, loosen `SleepSlack` under `ACCEL=kvm` load or retry a round once, and keep the lower bound, which is what catches early wake-ups.
+### BUG-0103: a lost Shift release garbled the rest of a typed line
+- Found: 2026-11-25, W33-S01's second parallel suite: virtio-smoke's net half on four CPUs typed `wget -q -O /tmp/big.bin http://10.0.2.2:...` and the guest got `http://10.0.2.2)!))?BIG _C ?TMP?BIG>BIN`: after the `:` (Shift+semicolon) Shift's release never arrived, so every later key came shifted; the `md5sum` marker never came and the boot waited out its timeout. Passed alone right after.
+- Severity: minor (a test's typing, BUG-0098's class).
+- Root cause: under load a key event QEMU sends now and then never reaches the guest (BUG-0098); losing a modifier's release changes every key after it. echocheck retypes only a line one or two keys short, so a line this far off got its Enter.
+- Fix: none yet; to be tested with W33-S02's suite: echocheck takes a line whose start was echoed and whose rest differs as garbled, presses and releases Shift, Ctrl and Alt, then Ctrl-U and types it again.
 - Regression: none yet.
 
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
@@ -72,6 +71,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
+- Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
+- Severity: minor (a test's limit; nothing in Burrow misbehaved that a program would see), but it cost a suite run.
+- Root cause: not proven. Likely the host: under `make test-par` a guest's one vCPU can wait for the host's CPUs longer than the 10 ms slack, and `checkSleep` (`kernel/selftest/selftest.go`) measures wall time. Seen once in some 20 suite runs.
+- Seen again: 2026-11-25, W33-S01's suite: virtio-smoke on four CPUs (`round 8 slept 115.455903ms`); twice in about 25 suite runs.
+- Fix: `checkSleep` sleeps a round that overshoots once more (`sleptFor`); a second overshoot, or any early wake-up, still fails, and the result line says how many rounds slept again. A loaded host pauses a guest's CPU now and then; a timer that fires late does so every time.
+- Regression: `TestSleepOvershootOnceIsSleptAgainBug0099` (kernel/selftest/sleep_test.go: one overshoot passes, two fail, an early wake fails, an early second try fails).
+- Lesson: a check of wall time inside a guest must tell the host's pauses from its own bugs; one retry does, a looser limit would not.
 ### BUG-0101: dwm's Alt+Shift+Enter opened no st, on one CPU in the parallel suite
 - Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. Seen again in W32-S05's suite (desktop-smoke on one CPU, the same chord after `xfocus: dwm`); both passed alone.
 - Severity: minor (a test's timing).
@@ -1097,6 +1104,12 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-128 | W32 | Caches written at first run (fontconfig, the icon theme, pixbuf loaders): made at build time, or a slow first start | S02-S04: GSettings schemas and the icon cache made at build time, gdk-pixbuf's PNG support built in (no loader cache); fontconfig's cache is written to `/tmp` by a boot's first GTK program |
 | PIT-129 | W32 | No D-Bus: glib's GDBus and GTK try the session bus and must fail quietly, not wait for a timeout | S03: no wait seen; the accessibility bridge is patched out (S02) and `GSETTINGS_BACKEND=memory` keeps GSettings off the bus |
 | PIT-130 | W32 | Cross-building with meson: a cross file for `x86_64-linux-musl`, static dependencies need `prefer_static` (pkg-config's private libraries), and tools a build generates run on the host | S01: Xorg's static link needed `-Dprefer_static=true`; libxcvt makes only a shared library, built static by hand. S02: `needs_exe_wrapper = true` (meson 1.12 otherwise runs its checks bare, without the libraries), glib's generators from a host glib, symlinked over the staged ones that glib's pkg-config file names |
+| PIT-131 | W33 | Coherence: one copy of a file's data must be the truth (the page cache over the file system, `block.Cache` under it for metadata, a mapped page, a `read`, `wshare.go`'s shared descriptions); a page kept from before a write, or dropped while mapped | S01: a file's generation, taken at open, must match for a fill to be kept (`pagecache.Gen`); ext2 invalidates in `freeData` (every data change and removal, under its write lock), FAT the whole volume in `lockWrite`/`unlockWrite`; random operations against memfs with a read after each step, with few frames and with many (`TestCachedReadsFollowEveryChange`, FAT's twin) |
+| PIT-132 | W33 | Lock order: the cache's lock against `Mem.mu`, `s.mu`/`p.mu` and a file system's lock; a fill while another thread truncates | S01: the cache takes no other lock and never holds its own across a disk read; proc calls it (Reclaim) with `Mem.mu` held, never the other way |
+| PIT-133 | W33 | Fork and copy-on-write: a cache frame mapped read-only by a private mapping must never be written in place | open (S02) |
+| PIT-134 | W33 | Crash consistency: dirty pages lost within the write-back delay, and block allocation without ordering | open (S03) |
+| PIT-135 | W33 | Memory accounting: "out of memory" must mean after the cache gave back; the Go kernel's heap (memfs, `wfile`) grows into frames the cache cannot be asked for | S01: the cache grows only while more than a quarter of RAM is free, a program's failed page allocation reclaims from it first (`reclaimNucleus`), the syncer trims it every 5 s; S04 does the rest |
+| PIT-136 | W33 | Tests that time things see warm starts: benches and smokes measured with an empty cache | S01: `make cache-bench` runs each case cold (after `drop_caches`) and warm; gtk-bench's first run is cold only on a fresh boot |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

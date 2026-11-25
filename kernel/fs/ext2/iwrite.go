@@ -205,8 +205,13 @@ func (f *FS) goal(in *inode) uint32 {
 	return f.sb.firstDataBlock + (in.ino-1)/f.sb.inodesPerGroup*f.sb.blocksPerGroup
 }
 
-// freeData gives back every block of in (data and indirect).
+// freeData gives back every block of in (data and indirect). Every change
+// to a file's data comes here first, under the write lock, so its cached
+// pages go here (W33-S01).
 func (f *FS) freeData(in *inode) error {
+	if f.cache != nil {
+		f.cache.Invalidate(f.cacheFile(in))
+	}
 	if !f.fastLink(in) {
 		for i, p := range in.ptr {
 			if p == 0 {

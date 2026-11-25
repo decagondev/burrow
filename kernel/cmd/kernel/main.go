@@ -44,6 +44,7 @@ import (
 	"burrow/kernel/hal"
 	"burrow/kernel/klog"
 	"burrow/kernel/netstack"
+	"burrow/kernel/pagecache"
 	"burrow/kernel/proc"
 	"burrow/kernel/random"
 	"burrow/kernel/selftest"
@@ -63,8 +64,9 @@ type kernel struct {
 	input   chan byte // keyboard and serial bytes
 	env     []string  // added to every program's environment (a Qt disk's qt.env)
 	con     *console.Console
-	net     *netstack.Stack // TCP/IP (W17-S02); nil if it did not start
-	lines   *driver.Lines   // the PCI drivers' interrupt lines (`irqs`, W27-S01)
+	net     *netstack.Stack  // TCP/IP (W17-S02); nil if it did not start
+	lines   *driver.Lines    // the PCI drivers' interrupt lines (`irqs`, W27-S01)
+	cache   *pagecache.Cache // file pages of every ext2 and FAT volume (W33-S01)
 }
 
 func main() {
@@ -141,6 +143,7 @@ func main() {
 	checkBootDisk(log.With("block"))
 	diskTest(log.With("disktest"))
 	diskBench(log.With("diskbench"))
+	k.cache = newPageCache(log.With("cache"))
 	k.mountData(log) // each disk logs as its file system: [fat] or [ext2]
 
 	rows, cols := 25, 80
@@ -158,8 +161,9 @@ func main() {
 	}
 	k.mountSys(withFB, log.With("sysfs")) // W32-S01: fb0 on the platform bus, for Xorg's fbdevhw
 	k.writeHWReport(log.With("hw"), out)  // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
-	k.procs = proc.NewSystem(amd64.Nucleus{}, k.fs, out, log.With("proc"))
-	k.procs.SetPower(k.power) // W28-S04: reboot(2) and PID 1's signals
+	k.procs = proc.NewSystem(reclaimNucleus{cache: k.cache}, k.fs, out, log.With("proc"))
+	k.procs.SetPageCache(k.cache) // /proc/meminfo, drop_caches
+	k.procs.SetPower(k.power)     // W28-S04: reboot(2) and PID 1's signals
 	k.mountProc(log.With("procfs"))
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)

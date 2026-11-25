@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W33-S01: the page cache, for reads
+Did:       measured first: gtkbench's first frame 2.2-2.6 s with its libraries on ext2, 0.41-0.43 s with the same 72 MB in `/tmp`. Then `kernel/pagecache` (pages of files in frames, read-ahead, an LRU, generations so nothing stale is kept), ext2 and FAT reading through it, a program's failed allocation reclaiming from it, `Cached` in `/proc/meminfo` and `/proc/sys/vm/drop_caches`. `make cache-bench`, KVM cold and warm: gtkbench 3159 and 366 ms, `node -e 0` 4800 and 210 ms, a 33 MB read 3890 and 330 ms; under TCG 10.6 and 9.1 s, 15.9 and 6.9 s, 10.5 and 5.3 s: there a start is mostly emulated CPU (relocating libraries), so the cache saves less. The suite's first run caught qt-x11-smoke's session racing (qtpad, faster now, opened its file before qtdemo's window was reported; qtpad now starts after that report) and BUG-0099 a second time (an overshooting sleep round is slept again once); the second suite passed 104 of 105 jobs, virtio-smoke on four CPUs losing a Shift release (BUG-0103, open), and that job passed alone. `make usb-all` adds a GTKDATA partition (gedit on the stick for a real PC).
+Surprise:  Node gained most (23 times): its 110 MB binary is read by fault-around, 64 KiB a fault, and every fault went to the disk.
+Learned:   reads take no lock against ext2's writes, so "invalidate on write" is not enough; a generation taken at open, which a fill must still match when it ends, is what keeps a stale page out.
+Next:      S02, programs mapped from the cache's frames.
+Links:     WAVE-33-file-cache.md, PIT-131..136, R-13
+
 ## 2026-11-25 — W32 done: GTK (M32)
 
 **Did:** the wave in six slices. Xorg 21.1 in place of TinyX, with XKB and XInput 2, every X smoke passing on it (S01); the GTK 3 stack cross-built for musl as shared libraries on its own ext2 disk, its census (S02); GTK 3 on Burrow, typed into and clicked with the tablet (S03); gedit with Adwaita's icons as PNGs, saving to the ext2 home across a reboot (S04); W15's Qt drawing in X over xcb (S05); the M32 demo in one session and `make gtk-bench` (S06).
