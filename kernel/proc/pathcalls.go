@@ -6,6 +6,7 @@ import (
 	"path"
 	"syscall"
 
+	"burrow/kernel/fsattr"
 	"burrow/kernel/vfs"
 )
 
@@ -194,11 +195,22 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 		return nil, syscall.EROFS
 	}
 	trunc := !exists || flags&oTrunc != 0
-	c, err := p.sys.written.open(wfs, name, trunc, func() ([]byte, error) {
-		if !trunc {
-			return fs.ReadFile(wfs, name)
+	c, err := p.sys.written.open(wfs, name, trunc, func() ([]byte, fsattr.BlockFile, error) {
+		if trunc {
+			if err := wfs.WriteFileAs(name, nil, n); err != nil { // create (as n says) or truncate
+				return nil, nil, err
+			}
 		}
-		return nil, wfs.WriteFileAs(name, nil, n) // create (as n says) or truncate
+		if bo, isB := wfs.(fsattr.BlockOpener); isB { // W33-S03: in place, nothing read now
+			if bf, err := bo.OpenBlocks(name); err == nil {
+				return nil, bf, nil
+			}
+		}
+		if trunc {
+			return nil, nil, nil
+		}
+		data, err := fs.ReadFile(wfs, name)
+		return data, nil, err
 	})
 	if err != nil {
 		return nil, err

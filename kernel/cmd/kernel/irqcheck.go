@@ -37,23 +37,30 @@ func irqCheck() selftest.Check {
 			}
 		}()
 		defer close(stop)
-		start := time.Now()
-		for i := 0; i < rounds; i++ {
-			pit.OneShot(amd64.Ports{}, period)
-			if err := line.Wait(); err != nil {
-				return "", fmt.Errorf("round %d: Wait: %w", i, err)
+		oneShots := func() (time.Duration, error) {
+			start := time.Now()
+			for i := 0; i < rounds; i++ {
+				pit.OneShot(amd64.Ports{}, period)
+				if err := line.Wait(); err != nil {
+					return 0, fmt.Errorf("round %d: Wait: %w", i, err)
+				}
+				line.Ack()
 			}
-			line.Ack()
+			return time.Since(start), nil
 		}
-		took := time.Since(start)
 		lo, hi := (rounds-1)*period, rounds*period+30*time.Millisecond
-		if took < lo || took > hi {
-			return "", fmt.Errorf("%d one-shots of %v took %v, want %v..%v", rounds, period, took, lo, hi)
+		took, again, err := selftest.Within(oneShots, lo, hi) // BUG-0106: a loaded host's pause, measured again once
+		if err != nil {
+			return "", fmt.Errorf("%d one-shots of %v: %w", rounds, period, err)
 		}
 		if n := spins.Load(); n < 20 {
 			return "", fmt.Errorf("another goroutine ran only %d times while waiting", n)
 		}
-		return fmt.Sprintf("%d pit one-shots on line 0 in %v, %d sleeps elsewhere meanwhile",
-			rounds, took.Round(100*time.Microsecond), spins.Load()), nil
+		detail := fmt.Sprintf("%d pit one-shots on line 0 in %v, %d sleeps elsewhere meanwhile",
+			rounds, took.Round(100*time.Microsecond), spins.Load())
+		if again {
+			detail += ", measured again"
+		}
+		return detail, nil
 	}}
 }

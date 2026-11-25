@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W33-S03: writes in place
+Did:       ext2 writes a file in place (`fs/ext2/blockfile.go`, `trunc.go`: only the blocks a range lacks are allocated, runs of blocks written at once, truncation frees what lies past the end); an open file on ext2 keeps only its changed pages (`proc/wblocks.go`) and writes them back in runs at 8 MiB, fsync, sync, last close, every 5 s from the syncer and before power-off (`System.FlushWrites`). FAT and memfs keep whole files. `gcc-ports-smoke` under KVM: busybox configured in 22 s (44), built in 111 s (235), the smoke 4 minutes (8); a 300 MB file written and its md5 checked, past the old 256 MiB cap. The suite: 103 of 105, the other two BUG-0106's one-shot check on a busy host, which passed alone; BUG-0106 is closed: such a timing is measured again once (`selftest.Within`).
+Surprise:  the plan put dirty pages in the page cache; keeping them in the open file's contents was smaller and kept S01's generations as the whole coherence story.
+Learned:   ext2 leaves a block's tail as it was past a file's end; growing a file must zero it, or old bytes come back.
+Next:      S04, memory pressure.
+Links:     WAVE-33-file-cache.md, R-11, PIT-134
+
 ## 2026-11-25 — W33-S02: programs mapped from the cache
 Did:       `pagecache.Pin`, `Ref` and `Unpin`; ext2's and FAT's `CachedPage`; a fifth kind of user page in `kernel/proc` (`proc/cachemap.go`): a private file mapping or a program's segment maps the cache's own frame, copy-on-write, so programs that map a library share its frames; `Mapped` in `/proc/meminfo`. BUG-0103: echocheck takes a line whose start echoed and whose rest differs as garbled, lets Shift, Ctrl and Alt up and types it again (`SENDKEYS_GARBLE` tests it). The parallel suite passed 102 of 105 jobs; the three passed alone: two guest timing checks on a host busy with a side session's site build (BUG-0106) and Doom firing once on entering E1M1 in usb-smoke's X half (BUG-0107), both open.
 Surprise:  the gain over S01 is small (gtkbench warm 366 to 342 ms, node 210 to 180 ms): once the pages are cached, copying 4 KiB is cheap next to a fault's round trip; what S02 saves is memory, one copy of a library for every process.

@@ -16,6 +16,11 @@ const syncInterval = 5 * time.Second
 func (k *kernel) syncEvery() {
 	log := k.log.With("sync")
 	for range time.Tick(syncInterval) {
+		if k.procs != nil {
+			if err := k.procs.FlushWrites(); err != nil { // W33-S03: open files' waiting pages first
+				log.Warnf("flush: %v", err)
+			}
+		}
 		if err := k.fs.Sync(); err != nil {
 			log.Warnf("sync: %v", err)
 		}
@@ -27,6 +32,11 @@ func (k *kernel) syncEvery() {
 
 // syncNow writes the file tree out before the machine goes away.
 func (k *kernel) syncNow() {
+	if k.procs != nil {
+		if err := k.procs.FlushWrites(); err != nil {
+			k.log.With("sync").Warnf("flush: %v", err)
+		}
+	}
 	if err := k.fs.Sync(); err != nil {
 		k.log.With("sync").Warnf("sync: %v", err)
 	}

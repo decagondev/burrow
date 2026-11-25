@@ -22,8 +22,9 @@ type WritableFS interface {
 // wfile is a description of a regular file open for writing (or for
 // reading while a writer has it: W29-S03). Its bytes are contents shared
 // with every other description of the same name (wshare.go); it keeps its
-// own offset. The VFS stores whole files, so the contents are written
-// back: after every change while the file is small (wfileEagerBytes), and
+// own offset. On a file system that writes in place (ext2) the contents
+// are the changed pages only (W33-S03, wblocks.go). Elsewhere the VFS
+// stores whole files, so the contents are the whole file, written back: after every change while the file is small (wfileEagerBytes), and
 // for a bigger one when it has doubled since the last write-back, at the
 // last close and at fsync (W24-S03: an scp of 1 MiB wrote the whole file
 // back for every KiB, O(n^2) on the disk). Until then the file system
@@ -57,19 +58,19 @@ func newWfile(fsys WritableFS, name string, data []byte) *wfile {
 func (w *wfile) Read(b []byte) (int, error) {
 	w.c.mu.Lock()
 	defer w.c.mu.Unlock()
-	if w.off >= int64(len(w.c.data)) {
-		return 0, io.EOF
-	}
-	n := copy(b, w.c.data[w.off:])
+	n, err := w.c.readAtLocked(b, w.off)
 	w.off += int64(n)
-	return n, nil
+	if err == io.EOF && n > 0 {
+		err = nil
+	}
+	return n, err
 }
 
 func (w *wfile) Write(b []byte) (int, error) {
 	w.c.mu.Lock()
 	defer w.c.mu.Unlock()
 	if w.append {
-		w.off = int64(len(w.c.data))
+		w.off = w.c.sizeLocked()
 	}
 	n, err := w.c.writeAtLocked(b, w.off)
 	w.off += int64(n)
@@ -87,6 +88,9 @@ func (w *wfile) WriteAt(b []byte, off int64) (int, error) {
 }
 
 func (c *contents) writeAtLocked(b []byte, off int64) (int, error) {
+	if c.blk != nil { // in place (W33-S03): no cap but the file system's
+		return c.writeBlocksLocked(b, off)
+	}
 	if off > wfileMaxBytes || !fits(off+int64(len(b))) {
 		return 0, syscall.EFBIG
 	}
@@ -120,7 +124,7 @@ func (w *wfile) Seek(offset int64, whence int) (int64, error) {
 	case io.SeekCurrent:
 		offset += w.off
 	case io.SeekEnd:
-		offset += int64(len(w.c.data))
+		offset += w.c.sizeLocked()
 	}
 	if offset < 0 {
 		return 0, fs.ErrInvalid
@@ -135,6 +139,9 @@ func (w *wfile) Truncate(n int64) error {
 	defer w.c.mu.Unlock()
 	if n < 0 {
 		return fs.ErrInvalid
+	}
+	if w.c.blk != nil { // in place (W33-S03)
+		return w.c.truncateBlocksLocked(n)
 	}
 	if !fits(n) {
 		return syscall.EFBIG
@@ -156,14 +163,7 @@ func (w *wfile) ReadAt(b []byte, off int64) (int, error) {
 	if off < 0 {
 		return 0, fs.ErrInvalid
 	}
-	if off >= int64(len(w.c.data)) {
-		return 0, io.EOF
-	}
-	n := copy(b, w.c.data[off:])
-	if n < len(b) {
-		return n, io.EOF
-	}
-	return n, nil
+	return w.c.readAtLocked(b, off)
 }
 
 // Close is the last close of the description: what is unwritten goes back,
@@ -181,7 +181,7 @@ func (w *wfile) Close() error {
 // the contents; a file removed while open is described as before.
 func (w *wfile) Stat() (fs.FileInfo, error) {
 	w.c.mu.Lock()
-	size, name := int64(len(w.c.data)), w.c.name
+	size, name := w.c.sizeLocked(), w.c.name
 	w.c.mu.Unlock()
 	if name != "" {
 		if info, err := fs.Stat(w.c.fsys, name); err == nil && info.Mode().IsRegular() {

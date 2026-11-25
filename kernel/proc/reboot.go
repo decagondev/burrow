@@ -83,8 +83,12 @@ func (s *System) killInit(from *Process, sig int) (res int64, handled bool) {
 
 func sysSyncFn(p *Process, _ [6]uint64) (int64, bool) { return ok(errno(p.sys.syncFiles())) }
 
-// syncFiles writes out what the file tree's file systems hold back.
+// syncFiles writes out what open files (W33-S03) and the file tree's file
+// systems hold back.
 func (s *System) syncFiles() error {
+	if err := s.FlushWrites(); err != nil {
+		return err
+	}
 	if sy, isS := s.files.(interface{ Sync() error }); isS {
 		return sy.Sync()
 	}

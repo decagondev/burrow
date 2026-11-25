@@ -37,12 +37,6 @@ flowchart LR
 - Root cause: not known. The keys send only Enter four times there; on usb-smoke the keyboard and the mouse are QEMU's usb-kbd and usb-mouse, typed slower since BUG-0098's follow-up (0.1 s, 50 ms holds). Suspects: a mouse button report repeated by the USB mouse path, or a key report the guest read twice.
 - Next: if it comes back, log the evdev events Doom's X window gets (xi2test beside it) and compare with what sendkeys sent.
 
-### BUG-0106: guest timing checks failed under a loaded host: the tick rate and one-shot timers
-- Found: 2026-11-25, W33-S02's parallel suite (while a side session built the docs site): q35-smoke on one CPU, `[ktest] time_tick_rate FAIL: nucleus/ktest_irq.c:76: ticks >= 95 && ticks <= 105`; q35-full-smoke on four, `selftest FAILED: irq: 10 one-shots of 10ms took 153.612968ms, want 90ms..130ms`. Both passed alone right after.
-- Severity: minor (the checks' limits; BUG-0099's class).
-- Root cause: as BUG-0099: wall time measured inside a guest whose CPU the host pauses under load.
-- Next: if either comes back, give it BUG-0099's treatment: an overshoot is measured again once, an early result still fails.
-
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
 - Found: 2026-11-23, W31-S03, the fourth full run of Node's test list (`make node-tests`, four files at once under KVM): `test-child-process-dgram-reuseport` (a parent forks two Node children that bind one UDP port with `reusePort`) ended with `SIGSEGV`: `[proc] WARN: pid 649 (node) killed: page fault at 0x100012b1fff8 (rip 0x16d2c18)`.
 - Severity: unknown (once in four runs of the list, never in 20 runs of the file alone).
@@ -75,6 +69,14 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0106: guest timing checks failed under a loaded host: the tick rate and one-shot timers
+- Found: 2026-11-25, W33-S02's parallel suite (while a side session built the docs site): q35-smoke on one CPU, `[ktest] time_tick_rate FAIL: nucleus/ktest_irq.c:76: ticks >= 95 && ticks <= 105`; q35-full-smoke on four, `selftest FAILED: irq: 10 one-shots of 10ms took 153.612968ms, want 90ms..130ms`. Both passed alone right after.
+- Severity: minor (the checks' limits; BUG-0099's class).
+- Root cause: as BUG-0099: wall time measured inside a guest whose CPU the host pauses under load.
+- Seen again: W33-S03's suite, the one-shot check twice (gcc-smoke on one CPU, 155.6 ms; q35-full-smoke on four, 135.9 ms); both passed alone.
+- Fix: `selftest.Within` (kernel/selftest/overshoot.go): a timing that comes out over its limit is measured again once, two overshoots fail, an early result fails at once; the irq check (`cmd/kernel/irqcheck.go`) measures its ten one-shots through it and says "measured again" when it did. The tick-rate ktest already measures a short count up to three times (BUG-0057); its failing count was not kept, so if it comes back, record the count first.
+- Regression: `TestWithinMeasuresAnOvershootAgainBug0106`.
 
 ### BUG-0103: a lost Shift release garbled the rest of a typed line
 - Found: 2026-11-25, W33-S01's second parallel suite: virtio-smoke's net half on four CPUs typed `wget -q -O /tmp/big.bin http://10.0.2.2:...` and the guest got `http://10.0.2.2)!))?BIG _C ?TMP?BIG>BIN`: after the `:` (Shift+semicolon) Shift's release never arrived, so every later key came shifted; the `md5sum` marker never came and the boot waited out its timeout. Passed alone right after.
@@ -1120,7 +1122,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-131 | W33 | Coherence: one copy of a file's data must be the truth (the page cache over the file system, `block.Cache` under it for metadata, a mapped page, a `read`, `wshare.go`'s shared descriptions); a page kept from before a write, or dropped while mapped | S01: a file's generation, taken at open, must match for a fill to be kept (`pagecache.Gen`); ext2 invalidates in `freeData` (every data change and removal, under its write lock), FAT the whole volume in `lockWrite`/`unlockWrite`; random operations against memfs with a read after each step, with few frames and with many (`TestCachedReadsFollowEveryChange`, FAT's twin) |
 | PIT-132 | W33 | Lock order: the cache's lock against `Mem.mu`, `s.mu`/`p.mu` and a file system's lock; a fill while another thread truncates | S01: the cache takes no other lock and never holds its own across a disk read; proc calls it (Reclaim) with `Mem.mu` held, never the other way |
 | PIT-133 | W33 | Fork and copy-on-write: a cache frame mapped read-only by a private mapping must never be written in place | S02: a cached page is always cow and never in `frameRefs`, so `breakLocked` always copies it (`copyCachedLocked`), whether the write is a fault or `CopyOut`; fork pins it again (`TestMappedFilePagesAreTheCachesFrames`) |
-| PIT-134 | W33 | Crash consistency: dirty pages lost within the write-back delay, and block allocation without ordering | open (S03) |
+| PIT-134 | W33 | Crash consistency: dirty pages lost within the write-back delay, and block allocation without ordering | S03: an open file's changed pages wait at most the syncer's 5 s (or 8 MiB); each write-back writes the data blocks, then the indirect blocks, then the inode, under the volume's lock; bitmaps and counts still wait for Sync (R-11 1a), so a crash between can leave e2fsck work, as before (ADR-0010) |
 | PIT-135 | W33 | Memory accounting: "out of memory" must mean after the cache gave back; the Go kernel's heap (memfs, `wfile`) grows into frames the cache cannot be asked for | S01: the cache grows only while more than a quarter of RAM is free, a program's failed page allocation reclaims from it first (`reclaimNucleus`), the syncer trims it every 5 s; S04 does the rest |
 | PIT-136 | W33 | Tests that time things see warm starts: benches and smokes measured with an empty cache | S01: `make cache-bench` runs each case cold (after `drop_caches`) and warm; gtk-bench's first run is cold only on a fresh boot |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |

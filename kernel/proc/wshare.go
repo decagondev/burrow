@@ -18,17 +18,20 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"burrow/kernel/fsattr"
 )
 
 // contents are one file's bytes and its write-back state.
 type contents struct {
 	mu      sync.Mutex
 	fsys    WritableFS
-	name    string // where they are written back; "" once unlinked: never
-	data    []byte
-	dirty   bool  // changed since the last write-back
-	flushed int64 // the size at the last write-back
-	opens   int   // descriptions sharing them (System.wmu)
+	name    string      // where they are written back; "" once unlinked: never
+	data    []byte      // the whole file, unless blk
+	blk     *blockState // in place (W33-S03, wblocks.go), or nil
+	dirty   bool        // changed since the last write-back
+	flushed int64       // the size at the last write-back
+	opens   int         // descriptions sharing them (System.wmu)
 }
 
 // written is the System's table of open contents by name.
@@ -42,6 +45,9 @@ func (c *contents) flushLocked() error {
 	if !c.dirty || c.name == "" {
 		return nil
 	}
+	if c.blk != nil {
+		return c.flushBlocksLocked()
+	}
 	if err := c.fsys.WriteFile(c.name, append([]byte(nil), c.data...)); err != nil {
 		return err
 	}
@@ -50,16 +56,22 @@ func (c *contents) flushLocked() error {
 }
 
 // open is name's contents for one more description: the shared ones, cut
-// to nothing if trunc, or new ones loaded by load.
-func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]byte, error)) (*contents, error) {
+// to nothing if trunc, or new ones loaded by load: the file in place, or
+// its bytes.
+func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]byte, fsattr.BlockFile, error)) (*contents, error) {
 	w.wmu.Lock()
 	defer w.wmu.Unlock()
 	if c := w.files[name]; c != nil {
 		c.opens++
 		if trunc {
 			c.mu.Lock()
-			c.data, c.dirty = c.data[:0], true
-			err := c.flushLocked()
+			var err error
+			if c.blk != nil {
+				err = c.truncateBlocksLocked(0)
+			} else {
+				c.data, c.dirty = c.data[:0], true
+				err = c.flushLocked()
+			}
 			c.mu.Unlock()
 			if err != nil {
 				c.opens--
@@ -68,11 +80,16 @@ func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]
 		}
 		return c, nil
 	}
-	data, err := load()
+	data, bf, err := load()
 	if err != nil {
 		return nil, err
 	}
 	c := &contents{fsys: fsys, name: name, data: data, flushed: int64(len(data)), opens: 1}
+	if bf != nil {
+		if c.blk, err = newBlockState(bf); err != nil {
+			return nil, err
+		}
+	}
 	if w.files == nil {
 		w.files = map[string]*contents{}
 	}
@@ -109,7 +126,7 @@ func (w *written) size(name string) (int64, bool) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return int64(len(c.data)), true
+	return c.sizeLocked(), true
 }
 
 // release ends one description's share; the last one's leaves the table.
@@ -145,7 +162,15 @@ func (w *written) change(from, to string, op func() error) error {
 		cs[i] = w.files[name]
 		cs[i].mu.Lock()
 	}
-	err := op()
+	var err error
+	for i, name := range names { // W33-S03: what op frees is read into memory first
+		if err == nil && (name == to || to == "") {
+			err = cs[i].detachLocked()
+		}
+	}
+	if err == nil {
+		err = op()
+	}
 	if err == nil {
 		moved := map[string]*contents{}
 		for i, name := range names {

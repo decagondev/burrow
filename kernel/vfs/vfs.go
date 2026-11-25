@@ -202,6 +202,21 @@ func (v *VFS) MakeSocket(name string) error {
 	return wrap("bind", name, m.MakeSocket(rel, v.now()))
 }
 
+// OpenBlocks opens a regular file to be written in place (W33-S03), on a
+// file system that can (ext2: fsattr.BlockOpener); errors.ErrUnsupported
+// elsewhere, where files are written whole.
+func (v *VFS) OpenBlocks(name string) (fsattr.BlockFile, error) {
+	w, rel, err := v.writable("open", name)
+	if err != nil {
+		return nil, err
+	}
+	bo, ok := w.(fsattr.BlockOpener)
+	if !ok {
+		return nil, errors.ErrUnsupported
+	}
+	return bo.OpenBlocks(rel)
+}
+
 // WriteFile creates or replaces a file.
 func (v *VFS) WriteFile(name string, data []byte) error {
 	w, rel, err := v.writable("write", name)
