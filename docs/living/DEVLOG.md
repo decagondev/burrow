@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — BUG-0101, BUG-0098: the suite's last three flakes
+Did:       dwm grabs its keys before it maps its bar (`user/x11/patches/dwm-grab-before-bar.patch`), so `xfocus -w dwm` means its chords work (BUG-0101); `echocheck.typed_ahead` takes a line typed while the program before it still ran as echoed (go-smoke's `c` + `hi\n$ ` + `d /etc...`); `smoke.sh` types a key every 0.1 s held 50 ms on boots with QEMU's usb-kbd (`SENDKEYS_KEY_DELAY_S`, `SENDKEYS_HOLD_MS`).
+Surprise:  go-smoke's "invisible byte" was no lost key at all: the `c` had echoed before `cat`'s output, and the retype was the check's mistake.
+Learned:   read the raw log byte by byte (`od -c`) before naming a cause; the cleaned log hid where the echo went.
+Next:      W32-S06, the M32 demo.
+Links:     BUG-0101, BUG-0098
+
 ## 2026-11-25 — W32-S05: Qt over xcb
 Did:       Qt's xcb platform beside linuxfb in the same static binaries: `scripts/qt-xcb.sh` (the xcb-util libraries, libxkbcommon, a sysroot for Qt's CMake), qtbase rebuilt with `-xcb -xkbcommon`, `startx` sets `QT_QPA_PLATFORM=xcb`, qtdemo and qtpad as windows dwm tiles; `make qt-x11-smoke`; qtpad over xcb in `make qt-census`. BUG-0102: `recvmsg` past 1 MiB was `EINVAL`. Fetched: xcb-util-renderutil, xcb-util-cursor, libxkbcommon (GitHub's tag archive), bison, each pinned; W24's xcb-util sources reused.
 Surprise:  the hard part was the build, not Burrow: CMake looks for every path under its roots (a root of `/` found the host's X headers), and Qt's FindXCB links libxcb.a alone, so its Xau and Xdmcp objects went into Qt's copy. Burrow's part was one limit shown as an error, and dwm keeping the focus on a full-screen window.

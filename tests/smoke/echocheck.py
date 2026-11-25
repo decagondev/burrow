@@ -87,6 +87,25 @@ def split_by_a_line(want, lines):
     return False
 
 
+PROMPT_MAX = 16      # what a shell prints after a program's last line: `$ `, `burrow> `
+
+
+def typed_ahead(want, lines):
+    """want's first characters echoed while the program before it still
+    ran, then that program's last line and the next prompt, then the rest
+    of want, the last thing printed: go-smoke's `c` + `hi\\n$ ` + `d /etc;
+    pwd; ls` (W32-S05's suite retyped it, and Ctrl-U's 16 erases then ate
+    the prompt's space)."""
+    for i in range(1, len(want)):
+        head, rest = want[:i], want[i:]
+        if not lines.endswith(rest):
+            continue
+        nl = lines.rfind(b'\n', 0, len(lines) - len(rest))
+        if nl >= 0 and len(lines) - len(rest) - nl - 1 <= PROMPT_MAX and head in lines[:nl]:
+            return True
+    return False
+
+
 def tail(log, mark, lfs=False):
     if not os.path.exists(log):
         return b''
@@ -115,7 +134,8 @@ def watch(log, text, mark):
         if got != last:
             last, changed = got, now
         if now - changed >= QUIET_S or now >= end:
-            if split_by_a_line(want, tail(log, mark, lfs=True)):
+            lines = tail(log, mark, lfs=True)
+            if split_by_a_line(want, lines) or typed_ahead(want, lines):
                 return 'seen'
             return 'short' if any(got.endswith(v) for v in shorts) else 'none'
         time.sleep(0.2)

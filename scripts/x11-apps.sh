@@ -52,6 +52,9 @@ suckless() { # name version [extra libraries]
   local b="$CACHE/build/$name"
   rm -rf "$b" && cp -R "$CACHE/src/$name-$v" "$b"
   [ -f "$ROOT/user/x11/$name-config.h" ] && cp "$ROOT/user/x11/$name-config.h" "$b/config.h"
+  for p in "$ROOT"/user/x11/patches/"$name"-*.patch; do # each says why (BUG-0101)
+    [ -f "$p" ] && patch -d "$b" -p1 -s < "$p"
+  done
   make -C "$b" CC="$CC" INCS="$XINCS" LIBS="-static $XLIBS $extra" > "$b/make.log" 2>&1 || fail "$name build" "$b/make.log"
 }
 suckless dwm 6.5

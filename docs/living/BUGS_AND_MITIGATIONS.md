@@ -31,13 +31,6 @@ flowchart LR
 
 ## Open
 
-### BUG-0101: x11-smoke's Alt+Shift+Enter opened no st once, on one CPU in the parallel suite
-- Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. It passed alone right after; W32-S01..S03's suites never hit it.
-- Severity: minor (a test's timing).
-- Root cause: not proven. dwm maps its bar (`updatebars`, which `xfocus -w dwm` sees) before it grabs its keys (`grabkeys`, the end of `setup()` in dwm 6.5), and the keys file waits one second between the two; or the chord was lost on a loaded host (BUG-0098 checks typed lines, not keys).
-- Fix: none yet. If it comes back: have the dwm waiter wait for something dwm sets after its grabs (its `_NET_SUPPORTING_WM_CHECK` comes just before them), or press the chord again when st has not appeared.
-- Regression: none yet.
-- Seen again: 2026-11-25, W32-S05's suite, desktop-smoke on one CPU (its Alt+Shift+Enter after `xfocus: dwm`, the same wait of one second); passed alone. Twice in two suites now: the next fix to make.
 
 ### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
 - Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
@@ -79,6 +72,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0101: dwm's Alt+Shift+Enter opened no st, on one CPU in the parallel suite
+- Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. Seen again in W32-S05's suite (desktop-smoke on one CPU, the same chord after `xfocus: dwm`); both passed alone.
+- Severity: minor (a test's timing).
+- Root cause: dwm 6.5's `setup()` maps its bar (`updatebars`, which `xfocus -w dwm` takes as dwm being up) and grabs its keys only at its end (`grabkeys`). The keys file waits one second of the host's time between the two, and a loaded host can run the guest's one CPU for less than that, so the chord could reach Xorg before the grab and go to the root window. Not caught in the act: the dump came after dwm had grabbed.
+- Fix: `user/x11/patches/dwm-grab-before-bar.patch` (applied by `scripts/x11-apps.sh` to dwm's copy): `grabkeys()` before `updatebars()`. The server runs one client's requests in order, so a viewable bar now means the grabs are in place, however slowly the guest runs.
+- Mitigation: a waiter should look for the last thing a program does before it takes input, not the first thing it shows (echocheck's lesson for typed lines, BUG-0098).
+- Regression: x11-smoke, desktop-smoke, usb-desktop-smoke and usb-smoke on one CPU, then the parallel suite; no test can order a key between dwm's two steps.
+
 ### BUG-0102: recvmsg into more than 1 MiB was EINVAL, and Xorg dropped a Qt client
 - Found: 2026-11-25, W32-S05's first boot of Qt over xcb: qtpad's window mapped, then `The X11 connection broke (error 1)` and qtpad exited 1; for a while after, new clients could not connect. The dump showed Xorg's last `recvmsg` answered `-22`, then `shutdown` and `close` of that client.
 - Severity: major for X (any client whose request is over 1 MiB lost its connection: Qt sends a 1024x768 window as one 3 MB `PutImage` with BIG-REQUESTS once MIT-SHM is off).
@@ -103,6 +104,7 @@ flowchart LR
 - Regression: `SENDKEYS_DROP=<line>,..` leaves a key out on purpose; go-smoke, busybox-smoke, dev-smoke (with vi and kilo) and python-smoke (ash, the basic REPL and 3.14's) pass with two or three keys dropped each, every one typed again.
 - Lesson: a test that types should check that what it typed arrived before acting on it, as a person does.
 - Limits seen (W32-S05's suite): a line that loses more than two keys gets its Enter as before (usb-desktop-smoke on one CPU, through QEMU's 16-event usb-kbd queue, lost several of a long line and hung); and once go-smoke's `cd /etc; pwd; ls` arrived as 16 bytes with a `c` that echoed nothing, so Ctrl-U erased one column too many and the expect line, which wants the prompt's space, missed after a good retype. Both passed alone.
+- Follow-up (2026-11-25): the `c` had echoed, early: go-smoke types `cd /etc; pwd; ls` while `cat /tmp/x` still runs, so the log has `c` + `hi\n$ ` + `d /etc; pwd; ls` (and `r` + `ttytest: you typed: ...\nburrow> ` + `un /bin/spin` the same way), which the split-by-a-line rule missed for the prompt after the line; nothing needed typing again. `echocheck.typed_ahead` takes it as seen: the line's start before a LF, at most 16 characters of prompt, the rest of it the last thing printed. The USB loss: `sendkeys.py` takes `SENDKEYS_KEY_DELAY_S` and `SENDKEYS_HOLD_MS`, and `smoke.sh` sets 0.1 s and 50 ms when QEMU has a `usb-kbd` (from 0.02 s and QEMU's 100 ms, which kept about ten of the queue's 16 events in flight).
 
 ### BUG-0097: inotify_add_watch refused IN_UNMOUNT, and glib's file monitor asked again and again
 - Found: 2026-11-24, W32-S02's probe boot: the widget factory's file-monitor thread had made hundreds of `inotify_add_watch` calls, every one answered `-22`.

@@ -1,0 +1,26 @@
+dwm-grab-before-bar.patch - dwm grabs its keys before it maps its bar (BUG-0101).
+dwm 6.5 maps the bar in setup() and grabs its keys at the end of it; the
+smokes take a viewable bar (xfocus -w dwm) to mean dwm takes its chords, and
+on a loaded host Alt+Shift+Enter could reach Xorg between the two and open
+nothing. The server runs one client's requests in order, so with the grabs
+first a mapped bar means they are in place. Applied by scripts/x11-apps.sh.
+
+--- a/dwm.c
++++ b/dwm.c
+@@ -1587,6 +1587,8 @@
+ 	scheme = ecalloc(LENGTH(colors), sizeof(Clr *));
+ 	for (i = 0; i < LENGTH(colors); i++)
+ 		scheme[i] = drw_scm_create(drw, colors[i], 3);
++	/* keys before the bar, so a mapped bar means they are grabbed */
++	grabkeys();
+ 	/* init bars */
+ 	updatebars();
+ 	updatestatus();
+@@ -1609,7 +1611,6 @@
+ 		|LeaveWindowMask|StructureNotifyMask|PropertyChangeMask;
+ 	XChangeWindowAttributes(dpy, root, CWEventMask|CWCursor, &wa);
+ 	XSelectInput(dpy, root, wa.event_mask);
+-	grabkeys();
+ 	focus(NULL);
+ }
+ 

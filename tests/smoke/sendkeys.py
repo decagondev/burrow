@@ -42,7 +42,12 @@ import keyslint  # noqa: E402 (beside this file)
 import echocheck  # noqa: E402 (beside this file)
 
 FAILED = re.compile(rb'[^\n]*(PANIC|FAIL)[^\n]*')  # what smoke.sh fails a boot on
-KEY_DELAY_S = 0.02            # between keys: the guest drains the 8042 per IRQ
+# Between keys: the guest drains the 8042 per IRQ. QEMU's usb-kbd queues
+# only 16 events and a loaded guest polls it late, so smoke.sh types slower
+# with shorter holds there (W32-S05's suite lost 8 keys of one line):
+# SENDKEYS_KEY_DELAY_S, SENDKEYS_HOLD_MS (QEMU's own hold is 100 ms).
+KEY_DELAY_S = float(os.environ.get('SENDKEYS_KEY_DELAY_S', '0.02'))
+HOLD_MS = os.environ.get('SENDKEYS_HOLD_MS', '')
 BUTTONS = {'left': 1, 'right': 2, 'middle': 4}   # QEMU's mouse_button mask
 MOUSE_STEP = 400              # pixels per axis per mouse_move: what QEMU's queue holds
 MOUSE_DELAY_S = 0.15          # between mouse_move steps, for the guest to drain them
@@ -181,7 +186,7 @@ def main():
         wait_for_file(path, deadline)
 
     def press(name):
-        s.sendall(f'sendkey {name}\n'.encode())
+        s.sendall(f'sendkey {name} {HOLD_MS}'.rstrip().encode() + b'\n')
         time.sleep(KEY_DELAY_S)
 
     def type_line(text):

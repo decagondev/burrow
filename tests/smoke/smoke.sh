@@ -68,6 +68,11 @@ if [ -n "$KEYS" ]; then
   QMP="$MON.qmp"   # QMP too, for absolute pointer events (W22-S05)
   trap 'rm -f "$MON" "$QMP"' EXIT
   MONITOR=(-monitor "unix:$MON,server,nowait" -qmp "unix:$QMP,server,nowait")
+  # QEMU's usb-kbd holds 16 events: type slower with shorter holds there
+  # (sendkeys.py; W32-S05's suite lost 8 keys of a line on a loaded host)
+  case " ${QEMU_EXTRA:-} " in *usb-kbd*)
+    export SENDKEYS_KEY_DELAY_S="${SENDKEYS_KEY_DELAY_S:-0.1}" SENDKEYS_HOLD_MS="${SENDKEYS_HOLD_MS:-50}" ;;
+  esac
   # sendkeys gives up a little before QEMU is killed, so the kernel's dump
   # (SysRq, W20-S01) of a hang still reaches the log
   python3 "$(dirname "$0")/sendkeys.py" "$MON" "$LOG" "$KEYS" "$((TIMEOUT > 12 ? TIMEOUT - 6 : TIMEOUT))" "$QMP" &
