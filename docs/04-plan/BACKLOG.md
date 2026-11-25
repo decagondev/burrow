@@ -278,14 +278,14 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - Later: Geany is E34.F03 (the user's pick of the small GTK programs, 2026-11-25; others such as Mousepad, Galculator, LXTerminal or mtPaint only if wanted) · Firefox (needs GTK3) · GTK4 · SDL2 (X11 and fbdev video, evdev, OSS) and the emulators on it: Amiberry or FS-UAE with AROS's free Kickstart, DOSBox, 86Box, ScummVM · QEMU on Burrow (glib from E29, TCG's code pages as V8's in E28; Burrow booting inside Burrow).
 
 ## E33 A file cache
-*Exit: files read from the disk once and shared by every process that maps them, writes reaching the disk in the background in blocks, and a cache that yields to programs under memory pressure.* [W33, planned; decided 2026-11-24: right after W32, before E30]
+*Exit: files read from the disk once and shared by every process that maps them, writes reaching the disk in the background in blocks, and a cache that yields to programs under memory pressure.* [W33, done]
 
 Why: GTK programs start eight to ten times slower than on the host because their shared libraries are read and copied from ext2 at every start (PIT-127, RISKS R-13; Node and Python the same, PIT-112), and every write rewrites a whole file from a copy in the kernel's memory, capped at 256 MiB (R-11, BUG-0040).
 
-- [ ] E33.F01 As a user, I want a file's pages read once and kept in memory, so that the second start of a program reads nothing from the disk. [W33]
-- [ ] E33.F02 As a user, I want programs and libraries mapped from the cache's pages, shared by every process, so that starting a program costs mappings, not copies. [W33]
-- [ ] E33.F03 As a user, I want writes to go into the cache and reach ext2 in blocks in the background (FAT whole files, as now; decided 2026-11-25), so that writing many or big files is fast and has no size cap but the disk's (R-11 step 1). [W33]
-- [ ] E33.F04 As a user, I want the cache to give its memory back when programs need it, so that a big program runs beside a full cache and the out-of-memory killer comes last. [W33]
+- [x] E33.F01 As a user, I want a file's pages read once and kept in memory, so that the second start of a program reads nothing from the disk. [W33]
+- [x] E33.F02 As a user, I want programs and libraries mapped from the cache's pages, shared by every process, so that starting a program costs mappings, not copies. [W33]
+- [x] E33.F03 As a user, I want writes to go into the cache and reach ext2 in blocks in the background (FAT whole files, as now; decided 2026-11-25), so that writing many or big files is fast and has no size cap but the disk's (R-11 step 1). [W33]
+- [x] E33.F04 As a user, I want the cache to give its memory back when programs need it, so that a big program runs beside a full cache and the out-of-memory killer comes last. [W33]
 - Later: writable shared file mappings (`MAP_SHARED` with `PROT_WRITE`, `msync`; decided 2026-11-25: when a census or a port asks) · block-level writes on FAT, and FAT's table waiting for the 5 s sync as ext2's metadata does (measured 2026-11-25 on an Athlon 200GE from a USB stick: 64 MiB written at 0.5 MiB/s, 2000 small files created in 324 s and removed in 263 s; a low priority, ext2 is the file system to use) · a journal (E31) · swap · `O_DIRECT`.
 
 ## E34 Developer tools

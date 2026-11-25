@@ -37,7 +37,7 @@
 | M30 | A native toolchain | GCC 14, binutils and make on Burrow build Lua with `make -j` on every CPU (and busybox), C++20 programs against libstdc++, and a Python C extension that pip builds in a venv; `make gcc-demo-smoke` in one boot, `make gcc-bench` beside the host | W30 |
 | M31 | Node.js and npm | Node.js with its JIT serves the host and fetches over HTTPS; its own tests pass or are named; npm installs packages from a local registry, a native addon built by node-gyp on Burrow; `make node-demo-smoke` in one boot, `make node-bench` beside the host | W31 |
 | M32 | GTK | Xorg 21.1 with XKB and XInput 2; GTK's widget factory, gedit saving to the ext2 home and Qt over xcb in dwm windows beside st, NetSurf and Doom; `make gtk-demo-smoke` in one session, `make gtk-bench` beside the host | W32 |
-| M33 | A file cache | the second start of gedit, Node and python3 reads nothing from the disk and maps shared pages; a 1 GiB file written and read back in blocks; a memory hog beside a full cache runs; `make cache-demo-smoke` in one boot, the benches' budgets tightened (planned, E33) | W33 |
+| M33 | A file cache | the second start of gedit, Node and python3 reads nothing from the disk and maps shared pages; a 1 GiB file written and read back in blocks; a memory hog beside a full cache runs; `make cache-demo-smoke` in one boot, the benches' budgets tightened | W33 |
 | M34 | Developer tools | burrow clones a repository over HTTPS, edits it in Neovim and Geany, builds it with GCC, commits and pushes it to the host in one boot (planned, E34) | W34 |
 
 ```mermaid
@@ -62,8 +62,8 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32 done;
-    class W33 next;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33 done;
+    class W34 next;
     class X later;
 ```
 
