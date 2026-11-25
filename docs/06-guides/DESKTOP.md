@@ -63,6 +63,12 @@ With the Qt disk (`QTDATA` at `/opt/qt`), `qtpad` and `qtdemo` run in X as ordin
 
 With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (no D-Bus, so gedit's preferences last only while it runs), their fonts are DejaVu, and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.
 
+A GTK program takes a few seconds to start (gedit about 4 s under KVM, much longer on TCG: its libraries are read from the disk every time); once up, it draws at an ordinary pace. `make gtk-bench` measures both beside the host.
+
+## Everything at once (W32-S06)
+
+`make gtk-demo-smoke` is the M32 demo, and a session you can copy: on the ext2 root (`make run-unix`, with the X, GTK, Qt and net disks), a `~/.xinitrc` of `sh ~/demo.sh &` and `exec dwm`, where `demo.sh` starts the widget factory, st, `qtpad`, NetSurf and gedit one after another, each waiting for the one before (`xfocus -w`). dwm tiles them; NetSurf floats at its fixed size (Alt+Shift+2 sends it to tag 2), Alt+m shows one window at a time and Alt+j moves between them, and Doom from dmenu floats on whichever tag is showing.
+
 ## The X server (W32)
 
 Since W32-S01 the server is **Xorg 21.1** with `xf86-video-fbdev` on `/dev/fb0` and `xf86-input-evdev` on the event devices, started by `/opt/x11/bin/X` (which `startx` and the smokes call; it falls back to TinyX's `Xfbdev` on an X disk without Xorg). Its configuration is `/opt/x11/etc/X11/xorg.conf` (`user/x11/xorg/xorg.conf`): Burrow has no udev, so every input is named there, the keyboard (`event0`), the mouse (`event1`) and the tablet (`event2`, absolute); a missing one is logged and skipped. Its log is `/tmp/Xorg.0.log`, its keymaps are compiled by `xkbcomp` from xkeyboard-config's data in `/opt/x11/share/X11/xkb`, and it loads its drivers from `/opt/x11/lib/xorg/modules` through musl's loader. It draws X's classic root weave (`-retro`), as TinyX did.

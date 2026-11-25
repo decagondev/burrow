@@ -50,6 +50,12 @@ tar -xjf "$X11C/dl/dejavu-fonts-ttf-2.37.tar.bz2" -C "$CACHE/build" --no-same-ow
 cp "$CACHE/build/dejavu-fonts-ttf-2.37/ttf/"DejaVuSans*.ttf "$OUT/share/fonts/" # Sans and Sans Mono
 cp "$ROOT/user/gtk/fonts.conf" "$OUT/etc/fonts/fonts.conf"
 cp "$ROOT/user/gtk/gtk.env" "$OUT/gtk.env"
+# user/gtk's own programs (W32-S06: gtkbench for make gtk-bench)
+for c in "$ROOT"/user/gtk/*.c; do
+  # shellcheck disable=SC2046 # pkg-config's words are separate flags
+  "$CC" $CFLAGS $CPPFLAGS -o "$OUT/bin/$(basename "$c" .c)" "$c" $(pkg-config --cflags --libs gtk+-3.0) $LDFLAGS
+  "$STRIP" "$OUT/bin/$(basename "$c" .c)"
+done
 
 # Every NEEDED library of every program and library is in the tree, or musl's.
 missing=$(for f in "$OUT"/bin/* "$OUT"/lib/*.so* $(find "$OUT/lib" -mindepth 2 -name '*.so'); do

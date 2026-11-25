@@ -9,7 +9,9 @@
  * (30). Prints "xfocus: <name>" ("xfocus: <name> #N" for N > 1), or
  * "xfocus: no window named <name>" and the windows there are (exit 1).
  * The time limit covers waiting for the server too, so a waiter may start
- * before startx (S06).
+ * before startx (S06). -e (W32-S06, make gtk-bench) also prints
+ * "xfocus: <name> up-ms N", the time from QTBENCH_T0 (stopwatch's exec,
+ * CLOCK_MONOTONIC ns) to finding the window: a program's start-up.
  * Docs: docs/04-plan/waves/WAVE-16-x11-desktop.md. */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -91,11 +93,23 @@ static void list(Display *d) {
     }
 }
 
+/* up_ms: milliseconds since QTBENCH_T0, or -1 without it. */
+static double up_ms(void) {
+    const char *t0 = getenv("QTBENCH_T0");
+    struct timespec now;
+    if (!t0)
+        return -1;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return ((double)now.tv_sec * 1e9 + now.tv_nsec - strtod(t0, NULL)) / 1e6;
+}
+
 int main(int argc, char **argv) {
-    int wait_only = 0, count = 1, seconds = DEFAULT_S, opt;
-    while ((opt = getopt(argc, argv, "wn:t:")) != -1) {
+    int wait_only = 0, count = 1, seconds = DEFAULT_S, elapsed = 0, opt;
+    while ((opt = getopt(argc, argv, "wen:t:")) != -1) {
         if (opt == 'w')
             wait_only = 1;
+        else if (opt == 'e')
+            elapsed = 1;
         else if (opt == 'n')
             count = atoi(optarg);
         else if (opt == 't')
@@ -104,7 +118,7 @@ int main(int argc, char **argv) {
             optind = argc + 1;
     }
     if (optind != argc - 1 || count < 1 || seconds < 1) {
-        fprintf(stderr, "usage: xfocus [-w] [-n count] [-t seconds] <window name or class>\n");
+        fprintf(stderr, "usage: xfocus [-w] [-e] [-n count] [-t seconds] <window name or class>\n");
         return 2;
     }
     const char *name = argv[optind];
@@ -121,6 +135,8 @@ int main(int argc, char **argv) {
     for (; i < seconds * TRIES_PER_S; i++) {
         Window w = find(d, name, count);
         if (w) {
+            if (elapsed)
+                printf("xfocus: %s up-ms %.0f\n", name, up_ms());
             if (!wait_only) {
                 XSetInputFocus(d, w, RevertToPointerRoot, CurrentTime);
                 XSync(d, False);

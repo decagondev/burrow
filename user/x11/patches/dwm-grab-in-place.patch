@@ -1,0 +1,47 @@
+dwm-grab-in-place.patch - dwm never ungrabs a bound key (BUG-0101), after
+dwm-grab-before-bar.patch. The first key Xorg reads from the keyboard switches
+the core keyboard to it and sends a MappingNotify; dwm 6.5 then ran
+grabkeys(), which ungrabbed every key and asked for the keyboard mapping (a
+round trip) before grabbing again, and the chord's next key, right behind
+its Alt, could arrive in that gap and go to the focused window: the first
+chord after X started was lost now and then. grabkeys() now grabs the bound
+keycodes again in place and ungrabs only the keycodes no key binds.
+Applied by scripts/x11-apps.sh.
+
+--- a/dwm.c
++++ b/dwm.c
+@@ -956,23 +956,30 @@
+ 	{
+ 		unsigned int i, j, k;
+ 		unsigned int modifiers[] = { 0, LockMask, numlockmask, numlockmask|LockMask };
+-		int start, end, skip;
++		int start, end, skip, bound;
+ 		KeySym *syms;
+ 
+-		XUngrabKey(dpy, AnyKey, AnyModifier, root);
+ 		XDisplayKeycodes(dpy, &start, &end);
+ 		syms = XGetKeyboardMapping(dpy, start, end - start + 1, &skip);
+ 		if (!syms)
+ 			return;
+-		for (k = start; k <= end; k++)
++		/* grab in place: a bound key is never ungrabbed, so a chord that
++		 * comes while a MappingNotify is handled still reaches dwm */
++		for (k = start; k <= end; k++) {
++			bound = 0;
+ 			for (i = 0; i < LENGTH(keys); i++)
+ 				/* skip modifier codes, we do that ourselves */
+-				if (keys[i].keysym == syms[(k - start) * skip])
++				if (keys[i].keysym == syms[(k - start) * skip]) {
++					bound = 1;
+ 					for (j = 0; j < LENGTH(modifiers); j++)
+ 						XGrabKey(dpy, k,
+ 							 keys[i].mod | modifiers[j],
+ 							 root, True,
+ 							 GrabModeAsync, GrabModeAsync);
++				}
++			if (!bound)
++				XUngrabKey(dpy, k, AnyModifier, root);
++		}
+ 		XFree(syms);
+ 	}
+ }

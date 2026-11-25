@@ -1,0 +1,8 @@
+# Ordered markers for make gtk-bench (tests/smoke/keys/gtk-bench.keys). Append-only.
+gtkbench: first-frame-ms
+gtkbench: redraw-ms
+gtkbench: done
+xfocus: gedit up-ms
+xfocus: gedit up-ms
+gtkbench: x stopped
+burrow> poweroff

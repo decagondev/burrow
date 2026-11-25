@@ -1,0 +1,35 @@
+# Pixels of the M32 demo (W32-S06), dumped by tests/smoke/keys/gtk-demo.keys
+# (make gtk-demo-smoke). Append-only.
+# All five tiled: dwm's layout symbol []= (dark at 287,10), NetSurf's green
+# page floating over the left, qtpad (white) above st (black) and the widget
+# factory at the bottom of the right column
+size  build/screen-gtk-demo-tiled.ppm 1024 768
+pixel build/screen-gtk-demo-tiled.ppm 287 10 #222222
+pixel build/screen-gtk-demo-tiled.ppm 400 300 #20a040
+pixel build/screen-gtk-demo-tiled.ppm 900 150 #ffffff
+pixel build/screen-gtk-demo-tiled.ppm 900 400 #000000
+pixel build/screen-gtk-demo-tiled.ppm 700 700 #faf9f8
+# Alt+m, the first chord after X started (BUG-0101): monocle, [5] in the bar
+pixel build/screen-gtk-demo-monocle.ppm 287 10 #bababa
+# NetSurf gone to tag 2 ([4] in the bar): gedit fills the screen, its Save button, white below
+pixel build/screen-gtk-demo-gedit.ppm 287 10 #525252
+pixel build/screen-gtk-demo-gedit.ppm 805 47 #f1f0ee
+pixel build/screen-gtk-demo-gedit.ppm 900 600 #ffffff
+# qtpad over xcb fills it next: its status line, white page, line 1's text
+pixel build/screen-gtk-demo-qtpad.ppm 12 755 #efefef
+pixel build/screen-gtk-demo-qtpad.ppm 900 600 #ffffff
+pixel build/screen-gtk-demo-qtpad.ppm 30 38 #090909
+# the widget factory: Page 1's tab, the switch off, then on (blue)
+pixel build/screen-gtk-demo-factory.ppm 562 48 #2e3436
+pixel build/screen-gtk-demo-factory.ppm 445 536 #fbfafa
+pixel build/screen-gtk-demo-switch.ppm 445 536 #3584e4
+# tag 2: NetSurf's page, then Doom's title floating over it
+pixel build/screen-gtk-demo-netsurf.ppm 400 300 #20a040
+pixel build/screen-gtk-demo-doom.ppm 251 561 #ff801c
+pixel build/screen-gtk-demo-doom.ppm 832 584 #440101
+pixel build/screen-gtk-demo-doom.ppm 100 300 #20a040
+# tag 1 tiled again: gedit's typed line 2, qtpad's typed line 3, st's line
+pixel build/screen-gtk-demo-end.ppm 287 10 #222222
+pixel build/screen-gtk-demo-end.ppm 124 94 #000000
+pixel build/screen-gtk-demo-end.ppm 643 73 #000000
+pixel build/screen-gtk-demo-end.ppm 608 371 #e5e5e5

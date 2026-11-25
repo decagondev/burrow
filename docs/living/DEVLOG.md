@@ -14,6 +14,23 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W32 done: GTK (M32)
+
+**Did:** the wave in six slices. Xorg 21.1 in place of TinyX, with XKB and XInput 2, every X smoke passing on it (S01); the GTK 3 stack cross-built for musl as shared libraries on its own ext2 disk, its census (S02); GTK 3 on Burrow, typed into and clicked with the tablet (S03); gedit with Adwaita's icons as PNGs, saving to the ext2 home across a reboot (S04); W15's Qt drawing in X over xcb (S05); the M32 demo in one session and `make gtk-bench` (S06).
+
+**Surprise:** the toolkits asked almost nothing of the kernel (an `inotify` flag, `faccessat2`'s no-follow, `recvmsg` past 1 MiB); the work was in the builds (meson and CMake cross files, ICU, icons without an SVG loader) and in the test harness: keys lost under load (BUG-0098) and dwm losing the first chord after X starts (BUG-0101), whose first fix rested on a cause never caught in the act.
+
+**Learned:** a start-up of eight to ten times the host's is the loader reading shared libraries from disk every time; drawing is near the host's. The file cache is the next thing that makes the desktop faster.
+
+**Next:** the file-cache wave (PIT-127, RISKS R-13), then the server track.
+
+## 2026-11-25 — W32-S06 M32
+Did:       `make gtk-demo-smoke` (in `make test`): the widget factory, st, qtpad over xcb, NetSurf and gedit tiled by dwm in one session started from `~/.xinitrc`, then one at a time in monocle (two files saved, a line run in st, a switch clicked with the tablet), Doom over NetSurf on tag 2; 24 pixel checks, e2fsck and debugfs; four CPUs and one. `make gtk-bench`: `user/gtk/gtkbench.c` and gedit's start through `stopwatch` (`xfocus -e`) on Burrow and on the host's Xvfb, budgets per ACCEL. `make run-unix` attaches the GTK and Qt disks.
+Surprise:  the demo's first Alt+m did nothing in three boots of three, while every later chord worked: BUG-0101's real cause was dwm ungrabbing all its keys on the `MappingNotify` of Xorg's first key, not the bar's order. The morning's fix had passed two suites.
+Learned:   NetSurf's libnsfb window has no name or class; wait for it by its log.
+Next:      the file-cache wave.
+Links:     WAVE-32-gtk.md, BUG-0101, R-13, PIT-127
+
 ## 2026-11-25 — BUG-0101, BUG-0098: the suite's last three flakes
 Did:       dwm grabs its keys before it maps its bar (`user/x11/patches/dwm-grab-before-bar.patch`), so `xfocus -w dwm` means its chords work (BUG-0101); `echocheck.typed_ahead` takes a line typed while the program before it still ran as echoed (go-smoke's `c` + `hi\n$ ` + `d /etc...`); `smoke.sh` types a key every 0.1 s held 50 ms on boots with QEMU's usb-kbd (`SENDKEYS_KEY_DELAY_S`, `SENDKEYS_HOLD_MS`).
 Surprise:  go-smoke's "invisible byte" was no lost key at all: the `c` had echoed before `cat`'s output, and the retype was the check's mistake.

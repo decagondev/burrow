@@ -1,0 +1,19 @@
+# Ordered markers for make gtk-demo-smoke (tests/smoke/keys/gtk-demo.keys), the M32 demo. Append-only.
+startx: /home/burrow/.xinitrc
+xfocus: gtk3-widget-factory
+xfocus: st-256color
+qtpad: opened qt.txt
+xfocus: qtpad
+demo: netsurf drew
+xfocus: gedit
+demo: all up
+qtpad: saved
+demo: st ran
+xfocus: dmenu
+doom: X window 640x400 at 192,184
+startx: done
+typed in gedit beside qt
+typed in qtpad beside gtk
+demo: gedit log clean
+demo: done
+burrow> poweroff

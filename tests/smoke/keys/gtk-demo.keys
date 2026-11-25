@@ -1,0 +1,123 @@
+# The M32 demo (W32-S06, make gtk-demo-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; the X, GTK, Qt and NETDATA disks; the
+# tablet) and runs startx. The session (~/.xinitrc) is dwm and ~/demo.sh,
+# which starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page
+# in the home and gedit, each once the one before has its window (xfocus;
+# NetSurf has no name, so its log), and says so on the console: dwm tiles
+# them beside each other, NetSurf floating at its fixed size. The first
+# chord after X starts is Alt+m, monocle (BUG-0101: dwm lost it until it
+# grabbed its keys in place). NetSurf goes to tag 2 (Alt+j, Alt+Shift+2);
+# then each program in turn fills the screen: gedit and qtpad save a typed
+# line to the home, st runs a line, the tablet turns on a switch in the
+# widget factory. On tag 2 NetSurf's page, and Doom from dmenu, which
+# floats beside it until Quit Game. Back on tag 1 tiled; Alt+Shift+q ends
+# the session. The console prints both files; the host checks them with
+# debugfs and the disk with e2fsck.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo written by the shell > notes.txt; echo written by the shell > qt.txt; printf '<html><body bgcolor="#20a040"><h1>burrow</h1></body></html>' > page.html; echo demo: pa''th $PATH
+key ret
+wait demo: path
+type printf '%s\n' 'X=/opt/x11/bin/xfocus' 'gtk3-widget-factory > /tmp/wf.log 2>&1 &' '$X -w -t 300 gtk3-widget-factory' 'st -e /bin/busybox sh &' '$X -w -t 300 st-256color' 'qtpad qt.txt &' '$X -w -t 300 qtpad' 'netsurf -v -f x -w 800 -h 600 file://$HOME/page.html > /tmp/ns.log 2>&1 &' 'i=0; while [ $i -lt 120 ] && ! grep -q html_box_convert_done /tmp/ns.log; do sleep 1; i=$((i+1)); done; echo demo: netsurf dre''w' 'gedit notes.txt > /tmp/gedit.log 2>&1 &' '$X -w -t 300 gedit' 'echo demo: all u''p' '$X -w -t 600 dmenu' > demo.sh; printf '%s\n' 'sh ~/demo.sh > /dev/tty1 2>&1 &' 'exec dwm' > ~/.xinitrc; startx
+key ret
+wait xfocus: gtk3-widget-factory
+wait xfocus: st-256color
+wait xfocus: qtpad
+wait demo: netsurf drew
+wait xfocus: gedit
+wait demo: all up
+# NetSurf's page, qtpad, st and the widget factory drawn
+waitpixel 400 300 #20a040
+waitpixel 900 150 #ffffff
+waitpixel 700 700 #faf9f8
+screendump build/screen-gtk-demo-tiled.ppm
+# monocle, the first chord
+key alt-m
+waitpixel 287 10 #bababa
+screendump build/screen-gtk-demo-monocle.ppm
+# NetSurf (next after gedit, the newest) to tag 2
+key alt-j
+sleep 2
+key alt-shift-2
+# [4] in the bar, gedit's Save button
+waitpixel 287 10 #525252
+waitpixel 805 47 #f1f0ee
+screendump build/screen-gtk-demo-gedit.ppm
+# gedit
+key ctrl-end
+key ret
+# keyslint: typed into X
+type typed in gedit beside qt
+waitpixel 124 97 #000000
+key ctrl-s
+sleep 3
+# qtpad: its status line
+key alt-j
+waitpixel 12 755 #efefef
+screendump build/screen-gtk-demo-qtpad.ppm
+key ctrl-end
+key ret
+# keyslint: typed into X
+type typed in qtpad beside gtk
+key ctrl-s
+wait qtpad: saved
+# st: black over the whole screen
+key alt-j
+waitpixel 900 600 #000000
+# keyslint: typed into X (st; the marker reaches the console by /dev/tty1)
+type echo demo: st'' ran > /dev/tty1
+key ret
+wait demo: st ran
+# the widget factory: the first switch turns blue
+key alt-j
+waitpixel 562 48 #2e3436
+screendump build/screen-gtk-demo-factory.ppm
+abs 452 536
+sleep 1
+click left
+waitpixel 445 536 #3584e4
+screendump build/screen-gtk-demo-switch.ppm
+# tag 2: NetSurf's page, then Doom from dmenu
+key alt-2
+waitpixel 400 300 #20a040
+screendump build/screen-gtk-demo-netsurf.ppm
+key alt-p
+wait xfocus: dmenu
+sleep 1
+# keyslint: typed into X (dmenu)
+type doom
+key ret
+wait doom: X window 640x400 at 192,184
+waitpixel 251 561 #ff801c
+screendump build/screen-gtk-demo-doom.ppm
+key esc
+sleep 1
+key up
+sleep 1
+key ret
+sleep 1
+type y
+sleep 3
+# tag 1 tiled
+key alt-1
+sleep 1
+key alt-t
+waitpixel 287 10 #222222
+waitpixel 643 73 #000000
+screendump build/screen-gtk-demo-end.ppm
+key alt-shift-q
+wait startx: done
+type while pidof gedit qtpad st netsurf gtk3-widget-factory > /dev/null; do sleep 1; done; cat notes.txt qt.txt; echo; grep -q CRITICAL /tmp/gedit.log || echo demo: gedit log clea''n; echo demo: do''ne
+key ret
+wait demo: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

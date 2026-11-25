@@ -791,6 +791,34 @@ Burrow's own `g++`, which loads because the ext2 root's
 `/etc/ld-musl-x86_64.path` names `/opt/gcc/lib64`. The M31 run is
 `make node-demo-smoke`; `make node-bench` puts Node's speed beside the host's.
 
+### 7.17 GTK, Xorg and Qt over xcb (Wave 32)
+
+The desktop's X server is Xorg 21.1 since W32 (`scripts/xorg.sh`), in place of
+TinyX: `xf86-video-fbdev` on `/dev/fb0` and `xf86-input-evdev` on the event
+devices, named in a static `xorg.conf` (Burrow has no udev), its drivers
+loaded with `dlopen` through musl's loader, with XKB and XInput 2, which the
+toolkits use. Burrow gave it a one-device `/sys` (`kernel/cmd/kernel/sysfs.go`),
+event devices that take writes and an `rt_sigreturn` that is never restarted
+(BUG-0095, BUG-0096). GTK 3.24 and its stack (glib, pango, cairo, HarfBuzz,
+fontconfig, gdk-pixbuf, atk) and gedit with its libraries and ICU are
+cross-built with W30's GCC as shared libraries under `/opt/gtk`, the ext2
+GTKDATA disk (`scripts/gtk.sh`): about 260 `.so` files, each found through the
+rpath, its caches made on the host, no D-Bus (settings in memory, no
+accessibility bridge) and Adwaita's icons as PNGs made at build time (no SVG
+loader). W15's static Qt draws in X too since S05 (`-xcb` beside linuxfb,
+`QT_QPA_PLATFORM=xcb` from `startx`). The kernel's share was small: an
+`inotify` flag glib passes (BUG-0097), `faccessat2`'s `AT_SYMLINK_NOFOLLOW`
+(BUG-0100) and `recvmsg`/`sendmsg` past 1 MiB, which Xorg makes for Qt's
+images (BUG-0102); the censuses (`TestCensusGtk`, `TestCensusQt` over xcb)
+found every call served. dwm is patched to grab its keys before it maps its
+bar and never to ungrab a bound key (BUG-0101: the first key Xorg reads
+switches the core keyboard and sends a `MappingNotify`). The M32 run is
+`make gtk-demo-smoke`: the widget factory, st, qtpad over xcb, NetSurf, gedit
+and Doom in one dwm session. `make gtk-bench` puts GTK's start-up beside the
+host's: 2.1 s to a window's first frame and 4.2 s to gedit's window under KVM,
+eight to ten times the host's, the shared libraries read from ext2 at every
+start (PIT-127); a redraw is under twice the host's.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

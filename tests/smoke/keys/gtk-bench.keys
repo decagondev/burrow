@@ -1,0 +1,19 @@
+# gtk-bench (W32-S06; not in make test): go-dev.img with the X and GTK
+# disks. Xorg alone (no window manager, as on the host's Xvfb), then
+# gtkbench three times through stopwatch (the first is the cold start: its
+# libraries read from the ext2 disk), then gedit's start-up to its window
+# twice, timed by xfocus -e from stopwatch's exec. tests/smoke/gtk-budgets.py
+# reads the lines beside tests/smoke/gtk-bench-host.sh's. One typed line:
+# while Xorg runs it has the keyboard, so nothing more reaches the shell.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; for i in 1 2 3; do /bin/stopwatch /opt/gtk/bin/gtkbench; done; echo a line > /tmp/b.txt; for i in 1 2; do /bin/stopwatch /bin/busybox sh -c '/opt/gtk/bin/gedit --standalone /tmp/b.txt > /tmp/gedit.log 2>&1 & /opt/x11/bin/xfocus -w -e -t 300 gedit; kill $!; wait'; while pidof gedit > /dev/null; do sleep 1; done; sleep 2; done; kill %1; wait; echo gtkbench: x'' stopped
+key ret
+wait gtkbench: x stopped
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
