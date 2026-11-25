@@ -275,7 +275,7 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - [x] E29.F02 As a porter, I want glib, freetype, fontconfig, harfbuzz, cairo, pango and gdk-pixbuf for musl, each with its census, so that GTK and other ports build on them. [W32]
 - [x] E29.F03 As a user, I want GTK3 programs in dwm windows, a code editor among them, so that GTK applications port to Burrow. [W32]
 - [x] E29.F04 As a user, I want Qt's `xcb` platform beside GTK, so that Qt programs run in X windows too (optional; E16's later list). [W32]
-- Later: Firefox (needs GTK3) · GTK4 · SDL2 (X11 and fbdev video, evdev, OSS) and the emulators on it: Amiberry or FS-UAE with AROS's free Kickstart, DOSBox, 86Box, ScummVM · QEMU on Burrow (glib from E29, TCG's code pages as V8's in E28; Burrow booting inside Burrow).
+- Later: Geany is E34.F03 (the user's pick of the small GTK programs, 2026-11-25; others such as Mousepad, Galculator, LXTerminal or mtPaint only if wanted) · Firefox (needs GTK3) · GTK4 · SDL2 (X11 and fbdev video, evdev, OSS) and the emulators on it: Amiberry or FS-UAE with AROS's free Kickstart, DOSBox, 86Box, ScummVM · QEMU on Burrow (glib from E29, TCG's code pages as V8's in E28; Burrow booting inside Burrow).
 
 ## E33 A file cache
 *Exit: files read from the disk once and shared by every process that maps them, writes reaching the disk in the background in blocks, and a cache that yields to programs under memory pressure.* [W33, planned; decided 2026-11-24: right after W32, before E30]
@@ -286,10 +286,76 @@ Why: GTK programs start eight to ten times slower than on the host because their
 - [ ] E33.F02 As a user, I want programs and libraries mapped from the cache's pages, shared by every process, so that starting a program costs mappings, not copies. [W33]
 - [ ] E33.F03 As a user, I want writes to go into the cache and reach ext2 in blocks in the background (FAT whole files, as now; decided 2026-11-25), so that writing many or big files is fast and has no size cap but the disk's (R-11 step 1). [W33]
 - [ ] E33.F04 As a user, I want the cache to give its memory back when programs need it, so that a big program runs beside a full cache and the out-of-memory killer comes last. [W33]
-- Later: writable shared file mappings (`MAP_SHARED` with `PROT_WRITE`, `msync`; decided 2026-11-25: when a census or a port asks) · block-level writes on FAT · a journal (E31) · swap · `O_DIRECT`.
+- Later: writable shared file mappings (`MAP_SHARED` with `PROT_WRITE`, `msync`; decided 2026-11-25: when a census or a port asks) · block-level writes on FAT, and FAT's table waiting for the 5 s sync as ext2's metadata does (measured 2026-11-25 on an Athlon 200GE from a USB stick: 64 MiB written at 0.5 MiB/s, 2000 small files created in 324 s and removed in 263 s; a low priority, ext2 is the file system to use) · a journal (E31) · swap · `O_DIRECT`.
+
+## E34 Developer tools
+*Exit: git, Neovim and Geany on Burrow, and a change cloned, edited, built, committed and pushed in one boot.* [W34, planned; decided 2026-11-25: after W33, before E30]
+
+- [ ] E34.F01 As a developer, I want git over HTTPS and ssh, so that I clone, commit and push from Burrow. [W34]
+- [ ] E34.F02 As a developer, I want Neovim on the console and in st, so that I edit as I do on Linux. [W34]
+- [ ] E34.F03 As a developer, I want Geany building and running C with Burrow's GCC, so that there is a graphical IDE. [W34]
+- [ ] E34.F04 As a developer, I want tmux, fzf, ripgrep and fd, so that the terminal works as mine does on Linux. [W34]
+- Later: Emacs · LSP servers · lazygit · universal-ctags · the user's own Deca Editor (a C code editor with Win32 and GTK front ends, a cut-down Cursor-like editor) over the GTK stack, once its source is in version control (the user, 2026-11-25) · the user's own C3 Code (c3code.vortixwave.com), an agentic coding harness in C: its Linux server and its TUI first (a terminal program over ssh or in st), the GTK front end when it exists (the user, 2026-11-25).
+
+## E35 Debugging and building on Burrow
+*Exit: strace and gdb (a milestone of its own) on Burrow over a real `ptrace`, and cmake, ninja and pkgconf building C and C++ projects in place.* [later, unscheduled: after the server track, or before it if debugging on Burrow starts to hurt (the user, 2026-11-25)]
+
+Why: a port that fails on Burrow is debugged today by reproducing it on the host; `strace` and `gdb` on Burrow would serve every later port. The nucleus already hands Go a stopped thread's registers (`nu_uthread_regs`), so `ptrace` starts from there.
+
+- [ ] E35.F01 As a kernel dev, I want `ptrace` (attach, stop, registers, memory, system-call stops, single step), so that debuggers and tracers run on Burrow.
+- [ ] E35.F02 As a developer, I want strace on Burrow, so that a failing program's system calls are traced where it fails.
+- [ ] E35.F03 As a developer, I want gdb on Burrow: break, single-step, backtrace and inspect a C program and a threaded one (registers with the FPU and AVX state, another process's memory, threads appearing and leaving, `-g` builds from Burrow's GCC), so that native programs are debugged in place. (A milestone of its own: the base for later debugging and reverse-engineering work; the user, 2026-11-25.)
+- [ ] E35.F04 As a porter, I want cmake, ninja and pkgconf on Burrow, so that projects that do not use plain make build in place.
+
+
+## E36 Managed runtimes: Java and .NET
+*Exit: a JVM and .NET run, compile and serve on Burrow, from the official musl builds.* [later, unscheduled (the user, 2026-11-25)]
+
+Why: two more languages people use, and both shapes are known: OpenJDK has supported musl since JDK 16 (Alpine; Adoptium ships musl builds), .NET is MIT-licensed with an official `linux-musl-x64` target, and Burrow runs dynamic musl programs (W18) with a JIT, many threads and big reservations proved by Node (W31). The prebuilt tarballs on a disk of their own, not built from source.
+
+- [ ] E36.F01 As a kernel dev, I want a page fault delivered to a program's SIGSEGV handler with the fault address and registers it may change before resuming, so that runtimes that use faults (HotSpot's null checks and safepoint polls, CoreCLR's NullReferenceException) work. (The shared hard part: whichever runtime comes first does it.)
+- [ ] E36.F02 As a developer, I want a JDK (jlink-trimmed) running, `javac` compiling on Burrow, its census and part of its own tests, so that Java programs run. (Watch: class-space address hints below 32 GiB; `-XX:-UsePerfData`, as writable shared file mappings are later.)
+- [ ] E36.F03 As a developer, I want the .NET SDK running `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, and a Kestrel server the host fetches from, so that C# programs run. (Needs a shared OpenSSL 3 for HTTPS, ICU or invariant globalization, telemetry off; W^X double mapping over memfd, or `DOTNET_EnableWriteXorExecute=0`.)
+- Later: Maven or Gradle offline · building either runtime from source.
+
+## E37 Reverse engineering
+*Exit: binaries taken apart on Burrow with the tools a reverser uses on Linux: radare2 and a graphical front end, Ghidra, binwalk, a debugger with reversing plugins, the disassembly and emulation libraries under them, and the kernel help they want (core dumps, `/proc/<pid>/mem`).* [later, unscheduled (the user, 2026-11-25); needs E35 (`ptrace`, gdb) for the live parts and E36 (Java) for Ghidra]
+
+Why: after gdb (E35.F03) this is the next use of debugging on Burrow; and reversing Burrow's own programs, the ports and the firmware images of the real PCs it runs on is a good test of the system. Ordered by what each needs, cheapest first:
+
+- [ ] E37.F01 As a reverser, I want the static toolkit (binutils' `objdump`/`readelf`/`nm` from GCCDATA, `file` with libmagic, `strings`, `xxd`, hexyl; capstone, keystone and unicorn as libraries; YARA; checksec and UPX), so that a binary is identified, disassembled and scanned without running it. (Small: plain C, and Rust cross-built on the host.)
+- [ ] E37.F02 As a reverser, I want radare2 (C, few dependencies): analysis, visual mode and graphs in the terminal, and its debugger once `ptrace` is in (E35.F01), so that one tool does static and live work on the console or over ssh.
+- [ ] E37.F03 As a reverser, I want a graphical front end over it: Cutter (Qt over rizin) or Iaito (Qt over radare2) on the static Qt with its xcb platform (W32-S05), with Qt's SVG module added, so that graphs and the decompiler view run in dwm windows.
+- [ ] E37.F04 As a reverser, I want binwalk (version 3, Rust, cross-built static) with its extractors (`unsquashfs`, `7z`, `cpio`, `lzop`, `sasquatch`), so that firmware images (the real PCs' UEFI images among them) are scanned and unpacked on Burrow.
+- [ ] E37.F05 As a reverser, I want gdb with reversing plugins (GEF or pwndbg over gdb's Python), plus `ltrace` and pwntools and ROPgadget in a venv (PYDYN, E27), so that exploitation-style debugging works as on Linux. (After E35.)
+- [ ] E37.F06 As a reverser, I want Ghidra on Burrow: headless analysis first, then its Swing interface on Xorg (AWT over the X client libraries the GTK stack built), with its decompiler's native helper rebuilt for musl, so that the main free decompiler runs here. (After E36's JDK; it wants about 4 GiB of RAM.)
+- [ ] E37.F07 As a kernel dev, I want core dumps (an ELF core file of a process killed by a signal, `RLIMIT_CORE`, `/proc/sys/kernel/core_pattern`) and `/proc/<pid>/mem`, so that a crash on Burrow, a real PC's above all, is examined afterwards in gdb or radare2.
+- Later: Java and Android reversing after E36 (jadx, Recaf, Bytecode Viewer) · .NET reversing (ILSpy over Avalonia) · angr (Python with z3 and unicorn) · Frida · RetDec (LLVM, heavy) · ImHex (needs OpenGL, which Burrow lacks).
+
+## E38 Screen recording
+*Exit: videos of Burrow's screen made on Burrow, of the console, of X sessions and of terminals, on QEMU and on a real PC.* [later, unscheduled (the user, 2026-11-25)]
+
+Why: demos and bug reports from a real PC, where QEMU's screendumps do not reach; and a heavy, real workload (reading the framebuffer, encoding video, writing big files) for the scheduler, the page cache and ext2's writes.
+
+- [ ] E38.F01 As a user, I want FFmpeg on Burrow (static for musl; its built-in encoders, and libvpx for WebM), with its `fbdev` and `x11grab` inputs (MIT-SHM, W18), so that the screen is recorded to a file and videos are converted.
+- [ ] E38.F02 As a user, I want `burrowrec`, a small recorder of `/dev/fb0` (mapped, so the console and fbdev programs like Doom are recorded too) at a chosen rate into a raw or Y4M file FFmpeg encodes afterwards, so that a recording costs little while it runs, which a real PC without a fast encoder needs.
+- [ ] E38.F03 As a user, I want a graphical recorder in X (SimpleScreenRecorder, Qt, over the xcb Qt of W32-S05), with a region or window chosen and a hotkey to start and stop, so that desktop demos are recorded from dwm.
+- [ ] E38.F04 As a user, I want terminal sessions recorded as text (asciinema over Python and a pty, or ttyrec), so that console and ssh work is replayed or shared small.
+- Later: sound in recordings (needs capture on the AC'97 and HD Audio cards, which Burrow only plays on) · GIFs for the docs · streaming over the network.
+
+## E39 USB phone tethering
+*Exit: a real PC with no network cable gets online through a phone plugged into USB, with DHCP from the phone, as on Windows and Linux.* [later, unscheduled (the user, 2026-11-25: the test PCs have onboard Ethernet but no cables, only Wi-Fi; tethering is the middle ground before real Wi-Fi)]
+
+Why: the real PCs' onboard Ethernet has no cable to plug into, and a Wi-Fi driver is two waves or more (by chip). A phone sharing its connection over USB looks to Burrow like a USB network card, on the xHCI and USB stack W27 and W28 built (bulk transfers, hubs, hot-plug), with DHCP from W23.
+
+- [ ] E39.F01 As a user, I want the USB CDC network classes (CDC-ECM and CDC-NCM) as `ethN` in `kernel/netdev`, so that phones and adapters that use the standard classes work. QEMU's `usb-net` device tests it.
+- [ ] E39.F02 As a user, I want RNDIS (Microsoft's protocol over USB, what most Android phones use for tethering; the user's phone is Android, 2026-11-25, so this is the feature that matters most), so that an Android phone shares its connection.
+- [ ] E39.F03 As a user, I want the phone plugged in and pulled out while Burrow runs (hot-plug, a new lease on each plug), and `net` and the hardware report to show it, so that it behaves as on a laptop.
+- [ ] E39.F04 As a user, I want it proved on a real PC (an E73 or the AMD A10) with the user's own phone: ssh in, wget and git over HTTPS, pip and npm, so that the real PCs are online.
+- Later: iPhone tethering (Apple's own protocol, `ipheth`, needing the phone's trust pairing) · USB Ethernet adapters (Realtek RTL8153) · real Wi-Fi by chip (a TP-Link dongle: AR9271 is the open, easier one; Realtek ones are harder) with WPA2 through `wpa_supplicant`.
 
 ## E30 A secure server
-*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W33, planned; `docs/research/SECURITY_AND_SERVER.md`]
+*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W34, planned; `docs/research/SECURITY_AND_SERVER.md`]
 
 - [ ] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules).
 - [ ] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, ASLR and W^X, so that services run with only what they need.
@@ -319,6 +385,8 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 - [ ] E32.F04 As a user, I want `TERM=linux` for logins on the screen console (it is `dumb`), so that Python's REPL, `top` and `vi` draw properly there. (Tiny.)
 - [ ] E32.F05 As a user on a real PC, I want each boot's kernel log saved to `/var/log/boot.log` on the root, so that the last boot can be read after a reboot, or from another machine through the stick. (Tiny.)
 - [ ] E32.F06 As a user, I want Doom in X to take the keyboard while it has focus (BUG-0083), so that it neither flickers over st nor leaks keys into it. (Tiny.)
+- [ ] E32.F07 As a user, I want a fastfetch-style system summary (`burrowfetch`: a burrow logo beside the OS, kernel, uptime, CPU, memory with the page cache, disks, screen, shell and processes, from `uname`, `/proc`, `statfs` and `/dev/fb0`), so that a boot on a real PC shows what it runs on at a glance. Our own `user/burrowfetch.c`, also run on the host's Linux, about an hour; porting the real fastfetch (CMake, W30's cross GCC, a census; Burrow's `/sys` is only fb0, so its GPU and battery lines would be empty) is about half a day. (Small; added 2026-11-25.)
+- [ ] E32.F08 As a user, I want htop and btop, so that I can watch and kill processes and see CPU, memory, disk and network use at a glance. htop (about one slice): ncurses for musl (which Neovim and tmux will want too), then htop itself; `/proc` already serves what its default screen reads (`stat`, `meminfo`, `loadavg`, `uptime`, each process's `stat`, `statm`, `status`, `cmdline`, `io`, `task/`). btop (one to two slices): C++20 with W30's cross GCC, no ncurses; its network and disk panels want `/proc/net/dev` and `/proc/diskstats` in `kernel/procfs` (also useful to busybox and psutil), temperatures want `/sys/class/hwmon` (optional); best in st under X, the screen console wanting `--low-color` or `-t`. (Small to medium; added 2026-11-25; not in W34.)
 - Later: a boot menu in the UEFI loader (normal, hardware report, one CPU, no login) · a Realtek RTL8111 driver for the E73 (ssh and `scp` into a real PC) · an installer to an internal disk (E31's later list).
 
 ## E12 Hardening & Evolution
