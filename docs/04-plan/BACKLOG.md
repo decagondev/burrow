@@ -147,7 +147,7 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - [x] E16.F03 As a user, I want pseudo-terminals (`/dev/ptmx`, `/dev/pts`), so that terminal emulators can run a shell. [W16]
 - [x] E16.F04 As a user, I want dwm, st and dmenu started by `startx`, so that I have a tiling desktop. [W16]
 - [x] E16.F05 As a user, I want Doom in an X window, so that games and the desktop mix. [W16]
-- Later: the 1.20-branch kdrive `Xfbdev` (XKB, XInput 2: GTK3 needs XInput 2) · GTK3 · Qt's `xcb` platform (all three planned in E29, W32) · MIT-SHM (needs E18).
+- Later: the 1.20-branch kdrive `Xfbdev` (XKB, XInput 2: GTK3 needs XInput 2) · GTK3 · Qt's `xcb` platform (all three done in E29, W32: Xorg 21.1 in place of kdrive) · MIT-SHM (needs E18).
 
 ## E17 Networking
 *Exit: user programs on Burrow talk TCP/IP to the host and the internet.* [W17]
@@ -269,12 +269,12 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
 - Later: npm from the public registry.
 
 ## E29 GTK
-*Exit: the newer X server, the GTK3 stack, and GTK programs in dwm windows.* [W32, planned]
+*Exit: the newer X server, the GTK3 stack, and GTK programs in dwm windows.* [W32, done]
 
-- [ ] E29.F01 As a user, I want the 1.20-branch kdrive `Xfbdev` with XKB and XInput 2, so that toolkits that need them run, with dwm, st, NetSurf and Doom in X as before. [W32]
-- [ ] E29.F02 As a porter, I want glib, freetype, fontconfig, harfbuzz, cairo, pango and gdk-pixbuf for musl, each with its census, so that GTK and other ports build on them. [W32]
-- [ ] E29.F03 As a user, I want GTK3 programs in dwm windows, a code editor among them, so that GTK applications port to Burrow. [W32]
-- [ ] E29.F04 As a user, I want Qt's `xcb` platform beside GTK, so that Qt programs run in X windows too (optional; E16's later list). [W32]
+- [x] E29.F01 As a user, I want the 1.20-branch kdrive `Xfbdev` (done as Xorg 21.1: kdrive has no `Xfbdev` after 1.2) with XKB and XInput 2, so that toolkits that need them run, with dwm, st, NetSurf and Doom in X as before. [W32]
+- [x] E29.F02 As a porter, I want glib, freetype, fontconfig, harfbuzz, cairo, pango and gdk-pixbuf for musl, each with its census, so that GTK and other ports build on them. [W32]
+- [x] E29.F03 As a user, I want GTK3 programs in dwm windows, a code editor among them, so that GTK applications port to Burrow. [W32]
+- [x] E29.F04 As a user, I want Qt's `xcb` platform beside GTK, so that Qt programs run in X windows too (optional; E16's later list). [W32]
 - Later: Firefox (needs GTK3) · GTK4 · SDL2 (X11 and fbdev video, evdev, OSS) and the emulators on it: Amiberry or FS-UAE with AROS's free Kickstart, DOSBox, 86Box, ScummVM · QEMU on Burrow (glib from E29, TCG's code pages as V8's in E28; Burrow booting inside Burrow).
 
 ## E30 A secure server
