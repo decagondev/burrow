@@ -12,6 +12,7 @@ package proc
 import (
 	"math"
 	"path"
+	"runtime"
 	"sort"
 	"time"
 
@@ -241,7 +242,9 @@ func (s *System) sampleLoad() {
 // Memory is RAM as the nucleus counts it, with what the page cache holds.
 func (s *System) Memory() procfs.Memory {
 	total, free := s.nu.MemInfo()
-	m := procfs.Memory{Total: total, Free: free}
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms) // W33-S04: the Go kernel's own, beside the cache
+	m := procfs.Memory{Total: total, Free: free, Kernel: ms.Sys - ms.HeapReleased}
 	if c := s.pageCache(); c != nil {
 		m.Cached, m.Mapped = c.Bytes(), c.PinnedBytes()
 	}

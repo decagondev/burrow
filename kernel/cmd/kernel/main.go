@@ -144,7 +144,8 @@ func main() {
 	diskTest(log.With("disktest"))
 	diskBench(log.With("diskbench"))
 	k.cache = newPageCache(log.With("cache"))
-	k.mountData(log) // each disk logs as its file system: [fat] or [ext2]
+	go k.watchMemory() // W33-S04: the cache gives way to the Go heap
+	k.mountData(log)   // each disk logs as its file system: [fat] or [ext2]
 
 	rows, cols := 25, 80
 	withFB := false

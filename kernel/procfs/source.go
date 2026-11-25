@@ -72,8 +72,10 @@ type Load struct {
 	LastPID          int
 }
 
-// Memory is RAM in bytes.
-type Memory struct{ Total, Free, Shared, Cached, Mapped uint64 } // Cached: the page cache (W33-S01); Mapped: what mappings hold of it (S02)
+// Memory is RAM as /proc/meminfo shows it. Cached: the page cache (W33-S01);
+// Mapped: what mappings hold of it (S02); Kernel: the Go kernel's own memory
+// (S04), shown as Slab.
+type Memory struct{ Total, Free, Shared, Cached, Mapped, Kernel uint64 }
 
 // Uname is what uname(2) says, which /proc/version and sys/kernel repeat.
 type Uname struct{ Sys, Node, Release, Version, Domain string }

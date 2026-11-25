@@ -1,0 +1,8 @@
+# Ordered markers for make mem-smoke's second boot (tests/smoke/keys/mem-cache.keys, W33-S04): a full page cache gives way to memtest. Append-only.
+mounted at /mnt
+mem: cache full
+memtest: 700 MiB ok
+mem: zeros 0 of 943718400
+out of memory
+mem: after oom
+burrow> poweroff

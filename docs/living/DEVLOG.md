@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W33-S04: memory pressure
+Did:       the cache's low mark is the larger of RAM/8 and the nucleus's reserve plus 64 MiB (was a quarter of RAM); a watcher trims it back above the mark every 250 ms; `/proc/meminfo`'s `Slab` is the Go kernel's own memory. `make mem-smoke`'s second boot on a 1 GiB guest: a 900 MB file fills the cache to 740 MB, `memtest 700` gets its memory (57 MB left cached), the file still reads back, `memtest oom` is killed only with the cache empty. The suite: 103 of 105; the other two passed alone: usb-smoke's X half with Doom firing once again (BUG-0107, still open) and dev-smoke on one CPU reaching its power-off at the 120 s guard (BUG-0108: the guards doubled).
+Surprise:  the new mem-smoke case passed before any S04 code: S01's reclaim on a failed allocation was already the whole of "the killer comes last"; S04's work was letting the cache grow further without starving the Go heap.
+Learned:   the Go kernel's heap is the one consumer that cannot ask the cache for memory (it faults frames in through the nucleus), so its room is a margin and a quick watcher, not a request.
+Next:      S05, the M33 demo.
+Links:     WAVE-33-file-cache.md, PIT-135, BUG-0107, BUG-0108
+
 ## 2026-11-25 — W33-S03: writes in place
 Did:       ext2 writes a file in place (`fs/ext2/blockfile.go`, `trunc.go`: only the blocks a range lacks are allocated, runs of blocks written at once, truncation frees what lies past the end); an open file on ext2 keeps only its changed pages (`proc/wblocks.go`) and writes them back in runs at 8 MiB, fsync, sync, last close, every 5 s from the syncer and before power-off (`System.FlushWrites`). FAT and memfs keep whole files. `gcc-ports-smoke` under KVM: busybox configured in 22 s (44), built in 111 s (235), the smoke 4 minutes (8); a 300 MB file written and its md5 checked, past the old 256 MiB cap. The suite: 103 of 105, the other two BUG-0106's one-shot check on a busy host, which passed alone; BUG-0106 is closed: such a timing is measured again once (`selftest.Within`).
 Surprise:  the plan put dirty pages in the page cache; keeping them in the open file's contents was smaller and kept S01's generations as the whole coherence story.

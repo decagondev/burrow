@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -745,6 +745,19 @@ disk-smoke: $(BUILD)/go-disktest-$(DISKTEST_DISK).img $(BUILD)/ext2.img $(BUILD)
 # the assertion, this is only the hang guard.
 mem-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=2G QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/mem.txt 480 tests/smoke/keys/mem.keys
+	@if [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory mem-smoke-cache; else echo "MEM CACHE SMOKE SKIP (make busybox)"; fi
+# W33-S04: mem-smoke's second boot: a 1 GiB guest fills its page cache from
+# a 900 MB file on an empty ext2 scratch disk, then memtest takes 700 MiB and
+# memtest oom runs out, the cache giving way each time
+# (tests/smoke/keys/mem-cache.keys, expect/mem-cache.txt); e2fsck after.
+mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
+	rm -rf $(OUT)/mem-cache-empty && mkdir -p $(OUT)/mem-cache-empty
+	python3 scripts/mkext2.py $(OUT)/mem-cache-empty MEMCACHE $(OUT)/mem-cache.img 1G >/dev/null
+	MEM=1G QEMU="$(QEMU)" QEMU_EXTRA="$(call virtio_drive,$(OUT)/mem-cache.img)" \
+		tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/mem-cache.txt 480 tests/smoke/keys/mem-cache.keys
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/mem-cache.img >/dev/null \
+		&& echo "MEM CACHE DISK PASS (e2fsck after a 900 MB file and two memtests)" \
+		|| { echo "MEM CACHE DISK FAIL: e2fsck rejects $(OUT)/mem-cache.img"; exit 1; }
 
 # The M14 demo (W14-S08): start-up calls, file mappings, sockets, the mouse,
 # and paint taking the screen (KD_GRAPHICS, K_OFF) and giving it back, also
@@ -1172,23 +1185,25 @@ dev-smoke-run: $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-1.txt) $(cal
 	rm -f $(OUT)/home-test.img
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-test.img -label burrowhome -size 64 ../workbench
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-test.img,1) $(FIXED_RTC)" \
-		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-1.txt) 120 tests/smoke/keys/dev-1.keys
+		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-1.txt) 240 tests/smoke/keys/dev-1.keys
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-test.img,1)" \
-		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-2.txt) 90 tests/smoke/keys/dev-2.keys
+		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-2.txt) 180 tests/smoke/keys/dev-2.keys
 	@if command -v fsck.fat >/dev/null; then fsck.fat -n $(OUT)/home-test.img >/dev/null && echo "HOME DISK PASS (fsck.fat after two boots)"; \
 	else echo "HOME DISK SKIP (no fsck.fat)"; fi
 	@if command -v mdir >/dev/null; then mdir -i $(OUT)/home-test.img ::hello.c | grep -q 2030-01-02 \
 		&& echo "HOME DATES PASS (a file saved on Burrow carries the RTC's date)" \
 		|| { echo "HOME DATES FAIL: hello.c is not dated 2030-01-02"; exit 1; }; \
 	else echo "HOME DATES SKIP (no mtools)"; fi
+	# BUG-0108: 240 and 180 s hang guards (120 and 90 before): on one CPU on a
+	# loaded host dev-1 reached its power-off at exactly 120 s.
 	# W19-S02: the same two boots on an ext2 home (mke2fs -d of workbench/),
 	# then e2fsck and debugfs check what the kernel wrote.
 	rm -f $(OUT)/home-ext2.img
 	$(MKE2FS) -q -F -t ext2 -L BURROWHOME -E root_owner=0:0 -d workbench $(OUT)/home-ext2.img 64M
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-ext2.img,1) $(FIXED_RTC)" \
-		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-ext2-1.txt) 120 tests/smoke/keys/dev-1.keys
+		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-ext2-1.txt) 240 tests/smoke/keys/dev-1.keys
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call data_drive,$(OUT)/home-ext2.img,1)" \
-		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-ext2-2.txt) 90 tests/smoke/keys/dev-2.keys
+		tests/smoke/smoke.sh $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-ext2-2.txt) 180 tests/smoke/keys/dev-2.keys
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/home-ext2.img >/dev/null && echo "EXT2 HOME PASS (e2fsck after two boots)"
 	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "stat /hello.c" $(OUT)/home-ext2.img 2>/dev/null | grep -q "mtime:.*2030" \
 		&& echo "EXT2 HOME DATES PASS (hello.c carries the RTC's date)" \

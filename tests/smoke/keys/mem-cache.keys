@@ -1,0 +1,29 @@
+# Memory and the page cache (W33-S04, make mem-smoke's second boot): a 1 GiB
+# guest with an empty ext2 scratch disk at /mnt. busybox writes a 900 MB
+# file of zeros and reads it back, which fills the page cache; then memtest
+# takes 700 MiB, which it gets only if the cache gives its pages back; the
+# file still reads as 900 MB of zeros; memtest oom is killed only after the
+# cache gave what it could, and the system goes on. /proc/meminfo is shown
+# at each step. Expect file: tests/smoke/expect/mem-cache.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type dd if=/dev/zero of=/mnt/big bs=1M count=900 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; cat /mnt/big > /dev/null; awk '/^(MemFree|Cached|Slab):/' /proc/meminfo; awk '/^Cached:/ { print ($2 > 500000) ? "mem: cache fu" "ll" : "mem: cache small " $2 }' /proc/meminfo
+key ret
+wait mem: cache full
+type /bin/memtest 700; awk '/^(MemFree|Cached):/' /proc/meminfo
+key ret
+wait memtest: 700 MiB ok
+type echo mem: zeros $(tr -d '\0' < /mnt/big | wc -c) of $(wc -c < /mnt/big)
+key ret
+wait mem: zeros 0 of 943718400
+type /bin/memtest oom; awk '/^(MemFree|Cached):/' /proc/meminfo; echo mem: after o''om
+key ret
+wait out of memory
+wait mem: after oom
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

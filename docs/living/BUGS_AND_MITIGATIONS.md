@@ -31,11 +31,19 @@ flowchart LR
 
 ## Open
 
+### BUG-0108: dev-smoke's first boot on one CPU reached its power-off at the 120 s hang guard
+- Found: 2026-11-25, W33-S04's parallel suite: `dev-smoke` on one CPU timed out after 120 s; its serial log ends with the console's `poweroff` and `nu_debug_exit(10)`, so every step had passed, and the job's files are stamped 19:50:36 to 19:52:36. Passed alone right after.
+- Severity: minor (a test's limit).
+- Root cause: the limit, not Burrow: `dev-1.keys` edits, compiles and runs on one CPU, and with 105 jobs sharing the host it took the whole 120 s. sendkeys fails a stuck step at once with a dump, so the smoke's limit is only a guard against a hang.
+- Fix: dev-smoke's limits doubled, 240 s for each first boot and 180 s for each second one (`Makefile`'s `dev-smoke-run`).
+- Regression: dev-smoke itself.
+
 ### BUG-0107: Doom fired once on entering E1M1 in usb-smoke's X half
 - Found: 2026-11-25, W33-S02's parallel suite: usb-smoke on four CPUs failed `x11.screen`'s `pixel build/screen-x11-doom-e1m1.ppm 251 541 #303030` (it was `#5c0101`): the status bar read 49 rounds, not 50, and the dump shows the pistol's muzzle flash, so fire (Ctrl or a mouse button) reached Doom between the title and the dump. Passed alone right after; never seen before in some 30 suite runs.
 - Severity: minor (a test's input).
 - Root cause: not known. The keys send only Enter four times there; on usb-smoke the keyboard and the mouse are QEMU's usb-kbd and usb-mouse, typed slower since BUG-0098's follow-up (0.1 s, 50 ms holds). Suspects: a mouse button report repeated by the USB mouse path, or a key report the guest read twice.
 - Next: if it comes back, log the evdev events Doom's X window gets (xi2test beside it) and compare with what sendkeys sent.
+- Seen again: 2026-11-25, W33-S04's parallel suite: usb-smoke on four CPUs, the same pixel `#5c0101`; passed alone right after. Twice in four suites, both on usb-smoke's X half, which points at the USB input path, not at Doom.
 
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
 - Found: 2026-11-23, W31-S03, the fourth full run of Node's test list (`make node-tests`, four files at once under KVM): `test-child-process-dgram-reuseport` (a parent forks two Node children that bind one UDP port with `reusePort`) ended with `SIGSEGV`: `[proc] WARN: pid 649 (node) killed: page fault at 0x100012b1fff8 (rip 0x16d2c18)`.
@@ -1123,7 +1131,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-132 | W33 | Lock order: the cache's lock against `Mem.mu`, `s.mu`/`p.mu` and a file system's lock; a fill while another thread truncates | S01: the cache takes no other lock and never holds its own across a disk read; proc calls it (Reclaim) with `Mem.mu` held, never the other way |
 | PIT-133 | W33 | Fork and copy-on-write: a cache frame mapped read-only by a private mapping must never be written in place | S02: a cached page is always cow and never in `frameRefs`, so `breakLocked` always copies it (`copyCachedLocked`), whether the write is a fault or `CopyOut`; fork pins it again (`TestMappedFilePagesAreTheCachesFrames`) |
 | PIT-134 | W33 | Crash consistency: dirty pages lost within the write-back delay, and block allocation without ordering | S03: an open file's changed pages wait at most the syncer's 5 s (or 8 MiB); each write-back writes the data blocks, then the indirect blocks, then the inode, under the volume's lock; bitmaps and counts still wait for Sync (R-11 1a), so a crash between can leave e2fsck work, as before (ADR-0010) |
-| PIT-135 | W33 | Memory accounting: "out of memory" must mean after the cache gave back; the Go kernel's heap (memfs, `wfile`) grows into frames the cache cannot be asked for | S01: the cache grows only while more than a quarter of RAM is free, a program's failed page allocation reclaims from it first (`reclaimNucleus`), the syncer trims it every 5 s; S04 does the rest |
+| PIT-135 | W33 | Memory accounting: "out of memory" must mean after the cache gave back; the Go kernel's heap (memfs, `wfile`) grows into frames the cache cannot be asked for | S01: the cache grows only while more than a quarter of RAM is free, a program's failed page allocation reclaims from it first (`reclaimNucleus`), the syncer trims it every 5 s; S04: the mark is the larger of RAM/8 and the nucleus's reserve plus 64 MiB, a watcher trims every 250 ms, `/proc/meminfo`'s `Slab` is the Go kernel's own memory; `make mem-smoke`'s second boot fills the cache and then needs it back |
 | PIT-136 | W33 | Tests that time things see warm starts: benches and smokes measured with an empty cache | S01: `make cache-bench` runs each case cold (after `drop_caches`) and warm; gtk-bench's first run is cold only on a fresh boot |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
