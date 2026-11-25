@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W33-S02: programs mapped from the cache
+Did:       `pagecache.Pin`, `Ref` and `Unpin`; ext2's and FAT's `CachedPage`; a fifth kind of user page in `kernel/proc` (`proc/cachemap.go`): a private file mapping or a program's segment maps the cache's own frame, copy-on-write, so programs that map a library share its frames; `Mapped` in `/proc/meminfo`. BUG-0103: echocheck takes a line whose start echoed and whose rest differs as garbled, lets Shift, Ctrl and Alt up and types it again (`SENDKEYS_GARBLE` tests it). The parallel suite passed 102 of 105 jobs; the three passed alone: two guest timing checks on a host busy with a side session's site build (BUG-0106) and Doom firing once on entering E1M1 in usb-smoke's X half (BUG-0107), both open.
+Surprise:  the gain over S01 is small (gtkbench warm 366 to 342 ms, node 210 to 180 ms): once the pages are cached, copying 4 KiB is cheap next to a fault's round trip; what S02 saves is memory, one copy of a library for every process.
+Learned:   the cache page fits the machinery W18 built for shared memory almost unchanged: an owner outside the process, counted while mapped, never freed here.
+Next:      S03, writes through the cache.
+Links:     WAVE-33-file-cache.md, PIT-133, BUG-0103, MEMORY_MAP.md
+
 ## 2026-11-25 — W33-S01: the page cache, for reads
 Did:       measured first: gtkbench's first frame 2.2-2.6 s with its libraries on ext2, 0.41-0.43 s with the same 72 MB in `/tmp`. Then `kernel/pagecache` (pages of files in frames, read-ahead, an LRU, generations so nothing stale is kept), ext2 and FAT reading through it, a program's failed allocation reclaiming from it, `Cached` in `/proc/meminfo` and `/proc/sys/vm/drop_caches`. `make cache-bench`, KVM cold and warm: gtkbench 3159 and 366 ms, `node -e 0` 4800 and 210 ms, a 33 MB read 3890 and 330 ms; under TCG 10.6 and 9.1 s, 15.9 and 6.9 s, 10.5 and 5.3 s: there a start is mostly emulated CPU (relocating libraries), so the cache saves less. The suite's first run caught qt-x11-smoke's session racing (qtpad, faster now, opened its file before qtdemo's window was reported; qtpad now starts after that report) and BUG-0099 a second time (an overshooting sleep round is slept again once); the second suite passed 104 of 105 jobs, virtio-smoke on four CPUs losing a Shift release (BUG-0103, open), and that job passed alone. `make usb-all` adds a GTKDATA partition (gedit on the stick for a real PC).
 Surprise:  Node gained most (23 times): its 110 MB binary is read by fault-around, 64 KiB a fault, and every fault went to the disk.

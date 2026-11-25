@@ -243,7 +243,7 @@ func (s *System) Memory() procfs.Memory {
 	total, free := s.nu.MemInfo()
 	m := procfs.Memory{Total: total, Free: free}
 	if c := s.pageCache(); c != nil {
-		m.Cached = c.Bytes()
+		m.Cached, m.Mapped = c.Bytes(), c.PinnedBytes()
 	}
 	return m
 }
@@ -252,6 +252,7 @@ func (s *System) Memory() procfs.Memory {
 // size, for /proc/meminfo, and a way to empty it.
 type PageCache interface {
 	Bytes() uint64
+	PinnedBytes() uint64 // mapped by programs (W33-S02)
 	DropAll()
 }
 

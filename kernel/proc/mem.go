@@ -7,6 +7,8 @@ import (
 	"sort"
 	"sync"
 	"syscall"
+
+	"burrow/kernel/pagecache"
 )
 
 // ErrFault is EFAULT: an address the process has no (suitable) page at.
@@ -31,10 +33,11 @@ type Mem struct {
 
 type page struct {
 	pa     uint64
-	prot   Prot    // what the program may do; the mapping may allow less (cow)
-	device bool    // device memory (a framebuffer): never freed, shared by fork
-	cow    bool    // the frame may be shared: mapped read-only until a write
-	shm    *shmObj // the frame is this shared object's (W18-S03): never cow, never freed here
+	prot   Prot             // what the program may do; the mapping may allow less (cow)
+	device bool             // device memory (a framebuffer): never freed, shared by fork
+	cow    bool             // the frame may be shared: mapped read-only until a write
+	shm    *shmObj          // the frame is this shared object's (W18-S03): never cow, never freed here
+	cache  *pagecache.Cache // the frame is this page cache's (W33-S02, cachemap.go): always cow, unpinned, never freed here
 }
 
 func NewMem(nu Nucleus) (*Mem, error) {
@@ -281,6 +284,8 @@ func (m *Mem) Close() error {
 		switch {
 		case pg.shm != nil:
 			pg.shm.unref()
+		case pg.cache != nil:
+			pg.cache.Unpin(pg.pa)
 		case !pg.device:
 			own = append(own, pg.pa)
 		}

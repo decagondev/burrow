@@ -50,6 +50,18 @@ func (f *file) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
+// CachedPage holds the file's page at off in the page cache for a mapping
+// (W33-S02): proc maps that frame instead of a copy, and gives it back
+// with the cache's Unpin. pagecache.ErrNoPage: map a copy instead.
+func (f *file) CachedPage(off int64) (*pagecache.Cache, uint64, error) {
+	c := f.fsys.cache
+	if c == nil || !f.in.isReg() {
+		return nil, 0, pagecache.ErrNoPage
+	}
+	pa, err := c.Pin(f.fsys.cacheFile(f.in), f.gen, readerAt{f.m}, f.in.size, off)
+	return c, pa, err
+}
+
 // readerAt is a block map as an io.ReaderAt, the page cache's source.
 type readerAt struct{ m *blockMap }
 

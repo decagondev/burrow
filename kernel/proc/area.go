@@ -144,6 +144,11 @@ func (m *Mem) fillLocked(p uint64, a area) (page, error) {
 		m.pages[p] = pg
 		return pg, nil
 	}
+	if a.file != nil {
+		if pg, ok := m.mapCachedLocked(p, a); ok { // W33-S02: the cache's own frame
+			return pg, nil
+		}
+	}
 	pa, err := m.nu.PageAlloc()
 	if err != nil {
 		return page{}, err
@@ -170,6 +175,9 @@ const faultAround = 64 << 10
 func (m *Mem) fillAroundLocked(p uint64, a area) (page, error) {
 	lo := max(a.start, p&^(faultAround-1))
 	hi := min(a.end, lo+faultAround)
+	if pg, ok := m.mapCachedAroundLocked(p, lo, hi, a); ok { // W33-S02: the cache's own frames
+		return pg, nil
+	}
 	buf := make([]byte, hi-lo)
 	if _, err := a.file.ReadAt(buf, a.off+int64(lo-a.start)); err != nil && err != io.EOF {
 		return page{}, &fileError{err} // short at the end of the file: the rest stays zero

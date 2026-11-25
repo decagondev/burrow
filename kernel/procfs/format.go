@@ -164,7 +164,7 @@ func meminfo(m Memory) string {
 		{"MemTotal", m.Total}, {"MemFree", m.Free}, {"MemAvailable", m.Free + m.Cached},
 		{"Buffers", 0}, {"Cached", m.Cached}, {"SwapCached", 0}, {"Active", 0}, {"Inactive", 0},
 		{"SwapTotal", 0}, {"SwapFree", 0}, {"Dirty", 0}, {"Writeback", 0},
-		{"AnonPages", anon}, {"Mapped", 0}, {"Shmem", m.Shared},
+		{"AnonPages", anon}, {"Mapped", m.Mapped}, {"Shmem", m.Shared},
 	} {
 		fmt.Fprintf(&b, "%-16s%8d kB\n", kv.k+":", kv.v>>10)
 	}

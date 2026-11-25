@@ -54,8 +54,9 @@ type page struct {
 	pa    uint64
 	ready chan struct{} // closed when the fill ended
 	ok    bool          // filled (false while filling or after a failed fill)
-	gone  bool          // dropped while filling: the filler frees the frame
-	elem  *list.Element // in lru once filled
+	gone  bool          // dropped while filling or pinned: the filler or the last Unpin frees the frame
+	elem  *list.Element // in lru once filled, while not pinned
+	pins  int           // mappings that hold it (pin.go, W33-S02)
 }
 
 type fileState struct {
@@ -75,6 +76,7 @@ type Cache struct {
 	nextVol  uint64
 	lru      list.List // filled pages, oldest at the back
 	nPages   int
+	byPA     map[uint64]*page // pinned pages by frame (pin.go)
 	hits     uint64
 	misses   uint64
 }
@@ -82,7 +84,7 @@ type Cache struct {
 // New is an empty cache over fr that grows while more than lowBytes of
 // memory are free.
 func New(fr Frames, lowBytes uint64) *Cache {
-	return &Cache{fr: fr, lowBytes: lowBytes, files: map[File]*fileState{}, vols: map[uint64]uint64{}}
+	return &Cache{fr: fr, lowBytes: lowBytes, files: map[File]*fileState{}, vols: map[uint64]uint64{}, byPA: map[uint64]*page{}}
 }
 
 // NewVolume is a fresh volume number for a mounted file system.
@@ -155,11 +157,11 @@ func (c *Cache) dropLocked(s *fileState, p *page) {
 		c.lru.Remove(p.elem)
 		p.elem = nil
 	}
-	if p.ok {
+	if p.ok && p.pins == 0 {
 		c.fr.PageFree(p.pa)
 		c.nPages--
 	} else {
-		p.gone = true
+		p.gone = true // its filler, or its last Unpin, frees it
 	}
 }
 
@@ -173,6 +175,7 @@ func (c *Cache) Bytes() uint64 {
 // Stats are the cache's counts since boot.
 type Stats struct {
 	Pages          int
+	Pinned         int    // pages mappings hold
 	Hits, Misses   uint64 // pages copied out, pages read from a disk
 	Files, Volumes int
 }
@@ -181,7 +184,7 @@ type Stats struct {
 func (c *Cache) Stats() Stats {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return Stats{Pages: c.nPages, Hits: c.hits, Misses: c.misses, Files: len(c.files), Volumes: int(c.nextVol)}
+	return Stats{Pages: c.nPages, Pinned: len(c.byPA), Hits: c.hits, Misses: c.misses, Files: len(c.files), Volumes: int(c.nextVol)}
 }
 
 // DropAll empties the cache (drop_caches); generations are kept.
@@ -305,7 +308,9 @@ func (c *Cache) readSome(f File, g Gen, src io.ReaderAt, size int64, p []byte, o
 		}
 		in := at % PageBytes
 		n := copy(p[done:], c.fr.Frame(pg.pa)[in:])
-		c.lru.MoveToFront(pg.elem)
+		if pg.elem != nil { // pinned pages are out of the LRU
+			c.lru.MoveToFront(pg.elem)
+		}
 		c.hits++
 		done += n
 	}

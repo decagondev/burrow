@@ -20,7 +20,7 @@ type cached struct {
 }
 
 func (c *cached) Memory() Memory {
-	return Memory{Total: 512 << 20, Free: 300 << 20, Shared: 1 << 20, Cached: 100 << 20}
+	return Memory{Total: 512 << 20, Free: 300 << 20, Shared: 1 << 20, Cached: 100 << 20, Mapped: 30 << 20}
 }
 func (c *cached) DropCaches() { c.drops++ }
 
@@ -64,7 +64,7 @@ func TestDropCachesEmptiesTheCache(t *testing.T) {
 func TestMeminfoCountsTheCache(t *testing.T) {
 	f, _ := cachedFS()
 	m := read(t, f, "meminfo")
-	for _, want := range []string{"MemAvailable:     409600 kB\n", "Cached:           102400 kB\n", "AnonPages:        113664 kB\n"} {
+	for _, want := range []string{"MemAvailable:     409600 kB\n", "Cached:           102400 kB\n", "AnonPages:        113664 kB\n", "Mapped:            30720 kB\n"} {
 		if !strings.Contains(m, want) {
 			t.Errorf("meminfo has no %q:\n%s", want, m)
 		}

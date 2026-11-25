@@ -31,12 +31,17 @@ flowchart LR
 
 ## Open
 
-### BUG-0103: a lost Shift release garbled the rest of a typed line
-- Found: 2026-11-25, W33-S01's second parallel suite: virtio-smoke's net half on four CPUs typed `wget -q -O /tmp/big.bin http://10.0.2.2:...` and the guest got `http://10.0.2.2)!))?BIG _C ?TMP?BIG>BIN`: after the `:` (Shift+semicolon) Shift's release never arrived, so every later key came shifted; the `md5sum` marker never came and the boot waited out its timeout. Passed alone right after.
-- Severity: minor (a test's typing, BUG-0098's class).
-- Root cause: under load a key event QEMU sends now and then never reaches the guest (BUG-0098); losing a modifier's release changes every key after it. echocheck retypes only a line one or two keys short, so a line this far off got its Enter.
-- Fix: none yet; to be tested with W33-S02's suite: echocheck takes a line whose start was echoed and whose rest differs as garbled, presses and releases Shift, Ctrl and Alt, then Ctrl-U and types it again.
-- Regression: none yet.
+### BUG-0107: Doom fired once on entering E1M1 in usb-smoke's X half
+- Found: 2026-11-25, W33-S02's parallel suite: usb-smoke on four CPUs failed `x11.screen`'s `pixel build/screen-x11-doom-e1m1.ppm 251 541 #303030` (it was `#5c0101`): the status bar read 49 rounds, not 50, and the dump shows the pistol's muzzle flash, so fire (Ctrl or a mouse button) reached Doom between the title and the dump. Passed alone right after; never seen before in some 30 suite runs.
+- Severity: minor (a test's input).
+- Root cause: not known. The keys send only Enter four times there; on usb-smoke the keyboard and the mouse are QEMU's usb-kbd and usb-mouse, typed slower since BUG-0098's follow-up (0.1 s, 50 ms holds). Suspects: a mouse button report repeated by the USB mouse path, or a key report the guest read twice.
+- Next: if it comes back, log the evdev events Doom's X window gets (xi2test beside it) and compare with what sendkeys sent.
+
+### BUG-0106: guest timing checks failed under a loaded host: the tick rate and one-shot timers
+- Found: 2026-11-25, W33-S02's parallel suite (while a side session built the docs site): q35-smoke on one CPU, `[ktest] time_tick_rate FAIL: nucleus/ktest_irq.c:76: ticks >= 95 && ticks <= 105`; q35-full-smoke on four, `selftest FAILED: irq: 10 one-shots of 10ms took 153.612968ms, want 90ms..130ms`. Both passed alone right after.
+- Severity: minor (the checks' limits; BUG-0099's class).
+- Root cause: as BUG-0099: wall time measured inside a guest whose CPU the host pauses under load.
+- Next: if either comes back, give it BUG-0099's treatment: an overshoot is measured again once, an early result still fails.
 
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
 - Found: 2026-11-23, W31-S03, the fourth full run of Node's test list (`make node-tests`, four files at once under KVM): `test-child-process-dgram-reuseport` (a parent forks two Node children that bind one UDP port with `reusePort`) ended with `SIGSEGV`: `[proc] WARN: pid 649 (node) killed: page fault at 0x100012b1fff8 (rip 0x16d2c18)`.
@@ -70,6 +75,14 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0103: a lost Shift release garbled the rest of a typed line
+- Found: 2026-11-25, W33-S01's second parallel suite: virtio-smoke's net half on four CPUs typed `wget -q -O /tmp/big.bin http://10.0.2.2:...` and the guest got `http://10.0.2.2)!))?BIG _C ?TMP?BIG>BIN`: after the `:` (Shift+semicolon) Shift's release never arrived, so every later key came shifted; the `md5sum` marker never came and the boot waited out its timeout. Passed alone right after.
+- Severity: minor (a test's typing, BUG-0098's class).
+- Root cause: under load a key event QEMU sends now and then never reaches the guest (BUG-0098); losing a modifier's release changes every key after it. echocheck retypes only a line one or two keys short, so a line this far off got its Enter.
+- Fix: `tests/smoke/echocheck.py`'s `garbled`: a line of 16 characters or more whose first 8 were the last echo and whose rest is not the line is garbled; Shift, Ctrl and Alt are pressed and released, then Ctrl-U, and the line is typed again (W33-S02).
+- Regression: `SENDKEYS_GARBLE=<line>` types a line's second half in capitals, as a stuck Shift would; go-smoke on one CPU with `SENDKEYS_GARBLE=59` retypes `cd /etc; pwd; ls` and passes. W33-S02's suite garbled no line.
+- Lesson: a check that only forgives near misses must also recognise its own line gone wrong, or it presses Enter on garbage.
 
 ### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
 - Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
@@ -1106,7 +1119,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-130 | W32 | Cross-building with meson: a cross file for `x86_64-linux-musl`, static dependencies need `prefer_static` (pkg-config's private libraries), and tools a build generates run on the host | S01: Xorg's static link needed `-Dprefer_static=true`; libxcvt makes only a shared library, built static by hand. S02: `needs_exe_wrapper = true` (meson 1.12 otherwise runs its checks bare, without the libraries), glib's generators from a host glib, symlinked over the staged ones that glib's pkg-config file names |
 | PIT-131 | W33 | Coherence: one copy of a file's data must be the truth (the page cache over the file system, `block.Cache` under it for metadata, a mapped page, a `read`, `wshare.go`'s shared descriptions); a page kept from before a write, or dropped while mapped | S01: a file's generation, taken at open, must match for a fill to be kept (`pagecache.Gen`); ext2 invalidates in `freeData` (every data change and removal, under its write lock), FAT the whole volume in `lockWrite`/`unlockWrite`; random operations against memfs with a read after each step, with few frames and with many (`TestCachedReadsFollowEveryChange`, FAT's twin) |
 | PIT-132 | W33 | Lock order: the cache's lock against `Mem.mu`, `s.mu`/`p.mu` and a file system's lock; a fill while another thread truncates | S01: the cache takes no other lock and never holds its own across a disk read; proc calls it (Reclaim) with `Mem.mu` held, never the other way |
-| PIT-133 | W33 | Fork and copy-on-write: a cache frame mapped read-only by a private mapping must never be written in place | open (S02) |
+| PIT-133 | W33 | Fork and copy-on-write: a cache frame mapped read-only by a private mapping must never be written in place | S02: a cached page is always cow and never in `frameRefs`, so `breakLocked` always copies it (`copyCachedLocked`), whether the write is a fault or `CopyOut`; fork pins it again (`TestMappedFilePagesAreTheCachesFrames`) |
 | PIT-134 | W33 | Crash consistency: dirty pages lost within the write-back delay, and block allocation without ordering | open (S03) |
 | PIT-135 | W33 | Memory accounting: "out of memory" must mean after the cache gave back; the Go kernel's heap (memfs, `wfile`) grows into frames the cache cannot be asked for | S01: the cache grows only while more than a quarter of RAM is free, a program's failed page allocation reclaims from it first (`reclaimNucleus`), the syncer trims it every 5 s; S04 does the rest |
 | PIT-136 | W33 | Tests that time things see warm starts: benches and smokes measured with an empty cache | S01: `make cache-bench` runs each case cold (after `drop_caches`) and warm; gtk-bench's first run is cold only on a fresh boot |

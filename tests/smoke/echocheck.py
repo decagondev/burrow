@@ -17,7 +17,9 @@ echo without being it (vi's `hello from vi`): comments with "echocheck: off"
 and "echocheck: on" around them skip the check, as Ctrl-U there would not
 clear a line. SENDKEYS_ECHO=report only reports a missing echo; =off turns the
 check off; SENDKEYS_DROP=<line>[,<line>..] leaves out the middle character the
-first time that line is typed, to see the retyping work. Never changes what a keys file types when the echo is there.
+first time that line is typed, to see the retyping work; SENDKEYS_GARBLE=<line>[,..] types
+its second half in capitals, as a stuck Shift would (BUG-0103: a line whose start echoed and
+whose rest differs is garbled: Shift, Ctrl and Alt are pressed and released before Ctrl-U). Never changes what a keys file types when the echo is there.
 """
 import os
 import re
@@ -30,7 +32,9 @@ ECHO_WAIT_S = 8.0    # at most this, plus KEY_S a character, for a line's echo
 KEY_S = 0.15         # QEMU holds each key 100 ms, so a long line is still arriving
 QUIET_S = 3.0        # the output unchanged this long: the echo is all there is
 MIN_SHORT = 6        # a shorter line's near misses are too common to retype on
-RETRIES = 2          # Ctrl-U and type again at most this often, then press Enter anyway
+RETRIES = 2          # Ctrl-U and type it again at most this often, then press Enter anyway
+GARBLED_PREFIX = 8   # a line's first characters echoed, the rest not the line: garbled (BUG-0103)
+MODIFIERS = ('shift', 'ctrl', 'alt')   # pressed and released before typing a garbled line again
 
 
 def checked_lines(lines):
@@ -106,6 +110,17 @@ def typed_ahead(want, lines):
     return False
 
 
+def garbled(want, got):
+    """want's start is the last echo in got but what follows is not want:
+    a modifier's release was lost and the rest of the line came out shifted
+    (BUG-0103: `http://10.0.2.2)!))?BIG`). Only for lines long enough that
+    their start cannot be a coincidence."""
+    if len(want) < 2 * GARBLED_PREFIX:
+        return False
+    i = got.rfind(want[:GARBLED_PREFIX])
+    return i >= 0 and got[i:] != want and len(got) - i >= len(want) // 2
+
+
 def tail(log, mark, lfs=False):
     if not os.path.exists(log):
         return b''
@@ -137,7 +152,9 @@ def watch(log, text, mark):
             lines = tail(log, mark, lfs=True)
             if split_by_a_line(want, lines) or typed_ahead(want, lines):
                 return 'seen'
-            return 'short' if any(got.endswith(v) for v in shorts) else 'none'
+            if any(got.endswith(v) for v in shorts):
+                return 'short'
+            return 'garbled' if garbled(want, got) else 'none'
         time.sleep(0.2)
 
 
@@ -148,6 +165,8 @@ def type_checked(log, text, no, type_line, press, say):
         mark = log_size(log)
         if attempt == 0 and str(no) in os.environ.get('SENDKEYS_DROP', '').split(','):   # the test: lose a key
             type_line(text[:len(text) // 2] + text[len(text) // 2 + 1:])
+        elif attempt == 0 and str(no) in os.environ.get('SENDKEYS_GARBLE', '').split(','):   # a stuck Shift
+            type_line(text[:len(text) // 2] + text[len(text) // 2:].upper())
         else:
             type_line(text)
         if mode() == 'off':
@@ -160,7 +179,12 @@ def type_checked(log, text, no, type_line, press, say):
                 if mode() != 'report' else f'sendkeys: line {no}: no echo of {text!r} (report only)')
             return
         if attempt < RETRIES:
-            say(f'sendkeys: line {no}: {text!r} echoed with a key lost: Ctrl-U and typing it again')
+            if got == 'garbled':   # BUG-0103: a modifier may still be down
+                say(f'sendkeys: line {no}: {text!r} echoed garbled: modifiers up, Ctrl-U and typing it again')
+                for m in MODIFIERS:
+                    press(m)
+            else:
+                say(f'sendkeys: line {no}: {text!r} echoed with a key lost: Ctrl-U and typing it again')
             press('ctrl-u')
             time.sleep(0.5)
     say(f'sendkeys: line {no}: still a key short of {text!r}: pressing Enter anyway')

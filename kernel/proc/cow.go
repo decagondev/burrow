@@ -96,6 +96,10 @@ func (pg page) hwProt() Prot {
 // releaseLocked gives up pg's frame (m.mu held): freed if this was its
 // last owner. Device frames are never freed.
 func (m *Mem) releaseLocked(pg page) {
+	if pg.cache != nil { // the page cache's frame (W33-S02)
+		pg.cache.Unpin(pg.pa)
+		return
+	}
 	if pg.shm != nil { // the object's frame: it decides
 		pg.shm.unref()
 		return
@@ -117,6 +121,9 @@ func (m *Mem) remapLocked(va uint64, pg page) error {
 // copy if others own the frame too, the same frame made writable if not.
 // The page keeps its prot; only the share ends.
 func (m *Mem) breakLocked(va uint64, pg page) (page, error) {
+	if pg.cache != nil { // W33-S02: the cache's frame is never written
+		return m.copyCachedLocked(va, pg)
+	}
 	r := m.refs
 	r.mu.Lock()
 	if r.n[pg.pa] < 2 { // the last owner: no copy
@@ -151,6 +158,11 @@ func (m *Mem) breakLocked(va uint64, pg page) (page, error) {
 // shareInto gives child c the page at va (fork): device memory as it is,
 // every private page as a cow share of the same frame, in both. m.mu held.
 func (m *Mem) shareInto(c *Mem, va uint64, pg page) error {
+	if pg.cache != nil { // W33-S02: another holder of the cache's frame, still cow
+		pg.cache.Ref(pg.pa)
+		c.pages[va] = pg
+		return c.nu.Map(c.as, va, pg.pa, PageSize, pg.hwProt())
+	}
 	if pg.device || pg.shm != nil { // shared, as Linux shares MAP_SHARED memory
 		if pg.shm != nil {
 			pg.shm.ref()
@@ -190,6 +202,8 @@ func (m *Mem) cloneBatchedLocked(c *Mem, bm BatchMapper) error {
 		switch {
 		case pg.shm != nil:
 			pg.shm.ref()
+		case pg.cache != nil: // W33-S02: another holder, mapped read-only (cow)
+			pg.cache.Ref(pg.pa)
 		case !pg.device:
 			if !pg.cow {
 				pg.cow = true

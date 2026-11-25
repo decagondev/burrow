@@ -73,7 +73,7 @@ type Load struct {
 }
 
 // Memory is RAM in bytes.
-type Memory struct{ Total, Free, Shared, Cached uint64 } // Cached: the page cache (W33-S01)
+type Memory struct{ Total, Free, Shared, Cached, Mapped uint64 } // Cached: the page cache (W33-S01); Mapped: what mappings hold of it (S02)
 
 // Uname is what uname(2) says, which /proc/version and sys/kernel repeat.
 type Uname struct{ Sys, Node, Release, Version, Domain string }
