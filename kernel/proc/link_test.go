@@ -99,3 +99,31 @@ func TestLinkSearchPermission(t *testing.T) {
 		t.Errorf("reading the link itself = %d", n)
 	}
 }
+
+// TestFaccessat2NoFollowBug0100: glib asks faccessat2 whether a name exists
+// with AT_SYMLINK_NOFOLLOW (g_file_query_exists for a link), which Linux
+// takes and Burrow refused with EINVAL (gedit logged a GLib-GIO-CRITICAL).
+func TestFaccessat2NoFollowBug0100(t *testing.T) {
+	const nrFaccessat2, atFDCWD, atSymlinkNofollow, atEaccess = 439, ^uint64(99), 0x100, 0x200
+	r, p := permRig(t)
+	if e := r.call(p, nrSymlink, r.str(p, scratch, "/tmp/nowhere"), r.str(p, scratch+256, "/tmp/dangling")); e != 0 {
+		t.Fatalf("symlink = %d", e)
+	}
+	r.create(p, "/tmp/plain", 0o600)
+	cases := []struct {
+		path        string
+		mode, flags uint64
+		want        int64
+	}{
+		{"/tmp/dangling", 0, atSymlinkNofollow, 0},
+		{"/tmp/dangling", 0, 0, -int64(syscall.ENOENT)},
+		{"/tmp/dangling", 4, atSymlinkNofollow, 0}, // a link's own permissions are rwx
+		{"/tmp/plain", 4, atSymlinkNofollow | atEaccess, 0},
+		{"/tmp/plain", 0, 0x1, -int64(syscall.EINVAL)},
+	}
+	for _, c := range cases {
+		if e := r.call(p, nrFaccessat2, atFDCWD, r.str(p, scratch, c.path), c.mode, c.flags); e != c.want {
+			t.Errorf("faccessat2(%s, %d, %#x) = %d, want %d", c.path, c.mode, c.flags, e, c.want)
+		}
+	}
+}

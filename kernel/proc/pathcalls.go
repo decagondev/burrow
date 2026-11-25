@@ -210,25 +210,27 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 // R_OK, W_OK and X_OK are checked with the real ids (W19-S04), as a
 // set-user-id program asks what its caller may do.
 func sysAccessFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.accessAt(uint64(atFDCWD&0xFFFFFFFF), a[0], uint32(a[1]), false))
+	return ok(p.accessAt(uint64(atFDCWD&0xFFFFFFFF), a[0], uint32(a[1]), false, true))
 }
 
 func sysFaccessatFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.accessAt(a[0], a[1], uint32(a[2]), false))
+	return ok(p.accessAt(a[0], a[1], uint32(a[2]), false, true))
 }
 
 // faccessat2(dirfd, path, mode, flags): AT_EACCESS checks with the
-// effective ids instead.
+// effective ids instead; AT_SYMLINK_NOFOLLOW asks about a final link itself
+// (BUG-0100: glib's g_file_query_exists, which Burrow refused), whose own
+// permissions are rwx for everyone.
 func sysFaccessat2Fn(p *Process, a [6]uint64) (int64, bool) {
-	if a[3]&^atEaccess != 0 {
+	if a[3]&^(atEaccess|atSymlinkNofollw) != 0 {
 		return ok(-int64(syscall.EINVAL))
 	}
-	return ok(p.accessAt(a[0], a[1], uint32(a[2]), a[3]&atEaccess != 0))
+	return ok(p.accessAt(a[0], a[1], uint32(a[2]), a[3]&atEaccess != 0, a[3]&atSymlinkNofollw == 0))
 }
 
 const atEaccess = 0x200
 
-func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective bool) int64 {
+func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective, follow bool) int64 {
 	s, err := p.mem.CString(nameVA, 4096)
 	if err != nil {
 		return errno(err)
@@ -241,9 +243,15 @@ func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective bool) in
 	if !effective {
 		c.UID[idFS], c.GID[idFS] = c.UID[idReal], c.GID[idReal]
 	}
-	name, err := p.lookupAs(&c, raw, true) // the walk is searched with the same ids
+	name, err := p.lookupAs(&c, raw, follow) // the walk is searched with the same ids
 	if err != nil {
 		return errno(err)
+	}
+	if !follow {
+		info, err := p.statPath(name, false)
+		if err != nil || mode&7 == 0 || isLink(info) {
+			return errno(err)
+		}
 	}
 	if mode&7 == 0 {
 		_, err = fs.Stat(p.sys.files, name)

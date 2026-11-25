@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W32-S04: gedit
+Did:       gedit 51.1 and its eleven libraries for musl on the GTK disk (`scripts/gtk-gedit.sh`), Adwaita's icons as PNGs made by the host (`scripts/gtk-icons.sh`), `/opt/gtk/bin` in a login's `PATH`, gedit in the GTK census, and `make gtk-editor-smoke`: a line typed into gedit and saved to the ext2 home, there after a reboot, `e2fsck` clean. BUG-0100: `faccessat2` refused `AT_SYMLINK_NOFOLLOW`.
+Surprise:  gedit ran on Burrow at the first boot and drew as on the host; the work was the build: ICU's data is built only with its tools, enchant's manual needs groff's HTML device, gedit always makes introspection data, and an index for hicolor hid GTK's own icons (the widget factory aborted). Fetched: gedit, libgedit-gfls, -amtk, -gtksourceview, -tepl (GitLab tag archives), libpeas, gspell, enchant, libhandy, gsettings-desktop-schemas, adwaita-icon-theme, ICU, gettext, each pinned.
+Learned:   a small index file can hide a fallback; check what the toolkit itself carries before writing one.
+Next:      S05, Qt's xcb platform beside GTK.
+Links:     BUG-0100, WAVE-32-gtk.md
+
 ## 2026-11-25 — BUG-0098: typed lines checked before their Enter
 Did:       `tests/smoke/echocheck.py`: sendkeys waits for a typed line's echo before the Enter, and types it again after Ctrl-U when it came back a key short; editors' lines between `echocheck: off`/`on`; smoke.sh's cleaned log drops what the console erased. Proven with `SENDKEYS_DROP` on go, busybox, dev and python smokes.
 Surprise:  a report-only pass over three smokes found one line with no clean echo, vi's, and the first near-miss rule took vi's own drawing for a lost key; editors are now named in the keys files instead of guessed.

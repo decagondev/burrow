@@ -1,0 +1,13 @@
+# Pixels of gedit's second boot (W32-S04), dumped by
+# tests/smoke/keys/gtk-editor-2.keys (make gtk-editor-smoke). Append-only.
+# gedit opens ~/notes.txt again after the reboot: the line typed on the
+# first boot is on line 2 (glyphs at 74,97 and 124,97, the gutter's "2"),
+# with the cursor back on line 2, where gedit's own metadata on the ext2
+# home left it; the header bar's icons as before.
+size  build/screen-gedit-reopened.ppm 1024 768
+pixel build/screen-gedit-reopened.ppm 10 10 #005577
+pixel build/screen-gedit-reopened.ppm 863 47 #2e3436
+pixel build/screen-gedit-reopened.ppm 74 97 #000000
+pixel build/screen-gedit-reopened.ppm 124 97 #000000
+pixel build/screen-gedit-reopened.ppm 24 100 #000000
+pixel build/screen-gedit-reopened.ppm 600 100 #eeeeec

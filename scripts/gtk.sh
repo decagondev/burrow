@@ -2,13 +2,16 @@
 # gtk.sh - fetch, verify and build GTK 3 for Burrow (W32-S02): glib, the
 # font and drawing libraries (FreeType, fontconfig, HarfBuzz, FriBidi,
 # pixman, cairo, pango), gdk-pixbuf, libepoxy, atk (at-spi2-core) and GTK
-# 3.24 with its demos, cross-built for musl with W30's GCC 14 as shared
+# 3.24 with its demos, and since W32-S04 gedit with its libraries and the
+# Adwaita icons as PNGs (gtk-gedit.sh, gtk-icons.sh), cross-built for musl with W30's GCC 14 as shared
 # libraries under /opt/gtk (found through their rpath), and the X client
 # libraries GTK links, shared too. glib's code generators run on the host
 # from a host build of the same glib. Downloads go once into
 # $GTK_CACHE/dl (default ~/.cache/burrow-gtk) and are refused unless their
 # sha256 matches the pin (GNOME's and fontconfig's published sums; the rest
-# as first downloaded on 2026-11-24); W16's X sources come from
+# as first downloaded on 2026-11-24; gedit's own libraries publish no
+# tarballs, so GitLab's archives of their tags, as first downloaded on
+# 2026-11-25; ICU's matched its published SHA-512); W16's X sources come from
 # ~/.cache/burrow-x11 with their pins. Never run inside make test.
 # Output: <out>, the tree for /opt/gtk (lib/, bin/gtk3-widget-factory,
 # gtk3-demo, share/), and $GTK_CACHE/gtk-stage, the same under opt/gtk
@@ -52,6 +55,19 @@ SOURCES="
 - libXdamage-1.1.7.tar.xz 127067f521d3ee467b97bcb145aeba1078e2454d448e8748eb984d5b397bde24 https://www.x.org/releases/individual/lib/libXdamage-1.1.7.tar.xz
 - libXcomposite-0.4.7.tar.xz 8bdf310967f484503fa51714cf97bff0723d9b673e0eecbf92b3f97c060c8ccb https://www.x.org/releases/individual/lib/libXcomposite-0.4.7.tar.xz
 - libXtst-1.2.6.tar.xz f94f0b37c07d80d877f3eda2c2405cc7e62aa9842f6310354aa349e3d66a4fe5 https://www.x.org/releases/individual/lib/libXtst-1.2.6.tar.xz
+- gedit-51.1.tar.gz 9374c31a7acab13c0d6b734261da21c721bee781eaa1fdbcdc1b63ef9765e562 https://gitlab.gnome.org/World/gedit/gedit/-/archive/51.1/gedit-51.1.tar.gz
+- libgedit-gtksourceview-299.8.0.tar.gz f6a3384e12c6355ad66d38aed3c89ed8303487382f397d4408038ca9be38ccaf https://gitlab.gnome.org/World/gedit/libgedit-gtksourceview/-/archive/299.8.0/libgedit-gtksourceview-299.8.0.tar.gz
+- libgedit-amtk-5.11.0.tar.gz 173c79288f8fff59f35863f117a1910aa0e9620e50378ca8d26da54d0a222a76 https://gitlab.gnome.org/World/gedit/libgedit-amtk/-/archive/5.11.0/libgedit-amtk-5.11.0.tar.gz
+- libgedit-tepl-6.15.0.tar.gz 20a861c0973d81478eb305b1655d5b0bfd1f8f6fef409ba3cd079443e260abcf https://gitlab.gnome.org/World/gedit/libgedit-tepl/-/archive/6.15.0/libgedit-tepl-6.15.0.tar.gz
+- libgedit-gfls-0.5.1.tar.gz 3241232b73706fe6b4ba484681f9fed165c6f8aacd0f29099c191454739af7be https://gitlab.gnome.org/World/gedit/libgedit-gfls/-/archive/0.5.1/libgedit-gfls-0.5.1.tar.gz
+- libpeas-1.38.1.tar.xz e82fd328adcac1aba34b64136bdfcbbacf2b3258a8bc4e5f480a72502a611ae9 https://download.gnome.org/sources/libpeas/1.38/libpeas-1.38.1.tar.xz
+- gspell-1.14.6.tar.xz d02a6f1ff3cf324798f184062a6777302ef4b325deab277d8469d3816c69282d https://download.gnome.org/sources/gspell/1.14/gspell-1.14.6.tar.xz
+- libhandy-1.8.3.tar.xz 05b497229073ff557f10b326e074c5066f8743a302d4820ab97bcb5cd2dab087 https://download.gnome.org/sources/libhandy/1.8/libhandy-1.8.3.tar.xz
+- gsettings-desktop-schemas-51.0.tar.xz 1e2419a5f21d26c324b28ae1c00e29e9175e8b596fff385a04c2172b36652226 https://download.gnome.org/sources/gsettings-desktop-schemas/51/gsettings-desktop-schemas-51.0.tar.xz
+- adwaita-icon-theme-51.0.tar.xz ba561cf3c96305a47179fa5605856ad695c9238ea07f7093aebd9ba80c4e323b https://download.gnome.org/sources/adwaita-icon-theme/51/adwaita-icon-theme-51.0.tar.xz
+- enchant-2.8.21.tar.gz dd2a762697c463148a8f59867089a5ebf2dd1449d869f93764b76c12bcf8acc0 https://github.com/rrthomas/enchant/releases/download/v2.8.21/enchant-2.8.21.tar.gz
+- icu4c-79.1-sources.tgz 06fa63ecb521048f8082f12ad988f6b678d90cbd88aafce24cbc94902b191d99 https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-sources.tgz
+- gettext-1.0.tar.xz 71132a3fb71e68245b8f2ac4e9e97137d3e5c02f415636eb508ae607bc01add7 https://ftp.gnu.org/gnu/gettext/gettext-1.0.tar.xz
 X zlib-1.3.1.tar.gz 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23 -
 X expat-2.6.4.tar.xz a695629dae047055b37d50a0ff4776d1d45d0a4c842cf4ccee158441f55ff7ee -
 X xorgproto-2024.1.tar.xz 372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59 -
@@ -85,7 +101,8 @@ while read -r from file sum url; do
   fi
   echo "$sum  $src" | sha256sum -c --quiet - || { echo "gtk: $file does not match the pinned sha256"; exit 1; }
   dir="${file%.tar.*}"
-  [ -d "$CACHE/src/$dir" ] || tar -xf "$src" -C "$CACHE/src" --no-same-owner
+  [ -d "$CACHE/src/$dir" ] || [ -f "$CACHE/src/.$file" ] || # ICU unpacks into icu/
+    { tar -xf "$src" -C "$CACHE/src" --no-same-owner && touch "$CACHE/src/.$file"; }
 done <<< "$SOURCES"
 
 . "$ROOT/scripts/gtk-build.sh"

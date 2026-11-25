@@ -1,0 +1,18 @@
+# Ordered markers for gedit's first boot (W32-S04, make gtk-editor-smoke,
+# tests/smoke/keys/gtk-editor-1.keys): the ext2 root, the X and GTK disks,
+# burrow's login with /opt/gtk/bin in PATH, gedit in dwm, the file saved
+# with both lines, no GLib CRITICAL in gedit's log, a power-off. Pixels in
+# gtk-editor-1.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at /
+mounted at /opt/x11
+ext2 volume "GTKDATA" mounted at /opt/gtk
+editor: path /opt/x11/bin:/bin:/opt/net/bin:/opt/gtk/bin
+startx: /home/burrow/.xinitrc
+xfocus: gedit
+editor: gedit up
+startx: done
+written by the shell
+typed in gedit on burrow
+editor: log clean
+editor: first done
+burrow> poweroff

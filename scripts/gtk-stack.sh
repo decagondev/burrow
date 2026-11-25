@@ -2,7 +2,8 @@
 # drawing stack, gdk-pixbuf, atk and GTK 3 into $STAGE, then the tree for
 # /opt/gtk: the shared libraries, the demos, GTK's data, compiled GSettings
 # schemas, DejaVu (W15's pinned download) with a fontconfig of its own, and
-# a check that every library a program needs is in the tree or musl's.
+# a check that every library a program needs is in the tree or musl's;
+# since W32-S04 also gedit (gtk-gedit.sh) and Adwaita as PNGs (gtk-icons.sh).
 # Sourced by gtk-libs.sh; never run on its own. Docs: WAVE-32-gtk.md.
 
 auto freetype freetype-2.15.0 --with-zlib=yes --with-png=yes --with-bzip2=no --with-harfbuzz=no --with-brotli=no
@@ -27,17 +28,23 @@ fi
 mes gtk gtk-3.24.52 -Dx11_backend=true -Dwayland_backend=false -Dbroadway_backend=false -Dprint_backends=file \
   -Dcolord=no -Dintrospection=false -Ddemos=true -Dexamples=false -Dtests=false -Dinstalled_tests=false \
   -Dgtk_doc=false -Dman=false -Dtracker3=false -Dcloudproviders=false -Dxinerama=yes
+. "$ROOT/scripts/gtk-gedit.sh" # W32-S04
+. "$ROOT/scripts/gtk-icons.sh"
 
 # The tree for /opt/gtk: no headers, static archives or pkg-config files.
 rm -rf "$OUT" && mkdir -p "$OUT/bin" "$OUT/lib" "$OUT/share/fonts" "$OUT/etc/fonts"
 cp -P "$L"/*.so* "$OUT/lib/"
 cp "$CXXLIB/libstdc++.so.6" "$CXXLIB/libgcc_s.so.1" "$OUT/lib/" # HarfBuzz is C++
-for d in gtk-3.0 gdk-pixbuf-2.0; do [ -d "$L/$d" ] && cp -R "$L/$d" "$OUT/lib/"; done
-for b in gtk3-widget-factory gtk3-demo gtk3-icon-browser gtk-query-immodules-3.0 gtk-update-icon-cache; do
+for d in gtk-3.0 gdk-pixbuf-2.0 gedit libpeas-1.0 enchant-2; do [ -d "$L/$d" ] && cp -R "$L/$d" "$OUT/lib/"; done
+for b in gtk3-widget-factory gtk3-demo gtk3-demo-application gtk3-icon-browser gtk-query-immodules-3.0 \
+  gtk-update-icon-cache gedit; do
   [ -f "$STAGE$P/bin/$b" ] && cp "$STAGE$P/bin/$b" "$OUT/bin/"
 done
-for d in glib-2.0 gtk-3.0 themes icons; do [ -d "$STAGE$P/share/$d" ] && cp -R "$STAGE$P/share/$d" "$OUT/share/"; done
+for d in glib-2.0 gtk-3.0 themes icons gedit libgedit-gtksourceview-300 libgedit-tepl-6 gspell enchant-2; do
+  [ -d "$STAGE$P/share/$d" ] && cp -R "$STAGE$P/share/$d" "$OUT/share/"
+done
 glib-compile-schemas "$OUT/share/glib-2.0/schemas"
+"$RUNT" "$STAGE$P/bin/gtk-update-icon-cache" -q -f "$OUT/share/icons/Adwaita" # S04: no scan at start
 find "$OUT/bin" "$OUT/lib" -type f \( -name '*.so*' -o -perm -u+x \) -exec "$STRIP" --strip-unneeded {} + 2> /dev/null || true
 tar -xjf "$X11C/dl/dejavu-fonts-ttf-2.37.tar.bz2" -C "$CACHE/build" --no-same-owner
 cp "$CACHE/build/dejavu-fonts-ttf-2.37/ttf/"DejaVuSans*.ttf "$OUT/share/fonts/" # Sans and Sans Mono
@@ -48,6 +55,6 @@ cp "$ROOT/user/gtk/gtk.env" "$OUT/gtk.env"
 missing=$(for f in "$OUT"/bin/* "$OUT"/lib/*.so* $(find "$OUT/lib" -mindepth 2 -name '*.so'); do
   [ -L "$f" ] && continue
   "$T-readelf" -d "$f" 2> /dev/null | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'
-done | sort -u | while read -r n; do [ "$n" = libc.so ] || [ -e "$OUT/lib/$n" ] || echo "$n"; done)
+done | sort -u | while read -r n; do [ "$n" = libc.so ] || [ -e "$OUT/lib/$n" ] || [ -e "$OUT/lib/gedit/$n" ] || echo "$n"; done)
 [ -z "$missing" ] || { echo "gtk: not in the tree: $missing"; exit 1; }
 echo "gtk: $(ls "$OUT/lib" | grep -c '\.so') libraries, $(ls "$OUT/bin" | tr '\n' ' '), $(du -sh "$OUT" | cut -f1) -> $OUT"

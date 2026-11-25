@@ -1,0 +1,24 @@
+# Pixels of gedit's first boot (W32-S04), dumped by
+# tests/smoke/keys/gtk-editor-1.keys (make gtk-editor-smoke). Append-only.
+# gedit tiled by dwm (its bar in #005577): the header bar, its icons drawn
+# from Adwaita's PNGs (new tab at 142,47, the menu at 863,47, close at
+# 990,47 in #2e3436), line 1 highlighted as the cursor's, line 2 empty
+# (white where its text will be, the gutter without a "2")
+size  build/screen-gedit-open.ppm 1024 768
+pixel build/screen-gedit-open.ppm 10 10 #005577
+pixel build/screen-gedit-open.ppm 300 47 #dedad7
+pixel build/screen-gedit-open.ppm 142 47 #2e3436
+pixel build/screen-gedit-open.ppm 863 47 #2e3436
+pixel build/screen-gedit-open.ppm 990 47 #2e3436
+pixel build/screen-gedit-open.ppm 600 81 #eeeeec
+pixel build/screen-gedit-open.ppm 74 97 #ffffff
+pixel build/screen-gedit-open.ppm 24 100 #eeeeec
+pixel build/screen-gedit-open.ppm 600 300 #ffffff
+# after the typed line and Ctrl+S: line 2 holds text (glyphs at 74,97 and
+# 124,97), the gutter says "2", and line 2 is the highlighted one
+size  build/screen-gedit-saved.ppm 1024 768
+pixel build/screen-gedit-saved.ppm 74 97 #000000
+pixel build/screen-gedit-saved.ppm 124 97 #000000
+pixel build/screen-gedit-saved.ppm 24 100 #000000
+pixel build/screen-gedit-saved.ppm 600 100 #eeeeec
+pixel build/screen-gedit-saved.ppm 600 81 #ffffff

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # census-gtk.sh - W32-S02: which system calls do GTK 3 programs make? Runs
-# gtk3-widget-factory and gtk3-demo of build/gtk-root (make gtk) on the
+# gtk3-widget-factory and gtk3-demo of build/gtk-root (make gtk), and since
+# W32-S04 gedit (a file typed into and saved, a tab, the find bar), on the
 # host's Xvfb under strace -f, through musl's loader with the tree's
 # libraries, as burrow would run them: clicks, keys and a page change from
 # xdotool, then a polite close. Compares the names of their own calls
@@ -23,9 +24,9 @@ for t in strace Xvfb xdotool; do command -v $t >/dev/null || { echo "GTK CENSUS 
 [ -e /lib/ld-musl-x86_64.so.1 ] || { echo "GTK CENSUS FAIL: no musl loader on the host (musl-tools)"; exit 1; }
 WORK="$(mktemp -d /tmp/burrow-gtk-census.XXXXXX)"
 D=:59
-Xvfb $D -screen 0 1024x768x24 > /dev/null 2>&1 &
+Xvfb $D -screen 0 1024x768x24 > "$WORK/xvfb.log" 2>&1 &
 XV=$!
-trap 'kill $XV 2> /dev/null; rm -rf "$WORK"' EXIT
+trap 'kill $XV 2> /dev/null; cp "$WORK/xvfb.log" "$B/census-gtk-xvfb.log" 2> /dev/null; rm -rf "$WORK"' EXIT
 for _ in $(seq 50); do DISPLAY=$D xdotool getdisplaygeometry > /dev/null 2>&1 && break; sleep 0.1; done
 sed "s|/opt/gtk/share/fonts|$G/share/fonts|" "$G/etc/fonts/fonts.conf" > "$WORK/fonts.conf"
 
@@ -33,15 +34,20 @@ sed "s|/opt/gtk/share/fonts|$G/share/fonts|" "$G/etc/fonts/fonts.conf" > "$WORK/
 run() {
   local name=$1
   shift
-  env -i HOME="$WORK" DISPLAY=$D LD_LIBRARY_PATH="$G/lib" XDG_DATA_DIRS="$G/share" GSETTINGS_BACKEND=memory \
+  env -i HOME="$WORK" DISPLAY=$D LD_LIBRARY_PATH="$G/lib:$G/lib/gedit" XDG_DATA_DIRS="$G/share" GSETTINGS_BACKEND=memory \
     NO_AT_BRIDGE=1 GDK_BACKEND=x11 FONTCONFIG_FILE="$WORK/fonts.conf" \
     strace -f -qq -o "$B/census-gtk-$name.strace" "$@" > "$B/census-gtk-$name.out" 2>&1 &
   local pid=$!
   local w=""
   for _ in $(seq 100); do w=$(DISPLAY=$D xdotool search --onlyvisible --class "$name" 2> /dev/null | head -1) && [ -n "$w" ] && break; sleep 0.2; done
   [ -n "$w" ] || { echo "GTK CENSUS FAIL: $name showed no window:"; cat "$B/census-gtk-$name.out"; exit 1; }
-  DISPLAY=$D xdotool windowfocus --sync "$w" mousemove --window "$w" 600 80 click 1 key Tab key Tab type burrow
-  DISPLAY=$D xdotool key ctrl+Page_Down mousemove --window "$w" 300 300 click 1 key Down key Return
+  if [ "$name" = gedit ]; then # W32-S04: the opened file typed into, saved, then a new tab and the find bar
+    DISPLAY=$D xdotool windowfocus --sync "$w" key ctrl+End type " typed in gedit"
+    DISPLAY=$D xdotool key ctrl+s sleep 1 key ctrl+t type second key ctrl+f type tab key Escape
+  else
+    DISPLAY=$D xdotool windowfocus --sync "$w" mousemove --window "$w" 600 80 click 1 key Tab key Tab type burrow
+    DISPLAY=$D xdotool key ctrl+Page_Down mousemove --window "$w" 300 300 click 1 key Down key Return
+  fi
   sleep 2
   DISPLAY=$D xdotool windowclose "$w" 2> /dev/null || kill "$pid"
   for _ in $(seq 50); do kill -0 "$pid" 2> /dev/null || break; sleep 0.1; done
@@ -53,6 +59,11 @@ run() {
 : > "$B/census-gtk.seen.all"
 run gtk3-widget-factory "$G/bin/gtk3-widget-factory"
 run gtk3-demo "$G/bin/gtk3-demo"
+if [ -x "$G/bin/gedit" ]; then
+  echo "first line" > "$WORK/notes.txt"
+  run gedit "$G/bin/gedit" --standalone "$WORK/notes.txt"
+  grep -q "typed in gedit" "$WORK/notes.txt" || { echo "GTK CENSUS FAIL: gedit did not save notes.txt"; exit 1; }
+fi
 sort -u "$B/census-gtk.seen.all" > "$B/census-gtk.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-gtk.expected"
 new=$(comm -23 "$B/census-gtk.seen" "$B/census-gtk.expected")

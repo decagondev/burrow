@@ -1,0 +1,31 @@
+# gedit, second boot (W32-S04, make gtk-editor-smoke) on the same ext2
+# root: both lines are still in ~/notes.txt, and gedit opens the file again
+# with both on the screen; Ctrl+Q, a log-out, a power-off. The host runs
+# e2fsck and reads the file with debugfs afterwards.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type cat notes.txt; echo editor: rea''d
+key ret
+wait typed in gedit on burrow
+wait editor: read
+type printf '%s\n' 'dwm &' '(xfocus -w -t 300 gedit; sleep 3; echo editor: gedit u''p) > /dev/tty1 &' 'exec gedit notes.txt > /tmp/gedit.log 2>&1' > ~/.xinitrc; startx
+key ret
+wait editor: gedit up
+# the first boot's line on line 2
+waitpixel 124 97 #000000
+screendump build/screen-gedit-reopened.ppm
+key ctrl-q
+wait startx: done
+type grep -q CRITICAL /tmp/gedit.log || echo editor: log clea''n; echo editor: secon''d done
+key ret
+wait editor: second done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

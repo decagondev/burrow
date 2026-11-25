@@ -1,0 +1,42 @@
+# gedit, first boot (W32-S04, make gtk-editor-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root, the X and GTK disks); the login's PATH
+# has /opt/gtk/bin. The shell writes a line to ~/notes.txt and a session:
+# dwm, xfocus reporting gedit's window on the console, gedit on the file.
+# A line typed into gedit and Ctrl+S save it; the screen shows it before
+# Ctrl+Q quits; the console prints the file. gedit leaves its log in /tmp
+# (any GLib CRITICAL in it fails the smoke). Then a power-off, which syncs.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo written by the shell > notes.txt; echo editor: pa''th $PATH
+key ret
+wait editor: path /opt/x11/bin:/bin:/opt/net/bin:/opt/gtk/bin
+type printf '%s\n' 'dwm &' '(xfocus -w -t 300 gedit; sleep 3; echo editor: gedit u''p) > /dev/tty1 &' 'exec gedit notes.txt > /tmp/gedit.log 2>&1' > ~/.xinitrc; startx
+key ret
+wait editor: gedit up
+# the header bar's menu icon drawn: gedit is up and painted
+waitpixel 863 47 #2e3436
+screendump build/screen-gedit-open.ppm
+key ctrl-end
+key ret
+# keyslint: typed into X
+type typed in gedit on burrow
+# the typed line on the screen before Ctrl+S, then time for the save
+waitpixel 124 97 #000000
+key ctrl-s
+sleep 3
+screendump build/screen-gedit-saved.ppm
+key ctrl-q
+wait startx: done
+type cat notes.txt; grep -q CRITICAL /tmp/gedit.log || echo editor: log clea''n; echo editor: firs''t done
+key ret
+wait editor: first done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -1,6 +1,7 @@
 # System calls of GTK 3.24.52 (W32-S02) with glib 2.90, pango 1.58, cairo
 # 1.18 and gdk-pixbuf 2.44, built for musl with shared libraries under
-# /opt/gtk (scripts/gtk.sh), as gtk3-widget-factory and gtk3-demo make them
+# /opt/gtk (scripts/gtk.sh), as gtk3-widget-factory, gtk3-demo and (W32-S04)
+# gedit 51 (a file saved: dup, fchmod, fchown, fsync) make them
 # on the host's Xvfb under strace -f through musl's loader, driven by
 # xdotool (clicks, keys, a page change, a close). Only their own processes
 # are counted (tests/regression/census-own.py: programs under
@@ -16,14 +17,18 @@ clone 56
 close 3
 connect 42
 dup2 33
+dup 32
 eventfd2 290
 exit_group 231
 fadvise64 221
 fallocate 285
+fchmod 91
+fchown 93
 fcntl 72
 fork 57
 fstat 5
 fstatfs 138
+fsync 74
 futex 202
 getcwd 79
 getdents64 217

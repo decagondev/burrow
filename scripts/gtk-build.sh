@@ -9,7 +9,7 @@
 L="$STAGE$P/lib"
 export PATH="$HOST/bin:$PATH"
 export CC="$T-gcc" CXX="$T-g++" AR="$T-ar" RANLIB="$T-ranlib" STRIP="$T-strip" CC_FOR_BUILD=gcc
-export CFLAGS="-O2" CPPFLAGS="-I$STAGE$P/include" LDFLAGS="-L$L -Wl,-rpath,$P/lib -Wl,-rpath-link,$L"
+export CFLAGS="-O2" CPPFLAGS="-I$STAGE$P/include" LDFLAGS="-L$L -Wl,-rpath,$P/lib -Wl,-rpath-link,$L -Wl,-rpath-link,$GCCC/build/cross/x86_64-linux-musl/lib64"
 export PKG_CONFIG_LIBDIR="$L/pkgconfig:$STAGE$P/share/pkgconfig" PKG_CONFIG_SYSROOT_DIR="$STAGE" PKG_CONFIG_PATH=
 RUNT="$CACHE/build/run-target"
 CXXLIB="$GCCC/build/cross/x86_64-linux-musl/lib64" # libstdc++ and libgcc_s, for HarfBuzz (shipped in /opt/gtk/lib)
@@ -27,8 +27,8 @@ exe_wrapper = '$RUNT'
 [built-in options]
 c_args = ['-O2', '-I$STAGE$P/include']
 cpp_args = ['-O2', '-I$STAGE$P/include']
-c_link_args = ['-L$L', '-Wl,-rpath,$P/lib', '-Wl,-rpath-link,$L']
-cpp_link_args = ['-L$L', '-Wl,-rpath,$P/lib', '-Wl,-rpath-link,$L']
+c_link_args = ['-L$L', '-Wl,-rpath,$P/lib', '-Wl,-rpath-link,$L', '-Wl,-rpath-link,$CXXLIB']
+cpp_link_args = ['-L$L', '-Wl,-rpath,$P/lib', '-Wl,-rpath-link,$L', '-Wl,-rpath-link,$CXXLIB']
 [properties]
 needs_exe_wrapper = true
 sys_root = '$STAGE'

@@ -49,8 +49,9 @@ SPECIAL = {  # path: (mode, uid, gid)
 # /opt/python/bin last in PATH when the disk is there; the Qt disk's qt.env
 # and /opt/qt/bin the same way (the all-programs stick, make usb-all);
 # W30-S01: the GCCDATA disk's gcc.env and /opt/gcc/bin; W31-S01: the
-# NODEDATA disk's node.env and /opt/node/bin.
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env; do
+# NODEDATA disk's node.env and /opt/node/bin; W32-S04: the GTKDATA disk's
+# gtk.env and /opt/gtk/bin (gedit, the demos, for dmenu too).
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -65,6 +66,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/qt/bin ] && PATH=$PATH:/opt/qt/bin
 [ -d /opt/gcc/bin ] && PATH=$PATH:/opt/gcc/bin
 [ -d /opt/node/bin ] && PATH=$PATH:/opt/node/bin
+[ -d /opt/gtk/bin ] && PATH=$PATH:/opt/gtk/bin
 export PATH
 '''
 # /etc/ld-musl-x86_64.path, where musl's loader looks for shared libraries

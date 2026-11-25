@@ -1,0 +1,15 @@
+# Ordered markers for gedit's second boot (W32-S04, make gtk-editor-smoke,
+# tests/smoke/keys/gtk-editor-2.keys) on the same ext2 root: both lines of
+# ~/notes.txt are still there, gedit opens it again, no GLib CRITICAL in
+# its log, a power-off. Pixels in gtk-editor-2.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at /
+ext2 volume "GTKDATA" mounted at /opt/gtk
+written by the shell
+typed in gedit on burrow
+editor: read
+xfocus: gedit
+editor: gedit up
+startx: done
+editor: log clean
+editor: second done
+burrow> poweroff

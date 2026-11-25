@@ -57,7 +57,7 @@ dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.
 
 ## GTK programs (W32)
 
-With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `/opt/gtk/bin/gtk3-widget-factory` and `/opt/gtk/bin/gtk3-demo` from st, by their full paths (`/opt/gtk/bin` is not in `PATH` yet, so dmenu does not list them). Their settings live in memory (no D-Bus), their fonts are DejaVu, and icons come from what GTK carries until an icon theme is on the disk. `make gtk-smoke` shows both in dwm.
+With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (no D-Bus, so gedit's preferences last only while it runs), their fonts are DejaVu, and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.
 
 ## The X server (W32)
 

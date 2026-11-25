@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0101: x11-smoke's Alt+Shift+Enter opened no st once, on one CPU in the parallel suite
+- Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. It passed alone right after; W32-S01..S03's suites never hit it.
+- Severity: minor (a test's timing).
+- Root cause: not proven. dwm maps its bar (`updatebars`, which `xfocus -w dwm` sees) before it grabs its keys (`grabkeys`, the end of `setup()` in dwm 6.5), and the keys file waits one second between the two; or the chord was lost on a loaded host (BUG-0098 checks typed lines, not keys).
+- Fix: none yet. If it comes back: have the dwm waiter wait for something dwm sets after its grabs (its `_NET_SUPPORTING_WM_CHECK` comes just before them), or press the chord again when st has not appeared.
+- Regression: none yet.
+
 ### BUG-0099: the Go kernel's sleep selftest overshot once under a loaded host
 - Found: 2026-11-25, the parallel suite after BUG-0098's fix: desktop-smoke on one CPU failed on `selftest FAILED: sleep: round 0 slept 111.350379ms, want 100ms..110ms`; the same job passed alone right after.
 - Severity: minor (a test's limit; nothing in Burrow misbehaved that a program would see), but it cost a suite run.
@@ -70,6 +77,14 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0100: faccessat2 refused AT_SYMLINK_NOFOLLOW, and gedit's log had GLib CRITICALs
+- Found: 2026-11-25, W32-S04's first boot of gedit: `/tmp/gedit.log` held `g_local_file_query_exists: faccessat doesn't support supplied flags` twice; the host's run of the same gedit never asked.
+- Severity: minor (gedit worked; glib treated the name as unknown and said so).
+- Root cause: `sysFaccessat2Fn` (`kernel/proc/pathcalls.go`) took only `AT_EACCESS`; glib asks whether a name exists without following a final link (`AT_SYMLINK_NOFOLLOW`), which Linux takes, and musl passes an `EINVAL` from `faccessat2` straight back.
+- Fix: `faccessat2` takes `AT_SYMLINK_NOFOLLOW`: the walk does not follow the final link, a link exists if it is there (dangling or not), and its own permissions are rwx for everyone; other flags are still `EINVAL`.
+- Regression: `TestFaccessat2NoFollowBug0100` (a dangling link with and without the flag, a mode asked of a link, both flags together, an unknown flag); `make gtk-editor-smoke` wants no CRITICAL in gedit's log.
+- Lesson: a call's flags come from the kernel's list, again (BUG-0097): W19 implemented the one flag its first user passed.
 
 ### BUG-0098: a key lost while a line was typed, and the boot waited out its timeout
 - Found: 2026-11-24, W32-S01..S03's parallel suites: one job in each of three runs (usb-smoke's X half, python-smoke twice) hung after a typed line lost a character (`json.tool` arrived as `json.tol`); each passed alone.

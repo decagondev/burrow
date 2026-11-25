@@ -21,11 +21,14 @@ pixel build/screen-gtk-page2.ppm 600 48 #f1f0ee
 pixel build/screen-gtk-page2.ppm 700 300 #ffffff
 pixel build/screen-gtk-page2.ppm 160 300 #ffffff
 # gtk3-demo beside st: the Builder demo floats at the top left (its list
-# white, its status bar #f6f5f4, a toolbar icon drawn at 220,67), the demo's
+# white, its status bar #f6f5f4, a toolbar icon drawn at 210,65), the demo's
 # list behind it, st's black on the right
 size  build/screen-gtk-demo.ppm 1024 768
 pixel build/screen-gtk-demo.ppm 200 180 #ffffff
 pixel build/screen-gtk-demo.ppm 200 250 #f6f5f4
-pixel build/screen-gtk-demo.ppm 220 67 #8b8e88
+# W32-S04 (the user's decision, 2026-11-25): with the Adwaita icon theme on
+# the GTK disk the toolbar draws Adwaita's icons, not GTK's own; this was
+# 220,67 #8b8e88 on GTK's copy icon, now a pixel on Adwaita's
+pixel build/screen-gtk-demo.ppm 210 65 #2e3436
 pixel build/screen-gtk-demo.ppm 100 500 #ffffff
 pixel build/screen-gtk-demo.ppm 800 400 #000000

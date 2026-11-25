@@ -1,0 +1,40 @@
+gedit 51 always makes GObject introspection data (a GIR and a typelib),
+which needs gobject-introspection's scanner; only its Python plugins read
+it. An option, on by default as upstream, that Burrow's build turns off
+(W32-S04, scripts/gtk-gedit.sh).
+diff -ru a/gedit/meson.build b/gedit/meson.build
+--- a/gedit/meson.build	2026-11-25 02:48:35.478877121 +0000
++++ b/gedit/meson.build	2026-11-25 02:48:35.482877402 +0000
+@@ -186,7 +186,9 @@
+   install_dir: libgedit_shared_lib_install_dir,
+ )
+ 
+-# GObject Introspection
++# GObject Introspection (Burrow: only Python plugins read it, and gedit
++# is built without them)
++if get_option('introspection')
+ gnome.generate_gir(
+   libgedit_shared_lib,
+   sources: [
+@@ -205,6 +207,7 @@
+   install_dir_gir: get_option('datadir') / 'gedit/gir-1.0',
+   install_dir_typelib: get_option('libdir') / 'gedit/girepository-1.0',
+ )
++endif
+ 
+ libgedit_dep = declare_dependency(
+   include_directories: root_include_dir,
+diff -ru a/meson_options.txt b/meson_options.txt
+--- a/meson_options.txt	2026-11-25 02:48:35.478877121 +0000
++++ b/meson_options.txt	2026-11-25 02:48:35.482877402 +0000
+@@ -31,3 +31,10 @@
+   value: 'auto',
+   description: 'Have a GtkHeaderBar'
+ )
++
++# Burrow: GObject introspection data, which only Python plugins read
++option(
++  'introspection',
++  type: 'boolean', value: true,
++  description: 'Generate the GIR and typelib'
++)
