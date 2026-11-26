@@ -228,7 +228,7 @@ func sysSetsidFn(p *Process, _ [6]uint64) (int64, bool) {
 		}
 	}
 	p.SID, p.PGID = p.PID, p.PID
-	p.ctty = nil // a new session has no controlling terminal until TIOCSCTTY
+	p.ctty, p.noCtty = nil, true // a new session has no controlling terminal until TIOCSCTTY (BUG-0117)
 	return ok(int64(p.PID))
 }
 

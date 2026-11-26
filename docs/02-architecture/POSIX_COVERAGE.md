@@ -108,7 +108,7 @@ Status: **done** = Linux semantics for what programs use; **partial** = works, w
 | 122, 123 | `setfsuid` `setfsgid` | done | W19 | return the old fs id; set it for root, or to an id held |
 | 109 | `setpgid` | done | W10 | self or a child in the same session |
 | 111, 121 | `getpgrp` `getpgid` | done | W10 | |
-| 112, 124 | `setsid` `getsid` | done | W10 | |
+| 112, 124 | `setsid` `getsid` | done | W10 | since BUG-0117 a new session has no controlling terminal at all (not the console), so it reads any terminal without the background check (tmux's server reads its clients' terminals); `TIOCSCTTY` gives it one, `TIOCNOTTY` takes it away |
 | 110 | `getppid` | done | W10 | orphans are adopted by init (pid 1) |
 | 157 | `prctl` | partial | W10 | `PR_SET_NAME` names the calling thread since W29-S03 (16 bytes with the NUL; procfs `comm` and `stat` show it, `execve` resets it to the program's base name) and `PR_GET_NAME` reads it; anything else `-EINVAL` |
 | 158 | `arch_prctl` | partial | W9 | `ARCH_SET_FS`, `ARCH_GET_FS` (TLS); not GS |

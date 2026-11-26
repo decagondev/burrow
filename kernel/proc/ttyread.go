@@ -13,7 +13,10 @@ package proc
 // controlling one is read freely, and so is the console by the process that
 // took its keyboard with KDSKBMODE (BUG-0058): Linux's X server opens a VT of
 // its own (VT_OPENQRY), never its controlling terminal, while Burrow's one
-// console is both. Docs: docs/02-architecture/POSIX_COVERAGE.md.
+// console is both. A process with no controlling terminal at all (setsid,
+// TIOCNOTTY) reads any terminal freely (BUG-0117: tmux's server reads the
+// client's terminal, passed over a socket). Docs:
+// docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
 	"syscall"
@@ -26,7 +29,7 @@ import (
 func (t *Thread) backgroundRead(term *tty.TTY) int64 {
 	p, s := t.p, t.p.sys
 	p.mu.Lock()
-	ctty := p.ctty
+	ctty, none := p.ctty, p.noCtty
 	pgid := p.PGID
 	handled := p.actions[sigTTIN].handler != sigDFL && p.actions[sigTTIN].handler != sigIGN
 	blocked := t.sigMask&bit(sigTTIN) != 0
@@ -34,8 +37,11 @@ func (t *Thread) backgroundRead(term *tty.TTY) int64 {
 	s.mu.Lock()
 	console, v := s.tty, s.vt
 	s.mu.Unlock()
+	if none {
+		return 0 // BUG-0117: no controlling terminal, so no background
+	}
 	if ctty == nil {
-		ctty = console // the console is everyone's until TIOCSCTTY
+		ctty = console // the console is everyone's until setsid or TIOCSCTTY
 	}
 	if term != ctty {
 		return 0

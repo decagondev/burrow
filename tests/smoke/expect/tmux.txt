@@ -1,0 +1,33 @@
+# Ordered markers for tmux, fzf, ripgrep and fd on Burrow (W34-S06, make
+# tmux-smoke, tests/smoke/keys/tmux.keys): a login with TERM=linux, rg and
+# fd's checks (tests/tmux/search.sh), a tmux session on the console split
+# and detached, listed, attached again from st under dwm, fzf's pick from
+# rg's list, kill-server, no server left (the right pane's line and
+# "detached" share tmux's last redraw: the keys wait for the first). Pixels
+# in tmux.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+tmux-smoke: linux
+tx: rg count ok
+tx: rg line ok
+tx: rg glob ok
+tx: rg files ok
+tx: rg ignored ok
+tx: rg threads ok
+tx: fd name ok
+tx: fd ext ok
+tx: fd dirs ok
+tx: fd exec ok
+tx: search done
+left 42
+detached
+burrow: 1 windows
+tmux-smoke: listed
+startx: /home/burrow/.xinitrc
+tmux-smoke: st up
+tmux-smoke: picked src/notes.txt
+startx: done
+no server running
+tmux-smoke: done
+burrow> poweroff

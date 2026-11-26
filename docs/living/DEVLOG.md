@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W34-S06 tmux, fzf, ripgrep and fd
+Did:       tmux 3.5a (over libevent and ncurses, with terminfo entries), fzf 0.67 (Go), ripgrep 16 and fd 10.5 (Rust, cross-built for musl with rustup's stable toolchain, installed in WSL with the user's go-ahead), all static on the DEVDATA disk; `make tmux-census` (76 calls, all served); `make tmux-smoke`: rg and fd's checks, tmux split and detached on the console and attached again from st, fzf's pick from rg's list opened in Neovim; 14 pixel checks.
+Surprise:  tmux's client said "server exited unexpectedly" at once, yet the server lived: it got EIO reading the client's terminal, because Burrow took a process with no controlling terminal to have the console (BUG-0117). `tmux -vv`'s logs said so in one boot. On the host the census counted python3's `close_range` as tmux's: strace logged the vforked child's calls before its parent's `clone3` returned (`census-own.py` now learns parents first). tmux's release still asks configure for a yacc it never runs.
+Learned:   a program's own debug log on Burrow is often quicker than any trace of ours: tmux named the failing read and its errno.
+Next:      W34-S07, M34: the developer demo in one boot.
+Links:     WAVE-34-dev-tools.md, BUG-0117
+
 ## 2026-11-26 — W34-S05 Geany
 Did:       Geany 2.1 on the GTK disk (`scripts/gtk-geany.sh`, shared under `/opt/gtk`), its census folded into the GTK census (F9 and Shift+F9 on `tests/geany` under Xvfb), `make geany-smoke`: Geany in dwm builds `hello.c` with Burrow's gcc and runs its Makefile, "Compilation finished successfully." checked by pixel each time; 14 pixel checks.
 Surprise:  Geany finds its data from where `libgeany` is mapped. On the host its binreloc took only `r-xp` lines of `/proc/self/maps`, and the string it looks up lies in an `r--p` segment now (a patch). On Burrow no file mapping had a name at all (BUG-0115). Then every build said "Compilation failed." though `hello` was there: GLib 2.90 reaps its children with `waitid(P_PIDFD)`, which W29 had left `-EINVAL` (BUG-0116). Serving it broke Qt in the suite: forkfd took the new answer to mean "pidfds here" and forked with `CLONE_PIDFD`, which Burrow ignored; that is served now too. On the host the census hung for two hours: Geany outlived its closed window and the script waited for it (now killed), and the host's gcc failed under the tree's `LD_LIBRARY_PATH` (wrappers).

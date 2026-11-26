@@ -31,6 +31,14 @@ flowchart LR
 
 ## Open
 
+### BUG-0117: tmux's server could not read its client's terminal
+- Found: 2026-11-26, W34-S06's first tmux-smoke: `tmux new` on the console drew its status line, then the client said `[server exited unexpectedly]` and the keys went to the login shell; the server (alive, in `poll`) logged `/dev/tty1: read error: I/O error` and `lost client` (`tmux -vv`).
+- Severity: major for tmux and any daemon that reads a terminal it was handed (screen, a getty-like server).
+- Symptom: every tmux client lost its server's connection as soon as it attached.
+- Root cause: tmux's server calls `setsid` and reads the terminal its client passes over a Unix socket (`SCM_RIGHTS`). `backgroundRead` (`kernel/proc/ttyread.go`, BUG-0041) took a process with no controlling terminal (`ctty == nil`) to have the console, so the server, in a group of its own, was a background reader of the console: EIO. On Linux a process whose session has no controlling terminal is never a background reader.
+- Fix: `Process.noCtty`, set by `setsid` and `TIOCNOTTY`, cleared by `TIOCSCTTY`, inherited by fork: such a process reads any terminal freely. Processes that never left the boot's session keep the console as theirs.
+- Regression: `kernel/proc` `TestBug0117NewSessionReadsTheTerminal` (and BUG-0041's test still passes); `make tmux-smoke`.
+
 ### BUG-0116: waitid(P_PIDFD) was EINVAL, so Geany said every build failed
 - Found: 2026-11-26, W34-S05's second geany-smoke: F9 built `hello` and Shift+F9's Make printed `geany: made 42`, but Geany's Compiler tab ended each with "Compilation failed."
 - Severity: major for GLib 2.90 programs that spawn children (their exit status is lost); CPython and Node wait by pid.

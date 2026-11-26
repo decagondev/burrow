@@ -1,0 +1,22 @@
+# Pixels of tmux on Burrow (W34-S06), dumped by tests/smoke/keys/tmux.keys
+# (make tmux-smoke). Append-only.
+# st under dwm (its bar in #005577) attached to the session made on the
+# console: tmux's status line (#00cd00), the panes' border at x 508, the
+# left pane's "left 42" (its l at 7,128) and the right pane's "right 56"
+# (its r at 516,147) still there, the right pane's first cell empty
+size  build/screen-tmux-attached.ppm 1024 768
+pixel build/screen-tmux-attached.ppm 400 10 #005577
+pixel build/screen-tmux-attached.ppm 300 755 #00cd00
+pixel build/screen-tmux-attached.ppm 508 300 #242424
+pixel build/screen-tmux-attached.ppm 7 128 #e5e5e5
+pixel build/screen-tmux-attached.ppm 516 147 #e5e5e5
+pixel build/screen-tmux-attached.ppm 513 33 #000000
+pixel build/screen-tmux-attached.ppm 700 717 #000000
+# fzf's pick opened in Neovim in the right pane: the file's first line under
+# the cursor (513,33), nvim's status line (700,717); the left pane as it was
+size  build/screen-tmux-nvim.ppm 1024 768
+pixel build/screen-tmux-nvim.ppm 300 755 #00cd00
+pixel build/screen-tmux-nvim.ppm 508 300 #242424
+pixel build/screen-tmux-nvim.ppm 7 128 #e5e5e5
+pixel build/screen-tmux-nvim.ppm 513 33 #cccccc
+pixel build/screen-tmux-nvim.ppm 700 717 #e5e5e5

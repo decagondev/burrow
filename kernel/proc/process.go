@@ -38,6 +38,7 @@ type Process struct {
 	timers        [3]itimer            // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
 	cpuWatch      bool                 // a goroutine watches the CPU-time timers (itimer.go)
 	ctty          *tty.TTY             // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
+	noCtty        bool                 // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)
 	argv, envp    []string             // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
 	start         time.Duration        // since boot (/proc/<pid>/stat's starttime)
 	ended         cpuTimes             // CPU time of its threads that have ended (cputime.go, W23-S02)
@@ -199,7 +200,7 @@ func (t *Thread) forkOnto(stack uint64) int64 {
 		}
 		c.rlims[r] = l
 	}
-	c.ctty = p.ctty
+	c.ctty, c.noCtty = p.ctty, p.noCtty
 	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
 	c.cred = p.cred.clone()
 	c.actions = p.actions // pending signals are not inherited

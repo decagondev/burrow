@@ -114,13 +114,13 @@ func (p *Process) ptyIoctl(t *tty.TTY, master *ptmFile, req, arg uint64) (int64,
 		return putInt(master.m.Pending()), true
 	case req == tiocsctty:
 		p.mu.Lock()
-		p.ctty = t
+		p.ctty, p.noCtty = t, false
 		p.mu.Unlock()
 		t.SetForeground(p.PGID)
 		return 0, true
 	case req == tiocnotty:
 		p.mu.Lock()
-		p.ctty = nil
+		p.ctty, p.noCtty = nil, true
 		p.mu.Unlock()
 		return 0, true
 	}

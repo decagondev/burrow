@@ -1,0 +1,78 @@
+# tmux, fzf, ripgrep and fd on Burrow (W34-S06, make tmux-smoke): burrow
+# logs in on the screen console of go-unix.img (a fresh ext2 root; DEVDATA at
+# /opt/dev; the X disk; TMUXTESTS of tests/tmux at /mnt) with TERM=linux.
+# tests/tmux/search.sh checks rg and fd on a small tree. On the console tmux
+# starts a session, splits it, runs a command in each pane and is detached;
+# tmux ls lists it. Then startx: st attaches the same session (both panes'
+# output still there, a screendump); in it fzf picks a file from rg's list
+# and Neovim opens it (a screendump), the pick is reported on the console,
+# and kill-server ends tmux, st and the session. Expect file:
+# tests/smoke/expect/tmux.txt; pixels: tests/smoke/expect/tmux.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type mkdir -p src && printf 'tmux notes\n' > src/notes.txt && printf 'int main(void) { return 0; }\n' > src/hello.c && echo tmux-smo''ke: $TERM
+key ret
+wait tmux-smoke: linux
+type sh /mnt/search.sh /opt/dev/bin /tmp/search < /dev/null
+key ret
+wait tx: search done
+# echocheck: off
+type tmux new -s burrow
+key ret
+wait [burrow]
+sleep 2
+type echo left $((6*7))
+key ret
+wait left 42
+key ctrl-b
+key shift-5
+sleep 2
+type echo right $((7*8))
+key ret
+wait right 56
+key ctrl-b
+key d
+wait detached
+# echocheck: on
+type tmux ls; echo tmux-smo''ke: listed
+key ret
+wait burrow: 1 windows
+wait tmux-smoke: listed
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo tmux-smo''ke: st u''p) > /dev/tty1 &' 'exec st -e tmux attach -t burrow' > ~/.xinitrc; startx
+key ret
+wait tmux-smoke: st up
+sleep 4
+screendump build/screen-tmux-attached.ppm
+# keyslint: typed into X
+type nvim $(rg --files src | fzf -q notes)
+key ret
+sleep 4
+# fzf's first match is the pick: nvim opens it
+key ret
+sleep 4
+screendump build/screen-tmux-nvim.ppm
+# keyslint: typed into X
+type :q
+key ret
+sleep 2
+# keyslint: typed into X
+type echo tmux-smo''ke: picked $(rg --files src | fzf -f notes) > /dev/tty1
+key ret
+wait tmux-smoke: picked src/notes.txt
+# keyslint: typed into X
+type tmux kill-server
+key ret
+wait startx: done
+type tmux ls; echo tmux-smo''ke: done
+key ret
+wait tmux-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

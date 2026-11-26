@@ -89,3 +89,38 @@ func TestBug0058KeyboardOwnerReadsTheConsole(t *testing.T) {
 		t.Errorf("the keyboard owner's read = %d, want the line", n)
 	}
 }
+
+// BUG-0117: a process that left the session with setsid has no controlling
+// terminal, so a terminal it reads (tmux's server, given the client's
+// terminal over SCM_RIGHTS) is read freely, as on Linux; before setsid the
+// same background read is EIO.
+func TestBug0117NewSessionReadsTheTerminal(t *testing.T) {
+	r := newRig(t)
+	term := tty.New(r.console, 30, 100)
+	r.sys.SetTerminal(term)
+	p := r.spawn()
+	term.SetForeground(p.PGID)
+	child := r.call(p, 57)
+	kid := r.newestThread(p.TID())
+	if e := r.call(p, 109, uint64(child), uint64(child)); e != 0 {
+		t.Fatalf("setpgid = %d", e)
+	}
+	r.nu.Inject(proc.Request{TID: kid, Nr: 0, Args: [6]uint64{0, scratch + 64, 100}})
+	if e := r.await(kid); e != -int64(syscall.EIO) {
+		t.Fatalf("a background read before setsid = %d, want EIO", e)
+	}
+	child = r.call(p, 57) // setsid needs a process that leads no group
+	kid = r.newestThread(kid)
+	r.nu.Inject(proc.Request{TID: kid, Nr: 112}) // setsid
+	if e := r.await(kid); e != child {
+		t.Fatalf("setsid = %d, want %d", e, child)
+	}
+	r.nu.Inject(proc.Request{TID: kid, Nr: 0, Args: [6]uint64{0, scratch + 64, 100}})
+	time.Sleep(10 * time.Millisecond)
+	for _, c := range []byte("ls\r") {
+		term.Input(c)
+	}
+	if n := r.await(kid); n != 3 {
+		t.Errorf("a read by a process with no controlling terminal = %d, want the line", n)
+	}
+}

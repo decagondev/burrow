@@ -11,7 +11,10 @@ is left out, as in the other censuses. W30-S01: a <program> with a slash
 is a directory, and every program under it is the census's own (a
 toolchain: gcc, cc1, as, ld, make), wherever it is started from, so a
 process that executes one of them is counted again even when /bin/sh
-started it (make runs its recipes through the host's shell).
+started it (make runs its recipes through the host's shell). W34-S06: a
+child's first lines can come before its parent's fork returns in the log
+(python's subprocess vforks with clone3), so a first pass learns every
+child's parent and a child takes its parent's side when it first appears.
 
 Usage: python3 tests/regression/census-own.py <strace-log> <program-name | dir/>
 Docs: docs/04-plan/waves/WAVE-29-python.md, WAVE-30-gcc.md.
@@ -25,8 +28,22 @@ TARGET = re.compile(r'^"([^"]*)"')
 FORKS = {"clone", "clone3", "fork", "vfork"}
 
 
+def parents(path):
+    """Each forked pid's parent, from the fork calls' results."""
+    out = {}
+    for raw in open(path, errors="replace"):
+        m = LINE.match(raw.rstrip("\n"))
+        if m and (m.group(2) or m.group(3)) in FORKS:
+            ret = RET.search(m.group(4))
+            if ret and int(ret.group(1)) > 0:
+                out[int(ret.group(1))] = int(m.group(1))
+    return out
+
+
 def own_calls(path, program):
     prefix = "/" in program  # W30-S01: every program under a directory
+    parent = parents(path)
+    seen = set()        # pids met so far
     foreign = set()     # pids running another program
     exec_target = {}    # pid -> the path of its execve in progress
     names = set()
@@ -37,6 +54,10 @@ def own_calls(path, program):
         pid, resumed, started, rest = int(m.group(1)), m.group(2), m.group(3), m.group(4)
         call = resumed or started
         ret = RET.search(rest)
+        if pid not in seen:  # W34-S06: a child is its parent's side from its first line
+            seen.add(pid)
+            if parent.get(pid) in foreign:
+                foreign.add(pid)
         if pid in foreign and prefix and call == "execve":
             if started:
                 t = TARGET.match(rest)
