@@ -1,0 +1,79 @@
+# System calls of git 2.56.1 (W34-S01), static for musl (scripts/git.sh),
+# running tests/git/list.sh on the host under strace -f: init, add, commit,
+# log, diff, branches and a merge, tags, grep, blame, a hundred small files
+# packed by gc, fsck, clones over file:// and a push, and a clone over dumb
+# HTTP (libcurl over mbedTLS) from a python3 http.server. Only git's own
+# processes are counted (every program under build/dev-root;
+# tests/regression/census-own.py): the host's /bin/sh and sed, and the
+# server, are not. Name and Linux x86-64 number.
+# tests/regression/census-git.sh (make git-census) fails if git starts
+# using a name not listed here; kernel/proc's TestCensusGit fails if a listed
+# call has no handler, unless its line names the slice that adds it
+# (# W34-Sxx). restart_syscall is the host kernel resuming a poll that
+# git's progress timer (setitimer, SIGALRM) interrupted.
+access 21
+arch_prctl 158
+brk 12
+chdir 80
+chmod 90
+clone 56
+close 3
+connect 42
+dup 32
+dup2 33
+eventfd2 290
+exit 60
+exit_group 231
+fcntl 72
+fork 57
+fstat 5
+fsync 74
+futex 202
+getcwd 79
+getdents64 217
+geteuid 107
+getpid 39
+getrandom 318
+getsockname 51
+getsockopt 55
+gettid 186
+ioctl 16
+link 86
+lseek 8
+lstat 6
+madvise 28
+mkdir 83
+mmap 9
+mprotect 10
+munmap 11
+open 2
+pipe 22
+poll 7
+pread64 17
+prlimit64 302
+read 0
+readlink 89
+readv 19
+recvfrom 45
+rename 82
+restart_syscall 219
+rmdir 84
+rt_sigaction 13
+rt_sigprocmask 14
+sched_getaffinity 204
+select 23
+sendto 44
+set_robust_list 273
+set_tid_address 218
+setitimer 38
+setsid 112
+setsockopt 54
+socket 41
+stat 4
+symlink 88
+uname 63
+unlink 87
+utimensat 280
+wait4 61
+write 1
+writev 20

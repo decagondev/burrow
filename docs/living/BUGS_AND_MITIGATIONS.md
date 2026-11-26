@@ -39,6 +39,7 @@ flowchart LR
 
 ### BUG-0110: go-smoke's typed-ahead first keys lost at a terminal handoff
 - Found: 2026-11-25, W33-S05's parallel suite: go-smoke on one CPU. `spin`, typed ahead while `cd /etc; pwd; ls` ran, echoed its `s` before `/etc` and the shell then read `pin`; `ps`, typed ahead while `exit` left sh, echoed its `p` before the console's `burrow> ` and the console read `s`; sendkeys found no echo of `ps`, and the boot timed out after 60 s. Passed alone right after.
+- Seen again: 2026-11-26, W34-S01's parallel suite, go-smoke on one CPU: five lines in a row lost their first key (`ls` read as `e9`'s `s`, `cho hi`, `d /etc`, `pin`), and sendkeys timed out at `echo $?`'s `130` after 60 s; passed alone twice right after. Every lost key was the first of a line typed while the previous command still ran, so it is not only at a handoff of the terminal.
 - Severity: minor so far (the test types ahead; a person rarely does).
 - Root cause: not known. Both keys arrived while the terminal's foreground group was about to change (sh's `tcsetpgrp` after a job, the console taking the terminal back from sh); neither `user/sh.c` (stdio `fgets`) nor `kernel/tty` flushes input there, and on Linux both keys would survive.
 - Next: a tty host test that writes input between `tcsetpgrp` calls and reads it back; if the bytes survive there, look at who reads the console terminal between sh's exit and the console's next read.

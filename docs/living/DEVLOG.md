@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-25 — W34-S01 git for musl, and its census
+Did:       `make git` (`scripts/git.sh`): git 2.56.1 static for musl with HTTPS over the net ports' libcurl and mbedTLS, into `build/dev-root` and the ext2 DEVDATA disk at `/opt/dev` (its own CA bundle, `/opt/dev/bin` first in a login's PATH). `make git-census` runs `tests/git/list.sh` (commits, a merge, tags, gc of a hundred small files, clones, a push, a dumb-HTTP clone) under strace: 66 calls, only `restart_syscall` new (`proc/restart.go`, `-EINTR`). A trial boot ran the same list on Burrow in 8.3 s with the host's 32 lines exactly.
+Surprise:  git 2.56 builds Rust by default (`NO_RUST`; Git 3.0 will need it), and git's Makefile clears `CURL_CFLAGS` unless `CURLDIR` is set. Nothing on Burrow needed changing: W33's ext2 writes made git's small files ordinary.
+Learned:   fixed authors and dates make a git list's output a byte-for-byte test anywhere.
+Next:      W34-S02, git on Burrow over HTTPS and ssh.
+Links:     WAVE-34-dev-tools.md, PIT-137, PIT-138
+
 ## 2026-11-25 — W33 done: a file cache (M33)
 
 **Did:** the wave in five slices. A page cache for ext2's and FAT's reads, with read-ahead, an LRU and generations so nothing stale is kept (S01); programs and private file mappings map its frames, shared and copy-on-write (S02); ext2 files written in place, only their changed pages, in the background (S03); the cache taking all free memory above a low mark and giving it back before the out-of-memory killer (S04); the M33 demo and the benches' budgets (S05).
