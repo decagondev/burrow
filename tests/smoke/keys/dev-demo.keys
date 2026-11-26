@@ -1,0 +1,78 @@
+# The M34 demo (W34-S07, make dev-demo-smoke; tests/smoke/dev-demo.sh fills
+# in the @...@ values): burrow logs in on go-unix.img (a fresh ext2 root;
+# DEVDATA's git, nvim and the CA bundle; NETDATA's dbclient; the X, GTK and
+# GCCDATA disks), fetches the test CA, the ssh key and ssh-wrap from the
+# host's plain http.server and clones tests/devdemo over HTTPS. Neovim adds a
+# line to README.md on the console; under dwm Geany adds two lines to msg.h,
+# saves it and runs the Makefile (Shift+F9: gcc builds hello and it runs,
+# "Compilation finished successfully." in the Compiler tab); make runs it
+# again on the console; git commits both changes and pushes them over ssh
+# to the host, and prints the commit for the host to check.
+# Expect file: tests/smoke/expect/dev-demo.txt; pixels: dev-demo.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type wget -q -O ~/ca.pem http://host:@PORT@/ca.pem && wget -q -O ~/id http://host:@PORT@/client.key && wget -q -O ~/ssh-wrap http://host:@PORT@/ssh-wrap && chmod 600 ~/id && chmod +x ~/ssh-wrap && echo devde''mo: ready
+key ret
+wait devdemo: ready
+type export GIT_SSL_CAINFO=~/ca.pem GIT_SSH=~/ssh-wrap GIT_TEST_KEY=~/id GIT_TEST_USER=@SSHUSER@ GIT_TEST_PORT=@SSHPORT@; echo devde''mo: env set
+key ret
+wait devdemo: env set
+type git clone -q https://host:@TLSPORT@/devdemo.git && cd devdemo && git log --format=%s && echo devde''mo: cloned
+key ret
+wait devdemo: cloned
+# echocheck: off
+type nvim READ''ME.md
+key ret
+wait README.md
+sleep 3
+type Goedited in neovim on burrow
+key esc
+type :wq
+key ret
+# BUG-0114: the shell's prompt first; keys typed while nvim exits are flushed
+wait $
+# echocheck: on
+type tail -n 1 README.md; echo devde''mo: nvim done
+key ret
+wait devdemo: nvim done
+type printf '%s\n' 'dwm &' '(xfocus -w -t 300 geany; sleep 3; echo devde''mo: geany u''p) > /dev/tty1 &' 'exec geany /home/burrow/devdemo/msg.h > /tmp/geany.log 2>&1' > ~/.xinitrc; startx
+key ret
+wait devdemo: geany up
+sleep 2
+screendump build/screen-devdemo-geany.ppm
+key ctrl-end
+# keyslint: typed into X
+type #undef MSG
+key esc
+key ret
+# keyslint: typed into X
+type #define MSG "edited in geany on burrow"
+key esc
+key ret
+key ctrl-s
+sleep 2
+key shift-f9
+# "Compilation finished successfully." on the Compiler tab's fifth line
+waitpixel 296 693 #006eff
+screendump build/screen-devdemo-make.ppm
+key ctrl-q
+wait startx: done
+type make && git status --short && echo devde''mo: built
+key ret
+wait devdemo: built
+type git -c user.name=burrow -c user.email=burrow@burrow.invalid commit -qam 'devdemo: edited on burrow' && git push -q 10.0.2.2:@SSHREPO@ main && echo devde''mo: head is $(git rev-parse HEAD)
+key ret
+wait devdemo: head is
+type git log --format=%s; grep -q CRITICAL /tmp/geany.log || echo devde''mo: log clean; echo devde''mo: done
+key ret
+wait devdemo: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

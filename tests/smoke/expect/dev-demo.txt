@@ -1,0 +1,30 @@
+# Ordered markers for the M34 demo (W34-S07, make dev-demo-smoke,
+# tests/smoke/keys/dev-demo.keys): the ext2 root and the DEVDATA, GTK and
+# GCC disks; burrow's login; the clone over HTTPS (the host's one commit);
+# README.md's line from Neovim; Geany in dwm; hello built and run by make
+# with Geany's message; the commit pushed over ssh; both commits in the log;
+# no GLib CRITICAL in Geany's log; a power-off. The host checks the push
+# itself (tests/smoke/dev-demo.sh). Pixels in dev-demo.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+ext2 volume "GTKDATA" mounted at /opt/gtk
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+devdemo: ready
+devdemo: env set
+devdemo: the project as the host has it
+devdemo: cloned
+edited in neovim on burrow
+devdemo: nvim done
+startx: /home/burrow/.xinitrc
+xfocus: geany
+devdemo: geany up
+startx: done
+hello: edited in geany on burrow
+devdemo: built
+devdemo: head is
+devdemo: edited on burrow
+devdemo: the project as the host has it
+devdemo: log clean
+devdemo: done
+burrow> poweroff

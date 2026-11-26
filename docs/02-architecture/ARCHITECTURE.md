@@ -848,6 +848,45 @@ first frame is 374 ms and gedit's window 817 ms, 1.2 times the host's each
 (W32: 2.1 s and 4.2 s); Node starts in 189 ms and python3 in 105 ms;
 busybox's build on Burrow takes half its W32 time.
 
+### 7.19 Developer tools (Wave 34)
+
+W34 added no subsystem; it is ports on one more disk and the system calls
+they found missing. The `DEVDATA` ext2 disk, mounted at `/opt/dev` and first
+in a login's `PATH` (`/etc/profile`), holds git (static, HTTPS through the net
+ports' libcurl over mbedTLS with its own CA bundle in `dev.env`), Neovim (on
+musl's loader, so it can `dlopen` its tree-sitter parsers), tmux and less over
+a static ncurses with terminfo entries in `/opt/dev/share/terminfo`, fzf
+(Go) and ripgrep and fd (Rust, cross-built on the host for
+`x86_64-unknown-linux-musl`). Geany shares the GTK stack on `GTKDATA` and
+builds with `GCCDATA`'s gcc and make. git's ssh goes through NETDATA's
+`dbclient` (`GIT_SSH`).
+
+What the ports asked of the kernel and the console:
+- the screen console became a `TERM=linux` terminal for the boot's logins:
+  it answers device status and attribute queries through a reply hook
+  (`gfx.Console.SetReply`), swallows DCS strings (BUG-0113), draws into a
+  copy of its area and flushes changed rows (BUG-0112), and the serial line
+  is a queue written by a goroutine of its own (`drivers/uart/queue.go`,
+  PIT-141), so a program's console write no longer waits for COM1;
+- `/proc/<pid>/maps` names file mappings (BUG-0115: Geany finds its data
+  from where `libgeany` is mapped);
+- `waitid(P_PIDFD)` and `clone`'s `CLONE_PIDFD` (BUG-0116: GLib 2.90's child
+  watch, and Qt's forkfd once the first was served);
+- a process that called `setsid` has no controlling terminal at all, so it
+  reads any terminal without the background check (`Process.noCtty`,
+  BUG-0117: tmux's server reads its clients' terminals, passed over a Unix
+  socket with `SCM_RIGHTS`);
+- `restart_syscall` answers `-EINTR` (git's census).
+
+Each port was censused on the host under strace first (`TestCensusGit`,
+`TestCensusNvim`, `TestCensusGtk` with Geany, `TestCensusTmux`); git's own
+`t/` files (4871 cases) pass on Burrow as on the host (`make git-tests`).
+The M34 run is `make dev-demo-smoke`: burrow clones a project from the host
+over HTTPS, edits it in Neovim on the console and in Geany under dwm, builds
+and runs it with gcc, commits and pushes it over ssh, and the host's git and
+gcc check what arrived. [DEVELOPING.md](../06-guides/DEVELOPING.md) is the
+guide.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

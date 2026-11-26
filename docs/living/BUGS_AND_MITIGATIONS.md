@@ -31,6 +31,22 @@ flowchart LR
 
 ## Open
 
+### BUG-0119: cache-demo-smoke's warm read was only 1.4 times the cold under the suite's load
+- Found: 2026-11-26, W34-S07's suite (`make ACCEL=kvm test-par`): `1/cache-demo-smoke` reported `OVER read cold 37490 ms, warm 26540 ms, 1.4x` (it wants at least 1.5x); every other figure was within its budget, and 116 of 117 jobs passed.
+- Severity: minor (a flaky timing check; the cache worked: the md5 matched three times).
+- Symptom: the warm md5sum of the 1 GiB file took about twice its time alone.
+- Root cause: not settled. The ratio compares two timings taken minutes apart on one vCPU while other jobs start and stop on the host; the warm read is a million small system calls (R-09), so it is the part most slowed by a busy host. Alone (`make ACCEL=kvm SMP=1 cache-demo-smoke`) it passed at once: cold 34.1 s, warm 13.8 s, 2.5x.
+- Mitigation: none yet; if it recurs, judge the warm read by what it read from the disk (`/proc/meminfo`'s `Cached` before and after, or the disk's read counters) rather than by a ratio of wall-clock times.
+- Regression: `make cache-demo-smoke` in the suite.
+
+### BUG-0118: git log on a terminal failed: no pager
+- Found: 2026-11-26, W34-S07's first dev-demo-smoke: `git log --format=%s` typed on the console printed `error: cannot run less: No such file or directory` and `fatal: unable to execute pager 'less'`, and the boot waited out its timeout.
+- Severity: major for git on a terminal (log, diff, show, branch and help all page); git-smoke never saw it, its output went through `sed`.
+- Symptom: every paging git command failed on a terminal.
+- Root cause: git pages through `less` when its output is a terminal, and Burrow had no pager at all: busybox was built without `less` and `more`.
+- Fix: GNU less 668 static over the same ncurses as tmux, on the DEVDATA disk (`scripts/tmux.sh`), so a login has it in `PATH` beside git; `make tmux-census` drives it on a pty (its history file brought `fchmod`, `fsync` and `rename` into `census-tmux.txt`, all served).
+- Regression: `make dev-demo-smoke` runs `git log` twice on the console; `tests/tmux/pty.py`'s less checks.
+
 ### BUG-0117: tmux's server could not read its client's terminal
 - Found: 2026-11-26, W34-S06's first tmux-smoke: `tmux new` on the console drew its status line, then the client said `[server exited unexpectedly]` and the keys went to the login shell; the server (alive, in `poll`) logged `/dev/tty1: read error: I/O error` and `lost client` (`tmux -vv`).
 - Severity: major for tmux and any daemon that reads a terminal it was handed (screen, a getty-like server).

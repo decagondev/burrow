@@ -1,0 +1,20 @@
+# Pixels of the M34 demo (W34-S07), dumped by tests/smoke/keys/dev-demo.keys
+# (make dev-demo-smoke). Append-only.
+# Geany tiled by dwm (its bar in #005577) on the cloned msg.h: line 5 still
+# empty (white where Geany's string will be), the Compiler tab empty
+size  build/screen-devdemo-geany.ppm 1024 768
+pixel build/screen-devdemo-geany.ppm 400 10 #005577
+pixel build/screen-devdemo-geany.ppm 404 197 #ffffff
+pixel build/screen-devdemo-geany.ppm 600 450 #ffffff
+pixel build/screen-devdemo-geany.ppm 160 675 #ffffff
+pixel build/screen-devdemo-geany.ppm 296 693 #ffffff
+# after the two lines typed, Ctrl+S and Shift+F9: line 5's string in
+# Scintilla's orange (#ff8000), hello's "hello: edited in geany on burrow"
+# on the Compiler tab's fourth line (a glyph at 160,675) and "Compilation
+# finished successfully." on its fifth (#006eff at 296,693)
+size  build/screen-devdemo-make.ppm 1024 768
+pixel build/screen-devdemo-make.ppm 400 10 #005577
+pixel build/screen-devdemo-make.ppm 404 197 #ff8000
+pixel build/screen-devdemo-make.ppm 160 675 #000000
+pixel build/screen-devdemo-make.ppm 296 693 #006eff
+pixel build/screen-devdemo-make.ppm 600 450 #ffffff

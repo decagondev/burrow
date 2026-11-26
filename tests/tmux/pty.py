@@ -6,7 +6,8 @@
 #         client detached (C-b d), `tmux ls` sees the session, a second
 #         client attaches again and finds the panes' output, kill-server;
 #   fzf:  three names on its standard input, "bur" typed, Enter: the name it
-#         prints is the one picked.
+#         prints is the one picked;
+#   less: (W34-S07, git's pager) a 60-line file shown, a page down, q.
 # Prints "tx: ..." lines; any check that fails prints FAIL. It must never
 # leave tmux or fzf running: every child is killed on the way out.
 # Docs: docs/04-plan/waves/WAVE-34-dev-tools.md (S06).
@@ -113,11 +114,31 @@ def run_fzf(fzf, work, shell):
         except (ProcessLookupError, ChildProcessError):
             pass
 
+def run_less(less, work):
+    path = os.path.join(work, "pages.txt")
+    with open(path, "w") as f:
+        f.write("".join("line %d\n" % i for i in range(1, 61)))
+    env = {"TERM": "linux", "HOME": work, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    pid, fd = spawn([less, path], env)
+    try:
+        check("less drew", b"line 20" in read_until(fd, b"line 20", 10))
+        os.write(fd, b" ")  # a page down
+        check("less paged", b"line 40" in read_until(fd, b"line 40", 5))
+        os.write(fd, b"q")
+        check("less quit", reap(pid, fd, 10) == 0)
+    finally:
+        try:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        except (ProcessLookupError, ChildProcessError):
+            pass
+
 def main():
     bindir, work = sys.argv[1], sys.argv[2]
     shell = sys.argv[3] if len(sys.argv) > 3 else "/bin/sh"
     run_tmux(os.path.join(bindir, "tmux"), work, shell)
     run_fzf(os.path.join(bindir, "fzf"), work, shell)
+    run_less(os.path.join(bindir, "less"), work)
     print("tx: pty done", flush=True)
 
 if __name__ == "__main__":

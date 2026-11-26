@@ -5,11 +5,13 @@
 # terminals Burrow has want (linux, st-256color, xterm-256color, screen and
 # tmux and their 256-colour forms, vt100, dumb), compiled by the host's tic
 # from ncurses' own terminfo.src into <out>/share/terminfo, where the
-# DEVDATA disk's ncurses looks first (dev.env's TERMINFO_DIRS too).
+# DEVDATA disk's ncurses looks first. Since W34-S07 also GNU less 668 over
+# the same ncurses (BUG-0118: git pages through less on a terminal, and
+# busybox has no pager).
 # Downloads go once into $DEV_CACHE (default ~/.cache/burrow-dev) and are
 # refused unless their sha256 matches the pin (each project's release).
-# Adds to the DEVDATA tree (<out>, mounted at /opt/dev): bin/tmux and
-# share/terminfo. Run after scripts/git.sh, which empties <out>/bin and
+# Adds to the DEVDATA tree (<out>, mounted at /opt/dev): bin/tmux, bin/less
+# and share/terminfo. Run after scripts/git.sh, which empties <out>/bin and
 # share. The release ships cmd-parse.c, so no yacc is run (YACC=true
 # satisfies configure). Never installs anything outside <out> and the cache.
 # Docs: docs/04-plan/waves/WAVE-34-dev-tools.md (S06), PORTING.md.
@@ -26,6 +28,8 @@ LIBEVENT=2.1.12-stable
 LIBEVENT_SHA256=92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb
 NCURSES=6.5
 NCURSES_SHA256=136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6
+LESS_V=668
+LESS_SHA256=2819f55564d86d542abbecafd82ff61e819a3eec967faa36cd3e68f1596a44b8
 MOUNT=/opt/dev # where the DEVDATA disk is mounted on Burrow
 TERMS=linux,st,st-256color,xterm,xterm-256color,screen,screen-256color,tmux,tmux-256color,vt100,vt220,dumb
 
@@ -55,6 +59,8 @@ fail() { echo "tmux: $1 failed; the end of $2:"; tail -40 "$2"; exit 1; }
 fetch "https://github.com/tmux/tmux/releases/download/$TMUX_V/tmux-$TMUX_V.tar.gz" "tmux-$TMUX_V.tar.gz" "$TMUX_SHA256"
 fetch "https://github.com/libevent/libevent/releases/download/release-$LIBEVENT/libevent-$LIBEVENT.tar.gz" "libevent-$LIBEVENT.tar.gz" "$LIBEVENT_SHA256"
 fetch "https://invisible-island.net/archives/ncurses/ncurses-$NCURSES.tar.gz" "ncurses-$NCURSES.tar.gz" "$NCURSES_SHA256"
+fetch "https://www.greenwoodsoftware.com/less/less-$LESS_V.tar.gz" "less-$LESS_V.tar.gz" "$LESS_SHA256"
+unpack "less-$LESS_V.tar.gz" "less-$LESS_V"
 unpack "tmux-$TMUX_V.tar.gz" "tmux-$TMUX_V"
 unpack "libevent-$LIBEVENT.tar.gz" "libevent-$LIBEVENT"
 unpack "ncurses-$NCURSES.tar.gz" "ncurses-$NCURSES"
@@ -91,9 +97,13 @@ if [ ! -f "$CACHE/stamp/tmux-tmux" ] || [ "$0" -nt "$CACHE/stamp/tmux-tmux" ]; t
     make -j"$JOBS" >> "$log" 2>&1) || fail tmux "$log"
   touch "$CACHE/stamp/tmux-tmux"
 fi
+# less (BUG-0118): static over the same ncurses.
+build less "less-$LESS_V" --with-regex=posix CFLAGS="-O2 -I$SYS/include -I$SYS/include/ncursesw" \
+  LDFLAGS="-static -L$SYS/lib" LIBS="-lncursesw"
 mkdir -p "$OUT/bin" "$OUT/share/terminfo"
 cp "$CACHE/build/tmux-tmux/tmux" "$OUT/bin/tmux"
-"$STRIP" "$OUT/bin/tmux"
+cp "$CACHE/build/tmux-less/less" "$OUT/bin/less"
+"$STRIP" "$OUT/bin/tmux" "$OUT/bin/less"
 tic -x -o "$OUT/share/terminfo" -e "$TERMS" "$CACHE/src/ncurses-$NCURSES/misc/terminfo.src" 2> "$CACHE/build/tmux-tic.log" ||
   fail tic "$CACHE/build/tmux-tic.log"
-echo "tmux: tmux $TMUX_V (static over libevent $LIBEVENT and ncurses $NCURSES) -> $OUT/bin/tmux, $(find "$OUT/share/terminfo" -type f | wc -l) terminfo entries"
+echo "tmux: tmux $TMUX_V (static over libevent $LIBEVENT and ncurses $NCURSES) -> $OUT/bin/tmux, less $LESS_V -> $OUT/bin/less, $(find "$OUT/share/terminfo" -type f | wc -l) terminfo entries"

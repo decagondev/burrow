@@ -14,6 +14,23 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W34 done: developer tools (M34)
+
+**Did:** the wave in seven slices. git static with HTTPS over mbedTLS (S01), on Burrow against the host over HTTPS and ssh, with git's own 4871 test cases passing as on the host (S02); Neovim for musl (S03) on the screen console as a `TERM=linux` terminal and in st (S04); Geany building and running C with Burrow's gcc (S05); tmux, fzf, ripgrep and fd (S06); the M34 demo, less, the guide and the wave's docs (S07).
+
+**Surprise:** how much of the work was the terminal, not the programs: the console had to answer queries, swallow strings it did not know, scroll in memory and stop waiting for the serial line before Neovim looked right on it. The kernel gaps were small and Linux-shaped: `restart_syscall`, file names in `/proc/<pid>/maps`, `waitid(P_PIDFD)` with `CLONE_PIDFD`, and a new session with no controlling terminal.
+
+**Learned:** a program's own debug log (tmux `-vv`) or its own test suite (git's `t/`) found more, faster, than our traces; and a probe-based library (Qt's forkfd) means a system call is served whole or not at all.
+
+**Next:** W35, debugging: stopped processes, `ptrace`, strace and gdb (the order the user set on 2026-11-26).
+
+## 2026-11-26 — W34-S07 M34
+Did:       `make dev-demo-smoke` (in `make test`): Burrow clones `tests/devdemo` from the host over HTTPS, adds a line to README.md in Neovim on the console, adds two lines to msg.h in Geany and builds and runs it with Geany's Make, runs make on the console, commits and pushes over ssh; the host's git fscks the push and checks it, and its gcc runs it; 12 pixel checks, 2.7 minutes under KVM. GNU less on DEVDATA (BUG-0118). `make run-unix` and `make usb-all` carry DEVDATA. ARCHITECTURE.md §7.19, PORTING.md's "Developer tools", DEVELOPING.md, RISKS R-14.
+Surprise:  `git log` on the console stopped the first run: git pages through less, and Burrow had no pager at all. The suite: 116 of 117 jobs passed; cache-demo-smoke on one CPU read its warm file only 1.4 times faster than cold under the load (BUG-0119, open) and passed alone.
+Learned:   a demo that types what a person would type finds what a scripted test pipes around.
+Next:      W35, debugging.
+Links:     WAVE-34-dev-tools.md, BUG-0118, R-14
+
 ## 2026-11-26 — W34-S06 tmux, fzf, ripgrep and fd
 Did:       tmux 3.5a (over libevent and ncurses, with terminfo entries), fzf 0.67 (Go), ripgrep 16 and fd 10.5 (Rust, cross-built for musl with rustup's stable toolchain, installed in WSL with the user's go-ahead), all static on the DEVDATA disk; `make tmux-census` (76 calls, all served); `make tmux-smoke`: rg and fd's checks, tmux split and detached on the console and attached again from st, fzf's pick from rg's list opened in Neovim; 14 pixel checks.
 Surprise:  tmux's client said "server exited unexpectedly" at once, yet the server lived: it got EIO reading the client's terminal, because Burrow took a process with no controlling terminal to have the console (BUG-0117). `tmux -vv`'s logs said so in one boot. On the host the census counted python3's `close_range` as tmux's: strace logged the vforked child's calls before its parent's `clone3` returned (`census-own.py` now learns parents first). tmux's release still asks configure for a yacc it never runs.
