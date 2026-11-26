@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W34-S03 Neovim for musl, and its census
+Did:       `make nvim` (`scripts/nvim.sh`): Neovim 0.12.6 with its bundled dependencies, built with the ports' musl toolchain into `build/dev-root` (the DEVDATA disk). The dependencies are static; nvim runs on musl's loader so it can `dlopen` its seven tree-sitter parsers. `make nvim-census`: `tests/nvim/census.lua` headless and `tests/nvim/pty.py` (the TUI on a pty, `TERM=linux`) under strace, 57 calls, every one already served (`TestCensusNvim`).
+Surprise:  CMake found iconv's header in the host's `/usr/include` and put it on every compile line, so glibc's headers broke nvim's build; the script now names musl's and refuses a host include path. My own cleanup of LuaJIT's shared library (`find -name '*.so*' -delete`) also took the parsers. nvim waits about a second for an answer to its background-colour query before it draws (PIT-141).
+Learned:   a terminal program's census needs a pty run as well as a headless one: the TUI's start-up, its queries and SIGWINCH only show there.
+Next:      W34-S04, Neovim on Burrow in st and on the screen console with `TERM=linux`.
+Links:     WAVE-34-dev-tools.md, PIT-139, PIT-141
+
 ## 2026-11-26 — W34-S02 git on Burrow
 Did:       `make git-smoke`: burrow clones list.sh's repository from the host over HTTPS and over ssh, commits, diffs and pushes back; every line matches the host's run, and the host's own git fscks the push. Burrow's static dropbear serves ssh on the host's loopback without root. `make git-tests`: 48 of git's own t/ files on Burrow under busybox, compared case by case with the host's run: all 4871 host passes pass.
 Surprise:  test-lib takes Perl from `GIT-BUILD-OPTIONS` (`PERL_PATH`), not from PATH, so the host's run used `/usr/bin/perl` even with busybox alone in PATH: blanked for both sides. dropbear refuses an authorized_keys directory below a world-writable one (`/tmp`), so the test key lives under `$HOME`. No kernel change.

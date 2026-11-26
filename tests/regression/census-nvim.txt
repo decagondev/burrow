@@ -1,0 +1,66 @@
+# System calls of Neovim 0.12.6 (W34-S03), on musl's loader (scripts/nvim.sh),
+# under strace -f on the host: tests/nvim/census.lua headless, then
+# tests/nvim/pty.py (the terminal interface on a pty with TERM=linux). Only
+# nvim's own processes are counted (tests/regression/census-own.py): the
+# shells its jobs run and the host's python3 are not. Name and Linux x86-64
+# number. tests/regression/census-nvim.sh (make nvim-census) fails if nvim
+# starts using a name not listed here; kernel/proc's TestCensusNvim fails if
+# a listed call has no handler, unless its line names the slice that adds it
+# (# W34-Sxx).
+access 21
+arch_prctl 158
+bind 49
+brk 12
+chdir 80
+chmod 90
+clock_getres 229
+close 3
+dup 32
+dup2 33
+dup3 292
+epoll_create1 291
+epoll_ctl 233
+epoll_pwait 281
+eventfd2 290
+exit_group 231
+fcntl 72
+fork 57
+fstat 5
+fsync 74
+getcwd 79
+getdents64 217
+getpid 39
+getrandom 318
+getsockopt 55
+getuid 102
+ioctl 16
+io_uring_enter 426
+io_uring_setup 425
+listen 50
+lseek 8
+mkdir 83
+mmap 9
+mprotect 10
+munmap 11
+open 2
+pipe2 293
+read 0
+readlink 89
+readv 19
+rename 82
+rmdir 84
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+setsid 112
+setsockopt 54
+set_tid_address 218
+socket 41
+socketpair 53
+stat 4
+statx 332
+uname 63
+unlink 87
+wait4 61
+write 1
+writev 20
