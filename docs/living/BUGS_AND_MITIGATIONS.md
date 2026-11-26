@@ -130,6 +130,21 @@ flowchart LR
 - Next: if it comes back, log the evdev events Doom's X window gets (xi2test beside it) and compare with what sendkeys sent.
 - Seen again: 2026-11-25, W33-S04's parallel suite: usb-smoke on four CPUs, the same pixel `#5c0101`; passed alone right after. Twice in four suites, both on usb-smoke's X half, which points at the USB input path, not at Doom.
 
+### BUG-0104: a first touch of fresh memory costs about 55 us a page, ten times Linux
+- Found: 2026-11-25, the DATATOM demos on bare metal (an AMD Athlon 200GE): Node's AES-256-GCM ran at 112 MiB/s against 635 on the host, while SHA-256 was nearly the host's speed.
+- Severity: major for speed (every program that allocates and touches much memory: Node and V8 buffers, Python objects, JSON, compilers), not for correctness.
+- Symptom: under QEMU with KVM, AES-256-GCM in Burrow's own Node build runs at 50-54 MiB/s with the host's AMD CPU and with a Haswell model (the E73's generation) alike, though both report `aes` and `pclmulqdq`; the same binary on the host's Linux runs at 391 MiB/s. It is not AES: each `update()` returns a fresh 1 MiB buffer, and touching fresh 1 MiB buffers runs at 73 MiB/s in Burrow against 751 on Linux, while one reused buffer runs at 2000 MiB/s.
+- Root cause (measured, not yet traced): every first touch of a demand-zero page is a page fault the nucleus turns into a request the Go kernel answers (`proc/area.go`'s fill, a frame from `nu_page_alloc`, `nu_as_map`), about 55 us a page, where Linux's fault path takes a microsecond or so. File mappings already fault around (W18-S02); anonymous memory maps one page a fault.
+- Next: stamp a fault's steps with `/dev/lattrace`; fault around for anonymous areas too (map a run of zeroed frames per fault, `nu_as_map_batch`), and keep pre-zeroed frames ready; then re-measure with the demos' `crypto_bench.js` and `json_bench.js`, and Python's pool (BUG-0105).
+- Regression: none yet (a bench: fresh buffers touched against reused ones).
+
+### BUG-0105: Python's multiprocessing pool was slower on four processes than on one, on bare metal
+- Found: 2026-11-25, the DATATOM demos on an Athlon 200GE (2 cores, 4 threads) booted from the USB stick: `pi_pool.py` took 0.84 s in one process and 2.05 s in a pool of four (a 0.41x "speed-up"), while C threads gained 1.51x and Node workers 1.35x.
+- Severity: minor to major (any pool-based Python program on a real PC).
+- Root cause (suspected, not measured): starting the workers, not the work. Python 3.14 starts pools through the forkserver, a new python3 that reads its library (`python314.zip`) from PYDATA on the USB stick (bulk-only transport, slow, cold cache on its first run), then forks workers whose first touches and copy-on-write breaks each cost BUG-0104's round trip. `make python-bench` under KVM with its disks on virtio-blk measures a 3.4-3.9x pool speed-up, and 2x with the disks on IDE (BUG-0066), so the disk under the start-up matters.
+- Next: time the pool's start apart from its work on bare metal (a second run, with the page cache warm, W33); try `fork` as the start method; re-measure after BUG-0104's fix.
+- Regression: none yet.
+
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
 - Found: 2026-11-23, W31-S03, the fourth full run of Node's test list (`make node-tests`, four files at once under KVM): `test-child-process-dgram-reuseport` (a parent forks two Node children that bind one UDP port with `reusePort`) ended with `SIGSEGV`: `[proc] WARN: pid 649 (node) killed: page fault at 0x100012b1fff8 (rip 0x16d2c18)`.
 - Severity: unknown (once in four runs of the list, never in 20 runs of the file alone).

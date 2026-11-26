@@ -289,16 +289,16 @@ Why: GTK programs start eight to ten times slower than on the host because their
 - Later: writable shared file mappings (`MAP_SHARED` with `PROT_WRITE`, `msync`; decided 2026-11-25: when a census or a port asks) · block-level writes on FAT, and FAT's table waiting for the 5 s sync as ext2's metadata does (measured 2026-11-25 on an Athlon 200GE from a USB stick: 64 MiB written at 0.5 MiB/s, 2000 small files created in 324 s and removed in 263 s; a low priority, ext2 is the file system to use) · a journal (E31) · swap · `O_DIRECT`.
 
 ## E34 Developer tools
-*Exit: git, Neovim and Geany on Burrow, and a change cloned, edited, built, committed and pushed in one boot.* [W34, planned; decided 2026-11-25: after W33, before E30]
+*Exit: git, Neovim and Geany on Burrow, and a change cloned, edited, built, committed and pushed in one boot.* [W34, done]
 
-- [ ] E34.F01 As a developer, I want git over HTTPS and ssh, so that I clone, commit and push from Burrow. [W34]
-- [ ] E34.F02 As a developer, I want Neovim on the console and in st, so that I edit as I do on Linux. [W34]
-- [ ] E34.F03 As a developer, I want Geany building and running C with Burrow's GCC, so that there is a graphical IDE. [W34]
-- [ ] E34.F04 As a developer, I want tmux, fzf, ripgrep and fd, so that the terminal works as mine does on Linux. [W34]
+- [x] E34.F01 As a developer, I want git over HTTPS and ssh, so that I clone, commit and push from Burrow. [W34]
+- [x] E34.F02 As a developer, I want Neovim on the console and in st, so that I edit as I do on Linux. [W34]
+- [x] E34.F03 As a developer, I want Geany building and running C with Burrow's GCC, so that there is a graphical IDE. [W34]
+- [x] E34.F04 As a developer, I want tmux, fzf, ripgrep and fd, so that the terminal works as mine does on Linux. [W34]
 - Later: Emacs · LSP servers · lazygit · universal-ctags · the user's own Deca Editor (a C code editor with Win32 and GTK front ends, a cut-down Cursor-like editor) over the GTK stack, once its source is in version control (the user, 2026-11-25) · the user's own C3 Code (c3code.vortixwave.com), an agentic coding harness in C: its Linux server and its TUI first (a terminal program over ssh or in st), the GTK front end when it exists (the user, 2026-11-25).
 
 ## E35 Debugging and building on Burrow
-*Exit: strace and gdb (a milestone of its own) on Burrow over a real `ptrace`, and cmake, ninja and pkgconf building C and C++ projects in place.* [later, unscheduled: after the server track, or before it if debugging on Burrow starts to hurt (the user, 2026-11-25)]
+*Exit: strace and gdb (a milestone of its own) on Burrow over a real `ptrace`, and cmake, ninja and pkgconf building C and C++ projects in place.* [W35, planned (the user, 2026-11-26): ptrace, strace, then gdb as M35; cmake, ninja and pkgconf may follow]
 
 Why: a port that fails on Burrow is debugged today by reproducing it on the host; `strace` and `gdb` on Burrow would serve every later port. The nucleus already hands Go a stopped thread's registers (`nu_uthread_regs`), so `ptrace` starts from there.
 
@@ -316,6 +316,7 @@ Why: two more languages people use, and both shapes are known: OpenJDK has suppo
 - [ ] E36.F01 As a kernel dev, I want a page fault delivered to a program's SIGSEGV handler with the fault address and registers it may change before resuming, so that runtimes that use faults (HotSpot's null checks and safepoint polls, CoreCLR's NullReferenceException) work. (The shared hard part: whichever runtime comes first does it.)
 - [ ] E36.F02 As a developer, I want a JDK (jlink-trimmed) running, `javac` compiling on Burrow, its census and part of its own tests, so that Java programs run. (Watch: class-space address hints below 32 GiB; `-XX:-UsePerfData`, as writable shared file mappings are later.)
 - [ ] E36.F03 As a developer, I want the .NET SDK running `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, and a Kestrel server the host fetches from, so that C# programs run. (Needs a shared OpenSSL 3 for HTTPS, ICU or invariant globalization, telemetry off; W^X double mapping over memfd, or `DOTNET_EnableWriteXorExecute=0`.)
+- [ ] E36.F04 As a developer, I want the Go toolchain on Burrow (the official linux-amd64 release, static Go binaries, on a `GODATA` disk at `/opt/go`, `CGO_ENABLED=0`), its census, and `go build`, `go test` and `go vet` on a small module compared with the host's, so that Go programs are built on Burrow; then Burrow's own Go kernel (`kernel/cmd/kernel`, vendored) built on Burrow and matching the host's build byte for byte. About one to three slices, the cheapest language here: nothing to build, no C toolchain. (Watch: `flock` is granted, not kept, so two `go` commands sharing the build cache may need real locks; modules offline with `-mod=vendor` or from a local proxy on the host, like W31's npm registry; BUG-0104's fault cost slows builds. Added 2026-11-26.)
 - Later: Maven or Gradle offline · building either runtime from source.
 
 ## E37 Reverse engineering
@@ -355,7 +356,7 @@ Why: the real PCs' onboard Ethernet has no cable to plug into, and a Wi-Fi drive
 - Later: iPhone tethering (Apple's own protocol, `ipheth`, needing the phone's trust pairing) · USB Ethernet adapters (Realtek RTL8153) · real Wi-Fi by chip (a TP-Link dongle: AR9271 is the open, easier one; Realtek ones are harder) with WPA2 through `wpa_supplicant`.
 
 ## E30 A secure server
-*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W34, planned; `docs/research/SECURITY_AND_SERVER.md`]
+*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); `docs/research/SECURITY_AND_SERVER.md`]
 
 - [ ] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules).
 - [ ] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, ASLR and W^X, so that services run with only what they need.

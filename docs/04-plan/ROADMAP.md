@@ -38,7 +38,9 @@
 | M31 | Node.js and npm | Node.js with its JIT serves the host and fetches over HTTPS; its own tests pass or are named; npm installs packages from a local registry, a native addon built by node-gyp on Burrow; `make node-demo-smoke` in one boot, `make node-bench` beside the host | W31 |
 | M32 | GTK | Xorg 21.1 with XKB and XInput 2; GTK's widget factory, gedit saving to the ext2 home and Qt over xcb in dwm windows beside st, NetSurf and Doom; `make gtk-demo-smoke` in one session, `make gtk-bench` beside the host | W32 |
 | M33 | A file cache | the second start of gedit, Node and python3 reads nothing from the disk and maps shared pages; a 1 GiB file written and read back in blocks; a memory hog beside a full cache runs; `make cache-demo-smoke` in one boot, the benches' budgets tightened | W33 |
-| M34 | Developer tools | burrow clones a repository over HTTPS, edits it in Neovim and Geany, builds it with GCC, commits and pushes it to the host in one boot (planned, E34) | W34 |
+| M34 | Developer tools | burrow clones a repository over HTTPS, edits it in Neovim and Geany, builds it with GCC, commits and pushes it to the host in one boot; `make dev-demo-smoke` | W34 |
+| M35 | Debugging | strace and gdb on Burrow over a real `ptrace`: a program stepped, a breakpoint hit, a crash's backtrace read (planned, E35) | W35 |
+| M36 | Bare metal and speed | page faults near Linux's cost (BUG-0104), the process pool scaling (BUG-0105), a Realtek RTL8111 driver for the E73s; the DATATOM demos again on a real PC (planned) | W36 |
 
 ```mermaid
 flowchart TB
@@ -56,14 +58,14 @@ flowchart TB
     end
     subgraph desk["Desktop"]
         direction LR
-        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> X["later: a secure server, Firefox,<br/>SDL2, QEMU, KVM"]
+        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> X["later: a secure server, Firefox,<br/>SDL2, QEMU, KVM"]
     end
     boot --> core --> unix --> desk
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33 done;
-    class W34 next;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34 done;
+    class W35 next;
     class X later;
 ```
 
