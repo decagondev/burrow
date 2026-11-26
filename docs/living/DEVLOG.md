@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W34-S02 git on Burrow
+Did:       `make git-smoke`: burrow clones list.sh's repository from the host over HTTPS and over ssh, commits, diffs and pushes back; every line matches the host's run, and the host's own git fscks the push. Burrow's static dropbear serves ssh on the host's loopback without root. `make git-tests`: 48 of git's own t/ files on Burrow under busybox, compared case by case with the host's run: all 4871 host passes pass.
+Surprise:  test-lib takes Perl from `GIT-BUILD-OPTIONS` (`PERL_PATH`), not from PATH, so the host's run used `/usr/bin/perl` even with busybox alone in PATH: blanked for both sides. dropbear refuses an authorized_keys directory below a world-writable one (`/tmp`), so the test key lives under `$HOME`. No kernel change.
+Learned:   the same busybox on both sides makes a test suite's differences the kernel's; anything the host has beyond it has to be taken away explicitly.
+Next:      W34-S03, Neovim for musl and its census.
+Links:     WAVE-34-dev-tools.md, PIT-137, PIT-138
+
 ## 2026-11-25 — W34-S01 git for musl, and its census
 Did:       `make git` (`scripts/git.sh`): git 2.56.1 static for musl with HTTPS over the net ports' libcurl and mbedTLS, into `build/dev-root` and the ext2 DEVDATA disk at `/opt/dev` (its own CA bundle, `/opt/dev/bin` first in a login's PATH). `make git-census` runs `tests/git/list.sh` (commits, a merge, tags, gc of a hundred small files, clones, a push, a dumb-HTTP clone) under strace: 66 calls, only `restart_syscall` new (`proc/restart.go`, `-EINTR`). A trial boot ran the same list on Burrow in 8.3 s with the host's 32 lines exactly.
 Surprise:  git 2.56 builds Rust by default (`NO_RUST`; Git 3.0 will need it), and git's Makefile clears `CURL_CFLAGS` unless `CURLDIR` is set. Nothing on Burrow needed changing: W33's ext2 writes made git's small files ordinary.

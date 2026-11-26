@@ -1,0 +1,20 @@
+# Ordered markers for git on Burrow (W34-S02, make git-smoke,
+# tests/smoke/keys/git.keys): burrow logs in on an ext2 root, finds git on
+# the DEVDATA disk, runs tests/git/list.sh and tests/git/remote.sh (HTTPS
+# and ssh against the host); tests/git/compare.py then compares every line
+# with the host's run. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+git version 2.56.1
+/opt/dev/bin/git
+/opt/net/bin/dbclient
+git-smoke: ready
+gl: git: fsck clean
+gl: git: list done
+git-smoke: list exit 0
+git-smoke: env set
+gr: git: https clone fsck clean
+gr: git: remote done
+git-smoke: remote exit 0
+burrow> poweroff

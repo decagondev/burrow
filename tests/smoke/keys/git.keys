@@ -1,0 +1,39 @@
+# git on Burrow (W34-S02, make git-smoke; tests/smoke/git-net.sh fills in
+# the @...@ values): burrow logs in on go-unix.img (a fresh ext2 root;
+# DEVDATA at /opt/dev, git first in PATH; NETDATA's dbclient; the GITTESTS
+# disk of tests/git at /mnt), fetches the test CA and the ssh key from the
+# host's plain http.server, runs tests/git/list.sh in the home and then
+# tests/git/remote.sh against the host: a clone over HTTPS, a clone over ssh
+# from Burrow's dropbear running on the host, a commit, a diff, a push.
+# Every output line is prefixed ("gl: ", "gr: ") for tests/git/compare.py.
+# Expect file: tests/smoke/expect/git.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type git --version; for p in git dbclient; do command -v $p; done
+key ret
+wait /opt/net/bin/dbclient
+type wget -q -O ~/ca.pem http://host:@PORT@/ca.pem && wget -q -O ~/id http://host:@PORT@/client.key && chmod 600 ~/id && cp /mnt/ssh-wrap.sh ~/ssh-wrap && chmod +x ~/ssh-wrap && echo git-smo''ke: ready
+key ret
+wait git-smoke: ready
+type set -o pipefail; time sh /mnt/list.sh ~/list 2>~/list.err | sed 's/^/gl: /'; echo git-smo''ke: list exit $?
+key ret
+wait git-smoke: list exit
+type export GIT_SSH=~/ssh-wrap GIT_TEST_KEY=~/id GIT_TEST_USER=@SSHUSER@ GIT_TEST_PORT=@SSHPORT@ GIT_SSL_CAINFO=~/ca.pem; echo git-smo''ke: env set
+key ret
+wait git-smoke: env set
+type time sh /mnt/remote.sh ~/remote https://host:@TLSPORT@/pub.git 10.0.2.2:@SSHREPO@ 2>~/remote.err | sed 's/^/gr: /'; echo git-smo''ke: remote exit $?
+key ret
+wait git-smoke: remote exit
+type tail -3 ~/list.err ~/remote.err; echo git-smo''ke: errors shown
+key ret
+wait git-smoke: errors shown
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

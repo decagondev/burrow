@@ -1,0 +1,13 @@
+# Ordered markers for git's own tests on Burrow (W34-S02, make git-tests,
+# tests/smoke/keys/git-tests.keys): burrow logs in on an ext2 root, the
+# GITSUITE disk is at /mnt, every listed file runs and the results are
+# synced; tests/git/t-compare.py then compares them case by case with the
+# host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+ext2 volume "GITSUITE" mounted at /mnt
+burrow login: burrow
+gt: t0001-init.sh exit
+git-tests: done
+git-tests: synced
+burrow> poweroff

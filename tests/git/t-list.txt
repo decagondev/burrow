@@ -1,0 +1,57 @@
+# git's own test files (W34-S02) that make git-host-tests and make git-tests
+# run with tests/git/run-t.sh, one per line: repository set-up, attributes
+# and ignores, parse-options and paths, run-command and simple IPC (Unix
+# sockets), the credential cache daemon, the index and read-tree merges,
+# config and refs (lock files: PIT-138), reflogs and fsck, worktrees,
+# branches, rebase, rm, add, stash, renames, tar archives, packs and their
+# indexes, prune, send-pack and fetch-pack, clone, rev-list, for-each-ref,
+# mv, tags, status, reset, checkout, commit, merge, grep, and fsmonitor's
+# daemon (inotify). Each runs in 20 s or less on the host.
+t0001-init.sh
+t0002-gitfile.sh
+t0003-attributes.sh
+t0008-ignores.sh
+t0020-crlf.sh
+t0021-conversion.sh
+t0040-parse-options.sh
+t0052-simple-ipc.sh
+t0060-path-utils.sh
+t0061-run-command.sh
+t0070-fundamental.sh
+t0090-cache-tree.sh
+t0301-credential-cache.sh
+t1000-read-tree-m-3way.sh
+t1001-read-tree-m-2way.sh
+t1050-large.sh
+t1300-config.sh
+t1400-update-ref.sh
+t1410-reflog.sh
+t1450-fsck.sh
+t1500-rev-parse.sh
+t2018-checkout-branch.sh
+t2400-worktree-add.sh
+t3000-ls-files-others.sh
+t3200-branch.sh
+t3400-rebase.sh
+t3600-rm.sh
+t3700-add.sh
+t3903-stash.sh
+t4001-diff-rename.sh
+t5000-tar-tree.sh
+t5300-pack-object.sh
+t5302-pack-index.sh
+t5304-prune.sh
+t5400-send-pack.sh
+t5500-fetch-pack.sh
+t5601-clone.sh
+t6000-rev-list-misc.sh
+t6300-for-each-ref.sh
+t7001-mv.sh
+t7004-tag.sh
+t7060-wtstatus.sh
+t7102-reset.sh
+t7201-co.sh
+t7501-commit-basic-functionality.sh
+t7527-builtin-fsmonitor.sh
+t7600-merge.sh
+t7810-grep.sh

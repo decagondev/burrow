@@ -1,0 +1,5 @@
+# git's test cases (W34-S02) that pass on the host and not on Burrow, one
+# per line: a file ("t5601-clone.sh") or a case ("t5601-clone.sh 12"), with
+# the reason after a '#': a BUG-NNNN, or a limit Burrow names
+# (POSIX_COVERAGE.md). tests/git/t-compare.py fails on any other difference,
+# and reports a name listed here that passes again.

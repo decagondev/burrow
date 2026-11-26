@@ -1,0 +1,26 @@
+# git's own tests on Burrow (W34-S02, make git-tests): burrow logs in on
+# go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev; the GITSUITE disk at
+# /mnt) and runs tests/git/run-t.sh over tests/git/t-list.txt, four files at
+# a time, the trash directories on the ext2 root; a "gt: " line per finished
+# file goes to the console. The results stay in ~/git-tests.out, which make
+# git-tests reads back with debugfs for tests/git/t-compare.py.
+# Expect file: tests/smoke/expect/git-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type GIT_TESTS_PROGRESS=/dev/tty sh /mnt/run-t.sh /mnt /mnt/t-list.txt ~/gt 4 1200 /opt/dev/bin > ~/git-tests.out 2>&1; tail -1 ~/git-tests.out | sed 's/^gt:/git-tests:/'
+key ret
+wait git-tests: done
+wait $
+type sync; echo git-tes''ts: synced
+key ret
+wait git-tests: synced
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
