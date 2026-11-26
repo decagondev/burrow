@@ -115,6 +115,11 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	if wouldBlock(f, pollOut) {
 		return -int64(syscall.EAGAIN)
 	}
+	if tf, isT := device(f).(ttyFile); isT { // TOSTOP: a background job's write (W35-S01)
+		if e := t.backgroundWrite(tf.t); e != 0 {
+			return e
+		}
+	}
 	b, e := p.fsizeLimited(f, b, -1) // RLIMIT_FSIZE (fsize.go)
 	if e < 0 {
 		return e

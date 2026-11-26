@@ -51,6 +51,27 @@ key ret
 wait st: typed
 sleep 2
 screendump build/screen-x11-st.ppm
+# W35-S01: job control on st's pseudo-terminal: ^Z stops a foreground
+# sleep, jobs says so, fg brings it back and ^C ends it
+# keyslint: typed into X (st echoes it; the marker reaches the console by /dev/tty1)
+type sleep 30
+key ret
+sleep 1
+key ctrl-z
+sleep 1
+# keyslint: typed into X (st echoes it; the marker reaches the console by /dev/tty1)
+type jobs > /tmp/jobs.txt; echo st jo''b: $(grep -c Stopped /tmp/jobs.txt) stopped > /dev/tty1
+key ret
+wait st job: 1 stopped
+# keyslint: typed into X (st echoes it; the marker reaches the console by /dev/tty1)
+type fg
+key ret
+sleep 1
+key ctrl-c
+# keyslint: typed into X (st echoes it; the marker reaches the console by /dev/tty1)
+type echo st jo''b ended $? > /dev/tty1
+key ret
+wait st job ended 130
 type exit
 key ret
 wait st says 42

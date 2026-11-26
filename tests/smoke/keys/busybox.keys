@@ -23,6 +23,26 @@ wait sleeping
 key ctrl-c
 type echo status $?
 key ret
+# W35-S01: job control: ^Z stops a foreground job, jobs lists it stopped,
+# bg runs it on in the background, fg brings it back, ^C ends it
+type sh -c 'echo nap''ping; exec sleep 30'
+key ret
+wait napping
+key ctrl-z
+sleep 1
+type jobs; echo job''s listed
+key ret
+wait jobs listed
+type bg; sleep 1; jobs; echo jo''b in the background
+key ret
+wait job in the background
+type fg
+key ret
+sleep 1
+key ctrl-c
+type echo jo''b status $?
+key ret
+wait job status
 type exit
 key ret
 wait burrow>

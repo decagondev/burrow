@@ -29,6 +29,7 @@ const (
 	ECHOE  = 0x10
 	ECHOK  = 0x20
 	ECHONL = 0x40
+	TOSTOP = 0x100 // a background job's write raises SIGTTOU (kernel/proc, W35-S01)
 	IEXTEN = 0x8000
 
 	VINTR  = 0 // c_cc indices

@@ -16,6 +16,12 @@ BusyBox v1.36.1
 n1n2n3
 sleeping
 status 130
+napping
+[1]+  Stopped                    sh -c
+jobs listed
+[1]+  Running                    sh -c
+job in the background
+job status 130
 # exit
 burrow> run /bin/busybox vi /tmp/v.txt
 '/tmp/v.txt' 2L, 26C

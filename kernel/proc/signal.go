@@ -56,11 +56,11 @@ type sigaction struct{ handler, flags, restorer, mask uint64 }
 
 func bit(sig int) uint64 { return 1 << (sig - 1) }
 
-// ignoredByDefault: SIG_DFL means "ignore" (job control stops count as
-// ignore until stopped processes exist).
+// ignoredByDefault: SIG_DFL means "ignore" (SIGCONT's continuing happens
+// when it is sent, stop.go; since W35-S01 the stop signals stop).
 func ignoredByDefault(sig int) bool {
 	switch sig {
-	case sigCHLD, sigCONT, sigURG, sigWINCH, sigSTOP, sigTSTP, sigTTIN, sigTTOU:
+	case sigCHLD, sigCONT, sigURG, sigWINCH:
 		return true
 	}
 	return false
@@ -87,8 +87,16 @@ func (p *Process) discarded(sig int) bool {
 // ring 3, it stops at its next tick (Interrupt).
 func (p *Process) send(sig int, info sigInfo) {
 	p.mu.Lock()
-	if p.exited || sig < 1 || sig > nSig || len(p.threads) == 0 || p.discarded(sig) {
+	if p.exited || sig < 1 || sig > nSig || len(p.threads) == 0 {
 		p.mu.Unlock() // init (no threads) takes no signals
+		return
+	}
+	continued := p.jobControlLocked(sig) // W35-S01: SIGCONT continues even when ignored
+	if p.discarded(sig) {
+		p.mu.Unlock()
+		if continued {
+			p.notifyParent(cldContinued, sigCONT)
+		}
 		return
 	}
 	p.pending |= bit(sig)
@@ -109,6 +117,9 @@ func (p *Process) send(sig int, info sigInfo) {
 		target.wakeLocked()
 	}
 	p.mu.Unlock()
+	if continued {
+		p.notifyParent(cldContinued, sigCONT)
+	}
 	if target != nil {
 		p.sys.nu.Interrupt(target.nt)
 	}
@@ -118,8 +129,16 @@ func (p *Process) send(sig int, info sigInfo) {
 func (t *Thread) send(sig int, info sigInfo) {
 	p := t.p
 	p.mu.Lock()
-	if p.exited || t.exited || sig < 1 || sig > nSig || p.discarded(sig) {
+	if p.exited || t.exited || sig < 1 || sig > nSig {
 		p.mu.Unlock()
+		return
+	}
+	continued := p.jobControlLocked(sig) // a stop or SIGCONT acts on the whole process
+	if p.discarded(sig) {
+		p.mu.Unlock()
+		if continued {
+			p.notifyParent(cldContinued, sigCONT)
+		}
 		return
 	}
 	t.pending |= bit(sig)
@@ -129,6 +148,9 @@ func (t *Thread) send(sig int, info sigInfo) {
 		t.wakeLocked()
 	}
 	p.mu.Unlock()
+	if continued {
+		p.notifyParent(cldContinued, sigCONT)
+	}
 	if deliverable {
 		p.sys.nu.Interrupt(t.nt)
 	}
@@ -192,6 +214,8 @@ func (t *Thread) finish(res int64, nr uint64) {
 // finishLeavingReply is finish without its plain answer: true when the
 // caller must still send res (no signal ran; the thread lives), which the
 // dispatcher sends with its next wait (W25-S03, quick.go).
+// The calling thread is held, unanswered, while its process is stopped
+// (stop.go); a stop never waits on the dispatcher.
 func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 	p, s := t.p, t.p.sys
 	p.mu.Lock()
@@ -214,6 +238,15 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 			t.sigMask, t.suspended = t.suspendMask, false
 		}
 		p.mu.Unlock()
+		if p.isStopped() { // W35-S01: the answer waits for SIGCONT
+			var r Regs
+			if s.nu.Regs(t.nt, &r, false) == nil {
+				r.RAX = uint64(res)
+				if t.holdStopped(r) {
+					return false
+				}
+			}
+		}
 		return true
 	}
 	var r Regs
@@ -222,7 +255,8 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 		return false
 	}
 	r.RAX = uint64(res)
-	if res == -int64(syscall.EINTR) && act.flags&saRestart != 0 && !neverRestarted[nr] && nr != sysRtSigreturn {
+	restart := act.flags&saRestart != 0 && !neverRestarted[nr] || stopsAtDefault(sig, act) // no handler runs for a stop: ERESTARTSYS (W35-S01)
+	if res == -int64(syscall.EINTR) && restart && nr != sysRtSigreturn {
 		r.RIP -= 2 // back onto the SYSCALL instruction: the call runs again
 		r.RAX = nr
 	}
@@ -239,6 +273,17 @@ func (t *Thread) deliver(sig int, act sigaction, info sigInfo, r *Regs) bool {
 	switch {
 	case act.handler == sigIGN || act.handler == sigDFL && ignoredByDefault(sig):
 		return t.resume(r)
+	case stopsAtDefault(sig, act) && sig != sigSTOP && p.sys.orphanedGroup(p.PGID):
+		return t.resume(r) // a terminal's stop in an orphaned group is dropped, as on Linux
+	case stopsAtDefault(sig, act): // W35-S01: the whole process stops (stop.go)
+		p.mu.Lock()
+		if t.suspended { // a restarted rt_sigsuspend sets its mask again
+			t.sigMask, t.suspended = t.suspendMask, false
+		}
+		p.mu.Unlock()
+		p.groupStop(sig)
+		go t.afterStop(*r)
+		return false
 	case act.handler == sigDFL || sig == sigKILL:
 		p.exit(0, sig, "")
 		return false
@@ -292,11 +337,15 @@ func (t *Thread) stopped(fault bool, sig int, info sigInfo, rip uint64) {
 		return
 	}
 	sig, act, si := t.takeSignal()
-	if sig != 0 {
-		var r Regs
-		if s.nu.Regs(t.nt, &r, false) != nil || !t.deliver(sig, act, si, &r) {
-			return
-		}
+	var r Regs
+	if s.nu.Regs(t.nt, &r, false) != nil {
+		return
+	}
+	if sig != 0 && !t.deliver(sig, act, si, &r) {
+		return
+	}
+	if t.holdStopped(r) { // W35-S01: another thread stopped the process
+		return
 	}
 	s.nu.Reply(t.nt, 0)
 }

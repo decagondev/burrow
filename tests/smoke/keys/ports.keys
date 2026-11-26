@@ -90,6 +90,11 @@ wait burrow>
 type run /bin/vdsotest
 key ret
 wait vdsotest: ok
-wait burrow> 
+wait burrow>
+# W35-S01: stopped processes, their waits and SIGCHLD (passed on the host's Linux first)
+type run /bin/stoptest
+key ret
+wait stoptest: ok
+wait burrow>
 type poweroff
 key ret

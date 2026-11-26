@@ -112,6 +112,8 @@ func (s *System) Processes() []Info {
 			state = "kernel"
 		case p.zombie:
 			state = "zombie"
+		case p.isStopped():
+			state = "stopped"
 		}
 		out = append(out, Info{p.PID, p.PPID, p.PGID, state, p.Path})
 	}

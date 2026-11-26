@@ -96,7 +96,7 @@ func statm(p *Proc) string {
 	return fmt.Sprintf("%d %d 0 0 0 0 0\n", p.SizeBytes/pageBytes, p.RSSBytes/pageBytes)
 }
 
-var stateNames = map[byte]string{'R': "R (running)", 'S': "S (sleeping)", 'Z': "Z (zombie)"}
+var stateNames = map[byte]string{'R': "R (running)", 'S': "S (sleeping)", 'T': "T (stopped)", 'Z': "Z (zombie)"}
 
 // status is /proc/<pid>/status: "Key:\tvalue" lines; a zombie and the
 // kernel's init have no memory lines, as on Linux.

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W35-S01 Stopped processes and job control
+Did:       SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU stop a whole process and SIGCONT continues it (`kernel/proc/stop.go`), with `wait4`'s WUNTRACED/WCONTINUED, `waitid`'s WSTOPPED/WCONTINUED, SIGCHLD's CLD_STOPPED/CLD_CONTINUED, `/proc`'s T, SIGTTIN on a background read and SIGTTOU on a background write with TOSTOP; `user/stoptest` on the host and in `make ports-smoke`; busybox ash's Ctrl-Z, `jobs`, `bg`, `fg` in busybox-smoke and in st in x11-smoke.
+Surprise:  how little the nucleus needed: nothing. A stopped thread is one whose answer Go has not sent, so the stop is a goroutine holding the saved registers. And the first SIGTSTP test passed by doing nothing: the child's group was orphaned (its parent's parent is init, in another session), where Linux drops terminal stops too. The suite: 116 of 117 jobs passed; storage-smoke on one CPU failed the Go kernel's gc_stress boot check under the load (BUG-0120, open, BUG-0021 again) and passed alone. A helper script's edit of ports.keys had failed on a trailing space in the file, and its run went on and passed without stoptest: caught before the commit.
+Learned:   keep a stop off the dispatcher by construction (a goroutine for every held thread), not by checks at each caller.
+Next:      W35-S02, ptrace: attach, registers and memory.
+Links:     WAVE-35-debugging.md, PIT-142, PIT-143
+
 ## 2026-11-26 — W34 done: developer tools (M34)
 
 **Did:** the wave in seven slices. git static with HTTPS over mbedTLS (S01), on Burrow against the host over HTTPS and ssh, with git's own 4871 test cases passing as on the host (S02); Neovim for musl (S03) on the screen console as a `TERM=linux` terminal and in st (S04); Geany building and running C with Burrow's gcc (S05); tmux, fzf, ripgrep and fd (S06); the M34 demo, less, the guide and the wave's docs (S07).

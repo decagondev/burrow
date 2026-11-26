@@ -2,9 +2,9 @@ package proc
 
 // waitid.go - waitid(2) (W15-S02: Qt's QProcess reaps its children with
 // it) and the child search it shares with wait4; since BUG-0116 also
-// P_PIDFD (GLib 2.90's child watch). Only exits are reported:
-// there are no stopped processes yet, so WSTOPPED and WCONTINUED find
-// nothing. Docs: docs/02-architecture/POSIX_COVERAGE.md.
+// P_PIDFD (GLib 2.90's child watch). Since W35-S01 a child's stop
+// (WSTOPPED, wait4's WUNTRACED) and continue (WCONTINUED) are reported once
+// each (stop.go). Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -41,48 +41,90 @@ func (p *Process) childExited() {
 	p.childGen = make(chan struct{})
 }
 
-// waitChild waits for a child that match accepts to be a zombie and
-// returns it, reaped unless keep. -ECHILD when no child matches; with
-// noHang, (nil, 0) when none has exited yet; -EINTR on a signal.
-func (t *Thread) waitChild(match func(c *Process) bool, noHang, keep bool) (*Process, int64) {
+// waited is what a wait found: the child and what happened to it
+// (cldExited/cldKilled from its exit, cldStopped or cldContinued) with the
+// signal of a stop.
+type waited struct {
+	c         *Process
+	code, sig int
+}
+
+// status is wait4's status word for w.
+func (w waited) status() uint64 {
+	switch w.code {
+	case cldStopped:
+		return uint64(w.sig&0xFF)<<8 | 0x7F
+	case cldContinued:
+		return 0xFFFF
+	}
+	return w.c.waitStatus()
+}
+
+// waitChild waits for a child that match accepts to have something want
+// asks for (wExited, wStopped, wContinued) and returns it: an exited one
+// reaped and a stop or continue forgotten, unless keep. -ECHILD when no
+// child matches; with noHang, an empty waited and 0 when none is ready;
+// -EINTR on a signal.
+func (t *Thread) waitChild(match func(c *Process) bool, want uint64, noHang, keep bool) (waited, int64) {
 	p, s := t.p, t.p.sys
 	for {
 		s.mu.Lock()
-		var found *Process
+		var found waited
 		any := false
 		for _, c := range p.children {
 			if !match(c) {
 				continue
 			}
 			any = true
-			if c.zombie {
-				found = c
+			if w, ready := c.readyFor(want); ready {
+				found = w
 				break
 			}
 		}
-		if found != nil && !keep {
-			delete(p.children, found.PID)
-			delete(s.byPID, found.PID)
+		if found.c != nil && !keep {
+			if found.code == cldStopped || found.code == cldContinued {
+				found.c.waitNote = 0
+			} else {
+				delete(p.children, found.c.PID)
+				delete(s.byPID, found.c.PID)
+			}
 		}
-		exited := p.childGen // closed by the next exit, which this scan missed
+		exited := p.childGen // closed by the next exit, stop or continue, which this scan missed
 		s.mu.Unlock()
 		switch {
-		case found != nil:
-			if !keep {
-				p.reaped(found) // its CPU time joins ours (W23-S02)
+		case found.c != nil:
+			if !keep && found.code != cldStopped && found.code != cldContinued {
+				p.reaped(found.c) // its CPU time joins ours (W23-S02)
 			}
 			return found, 0
 		case !any:
-			return nil, -int64(syscall.ECHILD)
+			return waited{}, -int64(syscall.ECHILD)
 		case noHang:
-			return nil, 0
+			return waited{}, 0
 		}
 		select {
 		case <-exited:
 		case <-t.cancel():
-			return nil, -int64(syscall.EINTR)
+			return waited{}, -int64(syscall.EINTR)
 		}
 	}
+}
+
+// readyFor says whether c has something want asks for (s.mu held).
+func (c *Process) readyFor(want uint64) (waited, bool) {
+	switch {
+	case c.zombie:
+		if want&wExited == 0 {
+			return waited{}, false
+		}
+		if c.termSig != 0 {
+			return waited{c: c, code: cldKilled, sig: c.termSig}, true
+		}
+		return waited{c: c, code: cldExited}, true
+	case c.waitNote == cldStopped && want&wStopped != 0, c.waitNote == cldContinued && want&wContinued != 0:
+		return waited{c: c, code: c.waitNote, sig: c.waitSig}, true
+	}
+	return waited{}, false
 }
 
 // waitid(idtype, id, siginfo_t *info, options, rusage).
@@ -116,56 +158,34 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 	if options&(wExited|wStopped|wContinued) == 0 || options&^(wExited|wStopped|wContinued|wNoHang|wNoWait) != 0 {
 		return ok(-int64(syscall.EINVAL))
 	}
-	if options&wExited == 0 { // only stops or continues asked for: none ever happen
-		return ok(t.waitNever(match, infoVA, options&wNoHang != 0))
-	}
-	c, e := t.waitChild(match, options&wNoHang != 0, options&wNoWait != 0)
+	w, e := t.waitChild(match, options&(wExited|wStopped|wContinued), options&wNoHang != 0, options&wNoWait != 0)
 	if e < 0 {
 		return ok(e)
 	}
-	if c != nil {
-		if err := p.childUsage(c, a[4]); err != nil {
+	if w.c != nil && w.code != cldStopped && w.code != cldContinued {
+		if err := p.childUsage(w.c, a[4]); err != nil {
 			return ok(errno(err))
 		}
 	}
 	if infoVA != 0 {
-		return ok(errno(p.mem.CopyOut(infoVA, siginfo(c))))
+		return ok(errno(p.mem.CopyOut(infoVA, siginfo(w))))
 	}
 	return ok(0)
 }
 
-// waitNever answers a waitid for stops or continues alone: with a child
-// to wait for, nothing to report (WNOHANG) or a wait only a signal ends.
-func (t *Thread) waitNever(match func(c *Process) bool, infoVA uint64, noHang bool) int64 {
-	p := t.p
-	p.sys.mu.Lock()
-	any := false
-	for _, c := range p.children {
-		any = any || match(c)
-	}
-	p.sys.mu.Unlock()
-	switch {
-	case !any:
-		return -int64(syscall.ECHILD)
-	case noHang:
-		return errno(p.mem.CopyOut(infoVA, siginfo(nil)))
-	}
-	<-t.cancel()
-	return -int64(syscall.EINTR)
-}
-
-// siginfo is the siginfo_t waitid fills for an exited child (all zeros
-// when none has exited yet: WNOHANG).
-func siginfo(c *Process) []byte {
+// siginfo is the siginfo_t waitid fills for what it found (all zeros when
+// nothing was ready: WNOHANG).
+func siginfo(w waited) []byte {
 	b := make([]byte, siginfoSize)
+	c := w.c
 	if c == nil {
 		return b
 	}
 	le := binary.LittleEndian
 	le.PutUint32(b[0:], sigCHLD)
-	code, status := uint32(cldExited), uint32(c.exitCode)
-	if c.termSig != 0 {
-		code, status = cldKilled, uint32(c.termSig)
+	code, status := uint32(w.code), uint32(w.sig)
+	if w.code == cldExited {
+		status = uint32(c.exitCode)
 	}
 	le.PutUint32(b[8:], code)
 	le.PutUint32(b[16:], uint32(c.PID))        // si_pid

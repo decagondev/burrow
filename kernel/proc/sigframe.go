@@ -42,6 +42,7 @@ func scRegs(r *Regs) []*uint64 {
 type sigInfo struct {
 	signo, code int32
 	pid         int32  // kill: the sender
+	status      int32  // SIGCHLD: the exit code or the signal (W35-S01)
 	uid         uint32 // kill: the sender's real uid (W19-S03)
 	addr        uint64 // faults: the address
 	what        string // faults: for the log ("page fault")
@@ -67,6 +68,9 @@ func putSiginfo(si []byte, info sigInfo) {
 	} else {
 		le.PutUint32(si[siAddrOffset:], uint32(info.pid))
 		le.PutUint32(si[siAddrOffset+4:], info.uid) // si_uid
+		if info.signo == sigCHLD {
+			le.PutUint32(si[siAddrOffset+8:], uint32(info.status)) // si_status
+		}
 	}
 }
 

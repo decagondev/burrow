@@ -2,12 +2,13 @@ package proc
 
 // ttyread.go - reading a terminal from the background (W29-S03, BUG-0041):
 // a process outside its controlling terminal's foreground group must not
-// take the foreground's input. Linux stops the reader's group with SIGTTIN;
-// Burrow has no stopped processes yet (stop signals are ignored by
-// default), so a reader that has a SIGTTIN handler gets the signal sent to
-// its group and EINTR (restarted under SA_RESTART, as Linux's
-// ERESTARTSYS), and one that would be stopped, ignores or blocks SIGTTIN,
-// or whose group is orphaned gets EIO, as Linux answers those. Until W29 a
+// take the foreground's input. As on Linux, SIGTTIN goes to the reader's
+// group and the read answers EINTR, which restarts it once the group is
+// continued (W35-S01: SIGTTIN stops at its default action, stop.go) or a
+// handler with SA_RESTART returns; a reader that ignores or blocks SIGTTIN,
+// or whose group is orphaned, gets EIO. Since W35-S01 a background write
+// does the same with SIGTTOU when the terminal has TOSTOP, except that a
+// writer ignoring or blocking SIGTTOU just writes, as Linux lets it. Until W29 a
 // background process read the terminal: a test's leftover child took the
 // keys a smoke typed into the shell. A terminal that is not the reader's
 // controlling one is read freely, and so is the console by the process that
@@ -26,13 +27,26 @@ import (
 
 // backgroundRead is what a read of term by t must answer instead of
 // reading (0: read it).
-func (t *Thread) backgroundRead(term *tty.TTY) int64 {
+func (t *Thread) backgroundRead(term *tty.TTY) int64 { return t.background(term, sigTTIN) }
+
+// backgroundWrite is the same for a write (0: write it): only with TOSTOP.
+func (t *Thread) backgroundWrite(term *tty.TTY) int64 {
+	if term.Termios().Lflag&tty.TOSTOP == 0 {
+		return 0
+	}
+	return t.background(term, sigTTOU)
+}
+
+// background is what an access of term by t answers instead of going on
+// when t's group is in the background: sig (SIGTTIN or SIGTTOU) to the
+// group and EINTR, or EIO (0: go on).
+func (t *Thread) background(term *tty.TTY, sig int) int64 {
 	p, s := t.p, t.p.sys
 	p.mu.Lock()
 	ctty, none := p.ctty, p.noCtty
 	pgid := p.PGID
-	handled := p.actions[sigTTIN].handler != sigDFL && p.actions[sigTTIN].handler != sigIGN
-	blocked := t.sigMask&bit(sigTTIN) != 0
+	ignored := p.actions[sig].handler == sigIGN
+	blocked := t.sigMask&bit(sig) != 0
 	p.mu.Unlock()
 	s.mu.Lock()
 	console, v := s.tty, s.vt
@@ -52,10 +66,13 @@ func (t *Thread) backgroundRead(term *tty.TTY) int64 {
 	if fg := term.Foreground(); fg == 0 || fg == pgid {
 		return 0
 	}
-	if !handled || blocked || s.orphanedGroup(pgid) {
+	switch {
+	case (ignored || blocked) && sig == sigTTOU:
+		return 0 // Linux writes when SIGTTOU would not stop the writer
+	case ignored || blocked || s.orphanedGroup(pgid):
 		return -int64(syscall.EIO)
 	}
-	s.KillGroup(pgid, sigTTIN)
+	s.KillGroup(pgid, sig)
 	return -int64(syscall.EINTR)
 }
 

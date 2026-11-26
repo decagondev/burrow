@@ -86,6 +86,12 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	if running && out.State == 'S' && !out.Kernel {
 		out.State = 'R'
 	}
+	if p.stopped && out.State != 'Z' { // W35-S01
+		out.State = 'T'
+		for i := range out.Tasks {
+			out.Tasks[i].State = 'T'
+		}
+	}
 	if p.main != nil {
 		out.SigBlocked = p.main.sigMask
 		out.SigPending |= p.main.pending

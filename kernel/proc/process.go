@@ -63,6 +63,15 @@ type Process struct {
 	info    [nSig + 1]sigInfo
 	pending uint64
 	exited  bool
+
+	// a group stop (stop.go, W35-S01): stopped, its signal and the channel
+	// SIGCONT closes are guarded by p.mu; waitNote (cldStopped or
+	// cldContinued, 0: none) and waitSig, what a waiting parent has not yet
+	// been told, by s.mu
+	stopped           bool
+	stopSig           int
+	contCh            chan struct{}
+	waitNote, waitSig int
 }
 
 // Wait blocks until the process has exited and returns a shell's view of
@@ -168,7 +177,11 @@ func (p *Process) exit(code, sig int, reason string) {
 	s.mu.Unlock()
 	close(p.done)
 	if parent != nil {
-		parent.send(sigCHLD, sigInfo{signo: sigCHLD, code: 1 /* CLD_EXITED */, pid: int32(p.PID)})
+		code, status := int32(cldExited), int32(p.exitCode)
+		if p.termSig != 0 {
+			code, status = cldKilled, int32(p.termSig)
+		}
+		parent.send(sigCHLD, sigInfo{signo: sigCHLD, code: code, pid: int32(p.PID), status: status})
 	}
 }
 
@@ -226,7 +239,8 @@ func (t *Thread) forkOnto(stack uint64) int64 {
 }
 
 const (
-	wNoHang = 1
+	wNoHang   = 1
+	wUntraced = 2 // wait4's name for WSTOPPED (W35-S01)
 	// execve's arguments and environment as Linux's with an 8 MiB stack
 	// (BUG-0070): all strings and their pointers within a quarter of the
 	// stack, each string within MAX_ARG_STRLEN. busybox's Kbuild passes
@@ -239,9 +253,11 @@ const (
 // 0 any in our group, < -1 any in group -pid. Blocks unless WNOHANG.
 func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 	p := t.p
-	found, e := t.waitChild(func(c *Process) bool {
+	want := uint64(wExited) | options&wUntraced | options&wContinued // W35-S01
+	w, e := t.waitChild(func(c *Process) bool {
 		return !(pid > 0 && int64(c.PID) != pid || pid == 0 && c.PGID != p.PGID || pid < -1 && int64(c.PGID) != -pid)
-	}, options&wNoHang != 0, false)
+	}, want, options&wNoHang != 0, false)
+	found := w.c
 	if found == nil {
 		return e // -ECHILD, -EINTR, or 0 for WNOHANG
 	}
@@ -250,7 +266,7 @@ func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 	}
 	if statusVA != 0 {
 		var b [4]byte
-		st := found.waitStatus()
+		st := w.status()
 		b[0], b[1] = byte(st), byte(st>>8)
 		if err := p.mem.CopyOut(statusVA, b[:]); err != nil {
 			return errno(err)

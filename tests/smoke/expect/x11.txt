@@ -10,6 +10,8 @@ xhello: ok
 st: shell up
 xfocus: st-256color
 st: typed
+st job: 1 stopped
+st job ended 130
 st says 42
 xfocus: dwm
 xfocus: st-256color

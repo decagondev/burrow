@@ -253,4 +253,16 @@ vdsotest: time ok
 vdsotest: getcpu ok
 vdsotest: monotonic across threads ok
 vdsotest: ok
+stoptest: stopped ok
+stoptest: proc state T ok
+stoptest: stop reported once ok
+stoptest: continued ok
+stoptest: killed while stopped ok
+stoptest: read after a stop ok
+stoptest: waitid stopped ok
+stoptest: SIGCHLD CLD_STOPPED ok
+stoptest: SA_NOCLDSTOP ok
+stoptest: thread stands still ok
+stoptest: thread runs again ok
+stoptest: ok
 burrow> poweroff
