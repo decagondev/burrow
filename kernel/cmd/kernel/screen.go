@@ -6,6 +6,7 @@ import (
 	"image"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"burrow/kernel/driver"
@@ -14,6 +15,7 @@ import (
 	"burrow/kernel/fbdev"
 	"burrow/kernel/fs/devfs"
 	"burrow/kernel/gfx"
+	"burrow/kernel/tty"
 )
 
 // Screen layout (tests/smoke/expect/boot_to_go.screen checks pixels of it):
@@ -74,6 +76,35 @@ type screenOut struct {
 	con          *gfx.Console
 	fb, graphics bool
 	held         bool
+	reply        func([]byte) // the console's answers to queries, typed back (W34-S04)
+}
+
+// answerTo makes the screen console's answers to a program's queries (a
+// device status report, gfx/vt.go) input of the console terminal, as on
+// Linux's console. The console calls reply with its lock held, inside a
+// write the terminal itself may be making, so the answer is only queued
+// here (dropped when 16 are already waiting) and typed by a goroutine of
+// its own once the terminal exists.
+func (s *screenOut) answerTo(term *atomic.Pointer[tty.TTY]) {
+	queue := make(chan []byte, 16)
+	go func() {
+		for b := range queue {
+			if t := term.Load(); t != nil {
+				for _, c := range b {
+					t.Input(c)
+				}
+			}
+		}
+	}()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reply = func(b []byte) {
+		select {
+		case queue <- b:
+		default:
+		}
+	}
+	s.con.SetReply(s.reply)
 }
 
 func (s *screenOut) Write(p []byte) (int, error) {
@@ -104,6 +135,9 @@ func (s *screenOut) set(change func()) {
 	}
 	if !held {
 		s.con = startScreen()
+		if s.reply != nil {
+			s.con.SetReply(s.reply)
+		}
 	}
 }
 

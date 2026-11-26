@@ -1,0 +1,30 @@
+# Pixels of Neovim on Burrow (W34-S04), dumped by tests/smoke/keys/nvim.keys
+# (make nvim-smoke). Append-only.
+# The screen console (12x20 cells below the 96-pixel band, ink #e6e6e6 on
+# #1e1e28) with ~/console.txt opened again: line 1's "h" inked at its left
+# stem (the cell held "+" of nvim's unanswered XTGETTCAP string before
+# vt.go swallowed DCS strings), line 2's "a", row 3's "~", the window's
+# empty middle, the status line in reverse video (#e6e6e6) on row 32. The
+# last row is checked below.
+size  build/screen-nvim-console.ppm 1024 768
+pixel build/screen-nvim-console.ppm 1 100 #e6e6e6
+pixel build/screen-nvim-console.ppm 300 104 #1e1e28
+pixel build/screen-nvim-console.ppm 2 120 #e6e6e6
+pixel build/screen-nvim-console.ppm 2 140 #e6e6e6
+pixel build/screen-nvim-console.ppm 600 300 #1e1e28
+pixel build/screen-nvim-console.ppm 600 722 #e6e6e6
+# st under dwm (its bar in #005577) with ~/st.txt opened again: st's
+# block cursor (#cccccc) on line 1's "h", the "l"s of "hello" and line 2's
+# text in st's gray90, the empty window black, the status line gray90
+size  build/screen-nvim-st.ppm 1024 768
+pixel build/screen-nvim-st.ppm 500 10 #005577
+pixel build/screen-nvim-st.ppm 5 40 #cccccc
+pixel build/screen-nvim-st.ppm 26 27 #e5e5e5
+pixel build/screen-nvim-st.ppm 105 46 #e5e5e5
+pixel build/screen-nvim-st.ppm 247 46 #e5e5e5
+pixel build/screen-nvim-st.ppm 600 300 #000000
+pixel build/screen-nvim-st.ppm 600 736 #e5e5e5
+# W34-S04, with the serial line asynchronous (uart.Queue): the console's
+# answer reaches nvim in time, so the last row is empty, not E1568 in
+# yellow (its "E" inked the first cell's left stem)
+pixel build/screen-nvim-console.ppm 1 740 #1e1e28

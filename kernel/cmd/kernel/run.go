@@ -31,12 +31,17 @@ func withEnv(base, extra []string) []string {
 
 // runProgram starts a user program in the foreground, like a shell: the
 // terminal belongs to its process group until it exits.
-func runProgram(k *kernel, args []string, out io.Writer) {
+func runProgram(k *kernel, args []string, out io.Writer) { runWithTerm(k, args, out, "dumb") }
+
+// runWithTerm is runProgram with the terminal type a program is told:
+// "dumb" for the console's run and sh, "linux" for the boot's login (W34-S04:
+// a login's editors use the console's VT subset, gfx/vt.go).
+func runWithTerm(k *kernel, args []string, out io.Writer, term string) {
 	if len(args) == 0 {
 		fmt.Fprintln(out, "usage: run <program> [args...]")
 		return
 	}
-	env := withEnv([]string{"PATH=/bin", "HOME=/", "TERM=dumb"}, k.env)
+	env := withEnv([]string{"PATH=/bin", "HOME=/", "TERM=" + term}, k.env)
 	p, err := k.procs.Spawn(vfs.Clean(args[0]), args, env)
 	if err != nil {
 		fmt.Fprintf(out, "run: %s: %v\n", args[0], err)

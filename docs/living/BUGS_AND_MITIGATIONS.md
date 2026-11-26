@@ -31,6 +31,30 @@ flowchart LR
 
 ## Open
 
+### BUG-0114: keys typed while a program exits were thrown away
+- Found: 2026-11-26, W34-S04's suite (`make ACCEL=kvm test-par`): `4/go-smoke` lost the `p` of `ps` typed right after `exit` left the console's `sh` (`pburrow> s`), and `1/nvim-smoke` lost the `echo ` of the line typed right after nvim's `:q`, so the shell ran `nvim-smoke:` and the wait timed out. go-smoke failed the same way on one CPU in W33-S05's and W34-S01's suites.
+- Severity: minor (a flaky test; the kernel did what Linux does).
+- Symptom: a typed line's first characters are echoed or missing, and the rest runs as a command at the next prompt.
+- Root cause: the keys files typed the next line without waiting for the next prompt. A program leaving the terminal flushes what was typed ahead (nvim restores the terminal with `TCSAFLUSH`; the console's `sh` drops its terminal's input as it exits), so keys that arrive before the next reader are lost. The serial line's queue (PIT-141) made output, and so the race, a little faster.
+- Fix: `tests/smoke/keys/boot_to_go.keys` waits for `burrow>` after `exit`; `nvim.keys` waits for the shell's `$` after each `:q` and pauses after `:qa!` (the closed terminal buffer's redraw holds the inner shell's prompt).
+- Regression: `make SMP=1 nvim-smoke`, `make SMP=4 go-smoke` and the suite.
+
+### BUG-0113: Neovim's terminal queries printed on the screen console
+- Found: 2026-11-26, W34-S04's first nvim-smoke: the console showed `+q4D73` over the first five characters of the file nvim opened.
+- Severity: minor (garbage on the screen, the file untouched).
+- Symptom: with `TERM=linux`, nvim sends XTGETTCAP (`ESC P + q 4D73 ESC \`) and DECRQSS (`ESC P $ q m ESC \`) at start-up; the console drew their bodies as text.
+- Root cause: `gfx/vt.go` swallowed OSC strings (`ESC ]`) but had no state for DCS (`ESC P`), nor APC, PM and SOS: `ESC P` was taken as a two-byte escape and the rest printed. Parameters after `>`, `=` or `<` (`ESC [ > 4 ; 0 m`, modifyOtherKeys) were also taken as plain CSI: an SGR reset.
+- Fix: `vt.go` swallows `ESC P`, `ESC _`, `ESC ^` and `ESC X` strings up to their `ESC \`, as Linux's console does, and `>`, `=`, `<` mark a CSI as private.
+- Regression: `kernel/gfx` `TestStringsSwallowed`; nvim-smoke's console pixel at line 1's "h" (`tests/smoke/expect/nvim.screen`).
+
+### BUG-0112: the screen console scrolled at 16 ms a line
+- Found: 2026-11-26, W34-S04, timing console output for Neovim's start-up: `seq 1 3000` took 51.5 s on the screen console of go-unix.img under KVM, 0.03 s into `/dev/null`.
+- Severity: major for speed (everything printed on the screen console: logs, builds, a shell's output), not for correctness.
+- Symptom: 1000 lines took 16.5 s when each scrolled the console, 1.9 s when each went to the top row (`ESC [ H`) instead.
+- Root cause: `gfx.Console.moveRows` scrolled by copying the console's pixels within the framebuffer, about 2.7 MB a line at 1024x768x32, and reading the framebuffer is slow: it is write-combining memory (W21-S04), which the CPU reads without its caches.
+- Fix: the console draws into a copy of its area in memory (`gfx/console.go`: `fb` is the copy, `screen` the framebuffer), scrolls there, and writes the text rows a `Write` changed to the screen when the `Write` ends (`dirty`, `flush`): writes only. 1000 scrolled lines now take 1.8 s, as long as unscrolled ones; what was left was the serial line every console byte also went out on, now written from a queue (PIT-141).
+- Regression: `kernel/gfx` `TestBUG0112ScrollNeverReadsScreen` (a mark on the real screen is painted over, not carried up, and the screen equals the copy).
+
 ### BUG-0111: guests stopped making progress for over 20 s at once in the parallel suite
 - Found: 2026-11-25, W33-S05's parallel suite: on four CPUs, regress's REG-0006, 0007, 0009 and 0010 timed out (status 124) with their serial logs ending in the middle of a boot (`[loader] nucleus loaded`, `[efi] claimed ...`), all between 23:04 and 23:06, and unix-smoke's first boot timed out at 23:06 waiting for `passwd`'s `changed`. Each passed alone right after.
 - Severity: minor (the host, not Burrow).
@@ -1156,8 +1180,8 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-137 | W34 | Many small writes: git's objects, index and lock files are R-11's slow path (an unpack's directory and inode writes) | W34-S02: `git-smoke`'s list (a hundred small files, gc, clones) took 10.2 s on Burrow under KVM and its clones, commit and push 4.1 s; nothing slow showed |
 | PIT-138 | W34 | Lock files: git relies on `O_CREAT\|O_EXCL` and `rename` being atomic, and on `fsync` | W34-S02: git's own `t/` (48 files, refs, reflogs, config and index locks among them): all 4871 host passes pass on Burrow |
 | PIT-139 | W34 | LuaJIT's mappings: it wants its code near its binary (hints below 2 GiB, `MAP_32BIT`-style); Burrow's `mmap` hints may need work | W34-S03: the census's LuaJIT loop needed nothing new on the host (`mmap`, `mprotect`, `munmap` only); open for S04's boot |
-| PIT-140 | W34 | The console's terminal: `TERM=linux` asks more of `gfx/vt.go` than `dumb` (colours, the alternate screen, cursor keys) | Open: S04's screen checks |
-| PIT-141 | W34 | Neovim 0.12 asks the terminal for its background colour (a DSR request) and waits about a second for an answer before it draws; without one it shows E1568 on the screen (`tests/nvim/pty.py` waits for it on the host) | Open: S04: answer it in `gfx/vt.go`, or set `background` in the smoke's config |
+| PIT-140 | W34 | The console's terminal: `TERM=linux` asks more of `gfx/vt.go` than `dumb` (colours, the alternate screen, cursor keys) | W34-S04: the boot's login has `TERM=linux`; nvim draws, edits and runs `:terminal` on the console (`nvim-smoke`'s screen checks); DCS strings were printed (BUG-0113) and scrolling was slow (BUG-0112) |
+| PIT-141 | W34 | Neovim 0.12 asks the terminal for its background colour (a DSR request) and waits about a second for an answer before it draws; without one it shows E1568 on the screen (`tests/nvim/pty.py` waits for it on the host) | W34-S04: the console answers `ESC [ 5 n`, `6 n` and `ESC [ c` as Linux's does (`gfx/vt.go`, typed back through `screenOut.answerTo`), and st answers them too. On the console the answer still came after nvim's 100 ms, since the frame before the query went out on COM1 first (0.2 ms a byte here, 115200 baud on a real PC) and the TUI reads only once its write is done; the kernel's serial output now goes through `uart.Queue` (16 KiB, a goroutine of its own writing a FIFO's 16 bytes at a time and yielding between them, since on one CPU a port-write loop held Go's only P and the console's answer behind it; flushed before every stop): no E1568 (`nvim-smoke`'s last-row pixel). A crash may lose the queued tail of the serial log |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

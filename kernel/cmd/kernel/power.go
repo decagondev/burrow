@@ -8,7 +8,8 @@
 // reboot-smoke); a power-off is the console's poweroff, the debug-exit
 // device under a QEMU test, else ACPI's S5. The log line comes first, so a
 // real machine's screen says which was asked for before it goes away.
-// Never returns from a restart.
+// Never returns from a restart. Each way out flushes the serial queue
+// first (W34-S04), so the log ends with the line that says why.
 package main
 
 import (
@@ -28,10 +29,12 @@ func (k *kernel) power(cmd uint32) {
 	k.syncNow() // R-11: ext2's metadata waits in memory
 	if cmd == proc.RebootRestart {
 		log.Infof("reboot")
+		k.serial.Flush()
 		amd64.Reset(0)
 		return
 	}
 	log.Infof("poweroff")
+	k.serial.Flush()
 	amd64.DebugExit(0x10)
 }
 
@@ -46,5 +49,6 @@ func (k *kernel) reboot(args []string, out io.Writer) {
 	}
 	k.syncNow()
 	k.log.With("power").Infof("reboot from %s", resetWays[from])
+	k.serial.Flush()
 	amd64.Reset(from)
 }

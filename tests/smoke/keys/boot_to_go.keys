@@ -70,6 +70,8 @@ wait 130
 wait $
 type exit
 key ret
+# BUG-0114: the console's prompt first; a key typed while sh exits is flushed with its terminal
+wait burrow>
 type ps
 key ret
 screendump build/screen-boot_to_go-end.ppm

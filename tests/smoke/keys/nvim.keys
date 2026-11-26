@@ -1,0 +1,106 @@
+# Neovim on Burrow (W34-S04, make nvim-smoke): burrow logs in on the
+# screen console of go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev with
+# nvim; the X disk; the NVIMTESTS disk of tests/nvim at /mnt) with
+# TERM=linux, copies tests/nvim/init.lua to ~/.config/nvim, then on the
+# console: nvim edits ~/console.txt, :Burrow (the config's own command)
+# adds a line, :w, and a second nvim opens the file again (a screendump);
+# :terminal runs busybox sh. Then in st under dwm (startx): nvim edits
+# ~/st.txt the same way, and a second session opens it again (a
+# screendump). The shell prints both files. Expect file:
+# tests/smoke/expect/nvim.txt; pixels: tests/smoke/expect/nvim.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type mkdir -p ~/.config/nvim && cp /mnt/init.lua ~/.config/nvim/ && echo nvim-smo''ke: term $TERM; command -v nvim
+key ret
+wait nvim-smoke: term linux
+wait /opt/dev/bin/nvim
+# echocheck: off
+type nvim ~/console''.txt
+key ret
+wait console.txt
+sleep 3
+type ihello from the console
+key esc
+type :Burrow
+key ret
+type :w
+key ret
+wait written
+type :q
+key ret
+# BUG-0114: the shell's prompt first; keys typed while nvim exits are flushed
+wait $
+# echocheck: on
+type echo nvim-smo''ke: console saved
+key ret
+wait nvim-smoke: console saved
+# echocheck: off
+type nvim ~/console''.txt
+key ret
+wait console.txt
+sleep 3
+screendump build/screen-nvim-console.ppm
+type :q
+key ret
+# BUG-0114: the shell's prompt first; keys typed while nvim exits are flushed
+wait $
+# echocheck: on
+type echo nvim-smo''ke: console reopened
+key ret
+wait nvim-smoke: console reopened
+# echocheck: off
+type nvim -c terminal -c startinsert
+key ret
+sleep 5
+type echo term''inal: $((6*7))
+key ret
+wait terminal: 42
+type exit
+key ret
+sleep 2
+key esc
+type :qa!
+key ret
+# BUG-0114: keys typed while nvim exits are flushed; the terminal buffer's
+# redraw holds the inner shell's prompt, so a pause, not a wait for it
+sleep 3
+# echocheck: on
+type echo nvim-smo''ke: terminal done
+key ret
+wait nvim-smoke: terminal done
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo nvim-smo''ke: st u''p) > /dev/tty1 &' 'exec st -e nvim /home/burrow/st.txt' > ~/.xinitrc; startx
+key ret
+wait nvim-smoke: st up
+sleep 4
+# keyslint: typed into X
+type ihello from st
+key esc
+# keyslint: typed into X
+type :Burrow
+key ret
+# keyslint: typed into X
+type :wq
+key ret
+wait startx: done
+type startx
+key ret
+wait nvim-smoke: st up
+sleep 4
+screendump build/screen-nvim-st.ppm
+# keyslint: typed into X
+type :q
+key ret
+wait startx: done
+type cat ~/console.txt ~/st.txt; echo nvim-smo''ke: done
+key ret
+wait nvim-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

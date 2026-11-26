@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W34-S04 Neovim on Burrow, and TERM=linux
+Did:       `make nvim-smoke`: a login on the console with `TERM=linux` (the boot's `/bin/login` only), nvim with the user's own `init.lua` edits, saves and reopens a file on the screen console and in st under dwm, `:terminal` runs busybox sh; 15 pixel checks. The console answers device status reports and DA1 as Linux's console does, swallows DCS strings (BUG-0113), and scrolls in memory (BUG-0112); the serial line is asynchronous (PIT-141).
+Surprise:  the console scrolled at 16 ms a line, every scroll reading 2.7 MB back from write-combining memory: `seq 1 3000` took 51 s. Once that was gone, the serial line was the console's limit, 0.2 ms a byte here, and it was why nvim still showed E1568 there: the TUI could read the console's answer only after its whole frame had gone out on COM1, past nvim's 100 ms. With the user's go-ahead the serial line is now written by a goroutine of its own (`uart.Queue`), flushed before every stop: no E1568, and a crash may lose the queue's tail. st answers in time. The suite then lost keys typed while a program exited, in go-smoke and in nvim-smoke on one CPU (BUG-0114): the keys files now wait for the next prompt. On one CPU E1568 stayed: the drainer's port writes never enter a scheduler and held Go's only P, so it now yields after every 16 bytes. With `TERM=linux` at the console's login node colours its numbers, so node-smoke's waits sat behind `ESC [ 33 m`: its keys (and `usb-all-node.keys`) export `NO_COLOR=1`.
+Learned:   time the plain path before blaming the program: two `awk` loops (with and without `ESC [ H`) told the scroll from the serial line in one boot.
+Next:      W34-S05, Geany.
+Links:     WAVE-34-dev-tools.md, BUG-0112, BUG-0113, BUG-0114, PIT-140, PIT-141
+
 ## 2026-11-26 — W34-S03 Neovim for musl, and its census
 Did:       `make nvim` (`scripts/nvim.sh`): Neovim 0.12.6 with its bundled dependencies, built with the ports' musl toolchain into `build/dev-root` (the DEVDATA disk). The dependencies are static; nvim runs on musl's loader so it can `dlopen` its seven tree-sitter parsers. `make nvim-census`: `tests/nvim/census.lua` headless and `tests/nvim/pty.py` (the TUI on a pty, `TERM=linux`) under strace, 57 calls, every one already served (`TestCensusNvim`).
 Surprise:  CMake found iconv's header in the host's `/usr/include` and put it on every compile line, so glibc's headers broke nvim's build; the script now names musl's and refuses a host include path. My own cleanup of LuaJIT's shared library (`find -name '*.so*' -delete`) also took the parsers. nvim waits about a second for an answer to its background-colour query before it draws (PIT-141).

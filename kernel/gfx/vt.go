@@ -9,8 +9,14 @@ package gfx
 // (r), cursor visibility (?25) and the alternate screen (?1049, ?47).
 // ESC 7 / ESC 8 save and restore the cursor, ESC M is a reverse index,
 // ESC c resets. Everything else is swallowed whole, never printed: unknown
-// CSI finals, charset selection (ESC ( B), OSC strings (ESC ] ... BEL).
-// It never answers queries (ESC[6n): the console has no way to type back.
+// CSI finals, charset selection (ESC ( B), OSC strings (ESC ] ... BEL), and
+// since W34-S04 DCS, APC, PM and SOS strings (ESC P, _, ^, X ... ESC \).
+// Since W34-S04 it answers device status reports (ESC [ 5 n, ESC [ 6 n) and
+// the primary device attributes (ESC [ c: ESC [ ? 6 c, as Linux's console)
+// through the console's reply hook, which types the answer back; other
+// queries (OSC 11's colour) go unanswered, as on Linux's console.
+
+import "strconv"
 
 const (
 	vtGround = iota
@@ -57,7 +63,7 @@ func (c *Console) escape(b byte) {
 			v.state = vtCSI
 		case '(', ')':
 			v.state = vtCharset
-		case ']':
+		case ']', 'P', '_', '^', 'X': // OSC, and DCS, APC, PM, SOS (W34-S04: nvim's XTGETTCAP)
 			v.state = vtOSC
 		case '7':
 			c.savedCol, c.savedRw = c.col, c.row
@@ -85,7 +91,7 @@ func (c *Console) escape(b byte) {
 			v.have = true
 		case b == ';':
 			v.push()
-		case b == '?':
+		case b == '?', b == '>', b == '=', b == '<': // ESC [ > c is not ESC [ c
 			v.private = true
 		case b >= 0x40 && b <= 0x7E:
 			v.push()
@@ -179,6 +185,28 @@ func (c *Console) csi(final byte, p []int, private bool) {
 			c.top, c.bottom = top, bottom
 			c.row, c.col = 0, 0
 		}
+	case 'n':
+		c.report(arg(p, 0, 0), col)
+	case 'c': // primary device attributes: Linux's console says "a VT102"
+		if arg(p, 0, 0) == 0 && c.reply != nil {
+			c.reply([]byte("\x1b[?6c"))
+		}
+	}
+}
+
+// report answers a device status report (W34-S04), as Linux's console
+// does: ESC [ 5 n is "are you there" (ESC [ 0 n, which Neovim waits for
+// after its background-colour query, PIT-141), ESC [ 6 n the cursor's
+// position, one-based. Without a reply hook it says nothing.
+func (c *Console) report(what, col int) {
+	if c.reply == nil {
+		return
+	}
+	switch what {
+	case 5:
+		c.reply([]byte("\x1b[0n"))
+	case 6:
+		c.reply([]byte("\x1b[" + strconv.Itoa(c.row+1) + ";" + strconv.Itoa(col+1) + "R"))
 	}
 }
 

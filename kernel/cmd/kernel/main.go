@@ -53,9 +53,15 @@ import (
 	"burrow/kernel/vt"
 )
 
+// serialQueueBytes is how much console output may wait for COM1 (W34-S04,
+// PIT-141): a screenful of Neovim's frame and more, and at most a few
+// seconds of the line, all a crash could cut off.
+const serialQueueBytes = 16 << 10
+
 // kernel is the state console commands and later subsystems share.
 type kernel struct {
 	boot    time.Time
+	serial  *uart.Queue // COM1, written by a goroutine of its own (W34-S04)
 	log     *klog.Logger
 	modules []bootinfo.Module
 	fs      *vfs.VFS
@@ -73,9 +79,11 @@ func main() {
 	k := &kernel{boot: time.Now()}
 	com1 := uart.New(amd64.Ports{}, uart.COM1)
 	com1.Init()
+	serial := uart.NewQueue(com1, serialQueueBytes) // flushed before every stop
+	k.serial = serial
 	ring := klog.NewRing(512) // BUG-0077: the last lines, for dmesg and a boot with no /bin/login
 	bootLogLines = ring.Lines
-	log := klog.New(io.MultiWriter(com1, ring), klog.Info)
+	log := klog.New(io.MultiWriter(serial, ring), klog.Info)
 	k.log = log
 	log.Infof("hello from Go %s", "(Burrow kernel)")
 	testFaults()
@@ -89,6 +97,7 @@ func main() {
 	mods, firmwareFB, err := bootModules(log.With("boot"))
 	if err != nil {
 		log.Errorf("boot data: %v", err)
+		serial.Flush()
 		amd64.DebugExit(0x11)
 	}
 	k.modules = mods
@@ -97,17 +106,18 @@ func main() {
 
 	done := make(chan int)
 	go func() { done <- 42 }()
-	fmt.Fprintf(com1, "BURROW:GO:OK goroutine says %d\n", <-done)
+	fmt.Fprintf(serial, "BURROW:GO:OK goroutine says %d\n", <-done)
 
-	err = selftest.Run(com1, selftest.Kernel())
+	err = selftest.Run(serial, selftest.Kernel())
 	if err == nil {
-		err = selftest.RunChecks(com1, irqCheck())
+		err = selftest.RunChecks(serial, irqCheck())
 	}
 	if err != nil {
 		log.Infof("selftest FAILED: %v", err)
+		serial.Flush()
 		amd64.DebugExit(0x11)
 	}
-	fmt.Fprintln(com1, "BURROW:GO:SELFTEST:OK")
+	fmt.Fprintln(serial, "BURROW:GO:SELFTEST:OK")
 
 	input := make(chan byte, 256)
 	driver.Register(uart.NewInput(com1, "serial", uart.COM1IRQ))
@@ -151,7 +161,8 @@ func main() {
 	withFB := false
 	if screen := startScreen(); screen != nil {
 		so := &screenOut{con: screen}
-		out.Add(so) // the console on serial and on screen
+		so.answerTo(&keys.term) // ESC [ 5 n and 6 n answered (W34-S04)
+		out.Add(so)             // the console on serial and on screen
 		cols, rows = screen.Size()
 		keys.vt.Graphics = so.holdGraphics
 		if err := registerFB0(dev, so); err != nil {
@@ -185,7 +196,7 @@ func main() {
 			writeBootTrouble(k, out)
 		} else {
 			log.With("console").Infof("login: /bin/login on the console")
-			runProgram(k, []string{"/bin/login"}, out)
+			runWithTerm(k, []string{"/bin/login"}, out, "linux") // W34-S04
 		}
 	}
 	log.With("console").Infof("ready: type on the keyboard or the serial line (help lists commands)")

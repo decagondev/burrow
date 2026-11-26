@@ -1,0 +1,24 @@
+# Ordered markers for Neovim on Burrow (W34-S04, make nvim-smoke,
+# tests/smoke/keys/nvim.keys): a login on the console with TERM=linux, nvim
+# there (an edit with the user's own :Burrow, the file opened again,
+# :terminal running busybox sh) and in st under dwm; the files printed last.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+nvim-smoke: term linux
+/opt/dev/bin/nvim
+nvim-smoke: console saved
+nvim-smoke: console reopened
+terminal: 42
+nvim-smoke: terminal done
+nvim-smoke: st up
+startx: done
+nvim-smoke: st up
+startx: done
+hello from the console
+added by :Burrow on linux
+hello from st
+added by :Burrow on st-256color
+nvim-smoke: done
+burrow> poweroff

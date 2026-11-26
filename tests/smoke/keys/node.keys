@@ -13,7 +13,9 @@ wait Password:
 type burrow
 key ret
 wait $
-type node --version; command -v node
+# W34-S04: the console's login has TERM=linux, where node colours its
+# numbers (ESC [ 33 m 42); NO_COLOR keeps its output plain
+type export NO_COLOR=1; node --version; command -v node
 key ret
 wait /opt/node/bin/node
 type node --jitless -e 'console.log("node-smo" + "ke: jitless", 6 * 7)'

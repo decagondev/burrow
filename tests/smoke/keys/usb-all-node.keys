@@ -9,7 +9,8 @@ wait Password:
 type burrow
 key ret
 wait $
-type node -e 'const {Worker}=require("worker_threads"); new Worker("require(\"worker_threads\").parentPort.postMessage(6*7)",{eval:true}).on("message",m=>console.log("all: node", process.version.slice(0,4), m))'
+# W34-S04: TERM=linux on the console; NO_COLOR keeps node's 42 plain
+type NO_COLOR=1 node -e 'const {Worker}=require("worker_threads"); new Worker("require(\"worker_threads\").parentPort.postMessage(6*7)",{eval:true}).on("message",m=>console.log("all: node", process.version.slice(0,4), m))'
 key ret
 wait all: node v24. 42
 type npm --version | sed 's/^/all: npm v/'

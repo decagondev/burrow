@@ -10,11 +10,17 @@ import (
 // scrolls, and (W13-S02) the VT100 subset editors and shells use (vt.go).
 // It keeps a grid of cells, so it can redraw, show a cursor and swap to an
 // alternate screen. The kernel tees the serial console into it. It never
-// draws outside its area.
+// draws outside its area. BUG-0112: it draws into a copy of its area in
+// memory (fb) and writes the text rows a Write changed to the screen when
+// the Write ends: a scroll moved pixels by reading the screen, which is
+// write-combining memory and slow to read (16 ms a line on a 1024x768 screen).
 type Console struct {
 	mu         sync.Mutex
-	fb         *Framebuffer
-	area       image.Rectangle
+	fb         *Framebuffer    // the area's pixels in memory, at (0, 0)
+	screen     *Framebuffer    // the real one
+	area       image.Rectangle // in screen
+	dirtyLo    int             // text rows [dirtyLo, dirtyHi) wait for flush
+	dirtyHi    int
 	scale      int
 	defFG      Color // the colours SGR 0 returns to
 	defBG      Color
@@ -30,6 +36,16 @@ type Console struct {
 	savedCol, savedRw int
 	alt               *screenCopy // the main screen while the alternate one shows
 	vt                vtParser
+	reply             func([]byte) // answers to queries (vt.go's DSR); nil: none
+}
+
+// SetReply gives the console a way to answer a program's queries (W34-S04:
+// ESC [ 5 n and 6 n, as Linux's console does). reply is called with the
+// console's lock held, so it must not block or write to the console.
+func (c *Console) SetReply(reply func([]byte)) {
+	c.mu.Lock()
+	c.reply = reply
+	c.mu.Unlock()
 }
 
 type cell struct {
@@ -45,13 +61,40 @@ type screenCopy struct {
 // NewConsole clears area and starts at its top-left cell.
 func NewConsole(fb *Framebuffer, area image.Rectangle, scale int, fg, bg Color) *Console {
 	area = area.Intersect(fb.Bounds())
-	c := &Console{fb: fb, area: area, scale: scale, defFG: fg, defBG: bg, fg: fg, bg: bg,
+	pitch := area.Dx() * fb.Format.Bytes
+	mem, err := New(make([]byte, pitch*area.Dy()), area.Dx(), area.Dy(), pitch, fb.Format)
+	if err != nil {
+		panic("gfx: the console's copy of its area: " + err.Error()) // fb's own format passed New
+	}
+	c := &Console{fb: mem, screen: fb, area: area, scale: scale, defFG: fg, defBG: bg, fg: fg, bg: bg,
 		cols: area.Dx() / (CellW * scale), rows: area.Dy() / (CellH * scale), cursorOn: true}
 	c.cells = make([]cell, c.cols*c.rows)
 	c.top, c.bottom = 0, c.rows-1
 	c.clearCells(0, len(c.cells))
+	mem.Fill(mem.Bounds(), bg)
 	fb.Fill(area, bg)
 	return c
+}
+
+// dirty marks text rows [lo, hi) for the next flush.
+func (c *Console) dirty(lo, hi int) {
+	if c.dirtyLo >= c.dirtyHi {
+		c.dirtyLo, c.dirtyHi = lo, hi
+		return
+	}
+	c.dirtyLo, c.dirtyHi = min(c.dirtyLo, lo), max(c.dirtyHi, hi)
+}
+
+// flush writes the dirty text rows' pixels to the screen: writes only,
+// whole lines of the area at a time.
+func (c *Console) flush() {
+	ch, b := CellH*c.scale, c.fb.Format.Bytes
+	x0, w := c.area.Min.X*b, c.area.Dx()*b
+	for y := c.dirtyLo * ch; y < min(c.dirtyHi*ch, c.area.Dy()); y++ {
+		dst := (c.area.Min.Y+y)*c.screen.Pitch + x0
+		copy(c.screen.Mem[dst:dst+w], c.fb.Mem[y*c.fb.Pitch:y*c.fb.Pitch+w])
+	}
+	c.dirtyLo, c.dirtyHi = 0, 0
 }
 
 // Size is the console in character cells.
@@ -75,6 +118,7 @@ func (c *Console) Write(p []byte) (int, error) {
 		c.put(b)
 	}
 	c.drawCursor(true)
+	c.flush()
 	return len(p), nil
 }
 
@@ -143,7 +187,8 @@ func (c *Console) lineFeed() {
 func (c *Console) drawCell(col, row int) {
 	cl := c.cells[row*c.cols+col]
 	cw, ch := CellW*c.scale, CellH*c.scale
-	c.fb.DrawGlyph(c.area.Min.X+col*cw, c.area.Min.Y+row*ch, cl.ch, cl.fg, int64(cl.bg), c.scale)
+	c.fb.DrawGlyph(col*cw, row*ch, cl.ch, cl.fg, int64(cl.bg), c.scale)
+	c.dirty(row, row+1)
 }
 
 // drawCursor draws (or, on = false, removes) the line under the cursor's
@@ -156,8 +201,9 @@ func (c *Console) drawCursor(on bool) {
 		colour = cl.fg
 	}
 	cw, ch := CellW*c.scale, CellH*c.scale
-	x, y := c.area.Min.X+col*cw, c.area.Min.Y+(c.row+1)*ch-c.scale
+	x, y := col*cw, (c.row+1)*ch-c.scale
 	c.fb.Fill(image.Rect(x, y, x+cw, y+c.scale), colour)
+	c.dirty(c.row, c.row+1)
 }
 
 // clearCells blanks cells [from, to) in the current background (not drawn).
@@ -178,8 +224,9 @@ func (c *Console) erase(from, to int) {
 	for i := from; i < to; {
 		row, col := i/c.cols, i%c.cols
 		end := min(to, (row+1)*c.cols) // one span per row
-		y := c.area.Min.Y + row*ch
-		c.fb.Fill(image.Rect(c.area.Min.X+col*cw, y, c.area.Min.X+(end-row*c.cols)*cw, y+ch), c.bg)
+		y := row * ch
+		c.fb.Fill(image.Rect(col*cw, y, (end-row*c.cols)*cw, y+ch), c.bg)
+		c.dirty(row, row+1)
 		i = end
 	}
 }
@@ -205,18 +252,11 @@ func (c *Console) moveRows(from, to, count int) {
 	if count <= 0 {
 		return
 	}
-	ch := CellH * c.scale
-	fb, a := c.fb, c.area
-	lines := count * ch
-	for i := 0; i < lines; i++ {
-		y := i
-		if to > from { // moving down: copy from the bottom so nothing is overwritten first
-			y = lines - 1 - i
-		}
-		dst, src := (a.Min.Y+to*ch+y)*fb.Pitch, (a.Min.Y+from*ch+y)*fb.Pitch
-		x0, x1 := a.Min.X*fb.Format.Bytes, a.Max.X*fb.Format.Bytes
-		copy(fb.Mem[dst+x0:dst+x1], fb.Mem[src+x0:src+x1])
-	}
+	ch, fb := CellH*c.scale, c.fb
+	// the copy in memory is one block of whole lines: copy moves them as
+	// memmove does, safely in either direction
+	copy(fb.Mem[to*ch*fb.Pitch:(to+count)*ch*fb.Pitch], fb.Mem[from*ch*fb.Pitch:(from+count)*ch*fb.Pitch])
+	c.dirty(to, to+count)
 }
 
 // redraw paints every cell (after the alternate screen swaps).

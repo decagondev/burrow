@@ -146,3 +146,52 @@ func TestInsertDeleteEraseChars(t *testing.T) {
 	c.Write([]byte("\x1b[1;9H\x1b[99P\x1b[1;5H\x1b[99@Z"))
 	want(t, c, "  deZ")
 }
+
+// TestDeviceStatusReport: ESC [ 5 n, 6 n and ESC [ c are answered through
+// the reply hook as Linux's console answers them, nothing is drawn, and
+// other queries (OSC 11, ESC [ > c) get no answer (W34-S04, PIT-141:
+// Neovim's start-up).
+func TestDeviceStatusReport(t *testing.T) {
+	c, _ := term(t, 20, 5)
+	c.Write([]byte("\x1b[5n")) // no hook yet: silent
+	var got []string
+	c.SetReply(func(b []byte) { got = append(got, string(b)) })
+	c.Write([]byte("ab\x1b[3;7H\x1b[5n\x1b[6n\x1b]11;?\x07\x1b[>c\x1b[c\x1b[1;1H\x1b[6n"))
+	if strings.Join(got, "|") != "\x1b[0n|\x1b[3;7R|\x1b[?6c|\x1b[1;1R" {
+		t.Errorf("replies %q", got)
+	}
+	want(t, c, "ab", "", "")
+}
+
+// TestBUG0112ScrollNeverReadsScreen: the console scrolls its copy in memory
+// and writes the changed rows out, so a mark made on the real screen (which
+// a scroll used to read back, slowly: write-combining memory) is painted
+// over, not carried up a row, and the screen ends up as the text says.
+func TestBUG0112ScrollNeverReadsScreen(t *testing.T) {
+	c, fb := term(t, 10, 3)
+	c.Write([]byte("a\nb\nc"))
+	mark := Color(0x123456)
+	fb.Set(1, 2*CellH+1, mark) // inside row 2's cell (0, 2), where no glyph of 'c' is
+	c.Write([]byte("\nd"))     // a scroll: rows 1 and 2 move up
+	want(t, c, "b", "c", "d")
+	if fb.At(1, CellH+1) == mark {
+		t.Errorf("the mark moved up a row with the scroll: the screen was read")
+	}
+	mem := c.fb
+	for y := 0; y < fb.Height; y++ {
+		for x := 0; x < fb.Width; x++ {
+			if fb.At(x, y) != mem.At(x, y) {
+				t.Fatalf("screen (%d, %d) = %06x, the console's copy %06x", x, y, fb.At(x, y), mem.At(x, y))
+			}
+		}
+	}
+}
+
+// TestStringsSwallowed: DCS, APC, PM and SOS strings are swallowed whole up
+// to their ESC \, as OSC strings are (W34-S04: Neovim's XTGETTCAP query,
+// ESC P + q 4D73 ESC \, printed "+q4D73" over its first line).
+func TestStringsSwallowed(t *testing.T) {
+	c, _ := term(t, 20, 3)
+	c.Write([]byte("a\x1bP+q4D73\x1b\\b\x1bP$qm\x1b\\c\x1b_x\x1b\\d\x1b^y\x1b\\e\x1bXz\x1b\\f"))
+	want(t, c, "abcdef")
+}
