@@ -8,11 +8,12 @@ package proc
 // pidfd_send_signal (W29-S03) signals the process, with kill's permission
 // rule (ESRCH once it has exited; no siginfo, no flags), and takes an open
 // /proc/<pid> directory as Linux does. Not served:
-// pidfd_getfd, waitid(P_PIDFD) and clone's CLONE_PIDFD; the process is
-// still reaped with wait4 by its pid.
+// pidfd_getfd. waitid(P_PIDFD) waits for the process it names, and a fork
+// with CLONE_PIDFD gives the parent one (BUG-0116, waitid.go, clone.go).
 // Docs: POSIX_COVERAGE.md (Processes), WAVE-29-python.md.
 
 import (
+	"encoding/binary"
 	"io/fs"
 	"strconv"
 	"strings"
@@ -55,14 +56,43 @@ func sysPidfdOpenFn(p *Process, a [6]uint64) (int64, bool) {
 	if target == nil {
 		return ok(-int64(syscall.ESRCH))
 	}
+	return ok(p.addPidfd(target, flags&oNonblock))
+}
+
+// addPidfd gives p a close-on-exec pidfd for target: its number, or an
+// error.
+func (p *Process) addPidfd(target *Process, nonblock int) int64 {
 	f := newFile(&pidfd{done: target.done, target: target}, nil)
-	f.flags = oRDWR | flags&oNonblock
+	f.flags = oRDWR | nonblock
 	n, err := p.fds.add(f, 0, true)
 	if err != nil {
 		f.unref()
-		return ok(errno(err))
+		return errno(err)
 	}
-	return ok(int64(n))
+	return int64(n)
+}
+
+// forkPidfd is clone's CLONE_PIDFD (BUG-0116): a pidfd for the child pid,
+// added after the fork copied the descriptors (the child has none), its
+// number written at va. The child's pid, or the error; a child that cannot
+// have its pidfd still runs, a plain child.
+func (p *Process) forkPidfd(pid int, va uint64) int64 {
+	p.sys.mu.Lock()
+	c := p.sys.byPID[pid]
+	p.sys.mu.Unlock()
+	if c == nil { // reaped already: cannot happen before the parent's answer
+		return -int64(syscall.ESRCH)
+	}
+	n := p.addPidfd(c, 0)
+	if n < 0 {
+		return n
+	}
+	var word [4]byte
+	binary.LittleEndian.PutUint32(word[:], uint32(n))
+	if err := p.mem.CopyOut(va, word[:]); err != nil {
+		return errno(err)
+	}
+	return int64(pid)
 }
 
 // pidfd_send_signal(pidfd, sig, info, flags).

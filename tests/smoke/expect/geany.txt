@@ -1,0 +1,20 @@
+# Ordered markers for Geany on Burrow (W34-S05, make geany-smoke,
+# tests/smoke/keys/geany.keys): the ext2 root and the GTK and GCC disks,
+# burrow's login finding geany, gcc and make, Geany in dwm, hello.c built
+# with F9 and made with Shift+F9, hello run by the shell and by the
+# Makefile, no GLib CRITICAL in Geany's log, a power-off. Pixels in
+# geany.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GTKDATA" mounted at /opt/gtk
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+geany-smoke: /opt/gtk/bin/geany /opt/gcc/bin/gcc /opt/gcc/bin/make
+startx: /home/burrow/.xinitrc
+xfocus: geany
+geany-smoke: geany up
+startx: done
+geany: made 42
+geany: made 42
+geany-smoke: log clean
+geany-smoke: done
+burrow> poweroff

@@ -134,3 +134,24 @@ func TestMmapFileRefusals(t *testing.T) {
 		t.Errorf("a directory = %d, want ENODEV", e)
 	}
 }
+
+// BUG-0115: /proc/<pid>/maps names a file mapping after the file, with its
+// offset, as Linux does; Geany's binreloc finds its own library that way
+// (a line holding the address of one of its strings, and a path).
+func TestMapsNameFileMappings(t *testing.T) {
+	r, p, fd := mapRig(t)
+	va := uint64(r.call(p, 9, 0, 2*4096, protR, mapPriv, fd, 4096))
+	s, ok := r.sys.Process(p.PID)
+	if !ok {
+		t.Fatal("no snapshot")
+	}
+	for _, m := range s.Maps {
+		if m.Start == va {
+			if m.Name != "/tmp/big" || m.Offset != 4096 || m.End != va+2*4096 {
+				t.Errorf("the mapping's line = %+v, want /tmp/big from 4096", m)
+			}
+			return
+		}
+	}
+	t.Errorf("no line for %#x in %+v", va, s.Maps)
+}

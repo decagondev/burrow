@@ -1,7 +1,8 @@
 package proc
 
 // waitid.go - waitid(2) (W15-S02: Qt's QProcess reaps its children with
-// it) and the child search it shares with wait4. Only exits are reported:
+// it) and the child search it shares with wait4; since BUG-0116 also
+// P_PIDFD (GLib 2.90's child watch). Only exits are reported:
 // there are no stopped processes yet, so WSTOPPED and WCONTINUED find
 // nothing. Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
@@ -11,9 +12,10 @@ import (
 )
 
 const (
-	pAll  = 0
-	pPID  = 1
-	pPGID = 2
+	pAll   = 0
+	pPID   = 1
+	pPGID  = 2
+	pPIDFD = 3
 
 	wExited    = 4
 	wStopped   = 2
@@ -98,8 +100,18 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 			id = p.PGID
 		}
 		match = func(c *Process) bool { return c.PGID == id }
+	case pPIDFD: // BUG-0116: the child a pidfd names
+		f := p.fds.get(uint64(id))
+		pf, isP := (*pidfd)(nil), false
+		if f != nil {
+			pf, isP = f.f.(*pidfd)
+		}
+		if !isP {
+			return ok(-int64(syscall.EBADF))
+		}
+		match = func(c *Process) bool { return c == pf.target }
 	default:
-		return ok(-int64(syscall.EINVAL)) // P_PIDFD: no pidfds
+		return ok(-int64(syscall.EINVAL))
 	}
 	if options&(wExited|wStopped|wContinued) == 0 || options&^(wExited|wStopped|wContinued|wNoHang|wNoWait) != 0 {
 		return ok(-int64(syscall.EINVAL))

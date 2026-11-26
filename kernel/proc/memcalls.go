@@ -105,7 +105,12 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 	if e != 0 {
 		return e
 	}
-	if err := p.mem.ReserveFile(addr, n, pr, prot&7 == 0, r, int64(off)); err != nil {
+	name := "" // BUG-0115: maps names the file
+	if f.path != "" {
+		name = "/" + f.path
+	}
+	a := area{start: addr, end: addr + n, prot: pr, none: prot&7 == 0, file: r, off: int64(off), name: name}
+	if err := p.mem.reserve(a); err != nil {
 		return -int64(syscall.ENOMEM)
 	}
 	return int64(addr)

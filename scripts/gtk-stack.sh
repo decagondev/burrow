@@ -3,7 +3,8 @@
 # /opt/gtk: the shared libraries, the demos, GTK's data, compiled GSettings
 # schemas, DejaVu (W15's pinned download) with a fontconfig of its own, and
 # a check that every library a program needs is in the tree or musl's;
-# since W32-S04 also gedit (gtk-gedit.sh) and Adwaita as PNGs (gtk-icons.sh).
+# since W32-S04 also gedit (gtk-gedit.sh) and Adwaita as PNGs (gtk-icons.sh),
+# since W34-S05 Geany (gtk-geany.sh).
 # Sourced by gtk-libs.sh; never run on its own. Docs: WAVE-32-gtk.md.
 
 auto freetype freetype-2.15.0 --with-zlib=yes --with-png=yes --with-bzip2=no --with-harfbuzz=no --with-brotli=no
@@ -29,18 +30,19 @@ mes gtk gtk-3.24.52 -Dx11_backend=true -Dwayland_backend=false -Dbroadway_backen
   -Dcolord=no -Dintrospection=false -Ddemos=true -Dexamples=false -Dtests=false -Dinstalled_tests=false \
   -Dgtk_doc=false -Dman=false -Dtracker3=false -Dcloudproviders=false -Dxinerama=yes
 . "$ROOT/scripts/gtk-gedit.sh" # W32-S04
+. "$ROOT/scripts/gtk-geany.sh" # W34-S05
 . "$ROOT/scripts/gtk-icons.sh"
 
 # The tree for /opt/gtk: no headers, static archives or pkg-config files.
 rm -rf "$OUT" && mkdir -p "$OUT/bin" "$OUT/lib" "$OUT/share/fonts" "$OUT/etc/fonts"
 cp -P "$L"/*.so* "$OUT/lib/"
 cp "$CXXLIB/libstdc++.so.6" "$CXXLIB/libgcc_s.so.1" "$OUT/lib/" # HarfBuzz is C++
-for d in gtk-3.0 gdk-pixbuf-2.0 gedit libpeas-1.0 enchant-2; do [ -d "$L/$d" ] && cp -R "$L/$d" "$OUT/lib/"; done
+for d in gtk-3.0 gdk-pixbuf-2.0 gedit libpeas-1.0 enchant-2 geany; do [ -d "$L/$d" ] && cp -R "$L/$d" "$OUT/lib/"; done
 for b in gtk3-widget-factory gtk3-demo gtk3-demo-application gtk3-icon-browser gtk-query-immodules-3.0 \
-  gtk-update-icon-cache gedit; do
+  gtk-update-icon-cache gedit geany; do
   [ -f "$STAGE$P/bin/$b" ] && cp "$STAGE$P/bin/$b" "$OUT/bin/"
 done
-for d in glib-2.0 gtk-3.0 themes icons gedit libgedit-gtksourceview-300 libgedit-tepl-6 gspell enchant-2; do
+for d in glib-2.0 gtk-3.0 themes icons gedit libgedit-gtksourceview-300 libgedit-tepl-6 gspell enchant-2 geany; do
   [ -d "$STAGE$P/share/$d" ] && cp -R "$STAGE$P/share/$d" "$OUT/share/"
 done
 glib-compile-schemas "$OUT/share/glib-2.0/schemas"

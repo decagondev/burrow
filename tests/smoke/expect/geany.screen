@@ -1,0 +1,24 @@
+# Pixels of Geany on Burrow (W34-S05), dumped by tests/smoke/keys/geany.keys
+# (make geany-smoke). Append-only.
+# Geany tiled by dwm (its bar in #005577) on hello.c: the string on line 10
+# coloured by Scintilla's C lexer (#ff8000), the editor white below, the
+# Compiler tab empty
+size  build/screen-geany-open.ppm 1024 768
+pixel build/screen-geany-open.ppm 400 10 #005577
+pixel build/screen-geany-open.ppm 460 284 #ff8000
+pixel build/screen-geany-open.ppm 600 450 #ffffff
+pixel build/screen-geany-open.ppm 296 630 #ffffff
+pixel build/screen-geany-open.ppm 180 679 #ffffff
+# after F9 (Build, gcc -Wall): the Compiler tab's second line is
+# "Compilation finished successfully." in #006eff ("failed." ends before
+# x 296; BUG-0116), and nothing below it
+size  build/screen-geany-build.ppm 1024 768
+pixel build/screen-geany-build.ppm 296 630 #006eff
+pixel build/screen-geany-build.ppm 180 679 #ffffff
+pixel build/screen-geany-build.ppm 296 693 #ffffff
+# after Shift+F9 (Make): the Makefile's commands, hello's "geany: made 42"
+# (the 4 at 180,679) and "Compilation finished successfully." on line 5
+size  build/screen-geany-make.ppm 1024 768
+pixel build/screen-geany-make.ppm 180 679 #000000
+pixel build/screen-geany-make.ppm 296 693 #006eff
+pixel build/screen-geany-make.ppm 460 284 #ff8000

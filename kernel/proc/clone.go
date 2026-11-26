@@ -3,7 +3,9 @@ package proc
 // clone.go - clone(2) (W12-S01): the fork shape (a new process) and the
 // thread shape (a new thread in this process, as pthread_create and the Go
 // runtime ask). A new thread is registered before it can run, so its first
-// system call always finds it. Docs: docs/04-plan/waves/WAVE-12-ports.md.
+// system call always finds it. A fork with CLONE_PIDFD (BUG-0116: Qt's
+// forkfd, once waitid takes P_PIDFD) gives the parent a pidfd for the
+// child at parent_tid. Docs: docs/04-plan/waves/WAVE-12-ports.md.
 
 import (
 	"encoding/binary"
@@ -15,6 +17,7 @@ const (
 	cloneFS            = 0x200
 	cloneFiles         = 0x400
 	cloneSighand       = 0x800
+	clonePidfd         = 0x1000
 	cloneVfork         = 0x4000
 	cloneThread        = 0x10000
 	cloneSettls        = 0x80000
@@ -30,8 +33,14 @@ const (
 func sysCloneFn(t *Thread, a [6]uint64) (int64, bool) {
 	flags := a[0]
 	switch {
+	case flags&clonePidfd != 0 && flags&(cloneThread|cloneParentSettid) != 0:
+		return ok(-int64(syscall.EINVAL)) // a pidfd is a process's; parent_tid holds one of them
 	case flags&cloneThread == 0: // a new process: fork (CLONE_VM|CLONE_VFORK copies too)
-		return ok(t.forkOnto(a[1])) // on the stack it was given (BUG-0028)
+		pid := t.forkOnto(a[1]) // on the stack it was given (BUG-0028)
+		if pid > 0 && flags&clonePidfd != 0 {
+			return ok(t.p.forkPidfd(int(pid), a[2]))
+		}
+		return ok(pid)
 	case flags&threadNeeds != threadNeeds || flags&(cloneFS|cloneFiles) != cloneFS|cloneFiles:
 		return ok(-int64(syscall.EINVAL)) // a thread shares memory, handlers, files and cwd
 	}

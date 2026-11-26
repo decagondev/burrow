@@ -1,0 +1,17 @@
+Geany's binreloc finds its own library by looking up the address of a
+string literal ("") in /proc/self/maps, but takes only executable
+(" r-xp ") lines; today's linkers put string literals in a read-only
+segment of their own (" r--p "), so no line matched and every data path
+was relative ("geany.glade"). Any mapped file that holds the address is
+the library (W34-S05, scripts/gtk-geany.sh).
+--- a/src/prefix.c
++++ b/src/prefix.c
+@@ -146,7 +146,7 @@
+
+ 		if (!fgets (line, sizeof (line), f))
+ 			continue;
+-		if (!strstr (line, " r-xp ") || !strchr (line, '/'))
++		if (!strchr (line, '/'))
+ 			continue;
+
+ 		sscanf (line, "%lx-%lx ", &start, &end);

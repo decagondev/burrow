@@ -59,6 +59,7 @@ SOURCES="
 - libgedit-gtksourceview-299.8.0.tar.gz f6a3384e12c6355ad66d38aed3c89ed8303487382f397d4408038ca9be38ccaf https://gitlab.gnome.org/World/gedit/libgedit-gtksourceview/-/archive/299.8.0/libgedit-gtksourceview-299.8.0.tar.gz
 - libgedit-amtk-5.11.0.tar.gz 173c79288f8fff59f35863f117a1910aa0e9620e50378ca8d26da54d0a222a76 https://gitlab.gnome.org/World/gedit/libgedit-amtk/-/archive/5.11.0/libgedit-amtk-5.11.0.tar.gz
 - libgedit-tepl-6.15.0.tar.gz 20a861c0973d81478eb305b1655d5b0bfd1f8f6fef409ba3cd079443e260abcf https://gitlab.gnome.org/World/gedit/libgedit-tepl/-/archive/6.15.0/libgedit-tepl-6.15.0.tar.gz
+- geany-2.1.tar.gz 8da944e82f78f3c4c6e6b054b7c562ab64ea37d4a3e7dc8576bed8a8160d3c2a https://github.com/geany/geany/releases/download/2.1.0/geany-2.1.tar.gz
 - libgedit-gfls-0.5.1.tar.gz 3241232b73706fe6b4ba484681f9fed165c6f8aacd0f29099c191454739af7be https://gitlab.gnome.org/World/gedit/libgedit-gfls/-/archive/0.5.1/libgedit-gfls-0.5.1.tar.gz
 - libpeas-1.38.1.tar.xz e82fd328adcac1aba34b64136bdfcbbacf2b3258a8bc4e5f480a72502a611ae9 https://download.gnome.org/sources/libpeas/1.38/libpeas-1.38.1.tar.xz
 - gspell-1.14.6.tar.xz d02a6f1ff3cf324798f184062a6777302ef4b325deab277d8469d3816c69282d https://download.gnome.org/sources/gspell/1.14/gspell-1.14.6.tar.xz

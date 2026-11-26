@@ -31,6 +31,7 @@ type area struct {
 	off        int64       // the file offset at start
 	program    bool        // a program's segment (execve): faults read around (W18-S02)
 	shm        *shmObj     // MAP_SHARED of a shared object: its frames, from off (W18-S03)
+	name       string      // a file mapping's path, for /proc/<pid>/maps (BUG-0115)
 }
 
 // slice is the part [lo, hi) of a (inside it), its file offset moved along.

@@ -1,0 +1,42 @@
+# Geany on Burrow (W34-S05, make geany-smoke): burrow logs in on go-unix.img
+# (a fresh ext2 root; the X, GTK and GCCDATA disks; the GEANYTESTS disk of
+# tests/geany at /mnt), copies hello.c and its Makefile to ~/src, and starts
+# a session: dwm, xfocus reporting Geany's window on the console, Geany on
+# hello.c. F9 (Build) compiles it with Burrow's gcc; Shift+F9 (Make) runs the
+# Makefile, which builds it again and runs it, its line in Geany's Compiler
+# tab (a screendump each). Ctrl+Q quits; the shell runs ~/src/hello and
+# prints made.txt. Expect file: tests/smoke/expect/geany.txt; pixels:
+# tests/smoke/expect/geany.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type mkdir -p ~/src && cp /mnt/hello.c /mnt/Makefile ~/src/ && echo geany-smo''ke: $(command -v geany) $(command -v gcc) $(command -v make)
+key ret
+wait geany-smoke: /opt/gtk/bin/geany /opt/gcc/bin/gcc /opt/gcc/bin/make
+type printf '%s\n' 'dwm &' '(xfocus -w -t 300 geany; sleep 3; echo geany-smo''ke: geany u''p) > /dev/tty1 &' 'exec geany src/hello.c > /tmp/geany.log 2>&1' > ~/.xinitrc; startx
+key ret
+wait geany-smoke: geany up
+sleep 2
+screendump build/screen-geany-open.ppm
+key f9
+# "Compilation finished successfully." on the Compiler tab's second line
+waitpixel 296 630 #006eff
+screendump build/screen-geany-build.ppm
+key shift-f9
+# the same on its fifth, after the Makefile's three lines
+waitpixel 296 693 #006eff
+screendump build/screen-geany-make.ppm
+key ctrl-q
+wait startx: done
+type ls -l src/hello && src/hello && cat src/made.txt; grep -q CRITICAL /tmp/geany.log || echo geany-smoke: log clea''n; echo geany-smo''ke: done
+key ret
+wait geany-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

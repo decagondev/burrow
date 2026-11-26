@@ -1,7 +1,9 @@
 # System calls of GTK 3.24.52 (W32-S02) with glib 2.90, pango 1.58, cairo
 # 1.18 and gdk-pixbuf 2.44, built for musl with shared libraries under
 # /opt/gtk (scripts/gtk.sh), as gtk3-widget-factory, gtk3-demo and (W32-S04)
-# gedit 51 (a file saved: dup, fchmod, fchown, fsync) make them
+# gedit 51 (a file saved: dup, fchmod, fchown, fsync) and (W34-S05) Geany 2.1
+# (F9 and Shift+F9 spawning gcc and make through GLib: chdir, pidfd_open,
+# set_robust_list, waitid) make them
 # on the host's Xvfb under strace -f through musl's loader, driven by
 # xdotool (clicks, keys, a page change, a close). Only their own processes
 # are counted (tests/regression/census-own.py: programs under
@@ -12,12 +14,13 @@
 access 21
 arch_prctl 158
 brk 12
+chdir 80
 chmod 90
 clone 56
 close 3
 connect 42
-dup2 33
 dup 32
+dup2 33
 eventfd2 290
 exit_group 231
 fadvise64 221
@@ -51,6 +54,7 @@ mprotect 10
 mremap 25
 munmap 11
 open 2
+pidfd_open 434
 pipe 22
 poll 7
 ppoll 271
@@ -64,8 +68,9 @@ rt_sigaction 13
 rt_sigprocmask 14
 sendmsg 46
 sendto 44
-setsockopt 54
+set_robust_list 273
 set_tid_address 218
+setsockopt 54
 shmat 30
 shmctl 31
 shmdt 67
@@ -75,5 +80,6 @@ stat 4
 statfs 137
 uname 63
 wait4 61
+waitid 247
 write 1
 writev 20

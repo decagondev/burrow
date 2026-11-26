@@ -31,6 +31,23 @@ flowchart LR
 
 ## Open
 
+### BUG-0116: waitid(P_PIDFD) was EINVAL, so Geany said every build failed
+- Found: 2026-11-26, W34-S05's second geany-smoke: F9 built `hello` and Shift+F9's Make printed `geany: made 42`, but Geany's Compiler tab ended each with "Compilation failed."
+- Severity: major for GLib 2.90 programs that spawn children (their exit status is lost); CPython and Node wait by pid.
+- Symptom: every child Geany spawned looked failed, whatever its status.
+- Root cause: GLib 2.90's child watch opens a pidfd for each child and reaps it with `waitid(P_PIDFD, pidfd, WEXITED|WNOHANG)`, with no fallback to `waitpid`. W29-S01's `pidfd_open` left `P_PIDFD` to `-EINVAL` (CPython fell back), so GLib reported an error status.
+- Fix: `kernel/proc/waitid.go` serves `P_PIDFD`: the child the pidfd names (`-EBADF` for a descriptor that is not one, as Linux). That broke qt-smoke's `qthello: process` in the suite (`waitForFinished` timed out): Qt's forkfd probes `waitid(P_PIDFD)`, takes `-EBADF` to mean the system has pidfds, and then forks with `clone(CLONE_PIDFD)`, which Burrow ignored, so no pidfd ever became readable. A fork with `CLONE_PIDFD` now gives the parent a close-on-exec pidfd for the child at `parent_tid` (`clone.go`, `pidfd.go`'s `forkPidfd`); the child does not inherit it.
+- Mitigation: a system call is served whole or refused: a part served (here `waitid`'s `P_PIDFD` without `clone`'s `CLONE_PIDFD`) makes a library's probe pick a path the rest cannot carry.
+- Regression: `kernel/proc` `TestWaitidPidfd`, `TestClonePidfd`; qt-smoke's `qthello: process ok`; geany-smoke's Compiler tab ("Compilation finished successfully.", `tests/smoke/expect/geany.screen`).
+
+### BUG-0115: /proc/<pid>/maps named no file mapping, so Geany found no data
+- Found: 2026-11-26, W34-S05's first geany-smoke: Geany said "Geany cannot start! Failed to open file “geany.glade”" on Burrow, though the host's census found its data from the same tree.
+- Severity: major for programs that find themselves through `/proc/self/maps` (binreloc, some loaders and runtimes); nothing else read the names.
+- Symptom: every data path Geany built was relative (`geany.glade`), so its window never came up.
+- Root cause: `Mem.maps` (`kernel/proc/procfiles.go`) named the program's segments, shared objects, the heap and the stack, but a private mapping of a file (every shared library musl's loader maps) had no name and offset 0. Geany's binreloc looks for the line holding the address of one of its own strings and takes the path after it; with no path on any such line it gave up. (On the host it failed too until user/gtk/patches/geany-binreloc-rodata.patch: it took only `r-xp` lines, and today's linkers put string literals in an `r--p` segment.)
+- Fix: an `area` keeps the path its file was opened at (`area.name`, set by `mmapFile`), and `maps` prints it with the offset, as Linux does.
+- Regression: `kernel/proc` `TestMapsNameFileMappings`; `make geany-smoke`.
+
 ### BUG-0114: keys typed while a program exits were thrown away
 - Found: 2026-11-26, W34-S04's suite (`make ACCEL=kvm test-par`): `4/go-smoke` lost the `p` of `ps` typed right after `exit` left the console's `sh` (`pburrow> s`), and `1/nvim-smoke` lost the `echo ` of the line typed right after nvim's `:q`, so the shell ran `nvim-smoke:` and the wait timed out. go-smoke failed the same way on one CPU in W33-S05's and W34-S01's suites.
 - Severity: minor (a flaky test; the kernel did what Linux does).
