@@ -37,6 +37,18 @@ type Thread struct {
 	affinity    uint64 // sched_setaffinity's CPUs, 0 = every one (affinity.go)
 	exited      bool
 
+	// ptrace (W35-S02, ptrace.go): a stop held for the tracer, a
+	// PTRACE_INTERRUPT not yet taken and the debug registers, guarded by
+	// p.mu; the rest by s.mu
+	tstop          *traceStop
+	interruptAsked bool
+	debugRegs      [8]uint64 // u_debugreg as POKEUSER left them (none are armed)
+	tracer         *Process  // nil: not traced
+	seized         bool      // PTRACE_SEIZE: no SIGSTOP at attach, PTRACE_INTERRUPT works
+	options        uint64    // PTRACE_SETOPTIONS
+	traceNote      int       // a stop's wait status its tracer has not been told (0: none)
+	traceGone      bool      // its process ended and the tracer has not been told
+
 	inNr    atomic.Int64 // the system call in flight, -1 for none (dump.go)
 	inSince atomic.Int64 // when it began, Unix nanoseconds
 	calls   atomic.Int64 // calls made so far (dump.go: a thread spinning on one)

@@ -21,6 +21,9 @@ const (
 	wStopped   = 2
 	wContinued = 8
 	wNoWait    = 0x01000000
+	// __WNOTHREAD, __WALL, __WCLONE: which children a wait sees by how they
+	// were made; Burrow's waits see every one (W35-S02: gdb and strace pass __WALL)
+	wKernelFlags = 0x20000000 | 0x40000000 | 0x80000000
 
 	cldExited   = 1
 	cldKilled   = 2
@@ -47,11 +50,23 @@ func (p *Process) childExited() {
 type waited struct {
 	c         *Process
 	code, sig int
+	tid       int // W35-S02: a tracee's thread (0: the process, c.PID)
+	note      int // ...and its stop's status word (code cldTrapped)
+}
+
+// id is the pid (or a tracee's TID) a wait returns for w.
+func (w waited) id() int {
+	if w.tid != 0 {
+		return w.tid
+	}
+	return w.c.PID
 }
 
 // status is wait4's status word for w.
 func (w waited) status() uint64 {
 	switch w.code {
+	case cldTrapped:
+		return uint64(w.note)
 	case cldStopped:
 		return uint64(w.sig&0xFF)<<8 | 0x7F
 	case cldContinued:
@@ -65,35 +80,37 @@ func (w waited) status() uint64 {
 // reaped and a stop or continue forgotten, unless keep. -ECHILD when no
 // child matches; with noHang, an empty waited and 0 when none is ready;
 // -EINTR on a signal.
-func (t *Thread) waitChild(match func(c *Process) bool, want uint64, noHang, keep bool) (waited, int64) {
+func (t *Thread) waitChild(match func(c *Process, id int) bool, want uint64, noHang, keep bool) (waited, int64) {
 	p, s := t.p, t.p.sys
 	for {
 		s.mu.Lock()
-		var found waited
-		any := false
+		found, any := p.traceeReadyLocked(match, keep) // W35-S02: a tracee's stops are its tracer's
 		for _, c := range p.children {
-			if !match(c) {
+			if found.c != nil {
+				break
+			}
+			if !match(c, c.PID) {
 				continue
 			}
 			any = true
 			if w, ready := c.readyFor(want); ready {
 				found = w
-				break
 			}
 		}
-		if found.c != nil && !keep {
+		if found.c != nil && !keep && found.tid == 0 {
 			if found.code == cldStopped || found.code == cldContinued {
 				found.c.waitNote = 0
 			} else {
 				delete(p.children, found.c.PID)
 				delete(s.byPID, found.c.PID)
+				p.dropTraceeLocked(found.c)
 			}
 		}
 		exited := p.childGen // closed by the next exit, stop or continue, which this scan missed
 		s.mu.Unlock()
 		switch {
 		case found.c != nil:
-			if !keep && found.code != cldStopped && found.code != cldContinued {
+			if !keep && found.tid == 0 && found.code != cldStopped && found.code != cldContinued {
 				p.reaped(found.c) // its CPU time joins ours (W23-S02)
 			}
 			return found, 0
@@ -131,17 +148,17 @@ func (c *Process) readyFor(want uint64) (waited, bool) {
 func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 	p := t.p
 	idtype, id, infoVA, options := a[0], int(int32(a[1])), a[2], a[3]
-	var match func(c *Process) bool
+	var match func(c *Process, tid int) bool
 	switch idtype {
 	case pAll:
-		match = func(*Process) bool { return true }
+		match = func(*Process, int) bool { return true }
 	case pPID:
-		match = func(c *Process) bool { return c.PID == id }
+		match = func(_ *Process, tid int) bool { return tid == id }
 	case pPGID:
 		if id == 0 {
 			id = p.PGID
 		}
-		match = func(c *Process) bool { return c.PGID == id }
+		match = func(c *Process, _ int) bool { return c.PGID == id }
 	case pPIDFD: // BUG-0116: the child a pidfd names
 		f := p.fds.get(uint64(id))
 		pf, isP := (*pidfd)(nil), false
@@ -151,18 +168,18 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 		if !isP {
 			return ok(-int64(syscall.EBADF))
 		}
-		match = func(c *Process) bool { return c == pf.target }
+		match = func(c *Process, _ int) bool { return c == pf.target }
 	default:
 		return ok(-int64(syscall.EINVAL))
 	}
-	if options&(wExited|wStopped|wContinued) == 0 || options&^(wExited|wStopped|wContinued|wNoHang|wNoWait) != 0 {
+	if options&(wExited|wStopped|wContinued) == 0 || options&^(wExited|wStopped|wContinued|wNoHang|wNoWait|wKernelFlags) != 0 {
 		return ok(-int64(syscall.EINVAL))
 	}
 	w, e := t.waitChild(match, options&(wExited|wStopped|wContinued), options&wNoHang != 0, options&wNoWait != 0)
 	if e < 0 {
 		return ok(e)
 	}
-	if w.c != nil && w.code != cldStopped && w.code != cldContinued {
+	if w.c != nil && w.tid == 0 && w.code != cldStopped && w.code != cldContinued {
 		if err := p.childUsage(w.c, a[4]); err != nil {
 			return ok(errno(err))
 		}
@@ -184,11 +201,14 @@ func siginfo(w waited) []byte {
 	le := binary.LittleEndian
 	le.PutUint32(b[0:], sigCHLD)
 	code, status := uint32(w.code), uint32(w.sig)
-	if w.code == cldExited {
+	switch w.code {
+	case cldExited:
 		status = uint32(c.exitCode)
+	case cldTrapped:
+		status = uint32(w.note>>8) & 0xFF
 	}
 	le.PutUint32(b[8:], code)
-	le.PutUint32(b[16:], uint32(c.PID))        // si_pid
+	le.PutUint32(b[16:], uint32(w.id()))       // si_pid
 	le.PutUint32(b[20:], c.Cred().UID[idReal]) // si_uid (W19-S03)
 	le.PutUint32(b[24:], status)
 	return b

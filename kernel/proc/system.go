@@ -314,6 +314,8 @@ func faultSignal(vector uint64) (int, string) {
 	switch vector {
 	case 0:
 		return sigFPE, "divide error"
+	case 1, 3: // W35-S02: a single step (#DB) and int3 (#BP)
+		return sigTRAP, "trace trap"
 	case 6:
 		return sigILL, "invalid opcode"
 	case 14:

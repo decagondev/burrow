@@ -170,6 +170,9 @@ static long nu_uthread_set_fs(struct syscall_frame *f) { return uthread_set_fs(S
 static long nu_uthread_regs(struct syscall_frame *f) {
     return uthread_regs(SYSARG0(f), (struct uregs *)SYSARG1(f), SYSARG2(f) != 0);
 }
+static long nu_uthread_xstate(struct syscall_frame *f) {   /* W35-S02 */
+    return uthread_xstate(SYSARG0(f), (uint8_t *)SYSARG1(f), SYSARG2(f) != 0);
+}
 static long nu_uthread_create_from(struct syscall_frame *f) {
     return uthread_create_from(SYSARG0(f), (const struct uregs *)SYSARG1(f));
 }
@@ -204,6 +207,7 @@ static const sys_fn g_nu_table[] = {
     [NU_irq_alloc_msi - NU_BASE] = nu_irq_alloc_msi,
     [NU_irq_route - NU_BASE] = nu_irq_route,
     [NU_reset - NU_BASE] = nu_reset,
+    [NU_uthread_xstate - NU_BASE] = nu_uthread_xstate,
     [NU_bootinfo - NU_BASE] = nu_bootinfo,
     [NU_mmio_map - NU_BASE] = nu_mmio_map,
     [NU_mem_info - NU_BASE] = nu_mem_info,

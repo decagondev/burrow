@@ -49,6 +49,8 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		}
 		t.setName(b)
 		return ok(0)
+	case prGetDumpable, prSetDumpable: // W35-S02 (ptrace.go)
+		return ok(p.dumpable(a[0] == prSetDumpable, a[1]))
 	case prGetName:
 		name := make([]byte, commMax+1) // TASK_COMM_LEN, NUL-padded
 		p.mu.Lock()

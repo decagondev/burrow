@@ -95,6 +95,8 @@ int kt_uthread_fault_resumes(void);
 int kt_uthread_interrupt(void);
 int kt_uthread_fork_exec(void);
 int kt_bug0060_regs_of_a_killed_thread(void);
+int kt_uthread_xstate(void);   /* W35-S02: ktest_xstate.c */
+int kt_uthread_int3(void);
 
 /* ktest_smp.c (W20-S05): suite "smp" runs on -smp 4 */
 int kt_uthread_gs_reload(void);

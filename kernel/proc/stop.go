@@ -46,7 +46,8 @@ func (p *Process) jobControlLocked(sig int) bool {
 	case stopSignal(sig):
 		p.dropPendingLocked(bit(sigCONT))
 	case sig == sigKILL:
-		p.wakeLocked() // silently: it is about to end
+		p.wakeLocked()       // silently: it is about to end
+		p.killTracedLocked() // ...and so is a thread held for its tracer (W35-S02)
 	}
 	return false
 }
@@ -140,8 +141,8 @@ func (t *Thread) afterStop(r Regs) {
 		}
 		sig, act, info := t.takeSignal()
 		if sig != 0 {
-			if !t.deliver(sig, act, info, &r) {
-				return // ended, or stopped again: another afterStop has it
+			if !t.signal(sig, act, info, &r, -1) {
+				return // ended, stopped again or held for a tracer: someone else has it
 			}
 		} else {
 			t.resume(&r)

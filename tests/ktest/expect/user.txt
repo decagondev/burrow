@@ -16,4 +16,6 @@
 [ktest] cputime ok
 [ktest] bug0050_many_spaces ok
 [ktest] bug0060_regs_of_a_killed_thread ok
+[ktest] uthread_xstate ok
+[ktest] uthread_int3 ok
 BURROW:KTEST:OK

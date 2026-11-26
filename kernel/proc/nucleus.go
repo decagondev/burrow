@@ -117,3 +117,14 @@ type BatchMapper interface {
 	Protect(as, va, n uint64, prot Prot) error
 	MapBatch(as uint64, e []MapEntry) error
 }
+
+// XStateBytes is the XSAVE header and AVX part nu_uthread_xstate copies.
+const XStateBytes = 320
+
+// XStater is what a Nucleus may also offer (W35-S02, nu_uthread_xstate): a
+// held thread's XSAVE header and the upper halves of its ymm registers,
+// for ptrace's NT_X86_XSTATE. mask is the XCR0 components kept; an error
+// (ENODEV) means no AVX state.
+type XStater interface {
+	XState(tid uint64, b *[XStateBytes]byte, write bool) (mask uint64, err error)
+}

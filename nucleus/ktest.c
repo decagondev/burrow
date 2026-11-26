@@ -38,6 +38,8 @@ static const struct ktest g_tests[] = {
     { "bug0050_many_threads", kt_bug0050_many_threads },
     { "bug0050_many_spaces", kt_bug0050_many_spaces },
     { "bug0060_regs_of_a_killed_thread", kt_bug0060_regs_of_a_killed_thread },
+    { "uthread_xstate",     kt_uthread_xstate },
+    { "uthread_int3",       kt_uthread_int3 },
     { "spinlock_counter",   kt_spinlock_counter },
     { "futex_ping_pong",    kt_futex_ping_pong },
     { "futex_timeout_and_eagain", kt_futex_timeout_and_eagain },

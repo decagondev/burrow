@@ -91,6 +91,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
 	p.threads[t.TID], p.main = t, t
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
+	p.undumpable = id.Secure // W35-S02: a set-id program may not be traced
 	if len(argv) == 0 {
 		argv = []string{"/" + file}
 	}
@@ -104,6 +105,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	p.mu.Unlock()
 	p.fds.closeOnExec()
 	old.Close()
+	if t.traced() { // W35-S02: a traced execve stops with SIGTRAP, as without PTRACE_O_TRACEEXEC
+		t.send(sigTRAP, sigInfo{signo: sigTRAP, code: siUser})
+	}
 	return 0 // RAX of the new program's first instruction
 }
 

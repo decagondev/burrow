@@ -1,6 +1,7 @@
 /* uregs.c - a waiting user thread's registers for Go (W10; NUCLEUS_ABI
  * 0x1025-0x1027): read and write them (signals), start a thread from an
- * image (fork), move a thread to another address space (execve). Every
+ * image (fork), move a thread to another address space (execve), and since
+ * W35-S02 its AVX state for ptrace (0x1031). Every
  * value Go writes is checked
  * here: the frame goes back to ring 3 through IRETQ, and the FXSAVE image
  * through FXRSTOR, both of which #GP in ring 0 on bad input. */
@@ -19,6 +20,7 @@
 #define RFLAGS_FIXED  (1ull << 1)
 #define FX_MXCSR      24              /* offset in the FXSAVE area */
 #define MXCSR_VALID   0x0000FFBFu     /* the bits FXRSTOR accepts (MXCSR_MASK default) */
+_Static_assert(FPU_HEADER_BYTES + FPU_AVX_BYTES == UXSTATE_BYTES, "NUCLEUS_ABI nu_uthread_xstate");
 
 static int user_addr(uint64_t a) { return a < USER_VA_TOP; }
 
@@ -72,6 +74,37 @@ long uthread_regs(uint64_t tid, struct uregs *buf, int write) {
     }
     uthread_unlock(fl);
     return rc;
+}
+
+/* uthread_xstate (W35-S02, NUCLEUS_ABI 0x1031): a held thread's XSAVE
+ * header and AVX component, UXSTATE_BYTES at buf, for ptrace's
+ * NT_X86_XSTATE. Read: the header with XCOMP_BV zero (the standard form)
+ * and the AVX part, zeros when the header calls it unused (XSAVE did not
+ * write it). Write: the AVX part and its XSTATE_BV bit from buf; the rest
+ * of the header stays. The legacy part goes through uthread_regs. Returns
+ * the XCR0 components kept; -ENODEV without AVX, -EBUSY unless Go holds
+ * the thread. */
+long uthread_xstate(uint64_t tid, uint8_t *buf, int write) {
+    if (!g_fpu_xsave || !fpu_has_avx()) return -ENODEV;
+    uint64_t fl;
+    struct thread *t = uthread_held(tid, &fl);
+    if (!t) { uthread_unlock(fl); return -EBUSY; }
+    uint8_t *hdr = t->fx + FPU_LEGACY_BYTES, *avx = t->fx + FPU_AVX_OFFSET;
+    uint64_t bv;
+    memcpy(&bv, hdr, 8);
+    if (write) {
+        uint64_t want;
+        memcpy(&want, buf, 8);
+        bv = (bv & ~XSTATE_AVX) | (want & XSTATE_AVX) | XSTATE_X87_SSE;
+        memcpy(hdr, &bv, 8);
+        memcpy(avx, buf + FPU_HEADER_BYTES, FPU_AVX_BYTES);
+    } else {
+        memset(buf, 0, UXSTATE_BYTES);
+        memcpy(buf, &bv, 8);
+        if (bv & XSTATE_AVX) memcpy(buf + FPU_HEADER_BYTES, avx, FPU_AVX_BYTES);
+    }
+    uthread_unlock(fl);
+    return (long)g_fpu_mask;
 }
 
 long uthread_create_from(uint64_t as, const struct uregs *buf) {

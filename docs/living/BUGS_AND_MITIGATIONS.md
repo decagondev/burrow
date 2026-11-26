@@ -31,6 +31,14 @@ flowchart LR
 
 ## Open
 
+### BUG-0121: wait4 wrote only the low 16 bits of the status word
+- Found: 2026-11-26, W35-S02's host tests: `TestPtraceSeizeInterruptRestarts` read `0x57f` where a `PTRACE_EVENT_STOP` stop is `0x80057f`.
+- Severity: minor before W35 (every status Burrow made fitted 16 bits), blocking for ptrace (the event is bits 16-23).
+- Symptom: `wait4`'s status kept whatever the caller's `int` held above bit 15; a tracer could not see `status >> 16`.
+- Root cause: `wait4` (`kernel/proc/process.go`) copied two bytes of the status into a four-byte buffer, from W10, when the word had only the exit code and the signal.
+- Mitigation: the whole 32-bit word is written, as Linux's `put_user` of an `int`.
+- Regression: `TestBug0121WaitStatusWholeWord` (a status buffer filled with 0xFF reads back 0x300 for `exit(3)`); `TestPtraceSeizeInterruptRestarts`; ptracetest's `seize-interrupt`.
+
 ### BUG-0120: the gc_stress selftest passed its 128 MiB limit under the suite's load
 - Found: 2026-11-26, W35-S01's suite (`make ACCEL=kvm test-par`): `1/storage-smoke`'s NVMe half, booting go-dev.img for dev-smoke's ext2 home on one CPU, stopped at `[kernel] INFO: selftest FAILED: gc_stress: heap grew to 139 MiB (limit 128 MiB)`; 116 of 117 jobs passed, and the job passed alone (`make ACCEL=kvm SMP=1 storage-smoke`).
 - Severity: minor (a flaky boot check, before any driver or program; nothing W35-S01 changed runs that early).
@@ -1226,7 +1234,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-119 | W30 | `make` compares modification times; FAT keeps two seconds and ext2 seconds, so a build on FAT may rebuild or skip the wrong files | open (S03 builds on the ext2 home) |
 | PIT-120 | W30 | Linux's headers have names that differ only in case (`xt_MARK.h`, `xt_mark.h`): a tree on WSL's `/mnt/c` or a FAT disk loses one of each | mitigated (S01: the toolchain's tree lives in `~/.cache/burrow-gcc/root`, `build/gcc-root` is a link to it, and the GCCDATA disk is ext2) |
 | PIT-121 | W31 | Code made at run time: V8 is the first program to write machine code and run it; a missing TLB shootdown on a protection change, or a page left writable and executable, crashes generated code far from the cause | open (S01: the census on the host saw `mprotect` and `madvise` in both runs; S02 runs `--jitless` first, then the JIT) |
-| PIT-122 | W31 | Huge reservations: V8 reserves gigabytes of address space it never touches; a kernel that backs or counts reservations eagerly kills Node at start-up | open (S02) |
+| PIT-122 | W31 | Huge reservations: V8 reserves gigabytes of address space it never touches; a kernel that backs or counts reservations eagerly kills Node at start-up | W35-S02: `Mem.poke` writes through `access` as the ELF loader does, so a copy-on-write page (fork) and the page cache's frame (program text) are copied first; `TestPtraceTracemeExecStops` (the parent's text unchanged) and ptracetest's `breakpoint-unshared` (the tracer and a fresh exec of the same program never see the int3) |
 | PIT-123 | W31 | libuv's thread pool and signals: four pool threads, `SIGCHLD` for `child_process`, `SIGPIPE` ignored, delivery to the right thread (W12, BUG-0069) | open (S01: a signal listener does not hold Node's event loop open, its handle is unref'd; the census's SIGUSR2 waits behind a timer) |
 | PIT-124 | W31 | Cross-building Node static for musl: a build that passes on the host can still carry an assumption only Burrow notices | mitigated (S01: one toolset (`--no-cross-compiling`) and gyp's make generator, since V8's inspector headers list both toolsets and ninja refuses the duplicate; libuv tries io_uring and falls back on `ENOSYS`; `--jitless` has no WebAssembly, so no `fetch`) |
 | PIT-125 | W31 | Node's own tests spawn many processes and time out under TCG: the list is chosen under KVM, timeouts scaled, the long runs out of `make test` | open (S03) |
@@ -1250,8 +1258,8 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-143 | W35 | Stops on other CPUs: a group stop of a thread computing in ring 3 elsewhere goes through the nucleus's interrupt; one blocked in a call stops when its call ends, and a call the stop interrupted must run again (`ERESTARTSYS`) | W35-S01: `groupStop` interrupts every other thread; a stop at its default action restarts the call (RIP back on the `SYSCALL`); `TestStoppedCallRestarts`, `stoptest`'s stopped read and its spinning thread |
 | PIT-144 | W35 | Breakpoints in shared pages: text is the page cache's frame (W33-S02) and fork-shared pages are copy-on-write; `POKE` must copy first or one process's breakpoint traps in every other | open (S02) |
 | PIT-145 | W35 | TF and the `syscall` instruction: a single step over `syscall` returns through `trap_resume` with TF set, and TF must not show in what the tracee sees | open (S03) |
-| PIT-146 | W35 | Signal stops versus delivery: a traced process's signals stop it before `signal.go` builds a frame; the order for `SIGCHLD`, `SIGCONT` and signals pending at attach | open (S02, S03) |
-| PIT-147 | W35 | Waits under tracing: `wait4` reports a tracee to its tracer and its exit to both; a tracer that exits, a tracee that exits while stopped | open (S02, S03) |
+| PIT-146 | W35 | Signal stops versus delivery: a traced process's signals stop it before `signal.go` builds a frame; the order for `SIGCHLD`, `SIGCONT` and signals pending at attach | W35-S02 for signals: `ptracestop.go` stops a traced thread before `deliver` builds a frame (also for signals ignored by default, which a traced process keeps, and a fault's), delivers the tracer's choice and applies the restart rules after it; SIGCONT still continues at send; `TestPtraceSignalStops`, ptracetest's `signal-stops`; S03: signals pending at attach with `PTRACE_LISTEN`, group stops while traced |
+| PIT-147 | W35 | Waits under tracing: `wait4` reports a tracee to its tracer and its exit to both; a tracer that exits, a tracee that exits while stopped | W35-S02: `ptracewait.go`: a tracer sees each stop once and the exit of a tracee that is not its child, the parent never the ptrace stops; a tracer's exit lets its tracees go with their own signals; `TestPtraceWaitsTracerAndParent`, ptracetest's `parent-not-told` and `tracer-sees-exit`; S03: `EXITKILL`, a traced thread's own exit |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

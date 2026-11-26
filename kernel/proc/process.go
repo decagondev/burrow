@@ -1,6 +1,7 @@
 package proc
 
 import (
+	"encoding/binary"
 	"path"
 	"sync"
 	"time"
@@ -72,6 +73,12 @@ type Process struct {
 	stopSig           int
 	contCh            chan struct{}
 	waitNote, waitSig int
+
+	// ptrace (W35-S02): the threads it traces, by TID (s.mu); how many of
+	// its own threads are traced, and whether it may be (p.mu)
+	tracees    map[int]*Thread
+	traced     int
+	undumpable bool // PR_SET_DUMPABLE 0, a set-id execve, or changed ids
 }
 
 // Wait blocks until the process has exited and returns a shell's view of
@@ -155,8 +162,10 @@ func (p *Process) exit(code, sig int, reason string) {
 	if reason != "" {
 		s.log.Warnf("pid %d (%s) killed: %s", p.PID, path.Base(p.Path), reason)
 	}
+	p.untraceAll() // W35-S02: its tracees go on
 	s.mu.Lock()
 	p.exitCode, p.termSig, p.reason = code, sig, reason
+	tracers := p.endTracedLocked(threads)
 	adopted := false
 	for pid, c := range p.children {
 		c.PPID = 1
@@ -176,12 +185,17 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 	s.mu.Unlock()
 	close(p.done)
+	how, status := int32(cldExited), int32(p.exitCode)
+	if p.termSig != 0 {
+		how, status = cldKilled, int32(p.termSig)
+	}
 	if parent != nil {
-		code, status := int32(cldExited), int32(p.exitCode)
-		if p.termSig != 0 {
-			code, status = cldKilled, int32(p.termSig)
+		parent.send(sigCHLD, sigInfo{signo: sigCHLD, code: how, pid: int32(p.PID), status: status})
+	}
+	for _, tr := range tracers { // W35-S02: a tracer that is not the parent hears too
+		if tr != parent {
+			tr.send(sigCHLD, sigInfo{signo: sigCHLD, code: how, pid: int32(p.PID), status: status})
 		}
-		parent.send(sigCHLD, sigInfo{signo: sigCHLD, code: code, pid: int32(p.PID), status: status})
 	}
 }
 
@@ -216,7 +230,8 @@ func (t *Thread) forkOnto(stack uint64) int64 {
 	c.ctty, c.noCtty = p.ctty, p.noCtty
 	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
 	c.cred = p.cred.clone()
-	c.actions = p.actions // pending signals are not inherited
+	c.actions = p.actions       // pending signals are not inherited
+	c.undumpable = p.undumpable // the mm's flag, as Linux copies it (W35-S02)
 	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
 	p.mu.Unlock()
 	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID
@@ -254,8 +269,8 @@ const (
 func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 	p := t.p
 	want := uint64(wExited) | options&wUntraced | options&wContinued // W35-S01
-	w, e := t.waitChild(func(c *Process) bool {
-		return !(pid > 0 && int64(c.PID) != pid || pid == 0 && c.PGID != p.PGID || pid < -1 && int64(c.PGID) != -pid)
+	w, e := t.waitChild(func(c *Process, id int) bool {
+		return !(pid > 0 && int64(id) != pid || pid == 0 && c.PGID != p.PGID || pid < -1 && int64(c.PGID) != -pid)
 	}, want, options&wNoHang != 0, false)
 	found := w.c
 	if found == nil {
@@ -266,11 +281,10 @@ func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 	}
 	if statusVA != 0 {
 		var b [4]byte
-		st := w.status()
-		b[0], b[1] = byte(st), byte(st>>8)
+		binary.LittleEndian.PutUint32(b[:], uint32(w.status())) // all of it: ptrace's events are bits 16-23 (W35-S02)
 		if err := p.mem.CopyOut(statusVA, b[:]); err != nil {
 			return errno(err)
 		}
 	}
-	return int64(found.PID)
+	return int64(w.id())
 }

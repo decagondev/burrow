@@ -77,9 +77,10 @@ func sigName(sig int) string {
 }
 
 // discarded: sig would be dropped on arrival (p.mu held).
+// A traced process keeps them: its tracer sees every signal (W35-S02).
 func (p *Process) discarded(sig int) bool {
 	act := p.actions[sig]
-	return sig != sigKILL && (act.handler == sigIGN || act.handler == sigDFL && ignoredByDefault(sig))
+	return sig != sigKILL && p.traced == 0 && (act.handler == sigIGN || act.handler == sigDFL && ignoredByDefault(sig))
 }
 
 // send makes sig pending for p and wakes the first thread (by TID) that
@@ -238,6 +239,15 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 			t.sigMask, t.suspended = t.suspendMask, false
 		}
 		p.mu.Unlock()
+		if t.takeInterrupt() { // W35-S02: PTRACE_INTERRUPT; an interrupted call runs again
+			var r Regs
+			if s.nu.Regs(t.nt, &r, false) == nil {
+				r.RAX = uint64(res)
+				interrupted(&r, res, nr)
+				go t.eventStop(r, int64(nr))
+				return false
+			}
+		}
 		if p.isStopped() { // W35-S01: the answer waits for SIGCONT
 			var r Regs
 			if s.nu.Regs(t.nt, &r, false) == nil {
@@ -255,12 +265,8 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 		return false
 	}
 	r.RAX = uint64(res)
-	restart := act.flags&saRestart != 0 && !neverRestarted[nr] || stopsAtDefault(sig, act) // no handler runs for a stop: ERESTARTSYS (W35-S01)
-	if res == -int64(syscall.EINTR) && restart && nr != sysRtSigreturn {
-		r.RIP -= 2 // back onto the SYSCALL instruction: the call runs again
-		r.RAX = nr
-	}
-	if t.deliver(sig, act, info, &r) {
+	interrupted(&r, res, nr) // runs again unless a handler says not (restartFor, ptracestop.go)
+	if t.signal(sig, act, info, &r, int64(nr)) {
 		s.nu.Reply(t.nt, int64(r.RAX))
 	}
 	return false
@@ -323,6 +329,13 @@ func (t *Thread) resume(r *Regs) bool {
 func (t *Thread) stopped(fault bool, sig int, info sigInfo, rip uint64) {
 	p, s := t.p, t.p.sys
 	if fault {
+		if t.traced() { // W35-S02: the tracer sees the fault's signal first
+			var r Regs
+			if s.nu.Regs(t.nt, &r, false) == nil {
+				go t.signalStop(sig, info, r, -1, true)
+			}
+			return
+		}
 		p.mu.Lock()
 		act, blocked := p.actions[sig], t.sigMask&bit(sig) != 0
 		p.mu.Unlock()
@@ -341,7 +354,11 @@ func (t *Thread) stopped(fault bool, sig int, info sigInfo, rip uint64) {
 	if s.nu.Regs(t.nt, &r, false) != nil {
 		return
 	}
-	if sig != 0 && !t.deliver(sig, act, si, &r) {
+	if sig != 0 && !t.signal(sig, act, si, &r, -1) {
+		return
+	}
+	if sig == 0 && t.takeInterrupt() { // W35-S02: PTRACE_INTERRUPT of a computing thread
+		go t.eventStop(r, -1)
 		return
 	}
 	if t.holdStopped(r) { // W35-S01: another thread stopped the process

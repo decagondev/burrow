@@ -66,6 +66,9 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 		}
 		tf.path, isTTY = name, true
 	}
+	if res, isMem := p.openMem(name, flags); isMem { // another process's memory (W35-S02)
+		return res
+	}
 	if flags&oAccMode != oRDONLY { // a thread's name (comm.go)
 		if cf, e, isComm := p.openComm(name); isComm {
 			if e < 0 {

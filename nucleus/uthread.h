@@ -36,6 +36,9 @@ long uthread_reply(uint64_t tid, long result);
 long uthread_regs(uint64_t tid, struct uregs *buf, int write);
 long uthread_create_from(uint64_t as, const struct uregs *buf);
 long uthread_set_space(uint64_t tid, uint64_t as);
+/* W35-S02: the XSAVE header and AVX part (UXSTATE_BYTES) of a held thread. */
+#define UXSTATE_BYTES 320u
+long uthread_xstate(uint64_t tid, uint8_t *buf, int write);
 long uthread_interrupt(uint64_t tid);          /* uthread.c */
 long uthread_lattrace(uint64_t op, uint64_t arg, uint64_t *buf);   /* W25-S01: nu_lattrace */
 void uthread_lat_go_call(uint64_t nr);   /* W25-S03: count a Go kernel call while tracing */

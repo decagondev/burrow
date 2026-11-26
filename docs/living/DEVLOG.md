@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-26 — W35-S02 ptrace: attach, registers and memory
+Did:       `ptrace` as strace and gdb need it to start: TRACEME, ATTACH, SEIZE, INTERRUPT, CONT and DETACH with a signal, KILL, signal-delivery stops, execve's SIGTRAP, PEEK/POKE, PEEKUSER/POKEUSER, GETREGS/SETREGS, GETFPREGS, GETREGSET/SETREGSET with the AVX state, GETSIGINFO; `/proc/<pid>/mem`, `process_vm_readv`/`writev`, `PR_SET_DUMPABLE`. A ptrace stop reuses S01's hold (a goroutine with the registers), so most of it is Go. The nucleus gained one call, `nu_uthread_xstate` (0x1031): Go only ever saw the 512-byte FXSAVE image, and gdb's `info registers` wants ymm. `user/ptracetest` passed its 15 checks on the host and on Burrow at the first boot.
+Surprise:  every IDT gate was DPL 0, so an `int3` in a user program was a #GP and SIGSEGV, never a breakpoint; and `wait4` had written two bytes of a four-byte status since W10 (BUG-0121), which only ptrace's event bits notice. Under Yama's ptrace_scope 1 on the host, a test whose tracer is a sibling cannot pass as a user, so every tracer in ptracetest is an ancestor of its tracee (the parent-not-told case uses a grandparent).
+Learned:   the restart rules belong after the tracer's choice: the call's fate depends on the signal finally delivered, so the stop shows -ERESTARTSYS and `restartFor` decides afterwards; the untraced path now uses the same two functions.
+Next:      W35-S03: PTRACE_SYSCALL stops, SINGLESTEP (TF), the fork/clone/exec/exit events, group stops while traced.
+Links:     BUG-0121, PIT-144, PIT-146, PIT-147
+
 ## 2026-11-26 — W35-S01 Stopped processes and job control
 Did:       SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU stop a whole process and SIGCONT continues it (`kernel/proc/stop.go`), with `wait4`'s WUNTRACED/WCONTINUED, `waitid`'s WSTOPPED/WCONTINUED, SIGCHLD's CLD_STOPPED/CLD_CONTINUED, `/proc`'s T, SIGTTIN on a background read and SIGTTOU on a background write with TOSTOP; `user/stoptest` on the host and in `make ports-smoke`; busybox ash's Ctrl-Z, `jobs`, `bg`, `fg` in busybox-smoke and in st in x11-smoke.
 Surprise:  how little the nucleus needed: nothing. A stopped thread is one whose answer Go has not sent, so the stop is a goroutine holding the saved registers. And the first SIGTSTP test passed by doing nothing: the child's group was orphaned (its parent's parent is init, in another session), where Linux drops terminal stops too. The suite: 116 of 117 jobs passed; storage-smoke on one CPU failed the Go kernel's gc_stress boot check under the load (BUG-0120, open, BUG-0021 again) and passed alone. A helper script's edit of ports.keys had failed on a trailing space in the file, and its run went on and passed without stoptest: caught before the commit.

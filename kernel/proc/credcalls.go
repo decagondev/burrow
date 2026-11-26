@@ -53,6 +53,9 @@ func (p *Process) change(group bool, f func(x *ids, root bool) error) int64 {
 	if err := f(idsOf(&n, group), p.cred.Root()); err != nil {
 		return errno(err)
 	}
+	if o, x := idsOf(&p.cred, group), idsOf(&n, group); o[idEff] != x[idEff] || o[idFS] != x[idFS] {
+		p.undumpable = true // as Linux's commit_creds: no tracing a process whose ids changed (W35-S02)
+	}
 	p.cred = n
 	return 0
 }

@@ -43,12 +43,19 @@ const char *trap_name(uint64_t vector) {
     return vector < 32 ? exception_names[vector] : "irq";
 }
 
+/* W35-S02: int3 (#BP) may be raised from ring 3, as on Linux: a program's
+ * breakpoint is a fault request Go turns into SIGTRAP, RIP past the int3.
+ * Every other gate is DPL 0, so an "int N" from ring 3 is a #GP. */
+#define GATE_KERNEL 0x8E   /* present, DPL 0, 64-bit interrupt gate */
+#define GATE_USER   0xEE   /* the same with DPL 3 */
+#define VEC_BP      3
+
 static void set_gate(unsigned v, uint64_t handler, uint8_t ist) {
     struct idt_gate *g = &g_idt[v];
     g->offset_lo = (uint16_t)handler;
     g->selector = SEL_KCODE;
     g->ist = ist;
-    g->type_attr = 0x8E;
+    g->type_attr = v == VEC_BP ? GATE_USER : GATE_KERNEL;
     g->offset_mid = (uint16_t)(handler >> 16);
     g->offset_hi = (uint32_t)(handler >> 32);
     g->zero = 0;

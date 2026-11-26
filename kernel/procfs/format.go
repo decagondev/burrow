@@ -22,6 +22,7 @@ var pidFiles = []struct {
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},
 	{"maps", fileMode, func(_ *FS, p *Proc) []byte { return []byte(maps(p)) }},
+	{"mem", 0o600, func(*FS, *Proc) []byte { return nil }}, // W35-S02: opened by kernel/proc (ptracemem.go)
 	{"mounts", fileMode, func(f *FS, _ *Proc) []byte { return []byte(mounts(f.src.Mounts())) }},
 	{"stat", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statLine(p)) }},
 	{"statm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statm(p)) }},

@@ -13,6 +13,10 @@
 #define FPU_LEGACY_BYTES 512u    /* the FXSAVE part */
 #define FPU_XSTATE_BV    512u    /* the XSAVE header's first field: which components hold state */
 #define XSTATE_X87_SSE   3ull
+#define XSTATE_AVX       4ull    /* XCR0 bit 2: the upper halves of ymm0-15 */
+#define FPU_HEADER_BYTES 64u     /* the XSAVE header after the legacy part */
+#define FPU_AVX_OFFSET   576u    /* the AVX component in XSAVE's standard form */
+#define FPU_AVX_BYTES    256u
 
 extern int g_fpu_xsave;          /* fpu.c: 1 when switches use XSAVE */
 extern uint64_t g_fpu_mask;      /* the XCR0 components saved */

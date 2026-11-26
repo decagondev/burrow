@@ -265,4 +265,20 @@ stoptest: SA_NOCLDSTOP ok
 stoptest: thread stands still ok
 stoptest: thread runs again ok
 stoptest: ok
+ptracetest: traceme-exec ok
+ptracetest: peek-poke ok
+ptracetest: regs ok
+ptracetest: avx-regset ok
+ptracetest: signal-stops ok
+ptracetest: attach-detach ok
+ptracetest: seize-interrupt ok
+ptracetest: breakpoint ok
+ptracetest: breakpoint-unshared ok
+ptracetest: proc-mem ok
+ptracetest: process-vm ok
+ptracetest: dumpable ok
+ptracetest: permissions ok
+ptracetest: parent-not-told ok
+ptracetest: tracer-sees-exit ok
+ptracetest: ok
 burrow> poweroff

@@ -37,12 +37,13 @@ type mapping struct {
 type Thread struct {
 	AS, RIP, RSP, FS uint64
 	Killed           bool
-	Replies          chan int64 // one value per nu_syscall_reply
-	Regs             proc.Regs  // what nu_uthread_regs reads and writes
-	Interrupts       int        // nu_uthread_interrupt calls
-	busy             bool       // a request is outstanding (Inject .. Reply)
-	stopAfter        bool       // interrupted while busy: stop after the reply
-	lastNr           uint64     // the outstanding request's number
+	Replies          chan int64             // one value per nu_syscall_reply
+	Regs             proc.Regs              // what nu_uthread_regs reads and writes
+	Interrupts       int                    // nu_uthread_interrupt calls
+	busy             bool                   // a request is outstanding (Inject .. Reply)
+	stopAfter        bool                   // interrupted while busy: stop after the reply
+	lastNr           uint64                 // the outstanding request's number
+	XState           [proc.XStateBytes]byte // what nu_uthread_xstate reads and writes (W35-S02)
 }
 
 // Snapshot is a copy of a thread's state, safe to read while the
@@ -449,4 +450,21 @@ func (f *Fake) Wait(reqs []proc.Request) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// XState keeps each thread's XSAVE header and AVX part in Go memory, as a
+// CPU with AVX would (W35-S02); mask is x87, SSE and AVX.
+func (f *Fake) XState(tid uint64, b *[proc.XStateBytes]byte, write bool) (uint64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.threads[tid]
+	if !ok || t.Killed {
+		return 0, syscall.EBUSY
+	}
+	if write {
+		t.XState = *b
+	} else {
+		*b = t.XState
+	}
+	return 7, nil
 }

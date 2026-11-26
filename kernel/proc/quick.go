@@ -45,7 +45,7 @@ func (s *System) quick(r Request, owed *reply) bool {
 	s.mu.Lock()
 	t := s.byTID[r.TID]
 	s.mu.Unlock()
-	if t == nil || t.signalReady() || t.p.isStopped() { // W35-S01: a stop is held in a goroutine
+	if t == nil || t.signalReady() || t.p.holdsThreads() { // W35-S01, S02: stops are held in goroutines
 		// unknown or gone: handle decides what to do; a signal to deliver may
 		// end the process (closing its files), too much for the dispatcher
 		return false

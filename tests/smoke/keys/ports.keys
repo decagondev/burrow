@@ -96,5 +96,10 @@ type run /bin/stoptest
 key ret
 wait stoptest: ok
 wait burrow>
+# W35-S02: ptrace's attach, stops, registers and memory (passed on the host's Linux first)
+type run /bin/ptracetest
+key ret
+wait ptracetest: ok
+wait burrow>
 type poweroff
 key ret

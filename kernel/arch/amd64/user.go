@@ -173,3 +173,19 @@ func (Nucleus) SetSpace(tid, as uint64) error {
 }
 
 func (Nucleus) Interrupt(tid uint64) error { _, err := raw(nrUThreadIntr, uintptr(tid)); return err }
+
+// nrUThreadXState is nu_uthread_xstate (W35-S02).
+const nrUThreadXState = 0x1031
+
+var _ proc.XStater = Nucleus{}
+
+// XState reads or writes a held thread's XSAVE header and AVX part
+// (proc.XStateBytes) for ptrace's NT_X86_XSTATE; mask is XCR0.
+func (Nucleus) XState(tid uint64, b *[proc.XStateBytes]byte, write bool) (uint64, error) {
+	w := uintptr(0)
+	if write {
+		w = 1
+	}
+	m, err := raw(nrUThreadXState, uintptr(tid), uintptr(unsafe.Pointer(&b[0])), w)
+	return uint64(m), err
+}
