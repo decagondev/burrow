@@ -942,6 +942,39 @@ where and a hardware watchpoint shows which thread broke it, Neovim fixes
 it, `strace -f` follows its threads and `strace -c` counts its calls as on
 the host. [DEBUGGING.md](../06-guides/DEBUGGING.md) is the guide.
 
+### 7.21 Bare metal and speed (Wave 36)
+
+W36 made a page fault cheap and gave the E73s their network. A ring-3 page
+fault was a request like a system call: queued by the nucleus, handed to a
+goroutine, answered after `nu_page_alloc` and `nu_as_map`, about 55 us a
+page on a real PC (BUG-0104). It still is a request; what changed is how
+much one answers.
+
+- **Measured first** (`user/faultbench`, `make fault-bench`): fresh pages,
+  reused ones and copy-on-write breaks, on the host's Linux and on Burrow,
+  and `/dev/lattrace`'s stamps of a fault's steps (`UREQ_FAULT | 14`).
+- **Answered on the dispatcher** (`kernel/proc/quickfault.go`): a
+  not-present fault in a plain anonymous area, and a copy-on-write break,
+  is answered without a goroutine when the process's `Mem` lock is free at
+  once (`TryLock`), its answer sent with the next wait as `quick.go`'s are.
+- **In windows** (`anonaround.go`, `cowaround.go`): a fault beside a page
+  the process already has fills or breaks up to 16 pages with one
+  `MapBatch`, away from that neighbour; a lone touch still costs one page.
+
+Under KVM on four CPUs a first write is 2.0 us a page and a copy-on-write
+break 2.7 (the host's Linux 2.5 and 3.3); fork and exit themselves are
+still about three times the host's (BUG-0105), so a pool started by fork is
+4.5 times the host's and one started by forkserver 1.8.
+
+The Realtek RTL8111/8168 and RTL8169 (`kernel/drivers/r8169`) are the
+first driver with no emulator behind it: QEMU has no model, so a fake card
+(`fake_test.go`) is its test, and the hardware says which way it works
+(the PHY found by its identifier over PHYAR or the OCP window, not a table
+of chip versions). The all-programs stick boots with kargs `net=dhcp`
+because the network starts before the root is mounted. On the E73 it took
+a DHCP lease from a home router and answered pings in under 1 ms on its
+first run (2026-11-27).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

@@ -29,7 +29,9 @@ BUDGETS = {  # most times slower than the host, by accelerator (W29-S06)
     # W33-S05 (the page cache, 2026-11-25): start-up 105 ms, 1.13x the host's.
     # W36-S03 (2026-11-27): a pool's start 1.80x the host's with forkserver, 4.19x with
     # fork (fork and exit each about 3x, BUG-0105); tcg's pool budgets are not measured yet.
-    "kvm": {"startup": 3.0, "loop": 1.3, "json": 1.8, "re": 1.6, "poolstart": 3.0, "poolstartfork": 6.0},
+    # W36-S05 (2026-11-27): start-up 0.43x (a slow host run; 1.13x in W33), the pool 1.75x and 4.45x; start-up and the
+    # forkserver pool tightened.
+    "kvm": {"startup": 2.0, "loop": 1.3, "json": 1.8, "re": 1.6, "poolstart": 2.5, "poolstartfork": 6.0},
     "tcg": {"startup": 60.0, "loop": 25.0, "json": 40.0, "re": 50.0, "poolstart": 100.0, "poolstartfork": 100.0},
 }
 TIMES = ("startup", "loop", "poolstart", "poolstartfork")
