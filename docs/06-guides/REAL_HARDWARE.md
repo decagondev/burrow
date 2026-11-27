@@ -87,6 +87,24 @@ Most desktop boards, the E73 among them, have a Realtek RTL8111/8168. QEMU has n
 
 Then, logged in: `ping -c 3 <gateway>`, and `wget -O - http://example.com/` if the network reaches the internet. A photo of the `[r8169]` line and of `net` is the report, working or not.
 
+### The DATATOM demos, before and after W36
+
+The same AMD Athlon 200GE (2 cores, 4 threads, 16 GB) ran the demo stick's `run-all.sh` on 2026-11-25 and again on 2026-11-27 with W36's `burrow-all-usb.img`:
+
+| Demo | 2026-11-25 | 2026-11-27 |
+|---|---|---|
+| Node's AES-256-GCM | 112 MiB/s | 420 MiB/s (the host 635) |
+| Node's 4 workers against the main thread | 1.35x | 1.46x |
+| Python's pool, 2 million points | 0.41x | 0.44x (Linux 0.35x with the same build) |
+| Python's pool, 20 million points | not run | 2.08x (8.58 s, 4.12 s) |
+| `tinyhttpd`, a fork per request | 937 a second | 1115 a second |
+| `primes` on 4 threads | 1.51x | 1.01x (two busy threads on one core's hyperthreads, BUG-0127) |
+| 300 forks | 5510 a second | 5622 a second |
+| Single-thread work (primes, mandelbrot, matmul, hashes) | | the same |
+| 64 MiB written to the FAT stick | 0.5 MiB/s | 0.4 MiB/s (FAT writes are slow: BACKLOG E33) |
+
+`smpdiag.sh` on the stick showed four processes using all four CPUs at once, and nothing busy at idle.
+
 ## What to send back
 
 1. **A photo of the screen** where it stopped, or of the hardware report (the initrd stick prints it before `burrow>`; type `hw` to see it again, and scroll with the photo in parts if it is long).

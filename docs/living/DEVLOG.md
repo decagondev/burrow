@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W36 done: M36, bare metal and speed
+Did:       the wave: a page fault's cost measured (S01: `user/faultbench`, `make fault-bench`, a fault's steps through `/dev/lattrace`), first touches answered on the dispatcher and filled in windows of 16 (S02), copy-on-write breaks in windows (S03), a Realtek RTL8111/8168 driver tested against a fake card, then on the E73's home network (S04), and M36 (S05): the benches re-run and Python's and Node's KVM budgets tightened, ARCHITECTURE.md §7.21, RISKS R-06, and the DATATOM demos again on the Athlon 200GE: Node's AES-GCM 112 to 420 MiB/s (the host 635), the pool 2.08x on four processes with 20 million points.
+Surprise:  the demo that started the wave was half a wrong measurement: with its 2 million points the host's Linux is slower on four processes too (0.35x), so "the pool faster on four" needed enough work to be fair. And `primes`' fall from 1.51x to 1.01x was its own two busy threads landing on one core's hyperthreads (BUG-0127), not a lost wake-up: masking idle CPUs' ticks under KVM lost nothing.
+Learned:   run the host's Linux beside every bare-metal number before calling it slow; and a diagnostic script on the user's stick (`smpdiag.sh`: `/proc/stat` per CPU, processes against threads) answers in one run what guessing at the scheduler could not.
+Next:      W37: the server track, to be planned with the user; BUG-0127 (placement by core) when a real PC's threads need it.
+Links:     M36, BUG-0104, BUG-0105, BUG-0127, PIT-148..151, R-06
+
 ## 2026-11-27 — W36-S04 A Realtek RTL8111 driver
 Did:       `kernel/drivers/r8169` for the RTL8111/8168 and RTL8169: ownership-bit rings, the PHY over PHYAR or the OCP window, MSI, the XID logged; a fake card with DMA above 4 GiB and a PHY on either bus; `burrow-all-usb.img` boots with `net=dhcp`; REAL_HARDWARE.md's section on the card.
 Surprise:  `/etc/net.conf` on the stick's root would never have been read: the network starts before the disks are mounted, so DHCP had to be a kargs word on the stick's own boot partition.

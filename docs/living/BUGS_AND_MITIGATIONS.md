@@ -31,6 +31,14 @@ flowchart LR
 
 ## Open
 
+### BUG-0127: two busy threads can share one core's hyperthreads while another core idles
+- Found: 2026-11-27, W36-S05's demos on the Athlon 200GE (2 cores, 4 threads): `primes` on four threads gained 1.01x (1.51x on 2026-11-25); `smpdiag.sh`'s `/proc/stat` showed all its time on `cpu1` and `cpu3`, while four separate processes used all four CPUs.
+- Severity: minor (a real PC with SMT, and only when fewer threads are busy than CPUs exist).
+- Symptom: `primes` deals numbers out by their remainder mod 4, so only its threads 1 and 3 have work (it reaches 1.99x under KVM on any number of CPUs); on the Athlon both ran on one core's two hyperthreads, so they gained nothing.
+- Root cause: the nucleus places threads without knowing which CPUs share a core: `sched_kick` tells the first idle CPU in index order. Nothing was lost (no wake-up went missing under KVM with idle ticks masked, tried and reverted), only placed badly.
+- Mitigation: none yet. Next: read each CPU's core from CPUID (leaf 0x8000001E on AMD, 0xB on Intel) at start-up and kick an idle CPU whose sibling is idle first.
+- Regression: none yet; `smpdiag.sh` on the DATATOM stick is the check on a real PC.
+
 ### BUG-0126: under QEMU's TCG a single step onto a watched store never finishes
 - Found: 2026-11-27, W35-S07's debug-demo-smoke under TCG (after BUG-0125's fix it still hung the same way): gdb stopped at `break main`, `watch st.out`, `continue`; main's first instruction is the watched store, so gdb steps over its breakpoint with that very store, and the thread then ran in ring 3 for nine minutes with no request, not even the step's `#DB`.
 - Severity: minor for Burrow (TCG only; KVM and real hardware are right), a trap for anyone debugging under TCG.
@@ -198,7 +206,7 @@ flowchart LR
 - Severity: minor to major (any pool-based Python program on a real PC).
 - Root cause (suspected, not measured): starting the workers, not the work. Python 3.14 starts pools through the forkserver, a new python3 that reads its library (`python314.zip`) from PYDATA on the USB stick (bulk-only transport, slow, cold cache on its first run), then forks workers whose first touches and copy-on-write breaks each cost BUG-0104's round trip. `make python-bench` under KVM with its disks on virtio-blk measures a 3.4-3.9x pool speed-up, and 2x with the disks on IDE (BUG-0066), so the disk under the start-up matters.
 - Measured (W36-S03, under KVM, the disks on virtio-blk, the cache warm; `tests/py/bench.py`'s `poolstart` and `poolstartfork`, the best of three): after BUG-0104's fix and S03's copy-on-write windows a pool of four starts in 417 ms with the forkserver (the host 232, 1.80x) and 36.0 ms with `fork` (8.6, 4.19x), and the pool's speed-up on four CPUs is 3.60x. What is left is fork and exit, each about three times the host's: from `fork` to the child running 1.07 ms (0.36), from the child's exit to the parent's EOF 1.10 ms (0.30); the Go kernel spends 664 us of a python3 fork with 63 `futex` calls, and `make mem-bench`'s 64 MiB fork takes 5152 us (2286).
-- Next: the pool on bare metal again (W36-S05, the user runs it); if it is still slower on four than on one there, the disk under the forkserver's start (the stick, a cold cache) and then fork's Go side are the suspects.
+- Closed (W36-S05, 2026-11-27): not a Burrow bug at the demo's size. With `pi_pool.py`'s 2 million points the host's Linux is slower on four processes too (0.35x with the same build, 1.62 s against 0.58), and Burrow under KVM matches it (0.36x); with 20 million points Linux gains 1.87x, Burrow under KVM 1.89x and the Athlon 2.08x (8.58 s, 4.12 s). Starting a pool is still slower than Linux's (`poolstart` 1.75x, `poolstartfork` 4.45x under KVM): fork and exit themselves, about three times the host's.
 - Regression: `make python-bench`'s `poolstart` and `poolstartfork` budgets (`tests/smoke/python-budgets.py`; not in `make test`); `TestCowAround*`.
 
 ### BUG-0093: a node was killed once at the bottom of a thread's stack, in a signal handler
