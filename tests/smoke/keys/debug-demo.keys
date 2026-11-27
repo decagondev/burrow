@@ -1,0 +1,51 @@
+# The M35 demo, debugging on Burrow (W35-S07, make debug-demo-smoke,
+# tests/smoke/debug-demo.sh): burrow logs in on the screen console of
+# go-unix.img (a fresh ext2 root; GCCDATA, DEVDATA and DEBUGDEMO of
+# tests/debugdemo at /mnt). buggy.c, built with Burrow's GCC, crashes; gdb
+# (tests/debugdemo/find.gdb) shows where it died and, with a hardware
+# watchpoint on the pointer, which thread broke it; Neovim fixes the bound;
+# the fixed program prints its sum; strace -f follows its threads and
+# strace -c counts its calls, which tests/debugdemo/count.py then wants as
+# the host's. Expect file: tests/smoke/expect/debug-demo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type cp /mnt/buggy.c . && gcc -g -O0 -static -pthread -o buggy buggy.c && echo debug-de''mo: built
+key ret
+wait debug-demo: built
+type ./buggy; echo debug-de''mo: exit $?
+key ret
+wait debug-demo: exit 139
+type gdb -batch -x /mnt/find.gdb ./buggy; echo debug-de''mo: found
+key ret
+wait debug-demo: found
+# echocheck: off
+type nvim bug''gy.c
+key ret
+wait buggy.c
+sleep 3
+type :%s/i <= end/i < end/
+key ret
+type :wq
+key ret
+# BUG-0114: the shell's prompt first; keys typed while nvim exits are flushed
+wait $
+# echocheck: on
+type grep -c 'i < end' buggy.c && gcc -g -O0 -static -pthread -o buggy buggy.c && ./buggy
+key ret
+wait buggy: sum 140
+type strace -f -o f.tr ./buggy > /dev/null && echo debug-de''mo: traced $(grep -c 'exited with 0' f.tr) $(grep -c ' clone(' f.tr)
+key ret
+wait debug-demo: traced 3 2
+type strace -c -o c.txt ./buggy > /dev/null; sed 's/^/dc: /' c.txt; echo debug-de''mo: counted
+key ret
+wait debug-demo: counted
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

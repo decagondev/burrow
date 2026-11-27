@@ -887,6 +887,61 @@ and runs it with gcc, commits and pushes it over ssh, and the host's git and
 gcc check what arrived. [DEVELOPING.md](../06-guides/DEVELOPING.md) is the
 guide.
 
+### 7.20 Debugging (Wave 35)
+
+W35 made Burrow's processes stoppable and traceable as Linux's are, and put
+strace and gdb on the `DEVDATA` disk. Every piece is policy in the Go
+kernel but two nucleus mechanisms.
+
+- **Stops** (`kernel/proc/stop.go`): a stopped thread holds its unanswered
+  request in a goroutine of its own, never the dispatcher, until `SIGCONT`
+  or its end; a call a stop interrupted runs again. Job control (`wait4`'s
+  WUNTRACED and WCONTINUED, SIGCHLD's CLD_STOPPED and CLD_CONTINUED,
+  SIGTTIN and SIGTTOU) sits on it.
+- **ptrace** (`ptrace.go`, `ptracestop.go`, `ptracewait.go`): a traced
+  thread stops for its tracer the same way, before a signal is delivered,
+  at a system call's entry and exit (`ptracesys.go`: every call of a traced
+  process goes through `tracedCall`), after a single step, at the fork,
+  clone, exec and exit events (`ptraceevent.go`). The tracer reads and
+  writes the stop's registers (`ptraceregs.go`) and the tracee's memory
+  (`ptracemem.go`: POKE copies a shared page first; `/proc/<pid>/mem` and
+  each thread's `task/<tid>/mem`).
+- **The nucleus** gives a thread created from a register image the flag
+  to post an interrupt request before its first instruction
+  (`UREGS_START_HELD`: a followed fork child stops for its tracer first),
+  passes TF through to `#DB`, and since W35-S06 keeps DR0-DR3 and DR7 per
+  thread (`nu_uthread_debugregs`; `debugregs.c` loads them at a switch and
+  at each return to ring 3, only when the thread or the CPU's last one has
+  any armed: BUG-0125), so gdb's watchpoints are hardware ones.
+
+```mermaid
+sequenceDiagram
+    participant T as tracee thread (ring 3)
+    participant N as nucleus
+    participant G as Go: tracedCall
+    participant R as tracer (strace, gdb)
+    T->>N: SYSCALL
+    N->>G: request {tid, nr, args}
+    G->>G: entry stop: the request held
+    R->>G: wait4 sees SIGTRAP|0x80, PTRACE_GETREGS
+    R->>G: PTRACE_SYSCALL
+    G->>G: the call runs, then the exit stop
+    R->>G: PTRACE_SYSCALL
+    G->>N: reply
+    N->>T: SYSRET
+```
+
+What the debuggers needed beyond `ptrace` itself: `personality` (gdb's
+address-randomisation switch, W35-S05), `/proc/<tid>/` for every thread
+(BUG-0124), and SIGCHLD's `si_uid` (BUG-0122, strace's first boot).
+strace's 74 traced lines of a fixed program match the host's
+(`make strace-smoke`); gdb's 65 lines of three scripts do (`make
+gdb-smoke`), and the host's own gdb works through gdbserver. The M35 run is
+`make debug-demo-smoke`: a threaded program crashes, gdb's backtrace shows
+where and a hardware watchpoint shows which thread broke it, Neovim fixes
+it, `strace -f` follows its threads and `strace -c` counts its calls as on
+the host. [DEBUGGING.md](../06-guides/DEBUGGING.md) is the guide.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

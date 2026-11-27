@@ -1,8 +1,9 @@
 /* debugregs.c - W35-S06: hardware breakpoints and watchpoints for user
  * threads (NUCLEUS_ABI 0x1032, nu_uthread_debugregs). Each thread keeps
- * DR0-DR3 and DR7 (struct thread's dr); a switch loads them only when the
- * incoming thread has one armed or the CPU still holds another thread's,
- * so threads without breakpoints cost nothing. A #DB passes its DR6 to Go
+ * DR0-DR3 and DR7 (struct thread's dr); a switch, and every return to
+ * ring 3 (W35-S07: a thread Go answered before it blocked never switched),
+ * loads them only when the thread has one armed or the CPU still holds
+ * another thread's, so threads without breakpoints cost nothing. A #DB passes its DR6 to Go
  * (trap.c), which tells a watchpoint from a single step. Mechanism only:
  * Linux's rules for what gdb may set are kernel/proc/ptracedr.go's; this
  * must never load a value dr_clean refused, so no breakpoint watches kernel

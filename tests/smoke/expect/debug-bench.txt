@@ -1,0 +1,10 @@
+# Ordered markers for make debug-bench (W35-S07, tests/smoke/keys/debug-bench.keys):
+# dbench's four lines; tests/smoke/debug-budgets.py checks the numbers.
+# Append-only.
+burrow login: burrow
+db: plain
+db: strace
+db: traced
+db: steps
+db: done
+burrow> poweroff

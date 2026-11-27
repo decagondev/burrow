@@ -94,6 +94,7 @@ ${strata}
     <li><a href="docs/06-guides/WORKFLOW.html">Working a slice</a><span>The loop you follow every session, with or without an assistant.</span></li>
     <li><a href="docs/06-guides/WORKBENCH.html">Working on Burrow</a><span>Edit, compile and run code inside Burrow itself.</span></li>
     <li><a href="docs/06-guides/DEVELOPING.html">Developing on Burrow</a><span>git, Neovim, Geany, tmux and friends: clone, edit, build, push.</span></li>
+    <li><a href="docs/06-guides/DEBUGGING.html">Debugging</a><span>Burrow itself with QEMU and gdb, and programs on Burrow with gdb, strace and job control.</span></li>
     <li><a href="${waveUrl(cur)}">The current wave</a><span>Pick the next open slice and start typing.</span></li>
   </ol>
 </section>

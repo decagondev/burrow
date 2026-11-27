@@ -11,6 +11,8 @@
 #include "errno.h"
 #include "lib_string.h"
 #include "cputime.h"
+#include "percpu.h"
+#include "debugregs.h"
 #include "lattrace.h"
 #include "time.h"
 
@@ -158,6 +160,7 @@ void uthread_return_to_user(struct trap_frame *f) {
             continue;
         }
         if (!me->interrupt) {
+            debugregs_switch(this_cpu(), me);   /* W35-S07: Go may have changed them while it held me */
             cputime_enter_user(me);      /* W23-S02: back to ring 3 */
             return;
         }

@@ -1,0 +1,20 @@
+# make debug-bench (W35-S07, not in make test): burrow on go-unix.img (a
+# fresh ext2 root, DEVDATA, DEBUGDEMO at /mnt) runs tests/debugdemo/bench.sh
+# with Burrow's strace and the host-built dbench; tests/smoke/debug-budgets.py
+# reads the "db:" lines beside the host's. Expect file:
+# tests/smoke/expect/debug-bench.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/bench.sh /opt/dev/bin/strace /mnt/dbench
+key ret
+wait db: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

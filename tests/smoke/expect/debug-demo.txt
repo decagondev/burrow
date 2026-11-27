@@ -1,0 +1,25 @@
+# Ordered markers for the M35 demo (W35-S07, make debug-demo-smoke,
+# tests/smoke/keys/debug-demo.keys): buggy.c crashes; gdb's backtrace shows
+# main, a hardware watchpoint on st.out catches the second worker writing
+# past the table; Neovim fixes the bound; the fixed program's sum; strace -f
+# sees three threads exit and two clones; strace -c's table (count.py
+# compares it with the host's). Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+debug-demo: built
+debug-demo: exit 139
+received signal SIGSEGV, Segmentation fault.
+in main () at buggy.c:39
+$1 = (int *) 0x40
+Hardware watchpoint 1: st.out
+New value = (int *) 0x40
+fill (arg=0x1) at buggy.c:24
+$3 = 8
+debug-demo: found
+buggy: sum 140
+debug-demo: traced 3 2
+dc: % time
+dc: 100.00
+debug-demo: counted
+burrow> poweroff

@@ -14,6 +14,20 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W35 done: M35, debugging on Burrow
+Did:       the wave: stopped processes and job control (S01), `ptrace` with registers and memory (S02), system-call stops, single steps and the fork/clone/exec/exit events (S03), strace 7.3 (S04), gdb 16.3 and its census (S05), gdb on Burrow with the host's gdb through gdbserver and hardware watchpoints (S06), and the M35 run (S07): `make debug-demo-smoke` builds a threaded program that crashes, gdb's backtrace and a hardware watchpoint find the thread that broke its pointer, Neovim fixes it, `strace -f` and `strace -c` trace the fixed program, the count as on the host; `make debug-bench` (a traced call 80 us under KVM, the host's WSL 130; 18,800 single steps a second). DEBUGGING.md gained a section 6 for programs on Burrow; ARCHITECTURE.md §7.20; RISKS R-15.
+Surprise:  how little strace asked for once `ptrace` was right (one field of one siginfo, BUG-0122), and how much gdb asked for that a census cannot show, because it opens files rather than calling (`task/<tid>/mem`, `/proc/<lwp>/status`). The plan had left hardware breakpoints out of the wave; gdb 16 would not watch by stepping, so S06 did them.
+Learned:   tracing a tracer needs care: an outer `strace -f` takes the inner tracer's children, so the censuses traced strace and gdb alone. And on Burrow a traced call is no slower than on the host, because a stop costs about what any blocking round trip costs (R-09): the round trip, not tracing, is what to make faster.
+Next:      W36: bare metal and speed.
+Links:     M35, BUG-0122, BUG-0123, BUG-0124, BUG-0125, BUG-0126, R-15
+
+## 2026-11-27 — W35-S07 M35
+Did:       `make debug-demo-smoke` (`tests/smoke/debug-demo.sh`, `tests/debugdemo`: `buggy.c`, `find.gdb`, `count.py`), passed at its first boot under KVM; under TCG it hung: QEMU's TCG never finishes a single step onto a watched store (BUG-0126; find.gdb now sets the watchpoint before the second `run`), and looking into it found a real race in S06's code (BUG-0125: the debug registers were loaded only at a switch, and a thread Go answers before it blocks never switches); `make debug-bench` (`dbench.c`, `bench.sh`, `tests/smoke/debug-budgets.py`); the docs of the wave.
+Surprise:  that `strace -c`'s counts for a two-thread program are the same on Burrow and on the host for every call but futex.
+Learned:   a demo's bug should break something that a different place then uses: then the backtrace and the watchpoint each tell half the story.
+Next:      W36.
+Links:     M35, BUG-0125, BUG-0126
+
 ## 2026-11-27 — W35-S06 gdb on Burrow
 Did:       `make gdb-smoke`: tests/gdb's programs built by Burrow's GCC and debugged by its gdb (65 lines as on the host: breakpoints, step, finish, a hardware watchpoint, threads, ymm0, a crash, attach), the host's own gdb through gdbserver over hostfwd, gdb's TUI in st. For it: BUG-0123 (`task/<tid>/mem`), BUG-0124 (`/proc/<tid>/`), and hardware breakpoints end to end (`nu_uthread_debugregs` 0x1032, `drclean.c`, `debugregs.c`, `ptracedr.go`).
 Surprise:  gdb never falls back to `PTRACE_PEEKDATA`: without `/proc/<pid>/task/<tid>/mem` it cannot read a single byte, so the first boot set no breakpoint at all. And S02's "DR7 arming is EIO, gdb then watches by stepping" was wrong for gdb 16: it reported a hardware watchpoint and waited.

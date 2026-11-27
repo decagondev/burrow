@@ -31,6 +31,20 @@ flowchart LR
 
 ## Open
 
+### BUG-0126: under QEMU's TCG a single step onto a watched store never finishes
+- Found: 2026-11-27, W35-S07's debug-demo-smoke under TCG (after BUG-0125's fix it still hung the same way): gdb stopped at `break main`, `watch st.out`, `continue`; main's first instruction is the watched store, so gdb steps over its breakpoint with that very store, and the thread then ran in ring 3 for nine minutes with no request, not even the step's `#DB`.
+- Severity: minor for Burrow (TCG only; KVM and real hardware are right), a trap for anyone debugging under TCG.
+- Root cause: QEMU's TCG, not Burrow. A ktest experiment (a thread started with TF whose first instruction is a store DR0 watches) gets one `#DB` with DR6 `ffff4ff1` (B0 and BS) and RIP past the store under KVM, and hangs under TCG: on a watchpoint hit TCG re-executes the instruction, and with TF set too it does not come out.
+- Mitigation: none in Burrow. The demo's `tests/debugdemo/find.gdb` sets its watchpoint before the second `run` instead of at a breakpoint on the store, so gdb never steps onto it; DEBUGGING.md says so for TCG.
+- Regression: none possible under TCG (the experiment hangs it); debug-demo-smoke under both accelerators.
+
+### BUG-0125: a watchpoint set while gdb held a thread could stay unarmed
+- Found: 2026-11-27, reading W35-S06's code while looking into debug-demo-smoke's hang under TCG (which turned out to be QEMU's, BUG-0126); not seen to happen.
+- Severity: major for gdb if it happens (a watchpoint that never fires), none for anything else.
+- Root cause: W35-S06's `debugregs_switch` loaded a thread's DR0-DR3 and DR7 only at a context switch. A held thread waits in `post_and_wait`, which blocks (and so switches) only if Go's answer has not come yet; when Go set the registers and answered before the thread blocked, it went back to ring 3 without a switch, with whatever DR7 its CPU last had.
+- Mitigation: `uthread_return_to_user` calls `debugregs_switch` for the thread itself on every way back to ring 3 (syscalls, faults, interrupts, the held start), with the same rule: nothing to do unless the thread has one armed or the CPU holds another's.
+- Regression: none can force the order (a ktest's thread has always blocked before its answer comes); gdb-smoke and debug-demo-smoke set watchpoints on held threads under both accelerators, and `uthread_debugregs` still passes.
+
 ### BUG-0124: /proc/<tid>/ was missing for a thread that is not its process's leader
 - Found: 2026-11-27, W35-S06's gdb-smoke: gdb on Burrow printed `warning: unable to open /proc file '/proc/34/status'` for each worker thread of `tests/gdb/threads.c` and stalled at the watchpoint's `continue`.
 - Severity: major for debuggers (gdb's Linux back end reads `/proc/<lwp>/status` for each thread it stops), minor otherwise.
