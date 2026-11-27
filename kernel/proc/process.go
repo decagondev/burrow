@@ -34,6 +34,7 @@ type Process struct {
 	cwd           string
 	umask         uint32               // umask(2); applied from W19-S04
 	nice          int                  // getpriority/setpriority (priority.go): kept, not weighed
+	persona       uint32               // personality(2) (W35-S05, personality.go): kept, read back
 	rlims         map[uint64][2]uint64 // limits it set (limits.go); fork copies them
 	cred          Cred                 // who it is (W19-S03, cred.go); the zero value is root
 	timers        [3]itimer            // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W35-S05 gdb for musl, and its census
+Did:       gdb 16.3 and gdbserver static-pie for musl on DEVDATA (`scripts/gdb.sh`, `make gdb`; the TUI over tmux's ncurses), `tests/gdb` (a threaded program, a crashing one, three gdb scripts), `make gdb-census` (50 calls, `TestCensusGdb`), and `personality` (`kernel/proc/personality.go`), the one call nothing served.
+Surprise:  libtool strips `-static` even from inside `CXX` when it links gdb, so the first two builds came out dynamic; `-static-pie` it passes on. And gdb, a static musl program, ran the host's glibc `iconv -l` to list character sets, which is where the census's `rseq` came from.
+Learned:   a debugger's census is two runs: the debugger alone (an outer tracer cannot follow it into its inferior) with its worker threads off, and once under `-f` with no inferior for the threads.
+Next:      W35-S06: gdb on Burrow.
+Links:     W35-S05
+
 ## 2026-11-27 — W35-S04 strace on Burrow
 Did:       strace 7.3 static for musl on DEVDATA (`scripts/strace.sh`, `make strace`); `make strace-smoke`: a fixed program traced plain, filtered and with `-f` on the host and on Burrow by the same strace, compared line by line by `tests/strace/compare.py`, then `-f` of a pipeline, `-c`, `-p` and `-e trace=` checks; `make strace-census` (29 calls). BUG-0122: SIGCHLD's `si_uid` was 0.
 Surprise:  that S02 and S03 left strace nothing to want: everything but one field of one siginfo matched the host's at the first boot. The host's own run needed `/tmp`, since DrvFs shows every file 0777.

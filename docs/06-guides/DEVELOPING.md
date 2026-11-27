@@ -17,6 +17,7 @@ make busybox ports net-ports gcc      # the base, TLS, the toolchain
 make x11 xorg gtk                     # the desktop and Geany (scripts/gtk-geany.sh)
 make git nvim tmux fzf rust-tools     # DEVDATA: git first, it empties bin/
 make strace                           # strace 7.3 onto DEVDATA (W35-S04)
+make gdb                              # gdb 16.3 and gdbserver onto DEVDATA (W35-S05; after make tmux gcc)
 make run-unix                         # boot to a login, every built disk attached
 ```
 
@@ -27,7 +28,7 @@ the host tools the repository already uses. Log in as `burrow` (password
 
 | Disk | Mounted at | What is on it |
 |---|---|---|
-| `DEVDATA` | `/opt/dev` | git 2.56, Neovim 0.12, tmux 3.5a, fzf 0.67, ripgrep 16, fd 10.5, less 668, strace 7.3, terminfo entries, curl.se's CA bundle |
+| `DEVDATA` | `/opt/dev` | git 2.56, Neovim 0.12, tmux 3.5a, fzf 0.67, ripgrep 16, fd 10.5, less 668, strace 7.3, gdb 16.3 and gdbserver, terminfo entries, curl.se's CA bundle |
 | `GCCDATA` | `/opt/gcc` | GCC 14 (C and C++), binutils, make |
 | `GTKDATA` | `/opt/gtk` | Geany 2.1, gedit, GTK 3 |
 | `NETDATA` | `/opt/net` | dropbear's `dbclient` and `scp`, curl |
@@ -80,7 +81,7 @@ on their first start after a boot.
 
 ## What is not here yet
 
-gdb (W35-S05), cmake, ninja and pkgconf on
+gdb on Burrow is built but not yet checked there (W35-S06), cmake, ninja and pkgconf on
 Burrow, Rust and Go on Burrow (they cross-build on the host), Emacs, git's
 Perl and Python commands (`send-email`, `p4`), `gitk` and `git gui`, LSP
 servers.

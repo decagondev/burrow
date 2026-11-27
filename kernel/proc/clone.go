@@ -136,6 +136,7 @@ func (t *Thread) forkFollowed(stack uint64, f *follow) int64 {
 	c := s.newProcess(p.Path, mem, p.fds.clone())
 	p.mu.Lock()
 	c.brkStart, c.brk, c.mmapNext, c.cwd, c.umask = p.brkStart, p.brk, p.mmapNext, p.cwd, p.umask
+	c.persona = p.persona // W35-S05
 	c.nice = p.nice
 	for r, l := range p.rlims {
 		if c.rlims == nil {
