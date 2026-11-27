@@ -177,6 +177,6 @@ func (p *Process) notifyParent(code, sig int) {
 	quiet := parent.actions[sigCHLD].flags&saNocldstop != 0
 	parent.mu.Unlock()
 	if !quiet {
-		parent.send(sigCHLD, sigInfo{signo: sigCHLD, code: int32(code), pid: int32(p.PID), status: int32(sig)})
+		parent.send(sigCHLD, chldInfo(p, int32(p.PID), int32(code), int32(sig)))
 	}
 }

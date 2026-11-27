@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0122: SIGCHLD's siginfo said uid 0 for every child
+- Found: 2026-11-27, W35-S04's first strace-smoke: `strace -f` of a child run by burrow (uid 1000) printed `--- SIGCHLD {... si_uid=0 ...}`; the host's says 1000.
+- Severity: minor (a program reading `si_uid` from a SIGCHLD handler or `sigwaitinfo` saw root; `waitid` was right).
+- Root cause: the SIGCHLD of an exit (`process.go`), a stop or continue (`stop.go`) and a traced thread's own exit (`ptraceevent.go`) were built without `uid`; only the ptrace stop's (W35-S02) and `kill`'s sender had it.
+- Mitigation: one constructor, `chldInfo` (`waitid.go`), for every SIGCHLD: the child's real uid, as Linux's `do_notify_parent` and `waitid`'s siginfo.
+- Regression: `TestSigchldCarriesUIDBug0122` (kernel/proc/stop_test.go: a uid-1000 child's stop, continue and exit, each SIGCHLD taken with `rt_sigtimedwait`); strace-smoke's `-f` trace.
+
 ### BUG-0121: wait4 wrote only the low 16 bits of the status word
 - Found: 2026-11-26, W35-S02's host tests: `TestPtraceSeizeInterruptRestarts` read `0x57f` where a `PTRACE_EVENT_STOP` stop is `0x80057f`.
 - Severity: minor before W35 (every status Burrow made fitted 16 bits), blocking for ptrace (the event is bits 16-23).
@@ -219,6 +226,7 @@ flowchart LR
 - Regression: `TestSleepOvershootOnceIsSleptAgainBug0099` (kernel/selftest/sleep_test.go: one overshoot passes, two fail, an early wake fails, an early second try fails).
 - Lesson: a check of wall time inside a guest must tell the host's pauses from its own bugs; one retry does, a looser limit would not.
 - Seen again: 2026-11-27, W35-S03's suite (71.6 min of wall time, about 55 usually: a loaded host): net-smoke and gtk-demo-smoke on one CPU, each a round that overshot on its retry too (`round 0 slept 113.81993ms twice over`, `round 2 slept 116.273711ms twice over`); both passed alone right after. The first sighting since the retry; left as it is unless it comes back on a quiet host.
+- Seen again: 2026-11-27, W35-S04's suite: eleven jobs on one CPU failed a selftest overshooting on its retry, eight the sleep rounds (110-133 ms) and three the irq check's ten 10 ms one-shots (130-148 ms, want up to 130), with four more jobs timed out or a step late (storage-smoke, gtk-editor-smoke, qt-smoke, hda-smoke); WSL's 6 GB of swap was full. All fifteen passed alone after WSL was given 32 GB and 8 GB of swap (it had the default 24 GB). The host's memory, not Burrow's timers: watch the next suites before changing the checks.
 ### BUG-0101: dwm's Alt+Shift+Enter opened no st, on one CPU in the parallel suite
 - Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. Seen again in W32-S05's suite (desktop-smoke on one CPU, the same chord after `xfocus: dwm`); both passed alone.
 - Severity: minor (a test's timing).

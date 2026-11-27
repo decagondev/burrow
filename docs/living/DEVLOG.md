@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W35-S04 strace on Burrow
+Did:       strace 7.3 static for musl on DEVDATA (`scripts/strace.sh`, `make strace`); `make strace-smoke`: a fixed program traced plain, filtered and with `-f` on the host and on Burrow by the same strace, compared line by line by `tests/strace/compare.py`, then `-f` of a pipeline, `-c`, `-p` and `-e trace=` checks; `make strace-census` (29 calls). BUG-0122: SIGCHLD's `si_uid` was 0.
+Surprise:  that S02 and S03 left strace nothing to want: everything but one field of one siginfo matched the host's at the first boot. The host's own run needed `/tmp`, since DrvFs shows every file 0777.
+Learned:   a census of a tracer cannot use `strace -f`: the outer tracer takes the children the inner one wants to seize. Tracing strace alone is enough, since its children's calls are the traced program's.
+Next:      W35-S05: gdb for musl, and its census.
+Links:     BUG-0122
+
 ## 2026-11-26 — W35-S03 ptrace: system-call stops, single step, children and threads
 Did:       `PTRACE_SYSCALL` (entry and exit stops, `TRACESYSGOOD`, `GET_SYSCALL_INFO`, a call changed or skipped at its entry), `SINGLESTEP`, `LISTEN`, and the options strace -f and gdb follow children with: `TRACEFORK`, `TRACEVFORK`, `TRACECLONE`, `TRACEEXEC`, `TRACEEXIT`, `EXITKILL`, with `GETEVENTMSG`; a traced group stop its tracer sees; a traced thread's own exit. All in Go (`ptracesys.go`, `ptraceevent.go`) but one nucleus flag: `nu_uthread_create_from`'s pad word is now flags, and `UREGS_START_HELD` makes a new thread post an interrupt request before its first instruction (`thread_start_held` in `switch.asm`; ktest `uthread_start_held`), so a followed child stops for its tracer before it runs. `user/ptracetest2` (13 checks: a syscall tracer, a stepper counting 204 instructions across a SYSCALL, fork/thread/exec/exit events, EXITKILL, LISTEN) was written against the host's Linux and then passed on Burrow at its first boot.
 Surprise:  that the nucleus could only stop a thread at a return to ring 3, and a brand-new thread never passes there before its first instruction (it leaves through `trap_resume`), so a "stop it at once" for a fork child would have let it run until its first tick. Linux also gives a skipped call an exit stop, and a seized tracee no legacy SIGTRAP after execve; the host showed both before Burrow had to.

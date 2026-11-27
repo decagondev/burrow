@@ -1,0 +1,28 @@
+# strace on Burrow (W35-S04, make strace-smoke): burrow logs in on the
+# screen console of go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev with
+# strace; STRACETESTS of tests/strace and fixed at /mnt). trace-fixed.sh
+# prints fixed's traces as "sf:" lines, which tests/strace/compare.py then
+# wants as the host's; check.sh runs strace -f of a pipeline, strace -c,
+# strace -p and the -e trace= filters, an "sx:" line each. Expect file:
+# tests/smoke/expect/strace.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type strace -V | head -1; echo strace-smo''ke: $(id -un)
+key ret
+wait strace-smoke: burrow
+type sh /mnt/trace-fixed.sh /opt/dev/bin/strace /mnt/fixed /tmp/trace
+key ret
+wait sf: traced
+type sh /mnt/check.sh /opt/dev/bin/strace /mnt/fixed /tmp/check
+key ret
+wait sx: checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

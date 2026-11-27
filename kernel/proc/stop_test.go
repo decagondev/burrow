@@ -151,3 +151,42 @@ func TestTostopStopsBackgroundWrite(t *testing.T) {
 	r.sys.Kill(child, sigKILL)
 	r.waitStatus(p, child, 0)
 }
+
+// BUG-0122: SIGCHLD's siginfo names the child's real uid (strace -f showed
+// si_uid=0 for a uid-1000 child), for a stop and for an exit, as waitid's
+// always did.
+func TestSigchldCarriesUIDBug0122(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	r.install(p, 17, saRestart)
+	r.blockSignals(p, 1<<(17-1))
+	if e := r.call(p, 117, 1000, 1000, 1000); e != 0 { // setresuid
+		t.Fatalf("setresuid = %d", e)
+	}
+	child, kid := r.forkChild(p, p.TID())
+	take := func(what string) {
+		t.Helper()
+		if sig := r.call(p, 128, scratch+512, scratch+1024, 0, 8); sig != 17 {
+			t.Fatalf("%s: rt_sigtimedwait = %d, want SIGCHLD", what, sig)
+		}
+		si := read(p, scratch+1024, 24)
+		if le.Uint32(si[16:]) != uint32(child) || le.Uint32(si[20:]) != 1000 {
+			t.Errorf("%s: SIGCHLD si_pid %d si_uid %d, want %d and 1000", what, le.Uint32(si[16:]), le.Uint32(si[20:]), child)
+		}
+	}
+	// Each SIGCHLD is pending before it is taken (a wait first): a signal
+	// that comes to a waiting rt_sigtimedwait also interrupts the fake
+	// nucleus's thread, whose answer the next call would read.
+	r.sys.Kill(child, sigSTOP)
+	r.waitStatus(p, child, wUntraced)
+	take("stop")
+	r.sys.Kill(child, sigCONT)
+	r.waitStatus(p, child, wContinued)
+	take("continue")
+	r.nu.Inject(proc.Request{TID: kid, Nr: 231, Args: [6]uint64{3}})
+	r.waitFor(func() bool { // rt_sigpending: the exit's SIGCHLD comes just after its zombie
+		return r.call(p, 127, scratch+600, 8) == 0 && le.Uint64(read(p, scratch+600, 8))&(1<<(17-1)) != 0
+	})
+	take("exit")
+	r.waitStatus(p, child, 0)
+}

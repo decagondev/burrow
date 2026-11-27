@@ -195,6 +195,13 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 	return ok(0)
 }
 
+// chldInfo is the SIGCHLD that c's stop, continue or exit sends: id is its
+// pid, or a traced thread's TID, and si_uid its real uid, as waitid's
+// siginfo says (BUG-0122: the signal said 0).
+func chldInfo(c *Process, id, code, status int32) sigInfo {
+	return sigInfo{signo: sigCHLD, code: code, pid: id, status: status, uid: c.Cred().UID[idReal]}
+}
+
 // siginfo is the siginfo_t waitid fills for what it found (all zeros when
 // nothing was ready: WNOHANG).
 func siginfo(w waited) []byte {

@@ -190,11 +190,11 @@ func (p *Process) exit(code, sig int, reason string) {
 		how, status = cldKilled, int32(p.termSig)
 	}
 	if parent != nil {
-		parent.send(sigCHLD, sigInfo{signo: sigCHLD, code: how, pid: int32(p.PID), status: status})
+		parent.send(sigCHLD, chldInfo(p, int32(p.PID), how, status))
 	}
 	for _, tr := range tracers { // W35-S02: a tracer that is not the parent hears too
 		if tr != parent {
-			tr.send(sigCHLD, sigInfo{signo: sigCHLD, code: how, pid: int32(p.PID), status: status})
+			tr.send(sigCHLD, chldInfo(p, int32(p.PID), how, status))
 		}
 	}
 }

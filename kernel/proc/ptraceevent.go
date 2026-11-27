@@ -159,7 +159,7 @@ func (t *Thread) threadGone(code int) {
 	t.p.mu.Lock()
 	t.p.traced--
 	t.p.mu.Unlock()
-	tracer.send(sigCHLD, sigInfo{signo: sigCHLD, code: cldExited, pid: int32(t.TID), status: int32(code)})
+	tracer.send(sigCHLD, chldInfo(t.p, int32(t.TID), cldExited, int32(code)))
 }
 
 // groupTraceStop is a traced thread's part of a group stop, with r: its

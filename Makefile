@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: strace strace-census strace-smoke strace-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -636,7 +636,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke dev-demo-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke dev-demo-smoke tls-smoke ssh-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -1351,6 +1351,44 @@ tmux-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/dev-data.im
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/tmux-root.img >/dev/null \
 		&& echo "TMUX DISK PASS (e2fsck after tmux)" \
 		|| { echo "TMUX SMOKE FAIL: e2fsck rejects $(OUT)/tmux-root.img"; exit 1; }
+# W35-S04: make strace builds strace 7.3 static for musl onto the DEVDATA
+# tree (scripts/strace.sh; after make git, which empties bin/). make
+# strace-census runs strace on the host, itself under the host's strace,
+# tracing tests/strace/fixed three ways and through tests/strace/check.sh
+# (tests/regression/census-strace.sh; kernel/proc's TestCensusStrace).
+strace: | $(BUILD)
+	scripts/strace.sh $(BUILD)/dev-root
+strace-census: $(BUILD)/strace-tests/fixed
+	tests/regression/census-strace.sh $(BUILD)
+# W35-S04: make strace-smoke (in make test) boots go-unix.img on a fresh ext2
+# root with DEVDATA and STRACETESTS (tests/strace and fixed, built static
+# with musl, at /mnt): burrow runs tests/strace/trace-fixed.sh, whose lines
+# tests/strace/compare.py wants as the host's (the same strace and fixed run
+# by the same script on the host first), and tests/strace/check.sh: strace -f
+# of a pipeline, -c's summary, -p attaching and detaching, -e trace= filters
+# (tests/smoke/keys/strace.keys, tests/smoke/expect/strace.txt).
+STRACE_TESTS := tests/strace/trace-fixed.sh tests/strace/check.sh
+$(BUILD)/strace-tests/fixed: tests/strace/fixed.c | $(BUILD)
+	@command -v $(MUSL_GCC) >/dev/null || { echo "$(MUSL_GCC) not found: install musl-tools or set MUSL_GCC=..."; exit 1; }
+	mkdir -p $(dir $@) && $(MUSL_GCC) -static -Os -o $@ $<
+$(BUILD)/strace-tests.img: $(STRACE_TESTS) $(BUILD)/strace-tests/fixed $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) Makefile | $(BUILD)
+	cp $(STRACE_TESTS) $(BUILD)/strace-tests/
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label stracetests -size 40 ../$(BUILD)/strace-tests
+STRACE_DRIVES = $(call virtio_drive,$(OUT)/strace-root.img) $(call virtio_drive,$(BUILD)/dev-data.img) \
+	$(call virtio_drive,$(BUILD)/strace-tests.img)
+strace-smoke:
+	@if [ -f $(BUILD)/busybox ] && [ -x $(BUILD)/dev-root/bin/strace ]; then \
+		$(MAKE) --no-print-directory strace-smoke-run; else echo "STRACE SMOKE SKIP (make busybox ports git strace)"; fi
+strace-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/dev-data.img $(BUILD)/strace-tests.img tests/strace/compare.py
+	w=$$(mktemp -d /tmp/burrow-strace.XXXXXX) && sh tests/strace/trace-fixed.sh $(CURDIR)/$(BUILD)/dev-root/bin/strace \
+		$(CURDIR)/$(BUILD)/strace-tests/fixed $$w/work > $(OUT)/strace-host.out; s=$$?; rm -rf $$w; exit $$s
+	cp $(BUILD)/root-test.img $(OUT)/strace-root.img
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(STRACE_DRIVES)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/strace.txt 400 tests/smoke/keys/strace.keys
+	python3 tests/strace/compare.py $(OUT)/strace-host.out $(OUT)/smoke-strace.log
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/strace-root.img >/dev/null \
+		&& echo "STRACE DISK PASS (e2fsck after strace on the root)" \
+		|| { echo "STRACE SMOKE FAIL: e2fsck rejects $(OUT)/strace-root.img"; exit 1; }
 # W34-S07 (M34): make dev-demo-smoke (in make test): burrow on go-unix.img (a
 # fresh ext2 root; DEVDATA, NETDATA, the X, GTK and GCCDATA disks, on
 # virtio-blk) clones tests/devdemo from the host over HTTPS, changes README.md
@@ -1396,7 +1434,7 @@ nvim-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/dev-data.im
 		&& echo "NVIM DISK PASS (e2fsck after nvim on the root)" \
 		|| { echo "NVIM SMOKE FAIL: e2fsck rejects $(OUT)/nvim-root.img"; exit 1; }
 DEV_DATA_SIZE ?= 128M
-$(BUILD)/dev-data.img: $(BUILD)/dev-root/bin/git $(wildcard $(BUILD)/dev-root/bin/nvim $(BUILD)/dev-root/bin/tmux $(BUILD)/dev-root/bin/fzf $(BUILD)/dev-root/bin/rg $(BUILD)/dev-root/bin/fd $(BUILD)/dev-root/bin/less) user/dev/dev.env scripts/mkext2.py
+$(BUILD)/dev-data.img: $(BUILD)/dev-root/bin/git $(wildcard $(BUILD)/dev-root/bin/nvim $(BUILD)/dev-root/bin/tmux $(BUILD)/dev-root/bin/fzf $(BUILD)/dev-root/bin/rg $(BUILD)/dev-root/bin/fd $(BUILD)/dev-root/bin/less $(BUILD)/dev-root/bin/strace) user/dev/dev.env scripts/mkext2.py
 	cp user/dev/dev.env $(BUILD)/dev-root/dev.env
 	python3 scripts/mkext2.py $(BUILD)/dev-root DEVDATA $@ $(DEV_DATA_SIZE)
 # W34-S02: make git-smoke: burrow on go-unix.img (a fresh ext2 root, DEVDATA,

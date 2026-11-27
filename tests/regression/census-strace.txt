@@ -1,0 +1,36 @@
+# System calls of strace 7.3 (W35-S04), static for musl: tracing
+# tests/strace/fixed plain, with -e trace=, with -f, with -c, and attached
+# with -p and detached, under strace on the host
+# (tests/regression/census-strace.sh, make strace-census). strace's own calls
+# only: the traced program's are fixed's. Name and Linux x86-64 number;
+# kernel/proc TestCensusStrace fails if a listed call has no handler, unless
+# its line names the slice that adds it.
+arch_prctl 158
+brk 12
+close 3
+exit_group 231
+fcntl 72
+fork 57
+geteuid 107
+getgid 104
+getpid 39
+getuid 102
+ioctl 16
+kill 62
+mmap 9
+munmap 11
+open 2
+pipe 22
+prlimit64 302
+process_vm_readv 310
+ptrace 101
+read 0
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+set_tid_address 218
+stat 4
+tkill 200
+uname 63
+wait4 61
+writev 20

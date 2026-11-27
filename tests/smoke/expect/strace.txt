@@ -1,0 +1,22 @@
+# Ordered markers for strace on Burrow (W35-S04, make strace-smoke,
+# tests/smoke/keys/strace.keys): a login, strace's version, fixed's traces
+# printed by tests/strace/trace-fixed.sh (tests/strace/compare.py wants
+# their lines as the host's), then tests/strace/check.sh's checks: -f of a
+# pipeline, -c's summary, -p attaching and detaching, -e trace= filters.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+strace -- version 7.3
+strace-smoke: burrow
+sf:plain: execve(
+sf:plain: +++ exited with 0 +++
+sf:filter: +++ exited with 0 +++
++++ exited with 3 +++
+sf: traced
+sx: pipeline ok
+sx: summary ok
+sx: attach ok
+sx: filters ok
+sx: checks done
+burrow> poweroff

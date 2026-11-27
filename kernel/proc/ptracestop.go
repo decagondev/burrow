@@ -117,7 +117,7 @@ func (t *Thread) stopForTracerCmd(r *Regs, orig *int64, sig, event, kind int, in
 		p.mu.Unlock()
 		return traceCmd{own: true}, true
 	}
-	tracer.send(sigCHLD, sigInfo{signo: sigCHLD, code: cldTrapped, pid: int32(t.TID), status: int32(sig), uid: p.Cred().UID[idReal]})
+	tracer.send(sigCHLD, chldInfo(p, int32(t.TID), cldTrapped, int32(sig)))
 	var cmd traceCmd
 	select {
 	case cmd = <-st.cont:
