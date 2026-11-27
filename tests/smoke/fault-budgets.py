@@ -37,7 +37,7 @@ import sys
 BUDGETS = {
     "first-write": ("us", 5, 5, 50),
     "first-read": ("us", 5, 5, 50),
-    "cow-write": ("us", 35, 70, 700),
+    "cow-write": ("us", 6, 6, 60),
     "fresh-fill": ("MiB/s", 650, 800, 50),
     "reused-fill": ("MiB/s", 20000, 20000, 140),
 }

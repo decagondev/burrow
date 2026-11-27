@@ -4,21 +4,22 @@ package proc
 // dispatcher (W36-S02, BUG-0104), as quick.go answers calls that never
 // block: W36-S01 measured 8-9 us of a fault's 15-17 in Go under KVM on four
 // CPUs, most of it the goroutine started for it and handed between threads
-// (27.5 us on one CPU). A fault qualifies only when the page is not present,
-// it lies in a plain anonymous area (no file, no shared object, not a
-// program's segment) that allows the access, and the process's Mem lock is
-// free at once: Mem's lock is held across file reads (fillLocked), so the
-// dispatcher only tries it and never waits for it. Anything else (a busy
-// lock, a file or shared page, a copy-on-write break, a refused access, no
-// frame left) is declined and handled by its own goroutine as before, which
-// decides the outcome again from the start. Docs:
+// (27.5 us on one CPU). A fault qualifies only when the process's Mem lock
+// is free at once (Mem's lock is held across file reads, fillLocked, so the
+// dispatcher only tries it and never waits for it) and it is either a first
+// touch of a page in a plain anonymous area (no file, no shared object, not
+// a program's segment) that allows the access, or (W36-S03, BUG-0105) a
+// write to a copy-on-write page, which only copies memory already there.
+// Anything else (a busy lock, a file or shared page's first touch, a
+// refused access, no frame left) is declined and handled by its own
+// goroutine as before, which decides the outcome again from the start. Docs:
 // docs/04-plan/waves/WAVE-36-bare-metal-speed.md.
 
 // quickFault serves r, a fault request, on the dispatcher and says whether
 // it did; its answer (resume) is left in *owed like quick's.
 func (s *System) quickFault(r Request, owed *reply) bool {
-	if r.Vector() != 14 || r.Args[2]&pfPresent != 0 {
-		return false
+	if r.Vector() != 14 || r.Args[2]&pfPresent != 0 && r.Args[2]&pfWrite == 0 {
+		return false // not a page fault, or a read of a present page: SIGSEGV's path
 	}
 	s.mu.Lock()
 	t := s.byTID[r.TID]
@@ -45,7 +46,15 @@ func (m *Mem) quickFill(va uint64, write bool) bool {
 	defer m.mu.Unlock()
 	p := pageDown(va)
 	if pg, backed := m.pages[p]; backed {
-		return !write || pg.prot&ProtWrite != 0 && !pg.cow // BUG-0027: filled meanwhile
+		switch {
+		case !write:
+			return true // BUG-0027: filled meanwhile
+		case pg.prot&ProtWrite == 0:
+			return false // a protection fault: SIGSEGV from the goroutine
+		case pg.cow: // W36-S03: a copy-on-write break, a window when sequential
+			return m.breakAroundLocked(p, pg) == nil
+		}
+		return true
 	}
 	a, ok := m.areaAt(va)
 	if !ok || !a.plainAnon() || write && a.prot&ProtWrite == 0 {

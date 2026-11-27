@@ -242,7 +242,7 @@ func (m *Mem) FaultIn(va uint64, write bool) Fault {
 			return FaultSignal // the page is there: a protection fault
 		}
 		if write && pg.cow {
-			if _, err := m.breakLocked(p, pg); err != nil { // a write to a shared page (W18-S01)
+			if err := m.breakAroundLocked(p, pg); err != nil { // a write to a shared page (W18-S01; a window, W36-S03)
 				return FaultNoMem
 			}
 		}

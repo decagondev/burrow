@@ -6,7 +6,10 @@ PYTESTS disks) and on the host (build/python-root): start-up (python3 -c
 pass, the best of a few runs), a pure-Python loop of calls, attributes and
 arithmetic (a pystone-like workload), json's dumps and loads and re's
 findall in MB/s, and multiprocessing's speed-up: the same CPU-bound tasks
-on a pool of one worker and on a pool of one per CPU (at most four).
+on a pool of one worker and on a pool of one per CPU (at most four), and
+(W36-S03, BUG-0105) a pool's start apart from its work: a pool of one per
+CPU made and its first task done, with the default start method (3.14's
+forkserver) and with fork, each the best of a few.
 Prints one "pybench: <name> <value> <unit>" line each and "pybench: done";
 tests/smoke/python-budgets.py compares the two runs. Writes nothing.
 Docs: docs/04-plan/waves/WAVE-29-python.md.
@@ -26,6 +29,7 @@ RE_ROUNDS = 20
 POOL_TASKS = 16
 POOL_LOOPS = 200000
 MAX_WORKERS = 4
+POOLSTART_RUNS = 3
 
 
 def best_ms(fn, runs):
@@ -107,6 +111,20 @@ def pool_ms(workers):
         return (time.perf_counter() - t) * 1000
 
 
+def poolstart_ms(method, workers):
+    """A pool made with method, every worker through its first task, and
+    closed: the start-up a pool pays before any work (BUG-0105)."""
+    ctx = mp.get_context(method)
+    best = None
+    for _ in range(POOLSTART_RUNS):
+        t = time.perf_counter()
+        with ctx.Pool(workers) as p:
+            p.map(abs, range(workers), chunksize=1)
+        ms = (time.perf_counter() - t) * 1000
+        best = ms if best is None else min(best, ms)
+    return best
+
+
 def main():
     cpus = min(MAX_WORKERS, len(os.sched_getaffinity(0)))
     print("pybench: startup %.1f ms" % startup(), flush=True)
@@ -117,6 +135,8 @@ def main():
     print("pybench: pool1 %.1f ms" % one, flush=True)
     print("pybench: pool%d %.1f ms" % (cpus, many), flush=True)
     print("pybench: speedup %.2f x on %d CPUs" % (one / many, cpus), flush=True)
+    print("pybench: poolstart %.1f ms" % poolstart_ms(mp.get_start_method(), cpus), flush=True)
+    print("pybench: poolstartfork %.1f ms" % poolstart_ms("fork", cpus), flush=True)
     print("pybench: done", flush=True)
 
 

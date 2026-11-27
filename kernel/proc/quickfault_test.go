@@ -39,8 +39,8 @@ func TestQuickFillAnonymous(t *testing.T) {
 }
 
 // Declined, with nothing changed: a busy Mem lock (never waited for), an
-// address in no area, a write to a read-only area, a file's area, PROT_NONE,
-// a copy-on-write page.
+// address in no area, a write to a read-only area, a file's area, PROT_NONE.
+// A copy-on-write break is answered (W36-S03).
 func TestQuickFillDeclines(t *testing.T) {
 	nu := proctest.New()
 	m, err := proc.NewMem(nu)
@@ -86,8 +86,8 @@ func TestQuickFillDeclines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k.QuickFill(cowVA, true) {
-		t.Error("a copy-on-write break should be left to the goroutine")
+	if !k.QuickFill(cowVA, true) || !writable(nu, k, cowVA) || str(t, c, cowVA, 13) != "parent page 0" {
+		t.Error("a copy-on-write break should be answered there (W36-S03), the parent's page kept")
 	}
 }
 

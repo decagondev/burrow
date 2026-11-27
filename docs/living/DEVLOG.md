@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W36-S03 Copy-on-write breaks and the process pool
+Did:       copy-on-write breaks in windows (`kernel/proc/cowaround.go`: up to 16 private cow pages beside a page the process owns, copied under one hold of `frameRefs` or reused when no one else shares them, one `Unmap` and one `MapBatch`), answered on the dispatcher by `quickfault.go`; a pool's start timed apart from its work in `tests/py/bench.py` (`poolstart`, `poolstartfork`) with budgets; `make fault-bench`'s copy-on-write budget tightened to 6 us under KVM.
+Surprise:  a copy-on-write break went from 15.5 us to 2.7, below the host's 3.7, yet a fork pool's start stayed four times the host's: the faults were no longer the cost, fork and exit themselves were, each about three times Linux's.
+Learned:   time each part of a slow thing before tuning the part you came for; a host benchmark of Clone and Close over the fake nucleus hung instead of profiling, and was not the real fork anyway (untouched memory has nothing to copy).
+Next:      W36-S04: a Realtek RTL8111 driver.
+Links:     BUG-0104, BUG-0105
+
 ## 2026-11-27 — W36-S02 Cheaper first touches
 Did:       a first touch of anonymous memory answered on the dispatcher (`kernel/proc/quickfault.go`: only when the process's `Mem` lock is free at once, its answer sent with the next wait) and fault-around for anonymous memory (`anonaround.go`: 16 pages with one `MapBatch` once a neighbour is backed, upward or downward); `make fault-bench`'s budgets tightened (the traced first touches must take 100 to 300 faults); the DATATOM Node benches booted under KVM before and after; PIT-148..151 for the wave's pitfalls.
 Surprise:  how far the two steps went together: the dispatcher alone took a first write from 16 us to 9.5, fault-around took it to 2.25, below the host's 2.6, and on one CPU from 33 to 1.8. Node's AES-GCM, BUG-0104's symptom, went from 113-119 MiB/s to the host's 386-399; a pool of zeroed frames was never needed.

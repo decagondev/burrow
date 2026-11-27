@@ -27,10 +27,12 @@ import sys
 
 BUDGETS = {  # most times slower than the host, by accelerator (W29-S06)
     # W33-S05 (the page cache, 2026-11-25): start-up 105 ms, 1.13x the host's.
-    "kvm": {"startup": 3.0, "loop": 1.3, "json": 1.8, "re": 1.6},
-    "tcg": {"startup": 60.0, "loop": 25.0, "json": 40.0, "re": 50.0},
+    # W36-S03 (2026-11-27): a pool's start 1.80x the host's with forkserver, 4.19x with
+    # fork (fork and exit each about 3x, BUG-0105); tcg's pool budgets are not measured yet.
+    "kvm": {"startup": 3.0, "loop": 1.3, "json": 1.8, "re": 1.6, "poolstart": 3.0, "poolstartfork": 6.0},
+    "tcg": {"startup": 60.0, "loop": 25.0, "json": 40.0, "re": 50.0, "poolstart": 100.0, "poolstartfork": 100.0},
 }
-TIMES = ("startup", "loop")
+TIMES = ("startup", "loop", "poolstart", "poolstartfork")
 RATES = ("json", "re")
 MIN_SPEEDUP = 2.5  # on four CPUs, as smp-bench asks of C and Go
 LINE = re.compile(r"pybench: (\w+) ([\d.]+) (ms|MB/s|x on (\d+) CPUs)")
