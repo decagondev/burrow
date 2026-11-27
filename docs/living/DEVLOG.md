@@ -14,11 +14,12 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
-## 2026-11-27 — W36-S04 A Realtek RTL8111 driver (before the E73's run)
+## 2026-11-27 — W36-S04 A Realtek RTL8111 driver
 Did:       `kernel/drivers/r8169` for the RTL8111/8168 and RTL8169: ownership-bit rings, the PHY over PHYAR or the OCP window, MSI, the XID logged; a fake card with DMA above 4 GiB and a PHY on either bus; `burrow-all-usb.img` boots with `net=dhcp`; REAL_HARDWARE.md's section on the card.
 Surprise:  `/etc/net.conf` on the stick's root would never have been read: the network starts before the disks are mounted, so DHCP had to be a kargs word on the stick's own boot partition.
 Learned:   with no emulator, let the hardware say which way it works (the PHY's identifier on each bus) rather than carry a table of chip versions from memory.
-Next:      the E73's run (the user); then W36-S05, M36.
+Result:    the E73's first run (the user's): a DHCP lease of 192.168.0.100/24 from a home router, 81 frames received with none dropped, MSI, `ping` of the router 3 of 3 at 0.95-0.98 ms.
+Next:      W36-S05, M36.
 Links:     PIT-151
 
 ## 2026-11-27 — W36-S03 Copy-on-write breaks and the process pool
