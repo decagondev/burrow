@@ -1,0 +1,15 @@
+# Ordered markers for make fault-bench (W36-S01, tests/smoke/keys/fault-bench.keys);
+# the numbers are checked by tests/smoke/fault-budgets.py. Append-only.
+burrow> run /bin/faultbench
+fault: first-write
+fault: first-read
+fault: cow-write
+fault: fresh-fill
+fault: reused-fill
+fault: trace nr 4294901774 on 1 count
+fault: step gate-taken
+fault: step taken-replied
+fault: step replied-resumed
+fault: step resumed-out
+fault: ok
+burrow> poweroff

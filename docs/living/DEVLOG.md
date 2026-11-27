@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W36-S01 A page fault's cost, measured
+Did:       planned W36 (`docs/04-plan/waves/WAVE-36-bare-metal-speed.md`: BUG-0104's faults, BUG-0105's pool, a Realtek RTL8111 driver, M36 on a real PC); `user/faultbench` (first writes and reads of fresh pages, copy-on-write breaks, fresh and reused fills) on WSL's Linux and on go.img; the nucleus stamps a page fault's steps as it stamps a call's (`uthread_fault`, `lat_gate`), so `/dev/lattrace` traces `UREQ_FAULT | 14`; `make fault-bench` with budgets per ACCEL and CPU count (`tests/smoke/fault-budgets.py`).
+Surprise:  a first touch under KVM costs 15-17 us, not the 55 the bare metal's Node numbers suggested, and on one CPU it costs twice what it costs on four: 27.5 of its 33 us are Go running the request's goroutine, which on four CPUs is handed to another thread with 3.6 `futex` calls a fault.
+Learned:   measure the fault before fixing it: the plan's first candidate was fault-around, but the steps say the goroutine per request is the larger cost, and fault-around only divides it.
+Next:      W36-S02: a first touch answered on the dispatcher, then fault-around.
+Links:     BUG-0104
+
 ## 2026-11-27 — W35 done: M35, debugging on Burrow
 Did:       the wave: stopped processes and job control (S01), `ptrace` with registers and memory (S02), system-call stops, single steps and the fork/clone/exec/exit events (S03), strace 7.3 (S04), gdb 16.3 and its census (S05), gdb on Burrow with the host's gdb through gdbserver and hardware watchpoints (S06), and the M35 run (S07): `make debug-demo-smoke` builds a threaded program that crashes, gdb's backtrace and a hardware watchpoint find the thread that broke its pointer, Neovim fixes it, `strace -f` and `strace -c` trace the fixed program, the count as on the host; `make debug-bench` (a traced call 80 us under KVM, the host's WSL 130; 18,800 single steps a second). DEBUGGING.md gained a section 6 for programs on Burrow; ARCHITECTURE.md §7.20; RISKS R-15.
 Surprise:  how little strace asked for once `ptrace` was right (one field of one siginfo, BUG-0122), and how much gdb asked for that a census cannot show, because it opens files rather than calling (`task/<tid>/mem`, `/proc/<lwp>/status`). The plan had left hardware breakpoints out of the wave; gdb 16 would not watch by stepping, so S06 did them.

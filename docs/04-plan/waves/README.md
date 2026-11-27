@@ -37,7 +37,8 @@
 | W32 | GTK | M32 | done | [WAVE-32](WAVE-32-gtk.md) |
 | W33 | A file cache | M33 | done | [WAVE-33](WAVE-33-file-cache.md) |
 | W34 | Developer tools | M34 | done | [WAVE-34](WAVE-34-dev-tools.md) |
-| W35 | Debugging | M35 | planned | [WAVE-35](WAVE-35-debugging.md) |
+| W35 | Debugging | M35 | done | [WAVE-35](WAVE-35-debugging.md) |
+| W36 | Bare metal and speed | M36 | in progress | [WAVE-36](WAVE-36-bare-metal-speed.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 

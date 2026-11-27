@@ -125,14 +125,19 @@ static void lat_out(struct thread *me) {
     me->lat[LAT_GATE] = 0;
 }
 
-void nu_user_syscall(struct trap_frame *f) {
-    struct thread *me = thread_current();
-    cputime_enter_kernel(me);   /* W23-S02 */
+/* W25-S01's stamps for a request of number nr, while it is the traced one. */
+static void lat_gate(struct thread *me, uint64_t nr) {
     me->lat[LAT_GATE] = 0;
-    if (g_lat.on && lat_wanted(&g_lat, f->rax)) {   /* W25-S01: stamped only while traced */
+    if (g_lat.on && lat_wanted(&g_lat, nr)) {
         me->lat[LAT_TAKEN] = me->lat[LAT_REPLIED] = me->lat[LAT_RESUMED] = 0;
         me->lat[LAT_GATE] = rdtsc();
     }
+}
+
+void nu_user_syscall(struct trap_frame *f) {
+    struct thread *me = thread_current();
+    cputime_enter_kernel(me);   /* W23-S02 */
+    lat_gate(me, f->rax);       /* W25-S01: stamped only while traced */
     const uint64_t args[6] = { f->rdi, f->rsi, f->rdx, f->r10, f->r8, f->r9 };
     f->rax = (uint64_t)post_and_wait(f, f->rax, args);
     uthread_return_to_user(f);
@@ -140,9 +145,12 @@ void nu_user_syscall(struct trap_frame *f) {
 }
 
 void uthread_fault(struct trap_frame *f, uint64_t cr2) {
+    struct thread *me = thread_current();
     const uint64_t args[6] = { cr2, f->rip, f->error, 0, 0, 0 };
+    lat_gate(me, UREQ_FAULT | f->vector);   /* W36-S01: a fault's steps, traced as a call's */
     post_and_wait(f, UREQ_FAULT | f->vector, args);   /* only a syscall's answer is RAX */
     uthread_return_to_user(f);          /* answered: resume (Go fixed the cause or the registers) */
+    if (me->lat[LAT_GATE]) lat_out(me);
 }
 
 /* Every way back to ring 3 passes here: a killed thread leaves, a thread

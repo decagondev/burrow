@@ -1,0 +1,10 @@
+# make fault-bench (W36-S01): user/faultbench on go.img's console, its
+# first touches, copy-on-write breaks and fills and, through /dev/lattrace,
+# the nucleus's steps of a first touch; then off.
+wait burrow>
+type run /bin/faultbench
+key ret
+wait fault: ok
+wait burrow>
+type poweroff
+key ret
