@@ -257,7 +257,11 @@ func (m *Mem) FaultIn(va uint64, write bool) Fault {
 	if !ok || a.none || write && a.prot&ProtWrite == 0 {
 		return FaultSignal
 	}
-	if _, err := m.fillLocked(p, a); err != nil {
+	fill := func() error { _, err := m.fillLocked(p, a); return err }
+	if a.plainAnon() {
+		fill = func() error { return m.fillAnonLocked(p, a) } // W36-S02: a window when sequential
+	}
+	if err := fill(); err != nil {
 		if _, isFile := err.(*fileError); isFile {
 			return FaultSignal // the file could not be read (Linux: SIGBUS)
 		}

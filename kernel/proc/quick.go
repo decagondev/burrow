@@ -39,7 +39,10 @@ type reply struct {
 // declines goes to its own goroutine as before. An answer it leaves is put
 // in *owed, after any answer already there is sent.
 func (s *System) quick(r Request, owed *reply) bool {
-	if r.IsFault() || r.Nr == InterruptNr || !quickCalls[r.Nr] {
+	if r.IsFault() {
+		return s.quickFault(r, owed) // W36-S02: first touches of anonymous memory
+	}
+	if r.Nr == InterruptNr || !quickCalls[r.Nr] {
 		return false
 	}
 	s.mu.Lock()

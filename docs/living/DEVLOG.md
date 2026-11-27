@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W36-S02 Cheaper first touches
+Did:       a first touch of anonymous memory answered on the dispatcher (`kernel/proc/quickfault.go`: only when the process's `Mem` lock is free at once, its answer sent with the next wait) and fault-around for anonymous memory (`anonaround.go`: 16 pages with one `MapBatch` once a neighbour is backed, upward or downward); `make fault-bench`'s budgets tightened (the traced first touches must take 100 to 300 faults); the DATATOM Node benches booted under KVM before and after; PIT-148..151 for the wave's pitfalls.
+Surprise:  how far the two steps went together: the dispatcher alone took a first write from 16 us to 9.5, fault-around took it to 2.25, below the host's 2.6, and on one CPU from 33 to 1.8. Node's AES-GCM, BUG-0104's symptom, went from 113-119 MiB/s to the host's 386-399; a pool of zeroed frames was never needed.
+Learned:   the cheapest fault is the one not taken: dividing the round trip by sixteen did more than any step of it could, and following only sequential use keeps a sparse toucher from paying in memory.
+Next:      W36-S03: copy-on-write breaks (still 18 us) and Python's pool.
+Links:     BUG-0104, PIT-148, PIT-149, PIT-150
+
 ## 2026-11-27 — W36-S01 A page fault's cost, measured
 Did:       planned W36 (`docs/04-plan/waves/WAVE-36-bare-metal-speed.md`: BUG-0104's faults, BUG-0105's pool, a Realtek RTL8111 driver, M36 on a real PC); `user/faultbench` (first writes and reads of fresh pages, copy-on-write breaks, fresh and reused fills) on WSL's Linux and on go.img; the nucleus stamps a page fault's steps as it stamps a call's (`uthread_fault`, `lat_gate`), so `/dev/lattrace` traces `UREQ_FAULT | 14`; `make fault-bench` with budgets per ACCEL and CPU count (`tests/smoke/fault-budgets.py`).
 Surprise:  a first touch under KVM costs 15-17 us, not the 55 the bare metal's Node numbers suggested, and on one CPU it costs twice what it costs on four: 27.5 of its 33 us are Go running the request's goroutine, which on four CPUs is handed to another thread with 3.6 `futex` calls a fault.
