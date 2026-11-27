@@ -19,4 +19,5 @@
 [ktest] uthread_xstate ok
 [ktest] uthread_int3 ok
 [ktest] uthread_start_held ok
+[ktest] uthread_debugregs ok
 BURROW:KTEST:OK

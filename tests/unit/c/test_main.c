@@ -43,6 +43,7 @@ TEST(textgrid_lines); TEST(textgrid_controls);
 TEST(fbcon_draws_glyphs); TEST(fbcon_rgb565_and_scale); TEST(fbcon_tee_keeps_early_lines);
 TEST(go_stack_layout); TEST(go_stack_sysinfo_ehdr);
 TEST(go_stack_split_words);
+TEST(drclean_keeps_what_gdb_sets); TEST(drclean_refusals);
 
 int main(void) {
     puts("[crc32]");    RUN(crc32_standard_check_value); RUN(crc32_empty);
@@ -92,6 +93,7 @@ int main(void) {
     puts("[fbcon]");    RUN(fbcon_draws_glyphs); RUN(fbcon_rgb565_and_scale); RUN(fbcon_tee_keeps_early_lines);
     puts("[lattrace]"); RUN(lattrace_sums_the_steps); RUN(lattrace_skips_bad_stamps);
     puts("[go_stack]"); RUN(go_stack_layout); RUN(go_stack_split_words); RUN(go_stack_sysinfo_ehdr);
+    puts("[drclean]");  RUN(drclean_keeps_what_gdb_sets); RUN(drclean_refusals);
     printf("\n%d checks, %d failures\n", mt_checks, mt_failures);
     return mt_failures ? 1 : 0;
 }

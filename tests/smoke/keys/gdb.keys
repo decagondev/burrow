@@ -1,0 +1,44 @@
+# gdb on Burrow (W35-S06, make gdb-smoke, tests/smoke/gdb-smoke.sh):
+# burrow logs in on the screen console of go-unix.img (a fresh ext2 root;
+# GCCDATA, DEVDATA, the X disk and GDBTESTS of tests/gdb at /mnt).
+# tests/gdb/run.sh builds threads.c and crash.c with Burrow's GCC and runs
+# tests/gdb's scripts, every line printed as "gd:" (tests/gdb/compare.py
+# then wants them as the host's). gdbserver runs the host-built crash for
+# the host's own gdb (tests/smoke/gdb-remote.py, through hostfwd to 1234)
+# and ends when that gdb kills it. Then startx: gdb's TUI in st stops at
+# inner (tests/gdb/tui.gdb), a screendump, quit. Expect file:
+# tests/smoke/expect/gdb.txt; pixels: tests/smoke/expect/gdb.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type /opt/dev/bin/gdb --version | head -1; echo gdb-smo''ke: $TERM
+key ret
+wait gdb-smoke: linux
+type sh /mnt/run.sh /opt/gcc/bin/gcc /opt/dev/bin/gdb /mnt /tmp/gdb
+key ret
+wait gd: ran
+type /opt/dev/bin/gdbserver :1234 /mnt/crash-host; echo gdb-smo''ke: server done
+key ret
+wait Listening on port 1234
+wait gdb-smoke: server done
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo gdb-smo''ke: st u''p) > /dev/tty1 &' 'exec st -e /opt/dev/bin/gdb -q -tui -x /mnt/tui.gdb /tmp/gdb/crash' > ~/.xinitrc; startx
+key ret
+wait gdb-smoke: st up
+sleep 6
+screendump build/screen-gdb-tui.ppm
+# keyslint: typed into X
+type quit
+key ret
+wait startx: done
+type echo gdb-smo''ke: done
+key ret
+wait gdb-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

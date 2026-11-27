@@ -229,6 +229,28 @@ func TestStatAndTasks(t *testing.T) {
 	}
 }
 
+// W35-S06, BUG-0124: a thread that is not its process's leader has a /proc/<tid>/,
+// not listed, whose status is the thread's (gdb reads /proc/<lwp>/status)
+// and whose other parts are the process's.
+func TestThreadIDDirectoryBug0124(t *testing.T) {
+	f := testFS()
+	if s := read(t, f, "9/status"); !strings.Contains(s, "\nTgid:\t7\n") || !strings.Contains(s, "\nPid:\t9\n") {
+		t.Errorf("9/status:\n%s", s)
+	}
+	if entries, err := fs.ReadDir(f, "9/task"); err != nil || len(entries) != 2 {
+		t.Errorf("9/task = %v, %v", entries, err)
+	}
+	entries, _ := fs.ReadDir(f, ".")
+	for _, e := range entries {
+		if e.Name() == "9" {
+			t.Error("the root lists thread 9")
+		}
+	}
+	if _, err := f.Open("8/status"); err == nil {
+		t.Error("an id nobody has")
+	}
+}
+
 func TestDescriptorsAndLinks(t *testing.T) {
 	f := testFS()
 	entries, err := fs.ReadDir(f, "7/fd")

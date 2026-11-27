@@ -41,6 +41,7 @@ static const struct ktest g_tests[] = {
     { "uthread_xstate",     kt_uthread_xstate },
     { "uthread_int3",       kt_uthread_int3 },
     { "uthread_start_held", kt_uthread_start_held },
+    { "uthread_debugregs",  kt_uthread_debugregs },
     { "spinlock_counter",   kt_spinlock_counter },
     { "futex_ping_pong",    kt_futex_ping_pong },
     { "futex_timeout_and_eagain", kt_futex_timeout_and_eagain },

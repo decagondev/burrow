@@ -135,8 +135,8 @@ func TestPtraceAttachRegisters(t *testing.T) {
 	if e := r.pt(tracer, ptPeekUser, pid, 5*8, regsVA+1024); e != 0 || le.Uint64(read(tracer, regsVA+1024, 8)) != 42 {
 		t.Errorf("PEEKUSER rbx = %d, %d", e, le.Uint64(read(tracer, regsVA+1024, 8)))
 	}
-	if e := r.pt(tracer, ptPokeUser, pid, 848+7*8, 1); e != -5 {
-		t.Errorf("POKEUSER arming DR7 = %d, want -EIO (no hardware breakpoints)", e)
+	if e := r.pt(tracer, ptPokeUser, pid, 848+7*8, 1|2<<16); e != -22 { // W35-S06: armed, but no I/O breakpoints
+		t.Errorf("POKEUSER of an I/O breakpoint in DR7 = %d, want -EINVAL", e)
 	}
 	if e := r.pt(tracer, ptPokeUser, pid, 848, 0x1234); e != 0 {
 		t.Errorf("POKEUSER DR0 = %d", e)

@@ -58,6 +58,7 @@ struct thread {
     uint64_t user_ns, sys_ns;   /* in ring 3; in the kernel (an idle thread: idle) */
     uint64_t acct_mark;         /* when its current stint began, 0 = not yet */
     int      in_user;           /* a user thread in ring 3 */
+    uint64_t dr[5];             /* W35-S06: DR0-DR3 and DR7 (debugregs.c, drclean.h); dr[4] 0: none armed */
     uint8_t  fx[FPU_AREA_BYTES] __attribute__((aligned(64)));   /* XSAVE (or FXSAVE) area (fpu.h) */
 };
 _Static_assert(__builtin_offsetof(struct thread, rsp) == 0, "switch.asm offset");

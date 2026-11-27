@@ -90,6 +90,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	delete(p.threads, t.TID)
 	oldTID := t.TID
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
+	t.clearDebug() // W35-S06: a new program starts with no breakpoints
 	p.threads[t.TID], p.main = t, t
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
 	p.undumpable = id.Secure // W35-S02: a set-id program may not be traced

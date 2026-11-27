@@ -44,6 +44,7 @@ func (p *Process) ptraceResume(tr *Thread, req, data uint64) int64 {
 	cmd := traceCmd{sig: int(data), sysTrace: req == ptSyscall, step: req == ptSingleStep}
 	switch req {
 	case ptDetach:
+		tr.clearDebug() // W35-S06: as Linux's ptrace_detach, while it is held
 		p.untrace(tr)
 	case ptListen:
 		p.sys.mu.Lock()

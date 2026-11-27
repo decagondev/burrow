@@ -293,10 +293,11 @@ func (s *System) handle(r Request) {
 	case r.IsFault():
 		sig, what := faultSignal(r.Vector())
 		code := int32(siKernel)
-		if r.Vector() == 1 { // W35-S03: a single step's SIGTRAP is TRAP_TRACE
-			code = trapTrace
+		addr := r.Args[0]
+		if r.Vector() == 1 { // a #DB: its DR6 in the address's place (W35-S06), si_addr the RIP
+			code, addr = t.debugTrap(r.Args[0]), r.Args[1] // TRAP_HWBKPT or TRAP_TRACE (W35-S03)
 		}
-		t.stopped(true, sig, sigInfo{signo: int32(sig), code: code, addr: r.Args[0], what: what}, r.Args[1])
+		t.stopped(true, sig, sigInfo{signo: int32(sig), code: code, addr: addr, what: what}, r.Args[1])
 		return
 	}
 	if t.p.isTraced() { // W35-S03: syscall stops and single steps (ptracesys.go)

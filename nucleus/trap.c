@@ -11,6 +11,7 @@
 #include "cputime.h"
 #include "sched.h"
 #include "screen.h"
+#include "debugregs.h"
 
 #define PF_PRESENT 1u   /* #PF error code bit 0: the page was present (a protection fault) */
 
@@ -151,7 +152,8 @@ void trap_dispatch(struct trap_frame *f) {
     int from_user = (f->cs & 3) == 3;
     if (from_user) cputime_enter_kernel(thread_current());   /* W23-S02 */
     if (f->vector < 32) {
-        uint64_t cr2 = f->vector == VEC_PF ? read_cr2() : 0;
+        /* W35-S06: a #DB's DR6 goes to Go in the address's place (debugregs.c) */
+        uint64_t cr2 = f->vector == VEC_PF ? read_cr2() : f->vector == VEC_DB ? debugregs_take_dr6() : 0;
         /* A discarded page of kernel-space memory (the Go heap): zero-fill it (BUG-0012). */
         if (f->vector == VEC_PF && !from_user && !(f->error & PF_PRESENT)) {
             int r = vm_fault_in(vmm_kernel(), cr2);
@@ -160,6 +162,7 @@ void trap_dispatch(struct trap_frame *f) {
                              (unsigned long long)cr2, (unsigned long long)f->rip);
         }
         if (from_user && f->vector != 2) { uthread_fault(f, cr2); return; }   /* Go decides; may resume (W10) */
+        if (f->vector == VEC_DB && (cr2 & DR6_TRAPS)) return;   /* a user watchpoint hit in ring 0: ignored */
         if (f->vector != VEC_DF && f->vector != 2 && try_fixup(f, cr2)) return;
         report(f, cr2);
     }

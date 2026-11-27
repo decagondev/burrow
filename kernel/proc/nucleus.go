@@ -125,6 +125,17 @@ type BatchMapper interface {
 	MapBatch(as uint64, e []MapEntry) error
 }
 
+// DebugRegCount is what nu_uthread_debugregs copies: DR0-DR3 and DR7.
+const DebugRegCount = 5
+
+// DebugRegser is what a Nucleus may also offer (W35-S06,
+// nu_uthread_debugregs): a held thread's hardware breakpoints, loaded for
+// it alone. EINVAL for what the nucleus refuses (a kernel address, an I/O
+// breakpoint), EBUSY unless the thread is held.
+type DebugRegser interface {
+	DebugRegs(tid uint64, b *[DebugRegCount]uint64, write bool) error
+}
+
 // XStateBytes is the XSAVE header and AVX part nu_uthread_xstate copies.
 const XStateBytes = 320
 

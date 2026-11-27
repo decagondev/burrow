@@ -1,0 +1,18 @@
+# Pixels of gdb's TUI on Burrow (W35-S06), dumped by tests/smoke/keys/gdb.keys
+# (make gdb-smoke): st under dwm (its bar #005577) running gdb -tui stopped
+# at inner (tests/gdb/tui.gdb). The source window's box in cyan (#00ffff),
+# line 16 (B+>, the stopped line) in reverse video (st's gray90 #e5e5e5)
+# with black past its end, the window's empty right side black, the status
+# line ("native process ... In: inner ... L16") gray90 at both ends, the
+# command window below black, its cursor after "(gdb) " (#cccccc).
+# Append-only.
+size  build/screen-gdb-tui.ppm 1024 768
+pixel build/screen-gdb-tui.ppm 500 10 #005577
+pixel build/screen-gdb-tui.ppm 5 300 #00ffff
+pixel build/screen-gdb-tui.ppm 300 243 #e5e5e5
+pixel build/screen-gdb-tui.ppm 600 243 #000000
+pixel build/screen-gdb-tui.ppm 800 200 #000000
+pixel build/screen-gdb-tui.ppm 200 508 #e5e5e5
+pixel build/screen-gdb-tui.ppm 900 508 #e5e5e5
+pixel build/screen-gdb-tui.ppm 700 650 #000000
+pixel build/screen-gdb-tui.ppm 66 603 #cccccc

@@ -70,6 +70,12 @@ git commit -am "fix the thing" && git push
   "$@"`; make the key with `dropbearkey -t ed25519 -f ~/.ssh/id` and give
   the server the public half from `dropbearkey -y -f ~/.ssh/id`).
   `git log` and `git diff` page through less.
+- **Debugging** (W35): build with `gcc -g -O0`, then `gdb ./prog` (`gdb -tui`
+  for the source window, in st or on the console), `gdb -p <pid>` to attach;
+  breakpoints, stepping, watchpoints (in the hardware: four at a time),
+  threads and the AVX registers all work. `strace -f prog` lists a
+  program's system calls. From the host: `gdbserver :1234 prog` on Burrow,
+  a `hostfwd` for 1234, and the host's own gdb with `target remote`.
 
 ## Where things live
 
@@ -81,7 +87,7 @@ on their first start after a boot.
 
 ## What is not here yet
 
-gdb on Burrow is built but not yet checked there (W35-S06), cmake, ninja and pkgconf on
+cmake, ninja and pkgconf on
 Burrow, Rust and Go on Burrow (they cross-build on the host), Emacs, git's
 Perl and Python commands (`send-email`, `p4`), `gitk` and `git gui`, LSP
 servers.

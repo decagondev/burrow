@@ -49,11 +49,14 @@ func (m *Mem) memRun(va uint64, b []byte, write bool) (int, error) {
 	return done, nil
 }
 
-// openMem opens /proc/<pid>/mem (isMem false for any other name): the
-// target's memory at the time of the open, for a caller that may trace it.
+// openMem opens /proc/<pid>/mem or /proc/<pid>/task/<tid>/mem (BUG-0123:
+// gdb opens a thread's; false for any other name): the target's memory at
+// the time of the open, for a caller that may trace it. A tid must be one of
+// the process's threads, and every thread's memory is the process's.
 func (p *Process) openMem(name string, flags int) (int64, bool) {
 	parts := strings.Split(name, "/")
-	if len(parts) != 3 || parts[0] != "proc" || parts[2] != "mem" || p.kindOf(name) != "proc" {
+	task := len(parts) == 5 && parts[2] == "task"
+	if (len(parts) != 3 && !task) || parts[0] != "proc" || parts[len(parts)-1] != "mem" || p.kindOf(name) != "proc" {
 		return 0, false
 	}
 	pid, err := strconv.Atoi(parts[1])
@@ -61,6 +64,14 @@ func (p *Process) openMem(name string, flags int) (int64, bool) {
 	s.mu.Lock()
 	q := s.byPID[pid]
 	s.mu.Unlock()
+	if err == nil && q != nil && task {
+		tid, terr := strconv.Atoi(parts[3])
+		q.mu.Lock()
+		if _, mine := q.threads[tid]; terr != nil || !mine {
+			q = nil
+		}
+		q.mu.Unlock()
+	}
 	switch {
 	case err != nil || q == nil || q.TID() == 0:
 		return -int64(syscall.ENOENT), true

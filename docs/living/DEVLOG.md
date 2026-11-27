@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W35-S06 gdb on Burrow
+Did:       `make gdb-smoke`: tests/gdb's programs built by Burrow's GCC and debugged by its gdb (65 lines as on the host: breakpoints, step, finish, a hardware watchpoint, threads, ymm0, a crash, attach), the host's own gdb through gdbserver over hostfwd, gdb's TUI in st. For it: BUG-0123 (`task/<tid>/mem`), BUG-0124 (`/proc/<tid>/`), and hardware breakpoints end to end (`nu_uthread_debugregs` 0x1032, `drclean.c`, `debugregs.c`, `ptracedr.go`).
+Surprise:  gdb never falls back to `PTRACE_PEEKDATA`: without `/proc/<pid>/task/<tid>/mem` it cannot read a single byte, so the first boot set no breakpoint at all. And S02's "DR7 arming is EIO, gdb then watches by stepping" was wrong for gdb 16: it reported a hardware watchpoint and waited.
+Learned:   the debug registers cost nothing to threads that have none if the switch loads them only when the incoming thread has one armed or the CPU still holds another's: a per-CPU DR7 says which.
+Next:      W35-S07: M35.
+Links:     BUG-0123, BUG-0124
+
 ## 2026-11-27 — W35-S05 gdb for musl, and its census
 Did:       gdb 16.3 and gdbserver static-pie for musl on DEVDATA (`scripts/gdb.sh`, `make gdb`; the TUI over tmux's ncurses), `tests/gdb` (a threaded program, a crashing one, three gdb scripts), `make gdb-census` (50 calls, `TestCensusGdb`), and `personality` (`kernel/proc/personality.go`), the one call nothing served.
 Surprise:  libtool strips `-static` even from inside `CXX` when it links gdb, so the first two builds came out dynamic; `-static-pie` it passes on. And gdb, a static musl program, ran the host's glibc `iconv -l` to list character sets, which is where the census's `rseq` came from.

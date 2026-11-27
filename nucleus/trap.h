@@ -20,6 +20,7 @@ struct trap_frame {
 };
 _Static_assert(sizeof(struct trap_frame) == 22 * 8, "trap.asm FRAME_SIZE");
 
+#define VEC_DB          1
 #define VEC_UD          6
 #define VEC_DF          8
 #define VEC_GP         13

@@ -2,7 +2,8 @@ package procfs
 
 // task.go - /proc/<pid>/task/ (W23-S02): a directory per thread with its
 // own stat, status and comm, which carry that thread's id, state and CPU
-// time and the process's everything else, as Linux's do. Docs:
+// time and the process's everything else, as Linux's do, and since W35-S06
+// a mem (BUG-0123). Docs:
 // WAVE-23-proc-virtio.md.
 
 import (
@@ -12,10 +13,40 @@ import (
 	"burrow/kernel/fsattr"
 )
 
-// taskFiles are the files in every task/<tid>/.
-var taskFiles = []string{"comm", "stat", "status"}
+// taskFiles are the files in every task/<tid>/; mem (BUG-0123: gdb opens a
+// thread's) is opened by kernel/proc like the process's.
+var taskFiles = []string{"comm", "stat", "status", "mem"}
 
 const inoTask = 1 << 62 // task inodes: pid, tid and file above this
+
+// threadView is p as its thread task sees it: its id, state, time and
+// name, the process's everything else.
+func threadView(p *Proc, task *Task) Proc {
+	tp := *p
+	tp.TGID, tp.PID, tp.State, tp.User, tp.Sys = p.PID, task.TID, task.State, task.User, task.Sys
+	if task.Comm != "" {
+		tp.Comm = task.Comm
+	}
+	return tp
+}
+
+// threadOwner finds the process whose thread tid is (W35-S06: /proc/<tid>/
+// of a thread that is not a process's leader, which Linux serves though it
+// lists only processes; gdb reads /proc/<lwp>/status).
+func (f *FS) threadOwner(tid int) (Proc, *Task, bool) {
+	for _, pid := range f.src.Pids() {
+		p, ok := f.src.Process(pid)
+		if !ok {
+			continue
+		}
+		for i := range p.Tasks {
+			if p.Tasks[i].TID == tid {
+				return p, &p.Tasks[i], true
+			}
+		}
+	}
+	return Proc{}, nil, false
+}
 
 // taskNode is task/, task/<tid>/ or one of its files, for p.
 func (f *FS) taskNode(p *Proc, a fsattr.Attr, rest []string) (node, error) {
@@ -39,11 +70,7 @@ func (f *FS) taskNode(p *Proc, a fsattr.Attr, rest []string) (node, error) {
 	if task == nil || len(rest) > 2 {
 		return node{}, fs.ErrNotExist
 	}
-	tp := *p // the thread's view: its id, state and time
-	tp.TGID, tp.PID, tp.State, tp.User, tp.Sys = p.PID, task.TID, task.State, task.User, task.Sys
-	if task.Comm != "" {
-		tp.Comm = task.Comm
-	}
+	tp := threadView(p, task)
 	a.Ino = inoTask | uint64(p.PID)<<24 | uint64(tid)<<4
 	if len(rest) == 1 {
 		return f.dir(rest[0], a, func() []string { return taskFiles }), nil

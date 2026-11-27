@@ -1,0 +1,25 @@
+# Ordered markers for gdb on Burrow (W35-S06, make gdb-smoke,
+# tests/smoke/keys/gdb.keys): a login, gdb's version, tests/gdb/run.sh's
+# lines (tests/gdb/compare.py wants them as the host's), gdbserver serving
+# the host's gdb (tests/smoke/gdb-remote.py checks the host's side), gdb's
+# TUI in st under dwm. Pixels in gdb.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+GNU gdb (GDB) 16.3
+gdb-smoke: linux
+hit Breakpoint 1, add (a=2, b=3)
+gd:threads: New value = 10
+gd:threads: [Switching to thread 2
+gd:threads: threads: watched 10
+gd:crash: Program received signal SIGSEGV, Segmentation fault.
+gd:attach: crash: spin done
+gd: ran
+Listening on port 1234
+Remote debugging from host
+gdb-smoke: server done
+startx: /home/burrow/.xinitrc
+gdb-smoke: st up
+startx: done
+gdb-smoke: done
+burrow> poweroff

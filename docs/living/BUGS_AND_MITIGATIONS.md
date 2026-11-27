@@ -31,6 +31,20 @@ flowchart LR
 
 ## Open
 
+### BUG-0124: /proc/<tid>/ was missing for a thread that is not its process's leader
+- Found: 2026-11-27, W35-S06's gdb-smoke: gdb on Burrow printed `warning: unable to open /proc file '/proc/34/status'` for each worker thread of `tests/gdb/threads.c` and stalled at the watchpoint's `continue`.
+- Severity: major for debuggers (gdb's Linux back end reads `/proc/<lwp>/status` for each thread it stops), minor otherwise.
+- Root cause: procfs (W23) served only process ids; Linux serves every thread id as a directory, though `/proc` lists only processes.
+- Mitigation: `pidNode` (`kernel/procfs/procfs.go`) falls back to `threadOwner` (`task.go`): the process's directory as that thread sees it (`threadView`: its Pid, state, time, name in stat and status; fd, task and links the process's), not listed.
+- Regression: `TestThreadIDDirectoryBug0124` (kernel/procfs/procfs_test.go); gdb-smoke's `threads.gdb`.
+
+### BUG-0123: /proc/<pid>/task/<tid>/mem was missing
+- Found: 2026-11-27, W35-S06's first gdb-smoke: every memory access of gdb on Burrow failed (`warning: opening /proc/PID/mem file for lwp 31.31 failed: No such file or directory`, `Cannot insert breakpoint 1. Cannot access memory at address 0x401155`).
+- Severity: blocking for gdb (it reads and writes a thread's memory through `/proc/<pid>/task/<tid>/mem`, and does not fall back to `PTRACE_PEEKDATA`).
+- Root cause: W35-S02's `openMem` (`kernel/proc/ptracemem.go`) took only `/proc/<pid>/mem`, and procfs's task directories had no `mem`.
+- Mitigation: `openMem` also takes `proc/<pid>/task/<tid>/mem` for a thread of that process (each thread's memory is the process's; another process's tid is ENOENT); procfs lists `mem` in every `task/<tid>/`.
+- Regression: `TestTaskMemBug0123` (kernel/proc/ptracemem_test.go); gdb-smoke.
+
 ### BUG-0122: SIGCHLD's siginfo said uid 0 for every child
 - Found: 2026-11-27, W35-S04's first strace-smoke: `strace -f` of a child run by burrow (uid 1000) printed `--- SIGCHLD {... si_uid=0 ...}`; the host's says 1000.
 - Severity: minor (a program reading `si_uid` from a SIGCHLD handler or `sigwaitinfo` saw root; `waitid` was right).
@@ -228,6 +242,7 @@ flowchart LR
 - Seen again: 2026-11-27, W35-S03's suite (71.6 min of wall time, about 55 usually: a loaded host): net-smoke and gtk-demo-smoke on one CPU, each a round that overshot on its retry too (`round 0 slept 113.81993ms twice over`, `round 2 slept 116.273711ms twice over`); both passed alone right after. The first sighting since the retry; left as it is unless it comes back on a quiet host.
 - Seen again: 2026-11-27, W35-S04's suite: eleven jobs on one CPU failed a selftest overshooting on its retry, eight the sleep rounds (110-133 ms) and three the irq check's ten 10 ms one-shots (130-148 ms, want up to 130), with four more jobs timed out or a step late (storage-smoke, gtk-editor-smoke, qt-smoke, hda-smoke); WSL's 6 GB of swap was full. All fifteen passed alone after WSL was given 32 GB and 8 GB of swap (it had the default 24 GB). The host's memory, not Burrow's timers: watch the next suites before changing the checks.
 - Seen again: 2026-11-27, W35-S05's suite, the first with 32 GB: virtio-smoke on four CPUs (the irq check's one-shots took 557 ms twice over, a stall of the whole guest) and gtk-editor-smoke on one (a sleep round of 122.8 ms); both passed alone. Fewer than before (2 against 15), so memory was part of it, but not all: the host pauses whole guests now and then under the suite's load.
+- Seen again: 2026-11-27, W35-S06's suite: reboot-smoke on one CPU (the irq check's one-shots, 141 ms twice over); passed alone.
 ### BUG-0101: dwm's Alt+Shift+Enter opened no st, on one CPU in the parallel suite
 - Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. Seen again in W32-S05's suite (desktop-smoke on one CPU, the same chord after `xfocus: dwm`); both passed alone.
 - Severity: minor (a test's timing).

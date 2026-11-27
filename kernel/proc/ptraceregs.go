@@ -2,8 +2,8 @@ package proc
 
 // ptraceregs.go - a stopped tracee's registers for its tracer (W35-S02):
 // PTRACE_GETREGS/SETREGS (struct user_regs_struct), PEEKUSER/POKEUSER
-// (struct user: the registers, and u_debugreg, kept but never armed: no
-// hardware breakpoints in W35), GETFPREGS/SETFPREGS (the FXSAVE area) and
+// (struct user: the registers, and u_debugreg, which since W35-S06 arm
+// hardware breakpoints: ptracedr.go), GETFPREGS/SETFPREGS (the FXSAVE area) and
 // GETREGSET/SETREGSET with NT_PRSTATUS, NT_PRFPREG and NT_X86_XSTATE (the
 // legacy area with XCR0 at byte 464, the XSAVE header, the AVX upper
 // halves through nu_uthread_xstate). The registers are the stop's copy
@@ -29,7 +29,6 @@ const (
 	ntX86State = 0x202
 
 	userCS, userSS = 0x33, 0x2B // what Linux reports; Burrow's own selectors never show
-	dr7Enables     = 0xFF       // DR7's L0-G3 bits: arming a breakpoint
 )
 
 // ptraceData serves the requests that read or write a stopped tracee.
@@ -166,7 +165,7 @@ func (tr *Thread) peekUser(off uint64) (uint64, int64) {
 		case off < userRegsBytes:
 			v = st.userRegs()[off/8]
 		case off >= debugRegsOffset:
-			v = tr.debugRegs[(off-debugRegsOffset)/8]
+			v = tr.peekDebug((off - debugRegsOffset) / 8) // ptracedr.go
 		}
 		return 0
 	})
@@ -174,20 +173,14 @@ func (tr *Thread) peekUser(off uint64) (uint64, int64) {
 }
 
 // pokeUser writes struct user at off: a register, or a debug register
-// that arms nothing (EIO for DR7 with an enable bit: gdb then watches by
-// stepping).
+// (ptracedr.go: since W35-S06 they arm hardware breakpoints).
 func (tr *Thread) pokeUser(off, v uint64) int64 {
 	if off%8 != 0 || off >= debugRegsOffset+8*8 || off >= userRegsBytes && off < debugRegsOffset {
 		return -int64(syscall.EIO)
 	}
 	return tr.withStop(func(st *traceStop) int64 {
 		if off >= debugRegsOffset {
-			i := (off - debugRegsOffset) / 8
-			if i == 7 && v&dr7Enables != 0 {
-				return -int64(syscall.EIO)
-			}
-			tr.debugRegs[i] = v
-			return 0
+			return tr.pokeDebug((off-debugRegsOffset)/8, v)
 		}
 		u := st.userRegs()
 		u[off/8] = v

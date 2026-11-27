@@ -37,13 +37,14 @@ type mapping struct {
 type Thread struct {
 	AS, RIP, RSP, FS uint64
 	Killed           bool
-	Replies          chan int64             // one value per nu_syscall_reply
-	Regs             proc.Regs              // what nu_uthread_regs reads and writes
-	Interrupts       int                    // nu_uthread_interrupt calls
-	busy             bool                   // a request is outstanding (Inject .. Reply)
-	stopAfter        bool                   // interrupted while busy: stop after the reply
-	lastNr           uint64                 // the outstanding request's number
-	XState           [proc.XStateBytes]byte // what nu_uthread_xstate reads and writes (W35-S02)
+	Replies          chan int64                 // one value per nu_syscall_reply
+	Regs             proc.Regs                  // what nu_uthread_regs reads and writes
+	Interrupts       int                        // nu_uthread_interrupt calls
+	busy             bool                       // a request is outstanding (Inject .. Reply)
+	stopAfter        bool                       // interrupted while busy: stop after the reply
+	lastNr           uint64                     // the outstanding request's number
+	XState           [proc.XStateBytes]byte     // what nu_uthread_xstate reads and writes (W35-S02)
+	DebugRegs        [proc.DebugRegCount]uint64 // what nu_uthread_debugregs keeps (W35-S06)
 }
 
 // Busy: tid has a request Go has not answered (W35-S03: an interrupt
@@ -469,6 +470,28 @@ func (f *Fake) Wait(reqs []proc.Request) (int, error) {
 
 // XState keeps each thread's XSAVE header and AVX part in Go memory, as a
 // CPU with AVX would (W35-S02); mask is x87, SSE and AVX.
+// DebugRegs keeps a thread's DR0-DR3 and DR7 as the nucleus would (W35-S06),
+// refusing a kernel address and an enabled I/O breakpoint; nothing traps.
+func (f *Fake) DebugRegs(tid uint64, b *[proc.DebugRegCount]uint64, write bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.threads[tid]
+	if !ok || t.Killed {
+		return syscall.EBUSY
+	}
+	if !write {
+		*b = t.DebugRegs
+		return nil
+	}
+	for i := 0; i < 4; i++ {
+		if b[i] >= 1<<47 || b[4]>>(2*i)&3 != 0 && b[4]>>(16+4*i)&3 == 2 {
+			return syscall.EINVAL
+		}
+	}
+	t.DebugRegs = *b
+	return nil
+}
+
 func (f *Fake) XState(tid uint64, b *[proc.XStateBytes]byte, write bool) (uint64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

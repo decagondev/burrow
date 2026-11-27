@@ -21,6 +21,7 @@
 #include "syscall.h"
 #include "tlb.h"
 #include "cputime.h"
+#include "debugregs.h"
 
 #define MSR_FS_BASE 0xC0000100u
 /* An idle CPU polls this long for a kick before it halts (W20-S08): waking a
@@ -67,6 +68,7 @@ static void schedule_locked(void) {
         tlb_set_loaded(next->cr3);      /* after the flush: shootdowns now include this CPU */
     }
     if ((next->uspace != 0) != c->lstar_user) syscall_set_entry(next->uspace != 0);   /* ADR-0011 */
+    debugregs_switch(c, next);         /* W35-S06: only when either has breakpoints */
     fpu_save(prev->fx);
     fpu_restore(next->fx);
     cputime_switch(prev, next, now);   /* W23-S02 */

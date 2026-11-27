@@ -13,6 +13,7 @@
 #include "frames.h"
 #include "cpu.h"
 #include "kprintf.h"
+#include "lib_string.h"
 #include "panic.h"
 #include "cputime.h"
 #include "smp.h"
@@ -75,6 +76,7 @@ static void reset_fields(struct thread *t, const char *name, int pin) {
     t->name = name;
     t->pin_cpu = pin;
     t->cpu = 0;
+    memset(t->dr, 0, sizeof t->dr);   /* W35-S06: a new thread, fork's child too, has no breakpoints */
     cputime_reset(t, 0);
     fpu_init_area(t->fx);
 }

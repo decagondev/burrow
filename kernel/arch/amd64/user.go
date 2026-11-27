@@ -174,6 +174,21 @@ func (Nucleus) SetSpace(tid, as uint64) error {
 
 func (Nucleus) Interrupt(tid uint64) error { _, err := raw(nrUThreadIntr, uintptr(tid)); return err }
 
+// nrUThreadDebugRegs is nu_uthread_debugregs (W35-S06).
+const nrUThreadDebugRegs = 0x1032
+
+var _ proc.DebugRegser = Nucleus{}
+
+// DebugRegs reads or writes a held thread's DR0-DR3 and DR7.
+func (Nucleus) DebugRegs(tid uint64, b *[proc.DebugRegCount]uint64, write bool) error {
+	w := uintptr(0)
+	if write {
+		w = 1
+	}
+	_, err := raw(nrUThreadDebugRegs, uintptr(tid), uintptr(unsafe.Pointer(&b[0])), w)
+	return err
+}
+
 // nrUThreadXState is nu_uthread_xstate (W35-S02).
 const nrUThreadXState = 0x1031
 

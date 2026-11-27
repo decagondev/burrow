@@ -111,11 +111,18 @@ func (f *FS) self() node {
 		}}
 }
 
-// pidNode is a pid's directory (rest empty) or one of its files.
+// pidNode is a pid's directory (rest empty) or one of its files; the id
+// of a thread that is not its process's leader is the process's directory
+// too (not listed, as on Linux), its stat and status the thread's.
 func (f *FS) pidNode(pid int, rest []string) (node, error) {
 	p, ok := f.src.Process(pid)
+	view := p
 	if !ok {
-		return node{}, fs.ErrNotExist
+		var task *Task
+		if p, task, ok = f.threadOwner(pid); !ok {
+			return node{}, fs.ErrNotExist
+		}
+		view = threadView(&p, task)
 	}
 	a := fsattr.Attr{UID: p.UID[1], GID: p.GID[1], Ino: uint64(pid+1) << 8}
 	switch len(rest) {
@@ -145,7 +152,7 @@ func (f *FS) pidNode(pid int, rest []string) (node, error) {
 		for i, pf := range pidFiles {
 			if pf.name == rest[0] {
 				a.Ino += uint64(i + 1)
-				return f.file(pf.name, pf.mode, a, func() []byte { return pf.gen(f, &p) }), nil
+				return f.file(pf.name, pf.mode, a, func() []byte { return pf.gen(f, &view) }), nil
 			}
 		}
 	}
