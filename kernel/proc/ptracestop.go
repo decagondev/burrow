@@ -15,8 +15,6 @@ package proc
 // stopped thread from SIGKILL. Docs: WAVE-35-debugging.md (S02),
 // POSIX_COVERAGE.md (Debugging), PIT-146, PIT-147.
 
-import "syscall"
-
 const (
 	cldTrapped = 4 // si_code of a ptrace stop's SIGCHLD and waitid siginfo
 
@@ -28,19 +26,34 @@ const (
 
 // traceStop is a thread held for its tracer (p.mu guards it).
 type traceStop struct {
-	regs    Regs  // what the thread goes back to ring 3 with
-	orig    int64 // orig_rax: the call's number, -1 outside a call
-	sig     int   // the signal it stopped for
-	info    sigInfo
-	cont    chan traceCmd // the tracer's answer (capacity 1)
-	resumed bool          // answered: no longer a stop the tracer may use
+	regs     Regs  // what the thread goes back to ring 3 with
+	orig     int64 // orig_rax: the call's number, -1 outside a call
+	sig      int   // the signal it stopped for
+	kind     int   // tstopSignal, tstopSysEntry, ... (W35-S03)
+	info     sigInfo
+	forcedTF bool          // regs' TF is the tracer's single step (ptracesys.go)
+	cont     chan traceCmd // the tracer's answer (capacity 1)
+	resumed  bool          // answered: no longer a stop the tracer may use
 }
+
+// Kinds of ptrace stop (W35-S03): what PTRACE_GET_SYSCALL_INFO and
+// PTRACE_LISTEN look at.
+const (
+	tstopSignal   = iota // a signal-delivery stop
+	tstopSysEntry        // PTRACE_SYSCALL's stop before a call
+	tstopSysExit         // ...and after it
+	tstopEvent           // PTRACE_EVENT_* (and PTRACE_INTERRUPT's)
+	tstopGroup           // a group stop seen by the tracer
+)
 
 // traceCmd is how the tracer lets a stopped tracee go.
 type traceCmd struct {
-	sig  int  // the signal to deliver, 0 for none
-	own  bool // the stop's own signal instead: its tracer ended, as Linux delivers it then
-	kill bool
+	sig      int  // the signal to deliver, 0 for none
+	own      bool // the stop's own signal instead: its tracer ended, as Linux delivers it then
+	kill     bool
+	sysTrace bool // W35-S03: PTRACE_SYSCALL
+	step     bool // PTRACE_SINGLESTEP
+	listen   bool // PTRACE_LISTEN: stay in the group stop
 }
 
 // traced: t has a tracer.
@@ -62,18 +75,32 @@ func (p *Process) holdsThreads() bool {
 // stopForTracer holds t with registers r (updated with the tracer's
 // changes) until its tracer answers: the signal to deliver and true, or
 // false once the process has ended. Untraced by now, it returns sig.
-func (t *Thread) stopForTracer(r *Regs, orig int64, sig, event int, info sigInfo) (int, bool) {
+func (t *Thread) stopForTracer(r *Regs, orig int64, sig, event, kind int, info sigInfo) (int, bool) {
+	cmd, alive := t.stopForTracerCmd(r, &orig, sig, event, kind, info)
+	switch {
+	case !alive:
+		return 0, false
+	case cmd.own:
+		return sig, true
+	}
+	return cmd.sig, true
+}
+
+// stopForTracerCmd is stopForTracer with the tracer's whole answer; *orig
+// (orig_rax) is updated with the tracer's changes too.
+func (t *Thread) stopForTracerCmd(r *Regs, orig *int64, sig, event, kind int, info sigInfo) (traceCmd, bool) {
 	p, s := t.p, t.p.sys
-	st := &traceStop{regs: *r, orig: orig, sig: sig, info: info, cont: make(chan traceCmd, 1)}
+	st := &traceStop{regs: *r, orig: *orig, sig: sig, kind: kind, info: info, cont: make(chan traceCmd, 1)}
 	p.mu.Lock()
+	st.forcedTF = t.forcedTF
 	if p.exited {
 		p.mu.Unlock()
-		return 0, false
+		return traceCmd{}, false
 	}
 	if (p.pending|t.pending)&bit(sigKILL) != 0 { // SIGKILL never waits for a tracer
 		p.mu.Unlock()
 		p.exit(0, sigKILL, "")
-		return 0, false
+		return traceCmd{}, false
 	}
 	t.tstop = st
 	p.mu.Unlock()
@@ -88,29 +115,26 @@ func (t *Thread) stopForTracer(r *Regs, orig int64, sig, event int, info sigInfo
 		p.mu.Lock()
 		t.tstop = nil
 		p.mu.Unlock()
-		return sig, true
+		return traceCmd{own: true}, true
 	}
 	tracer.send(sigCHLD, sigInfo{signo: sigCHLD, code: cldTrapped, pid: int32(t.TID), status: int32(sig), uid: p.Cred().UID[idReal]})
 	var cmd traceCmd
 	select {
 	case cmd = <-st.cont:
 	case <-p.done:
-		return 0, false
+		return traceCmd{}, false
 	}
 	p.mu.Lock()
-	*r, t.tstop = st.regs, nil
+	*r, *orig, t.tstop = st.regs, st.orig, nil
 	p.mu.Unlock()
 	s.mu.Lock()
 	t.traceNote = 0
 	s.mu.Unlock()
-	switch {
-	case cmd.kill:
+	if cmd.kill {
 		p.exit(0, sigKILL, "")
-		return 0, false
-	case cmd.own:
-		return sig, true
+		return traceCmd{}, false
 	}
-	return cmd.sig, true
+	return cmd, true
 }
 
 // stoppedForTracerLocked is t's stop if its tracer may use it (p.mu held).
@@ -131,6 +155,7 @@ func (t *Thread) resumeTracee(cmd traceCmd) bool {
 		return false
 	}
 	st.resumed = true
+	st.apply(t, cmd) // W35-S03: PTRACE_SYSCALL and SINGLESTEP (ptracesys.go)
 	st.cont <- cmd
 	return true
 }
@@ -164,7 +189,7 @@ func (t *Thread) signal(sig int, act sigaction, info sigInfo, r *Regs, nr int64)
 func (t *Thread) signalStop(sig int, info sigInfo, r Regs, nr int64, fault bool) {
 	p := t.p
 	orig := sig
-	sig, alive := t.stopForTracer(&r, nr, sig, 0, info)
+	sig, alive := t.stopForTracer(&r, nr, sig, 0, tstopSignal, info)
 	if !alive {
 		return
 	}
@@ -191,7 +216,11 @@ func (t *Thread) signalStop(sig int, info sigInfo, r Regs, nr int64, fault bool)
 	} else {
 		act = t.actionFor(sig)
 		restartFor(&r, nr, sig, act)
+		stepping := t.leaveStep(&r, act) // W35-S03 (ptracesys.go)
 		if !t.deliver(sig, act, info, &r) {
+			return
+		}
+		if stepping && !t.stopAtHandler(&r) {
 			return
 		}
 	}
@@ -207,7 +236,7 @@ func (t *Thread) actionFor(sig int) sigaction {
 // eventStop is a PTRACE_INTERRUPT stop (PTRACE_EVENT_STOP): the tracer's
 // signal is ignored, as Linux ignores it there.
 func (t *Thread) eventStop(r Regs, nr int64) {
-	if _, alive := t.stopForTracer(&r, nr, sigTRAP, ptraceEventStop, sigInfo{signo: sigTRAP}); !alive {
+	if _, alive := t.stopForTracer(&r, nr, sigTRAP, ptraceEventStop, tstopEvent, sigInfo{signo: sigTRAP}); !alive {
 		return
 	}
 	restartFor(&r, nr, 0, sigaction{})
@@ -231,45 +260,3 @@ func (t *Thread) release(r Regs) {
 		t.p.sys.nu.Reply(t.nt, int64(r.RAX))
 	}
 }
-
-// interrupted marks r, the registers after call nr ended with res, as
-// Linux shows a call a signal interrupted: RAX -ERESTARTSYS, or
-// -ERESTARTNOHAND for the calls never restarted after a handler.
-func interrupted(r *Regs, res int64, nr uint64) {
-	switch {
-	case res != -int64(syscall.EINTR) || nr == sysRtSigreturn:
-	case neverRestarted[nr]:
-		r.RAX = negErrno(errRestartNoHand)
-	default:
-		r.RAX = negErrno(errRestartSys)
-	}
-}
-
-// restartFor applies Linux's restart rules to r, the registers of call nr
-// (-1: none) that interrupted marked, now that sig (0: none) is delivered
-// with act: the call runs again (RIP back on the SYSCALL, RAX its number)
-// unless a handler runs that does not restart it, which sees -EINTR.
-func restartFor(r *Regs, nr int64, sig int, act sigaction) {
-	if nr < 0 {
-		return
-	}
-	handler := sig != 0 && act.handler != sigDFL && act.handler != sigIGN
-	again := false
-	switch int64(r.RAX) {
-	case -errRestartSys:
-		again = !handler || act.flags&saRestart != 0
-	case -errRestartNoHand:
-		again = !handler
-	default:
-		return
-	}
-	if again {
-		r.RIP -= 2
-		r.RAX = uint64(nr)
-	} else {
-		r.RAX = negErrno(int64(syscall.EINTR))
-	}
-}
-
-// negErrno is -e as a register holds it.
-func negErrno(e int64) uint64 { return uint64(-e) }

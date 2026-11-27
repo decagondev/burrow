@@ -1,10 +1,11 @@
 package proc
 
 // ptrace.go - ptrace(2) (W35-S02): attaching (PTRACE_TRACEME, ATTACH with
-// its SIGSTOP, SEIZE without one), PTRACE_INTERRUPT, CONT and DETACH with a
-// signal, KILL, SETOPTIONS (kept; their events come with S03), GETEVENTMSG
-// and GETSIGINFO, and the register and memory requests of ptraceregs.go and
-// ptracemem.go. A tracer traces threads (TIDs); the stop itself is
+// its SIGSTOP, SEIZE without one), PTRACE_INTERRUPT, KILL, SETOPTIONS (the
+// events are ptraceevent.go's, S03), GETEVENTMSG and GETSIGINFO; the
+// requests that let a tracee go are ptracesys.go's (CONT, SYSCALL,
+// SINGLESTEP, DETACH, LISTEN), the register and memory requests
+// ptraceregs.go's and ptracemem.go's. A tracer traces threads (TIDs); the stop itself is
 // ptracestop.go. Who may trace whom is Linux's rule without Yama: root, or
 // a caller whose real ids are the target's real, effective and saved ones,
 // on a dumpable process (PR_SET_DUMPABLE; a set-id execve or changed ids
@@ -43,7 +44,7 @@ const (
 	ptSeize       = 0x4206
 	ptInterrupt   = 0x4207
 
-	ptOptionsAll = 0x7F | 0x00100000 | 0x00200000 // TRACESYSGOOD..TRACESECCOMP, EXITKILL, SUSPEND_SECCOMP
+	ptOptionsAll = 0xFF | 0x00100000 | 0x00200000 // TRACESYSGOOD..TRACESECCOMP, EXITKILL, SUSPEND_SECCOMP
 
 	prGetDumpable = 3 // prctl options
 	prSetDumpable = 4
@@ -68,17 +69,10 @@ func sysPtraceFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(0)
 	case ptInterrupt:
 		return ok(t.p.interrupt(tr))
-	case ptCont, ptDetach:
-		if data > nSig {
-			return ok(-int64(syscall.EIO))
-		}
-		if req == ptDetach {
-			t.p.untrace(tr)
-		}
-		if !tr.resumeTracee(traceCmd{sig: int(data)}) {
-			return ok(-int64(syscall.ESRCH))
-		}
-		return ok(0)
+	case ptCont, ptDetach, ptSyscall, ptSingleStep, ptListen:
+		return ok(t.p.ptraceResume(tr, req, data))
+	case ptGetSyscallInfo:
+		return ok(t.p.syscallInfo(tr, addr, data))
 	case ptSetOptions:
 		if data&^ptOptionsAll != 0 {
 			return ok(-int64(syscall.EINVAL))
@@ -88,7 +82,10 @@ func sysPtraceFn(t *Thread, a [6]uint64) (int64, bool) {
 		t.p.sys.mu.Unlock()
 		return ok(0)
 	case ptGetEventMsg:
-		return ok(t.p.putWord(data, 0)) // no events before S03
+		tr.p.mu.Lock()
+		msg := tr.eventMsg
+		tr.p.mu.Unlock()
+		return ok(t.p.putWord(data, msg))
 	case ptGetSiginfo:
 		return ok(t.p.getSiginfo(tr, data))
 	}
@@ -168,7 +165,10 @@ func (p *Process) untrace(tr *Thread) {
 	delete(p.tracees, tr.TID)
 	s.mu.Unlock()
 	tr.p.mu.Lock()
-	tr.p.traced--
+	if !tr.exited { // a thread that exited alone was counted out then (ptraceevent.go)
+		tr.p.traced--
+	}
+	tr.sysTrace, tr.stepping = false, false
 	tr.p.mu.Unlock()
 }
 
@@ -177,12 +177,17 @@ func (p *Process) untraceAll() {
 	s := p.sys
 	s.mu.Lock()
 	var all []*Thread
+	var kill []bool
 	for _, tr := range p.tracees {
-		all = append(all, tr)
+		all, kill = append(all, tr), append(kill, tr.options&optExitKill != 0)
 	}
 	s.mu.Unlock()
-	for _, tr := range all {
+	for i, tr := range all {
 		p.untrace(tr)
+		if kill[i] { // PTRACE_O_EXITKILL (W35-S03)
+			tr.p.send(sigKILL, sigInfo{signo: sigKILL, code: siKernel})
+			continue
+		}
 		tr.resumeTracee(traceCmd{own: true})
 	}
 }
@@ -286,23 +291,6 @@ func (p *Process) getSiginfo(tr *Thread, va uint64) int64 {
 	}
 	putSiginfo(b, info)
 	return errno(p.mem.CopyOut(va, b))
-}
-
-// dumpable is prctl's PR_GET_DUMPABLE and PR_SET_DUMPABLE (0 or 1).
-func (p *Process) dumpable(set bool, v uint64) int64 {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if !set {
-		if p.undumpable {
-			return 0
-		}
-		return 1
-	}
-	if v > 1 {
-		return -int64(syscall.EINVAL)
-	}
-	p.undumpable = v == 0
-	return 0
 }
 
 func init() { ttable[101] = sysPtraceFn }

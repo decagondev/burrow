@@ -15,6 +15,10 @@
 #define UREQ_WORDS     8u                 /* tid, nr, args[6]: 64 bytes each */
 #define UREQ_FAULT     0xFFFF0000ull      /* nr = UREQ_FAULT | vector; args: cr2, rip, error */
 #define UREQ_INTERRUPT 0xFFFF0100ull      /* stopped by nu_uthread_interrupt; args: rip */
+/* W35-S03: struct uregs's pad word for nu_uthread_create_from: the new
+ * thread posts an interrupt request before its first instruction (a traced
+ * fork or clone child stops for its tracer before it runs). */
+#define UREGS_START_HELD 1ull
 
 /* The register image of nu_uthread_regs / nu_uthread_create_from. */
 struct uregs {

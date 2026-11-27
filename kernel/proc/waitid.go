@@ -52,6 +52,8 @@ type waited struct {
 	code, sig int
 	tid       int // W35-S02: a tracee's thread (0: the process, c.PID)
 	note      int // ...and its stop's status word (code cldTrapped)
+	// W35-S03: a traced thread's exit (note: its wait status), never reaped
+	threadExit bool
 }
 
 // id is the pid (or a tracee's TID) a wait returns for w.
@@ -64,6 +66,9 @@ func (w waited) id() int {
 
 // status is wait4's status word for w.
 func (w waited) status() uint64 {
+	if w.threadExit {
+		return uint64(w.note)
+	}
 	switch w.code {
 	case cldTrapped:
 		return uint64(w.note)

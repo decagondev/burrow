@@ -67,9 +67,16 @@ type Nucleus interface {
 // Regs is a user thread's register image (NUCLEUS_ABI nu_uthread_regs).
 type Regs struct {
 	R15, R14, R13, R12, R11, R10, R9, R8, RBP, RDI, RSI, RDX, RCX, RBX, RAX uint64
-	RIP, RFLAGS, RSP, FSBase, pad                                           uint64
+	RIP, RFLAGS, RSP, FSBase                                                uint64
+	Flags                                                                   uint64    // StartThreadFrom's (the ABI's pad word)
 	FX                                                                      [512]byte // FXSAVE area
 }
+
+// RegsStartHeld in Regs.Flags: StartThreadFrom's thread posts an interrupt
+// request (InterruptNr) before its first instruction (UREGS_START_HELD;
+// W35-S03: a traced fork or clone child stops for its tracer first). Regs
+// read from a thread have Flags 0.
+const RegsStartHeld = 1
 
 // FreshRegs is a new program's start: everything zero but the entry, the
 // stack, IF, and the x87/SSE defaults a fresh FXSAVE area holds.

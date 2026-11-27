@@ -101,5 +101,10 @@ type run /bin/ptracetest
 key ret
 wait ptracetest: ok
 wait burrow>
+# W35-S03: syscall stops, single step, events, group stops (passed on the host's Linux first)
+type run /bin/ptracetest2
+key ret
+wait ptracetest2: ok
+wait burrow>
 type poweroff
 key ret

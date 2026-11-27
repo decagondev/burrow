@@ -292,7 +292,15 @@ func (s *System) handle(r Request) {
 		return
 	case r.IsFault():
 		sig, what := faultSignal(r.Vector())
-		t.stopped(true, sig, sigInfo{signo: int32(sig), code: siKernel, addr: r.Args[0], what: what}, r.Args[1])
+		code := int32(siKernel)
+		if r.Vector() == 1 { // W35-S03: a single step's SIGTRAP is TRAP_TRACE
+			code = trapTrace
+		}
+		t.stopped(true, sig, sigInfo{signo: int32(sig), code: code, addr: r.Args[0], what: what}, r.Args[1])
+		return
+	}
+	if t.p.isTraced() { // W35-S03: syscall stops and single steps (ptracesys.go)
+		t.tracedCall(r)
 		return
 	}
 	t.enter(r.Nr)

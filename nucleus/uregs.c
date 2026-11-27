@@ -110,14 +110,15 @@ long uthread_xstate(uint64_t tid, uint8_t *buf, int write) {
 long uthread_create_from(uint64_t as, const struct uregs *buf) {
     struct addr_space *space = uspace_get(as);
     if (!space) return -EBADF;
-    if (!valid(buf)) return -EINVAL;
+    if (!valid(buf) || (buf->pad & ~UREGS_START_HELD)) return -EINVAL;
     struct trap_frame f;
     memset(&f, 0, sizeof f);
     to_frame(&f, buf);
     static uint8_t fx[512] __attribute__((aligned(16)));   /* serialised by the caller (Go's dispatcher) */
     clean_fx(fx, buf->fx);
     uspace_thread_ref(as, +1);
-    struct thread *t = thread_create_user("user", &f, buf->fs_base, space->pt.root, as, fx);
+    struct thread *t = thread_create_user("user", &f, buf->fs_base, space->pt.root, as, fx,
+                                          (buf->pad & UREGS_START_HELD) != 0);
     if (!t) {
         uspace_thread_ref(as, -1);
         return -EAGAIN;

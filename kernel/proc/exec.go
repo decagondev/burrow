@@ -88,6 +88,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	old := p.mem
 	p.mu.Lock()
 	delete(p.threads, t.TID)
+	oldTID := t.TID
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
 	p.threads[t.TID], p.main = t, t
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
@@ -105,10 +106,8 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	p.mu.Unlock()
 	p.fds.closeOnExec()
 	old.Close()
-	if t.traced() { // W35-S02: a traced execve stops with SIGTRAP, as without PTRACE_O_TRACEEXEC
-		t.send(sigTRAP, sigInfo{signo: sigTRAP, code: siUser})
-	}
-	return 0 // RAX of the new program's first instruction
+	t.execEvent(oldTID) // W35-S02: SIGTRAP; S03: or PTRACE_EVENT_EXEC (ptraceevent.go)
+	return 0            // RAX of the new program's first instruction
 }
 
 // execCred is c after execve of file: the set-user-id bit gives the

@@ -46,6 +46,15 @@ type Thread struct {
 	XState           [proc.XStateBytes]byte // what nu_uthread_xstate reads and writes (W35-S02)
 }
 
+// Busy: tid has a request Go has not answered (W35-S03: an interrupt
+// stop's answer sends no reply a test could wait for).
+func (f *Fake) Busy(tid uint64) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t := f.threads[tid]
+	return t != nil && t.busy
+}
+
 // Snapshot is a copy of a thread's state, safe to read while the
 // dispatcher works (the Replies channel is shared, not copied).
 func (f *Fake) Snapshot(tid uint64) Thread {
@@ -249,8 +258,14 @@ func (f *Fake) StartThreadFrom(as uint64, r *proc.Regs) (uint64, error) {
 		return 0, syscall.EBADF
 	}
 	f.nextTID++
-	f.threads[f.nextTID] = &Thread{AS: as, RIP: r.RIP, RSP: r.RSP, FS: r.FSBase, Replies: make(chan int64, 16), Regs: *r}
-	return f.nextTID, nil
+	tid := f.nextTID
+	t := &Thread{AS: as, RIP: r.RIP, RSP: r.RSP, FS: r.FSBase, Replies: make(chan int64, 16), Regs: *r}
+	t.Regs.Flags = 0
+	f.threads[tid] = t
+	if r.Flags&proc.RegsStartHeld != 0 { // as the nucleus: it asks first (W35-S03)
+		go f.Inject(proc.Request{TID: tid, Nr: proc.InterruptNr, Args: [6]uint64{r.RIP}})
+	}
+	return tid, nil
 }
 
 func (f *Fake) Regs(tid uint64, r *proc.Regs, write bool) error {

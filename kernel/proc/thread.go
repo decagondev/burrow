@@ -38,16 +38,23 @@ type Thread struct {
 	exited      bool
 
 	// ptrace (W35-S02, ptrace.go): a stop held for the tracer, a
-	// PTRACE_INTERRUPT not yet taken and the debug registers, guarded by
-	// p.mu; the rest by s.mu
+	// PTRACE_INTERRUPT not yet taken and the debug registers, and since
+	// S03 how it was let go (ptracesys.go) and its events (ptraceevent.go),
+	// guarded by p.mu; the rest by s.mu
 	tstop          *traceStop
 	interruptAsked bool
-	debugRegs      [8]uint64 // u_debugreg as POKEUSER left them (none are armed)
-	tracer         *Process  // nil: not traced
-	seized         bool      // PTRACE_SEIZE: no SIGSTOP at attach, PTRACE_INTERRUPT works
-	options        uint64    // PTRACE_SETOPTIONS
-	traceNote      int       // a stop's wait status its tracer has not been told (0: none)
-	traceGone      bool      // its process ended and the tracer has not been told
+	debugRegs      [8]uint64     // u_debugreg as POKEUSER left them (none are armed)
+	sysTrace       bool          // PTRACE_SYSCALL: stops at every call's entry and exit
+	stepping       bool          // PTRACE_SINGLESTEP: a stop after each instruction
+	forcedTF       bool          // TF is the tracer's, hidden from GETREGS (Linux's TIF_FORCED_TF)
+	eventMsg       uint64        // PTRACE_GETEVENTMSG: the last event's pid, tid or status
+	stopGen        chan struct{} // the group stop (p.contCh) its tracer has seen
+	traceExit      int           // s.mu: the wait status of a thread that exited alone
+	tracer         *Process      // nil: not traced
+	seized         bool          // PTRACE_SEIZE: no SIGSTOP at attach, PTRACE_INTERRUPT works
+	options        uint64        // PTRACE_SETOPTIONS
+	traceNote      int           // a stop's wait status its tracer has not been told (0: none)
+	traceGone      bool          // its process ended and the tracer has not been told
 
 	inNr    atomic.Int64 // the system call in flight, -1 for none (dump.go)
 	inSince atomic.Int64 // when it began, Unix nanoseconds
@@ -146,7 +153,8 @@ func (t *Thread) exitThread(code int) {
 		p.exit(code, 0, "")
 		return
 	}
-	if clear != 0 { // CLONE_CHILD_CLEARTID: pthread_join waits on this word
+	t.threadGone(code) // W35-S03: its tracer hears (ptraceevent.go)
+	if clear != 0 {    // CLONE_CHILD_CLEARTID: pthread_join waits on this word
 		if p.mem.CopyOut(clear, []byte{0, 0, 0, 0}) == nil {
 			s.futexWake(p.mem, clear, 1, ^uint32(0), false) // a shared futex, as Linux wakes clear_child_tid
 		}
@@ -165,11 +173,13 @@ func (t *Thread) exitThread(code int) {
 }
 
 func sysExitThreadFn(t *Thread, a [6]uint64) (int64, bool) {
+	t.exitEvent(int(a[0]&0xFF)<<8, 60) // W35-S03: PTRACE_EVENT_EXIT first
 	t.exitThread(int(a[0] & 0xFF))
 	return 0, true
 }
 
 func sysExitGroupFn(t *Thread, a [6]uint64) (int64, bool) {
+	t.exitEvent(int(a[0]&0xFF)<<8, 231)
 	t.p.exit(int(a[0]&0xFF), 0, "")
 	return 0, true
 }

@@ -64,7 +64,7 @@ func init() {
 	for nr, h := range map[uint64]thandler{
 		sysRead: sysReadFn, sysWrite: sysWriteFn, sysReadv: sysReadvFn, sysWritev: sysWritevFn,
 		sysNanosleep: sysNanosleepFn, sysArchPrctl: sysArchPrctlFn,
-		sysFork: sysForkFn, sysVfork: sysForkFn, sysClone: sysCloneFn, sysExecve: sysExecveFn,
+		sysFork: sysForkFn, sysVfork: sysVforkFn, sysClone: sysCloneFn, sysExecve: sysExecveFn,
 		sysWait4: sysWait4Fn,
 	} {
 		ttable[nr] = h
@@ -297,7 +297,8 @@ func sysGetppidFn(p *Process, _ [6]uint64) (int64, bool) {
 	return ok(int64(p.PPID))
 }
 
-func sysForkFn(t *Thread, _ [6]uint64) (int64, bool) { return ok(t.fork()) }
+func sysForkFn(t *Thread, _ [6]uint64) (int64, bool)  { return ok(t.fork(eventFork, sysFork)) }
+func sysVforkFn(t *Thread, _ [6]uint64) (int64, bool) { return ok(t.fork(eventVfork, sysVfork)) }
 
 func sysExecveFn(t *Thread, a [6]uint64) (int64, bool) { return ok(t.execve(a[0], a[1], a[2])) }
 

@@ -199,60 +199,6 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 }
 
-// fork: a copy of p (memory, descriptors, and the calling thread's
-// registers with RAX = 0) as its child, with one thread.
-func (t *Thread) fork() int64 { return t.forkOnto(0) }
-
-// forkOnto is fork whose child starts on stack (0: the caller's). clone's
-// process shape passes one: musl's posix_spawn (and so system()) clones with
-// CLONE_VM|CLONE_VFORK onto a stack holding the function the child runs,
-// and a child on the parent's stack jumped to garbage (BUG-0028).
-func (t *Thread) forkOnto(stack uint64) int64 {
-	p, s := t.p, t.p.sys
-	var regs Regs
-	if err := s.nu.Regs(t.nt, &regs, false); err != nil {
-		return errno(err)
-	}
-	mem, err := p.mem.Clone()
-	if err != nil {
-		return errno(err)
-	}
-	c := s.newProcess(p.Path, mem, p.fds.clone())
-	p.mu.Lock()
-	c.brkStart, c.brk, c.mmapNext, c.cwd, c.umask = p.brkStart, p.brk, p.mmapNext, p.cwd, p.umask
-	c.nice = p.nice
-	for r, l := range p.rlims {
-		if c.rlims == nil {
-			c.rlims = map[uint64][2]uint64{}
-		}
-		c.rlims[r] = l
-	}
-	c.ctty, c.noCtty = p.ctty, p.noCtty
-	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
-	c.cred = p.cred.clone()
-	c.actions = p.actions       // pending signals are not inherited
-	c.undumpable = p.undumpable // the mm's flag, as Linux copies it (W35-S02)
-	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
-	p.mu.Unlock()
-	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID
-	regs.RAX = 0
-	if stack != 0 {
-		regs.RSP = stack
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tid, err := s.nu.StartThreadFrom(mem.Space(), &regs)
-	if err != nil {
-		mem.Close()
-		c.fds.closeAll()
-		return errno(err)
-	}
-	ct := s.register(c, tid)
-	ct.sigMask, ct.fs, ct.altSP, ct.altSize, ct.affinity = mask, fs, altSP, altSize, cpus
-	p.children[c.PID] = c
-	return int64(c.PID)
-}
-
 const (
 	wNoHang   = 1
 	wUntraced = 2 // wait4's name for WSTOPPED (W35-S01)

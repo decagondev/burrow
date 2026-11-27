@@ -77,7 +77,8 @@ struct thread *thread_create_from_frame(const char *name, const struct trap_fram
  * belongs to address space `uspace` (uthread.c). */
 struct thread *thread_create_user(const char *name, const struct trap_frame *frame,
                                   uint64_t fs_base, uint64_t cr3, uint64_t uspace,
-                                  const uint8_t *fx);   /* 512-byte FXSAVE image, 0 = fresh */
+                                  const uint8_t *fx,    /* 512-byte FXSAVE image, 0 = fresh */
+                                  int held);            /* W35-S03: an interrupt request first */
 /* The thread with this id, or 0 (interrupts off while using the result). */
 struct thread *thread_find(uint32_t id);
 void thread_yield(void);

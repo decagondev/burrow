@@ -4,8 +4,9 @@ package proc
 // a tracee, once, whether or not the tracee is its child and whatever
 // WUNTRACED says, with the tracee's TID and status sig<<8|0x7F; and the
 // exit of a tracee that is not its child (a child's exit is reaped by the
-// parent's own wait, which also ends the tracing). The tracee's parent
-// never sees its ptrace stops. Must never: report a stop twice, or reap a
+// parent's own wait, which also ends the tracing), and since W35-S03 the
+// exit of each traced thread but the leader. The tracee's parent never
+// sees its ptrace stops. Must never: report a stop twice, or reap a
 // process for a tracer that is not its parent. Docs: WAVE-35-debugging.md
 // (S02), PIT-147.
 
@@ -33,9 +34,15 @@ func (p *Process) traceeReadyLocked(match func(c *Process, id int) bool, keep bo
 				tr.traceNote = 0
 			}
 			return w, true
-		case tr.traceGone && tr.p.PPID != p.PID:
+		case tr.traceGone && (tid != tr.p.PID || tr.p.PPID != p.PID):
 			w = waited{c: tr.p, code: cldExited, tid: tid}
-			if tr.p.termSig != 0 {
+			switch {
+			case tid != tr.p.PID: // W35-S03: a thread, not the process: its own report
+				w.threadExit, w.note = true, int(tr.p.waitStatus())
+				if tr.traceExit&exitedAlone != 0 {
+					w.note = tr.traceExit &^ exitedAlone
+				}
+			case tr.p.termSig != 0:
 				w.code, w.sig = cldKilled, tr.p.termSig
 			}
 			if !keep {

@@ -36,7 +36,7 @@ func sysCloneFn(t *Thread, a [6]uint64) (int64, bool) {
 	case flags&clonePidfd != 0 && flags&(cloneThread|cloneParentSettid) != 0:
 		return ok(-int64(syscall.EINVAL)) // a pidfd is a process's; parent_tid holds one of them
 	case flags&cloneThread == 0: // a new process: fork (CLONE_VM|CLONE_VFORK copies too)
-		pid := t.forkOnto(a[1]) // on the stack it was given (BUG-0028)
+		pid := t.forkOnto(a[1], cloneEvent(flags), sysClone) // on the stack it was given (BUG-0028)
 		if pid > 0 && flags&clonePidfd != 0 {
 			return ok(t.p.forkPidfd(int(pid), a[2]))
 		}
@@ -44,12 +44,17 @@ func sysCloneFn(t *Thread, a [6]uint64) (int64, bool) {
 	case flags&threadNeeds != threadNeeds || flags&(cloneFS|cloneFiles) != cloneFS|cloneFiles:
 		return ok(-int64(syscall.EINVAL)) // a thread shares memory, handlers, files and cwd
 	}
-	return ok(t.cloneThread(flags, a[1], a[2], a[3], a[4]))
+	f := t.followFor(cloneEvent(flags)) // W35-S03: PTRACE_O_TRACECLONE
+	tid := t.cloneThread(flags, a[1], a[2], a[3], a[4], f)
+	if tid > 0 && f != nil {
+		t.forkEvent(f, int(tid), sysClone)
+	}
+	return ok(tid)
 }
 
 // cloneThread starts a thread of t's process from t's registers: RAX 0, the
 // given stack (0: the same), TLS if CLONE_SETTLS. It returns the new TID.
-func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64) int64 {
+func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *follow) int64 {
 	p, s := t.p, t.p.sys
 	var regs Regs
 	if err := s.nu.Regs(t.nt, &regs, false); err != nil {
@@ -66,6 +71,10 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64) int6
 		fs = tls
 	}
 	regs.FSBase = fs
+	t.clearForcedTF(&regs)
+	if f != nil {
+		regs.Flags = RegsStartHeld
+	}
 	tid := s.newID()
 	var word [4]byte
 	binary.LittleEndian.PutUint32(word[:], uint32(tid))
@@ -89,5 +98,80 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64) int6
 		c.clearTID = childTID
 	}
 	p.mu.Unlock()
+	if f != nil {
+		f.attachLocked(c)
+	}
 	return int64(tid)
+}
+
+// fork: a copy of p (memory, descriptors, and the calling thread's
+// registers with RAX = 0) as its child, with one thread; event is the
+// ptrace event it is to a tracer (W35-S03, ptraceevent.go).
+func (t *Thread) fork(event int, nr uint64) int64 { return t.forkOnto(0, event, nr) }
+
+// forkOnto is fork whose child starts on stack (0: the caller's). clone's
+// process shape passes one: musl's posix_spawn (and so system()) clones with
+// CLONE_VM|CLONE_VFORK onto a stack holding the function the child runs,
+// and a child on the parent's stack jumped to garbage (BUG-0028).
+func (t *Thread) forkOnto(stack uint64, event int, nr uint64) int64 {
+	f := t.followFor(event)
+	pid := t.forkFollowed(stack, f)
+	if pid > 0 && f != nil {
+		t.forkEvent(f, int(pid), nr)
+	}
+	return pid
+}
+
+// forkFollowed is forkOnto's child, traced as f says (nil: not traced).
+func (t *Thread) forkFollowed(stack uint64, f *follow) int64 {
+	p, s := t.p, t.p.sys
+	var regs Regs
+	if err := s.nu.Regs(t.nt, &regs, false); err != nil {
+		return errno(err)
+	}
+	mem, err := p.mem.Clone()
+	if err != nil {
+		return errno(err)
+	}
+	c := s.newProcess(p.Path, mem, p.fds.clone())
+	p.mu.Lock()
+	c.brkStart, c.brk, c.mmapNext, c.cwd, c.umask = p.brkStart, p.brk, p.mmapNext, p.cwd, p.umask
+	c.nice = p.nice
+	for r, l := range p.rlims {
+		if c.rlims == nil {
+			c.rlims = map[uint64][2]uint64{}
+		}
+		c.rlims[r] = l
+	}
+	c.ctty, c.noCtty = p.ctty, p.noCtty
+	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
+	c.cred = p.cred.clone()
+	c.actions = p.actions       // pending signals are not inherited
+	c.undumpable = p.undumpable // the mm's flag, as Linux copies it (W35-S02)
+	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
+	p.mu.Unlock()
+	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID
+	regs.RAX = 0
+	if stack != 0 {
+		regs.RSP = stack
+	}
+	t.clearForcedTF(&regs) // a parent's single step is not its child's
+	if f != nil {
+		regs.Flags = RegsStartHeld // stopped for the tracer before it runs
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tid, err := s.nu.StartThreadFrom(mem.Space(), &regs)
+	if err != nil {
+		mem.Close()
+		c.fds.closeAll()
+		return errno(err)
+	}
+	ct := s.register(c, tid)
+	ct.sigMask, ct.fs, ct.altSP, ct.altSize, ct.affinity = mask, fs, altSP, altSize, cpus
+	p.children[c.PID] = c
+	if f != nil {
+		f.attachLocked(ct)
+	}
+	return int64(c.PID)
 }

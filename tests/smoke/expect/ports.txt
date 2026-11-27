@@ -281,4 +281,18 @@ ptracetest: permissions ok
 ptracetest: parent-not-told ok
 ptracetest: tracer-sees-exit ok
 ptracetest: ok
+ptracetest2: 9 calls traced
+ptracetest2: syscall-stops ok
+ptracetest2: syscall-info ok
+ptracetest2: 204 steps
+ptracetest2: single-step ok
+ptracetest2: step-then-run ok
+ptracetest2: events fork 1 clone 1 exec 1 exit 3, 2 first stops, 3 exits
+ptracetest2: fork-clone-events ok
+ptracetest2: exec-exit-events ok
+ptracetest2: followed-children ok
+ptracetest2: exitkill ok
+ptracetest2: group-stop ok
+ptracetest2: listen ok
+ptracetest2: ok
 burrow> poweroff

@@ -19,6 +19,7 @@ uthread_gs_reload
 cputime
 bug0050_many_spaces
 bug0060_regs_of_a_killed_thread
-# W35-S02: ptrace's AVX state (nu_uthread_xstate) and int3 from ring 3
+# W35-S02: ptrace's AVX state (nu_uthread_xstate) and int3 from ring 3; W35-S03: a thread started held
 uthread_xstate
 uthread_int3
+uthread_start_held

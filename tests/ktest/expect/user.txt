@@ -18,4 +18,5 @@
 [ktest] bug0060_regs_of_a_killed_thread ok
 [ktest] uthread_xstate ok
 [ktest] uthread_int3 ok
+[ktest] uthread_start_held ok
 BURROW:KTEST:OK

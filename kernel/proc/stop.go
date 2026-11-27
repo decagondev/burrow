@@ -124,7 +124,7 @@ func (p *Process) waitContinue() bool {
 // registers r while p is stopped: it says whether it did (the caller must
 // then send no answer).
 func (t *Thread) holdStopped(r Regs) bool {
-	if !t.p.isStopped() {
+	if !t.p.isStopped() || t.tracerLetGo() { // W35-S03: its tracer let it run
 		return false
 	}
 	go t.afterStop(r)
@@ -135,6 +135,10 @@ func (t *Thread) holdStopped(r Regs) bool {
 // pending by then runs first, as at the end of a call.
 func (t *Thread) afterStop(r Regs) {
 	p := t.p
+	if t.traced() { // W35-S03: its tracer sees the group stop (ptraceevent.go)
+		t.groupTraceStop(r)
+		return
+	}
 	for {
 		if !p.waitContinue() {
 			return // ended while stopped: the nucleus thread is gone

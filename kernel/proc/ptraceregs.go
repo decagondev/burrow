@@ -93,8 +93,12 @@ func (tr *Thread) withStop(f func(st *traceStop) int64) int64 {
 // userRegs is st's registers as struct user_regs_struct.
 func (st *traceStop) userRegs() [27]uint64 {
 	r := &st.regs
+	flags := r.RFLAGS
+	if st.forcedTF { // W35-S03: the tracer's single step is not the program's
+		flags &^= rflagsTF
+	}
 	return [27]uint64{r.R15, r.R14, r.R13, r.R12, r.RBP, r.RBX, r.R11, r.R10, r.R9, r.R8,
-		r.RAX, r.RCX, r.RDX, r.RSI, r.RDI, uint64(st.orig), r.RIP, userCS, r.RFLAGS, r.RSP, userSS,
+		r.RAX, r.RCX, r.RDX, r.RSI, r.RDI, uint64(st.orig), r.RIP, userCS, flags, r.RSP, userSS,
 		r.FSBase, 0, 0, 0, 0, 0}
 }
 
@@ -107,6 +111,13 @@ func (st *traceStop) setUserRegs(v [27]uint64, t *Thread) int64 {
 	r := &st.regs
 	r.R15, r.R14, r.R13, r.R12, r.RBP, r.RBX, r.R11, r.R10, r.R9, r.R8 = v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]
 	r.RAX, r.RCX, r.RDX, r.RSI, r.RDI = v[10], v[11], v[12], v[13], v[14]
+	switch flags := v[18]; { // Linux's set_flags: a TF the tracer sets is its own to keep
+	case flags&rflagsTF != 0:
+		st.forcedTF = false
+	case st.forcedTF:
+		v[18] |= rflagsTF
+	}
+	t.forcedTF = st.forcedTF
 	st.orig, r.RIP, r.RFLAGS, r.RSP, r.FSBase = int64(v[15]), v[16], v[18], v[19], v[21]
 	t.fs = r.FSBase // what clone and fork give a child (p.mu held)
 	return 0

@@ -22,7 +22,7 @@ _Static_assert(KSTACK_REGION + THREADS_MAX * KSTACK_SLOT <= AP_STACK_REGION,
 
 #define MSR_FS_BASE 0xC0000100u
 
-extern void thread_start(void), thread_start_frame(void);          /* switch.asm */
+extern void thread_start(void), thread_start_frame(void), thread_start_held(void);          /* switch.asm */
 extern char boot_stack[], boot_stack_top[];                         /* entry.asm */
 
 void thread_bootstrap(void (*fn)(void *), void *arg);   /* from switch.asm */
@@ -139,26 +139,27 @@ struct thread *thread_create_on(const char *name, void (*fn)(void *), void *arg,
 
 struct thread *thread_create_from_frame(const char *name, const struct trap_frame *frame,
                                         uint64_t fs_base) {
-    return thread_create_user(name, frame, fs_base, vmm_kernel()->pt.root, 0, 0);
+    return thread_create_user(name, frame, fs_base, vmm_kernel()->pt.root, 0, 0, 0);
 }
 
 /* Go and user threads run on any CPU since TLB shootdown (W20-S07). */
 struct thread *thread_create_user(const char *name, const struct trap_frame *frame,
                                   uint64_t fs_base, uint64_t cr3, uint64_t uspace,
-                                  const uint8_t *fx) {
+                                  const uint8_t *fx, int held) {
     struct thread *t = thread_alloc(name, PIN_ANY);
     if (!t) return 0;
     if (fx) fpu_set_legacy(t->fx, fx);   /* a fork child keeps its parent's x87/SSE state */
     t->cr3 = cr3;                       /* before thread_publish: it may run at once */
     t->uspace = uspace;
-    t->in_user = uspace != 0;           /* its first stint is spent in ring 3 (cputime.c) */
+    t->in_user = uspace != 0 && !held;  /* its first stint is spent in ring 3 (cputime.c) */
+    t->interrupt = held;                /* W35-S03: it asks Go before its first instruction */
     /* [top - frame] the trap frame  [below] thread_start_frame  then 6 zero
      * registers: switch_to pops, "returns" into thread_start_frame, which
      * drops the scheduler's lock and goes to trap_resume with RSP at the frame. */
     struct trap_frame *tf = (struct trap_frame *)(uintptr_t)(t->kstack_top - sizeof *tf);
     *tf = *frame;
     uint64_t *sp = (uint64_t *)tf;
-    *--sp = (uint64_t)(uintptr_t)thread_start_frame;
+    *--sp = (uint64_t)(uintptr_t)(held ? thread_start_held : thread_start_frame);
     for (int i = 0; i < 6; i++) *--sp = 0;
     t->fs_base = fs_base;
     return thread_publish(t, sp);

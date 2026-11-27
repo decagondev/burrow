@@ -41,7 +41,7 @@ long uthread_create(uint64_t as, uint64_t rip, uint64_t rsp, uint64_t fs) {
     f.rsp = rsp;
     f.ss = SEL_UDATA;
     uspace_thread_ref(as, +1);
-    struct thread *t = thread_create_user("user", &f, fs, space->pt.root, as, 0);
+    struct thread *t = thread_create_user("user", &f, fs, space->pt.root, as, 0, 0);
     if (!t) {
         uspace_thread_ref(as, -1);
         return -EAGAIN;

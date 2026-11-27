@@ -2,7 +2,8 @@
  * plays the Go kernel: it writes the upper half of a held thread's ymm0
  * through nu_uthread_xstate (0x1031) and the thread, resumed, reports what
  * it finds there; an int3 in ring 3 is a #BP fault request (DPL 3 gate)
- * with RIP past it, and the thread goes on when answered. */
+ * with RIP past it, and the thread goes on when answered; a thread made
+ * with UREGS_START_HELD asks Go before its first instruction (W35-S03). */
 #include "ktest.h"
 #include "ktest_nu.h"
 #include "fpu.h"
@@ -71,6 +72,33 @@ int kt_uthread_int3(void) {
     KT_CHECK(next_req() == 1 && g_req[1] == FAULT(3) && g_req[3] == CODE_VA + 1);   /* not #GP: DPL 3 */
     KT_CHECK(nu(0x1022, tid, 0, 0, 0, 0) == 0);              /* resume past it */
     KT_CHECK(next_req() == 1 && g_req[1] == 60 && g_req[2] == 0);
+    KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);
+    KT_CHECK(uproc_free(&p) == 0);
+    return 0;
+}
+
+int kt_uthread_start_held(void) {
+    static const uint8_t code[] = {
+        0xB8, 39, 0, 0, 0, 0x0F, 0x05,        /* mov eax, 39 ; syscall      */
+        0xEB, 0xFE,                           /* jmp $                      */
+    };
+    static struct uregs r __attribute__((aligned(16)));
+    struct uproc p;
+    KT_CHECK(uproc_new(&p, code, sizeof code, CODE_VA) == 0);
+    memset(&r, 0, sizeof r);
+    r.rip = CODE_VA;
+    r.rsp = STACK_TOP;
+    r.rflags = 0x202;
+    r.fx[0] = 0x7F; r.fx[1] = 0x03;                          /* FCW 0x037F */
+    r.fx[24] = 0x80; r.fx[25] = 0x1F;                        /* MXCSR 0x1F80 */
+    r.pad = 2;
+    KT_CHECK(nu(0x1026, p.as, (long)&r, 0, 0, 0) == -EINVAL);
+    r.pad = UREGS_START_HELD;
+    long tid = nu(0x1026, p.as, (long)&r, 0, 0, 0);
+    KT_CHECK(tid > 0);
+    KT_CHECK(next_req() == 1 && g_req[1] == UREQ_INTERRUPT && g_req[2] == CODE_VA);  /* before it ran */
+    KT_CHECK(nu(0x1022, tid, 0, 0, 0, 0) == 0);
+    KT_CHECK(next_req() == 1 && g_req[1] == 39);
     KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);
     KT_CHECK(uproc_free(&p) == 0);
     return 0;

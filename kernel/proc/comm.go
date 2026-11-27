@@ -118,3 +118,20 @@ func (c *commFile) Close() error                { return nil }
 func (c *commFile) Stat() (fs.FileInfo, error)  { return anonInfo("comm"), nil }
 
 func init() { ttable[sysPrctl] = sysPrctlFn }
+
+// dumpable is prctl's PR_GET_DUMPABLE and PR_SET_DUMPABLE (0 or 1).
+func (p *Process) dumpable(set bool, v uint64) int64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !set {
+		if p.undumpable {
+			return 0
+		}
+		return 1
+	}
+	if v > 1 {
+		return -int64(syscall.EINVAL)
+	}
+	p.undumpable = v == 0
+	return 0
+}
