@@ -35,6 +35,7 @@ import (
 	_ "burrow/kernel/drivers/nvme"
 	_ "burrow/kernel/drivers/pci"
 	_ "burrow/kernel/drivers/ps2"
+	_ "burrow/kernel/drivers/r8169"
 	_ "burrow/kernel/drivers/rtc"
 	"burrow/kernel/drivers/uart"
 	_ "burrow/kernel/drivers/virtioblk"

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — W36-S04 A Realtek RTL8111 driver (before the E73's run)
+Did:       `kernel/drivers/r8169` for the RTL8111/8168 and RTL8169: ownership-bit rings, the PHY over PHYAR or the OCP window, MSI, the XID logged; a fake card with DMA above 4 GiB and a PHY on either bus; `burrow-all-usb.img` boots with `net=dhcp`; REAL_HARDWARE.md's section on the card.
+Surprise:  `/etc/net.conf` on the stick's root would never have been read: the network starts before the disks are mounted, so DHCP had to be a kargs word on the stick's own boot partition.
+Learned:   with no emulator, let the hardware say which way it works (the PHY's identifier on each bus) rather than carry a table of chip versions from memory.
+Next:      the E73's run (the user); then W36-S05, M36.
+Links:     PIT-151
+
 ## 2026-11-27 — W36-S03 Copy-on-write breaks and the process pool
 Did:       copy-on-write breaks in windows (`kernel/proc/cowaround.go`: up to 16 private cow pages beside a page the process owns, copied under one hold of `frameRefs` or reused when no one else shares them, one `Unmap` and one `MapBatch`), answered on the dispatcher by `quickfault.go`; a pool's start timed apart from its work in `tests/py/bench.py` (`poolstart`, `poolstartfork`) with budgets; `make fault-bench`'s copy-on-write budget tightened to 6 us under KVM.
 Surprise:  a copy-on-write break went from 15.5 us to 2.7, below the host's 3.7, yet a fork pool's start stayed four times the host's: the faults were no longer the cost, fork and exit themselves were, each about three times Linux's.

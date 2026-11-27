@@ -87,6 +87,7 @@ flowchart LR
 - Severity: minor (a flaky timing check; the cache worked: the md5 matched three times).
 - Symptom: the warm md5sum of the 1 GiB file took about twice its time alone.
 - Root cause: not settled. The ratio compares two timings taken minutes apart on one vCPU while other jobs start and stop on the host; the warm read is a million small system calls (R-09), so it is the part most slowed by a busy host. Alone (`make ACCEL=kvm SMP=1 cache-demo-smoke`) it passed at once: cold 34.1 s, warm 13.8 s, 2.5x.
+- Seen again: 2026-11-27, W36-S04's suite: `1/cache-demo-smoke` reported `OVER python cold 370 ms, warm 340 ms, 1.1x` (it wants at least 1.2x), every other figure within budget, 122 of 123 jobs passed; alone (`make ACCEL=kvm SMP=1 cache-demo-smoke`) it passed: python cold 370 ms, warm 110 ms, 3.4x. So any of the ratios can miss under the suite's load, not only the read's.
 - Mitigation: none yet; if it recurs, judge the warm read by what it read from the disk (`/proc/meminfo`'s `Cached` before and after, or the disk's read counters) rather than by a ratio of wall-clock times.
 - Regression: `make cache-demo-smoke` in the suite.
 
@@ -1307,7 +1308,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-148 | W36 | Fault-around for anonymous memory costs memory: a sparse touch (a thread's stack, a runtime's reserved heap) would back pages nobody uses | W36-S02: the window opens only beside a backed page and runs away from it, 16 pages, stopping at a backed page and the area's end; a lone first touch fills one page; `TestAnonAroundBounds` |
 | PIT-149 | W36 | The dispatcher must not block: a first touch answered there may take `Mem`'s lock only if nothing holds it across a blocking call | W36-S02: `quickFill` only tries the lock (`TryLock`) and declines a file's, a shared object's or a program's page and a copy-on-write break; `TestQuickFillDeclines` |
 | PIT-150 | W36 | Frames zeroed ahead are memory taken, and must give way to the page cache's and the killer's rules | not needed in W36-S02: fault-around brought a first touch to the host's cost without a pool of zeroed frames |
-| PIT-151 | W36 | A driver with no emulator: the Realtek RTL8111's first real run is on the user's E73 | open (S04) |
+| PIT-151 | W36 | A driver with no emulator: the Realtek RTL8111's first real run is on the user's E73 | open (S04: the driver tested against a fake card only; Linux's per-chip tuning left out; the E73's run is the user's) |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

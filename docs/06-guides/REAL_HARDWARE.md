@@ -71,10 +71,21 @@ What Burrow drives, and what it does not yet:
 | SATA through AHCI, NVMe | yes: `sda`.., `nvme0n1`.., their FAT32 and ext2 volumes mounted by label (see above) |
 | PS/2, IDE | yes, as before |
 | An Intel 82540EM or 82574L network card | yes (W28-S01): `eth0`; the 82574L is the e1000e |
-| An Intel I210/I219, Realtek or Wi-Fi network card | no: the report lists it as "no driver" |
+| A Realtek RTL8111/8168 or RTL8169 network card | since W36-S04, untried on a real PC until the E73's run: `eth0` (driver `r8169`), on MSI; the all-programs stick asks for its address by DHCP |
+| An Intel I210/I219 or Wi-Fi network card | no: the report lists it as "no driver" |
 | HD Audio | yes (W28-S03): the first codec with an output pin that reaches a DAC (line out, then speaker, then headphones); the report names the codec and the path; no HDMI audio or microphones |
 | Power off and restart | yes (W28-S04): `poweroff` through ACPI S5 (ACPI mode switched on first, `\_S5` from the DSDT or an SSDT); `reboot` tries the FADT's reset register, then port 0xCF9, then the keyboard controller, then a triple fault, each said on the screen first; `reboot cf9`, `reboot kbc` or `reboot triple` starts further down when one hangs |
 | A GPU | the firmware's framebuffer (GOP) only |
+
+### The Realtek card (W36-S04)
+
+Most desktop boards, the E73 among them, have a Realtek RTL8111/8168. QEMU has no model of it, so its driver (`kernel/drivers/r8169`) has only been tested against a fake card; the first real run is the report. `burrow-all-usb.img` boots with kargs `login net=dhcp`, so plug the PC into a network with a DHCP server (a home router) before it boots. Look for, on the screen or in `dmesg`:
+
+- `[r8169] INFO: eth0: RTL8111/8168 xid 0x..., <MAC>, link up, 1000 Mb/s full duplex, phy ocp, msi ..., 64-entry rings`: the card started. The XID names the chip's version (0x4c0 is an 8168G, 0x541 an 8168H). `phy mii` or `phy ocp` is the way the driver found the PHY; `phy none` means neither answered, and the link is whatever the firmware left. A link that says `down` here may still come up a moment later, once autonegotiation ends.
+- `[net] INFO: eth0 dhcp <address> via <gateway>, lease ...`: frames went out and came back. Without an answer in about 8 s the kernel says so and uses QEMU's fixed addresses, which no real network routes.
+- `net` on the console shows the counters (frames sent and received, drops); `hw` names the card's driver and XID.
+
+Then, logged in: `ping -c 3 <gateway>`, and `wget -O - http://example.com/` if the network reaches the internet. A photo of the `[r8169]` line and of `net` is the report, working or not.
 
 ## What to send back
 

@@ -1093,8 +1093,16 @@ USB_ALL_GTK := $(if $(wildcard $(BUILD)/gtk-root/bin/gedit),$(BUILD)/gtk-data.im
 # W34-S07: the DEVDATA disk too when make git built it (git, nvim, tmux,
 # fzf, rg, fd and less at /opt/dev, first in a login's PATH).
 USB_ALL_DEV := $(if $(wildcard $(BUILD)/dev-root/bin/git),$(BUILD)/dev-data.img)
-$(USB_ALL_IMG): $(BUILD)/go-unix-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV)
-	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-unix-uefi.fat -part "Burrow root=$(BUILD)/usb-all-root.img" \
+# W36-S04: the stick's own boot partition asks for its address by DHCP (a
+# real PC's network; the kernel reads net.conf before the root is mounted,
+# so it is a kargs word; QEMU's user network answers too, and without an
+# answer the fixed addresses are the fallback).
+$(BUILD)/kargs-all.txt: | $(BUILD)
+	echo login net=dhcp > $@
+$(BUILD)/go-all-uefi.img: $(UEFI_PARTS) $(BUILD)/initrd.tar $(BUILD)/kargs-all.txt
+	$(call uefi_go_image,go-all-uefi,-payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-all.txt)
+$(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV)
+	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat -part "Burrow root=$(BUILD)/usb-all-root.img" \
 		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
 		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
 		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
