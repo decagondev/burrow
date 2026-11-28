@@ -14,7 +14,7 @@ Mem:
 load average:
 # cat /proc/self/comm /proc/version
 cat
-Burrow version 0.10
+Burrow version 0.
 found spinning
 spin computed for 2 s
 # top -b -n 1 | grep '[/]bin/spin' (the pattern does not match its own command line)

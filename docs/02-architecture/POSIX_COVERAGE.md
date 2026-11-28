@@ -90,7 +90,7 @@ Status: **done** = Linux semantics for what programs use; **partial** = works, w
 | 425-427 | `io_uring_setup`, `io_uring_enter`, `io_uring_register` | stub | W31 | `-ENOSYS`, as a Linux built without io_uring; libuv falls back to its thread pool |
 | 143, 145 | `sched_getparam` `sched_getscheduler` | done | W14 | `SCHED_OTHER`, priority 0; `-ESRCH` for no such process or thread |
 | 131 | `sigaltstack` | done | W12 | per thread; `SA_ONSTACK` handlers run on it; not inherited by new threads |
-| 63 | `uname` | done | W10 | `Burrow burrow 0.10 x86_64`; since W17 the node and domain names are the system's (`kernel/proc/hostname.go`) |
+| 63 | `uname` | done | W10 | `Burrow burrow 0.37 #1 W37 <commit> x86_64`: the release is 0.<the newest wave> and the version names the commit, both set by the Makefile (`-X`, `KERNEL_RELEASE`); since W17 the node and domain names are the system's (`kernel/proc/hostname.go`) |
 | 162, 306 | `sync` `syncfs` | done | W28 | ext2's bitmaps, group descriptors and superblock, held back since its last sync, are written and the disk flushed (`vfs.Sync`, R-11; also before a restart or power-off and every 5 s); FAT writes each change, `/tmp` files write back at close or `fsync` |
 | 169 | `reboot` | done | W28 | Linux's magic numbers, root only (`EPERM`); RESTART restarts (`nu_reset`), POWER_OFF and HALT power off (Burrow has no halted state), CAD_ON/OFF accepted and ignored |
 | 170, 171 | `sethostname` `setdomainname` | done | W17 | up to 64 bytes (`-EINVAL` beyond), for the whole system (no UTS namespaces); `uname` reports them |

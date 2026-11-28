@@ -58,7 +58,7 @@ func TestProcFSOverSystem(t *testing.T) {
 	if err != nil || !strings.HasPrefix(string(st), pid+" (prog) R 1 "+pid+" "+pid+" 1025 ") {
 		t.Fatalf("stat = %q, %v", st, err)
 	}
-	if v, _ := fs.ReadFile(f, "sys/kernel/osrelease"); string(v) != "0.10\n" {
+	if v, _ := fs.ReadFile(f, "sys/kernel/osrelease"); !strings.HasPrefix(string(v), "0.") || !strings.HasSuffix(string(v), "\n") {
 		t.Errorf("osrelease = %q", v)
 	}
 }

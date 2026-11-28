@@ -218,9 +218,24 @@ $(BUILD)/nucleus.disk.elf: $(BUILD)/nucleus.elf
 GO_KERNEL_TEXT := 0x7e0000000000
 GO_KERNEL_SRC  := $(shell find kernel -name '*.go' -o -name '*.s') kernel/go.mod
 
-$(BUILD)/kernel.elf: $(GO_KERNEL_SRC) | $(BUILD)
+# uname's release and version (kernel/proc/hostname.go): 0.<newest wave
+# file's number> and "#1 W<n> <commit>". The release keeps Linux below 2.6, so
+# libuv, CPython and friends never take Burrow for a kernel with newer calls.
+# build/kernel-version.txt changes only when the string does, and rebuilds.
+KERNEL_WAVE    := $(shell ls docs/04-plan/waves | sed -n 's/^WAVE-0*\([0-9][0-9]*\)-.*/\1/p' | sort -n | tail -1)
+KERNEL_COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+KERNEL_RELEASE := 0.$(KERNEL_WAVE)
+KERNEL_VERSION := \#1 W$(KERNEL_WAVE) $(KERNEL_COMMIT)
+
+$(BUILD)/kernel-version.txt: FORCE | $(BUILD)
+	@echo '$(KERNEL_RELEASE) $(KERNEL_VERSION)' | cmp -s - $@ || echo '$(KERNEL_RELEASE) $(KERNEL_VERSION)' > $@
+.PHONY: FORCE
+FORCE:
+
+$(BUILD)/kernel.elf: $(GO_KERNEL_SRC) $(BUILD)/kernel-version.txt | $(BUILD)
 	cd kernel && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -tags burrow -trimpath \
-		-ldflags='-T $(GO_KERNEL_TEXT) -s' -o ../$@ ./cmd/kernel
+		-ldflags='-T $(GO_KERNEL_TEXT) -s -X burrow/kernel/proc.unameRelease=$(KERNEL_RELEASE) -X "burrow/kernel/proc.unameVersion=$(KERNEL_VERSION)"' \
+		-o ../$@ ./cmd/kernel
 
 # ---- host tools -------------------------------------------------------------
 $(BUILD)/mkimage: $(wildcard tools/mkimage/*.go) | $(BUILD)
