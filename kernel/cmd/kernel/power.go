@@ -16,16 +16,23 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
 	"burrow/kernel/arch/amd64"
 	"burrow/kernel/proc"
 )
+
+// auditDrain is how long a power-off waits for the audit store.
+const auditDrain = 2 * time.Second
 
 // resetWays names the ways to restart, in the order the nucleus tries them.
 var resetWays = []string{"register", "cf9", "kbc", "triple"}
 
 func (k *kernel) power(cmd uint32) {
 	log := k.log.With("power")
+	if st := k.auditStore; st != nil && !st.Drain(auditDrain) { // W37-S04: the power record on disk
+		log.Warnf("the audit log is behind")
+	}
 	k.syncNow() // R-11: ext2's metadata waits in memory
 	if cmd == proc.RebootRestart {
 		log.Infof("reboot")

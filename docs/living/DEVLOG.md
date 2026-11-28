@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37-S04: the store and the chain
+Did:       ext2's append-only and immutable flags on every write path, `FS_IOC_GETFLAGS`/`SETFLAGS`, busybox `chattr`/`lsattr`; the store (`kernel/audit/store.go`, `chain.go`, `seal.go`, `filesink.go`) writing `/var/log/audit/audit.log` on the ext2 root from the kernel, every line with its place, prev and mac, the key moving forward every 256 lines, K(0) sealed for the verifier's X25519 key; rotation; `audit=halt|block|fail-open`; `kernel/cmd/auditverify`; `make audit-smoke`. BUG-0128 fixed on the way.
+Surprise:  filling the disk to test `audit=halt` hung `dd` instead: since W33 a failed write-back on ext2 never reached the writer (BUG-0128). And the first rotation chained the new file's log-start after the lines written ahead of it, so rotation has to be decided when a line is chained, not when it is written.
+Learned:   a `prev` link alone names the line after an edit; giving each line its own mac names the edited one, and leaves `prev` for removals and moves. An append-only file still has to take a write-back of its last page whole, so the rule ext2 keeps is "no byte it has changes", not "no write below its end".
+Next:      W37-S05, shipping the record off the machine over TLS.
+Links:     BUG-0128, PIT-153
+
 ## 2026-11-28 — W37-S03: rules
 Did:       auditctl's rule language parsed and listed in the kernel (`kernel/audit/rule.go`, `fields.go`, `match.go`, `filter.go`; names from the host's headers by `scripts/audit-tables.py`), watches matched by Linux's perm classes on paths resolved before the call, `-e 2`'s lock, keys on records, `user/auditctl`, `/etc/audit/stig.rules` and `pci.rules` listed against auditctl's form, ports-smoke's watch, call rule, PCI load and STIG lock.
 Surprise:  `auditctl -l` sorts `-S` by call number, not as written (`chown,fchown,lchown,fchownat`), and lists a rule of every call with only a path and perm as a `-w` watch whatever form it was given in.

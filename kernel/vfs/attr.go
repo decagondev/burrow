@@ -113,6 +113,42 @@ func (v *VFS) Chown(name string, uid, gid uint32) error {
 	return wrap("chown", name, o.Chown(rel, uid, gid))
 }
 
+// Flags is name's attribute flags (W37-S04).
+func (v *VFS) Flags(name string) (uint32, error) {
+	f, rel, err := v.flagger("getflags", name)
+	if err != nil {
+		return 0, err
+	}
+	fl, err := f.Flags(rel)
+	return fl, wrap("getflags", name, err)
+}
+
+// SetFlags sets name's attribute flags (W37-S04).
+func (v *VFS) SetFlags(name string, flags uint32) error {
+	f, rel, err := v.flagger("setflags", name)
+	if err != nil {
+		return err
+	}
+	return wrap("setflags", name, f.SetFlags(rel, flags))
+}
+
+// flagger is the mount under name that keeps flags (ENOTTY: none, as
+// Linux's ioctl on a file system without them).
+func (v *VFS) flagger(op, name string) (fsattr.Flagger, string, error) {
+	if !fsattr.ValidPath(name) {
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
+	}
+	m, rel, ok := v.resolve(name)
+	if !ok {
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
+	}
+	f, isF := m.fsys.(fsattr.Flagger)
+	if !isF {
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.ENOTTY}
+	}
+	return f, rel, nil
+}
+
 // Chtimes sets name's access and modification times (W29-S02); a zero
 // time leaves that one. A file system that keeps no times a program may
 // set (tarfs, devfs) is read-only to it: EROFS.

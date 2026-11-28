@@ -1,0 +1,6 @@
+# W37-S04: a full root disk under audit=halt (tests/smoke/keys/audit-2.keys)
+[audit] INFO: store: /var/log/audit/audit.log, append-only, sealed, audit=halt, rotated at 32768 bytes
+No space left on device
+dd done
+[audit] HALT: the audit log cannot be written (
+[power] INFO: poweroff (audit=halt)

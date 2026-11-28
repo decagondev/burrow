@@ -1,0 +1,43 @@
+# W37-S04, the first boot: root logs in; the audit log is append-only
+# even for root (a rewrite, a removal and a move refused); a rule on
+# execve and 120 programs fill it past audit_size, so it rotates; the flag
+# cleared and set again (recorded); auditverify checks it on Burrow.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type lsattr /var/log/audit/audit.log | cut -d' ' -f1 | grep -q a && echo append-on''ly
+key ret
+wait append-only
+type echo x > /var/log/audit/audit.log
+key ret
+wait Operation not permitted
+type rm -f /var/log/audit/audit.log
+key ret
+wait Operation not permitted
+type mv /var/log/audit/audit.log /tmp/moved
+key ret
+wait Operation not permitted
+type auditctl -a always,exit -F arch=b64 -S execve -k run
+key ret
+wait #
+type for i in $(seq 120); do /bin/true; done; echo loop do''ne
+key ret
+wait loop done
+type auditctl -D
+key ret
+wait #
+type chattr -a /var/log/audit/audit.log; chattr +a /var/log/audit/audit.log; echo flag ba''ck
+key ret
+wait flag back
+type ls /var/log/audit | wc -l
+key ret
+wait #
+type auditverify -key /root/audit.key /var/log/audit/audit.log*
+key ret
+wait auditverify: ok:
+type poweroff
+key ret

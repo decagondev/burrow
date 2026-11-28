@@ -83,3 +83,11 @@ type Sizer interface {
 type Timer interface {
 	Chtimes(name string, atime, mtime time.Time) error
 }
+
+// Flagger is a file system that keeps Linux's inode attribute flags
+// (W37-S04: ext2's, for FS_IOC_GETFLAGS and SETFLAGS); it enforces the
+// append-only and immutable ones itself, on every write path.
+type Flagger interface {
+	Flags(name string) (uint32, error)
+	SetFlags(name string, flags uint32) error
+}

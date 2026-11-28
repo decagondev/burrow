@@ -22,6 +22,7 @@ type Log struct {
 	next    uint64 // the seq the next record gets (the first is 1)
 	changed chan struct{}
 	now     func() int64
+	gate    chan struct{} // non-nil: audit=block holds recorded calls (store.go)
 }
 
 // New makes an empty log; now gives Unix nanoseconds (nil: the wall clock).
@@ -77,4 +78,28 @@ func (l *Log) read(cursor *uint64, b []byte) (n int, missed uint64, ch <-chan st
 		*cursor++
 	}
 	return n, missed, l.changed
+}
+
+// setBlocked closes or opens the gate calls wait at in audit=block.
+func (l *Log) setBlocked(on bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	switch {
+	case on && l.gate == nil:
+		l.gate = make(chan struct{})
+	case !on && l.gate != nil:
+		close(l.gate)
+		l.gate = nil
+	}
+}
+
+// Wait returns at once unless audit=block holds the calls a rule
+// records: then when the store writes again.
+func (l *Log) Wait() {
+	l.mu.Lock()
+	g := l.gate
+	l.mu.Unlock()
+	if g != nil {
+		<-g
+	}
 }

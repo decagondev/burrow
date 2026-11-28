@@ -111,6 +111,9 @@ func (f *FS) create(dir *inode, base string, typ uint16, n fsattr.New, fill func
 	if _, err := f.child(dir, base); err == nil {
 		return fs.ErrExist
 	}
+	if err := mayAdd(dir); err != nil { // W37-S04
+		return err
+	}
 	isDir := typ == modeDir
 	ino, err := f.allocInode(isDir, dir.ino)
 	if err != nil {
@@ -158,6 +161,9 @@ func (f *FS) WriteFileAs(name string, data []byte, n fsattr.New) error {
 			return syscall.EISDIR
 		case !in.isReg():
 			return fs.ErrPermission
+		}
+		if err := fixed(in); err != nil { // W37-S04: a whole new content
+			return err
 		}
 		err = f.setData(in, data)
 		in.mtime, in.ctime = uint32(n.Mtime.Unix()), f.stamp()
@@ -247,6 +253,9 @@ func (f *FS) Remove(name string) error {
 // unlink takes base (which is in) out of dir and lets in go when nothing
 // names it any more.
 func (f *FS) unlink(dir *inode, base string, in *inode) error {
+	if err := mayTake(dir, in); err != nil { // W37-S04
+		return err
+	}
 	if in.isDir() {
 		ents, err := f.readDir(in)
 		if err != nil {

@@ -21,6 +21,9 @@ func (b *blockFile) Truncate(size int64) error {
 		if err != nil {
 			return err
 		}
+		if err := fixed(in); err != nil && size != in.size { // W37-S04
+			return err
+		}
 		bs := b.f.sb.blockSize
 		if size > 0 {
 			if _, _, err := b.f.path(uint64((size - 1) / bs)); err != nil {

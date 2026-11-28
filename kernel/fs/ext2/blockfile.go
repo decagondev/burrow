@@ -97,6 +97,9 @@ func (b *blockFile) WriteAt(p []byte, off int64) (int, error) {
 		if err != nil {
 			return err
 		}
+		if err := b.f.mayWrite(in, p, off); err != nil { // W37-S04
+			return err
+		}
 		n, err = b.f.writeAt(in, p, off)
 		if n > 0 {
 			in.size = max(in.size, off+int64(n))

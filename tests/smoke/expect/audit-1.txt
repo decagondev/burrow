@@ -1,0 +1,10 @@
+# W37-S04: the audit log on the ext2 root, first boot (tests/smoke/keys/audit-1.keys)
+[audit] INFO: store: /var/log/audit/audit.log, append-only, sealed, audit=halt, rotated at 32768 bytes
+append-only
+Operation not permitted
+Operation not permitted
+Operation not permitted
+loop done
+flag back
+chains, sealed
+[power] INFO: poweroff

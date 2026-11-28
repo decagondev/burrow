@@ -9,7 +9,9 @@ package proc
 // shrinking the file first if it got shorter and before growing it if it
 // got longer: when more than wblockDirtyMax is waiting, at fsync, at the
 // last close, from the syncer every few seconds (System.FlushWrites), and
-// before a truncation. So a big file is neither held whole in the kernel's
+// before a truncation. A write-back that fails (a full disk) fails the
+// next write until one succeeds, so a writer sees ENOSPC rather than
+// filling memory (BUG-0128). So a big file is neither held whole in the kernel's
 // memory nor written whole, and has no size cap but the disk's. Contents
 // about to be unlinked or replaced are read whole into memory first
 // (detachLocked), as whole-file contents already are, so a freed inode is
@@ -107,6 +109,11 @@ func (s *blockState) readFile(b []byte, off int64) error {
 // too much is waiting.
 func (c *contents) writeBlocksLocked(b []byte, off int64) (int, error) {
 	s := c.blk
+	if c.werr != nil { // BUG-0128: a full disk; try again before taking more
+		if err := c.flushLocked(); err != nil {
+			return 0, err
+		}
+	}
 	done := 0
 	for done < len(b) {
 		at := off + int64(done)
@@ -127,7 +134,7 @@ func (c *contents) writeBlocksLocked(b []byte, off int64) (int, error) {
 	c.dirty = true
 	if int64(len(s.pages))*PageSize > wblockDirtyMax {
 		if err := c.flushLocked(); err != nil {
-			return len(b), err
+			c.werr = err // this write is taken; the next one says why (BUG-0128)
 		}
 	}
 	return len(b), nil
@@ -190,7 +197,7 @@ func (c *contents) flushBlocksLocked() error {
 		}
 		s.disk = s.size
 	}
-	c.dirty = false
+	c.dirty, c.werr = false, nil
 	return nil
 }
 

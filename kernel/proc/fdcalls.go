@@ -139,6 +139,9 @@ func sysFcntlFn(p *Process, a [6]uint64) (int64, bool) {
 		defer f.mu.Unlock()
 		return ok(int64(f.flags))
 	case fSetfl:
+		if !p.mayClearAppend(f, int(a[2])) { // W37-S04
+			return ok(-int64(syscall.EPERM))
+		}
 		f.mu.Lock()
 		f.flags = f.flags&^oStatusFlags | int(a[2])&oStatusFlags
 		f.mu.Unlock()

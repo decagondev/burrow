@@ -53,6 +53,7 @@ func (s *System) Audit() *audit.Log { return s.audit }
 func (t *Thread) audited(nr uint64, a [6]uint64) (int64, bool) {
 	p := t.p
 	l := p.sys.audit
+	l.Wait() // audit=block while the store cannot write (W37-S04)
 	f := audit.Fields{"syscall": nr, "args": []string{hex(a[0]), hex(a[1]), hex(a[2]), hex(a[3])}}
 	p.auditBefore(nr, a, f)
 	c := &audit.Call{NR: nr, Args: [4]uint64{a[0], a[1], a[2], a[3]}, Perm: p.auditPerm(nr, a)}
@@ -93,8 +94,23 @@ func hex(v uint64) string { return fmt.Sprintf("%#x", v) }
 func (t *Thread) subject() *audit.Subject {
 	p := t.p
 	p.mu.Lock()
-	c, comm, ctty, none := p.cred, t.nameLocked(), p.ctty, p.noCtty
-	s := &audit.Subject{PID: p.PID, TID: t.TID, PPID: p.PPID, Exe: p.Path, Comm: comm,
+	name := t.nameLocked()
+	p.mu.Unlock()
+	return p.subjectAs(t.TID, name)
+}
+
+// subject is who p is now, as its main thread (a call that knows no thread).
+func (p *Process) subject() *audit.Subject {
+	p.mu.Lock()
+	name := comm(p.Path)
+	p.mu.Unlock()
+	return p.subjectAs(p.PID, name)
+}
+
+func (p *Process) subjectAs(tid int, comm string) *audit.Subject {
+	p.mu.Lock()
+	c, ctty, none := p.cred, p.ctty, p.noCtty
+	s := &audit.Subject{PID: p.PID, TID: tid, PPID: p.PPID, Exe: p.Path, Comm: comm,
 		UID: c.UID[idReal], EUID: c.UID[idEff], SUID: c.UID[idSaved], FSUID: c.UID[idFS],
 		GID: c.GID[idReal], EGID: c.GID[idEff], SGID: c.GID[idSaved], FSGID: c.GID[idFS],
 		AUID: p.auid, SES: p.ses}

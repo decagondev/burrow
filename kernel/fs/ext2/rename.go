@@ -48,6 +48,9 @@ func (f *FS) Rename(oldname, newname string) error {
 			if err := f.replaceable(src, dst); err != nil {
 				return err
 			}
+			if err := mayTake(sp, src); err != nil { // W37-S04: before dst goes
+				return err
+			}
 			if err := f.unlink(dp, dbase, dst); err != nil {
 				return err
 			}
@@ -70,6 +73,12 @@ func (f *FS) replaceable(src, dst *inode) error {
 
 // move links src as dbase in dp, then unlinks sbase from sp.
 func (f *FS) move(sp *inode, sbase string, src, dp *inode, dbase string) error {
+	if err := mayTake(sp, src); err != nil { // W37-S04
+		return err
+	}
+	if err := mayAdd(dp); err != nil {
+		return err
+	}
 	moved := src.isDir() && dp != sp
 	if moved {
 		dp.links++ // src's ".." will name it; addEntry writes dp

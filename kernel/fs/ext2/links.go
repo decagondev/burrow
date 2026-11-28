@@ -50,6 +50,12 @@ func (f *FS) Link(oldname, newname string) error {
 		if err != nil {
 			return err
 		}
+		if err := fixed(in); err != nil { // W37-S04
+			return err
+		}
+		if err := mayAdd(dir); err != nil {
+			return err
+		}
 		if _, err := f.child(dir, base); err == nil {
 			return fs.ErrExist
 		}
@@ -74,6 +80,9 @@ func (f *FS) Lchown(name string, uid, gid uint32) error {
 }
 
 func (f *FS) setOwner(in *inode, uid, gid uint32) error {
+	if err := fixed(in); err != nil { // W37-S04
+		return err
+	}
 	if uid != fsattr.Keep {
 		in.uid = uid
 	}

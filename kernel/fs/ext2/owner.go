@@ -54,6 +54,9 @@ func (f *FS) Chmod(name string, mode fs.FileMode) error {
 		if err != nil {
 			return err
 		}
+		if err := fixed(in); err != nil { // W37-S04
+			return err
+		}
 		in.mode = in.mode&modeType | unixMode(mode)
 		in.ctime = f.stamp()
 		return f.putInode(in, false)
@@ -78,6 +81,9 @@ func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 	return f.change("utimes", name, func() error {
 		in, err := f.walk(name, false) // name is final: a link's own times (kernel/proc follows first when asked)
 		if err != nil {
+			return err
+		}
+		if err := fixed(in); err != nil { // W37-S04
 			return err
 		}
 		if !atime.IsZero() {

@@ -75,6 +75,8 @@ type kernel struct {
 	lines   *driver.Lines    // the PCI drivers' interrupt lines (`irqs`, W27-S01)
 	cache   *pagecache.Cache // file pages of every ext2 and FAT volume (W33-S01)
 	audit   *audit.Log       // the security record, /dev/audit (W37-S02)
+	// auditStore writes it to the ext2 root (W37-S04), nil without one
+	auditStore *audit.Store
 }
 
 func main() {
@@ -174,6 +176,7 @@ func main() {
 	k.procs.SetPower(k.power)     // W28-S04: reboot(2) and PID 1's signals
 	k.procs.SetAudit(k.audit)     // W37-S02: calls the rules ask for, recorded
 	k.audit.Emit(audit.TypeAudit, nil, audit.Fields{"op": "start", "rules": 0})
+	k.startAuditStore(out) // W37-S04: /var/log/audit/audit.log, chained
 	k.mountProc(log.With("procfs"))
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)

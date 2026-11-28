@@ -10,6 +10,7 @@ import (
 	"io"
 	"math/rand"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -18,6 +19,7 @@ type memBlocks struct {
 	mu     sync.Mutex
 	data   []byte
 	writes int
+	room   int64 // >0: the disk holds this many bytes of the file, then ENOSPC
 }
 
 func (m *memBlocks) Size() (int64, error) { return int64(len(m.data)), nil }
@@ -35,6 +37,10 @@ func (m *memBlocks) ReadAt(p []byte, off int64) (int, error) {
 
 func (m *memBlocks) WriteAt(p []byte, off int64) (int, error) {
 	m.writes++
+	if m.room > 0 && off+int64(len(p)) > m.room {
+		n, _ := m.WriteAt(p[:max(0, m.room-off)], off)
+		return n, syscall.ENOSPC
+	}
 	if end := off + int64(len(p)); end > int64(len(m.data)) {
 		m.data = append(m.data, make([]byte, end-int64(len(m.data)))...)
 	}
@@ -148,5 +154,36 @@ func TestDetachReadsTheFileIntoMemory(t *testing.T) {
 	c.mu.Unlock()
 	if c.blk != nil || string(got[:n]) != "IN the disk" {
 		t.Fatalf("detached contents read %q", got[:n])
+	}
+}
+
+// BUG-0128: a write-back that a full disk refuses fails the next write
+// with ENOSPC, so a writer stops instead of filling memory; once there is
+// room the waiting pages go back and writes work again.
+func TestBUG0128FullDiskFailsTheNextWrite(t *testing.T) {
+	c, f := blockContents(t, nil)
+	f.room = 4 << 20
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	chunk := make([]byte, 64<<10)
+	var err error
+	written, n := 0, 0
+	for i := 0; i < 1024 && err == nil; i++ { // 64 MiB, far past the disk
+		n, err = c.writeAtLocked(chunk, int64(i*len(chunk)))
+		written += n
+	}
+	// write(2) reports a count when there is one: the error must come alone
+	if err != syscall.ENOSPC || n != 0 {
+		t.Fatalf("64 MiB onto a 4 MiB disk: %d, %v after %d bytes", n, err, written)
+	}
+	if held := len(c.blk.pages) * PageSize; held > wblockDirtyMax+len(chunk)+PageSize {
+		t.Fatalf("%d bytes held in memory", held)
+	}
+	f.room = 0 // room again
+	if _, err := c.writeAtLocked(chunk, int64(written)); err != nil {
+		t.Fatalf("with room again: %v", err)
+	}
+	if err := c.flushLocked(); err != nil || int64(len(f.data)) != int64(written+len(chunk)) {
+		t.Fatalf("flush: %v, the file is %d bytes, want %d", err, len(f.data), written+len(chunk))
 	}
 }

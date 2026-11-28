@@ -119,6 +119,9 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	if e := p.mayOpen(&c, name, info, exists, flags); e != 0 {
 		return e
 	}
+	if e := p.mayOpenFlags(name, exists, flags); e != 0 { // W37-S04: append-only, immutable
+		return e
+	}
 	slash := p.endsInSlash(nameVA) // "name/": only a directory (W29-S03)
 	var f fs.File
 	switch {

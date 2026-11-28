@@ -32,6 +32,7 @@ type contents struct {
 	dirty   bool        // changed since the last write-back
 	flushed int64       // the size at the last write-back
 	opens   int         // descriptions sharing them (System.wmu)
+	werr    error       // BUG-0128: the last write-back failed (ENOSPC): writes fail until one works
 }
 
 // written is the System's table of open contents by name.

@@ -23,6 +23,9 @@ const (
 
 // fileIoctl answers req for descriptor n (handled false: the file's own).
 func (p *Process) fileIoctl(n uint64, f *file, req, arg uint64) (int64, bool) {
+	if r, handled := p.flagsIoctl(f, req, arg); handled { // W37-S04: lsattr, chattr
+		return r, true
+	}
 	switch req {
 	case fioclex, fionclex:
 		p.fds.setCloexec(int(int32(n)), req == fioclex)

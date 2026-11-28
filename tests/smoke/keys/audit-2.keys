@@ -1,0 +1,17 @@
+# W37-S04, the second boot: root fills the root disk, then adds a rule
+# and runs programs it records; once the log needs a block the disk does
+# not have, audit=halt turns the machine off with the reason on the
+# screen and the serial line.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type dd if=/dev/zero of=/fill bs=64k; sync; echo dd do''ne
+key ret
+wait dd done
+type auditctl -a always,exit -F arch=b64 -S execve -k run; for i in $(seq 20); do /bin/true; done
+key ret
+wait audit=halt turns the machine off
