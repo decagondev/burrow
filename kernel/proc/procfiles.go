@@ -163,7 +163,7 @@ func (s *System) Mounts() []procfs.Mount {
 	return out
 }
 
-// MayTrace says whether c may see pid's descriptors and links: root, or
+// MayTrace says whether c may see pid's descriptors and links: CAP_SYS_PTRACE, or
 // a caller whose effective user is the target's real and effective one.
 func (s *System) MayTrace(c vfs.Caller, pid int) bool {
 	s.mu.Lock()
@@ -174,5 +174,5 @@ func (s *System) MayTrace(c vfs.Caller, pid int) bool {
 	}
 	fc, tc := from.Cred(), to.Cred()
 	euid := fc.UID[idEff]
-	return euid == 0 || euid == tc.UID[idReal] && euid == tc.UID[idEff]
+	return fc.capable(capSysPtrace) || euid == tc.UID[idReal] && euid == tc.UID[idEff]
 }

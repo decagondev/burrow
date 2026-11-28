@@ -78,6 +78,9 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	out.Start = p.start
 	out.UID, out.GID = p.cred.UID, p.cred.GID
 	out.Groups = append([]uint32(nil), p.cred.Groups...)
+	k := &p.cred.Caps
+	out.CapInh, out.CapPrm, out.CapEff, out.CapBnd, out.CapAmb = k.inh, k.perm(), k.eff(), k.bnd(), k.amb
+	out.NoNewPrivs = p.cred.NoNewPrivs
 	out.Umask = p.umask
 	out.BrkStart, out.Brk = p.brkStart, p.brk
 	out.Threads, out.SigPending = len(p.threads), p.pending

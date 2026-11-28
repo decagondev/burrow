@@ -118,9 +118,12 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 // effective uid the file's owner (root when the file system keeps no
 // owners), the set-group-id bit (with group execute; without it marks
 // locking, as Linux reads it) the effective gid; the saved and fs ids follow
-// the effective ones. A script's own bits do not count: file is what runs.
+// the effective ones, and the capabilities follow capability.go's execCaps
+// (no_new_privs ignores the set-id bits). A script's own bits do not
+// count: file is what runs.
 func execCred(c *Cred, files fs.FS, file string) AuxIDs {
-	if info, err := fs.Stat(files, file); err == nil {
+	old := c.clone()
+	if info, err := fs.Stat(files, file); err == nil && !c.NoNewPrivs { // no_new_privs: set-id bits ignored (W38-S01)
 		a, _ := vfs.AttrOf(info)
 		m := info.Mode()
 		if m&fs.ModeSetuid != 0 {
@@ -132,8 +135,9 @@ func execCred(c *Cred, files fs.FS, file string) AuxIDs {
 	}
 	c.UID[idSaved], c.UID[idFS] = c.UID[idEff], c.UID[idEff]
 	c.GID[idSaved], c.GID[idFS] = c.GID[idEff], c.GID[idEff]
+	c.execCaps(&old)
 	return AuxIDs{UID: c.UID[idReal], EUID: c.UID[idEff], GID: c.GID[idReal], EGID: c.GID[idEff],
-		Secure: c.UID[idEff] != c.UID[idReal] || c.GID[idEff] != c.GID[idReal]}
+		Secure: c.execSecure()}
 }
 
 // endOthers ends every thread of t's process but t (execve).

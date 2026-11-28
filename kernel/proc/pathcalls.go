@@ -185,7 +185,7 @@ func (p *Process) mayOpen(c *Cred, name string, info fs.FileInfo, exists bool, f
 		return -int64(syscall.EACCES)
 	case !exists && flags&oCreat != 0:
 		return errno(p.mayCreate(c, name))
-	case exists && accessWant(flags)&mayWrite != 0 && !c.root() && info.Mode().IsRegular():
+	case exists && accessWant(flags)&mayWrite != 0 && !c.capable(capFsetid) && info.Mode().IsRegular():
 		m := info.Mode()
 		drop := m & fs.ModeSetuid
 		if m&fs.ModeSetgid != 0 && m&0o010 != 0 {
@@ -264,6 +264,7 @@ func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective, follow 
 	c := p.Cred()
 	if !effective {
 		c.UID[idFS], c.GID[idFS] = c.UID[idReal], c.GID[idReal]
+		c.accessCaps() // W38-S01: as Linux's access(2), root's capabilities only for a real root
 	}
 	name, err := p.lookupAs(&c, raw, follow) // the walk is searched with the same ids
 	if err != nil {

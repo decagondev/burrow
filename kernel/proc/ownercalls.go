@@ -63,7 +63,7 @@ func (p *Process) chmodAt(name string, bits uint32) int64 {
 		return -int64(syscall.EPERM)
 	}
 	mode := unixToMode(bits)
-	if a, _ := vfs.AttrOf(info); !c.root() && !c.inGroup(a.GID) {
+	if a, _ := vfs.AttrOf(info); !c.capable(capFsetid) && !c.inGroup(a.GID) {
 		mode &^= fs.ModeSetgid
 	}
 	if ptyNumber(name) >= 0 { // a pseudo-terminal's slave (W24-S03, ptyowner.go)
@@ -86,7 +86,7 @@ func (p *Process) chownAt(name string, uid, gid uint32, follow bool) int64 {
 		return errno(err)
 	}
 	a, _ := vfs.AttrOf(info)
-	if !c.root() && (!c.owns(info) || uid != fsattr.Keep && uid != a.UID || gid != fsattr.Keep && gid != a.GID && !c.inGroup(gid)) {
+	if !c.capable(capChown) && (!c.isOwner(info) || uid != fsattr.Keep && uid != a.UID || gid != fsattr.Keep && gid != a.GID && !c.inGroup(gid)) {
 		return -int64(syscall.EPERM)
 	}
 	if ptyNumber(name) >= 0 { // a pseudo-terminal's slave (W24-S03, ptyowner.go)

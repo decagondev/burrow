@@ -127,6 +127,9 @@ func control(l *Log, b []byte, subj *Subject) (int, string, error) {
 			continue
 		}
 		if f, isUser, err := userLine(line); isUser {
+			if err == nil && !subj.may(capAuditWrite) {
+				err = fmt.Errorf("%w: a user record needs CAP_AUDIT_WRITE", ErrPerm)
+			}
 			if err != nil {
 				reply.WriteString("error: " + err.Error() + "\n")
 				return 0, reply.String(), errnoOf(err)
@@ -136,7 +139,11 @@ func control(l *Log, b []byte, subj *Subject) (int, string, error) {
 			}
 			continue
 		}
-		out, err := l.Control(line)
+		var out string
+		err := fmt.Errorf("%w: a control line needs CAP_AUDIT_CONTROL", ErrPerm)
+		if subj.may(capAuditControl) {
+			out, err = l.Control(line)
+		}
 		if err != nil {
 			l.Emit(TypeAudit, subj, Fields{"op": "config", "line": line, "error": err.Error()})
 			reply.WriteString("error: " + err.Error() + "\n")
@@ -152,7 +159,7 @@ func control(l *Log, b []byte, subj *Subject) (int, string, error) {
 
 func errnoOf(err error) syscall.Errno {
 	switch {
-	case errors.Is(err, ErrLocked):
+	case errors.Is(err, ErrLocked), errors.Is(err, ErrPerm):
 		return syscall.EPERM
 	case errors.Is(err, ErrExists):
 		return syscall.EEXIST

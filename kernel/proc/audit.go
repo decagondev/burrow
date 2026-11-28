@@ -124,7 +124,7 @@ func (p *Process) subjectAs(tid int, comm string) *audit.Subject {
 	s := &audit.Subject{PID: p.PID, TID: tid, PPID: p.PPID, Exe: p.Path, Comm: comm,
 		UID: c.UID[idReal], EUID: c.UID[idEff], SUID: c.UID[idSaved], FSUID: c.UID[idFS],
 		GID: c.GID[idReal], EGID: c.GID[idEff], SGID: c.GID[idSaved], FSGID: c.GID[idFS],
-		AUID: p.auid, SES: p.ses}
+		AUID: p.auid, SES: p.ses, CapEff: c.Caps.eff()}
 	p.mu.Unlock()
 	s.TTY = p.sys.ttyName(ctty, none)
 	return s

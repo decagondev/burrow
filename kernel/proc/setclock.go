@@ -28,7 +28,7 @@ func (s *System) SetClock(f func(time.Time)) {
 
 // moveClock sets the wall clock to t for p: 0, or -EPERM / -ENOSYS.
 func (p *Process) moveClock(t time.Time) int64 {
-	if c := p.Cred(); !c.Root() {
+	if c := p.Cred(); !c.capable(capSysTime) {
 		return -int64(syscall.EPERM)
 	}
 	p.sys.mu.Lock()
@@ -59,7 +59,7 @@ func sysClockSettimeFn(p *Process, a [6]uint64) (int64, bool) {
 // settimeofday(tv, tz): a NULL tv changes nothing (only the timezone).
 func sysSettimeofdayFn(p *Process, a [6]uint64) (int64, bool) {
 	if a[0] == 0 {
-		if c := p.Cred(); !c.Root() {
+		if c := p.Cred(); !c.capable(capSysTime) {
 			return ok(-int64(syscall.EPERM))
 		}
 		return ok(0)

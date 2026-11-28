@@ -64,7 +64,7 @@ func sysRebootFn(p *Process, a [6]uint64) (int64, bool) {
 	if uint32(a[0]) != rebootMagic1 || !rebootMagic2[uint32(a[1])] {
 		return ok(-int64(syscall.EINVAL))
 	}
-	if c := p.Cred(); !c.Root() {
+	if c := p.Cred(); !c.capable(capSysBoot) {
 		return ok(-int64(syscall.EPERM))
 	}
 	switch cmd := uint32(a[2]); cmd {
@@ -83,7 +83,7 @@ func (s *System) killInit(from *Process, sig int) (res int64, handled bool) {
 	if !ok || from == nil {
 		return 0, false
 	}
-	if c := from.Cred(); !c.Root() {
+	if c := from.Cred(); !c.capable(capKill) {
 		return -int64(syscall.EPERM), true
 	}
 	return s.doPower(cmd), true

@@ -3,8 +3,8 @@ package proc
 // cred.go - who a process is (W19-S03): real, effective, saved and
 // file-system user and group ids, and supplementary groups, with Linux's
 // rules for changing them (setuid(2), setreuid(2), setresuid(2),
-// setfsuid(2)). Root is an effective uid of 0: there are no capabilities,
-// so root may do what CAP_SETUID and CAP_SETGID allow. Credentials belong
+// setfsuid(2)). What root may do is capabilities since W38-S01
+// (capability.go): changing ids needs CAP_SETUID or CAP_SETGID. Credentials belong
 // to the process, not the thread: musl changes every thread's at once, so
 // programs cannot tell. Never checks file permissions (W19-S04 does, from
 // the fs ids). Docs: docs/04-plan/waves/WAVE-19-unix.md.
@@ -29,19 +29,20 @@ const (
 // ids are one kind of id (user or group): real, effective, saved, fs.
 type ids [4]uint32
 
-// Cred is a process's identity. The zero value is root.
+// Cred is a process's identity. The zero value is root, with every
+// capability (capability.go).
 type Cred struct {
-	UID, GID ids
-	Groups   []uint32
+	UID, GID   ids
+	Groups     []uint32
+	Caps       caps   // W38-S01
+	Secure     uint32 // securebits
+	NoNewPrivs bool   // PR_SET_NO_NEW_PRIVS: execve gains nothing
 }
 
 func (c Cred) clone() Cred {
 	c.Groups = slices.Clone(c.Groups)
 	return c
 }
-
-// Root says whether c may do what Linux leaves to CAP_SETUID and friends.
-func (c *Cred) Root() bool { return c.UID[idEff] == 0 }
 
 // has says whether id is one of the real, effective and saved ids.
 func (x *ids) has(id uint32) bool {
@@ -139,13 +140,13 @@ func (p *Process) peerCred() peerCred {
 	return peerCred{pid: int32(p.PID), uid: p.cred.UID[idEff], gid: p.cred.GID[idEff]}
 }
 
-// mayKill is Linux's check for kill(2): root, or the sender's real or
+// mayKill is Linux's check for kill(2): CAP_KILL, or the sender's real or
 // effective uid is the target's real or saved uid; SIGCONT also within
 // a session.
 func (p *Process) mayKill(t *Process, sig int) bool {
 	from, to := p.Cred(), t.Cred()
 	switch {
-	case from.Root(), sig == sigCONT && p.SID == t.SID:
+	case from.capable(capKill), sig == sigCONT && p.SID == t.SID:
 		return true
 	}
 	for _, a := range []uint32{from.UID[idReal], from.UID[idEff]} {
@@ -157,13 +158,12 @@ func (p *Process) mayKill(t *Process, sig int) bool {
 }
 
 // mayClaim checks the struct ucred a sender put in SCM_CREDENTIALS: its own
-// pid and ids it holds, as Linux asks; root may claim any.
+// pid and ids it holds, as Linux asks; CAP_SYS_ADMIN may claim any pid,
+// CAP_SETUID any uid and CAP_SETGID any gid.
 func (p *Process) mayClaim(b []byte) bool {
 	c := p.Cred()
-	if c.Root() {
-		return true
-	}
 	le := binary.LittleEndian
 	pid, uid, gid := int32(le.Uint32(b)), le.Uint32(b[4:]), le.Uint32(b[8:])
-	return int(pid) == p.PID && c.UID.has(uid) && c.GID.has(gid)
+	return (int(pid) == p.PID || c.capable(capSysAdmin)) &&
+		(c.UID.has(uid) || c.capable(capSetuid)) && (c.GID.has(gid) || c.capable(capSetgid))
 }

@@ -162,7 +162,8 @@ func sysFcntlFn(p *Process, a [6]uint64) (int64, bool) {
 			defer pp.mu.Unlock()
 			return ok(int64(pp.capacity()))
 		}
-		n, err := pp.resize(a[2], p.Cred().UID[1] == 0)
+		c := p.Cred()
+		n, err := pp.resize(a[2], c.capable(capSysResource))
 		if err != nil {
 			return ok(errno(err))
 		}

@@ -11,7 +11,7 @@ import (
 
 // PipeSize is how much a pipe holds before a writer blocks (Linux: 64 KiB),
 // until F_SETPIPE_SZ changes it (W29-S03: between a page and pipeMaxBytes,
-// a power of two of pages; root may go past pipeMaxBytes).
+// a power of two of pages; CAP_SYS_RESOURCE may go past pipeMaxBytes).
 const (
 	PipeSize     = 64 << 10
 	pipeMaxBytes = 1 << 20 // /proc/sys/fs/pipe-max-size
@@ -37,7 +37,7 @@ func (p *pipe) capacity() int {
 }
 
 // resize is F_SETPIPE_SZ: n rounded up to a power of two of pages; EBUSY
-// below what the pipe holds now, EPERM past pipeMaxBytes unless root.
+// below what the pipe holds now, EPERM past pipeMaxBytes without CAP_SYS_RESOURCE.
 func (p *pipe) resize(n uint64, root bool) (int, error) {
 	if n > 1<<31 {
 		return 0, syscall.EINVAL

@@ -5,9 +5,11 @@ package proc
 // bits count; every directory on a path needs search (execute) permission;
 // creating or removing a name needs write and search on its directory, and
 // in a sticky directory removing one needs owning the file or the
-// directory. Root (fs uid 0) passes every check except running a file with
-// no execute bit at all. The checks use the fs ids; access(2) uses the real
-// ones. A file system that keeps no owners (FAT, devfs) has root own every
+// directory. Where the bits refuse, CAP_DAC_OVERRIDE passes every check
+// except running a file with no execute bit at all, CAP_DAC_READ_SEARCH
+// reading and searching, and CAP_FOWNER what owning a file allows (W38-S01;
+// root held them all before). The checks use the fs ids; access(2) uses
+// the real ones. A file system that keeps no owners (FAT, devfs) has root own every
 // file. Never changes anything. Docs: docs/04-plan/waves/WAVE-19-unix.md.
 
 import (
@@ -38,20 +40,20 @@ func (c *Cred) inGroup(gid uint32) bool {
 	return false
 }
 
-func (c *Cred) root() bool { return c.UID[idFS] == 0 }
-
-// owns says whether c owns the file, or is root (chmod, utimes, sticky).
-func (c *Cred) owns(info fs.FileInfo) bool {
+// isOwner says whether c's fs uid owns the file.
+func (c *Cred) isOwner(info fs.FileInfo) bool {
 	a, _ := vfs.AttrOf(info)
-	return c.root() || c.UID[idFS] == a.UID
+	return c.UID[idFS] == a.UID
 }
 
-// allows says whether c may do want (mayRead|mayWrite|mayExec) to the file.
+// owns says whether c owns the file or holds CAP_FOWNER (chmod, utimes,
+// sticky directories).
+func (c *Cred) owns(info fs.FileInfo) bool { return c.isOwner(info) || c.capable(capFowner) }
+
+// allows says whether c may do want (mayRead|mayWrite|mayExec) to the
+// file: its class's bits, else generic_permission's capabilities.
 func (c *Cred) allows(info fs.FileInfo, want uint32) bool {
 	perm := uint32(info.Mode().Perm())
-	if c.root() {
-		return want&mayExec == 0 || info.IsDir() || perm&0o111 != 0
-	}
 	a, _ := vfs.AttrOf(info)
 	bits := perm // others
 	switch {
@@ -60,14 +62,26 @@ func (c *Cred) allows(info fs.FileInfo, want uint32) bool {
 	case c.inGroup(a.GID):
 		bits = perm >> 3
 	}
-	return bits&want == want
+	switch {
+	case bits&want == want:
+		return true
+	case info.IsDir():
+		return c.capable(capDACOverride) || want&mayWrite == 0 && c.capable(capDACReadSearch)
+	case c.capable(capDACOverride) && (want&mayExec == 0 || perm&0o111 != 0):
+		return true
+	}
+	return want&^mayRead == 0 && c.capable(capDACReadSearch)
 }
+
+// passesAll says whether c may search and read any directory (the walk's
+// shortcut).
+func (c *Cred) passesAll() bool { return c.capable(capDACOverride) || c.capable(capDACReadSearch) }
 
 // search checks that c may pass through every directory above name (an
 // io/fs path), the root included: ENOENT, ENOTDIR or EACCES on the first
 // that fails, in path order. Only for trees without the walker (lookup.go).
 func (p *Process) search(c *Cred, name string) error {
-	if name == "." || c.root() {
+	if name == "." || c.passesAll() {
 		return nil
 	}
 	dir := "."

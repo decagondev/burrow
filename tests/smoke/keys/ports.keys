@@ -148,5 +148,10 @@ type run /bin/auditctl -D
 key ret
 wait rules locked by -e 2
 wait burrow>
+# W38-S01: capabilities and no_new_privs (a set-user-id copy in /tmp)
+type run /bin/captest /tmp
+key ret
+wait captest: ok
+wait burrow>
 type poweroff
 key ret

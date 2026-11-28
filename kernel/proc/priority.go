@@ -3,8 +3,8 @@ package proc
 // priority.go - getpriority(2) and setpriority(2) (W29-S03): each process
 // has a nice value (-20..19, 0 at first, inherited by fork, kept by
 // execve) for PRIO_PROCESS, PRIO_PGRP and PRIO_USER, with Linux's rules: a
-// process of another user is EPERM unless the caller is root, and only
-// root may lower a nice value (EACCES). The nucleus's one run queue does
+// process of another user is EPERM without CAP_SYS_NICE, and only
+// CAP_SYS_NICE may lower a nice value (EACCES). The nucleus's one run queue does
 // not weigh it: it is kept and reported, as nice(1) and CPython's
 // os.setpriority expect, and never makes a thread run more or less.
 // Docs: docs/02-architecture/POSIX_COVERAGE.md.
@@ -84,16 +84,17 @@ func sysSetpriorityFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(e)
 	}
 	nice := min(max(int(int32(a[2])), niceMin), niceMax)
-	me := p.Cred().UID
+	c := p.Cred()
+	me, mayNice := c.UID, c.capable(capSysNice)
 	for _, q := range ps {
 		them := q.Cred().UID
-		if me[1] != 0 && me[1] != them[0] && me[1] != them[1] {
+		if !mayNice && me[1] != them[0] && me[1] != them[1] {
 			return ok(-int64(syscall.EPERM))
 		}
 		q.mu.Lock()
 		lower := nice < q.nice
 		q.mu.Unlock()
-		if lower && me[1] != 0 {
+		if lower && !mayNice {
 			return ok(-int64(syscall.EACCES))
 		}
 	}

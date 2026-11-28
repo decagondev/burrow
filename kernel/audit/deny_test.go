@@ -61,7 +61,7 @@ func TestUserRecords(t *testing.T) {
 	d := Device{l}
 	h, _ := d.Open()
 	w := h.(SubjectWriter)
-	su := &Subject{UID: 1000, EUID: 0, AUID: 1000}
+	su := &Subject{UID: 1000, EUID: 0, AUID: 1000, CapEff: 1<<capAuditWrite | 1<<capAuditControl}
 	in := "user USER_AUTH op=su acct=\"root\" exe=\"/bin/su\" res=success\n-m hello there\n"
 	if n, err := w.WriteAs([]byte(in), su); err != nil || n != len(in) {
 		t.Fatalf("WriteAs = %d, %v", n, err)
@@ -101,5 +101,34 @@ func TestUserRecords(t *testing.T) {
 	n, _ = h.Read(b)
 	if got := string(b[:n]); strings.Contains(got, "USER_LOGIN") || !strings.Contains(got, `"op":"config"`) || !strings.Contains(got, `"auid":1000`) {
 		t.Fatalf("after -e 0: %s", got)
+	}
+}
+
+// TestWriterCapabilities: a user record needs CAP_AUDIT_WRITE and a control
+// line CAP_AUDIT_CONTROL, even from a writer root's file mode let in; the
+// refused line changes nothing and is answered EPERM (W38-S01).
+func TestWriterCapabilities(t *testing.T) {
+	l := fixedLog()
+	h, _ := Device{l}.Open()
+	w := h.(SubjectWriter)
+	none := &Subject{UID: 0, EUID: 0}
+	writer := &Subject{CapEff: 1 << capAuditWrite}
+	for _, c := range []struct {
+		subj *Subject
+		line string
+		want error
+	}{
+		{none, `user USER_LOGIN acct="x" res=failed`, syscall.EPERM},
+		{writer, `user USER_LOGIN acct="x" res=failed`, nil},
+		{writer, "-a always,exit -S getpid", syscall.EPERM},
+		{none, "-e 0", syscall.EPERM},
+		{nil, "-a always,exit -S getpid", nil}, // the kernel's own (audit.rules at boot)
+	} {
+		if _, err := w.WriteAs([]byte(c.line+"\n"), c.subj); err != c.want {
+			t.Errorf("%q by %+v: %v, want %v", c.line, c.subj, err, c.want)
+		}
+	}
+	if got := l.Rules(); got != 1 || l.Enabled() != 1 {
+		t.Errorf("rules %d, enabled %d: a refused line changed them", got, l.Enabled())
 	}
 }

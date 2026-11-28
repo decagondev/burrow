@@ -45,13 +45,27 @@ func getRes(group bool) handler {
 	}
 }
 
-// change applies f to p's user or group ids under p.mu, all or nothing.
-func (p *Process) change(group bool, f func(x *ids, root bool) error) int64 {
+// change applies f to p's user or group ids under p.mu, all or nothing;
+// f may do what an unprivileged process may not with CAP_SETUID (user
+// ids) or CAP_SETGID (group ids). A change of user ids then fixes the
+// capabilities as Linux does (fixSetuid, or fixSetfsuid for setfsuid).
+func (p *Process) change(group, fsOnly bool, f func(x *ids, priv bool) error) int64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	n := p.cred.clone()
-	if err := f(idsOf(&n, group), p.cred.Root()); err != nil {
+	priv := p.cred.capable(capSetuid)
+	if group {
+		priv = p.cred.capable(capSetgid)
+	}
+	if err := f(idsOf(&n, group), priv); err != nil {
 		return errno(err)
+	}
+	switch {
+	case group:
+	case fsOnly:
+		n.fixSetfsuid(p.cred.UID[idFS])
+	default:
+		n.fixSetuid(&p.cred)
 	}
 	if o, x := idsOf(&p.cred, group), idsOf(&n, group); o[idEff] != x[idEff] || o[idFS] != x[idFS] {
 		p.undumpable = true // as Linux's commit_creds: no tracing a process whose ids changed (W35-S02)
@@ -62,19 +76,19 @@ func (p *Process) change(group bool, f func(x *ids, root bool) error) int64 {
 
 func setID(group bool) handler {
 	return func(p *Process, a [6]uint64) (int64, bool) {
-		return ok(p.change(group, func(x *ids, root bool) error { return x.set(uint32(a[0]), root) }))
+		return ok(p.change(group, false, func(x *ids, root bool) error { return x.set(uint32(a[0]), root) }))
 	}
 }
 
 func setRE(group bool) handler {
 	return func(p *Process, a [6]uint64) (int64, bool) {
-		return ok(p.change(group, func(x *ids, root bool) error { return x.setRE(uint32(a[0]), uint32(a[1]), root) }))
+		return ok(p.change(group, false, func(x *ids, root bool) error { return x.setRE(uint32(a[0]), uint32(a[1]), root) }))
 	}
 }
 
 func setRES(group bool) handler {
 	return func(p *Process, a [6]uint64) (int64, bool) {
-		return ok(p.change(group, func(x *ids, root bool) error {
+		return ok(p.change(group, false, func(x *ids, root bool) error {
 			return x.setRES(uint32(a[0]), uint32(a[1]), uint32(a[2]), root)
 		}))
 	}
@@ -83,7 +97,7 @@ func setRES(group bool) handler {
 func setFS(group bool) handler {
 	return func(p *Process, a [6]uint64) (int64, bool) {
 		var old uint32
-		p.change(group, func(x *ids, root bool) error {
+		p.change(group, true, func(x *ids, root bool) error {
 			old = x.setFS(uint32(a[0]), root)
 			return nil
 		})
@@ -113,7 +127,7 @@ func sysGetgroupsFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(int64(len(g)))
 }
 
-// setgroups(size, list): root only.
+// setgroups(size, list): CAP_SETGID only.
 func sysSetgroupsFn(p *Process, a [6]uint64) (int64, bool) {
 	size := int(int32(a[0]))
 	if size < 0 || size > ngroupsMax {
@@ -129,7 +143,7 @@ func sysSetgroupsFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.cred.Root() {
+	if !p.cred.capable(capSetgid) {
 		return ok(-int64(syscall.EPERM))
 	}
 	p.cred.Groups = g

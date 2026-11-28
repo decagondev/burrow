@@ -315,4 +315,19 @@ audittest: rules ok
 -a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -F key=10.4.2b-time-data-changes
 -w /etc/localtime -p wa -k 10.4.2b-time-data-changes
 error: audit: rules locked by -e 2: -D
+# W38-S01: capabilities and no_new_privs, as on the host's Linux
+burrow> run /bin/captest /tmp
+captest: setup ok
+captest: root-sets ok
+captest: drop-one ok
+captest: setuid-drops ok
+captest: keepcaps ok
+captest: seteuid ok
+captest: ambient-exec ok
+captest: bounding-exec ok
+captest: noroot-exec ok
+captest: suid-exec ok
+captest: no-new-privs ok
+captest: status ok
+captest: ok
 burrow> poweroff

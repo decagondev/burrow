@@ -32,14 +32,14 @@ func (p *Process) loginTarget(name string) (pid int, is bool) {
 	return pid, err == nil
 }
 
-// openLogin opens a loginuid file for writing (EPERM unless root writes
-// its own).
+// openLogin opens a loginuid file for writing (EPERM unless a holder of
+// CAP_AUDIT_CONTROL writes its own).
 func (p *Process) openLogin(name string) (fs.File, int64, bool) {
 	pid, is := p.loginTarget(name)
 	if !is {
 		return nil, 0, false
 	}
-	if c := p.Cred(); pid != p.PID || c.UID[idEff] != 0 {
+	if c := p.Cred(); pid != p.PID || !c.capable(capAuditControl) {
 		return nil, -int64(syscall.EPERM), true
 	}
 	return &loginFile{p: p}, 0, true

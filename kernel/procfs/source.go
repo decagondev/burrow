@@ -55,6 +55,10 @@ type Proc struct {
 	Tasks                []Task        // its threads (task/)
 	TGID                 int           // in a task's view, the process's pid (0: PID)
 	LoginUID, SessionID  uint32        // audit's login uid and session (W37-S02; 4294967295: unset)
+	CapInh, CapPrm       uint64        // capability sets (W38-S01)
+	CapEff, CapBnd       uint64
+	CapAmb               uint64
+	NoNewPrivs           bool
 }
 
 // Task is one thread of a process.

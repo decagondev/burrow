@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W38-S01: capabilities and no_new_privs
+Did:       Linux's five capability sets, securebits and `no_new_privs` on `Cred` (`kernel/proc/capability.go`; the zero value is still root), every root check turned into `capable(CAP_...)` with Linux's capability, `execve`'s and the id calls' transformations, real `capget`/`capset`, prctl's capability options (`capprctl.go`), `/proc/<pid>/status`'s lines, and `/dev/audit`'s control and user lines behind `CAP_AUDIT_CONTROL` and `CAP_AUDIT_WRITE`. `user/captest` in `make ports-smoke`.
+Surprise:  only two of captest's checks failed on the host's Linux at first, and both were the test's: root owns the file it reads, so its owner bits let it in with no capability at all; a mode-0 file makes every read a capability's. Burrow then passed all twelve cases on its first boot. The checks were few to find: two functions (`Root()`, the fs-uid `root()`) and a dozen `UID[1] == 0`.
+Learned:   `wsl -u root` runs a root-only test against the host's Linux when `sudo` asks for a password; storing permitted, effective and bounding as what is missing keeps "the zero Cred is root" true, so no code that makes a process had to change.
+Suite:     `make ACCEL=kvm test-par`: 127 of 129 jobs passed; go-smoke on both CPU counts wanted the initrd's old file count (captest is its 70th file), and passed on both once `boot_to_go.txt` said so.
+Next:      S02, seccomp-bpf.
+Links:     PIT-156
+
 ## 2026-11-28 — W37 done: M37, audit
 Did:       the wave: a random generator fit for cryptography (S01: ChaCha20 with fast key erasure in `kernel/random` and the nucleus), audit records from the dispatcher (S02), auditctl's rule language in the kernel (S03), an append-only, hash-chained, sealed store on the ext2 root with `auditverify` (S04), `auditshipd` over RFC 5425 TLS with a cursor and anchors (S05), deny rules and user records from login, su, passwd and dropbear (S06), and M37 (S07): `make audit-demo-smoke` does PCI DSS 10.2.1.1-10.2.1.7 and the STIG's items in one boot, restarts, ships the log, and the host finds every item's record in a verified, sealed copy and names each tampered copy's bad line; `make audit-bench`; ARCHITECTURE.md §7.22, ADR-0015, `docs/06-guides/AUDIT.md`, RISKS R-16.
 Surprise:  the demo's two misses were both the test's: busybox has `mkfifo` but no `mknod`, and busybox `login` records a name that is not an account as `UNKNOWN` (so a password typed as a name never reaches the log), which is what the check now wants. The kernel needed nothing in S07. Earlier in the wave two ext2 bugs surfaced only because the store writes from inside the kernel (BUG-0128, BUG-0129).

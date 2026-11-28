@@ -785,7 +785,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -801,11 +801,14 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
 	@# W19-S03, S04: credtest and permtest need root on Linux (and a disk without nosuid for --exec)
+	@# W38-S01: captest too, its set-user-id copy in /var/tmp (not nosuid on WSL)
 	@if [ "$$(id -u)" = 0 ]; then $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
 		$(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
+		mkdir -p /var/tmp/captest$(TMP_TAG) && $(BUILD)/user/captest /var/tmp/captest$(TMP_TAG) > $(OUT)/captest-linux.log; \
 	elif sudo -n true 2>/dev/null; then sudo -n $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
 		sudo -n $(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
-	else echo "CREDTEST PERMTEST LINUX SKIP (need root or sudo -n)"; fi
+		sudo -n mkdir -p /var/tmp/captest$(TMP_TAG) && sudo -n $(BUILD)/user/captest /var/tmp/captest$(TMP_TAG) > $(OUT)/captest-linux.log; \
+	else echo "CREDTEST PERMTEST CAPTEST LINUX SKIP (need root or sudo -n)"; fi
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/ports.txt 120 tests/smoke/keys/ports.keys
 
 # The X11 desktop (W16-S01): `make x11` fetches the X libraries, TinyX, dwm,

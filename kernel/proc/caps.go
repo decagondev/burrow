@@ -1,16 +1,13 @@
 package proc
 
 // caps.go - capget(2) and capset(2), and the io_uring calls refused
-// (W31-S01: Node's census). Burrow has no capabilities (cred.go: root is an
-// effective uid of 0), so capget reports what Linux reports for the same
-// ids without file capabilities: every capability permitted and effective
-// when the effective uid is 0, none otherwise, none inheritable. Node asks
-// (node_credentials.cc) whether it holds only CAP_NET_BIND_SERVICE before
-// trusting its environment in a set-id start. capset may only ask for what
-// a process already has, so it succeeds when it asks for nothing new.
+// (W31-S01: Node's census). Since W38-S01 they read and change the real
+// sets (capability.go): capget any process's, capset only the caller's,
+// with Linux's rules. Node asks (node_credentials.cc) whether it holds only
+// CAP_NET_BIND_SERVICE before trusting its environment in a set-id start.
 // libuv tries io_uring for file operations first and falls back to its
 // thread pool when io_uring_setup fails; Burrow answers ENOSYS, as a Linux
-// built without io_uring does. Never changes a process's credentials.
+// built without io_uring does. Never changes another process's credentials.
 // Docs: POSIX_COVERAGE.md (Processes), WAVE-31-node.md.
 
 import (
@@ -72,17 +69,8 @@ func (p *Process) capTarget(hdr uint64) (*Process, int, int64) {
 	return q, words, 0
 }
 
-// capSets is a process's capabilities as Linux would hold them: all of
-// them for an effective uid of 0, else none.
-func capSets(q *Process) uint64 {
-	c := q.Cred()
-	if c.Root() {
-		return 1<<(capLast+1) - 1
-	}
-	return 0
-}
-
-// capget(header, data).
+// capget(header, data): any process's effective, permitted and
+// inheritable sets, one word of each per 32 capabilities.
 func sysCapgetFn(p *Process, a [6]uint64) (int64, bool) {
 	q, words, errno := p.capTarget(a[0])
 	if errno != 0 {
@@ -91,12 +79,13 @@ func sysCapgetFn(p *Process, a [6]uint64) (int64, bool) {
 	if a[1] == 0 { // only asking for the version
 		return ok(0)
 	}
-	set := capSets(q)
+	c := q.Cred()
+	sets := [3]uint64{c.Caps.eff(), c.Caps.perm(), c.Caps.inh}
 	b := make([]byte, words*capDataSize)
 	for i := range words {
-		w := uint32(set >> (32 * i))
-		binary.LittleEndian.PutUint32(b[i*capDataSize:], w)   // effective
-		binary.LittleEndian.PutUint32(b[i*capDataSize+4:], w) // permitted
+		for j, set := range sets {
+			binary.LittleEndian.PutUint32(b[i*capDataSize+4*j:], uint32(set>>(32*i)))
+		}
 	}
 	if err := p.mem.CopyOut(a[1], b); err != nil {
 		return ok(-int64(syscall.EFAULT))
@@ -104,8 +93,9 @@ func sysCapgetFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(0)
 }
 
-// capset(header, data): only for the caller, and only sets it already
-// holds; anything more is EPERM, as for a Linux process without them.
+// capset(header, data): the caller's own sets only (EPERM for another),
+// by capability.go's setCaps rules; a version-1 header sets the upper
+// word to nothing, as Linux does.
 func sysCapsetFn(p *Process, a [6]uint64) (int64, bool) {
 	q, words, errno := p.capTarget(a[0])
 	if errno != 0 {
@@ -118,15 +108,19 @@ func sysCapsetFn(p *Process, a [6]uint64) (int64, bool) {
 	if err := p.mem.CopyIn(a[1], b); err != nil {
 		return ok(-int64(syscall.EFAULT))
 	}
-	have := capSets(p)
+	var sets [3]uint64 // effective, permitted, inheritable
 	for i := range words {
-		w := uint32(have >> (32 * i))
-		for _, off := range []int{0, 4, 8} { // effective, permitted, inheritable
-			if binary.LittleEndian.Uint32(b[i*capDataSize+off:])&^w != 0 {
-				return ok(-int64(syscall.EPERM))
-			}
+		for j := range sets {
+			sets[j] |= uint64(binary.LittleEndian.Uint32(b[i*capDataSize+4*j:])) << (32 * i)
 		}
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	n := p.cred.clone()
+	if !n.setCaps(sets[0], sets[1], sets[2]) {
+		return ok(-int64(syscall.EPERM))
+	}
+	p.cred = n
 	return ok(0)
 }
 

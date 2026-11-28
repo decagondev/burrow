@@ -93,9 +93,9 @@ func (p *Process) flagsIoctl(f *file, req, arg uint64) (int64, bool) {
 	switch {
 	case err != nil:
 		return errno(err), true
-	case !c.root() && !c.owns(info):
+	case !c.owns(info):
 		return -int64(syscall.EPERM), true
-	case (want^cur)&(fsAppendFL|fsImmutableFL) != 0 && !c.root():
+	case (want^cur)&(fsAppendFL|fsImmutableFL) != 0 && !c.capable(capLinuxImmutable):
 		return -int64(syscall.EPERM), true
 	}
 	if err := fl.SetFlags(f.path, want); err != nil {

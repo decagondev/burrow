@@ -37,6 +37,9 @@ func (p *Process) inetSocket(a [6]uint64) int64 {
 	if typ != sockStream && typ != sockDgram && typ != sockRaw {
 		return -int64(syscall.ESOCKTNOSUPPORT)
 	}
+	if c := p.Cred(); typ == sockRaw && !c.capable(capNetRaw) {
+		return -int64(syscall.EPERM) // W38-S01; ping sockets (SOCK_DGRAM) stay open to everyone
+	}
 	s, e := newInetSock(st, int(a[0]), typ, int(a[2]))
 	if e < 0 {
 		return e
@@ -72,8 +75,8 @@ func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 	case unspec:
 		return -int64(syscall.EAFNOSUPPORT)
 	}
-	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.Root() {
-		return -int64(syscall.EACCES) // BUG-0088: CAP_NET_BIND_SERVICE, which only root holds (caps.go)
+	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.capable(capNetBindService) {
+		return -int64(syscall.EACCES) // BUG-0088; CAP_NET_BIND_SERVICE since W38-S01
 	}
 	if err := s.ep.Bind(addr); err != nil {
 		return inetErrno(err)

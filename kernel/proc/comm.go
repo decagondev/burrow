@@ -58,6 +58,9 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		p.mu.Unlock()
 		return ok(errno(p.mem.CopyOut(a[1], name)))
 	}
+	if res, handled := p.capPrctl(a); handled { // W38-S01 (capprctl.go)
+		return ok(res)
+	}
 	return ok(-int64(syscall.EINVAL))
 }
 
@@ -103,7 +106,7 @@ func (p *Process) openComm(name string) (fs.File, int64, bool) {
 	case t == nil:
 		return nil, -int64(syscall.ENOENT), true
 	}
-	if q, me := t.p.Cred(), p.Cred(); t.p != p && me.UID[1] != 0 && me.UID[1] != q.UID[0] {
+	if q, me := t.p.Cred(), p.Cred(); t.p != p && !me.capable(capSysPtrace) && me.UID[1] != q.UID[0] {
 		return nil, -int64(syscall.EACCES), true
 	}
 	return &commFile{t: t}, 0, true

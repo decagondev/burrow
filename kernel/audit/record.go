@@ -39,7 +39,20 @@ type Subject struct {
 	TID   int    `json:"tid"`
 	TTY   string `json:"tty"`
 	UID   uint32 `json:"uid"`
+	// CapEff is the writer's effective capabilities, never recorded:
+	// /dev/audit's control lines need CAP_AUDIT_CONTROL and its user
+	// records CAP_AUDIT_WRITE (W38-S01). A nil Subject is the kernel's.
+	CapEff uint64 `json:"-"`
 }
+
+// Linux's capability numbers audit asks about.
+const (
+	capAuditWrite   = 29
+	capAuditControl = 30
+)
+
+// may says whether s holds capability cap; the kernel (nil) always does.
+func (s *Subject) may(cap int) bool { return s == nil || s.CapEff&(1<<cap) != 0 }
 
 // Fields are a record's own facts (the call, its result, what its points
 // noted). encoding/json sorts a map's keys.

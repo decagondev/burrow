@@ -258,10 +258,11 @@ func (s *System) threadOf(tid int) *Thread {
 }
 
 // mayPtrace is Linux's __ptrace_may_access without Yama: from is root, or
-// its real ids are to's real, effective and saved ones and to is dumpable.
+// its real ids are to's real, effective and saved ones and to is dumpable,
+// or from holds CAP_SYS_PTRACE.
 func (s *System) mayPtrace(from, to *Process) bool {
 	fc, tc := from.Cred(), to.Cred()
-	if fc.Root() {
+	if fc.capable(capSysPtrace) {
 		return true
 	}
 	to.mu.Lock()

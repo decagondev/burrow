@@ -140,6 +140,12 @@ func status(p *Proc, cpus int) string {
 	line("SigBlk", "%016x", p.SigBlocked)
 	line("SigIgn", "%016x", p.SigIgnored)
 	line("SigCgt", "%016x", p.SigCaught)
+	line("CapInh", "%016x", p.CapInh)
+	line("CapPrm", "%016x", p.CapPrm)
+	line("CapEff", "%016x", p.CapEff)
+	line("CapBnd", "%016x", p.CapBnd)
+	line("CapAmb", "%016x", p.CapAmb)
+	line("NoNewPrivs", "%d", b2i(p.NoNewPrivs))
 	line("Cpus_allowed_list", "0-%d", max(0, cpus-1))
 	return b.String()
 }
@@ -177,4 +183,11 @@ func meminfo(m Memory) string {
 
 func version(u Uname) string {
 	return fmt.Sprintf("%s version %s (burrow@%s) %s\n", u.Sys, u.Release, u.Node, u.Version)
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

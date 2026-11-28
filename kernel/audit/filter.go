@@ -25,6 +25,7 @@ var (
 	ErrRule   = errors.New("audit: rule not understood")  // EINVAL
 	ErrLocked = errors.New("audit: rules locked by -e 2") // EPERM
 	ErrExists = errors.New("audit: rule exists")          // EEXIST
+	ErrPerm   = errors.New("audit: not permitted")        // EPERM: a capability missing (W38-S01)
 	ErrNoRule = errors.New("audit: no such rule")         // ENOENT
 )
 

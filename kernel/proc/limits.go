@@ -72,7 +72,7 @@ func (p *Process) limitTarget(pid uint64) (*Process, int64) {
 		return nil, -int64(syscall.ESRCH)
 	}
 	me, them := p.Cred(), q.Cred()
-	if !me.Root() && (me.UID[idReal] != them.UID[idReal] || me.UID[idReal] != them.UID[idEff]) {
+	if !me.capable(capSysResource) && (me.UID[idReal] != them.UID[idReal] || me.UID[idReal] != them.UID[idEff]) {
 		return nil, -int64(syscall.EPERM)
 	}
 	return q, 0
@@ -120,7 +120,7 @@ func (p *Process) rlimit(by *Process, r, newVA, oldVA uint64) int64 {
 	switch {
 	case ns > nh:
 		return -int64(syscall.EINVAL)
-	case nh > fixed, nh > hard && !cred.Root():
+	case nh > fixed, nh > hard && !cred.capable(capSysResource):
 		return -int64(syscall.EPERM) // NOFILE and STACK cannot grow; a lowered hard limit stays down
 	}
 	p.mu.Lock()

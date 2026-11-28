@@ -143,8 +143,8 @@ func sysTimerfdCreateFn(p *Process, a [6]uint64) (int64, bool) {
 	case flags&^(oNonblock|oCloexec) != 0:
 		return ok(-int64(syscall.EINVAL))
 	case clock == clockRealtimeAlarm || clock == clockBoottimeAlarm:
-		if p.Cred().UID[1] != 0 {
-			return ok(-int64(syscall.EPERM)) // CAP_WAKE_ALARM
+		if c := p.Cred(); !c.capable(capWakeAlarm) {
+			return ok(-int64(syscall.EPERM))
 		}
 	case clock != clockRealtime && clock != clockMonotonic && clock != clockBoottime:
 		return ok(-int64(syscall.EINVAL))
