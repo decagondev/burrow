@@ -1,0 +1,14 @@
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=-1 -F key=10.2.2-root-commands
+-w /var/log/audit -p rwa -k 10.2.3-access-audit-trail
+-a always,exit -S all -F dir=/var/log/audit -F perm=r -F auid>=1000 -F auid!=-1 -F key=10.2.3-access-audit-trail
+-a always,exit -F arch=b64 -S open,truncate,ftruncate,creat,openat,openat2 -F exit=-EACCES -F auid>=1000 -F auid!=-1 -F key=10.2.4-failed-access
+-a always,exit -F arch=b64 -S open,truncate,ftruncate,creat,openat,openat2 -F exit=-EPERM -F auid>=1000 -F auid!=-1 -F key=10.2.4-failed-access
+-w /etc/passwd -p wa -k 10.2.5.c-accounts
+-w /etc/group -p wa -k 10.2.5.c-accounts
+-w /etc/shadow -p wa -k 10.2.5.c-accounts
+-a always,exit -F arch=b64 -S setuid,setgid,setreuid,setregid,setresuid,setresgid -F auid>=1000 -F auid!=-1 -F key=10.2.5.b-elevated-privs-setuid
+-w /etc/audit -p wa -k 10.2.6-audit-config
+-a always,exit -F arch=b64 -S mknod,mknodat -F key=10.2.7-create
+-a always,exit -F arch=b64 -S rename,rmdir,unlink,unlinkat,renameat -F auid>=1000 -F auid!=-1 -F key=10.2.7-remove
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -F key=10.4.2b-time-data-changes
+-w /etc/localtime -p wa -k 10.4.2b-time-data-changes

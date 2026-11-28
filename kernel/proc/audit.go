@@ -2,8 +2,8 @@ package proc
 
 // audit.go - system calls recorded for kernel/audit (W37-S02). Every call
 // of every path (handle, quick, a traced call) goes through
-// Thread.syscall, so the one test here is Filter.Wants: with no rule an
-// atomic load. A recorded call becomes one record: the subject (ids, the
+// Thread.syscall, so the one test here is Filter.MayWant: with no rule an
+// atomic load; the rules decide after the call (S03). A recorded call becomes one record: the subject (ids, the
 // login uid and session, comm, exe, tty), the call's number, first four
 // arguments and result, and what auditargs.go reads from its arguments
 // before the call (paths, a socket address, execve's argv) and after it
@@ -13,39 +13,77 @@ package proc
 
 import (
 	"fmt"
+	"io/fs"
 	"syscall"
 
 	"burrow/kernel/audit"
 	"burrow/kernel/tty"
+	"burrow/kernel/vfs"
 )
 
-// SetAudit gives the system its log (nil: no audit, every call unrecorded).
-func (s *System) SetAudit(l *audit.Log) { s.audit = l }
+// SetAudit gives the system its log (nil: no audit, every call
+// unrecorded); a rule's path is resolved in the system's tree.
+func (s *System) SetAudit(l *audit.Log) {
+	s.audit = l
+	if l != nil {
+		l.Resolve = s.auditTarget
+	}
+}
+
+// auditTarget is a rule's path as the tree knows it, links followed, and
+// whether it is a directory; a path not there yet stays as given.
+func (s *System) auditTarget(name string) (string, bool) {
+	r, ok := s.files.(resolver)
+	if !ok {
+		return name, false
+	}
+	res, err := r.ResolveAs(name, true, vfs.Caller{}, nil)
+	if err != nil {
+		return name, false
+	}
+	info, err := fs.Stat(s.files, res)
+	return fromRoot(res), err == nil && info.IsDir()
+}
 
 // Audit is the system's log, or nil.
 func (s *System) Audit() *audit.Log { return s.audit }
 
-// audited runs a call the filter asked for and records it.
+// audited runs a call the filter may want; the rules decide once it is
+// done, and only a call they want becomes a record.
 func (t *Thread) audited(nr uint64, a [6]uint64) (int64, bool) {
 	p := t.p
+	l := p.sys.audit
 	f := audit.Fields{"syscall": nr, "args": []string{hex(a[0]), hex(a[1]), hex(a[2]), hex(a[3])}}
 	p.auditBefore(nr, a, f)
-	subj := t.subject()
-	before := subjIDs(subj)
+	c := &audit.Call{NR: nr, Args: [4]uint64{a[0], a[1], a[2], a[3]}, Perm: p.auditPerm(nr, a)}
+	if l.NeedsPaths(nr) {
+		c.Paths = p.auditResolve(nr, a)
+	}
+	c.Subj = t.subject()
+	before := subjIDs(c.Subj)
 	res, exited := t.run(nr, a)
+	c.Result, c.Exited = res, exited
+	if !exited {
+		c.Subj = t.subject() // after: an execve's new exe and comm, a set*id's ids
+	}
+	want, keys := l.Decide(c)
+	if !want {
+		return res, exited
+	}
 	f["result"], f["success"] = res, res >= 0
 	if res == -int64(syscall.EACCES) || res == -int64(syscall.EPERM) {
 		f["denied"] = true
 	}
+	if len(keys) > 0 {
+		f["key"] = keys
+	}
 	if !exited {
 		p.auditAfter(nr, a, res, f)
-		after := t.subject()
-		if ai := subjIDs(after); ai != before {
+		if ai := subjIDs(c.Subj); ai != before {
 			f["cred_before"], f["cred_after"] = before, ai
 		}
-		subj = after // an execve's new exe and comm
 	}
-	p.sys.audit.Emit(audit.TypeSyscall, subj, f)
+	l.Emit(audit.TypeSyscall, c.Subj, f)
 	return res, exited
 }
 

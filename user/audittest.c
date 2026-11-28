@@ -6,8 +6,12 @@
  * exit_group). The parent then reads /dev/audit and wants exactly that
  * list, in order, for the child's pid, with the fields each call should
  * carry. Prints "audittest: <check> ok" lines and "audittest: ok", or
- * "audittest: FAIL ..." and exits 1. Burrow only: Linux's audit is a
- * netlink socket, not /dev/audit. Docs: docs/04-plan/waves/WAVE-37-audit.md. */
+ * "audittest: FAIL ..." and exits 1. "audittest rules" (W37-S03) wants
+ * the rules auditctl loaded in ports-smoke (-w /tmp/aw -p wa -k watchkey,
+ * and getppid by root -k callkey) to record exactly a child's writing
+ * open and chmod of /tmp/aw and its getppid, with their keys, and not its
+ * read-only open or getpid. Burrow only: Linux's audit is a netlink
+ * socket, not /dev/audit. Docs: docs/04-plan/waves/WAVE-37-audit.md. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -92,8 +96,64 @@ static void check(char *buf, int pid) {
     else printf("audittest: %zu calls in order ok\n", i);
 }
 
-int main(void) {
+/* readall drains /dev/audit (O_NONBLOCK) into a new buffer. */
+static char *readall(int dev) {
+    char *buf = malloc(BUF_BYTES);
+    size_t got = 0;
+    for (;;) {
+        ssize_t r = read(dev, buf + got, BUF_BYTES - 1 - got);
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
+    buf[got] = 0;
+    return buf;
+}
+
+static void rules_child(void) {
+    long fd = syscall(SYS_openat, AT_FDCWD_, "/tmp/aw", O_WRONLY | O_CREAT, 0600);
+    syscall(SYS_close, fd);
+    fd = syscall(SYS_openat, AT_FDCWD_, "/tmp/aw", O_RDONLY);
+    syscall(SYS_close, fd);
+    syscall(SYS_chmod, "/tmp/aw", 0644);
+    syscall(SYS_getpid);
+    syscall(SYS_getppid);
+    syscall(SYS_exit_group, 0);
+}
+
+static int rules(void) {
+    int dev = open("/dev/audit", O_RDONLY | O_NONBLOCK);
+    if (dev < 0) { printf("audittest: FAIL no /dev/audit\n"); return 1; }
+    pid_t pid = fork();
+    if (pid == 0) rules_child();
+    int st;
+    waitpid(pid, &st, 0);
+    char *buf = readall(dev);
+    static const struct { long nr; const char *key; } want[] = {
+        { SYS_openat, "\"key\":[\"watchkey\"]" },
+        { SYS_chmod, "\"key\":[\"watchkey\"]" },
+        { SYS_getppid, "\"key\":[\"callkey\"]" },
+    };
+    char me[32];
+    snprintf(me, sizeof me, "\"pid\":%d,", pid);
+    size_t i = 0;
+    for (char *line = strtok(buf, "\n"); line; line = strtok(0, "\n")) {
+        if (!strstr(line, "\"type\":\"syscall\"") || !strstr(line, me)) continue;
+        char nr[32];
+        snprintf(nr, sizeof nr, "\"syscall\":%ld,", i < 3 ? want[i].nr : -1L);
+        if (i >= 3 || !strstr(line, nr) || !strstr(line, want[i].key)) {
+            FAIL("record %zu: %s", i, line);
+            return 1;
+        }
+        i++;
+    }
+    if (i != 3) { FAIL("%zu of 3 records", i); return 1; }
+    printf("audittest: rules ok\n");
+    return 0;
+}
+
+int main(int argc, char **argv) {
     setvbuf(stdout, 0, _IONBF, 0);
+    if (argc > 1 && strcmp(argv[1], "rules") == 0) return rules();
     int dev = open("/dev/audit", O_RDWR | O_NONBLOCK);
     if (dev < 0) { printf("audittest: FAIL no /dev/audit\n"); return 1; }
     int go[2], ready[2];

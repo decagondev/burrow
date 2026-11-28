@@ -15,7 +15,8 @@ BURROW:NUCLEUS:OK
 # W23-S01: /bin/proctest is one more file, and /proc one more name in /
 # W35-S01: /bin/stoptest one more; W35-S02: /bin/ptracetest
 # W37-S01: /bin/randtest one more; W37-S02: /bin/audittest
-[initrd] INFO: tarfs: 66 files, 5 directories
+# W37-S03: /bin/auditctl, and /etc/audit with stig.rules and pci.rules
+[initrd] INFO: tarfs: 69 files, 6 directories
 BURROW:GO:OK goroutine says 42
 [go-selftest] sleep ok
 [go-selftest] language ok

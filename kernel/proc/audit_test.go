@@ -154,7 +154,7 @@ func TestAuditOffRecordsNothing(t *testing.T) {
 func BenchmarkAuditWantsNoRule(b *testing.B) {
 	l := audit.New(nil)
 	for i := 0; i < b.N; i++ {
-		if l.Wants(5, 39) {
+		if l.MayWant(39) {
 			b.Fatal("wanted")
 		}
 	}

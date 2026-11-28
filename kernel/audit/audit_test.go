@@ -28,9 +28,17 @@ func TestRecordIsOneSortedLine(t *testing.T) {
 	}
 }
 
+func wants(f *Filter, pid int, nr uint64) bool {
+	if !f.MayWant(nr) {
+		return false
+	}
+	ok, _ := f.Decide(&Call{Subj: &Subject{PID: pid}, NR: nr})
+	return ok
+}
+
 func TestFilter(t *testing.T) {
 	var f Filter
-	if f.Wants(1, 39) {
+	if wants(&f, 1, 39) {
 		t.Fatal("no rule wanted a call")
 	}
 	for _, line := range []string{"-a always,exit -F pid=5", "-a always,exit -S 59 -S 2"} {
@@ -43,18 +51,21 @@ func TestFilter(t *testing.T) {
 		nr   uint64
 		want bool
 	}{{5, 39, true}, {6, 39, false}, {6, 59, true}, {6, 2, true}, {6, 600, false}} {
-		if got := f.Wants(c.pid, c.nr); got != c.want {
-			t.Errorf("Wants(%d, %d) = %v", c.pid, c.nr, got)
+		if got := wants(&f, c.pid, c.nr); got != c.want {
+			t.Errorf("wants(%d, %d) = %v", c.pid, c.nr, got)
 		}
 	}
-	if err := f.Apply("-D"); err != nil || f.Wants(5, 39) || f.Rules() != 0 {
+	if err := f.Apply("-D"); err != nil || wants(&f, 5, 39) || f.Rules() != 0 {
 		t.Fatalf("-D left rules (%v)", err)
 	}
 }
 
 func TestFilterRefusesWhatItCannotHonour(t *testing.T) {
 	var f Filter
-	for _, line := range []string{"-a never,exit", "-a always,exit -F uid=0", "-a always,exit -S execve", "-a always,exit -S 9999", "-w /etc -p wa", "-a always,exit -F pid=x", "-a always,exit -S"} {
+	for _, line := range []string{"-a never,task", "-a always,user", "-a always,exit -F uid=root", "-a always,exit -S execvee",
+		"-a always,exit -S 9999", "-a always,exit -F arch=b32", "-a always,exit -F obj_uid=0", "-a always,exit -F pid=x",
+		"-a always,exit -S", "-a always,exit -F perm=wa", "-a always,exit -C uid<euid", "-a always,exit -C uid!=pid",
+		"-a always,exit -F exit=EACCES", "-a always,exit -F path=rel", "-w etc", "-w /etc -p q", "-b 8192", "-f 2"} {
 		if err := f.Apply(line); !errors.Is(err, ErrRule) {
 			t.Errorf("%q: %v", line, err)
 		}

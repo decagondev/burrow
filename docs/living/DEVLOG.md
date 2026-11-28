@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37-S03: rules
+Did:       auditctl's rule language parsed and listed in the kernel (`kernel/audit/rule.go`, `fields.go`, `match.go`, `filter.go`; names from the host's headers by `scripts/audit-tables.py`), watches matched by Linux's perm classes on paths resolved before the call, `-e 2`'s lock, keys on records, `user/auditctl`, `/etc/audit/stig.rules` and `pci.rules` listed against auditctl's form, ports-smoke's watch, call rule, PCI load and STIG lock.
+Surprise:  `auditctl -l` sorts `-S` by call number, not as written (`chown,fchown,lchown,fchownat`), and lists a rule of every call with only a path and perm as a `-w` watch whatever form it was given in.
+Learned:   with `-F exit=` and `-F success=` a rule can only decide after the call, so the hook splits in two: a bit per call number before (still one load with no rule), the rules after. The STIG's checks quote `auditctl -l` lines, which made a good reference for the listing.
+Next:      W37-S04, the store on the ext2 root and the hash chain.
+Links:     PIT-152, PIT-155
+
 ## 2026-11-28 — W37-S02: audit records from the dispatcher
 Did:       `kernel/audit` (JSON-line records, a ring with a cursor per reader and `lost` records, a filter, `/dev/audit`); the hook in `Thread.syscall`; arguments decoded into paths, socket addresses and argv; `/proc/<pid>/loginuid` and `sessionid`; `power` and `start` records; `user/audittest` in `make ports-smoke`. Also `uname` now says 0.37 and the commit, set by the Makefile.
 Surprise:  every path to a call (`handle`, `quick`, a traced call) already met in `Thread.syscall`, so one hook covers them all. And a device opened `O_NONBLOCK` refuses writes unless its `Poll` says writable: `/dev/audit` said only readable at first.

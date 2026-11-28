@@ -308,4 +308,11 @@ burrow> run /bin/audittest
 audittest: config recorded ok
 audittest: 14 calls in order ok
 audittest: ok
+# W37-S03: auditctl's rules, listed as Linux's auditctl -l lists them
+-w /tmp/aw -p wa -k watchkey
+-a always,exit -F arch=b64 -S getppid -F uid=0 -F key=callkey
+audittest: rules ok
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -F key=10.4.2b-time-data-changes
+-w /etc/localtime -p wa -k 10.4.2b-time-data-changes
+error: audit: rules locked by -e 2: -D
 burrow> poweroff

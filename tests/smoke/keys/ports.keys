@@ -116,5 +116,37 @@ type run /bin/audittest
 key ret
 wait audittest: ok
 wait burrow>
+# W37-S03: auditctl: a watch and a call rule listed and matched, the PCI file loaded, the STIG file locks the rules
+type run /bin/auditctl -w /tmp/aw/ -p aw -k watchkey
+key ret
+wait burrow>
+type run /bin/auditctl -a always,exit -F arch=b64 -S getppid -F uid=root -k callkey
+key ret
+wait burrow>
+type run /bin/auditctl -l
+key ret
+wait -S getppid -F uid=0 -F key=callkey
+wait burrow>
+type run /bin/audittest rules
+key ret
+wait audittest: rules ok
+wait burrow>
+type run /bin/auditctl -D
+key ret
+wait burrow>
+type run /bin/auditctl -R /etc/audit/pci.rules
+key ret
+wait burrow>
+type run /bin/auditctl -l
+key ret
+wait -F key=10.4.2b-time-data-changes
+wait burrow>
+type run /bin/auditctl -R /etc/audit/stig.rules
+key ret
+wait burrow>
+type run /bin/auditctl -D
+key ret
+wait rules locked by -e 2
+wait burrow>
 type poweroff
 key ret

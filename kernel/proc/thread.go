@@ -105,7 +105,7 @@ func (t *Thread) wakeLocked() {
 // syscall runs one call for t: every path (handle, quick, a traced call)
 // comes here, so audit sees them all (W37-S02, audit.go).
 func (t *Thread) syscall(nr uint64, a [6]uint64) (int64, bool) {
-	if l := t.p.sys.audit; l != nil && l.Wants(t.p.PID, nr) {
+	if l := t.p.sys.audit; l != nil && l.MayWant(nr) {
 		return t.audited(nr, a)
 	}
 	return t.run(nr, a)

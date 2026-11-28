@@ -1,0 +1,34 @@
+# pci.rules - audit rules for PCI DSS's requirement 10.2 (W37-S03),
+# grouped by its numbers as audit-userspace's rules/30-pci-dss-v31.rules
+# groups them, for Burrow: b64 calls only. Load with: auditctl -R
+# /etc/audit/pci.rules. kernel/audit's tests list this file against
+# kernel/audit/testdata/pci.list, auditctl -l's form.
+-D
+
+## 10.2.2 Actions by anyone with root privileges
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k 10.2.2-root-commands
+
+## 10.2.3 Access to the audit trail
+-w /var/log/audit -p wra -k 10.2.3-access-audit-trail
+-a always,exit -S all -F dir=/var/log/audit -F perm=r -F auid>=1000 -F auid!=unset -k 10.2.3-access-audit-trail
+
+## 10.2.4 Invalid logical access attempts
+-a always,exit -F arch=b64 -S open,openat,openat2,truncate,ftruncate,creat -F exit=-EACCES -F auid>=1000 -F auid!=unset -k 10.2.4-failed-access
+-a always,exit -F arch=b64 -S open,openat,openat2,truncate,ftruncate,creat -F exit=-EPERM -F auid>=1000 -F auid!=unset -k 10.2.4-failed-access
+
+## 10.2.5 Identification and authentication, privilege changes, accounts
+-w /etc/passwd -p wa -k 10.2.5.c-accounts
+-w /etc/group -p wa -k 10.2.5.c-accounts
+-w /etc/shadow -p wa -k 10.2.5.c-accounts
+-a always,exit -F arch=b64 -S setuid,setgid,setreuid,setregid,setresuid,setresgid -F auid>=1000 -F auid!=unset -k 10.2.5.b-elevated-privs-setuid
+
+## 10.2.6 Changes to the audit configuration
+-w /etc/audit -p wa -k 10.2.6-audit-config
+
+## 10.2.7 Creation and deletion of system-level objects
+-a always,exit -F arch=b64 -S mknod,mknodat -k 10.2.7-create
+-a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -k 10.2.7-remove
+
+## 10.4.2 Changes to the time
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k 10.4.2b-time-data-changes
+-w /etc/localtime -p wa -k 10.4.2b-time-data-changes
