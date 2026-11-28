@@ -14,6 +14,20 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37 done: M37, audit
+Did:       the wave: a random generator fit for cryptography (S01: ChaCha20 with fast key erasure in `kernel/random` and the nucleus), audit records from the dispatcher (S02), auditctl's rule language in the kernel (S03), an append-only, hash-chained, sealed store on the ext2 root with `auditverify` (S04), `auditshipd` over RFC 5425 TLS with a cursor and anchors (S05), deny rules and user records from login, su, passwd and dropbear (S06), and M37 (S07): `make audit-demo-smoke` does PCI DSS 10.2.1.1-10.2.1.7 and the STIG's items in one boot, restarts, ships the log, and the host finds every item's record in a verified, sealed copy and names each tampered copy's bad line; `make audit-bench`; ARCHITECTURE.md §7.22, ADR-0015, `docs/06-guides/AUDIT.md`, RISKS R-16.
+Surprise:  the demo's two misses were both the test's: busybox has `mkfifo` but no `mknod`, and busybox `login` records a name that is not an account as `UNKNOWN` (so a password typed as a name never reaches the log), which is what the check now wants. The kernel needed nothing in S07. Earlier in the wave two ext2 bugs surfaced only because the store writes from inside the kernel (BUG-0128, BUG-0129).
+Learned:   one place every call passes made audit cheap to get right: with no rule a call pays an atomic load (getpid 8.5 us under KVM either way, 8.7 with the STIG's rules), and only a record costs (14 us). The chain names a changed line but not a cut tail, so the shipped copy with its anchors is part of the design, not an extra.
+Next:      the next server wave, to be decided with the user (the sandboxing wave: capabilities, `no_new_privs`, seccomp, a service supervisor).
+Links:     M37, ADR-0015, BUG-0128, BUG-0129, PIT-152..155, R-16
+
+## 2026-11-28 — W37-S07: M37
+Did:       `make audit-demo-smoke` (`tests/smoke/audit-demo.sh`, `audit-check.py`) and `make audit-bench` (`audit-budgets.py`), the wave's docs.
+Surprise:  only the test's own mistakes (no `mknod` in busybox; an unknown login name recorded as `UNKNOWN`).
+Learned:   measure the cost in one boot: four runs of `lat` side by side leave TCG's and KVM's noise between boots out of the comparison.
+Suite:     `make ACCEL=kvm test-par`: 128 of 129 jobs passed; 1/strace-smoke's fork case traced the child's SIGCHLD before the parent's `wait4` (the child exited first on one CPU), and passed alone.
+Next:      W37 done.
+
 ## 2026-11-28 — W37-S06: refusals and user records
 Did:       deny rules (`-a always,deny -S ...`, refused with EACCES before the call and recorded with `action: deny`; `kernel/audit/deny.go`), user records written to `/dev/audit` with the writer's subject added by the kernel (`user.go`, `audit.SubjectWriter`), patches to busybox login/su/passwd and dropbear that write them, `/etc/audit/audit.rules` loaded at boot; `unix-smoke` and `ssh-smoke` check the records.
 Surprise:  nothing in the kernel; the busybox patch first named a value with a space unquoted (`op=change password`), which the kernel's parser rightly refused, and called a helper busybox does not export.

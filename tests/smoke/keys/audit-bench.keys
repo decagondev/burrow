@@ -1,0 +1,44 @@
+# make audit-bench (W37-S07): user/lat four times in one boot of go.img:
+# with no rule, with audit off (-e 0), with a rule that records every
+# getpid, and with the STIG's rules (which lock them, so they come last);
+# tests/smoke/audit-budgets.py compares the runs.
+wait burrow>
+type run /bin/lat
+key ret
+wait lat: ok
+wait burrow>
+type run /bin/auditctl -e 0
+key ret
+wait enabled 0
+wait burrow>
+type run /bin/lat
+key ret
+wait lat: ok
+wait burrow>
+type run /bin/auditctl -e 1
+key ret
+wait enabled 1
+wait burrow>
+type run /bin/auditctl -a always,exit -F arch=b64 -S getpid -k bench
+key ret
+wait burrow>
+type run /bin/lat
+key ret
+wait lat: ok
+wait burrow>
+type run /bin/auditctl -D
+key ret
+wait burrow>
+type run /bin/auditctl -R /etc/audit/stig.rules
+key ret
+wait burrow>
+type run /bin/auditctl -s
+key ret
+wait enabled 2
+wait burrow>
+type run /bin/lat
+key ret
+wait lat: ok
+wait burrow>
+type poweroff
+key ret

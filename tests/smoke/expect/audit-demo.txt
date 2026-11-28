@@ -1,0 +1,21 @@
+# Ordered markers for the M37 demo (W37-S07, tests/smoke/keys/audit-demo.keys; tests/smoke/audit-demo.sh). Append-only.
+[audit] INFO: store: /var/log/audit/audit.log, append-only, sealed
+rules from /etc/audit/audit.rules, 0 refused, enabled 1
+Login incorrect
+4111111111111111
+cat: can't open '/etc/shadow': Permission denied
+burrow-done
+clock-set
+owned
+added
+changed
+objects
+resumed
+locked
+# the second boot, after reboot -f
+rules from /etc/audit/audit.rules, 0 refused, enabled 1
+clock-again
+connected to host
+stopped after
+shipped
+burrow> poweroff

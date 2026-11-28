@@ -1,0 +1,14 @@
+# Ordered markers for make audit-bench (W37-S07, tests/smoke/keys/audit-bench.keys); the numbers are checked by tests/smoke/audit-budgets.py. Append-only.
+burrow> run /bin/lat
+lat: getpid
+lat: ok
+enabled 0
+lat: getpid
+lat: ok
+enabled 1
+lat: getpid
+lat: ok
+enabled 2
+lat: getpid
+lat: ok
+burrow> poweroff

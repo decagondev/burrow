@@ -981,6 +981,24 @@ threads on one core's two hyperthreads while the other core idled
 a kick goes to an idle core first, and a busy CPU whose hyperthread
 sibling is busy hands its thread to an idle core at a tick.
 
+### 7.22 Audit (Wave 37)
+
+W37 gave Burrow a security record of its own (ADR-0015; `docs/06-guides/AUDIT.md`). Everything but shipping lives in the Go kernel, because every ring-3 call already passes one place there, `Thread.syscall`.
+
+- **Randomness first** (`kernel/random`): ChaCha20 with fast key erasure, seeded from RDSEED or RDRAND plus TSC jitter and reseeded every minute. The nucleus answers the Go kernel's `getrandom` from its own ChaCha20 (`nucleus/chacha.c`). The store's keys and seals come from it.
+- **Records** (`kernel/audit`): one hook in `Thread.syscall`. With no rule it is an atomic load. Otherwise it is a bit per call number before the call and the rules after it. The subject comes from the process (ids, login uid, session, comm, exe, tty) and what the call named from its arguments (paths resolved for path rules, socket addresses, argv). Records are JSON lines with sorted keys, held in a ring with a cursor per reader.
+- **Rules** in auditctl's own words, parsed and listed by the kernel (`rule.go`, `match.go`). What it cannot honour is refused with a reason. `-e 2` locks the rules until a restart. `always,deny` rules refuse a call before it runs. `/etc/audit/audit.rules` loads at boot (`cmd/kernel/auditrules.go`).
+- **User records**: login, su, passwd and dropbear write `user TYPE key=value` lines to `/dev/audit`, and the kernel adds the writer's subject (`audit.SubjectWriter`).
+- **The store** (`store.go`, `chain.go`, `seal.go`): one more ring reader writes `/var/log/audit/audit.log` on the ext2 root.
+  - ext2's `APPEND_FL` keeps the file append-only for root too.
+  - Every line carries its place, the line before's mac, and its own HMAC-SHA-256 under a key that moves forward every 256 lines.
+  - The first key is sealed for the verifier's X25519 key.
+  - `audit=halt|block|fail-open` says what a full disk does.
+  - `auditverify` names the first bad line.
+- **Shipping** (`user/go/root/auditshipd`): the chained lines go as RFC 5424 over RFC 5425 TLS, with a cursor by mac, the window resent on a new connection, and anchors, so the collector holds what root on Burrow cannot take back.
+
+`make audit-demo-smoke` (M37) does PCI DSS 10.2.1.1-7 and the STIG's items in one boot, restarts, and ships the log. The host finds each item's record in a verified, sealed copy, and a tampered copy is named at its line. `make audit-bench` measures the cost in one boot of `user/lat`. Under KVM, getpid takes 8.5 us with no rule, 8.0 with audit off and 8.7 with the STIG's rules loaded (getpid is in none of them). A recorded getpid costs 14 us more.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

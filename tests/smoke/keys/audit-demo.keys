@@ -1,0 +1,82 @@
+# The M37 demo (W37-S07, make audit-demo-smoke; tests/smoke/audit-demo.sh
+# writes the rules, the keys and the collector's address first). The first
+# boot loads PCI's and the STIG's rules from /etc/audit/audit.rules and
+# does each item of PCI DSS 10.2.1.1-10.2.1.7 and the STIG's list: a login
+# as alice, not yet a user, fails; burrow logs in, reads the cardholder data the host put
+# in /srv/cardholder, is refused /etc/shadow and su's to root (a
+# set-user-id run and an admin's commands); root takes the time from the
+# host (ntpd), chmods and chowns the cardholder data, adds alice and gives
+# her a password, reads the audit trail, makes and removes a system object,
+# pauses audit and resumes it, locks the rules (-e 2, after which -D is
+# refused) and restarts (reboot -f). The second boot: root takes the time
+# again and auditshipd ships the whole log to the host, then a clean stop.
+wait login: 
+type alice
+key ret
+wait Password:
+type wrongpw
+key ret
+wait Login incorrect
+wait login: 
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $ 
+type cat /srv/cardholder/pans.txt; cat /etc/shadow; echo burrow-d''one
+key ret
+wait burrow-done
+type su
+key ret
+wait Password:
+type root
+key ret
+wait # 
+type ntpd -n -q -p host:@NTPPORT@; date +%Y; echo clock-s''et
+key ret
+wait clock-set
+type chown burrow:burrow /srv/cardholder/pans.txt; chmod 640 /srv/cardholder/pans.txt; echo own''ed
+key ret
+wait owned
+type adduser -D alice; echo add''ed
+key ret
+wait added
+type passwd alice
+key ret
+wait New password:
+type alicepw
+key ret
+wait Retype
+type alicepw
+key ret
+wait changed
+type wc -l < /var/log/audit/audit.log; mkfifo /tmp/fifo; rm /tmp/fifo; echo obj''ects
+key ret
+wait objects
+type auditctl -e 0; auditctl -e 1; echo res''umed
+key ret
+wait resumed
+type auditctl -e 2; auditctl -D; echo loc''ked
+key ret
+wait locked
+type sync; reboot -f
+key ret
+wait login: 
+type root
+key ret
+wait Password:
+type root
+key ret
+wait # 
+type ntpd -n -q -p host:@NTPPORT@; auditctl -l | wc -l; echo clock-ag''ain
+key ret
+wait clock-again
+type auditshipd -anchor 3s 2>/tmp/ship.err & sleep 10; pkill -TERM auditshipd; sleep 2; grep -hE 'connected|stopped' /tmp/ship.err; echo ship''ped
+key ret
+wait shipped
+type exit
+key ret
+wait burrow> 
+type poweroff
+key ret
