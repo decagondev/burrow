@@ -41,6 +41,8 @@ struct percpu {
     volatile uint32_t kicked;  /* a thread it may run became runnable            */
     volatile uint32_t halted;  /* in sti;hlt (or about to be): wake it by IPI    */
     uint64_t dr7;              /* W35-S06: the DR7 loaded (debugregs.c); 0: none armed */
+    uint32_t core;             /* BUG-0127: apic_id without its hyperthread bits (smp.c, smt.h) */
+    uint32_t give_up;          /* BUG-0127: the next switch goes to the idle thread (sched.c) */
 };
 _Static_assert(__builtin_offsetof(struct percpu, kstack_top) == 0, "trap.asm offset");
 _Static_assert(__builtin_offsetof(struct percpu, kstack_bottom) == 8, "trap.asm offset");

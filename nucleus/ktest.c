@@ -87,6 +87,8 @@ static const struct ktest g_tests[] = {
     { "smp_shootdown_unmap", kt_smp_shootdown_unmap },
     { "bug0067_pinned_thread_stays", kt_bug0067_pinned_thread_stays },
     { "smp_user_threads_everywhere", kt_smp_user_threads_everywhere },
+    { "smt_topology",       kt_smt_topology },
+    { "smt_busy_threads_spread", kt_smt_busy_threads_spread },
 };
 
 static const char *g_current;

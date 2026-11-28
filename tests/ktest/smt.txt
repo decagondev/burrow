@@ -1,0 +1,3 @@
+# Suite "smt" (BUG-0127): hyperthreads, on QEMU -smp 4,cores=2,threads=2 (Makefile).
+smt_topology
+smt_busy_threads_spread

@@ -1,0 +1,6 @@
+# Ordered markers for ktest suite "smt" (tests/ktest/smt.txt, -smp 4,cores=2,threads=2; BUG-0127). Append-only.
+[nucleus] smp: 4 CPUs online
+[nucleus] smp: 2 threads a core
+[ktest] smt_topology ok
+[ktest] smt_busy_threads_spread ok
+BURROW:KTEST:OK

@@ -78,6 +78,7 @@ static void reset_fields(struct thread *t, const char *name, int pin) {
     t->cpu = 0;
     memset(t->dr, 0, sizeof t->dr);   /* W35-S06: a new thread, fork's child too, has no breakpoints */
     cputime_reset(t, 0);
+    t->left_cpu = 0;                  /* BUG-0127 */
     fpu_init_area(t->fx);
 }
 

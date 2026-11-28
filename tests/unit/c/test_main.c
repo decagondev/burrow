@@ -44,6 +44,7 @@ TEST(fbcon_draws_glyphs); TEST(fbcon_rgb565_and_scale); TEST(fbcon_tee_keeps_ear
 TEST(go_stack_layout); TEST(go_stack_sysinfo_ehdr);
 TEST(go_stack_split_words);
 TEST(drclean_keeps_what_gdb_sets); TEST(drclean_refusals);
+TEST(smt_shift_from_cpuid); TEST(smt_pick_prefers_an_idle_core); TEST(smt_move_off_a_shared_core);
 
 int main(void) {
     puts("[crc32]");    RUN(crc32_standard_check_value); RUN(crc32_empty);
@@ -94,6 +95,7 @@ int main(void) {
     puts("[lattrace]"); RUN(lattrace_sums_the_steps); RUN(lattrace_skips_bad_stamps);
     puts("[go_stack]"); RUN(go_stack_layout); RUN(go_stack_split_words); RUN(go_stack_sysinfo_ehdr);
     puts("[drclean]");  RUN(drclean_keeps_what_gdb_sets); RUN(drclean_refusals);
+    puts("[smt]");      RUN(smt_shift_from_cpuid); RUN(smt_pick_prefers_an_idle_core); RUN(smt_move_off_a_shared_core);
     printf("\n%d checks, %d failures\n", mt_checks, mt_failures);
     return mt_failures ? 1 : 0;
 }

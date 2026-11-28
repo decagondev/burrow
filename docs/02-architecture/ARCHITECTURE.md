@@ -975,6 +975,12 @@ because the network starts before the root is mounted. On the E73 it took
 a DHCP lease from a home router and answered pings in under 1 ms on its
 first run (2026-11-27).
 
+The demos on the Athlon also showed the scheduler placing two busy
+threads on one core's two hyperthreads while the other core idled
+(BUG-0127). Each CPU now knows its core (`nucleus/smt.c`, from CPUID):
+a kick goes to an idle core first, and a busy CPU whose hyperthread
+sibling is busy hands its thread to an idle core at a tick.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

@@ -663,7 +663,7 @@ UNIT_SRC := tests/unit/c/test_main.c $(wildcard tests/unit/c/test_*.c) \
 	$(filter-out common/serial.c,$(COMMON_C)) \
 	loader/manifest.c loader/memmap.c loader/palloc.c \
 	loader/image.c loader/elf_load.c loader/vmsetup.c loader/efi/efimap.c loader/efi/gopmode.c loader/efi/textlog.c \
-	nucleus/pmm.c nucleus/regions.c nucleus/go_stack.c nucleus/acpi.c nucleus/fbdesc.c nucleus/lattrace.c nucleus/irqroute.c nucleus/golog.c nucleus/drclean.c
+	nucleus/pmm.c nucleus/regions.c nucleus/go_stack.c nucleus/acpi.c nucleus/fbdesc.c nucleus/lattrace.c nucleus/irqroute.c nucleus/golog.c nucleus/drclean.c nucleus/smt.c
 UNIT_SRC := $(sort $(UNIT_SRC))
 
 $(BUILD)/unit_tests: $(UNIT_SRC) $(wildcard tests/unit/c/*.h loader/*.h loader/efi/*.h nucleus/*.h) $(COMMON_H) | $(BUILD)
@@ -2247,9 +2247,11 @@ run-doom: $(call run_img,go-doom) $(RUN_FW_DEP) $(BUILD)/doom-data.img
 
 # W20-S06: every suite on one CPU and on four (smp only on four). W27-S01:
 # the irq suite once more with kargs irq=pic, the 8259 kept (irq-pic.txt).
+# BUG-0127: smt only on four CPUs as two cores of two hyperthreads.
 ktest: $(patsubst %,$(BUILD)/ktest-%.img,$(KTEST_SUITES)) $(BUILD)/ktest-irq-pic.img
 	@for s in $(KTEST_SUITES) irq-pic; do for n in 1 4; do test $$s = smp -a $$n = 1 && continue; \
-		SMP=$$n QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/ktest-$$s.img tests/ktest/expect/$$s.txt || exit 1; done; done
+		test $$s = smt -a $$n = 1 && continue; cpus=$$n; test $$s = smt && cpus=4,cores=2,threads=2; \
+		SMP=$$cpus QEMU="$(QEMU)" tests/smoke/smoke.sh $(BUILD)/ktest-$$s.img tests/ktest/expect/$$s.txt || exit 1; done; done
 $(BUILD)/ktest-irq-pic.img: tests/ktest/irq.txt $(BOOT_PARTS)
 	echo irq=pic > $(BUILD)/kargs-irq-pic.txt
 	$(MKIMAGE_BOOT) -payload ktest=$< -payload kargs=$(BUILD)/kargs-irq-pic.txt >/dev/null

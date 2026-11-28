@@ -27,6 +27,7 @@
 #include "cpu.h"
 #include "kprintf.h"
 #include "lib_string.h"
+#include "smt.h"
 
 #define TRAMPOLINE_PA    0x8000ull        /* ap.asm's TRAMPOLINE_PA */
 #define SIPI_VECTOR      (TRAMPOLINE_PA >> 12)
@@ -91,10 +92,31 @@ static int build_boot_tables(uint64_t pa[3]) {
     return 0;
 }
 
+/* BUG-0127: how many low APIC ID bits name a hyperthread within its core
+ * (smt.c reads CPUID's answers); every CPU of a PC answers alike. */
+static uint32_t g_smt_shift;
+
+static uint32_t read_smt_shift(void) {
+    struct smt_cpuid q = {0};
+    uint32_t a, b, c, d;
+    cpuid(0, &q.max_leaf, &b, &c, &d);
+    if (q.max_leaf >= 0xB) cpuid(0xB, &q.b_eax, &q.b_ebx, &q.b_ecx, &d);   /* subleaf 0 */
+    cpuid(0x80000000u, &a, &b, &c, &d);
+    uint32_t max_ext = a;
+    if (max_ext >= 0x80000001u) {
+        cpuid(0x80000001u, &a, &b, &c, &d);
+        q.topoext = (c >> 22) & 1;
+    }
+    if (q.topoext && max_ext >= 0x8000001Eu) cpuid(0x8000001Eu, &a, &q.e1e_ebx, &c, &d);
+    else q.topoext = 0;
+    return smt_shift(&q);
+}
+
 static int start_ap(uint32_t index, uint8_t apic_id, struct ap_boot *b) {
     b->stack = g_ap_stack_top[index][0];
     b->arg = index;
     g_cpus[index].apic_id = apic_id;
+    g_cpus[index].core = (uint32_t)apic_id >> g_smt_shift;
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
     lapic_send_ipi(apic_id, ICR_INIT | ICR_LEVEL_ASSERT);
     time_busy_wait_ns(INIT_WAIT_NS);
@@ -111,6 +133,7 @@ static int start_ap(uint32_t index, uint8_t apic_id, struct ap_boot *b) {
 static void start_all(const struct acpi_info *m, struct ap_boot *b) {
     uint32_t self = lapic_read(LAPIC_ID) >> 24;
     g_cpus[0].apic_id = self;
+    g_cpus[0].core = self >> g_smt_shift;
     g_cpus[0].online = 1;
     for (uint32_t i = 0; i < m->ncpus; i++) {
         if (m->apic_id[i] == self) continue;
@@ -136,6 +159,7 @@ void smp_init(void) {
     const struct acpi_info *m = acpi_machine();
     trap_set_handler(VEC_WAKE, on_wake);
     tlb_init();
+    g_smt_shift = read_smt_shift();
     uint64_t tables[3] = {0, 0, 0};
     uint64_t tramp_bytes = (uint64_t)(ap_tramp_end - ap_tramp_start);
     const char *why = !m ? "no ACPI tables" : m->ncpus < 2 ? 0 : tramp_bytes > PAGE_4K ? "trampoline too big"
@@ -157,6 +181,8 @@ void smp_init(void) {
     for (int i = 0; i < 3; i++)
         if (tables[i]) frame_free(tables[i]);
     kprintf("[nucleus] smp: %u CPU%s online\n", g_online, g_online == 1 ? "" : "s");
+    if (g_smt_shift && g_online > 1)   /* BUG-0127 */
+        kprintf("[nucleus] smp: %u threads a core (apic id >> %u)\n", 1u << g_smt_shift, g_smt_shift);
 }
 
 void smp_mailbox_run(void) {

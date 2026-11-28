@@ -22,6 +22,7 @@
 #include "tlb.h"
 #include "cputime.h"
 #include "debugregs.h"
+#include "smt.h"
 
 #define MSR_FS_BASE 0xC0000100u
 /* An idle CPU polls this long for a kick before it halts (W20-S08): waking a
@@ -45,7 +46,8 @@ uint64_t sched_switch_count(void) { return __atomic_load_n(&g_switches, __ATOMIC
 static void schedule_locked(void) {
     struct percpu *c = this_cpu();
     uint64_t now = time_monotonic_ns();
-    struct thread *prev = c->current, *next = sched_pick(c, prev, now);
+    struct thread *prev = c->current, *next = c->give_up ? c->idle : sched_pick(c, prev, now);
+    c->give_up = 0;                     /* BUG-0127: smt_balance hands prev to another core */
     c->slice = 0;
     if (!prev->is_idle) sched_left(prev, now);   /* its virtual run time (sched_pick.c) */
     if (next == prev) {                 /* also: woken again before it could switch out */
@@ -84,15 +86,53 @@ void sched_start_tail(void) { spin_unlock(&g_sched_lock); }
  * spreads. A polling CPU sees the flag; a halted one also gets the IPI. The
  * flag is set before halted is read, as the idle loop sets halted before
  * reading the flag (both sequentially consistent): one of them sees the other. */
-void sched_kick(const struct thread *t) {
-    uint32_t self = this_cpu()->index, n = smp_cpu_count();
+static void kick_cpu(struct percpu *c) {
+    __atomic_store_n(&c->kicked, 1, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&c->halted, __ATOMIC_SEQ_CST)) lapic_send_ipi((uint8_t)c->apic_id, VEC_WAKE);
+}
+
+/* BUG-0127, lock held: every CPU's core, and whether it is busy (running a
+ * thread, kicked to run one, or not scheduling yet). */
+static uint32_t smt_fill(uint32_t core[SMP_MAX_CPUS], uint8_t busy[SMP_MAX_CPUS]) {
+    uint32_t n = smp_cpu_count();
     for (uint32_t i = 0; i < n; i++) {
-        struct percpu *c = &g_cpus[i];
-        if (i == self || !c->idle || c->current != c->idle || !sched_can_run_on(t, i) || c->kicked) continue;
-        __atomic_store_n(&c->kicked, 1, __ATOMIC_SEQ_CST);
-        if (__atomic_load_n(&c->halted, __ATOMIC_SEQ_CST)) lapic_send_ipi((uint8_t)c->apic_id, VEC_WAKE);
-        return;
+        const struct percpu *c = &g_cpus[i];
+        core[i] = c->core;
+        busy[i] = !c->idle || c->current != c->idle || c->kicked;
     }
+    return n;
+}
+
+/* Of the idle CPUs that may run t, one on an idle core first (BUG-0127). */
+void sched_kick(const struct thread *t) {
+    uint32_t self = this_cpu()->index, core[SMP_MAX_CPUS];
+    uint8_t busy[SMP_MAX_CPUS], cand[SMP_MAX_CPUS];
+    uint32_t n = smt_fill(core, busy);
+    for (uint32_t i = 0; i < n; i++)
+        cand[i] = i != self && !busy[i] && sched_can_run_on(t, i);
+    busy[self] = 1;                     /* it may run t itself */
+    struct smt_view v = { n, core, busy };
+    int i = smt_pick_idle(&v, cand);
+    if (i >= 0) kick_cpu(&g_cpus[i]);
+}
+
+/* BUG-0127, lock held, on a busy CPU's tick: when its core's other
+ * hyperthread is busy too and a whole core idles, its thread goes there.
+ * This CPU switches to its idle thread and leaves the thread alone for
+ * LEAVE_NS (sched_pick.c), so the kicked CPU picks it up. */
+static void smt_balance(struct percpu *c, uint64_t now) {
+    struct thread *t = c->current;
+    if (t == c->idle || t->pin_cpu != PIN_ANY) return;
+    uint32_t core[SMP_MAX_CPUS];
+    uint8_t busy[SMP_MAX_CPUS];
+    struct smt_view v = { smt_fill(core, busy), core, busy };
+    int j = smt_move_target(&v, c->index);
+    if (j < 0) return;
+    t->left_cpu = c->index + 1;
+    t->left_ns = now;
+    kick_cpu(&g_cpus[j]);
+    c->give_up = 1;
+    schedule_locked();
 }
 
 /* Idle and nothing to run: poll for a kick (or mailbox work) a little, then
@@ -132,6 +172,8 @@ void sched_on_tick(void) {
     if (c->index == 0) wake_sleepers();
     if (++c->slice >= TIMESLICE_TICKS || c->current == c->idle || sched_tick_preempts(c, time_monotonic_ns()))
         schedule_locked();
+    else
+        smt_balance(c, time_monotonic_ns());   /* BUG-0127 */
     spin_unlock(&g_sched_lock);
 }
 

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-27 — BUG-0127: threads placed by core
+Did:       `nucleus/smt.c` (pure: the hyperthread bits of an APIC ID from CPUID, an idle CPU on an idle core first, a move off a shared core), each CPU's `core` in `smp.c`, `sched_kick` choosing by core, and `smt_balance` on a busy CPU's tick handing its thread to an idle core; unit tests and a ktest suite `smt` on QEMU's `-smp 4,cores=2,threads=2`.
+Surprise:  QEMU gives a guest the hyperthread topology it is asked for under TCG and under KVM alike, so the move can be tested without a PC that has SMT; speed cannot (a vCPU pair is not a real core), so the test checks where the threads run, not how fast.
+Learned:   placing work at a wake-up is not enough when the threads that will stay busy are not yet known; a cheap check on each tick fixes what placement guessed wrong.
+Next:      the Athlon's `primes` and `smpdiag.sh` with the next stick; the server track to plan.
+Links:     BUG-0127
+
 ## 2026-11-27 — W36 done: M36, bare metal and speed
 Did:       the wave: a page fault's cost measured (S01: `user/faultbench`, `make fault-bench`, a fault's steps through `/dev/lattrace`), first touches answered on the dispatcher and filled in windows of 16 (S02), copy-on-write breaks in windows (S03), a Realtek RTL8111/8168 driver tested against a fake card, then on the E73's home network (S04), and M36 (S05): the benches re-run and Python's and Node's KVM budgets tightened, ARCHITECTURE.md §7.21, RISKS R-06, and the DATATOM demos again on the Athlon 200GE: Node's AES-GCM 112 to 420 MiB/s (the host 635), the pool 2.08x on four processes with 20 million points.
 Surprise:  the demo that started the wave was half a wrong measurement: with its 2 million points the host's Linux is slower on four processes too (0.35x), so "the pool faster on four" needed enough work to be fair. And `primes`' fall from 1.51x to 1.01x was its own two busy threads landing on one core's hyperthreads (BUG-0127), not a lost wake-up: masking idle CPUs' ticks under KVM lost nothing.

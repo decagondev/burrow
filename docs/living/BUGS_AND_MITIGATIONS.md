@@ -31,13 +31,13 @@ flowchart LR
 
 ## Open
 
-### BUG-0127: two busy threads can share one core's hyperthreads while another core idles
+### BUG-0127: two busy threads could share one core's hyperthreads while another core idled
 - Found: 2026-11-27, W36-S05's demos on the Athlon 200GE (2 cores, 4 threads): `primes` on four threads gained 1.01x (1.51x on 2026-11-25); `smpdiag.sh`'s `/proc/stat` showed all its time on `cpu1` and `cpu3`, while four separate processes used all four CPUs.
 - Severity: minor (a real PC with SMT, and only when fewer threads are busy than CPUs exist).
 - Symptom: `primes` deals numbers out by their remainder mod 4, so only its threads 1 and 3 have work (it reaches 1.99x under KVM on any number of CPUs); on the Athlon both ran on one core's two hyperthreads, so they gained nothing.
 - Root cause: the nucleus places threads without knowing which CPUs share a core: `sched_kick` tells the first idle CPU in index order. Nothing was lost (no wake-up went missing under KVM with idle ticks masked, tried and reverted), only placed badly.
-- Mitigation: none yet. Next: read each CPU's core from CPUID (leaf 0x8000001E on AMD, 0xB on Intel) at start-up and kick an idle CPU whose sibling is idle first.
-- Regression: none yet; `smpdiag.sh` on the DATATOM stick is the check on a real PC.
+- Fix: the nucleus learns which CPUs share a core (`nucleus/smt.c`, pure: how many low APIC ID bits name a hyperthread, from leaf 0xB's SMT level, else AMD's threads per core in leaf 0x8000001E, else none; `smp.c` gives each CPU its `core` and prints `smp: 2 threads a core` when there are any). `sched_kick` tells an idle CPU on a core with nothing busy first (`smt_pick_idle`). A kick alone cannot fix `primes`: its busy threads are placed while the light ones still run, so on a busy CPU's tick `smt_balance` (`sched.c`) checks whether its core's other hyperthread is busy too while a whole core idles (`smt_move_target`); then it kicks a CPU there, switches to its idle thread and leaves the thread alone for two ticks (`left_cpu`, `LEAVE_NS` in `sched_pick.c`), so the kicked CPU takes it. With no hyperthreads (the E73's i5, QEMU's default topology) every CPU is its own core and nothing moves.
+- Regression: `tests/unit/c/test_smt.c` (the shift from CPUID for Intel with SMT, an i5 without, Zen 1 and none; the placement and the move); ktest suite `smt` on QEMU `-smp 4,cores=2,threads=2` (`nucleus/ktest_smt.c`: two cores of two; four spinners, the two on one core kept and the others stopped, must end on both cores within 200 ms; it fails with `smt_balance` off). `smpdiag.sh` on the DATATOM stick is the check on a real PC.
 
 ### BUG-0126: under QEMU's TCG a single step onto a watched store never finishes
 - Found: 2026-11-27, W35-S07's debug-demo-smoke under TCG (after BUG-0125's fix it still hung the same way): gdb stopped at `break main`, `watch st.out`, `continue`; main's first instruction is the watched store, so gdb steps over its breakpoint with that very store, and the thread then ran in ring 3 for nine minutes with no request, not even the step's `#DB`.
