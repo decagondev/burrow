@@ -1,0 +1,22 @@
+# httpd-pledge.patch - busybox httpd unveils its document root, then
+# pledges what serving needs after start (W38-S04); its CGI programs get
+# execpromises. Applied by scripts/busybox.sh.
+# Docs: docs/04-plan/waves/WAVE-38-sandboxing.md.
+
+--- a/networking/httpd.c	2026-11-28 17:50:40.365777637 +0000
++++ b/networking/httpd.c	2026-11-28 17:50:40.365777637 +0000
+@@ -2891,6 +2891,14 @@
+ #if BB_MMU
+ 	if (!(opt & OPT_FOREGROUND))
+ 		bb_daemonize(0); /* don't change current directory */
++	/* Burrow (W38-S04): only the document root (and a CGI script's shell
++	 * and the configuration a SIGHUP reads) stay visible, then only what
++	 * serving needs; a CGI runs with "stdio rpath error". Linux has
++	 * neither call (ENOSYS), so their answers are ignored. */
++	syscall(0x4011, ".", "rx");
++	syscall(0x4011, "/bin/sh", "rx");
++	syscall(0x4011, DEFAULT_PATH_HTTPD_CONF, "r");
++	syscall(0x4010, "stdio rpath inet proc exec", "stdio rpath error");
+ 	mini_httpd(server_socket); /* never returns */
+ #else
+ 	mini_httpd_nommu(server_socket, argc, argv); /* never returns */

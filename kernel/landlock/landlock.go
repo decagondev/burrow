@@ -108,6 +108,21 @@ func (r *Ruleset) AddPort(port uint64, rights uint64) error {
 	return nil
 }
 
+// Clone is a copy of r that changes apart from it (nil for nil).
+func (r *Ruleset) Clone() *Ruleset {
+	if r == nil {
+		return nil
+	}
+	c := &Ruleset{FS: r.FS, Net: r.Net, Scoped: r.Scoped, paths: map[string]uint64{}, ports: map[uint16]uint64{}}
+	for k, v := range r.paths {
+		c.paths[k] = v
+	}
+	for k, v := range r.ports {
+		c.ports[k] = v
+	}
+	return c
+}
+
 // Domain is a process's stack of layers; immutable, shared by its children.
 type Domain struct {
 	layers []*Ruleset
@@ -122,13 +137,7 @@ func (d *Domain) Restrict(r *Ruleset) (*Domain, error) {
 	if n >= MaxLayers {
 		return nil, ErrTooMany
 	}
-	c := &Ruleset{FS: r.FS, Net: r.Net, Scoped: r.Scoped, paths: map[string]uint64{}, ports: map[uint16]uint64{}}
-	for k, v := range r.paths {
-		c.paths[k] = v
-	}
-	for k, v := range r.ports {
-		c.ports[k] = v
-	}
+	c := r.Clone()
 	nd := &Domain{layers: make([]*Ruleset, 0, n+1)}
 	if d != nil {
 		nd.layers = append(nd.layers, d.layers...)

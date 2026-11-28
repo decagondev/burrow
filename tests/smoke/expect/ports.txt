@@ -381,4 +381,23 @@ landlocktest: ioctl-dev ok
 landlocktest: scopes ok
 landlocktest: sandboxer ok
 landlocktest: ok
+pledgetest: setup ok
+pledgetest: stdio-open ok
+pledgetest: error ok
+pledgetest: rpath ok
+pledgetest: shrink ok
+pledgetest: execpromises ok
+pledgetest: exec ok
+pledgetest: fork ok
+pledgetest: proc ok
+pledgetest: prot-exec ok
+pledgetest: domains ok
+pledgetest: threads ok
+pledgetest: unveil-read ok
+pledgetest: unveil-create ok
+pledgetest: unveil-lock ok
+pledgetest: pledge-locks ok
+pledgetest: pledge-unveil ok
+pledgetest: unveil-exec ok
+pledgetest: ok
 burrow> poweroff

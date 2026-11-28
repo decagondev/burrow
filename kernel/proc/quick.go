@@ -48,7 +48,7 @@ func (s *System) quick(r Request, owed *reply) bool {
 	s.mu.Lock()
 	t := s.byTID[r.TID]
 	s.mu.Unlock()
-	if t == nil || t.signalReady() || t.p.holdsThreads() || !t.quickAllowed(r.Nr, r.Args) { // W35-S01, S02: stops are held in goroutines; W38-S02: seccomp
+	if t == nil || t.signalReady() || t.p.holdsThreads() || !t.quickAllowed(r.Nr, r.Args) || !t.p.pledgeQuick(r.Nr, r.Args) { // W35-S01, S02: stops are held in goroutines; W38-S02: seccomp
 		// unknown or gone: handle decides what to do; a signal to deliver may
 		// end the process (closing its files), too much for the dispatcher
 		return false

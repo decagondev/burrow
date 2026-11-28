@@ -171,5 +171,10 @@ type run /bin/landlocktest /tmp /bin/sandboxer
 key ret
 wait landlocktest: ok
 wait burrow>
+# W38-S04: pledge and unveil, after OpenBSD's regress cases
+type run /bin/pledgetest /tmp
+key ret
+wait pledgetest: ok
+wait burrow>
 type poweroff
 key ret

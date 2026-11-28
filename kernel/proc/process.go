@@ -4,8 +4,10 @@ import (
 	"encoding/binary"
 	"path"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"burrow/kernel/landlock"
 	"burrow/kernel/tty"
 )
 
@@ -32,23 +34,27 @@ type Process struct {
 	brkStart, brk uint64
 	mmapNext      uint64
 	cwd           string
-	umask         uint32               // umask(2); applied from W19-S04
-	nice          int                  // getpriority/setpriority (priority.go): kept, not weighed
-	persona       uint32               // personality(2) (W35-S05, personality.go): kept, read back
-	rlims         map[uint64][2]uint64 // limits it set (limits.go); fork copies them
-	cred          Cred                 // who it is (W19-S03, cred.go); the zero value is root
-	auid, ses     uint32               // login uid and session (W37-S02, loginuid.go); audit.Unset until set
-	timers        [3]itimer            // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
-	cpuWatch      bool                 // a goroutine watches the CPU-time timers (itimer.go)
-	ctty          *tty.TTY             // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
-	noCtty        bool                 // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)
-	argv, envp    []string             // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
-	start         time.Duration        // since boot (/proc/<pid>/stat's starttime)
-	ended         cpuTimes             // CPU time of its threads that have ended (cputime.go, W23-S02)
-	final         cpuTimes             // its own CPU time, fixed at exit before it is a zombie
-	finalRSS      uint64               // its memory at exit (wait4's ru_maxrss)
-	kids          cpuTimes             // its reaped children's CPU time, and theirs
-	semAdj        map[semKey]int       // SEM_UNDO's adjustments, applied at exit (sem.go, W23-S06)
+	umask         uint32                      // umask(2); applied from W19-S04
+	nice          int                         // getpriority/setpriority (priority.go): kept, not weighed
+	persona       uint32                      // personality(2) (W35-S05, personality.go): kept, read back
+	rlims         map[uint64][2]uint64        // limits it set (limits.go); fork copies them
+	cred          Cred                        // who it is (W19-S03, cred.go); the zero value is root
+	pledge        atomic.Pointer[pledgeState] // its promises (W38-S04, pledge.go); nil: none
+	execPledge    *pledgeState                // its execpromises (p.mu); nil: none
+	unveil        *landlock.Ruleset           // unveil's rules so far (p.mu); nil: unveil never called
+	unveilLocked  bool                        // unveil(NULL, NULL), or a pledge without "unveil"
+	auid, ses     uint32                      // login uid and session (W37-S02, loginuid.go); audit.Unset until set
+	timers        [3]itimer                   // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
+	cpuWatch      bool                        // a goroutine watches the CPU-time timers (itimer.go)
+	ctty          *tty.TTY                    // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
+	noCtty        bool                        // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)
+	argv, envp    []string                    // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
+	start         time.Duration               // since boot (/proc/<pid>/stat's starttime)
+	ended         cpuTimes                    // CPU time of its threads that have ended (cputime.go, W23-S02)
+	final         cpuTimes                    // its own CPU time, fixed at exit before it is a zombie
+	finalRSS      uint64                      // its memory at exit (wait4's ru_maxrss)
+	kids          cpuTimes                    // its reaped children's CPU time, and theirs
+	semAdj        map[semKey]int              // SEM_UNDO's adjustments, applied at exit (sem.go, W23-S06)
 	kidsRSS       uint64
 
 	children   map[int]*Process // live and zombie (s.mu)

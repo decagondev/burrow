@@ -151,6 +151,7 @@ func (t *Thread) forkFollowed(stack uint64, f *follow) int64 {
 	c.auid, c.ses = p.auid, p.ses // W37-S02: a login session's children stay in it
 	c.actions = p.actions         // pending signals are not inherited
 	c.undumpable = p.undumpable   // the mm's flag, as Linux copies it (W35-S02)
+	p.inheritPledgeLocked(c)      // W38-S04
 	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
 	p.mu.Unlock()
 	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID

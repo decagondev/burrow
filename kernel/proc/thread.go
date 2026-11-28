@@ -106,6 +106,11 @@ func (t *Thread) wakeLocked() {
 // syscall runs one call for t: every path (handle, quick, a traced call)
 // comes here, so audit sees them all (W37-S02, audit.go).
 func (t *Thread) syscall(nr uint64, a [6]uint64) (int64, bool) {
+	if pl := t.p.pledge.Load(); pl != nil { // W38-S04: the process's promises (pledge.go)
+		if v := t.pledgeCheck(pl, nr, a); !v.run {
+			return v.res, v.exited
+		}
+	}
 	if t.sec.Load() != nil { // W38-S02: the thread's seccomp chain decides first (secdecide.go)
 		v := t.seccompCheck(nr, a)
 		if !v.run {

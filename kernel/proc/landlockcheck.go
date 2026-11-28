@@ -9,6 +9,8 @@ package proc
 // open (TRUNCATE for ftruncate, IOCTL_DEV for a device's ioctl) are kept
 // on the open file, as Linux keeps them. Every refusal is an audit
 // `landlock` record. Never refuses anything to a process with no domain.
+// unveil's view (W38-S04, Cred.Unveil) is asked beside the domain for
+// paths, as one more layer; its refusals are records with "by": "unveil".
 
 import (
 	"io/fs"
@@ -22,16 +24,26 @@ import (
 // llAllow says whether c's domain lets want be done to name; a refusal is
 // recorded for p.
 func (p *Process) llAllow(c *Cred, name string, want uint64) bool {
-	if c.Landlock == nil || c.Landlock.Allowed(name, want) {
-		return true
+	if c.Landlock != nil && !c.Landlock.Allowed(name, want) {
+		p.llRecord(name, want)
+		return false
 	}
-	p.llRecord(name, want)
-	return false
+	if c.Unveil != nil && !c.Unveil.Allowed(name, want) {
+		p.llRecordBy(name, want, "unveil")
+		return false
+	}
+	return true
 }
 
-func (p *Process) llRecord(name string, want uint64) {
+func (p *Process) llRecord(name string, want uint64) { p.llRecordBy(name, want, "") }
+
+func (p *Process) llRecordBy(name string, want uint64, by string) {
 	if l := p.sys.audit; l != nil && l.Enabled() != 0 {
-		l.Emit(audit.TypeLandlock, p.subject(), audit.Fields{"path": "/" + name, "access": want})
+		f := audit.Fields{"path": "/" + name, "access": want}
+		if by != "" {
+			f["by"] = by
+		}
+		l.Emit(audit.TypeLandlock, p.subject(), f)
 	}
 }
 
@@ -80,16 +92,20 @@ func llOpen(info fs.FileInfo, flags int) uint64 {
 // llDenied is what an open file of info at name may not do later
 // (TRUNCATE, IOCTL_DEV), decided now.
 func (c *Cred) llDenied(name string, info fs.FileInfo) uint64 {
-	d := c.Landlock
-	if d == nil || info != nil && info.IsDir() {
+	if info != nil && info.IsDir() {
 		return 0
 	}
 	var no uint64
-	if !d.Allowed(name, landlock.Truncate) {
-		no |= landlock.Truncate
-	}
-	if info != nil && info.Mode()&fs.ModeDevice != 0 && !d.Allowed(name, landlock.IoctlDev) {
-		no |= landlock.IoctlDev
+	for _, d := range [...]*landlock.Domain{c.Landlock, c.Unveil} {
+		if d == nil {
+			continue
+		}
+		if !d.Allowed(name, landlock.Truncate) {
+			no |= landlock.Truncate
+		}
+		if info != nil && info.Mode()&fs.ModeDevice != 0 && d.Handles(landlock.IoctlDev) && !d.Allowed(name, landlock.IoctlDev) {
+			no |= landlock.IoctlDev
+		}
 	}
 	return no
 }
@@ -97,11 +113,15 @@ func (c *Cred) llDenied(name string, info fs.FileInfo) uint64 {
 // llReparent is a link or rename from one name to another: EXDEV when a
 // layer will not let it change directory.
 func (p *Process) llReparent(c *Cred, from, to string) error {
-	if c.Landlock == nil || c.Landlock.MayReparent(from, to) {
-		return nil
+	if c.Landlock != nil && !c.Landlock.MayReparent(from, to) {
+		p.llRecord(path.Dir(to), landlock.Refer)
+		return syscall.EXDEV
 	}
-	p.llRecord(path.Dir(to), landlock.Refer)
-	return syscall.EXDEV
+	if c.Unveil != nil && !c.Unveil.MayReparent(from, to) {
+		p.llRecordBy(path.Dir(to), landlock.Refer, "unveil")
+		return syscall.EXDEV
+	}
+	return nil
 }
 
 // llIoctlFree are the requests IOCTL_DEV never refuses (Linux's

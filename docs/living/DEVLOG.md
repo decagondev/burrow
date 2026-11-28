@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W38-S04: pledge and unveil
+Did:       `kernel/pledge` (promises over Linux's calls and arguments, compiled into a seccomp program; `Lacks`), pledge and unveil as calls 0x4010 and 0x4011 (`kernel/proc/pledge.go`; `<burrow/pledge.h>`), the promises' program on the process and checked before the threads' chains, unveil as a Landlock domain of its own beside S03's; `user/pledgetest` in `make ports-smoke`; busybox `httpd` pledged after start.
+Surprise:  the first boot's kill messages named the wrong promise: an `O_WRONLY` open "wanted rpath" and an `AF_UNIX` socket "inet", because a call whose arguments decide was named by its rule's first promise. `Lacks` now asks which one promise, added to the set, the compiled program would let through. And the host's landlocktest step from S03 failed when run twice: its directory survived the run before, so `mkdir` was `EEXIST`; the step now starts from an empty directory.
+Learned:   keeping pledge's program on the process, not on a thread's chain, is what makes execpromises simple: `execve` swaps one pointer, and seccomp's own chains, which `execve` must keep, are never touched.
+Suite:     `make ACCEL=kvm test-par`: all 129 jobs passed (66.4 min).
+Next:      S05, ASLR and W^X for programs.
+
 ## 2026-11-28 — W38-S03: Landlock
 Did:       `kernel/landlock` (rulesets, a domain of up to 16 layers, `REFER`'s rule, ports, scopes), Landlock's three calls at ABI 6 with the domain on `Cred`, and the checks at each place a right is asked: `execve`, `open`, the calls that make, remove, link and rename, truncate, a device's ioctl, TCP bind and connect, kill, an abstract socket's connect; audit `landlock` records. `user/landlocktest` and Linux's own `sandboxer` sample in `make ports-smoke`.
 Surprise:  Burrow passed all fourteen landlocktest cases on its first boot, including the three the host's Linux 6.6 (ABI 3) cannot run. The one bug was in the draft's error mapping (`llErrno(nil)` was `EINVAL`, so every `landlock_add_rule` failed), and the host test in `kernel/proc` caught it before any boot. Rules on resolved paths, not inodes, were enough for every case, because one walker makes every path canonical.

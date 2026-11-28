@@ -40,6 +40,7 @@ type Cred struct {
 	Secure     uint32           // securebits
 	NoNewPrivs bool             // PR_SET_NO_NEW_PRIVS: execve gains nothing
 	Landlock   *landlock.Domain // W38-S03: its layers (immutable, shared); nil: none
+	Unveil     *landlock.Domain // W38-S04: unveil's view, one layer (pledge.go); nil: all; dropped by execve
 }
 
 func (c Cred) clone() Cred {
