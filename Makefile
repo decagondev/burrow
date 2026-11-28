@@ -1042,7 +1042,7 @@ audit-ship-smoke-run: $(BUILD)/go-audit.img $(BUILD)/root-test.img $(BUILD)/audi
 unix-smoke:
 	@if [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory unix-smoke-run; \
 	else echo "UNIX SMOKE SKIP (make busybox builds what the root disk needs)"; fi
-unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(call xp,tests/smoke/expect/unix-1.txt) $(call xp,tests/smoke/expect/unix-2.txt)
+unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/auditverify $(call xp,tests/smoke/expect/unix-1.txt) $(call xp,tests/smoke/expect/unix-2.txt)
 	cp $(BUILD)/root-test.img $(OUT)/unix-test.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(UNIX_DRIVE) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img $(call xp,tests/smoke/expect/unix-1.txt) 120 tests/smoke/keys/unix-1.keys
@@ -1057,6 +1057,9 @@ unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(call xp,tests/smok
 	@! grep -aqE 'alicepw|Password: (burrow|root)' $(OUT)/smoke-unix-1.log $(OUT)/smoke-unix-2.log \
 		&& echo "UNIX ECHO PASS (no password reached the screen)" \
 		|| { echo "UNIX ECHO FAIL: a password was echoed"; exit 1; }
+	@rm -rf $(OUT)/unix-audit && mkdir -p $(OUT)/unix-audit && \
+		PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "rdump /var/log/audit $(OUT)/unix-audit" $(OUT)/unix-test.img >/dev/null 2>&1; \
+		python3 tests/smoke/unix-audit-check.py $(abspath $(BUILD)/auditverify) $(OUT)/unix-audit/audit
 # W24-S06 (M24): with the NETDATA disk (/opt/net) and the X disk
 # (/opt/x11) when they are built, and host port $(RUN_SSH_FWD) forwarded to
 # Burrow's 22: as root, /opt/net/bin/dropbear -R, then from the host
@@ -2148,9 +2151,12 @@ ssh-census:
 ssh-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/net-root/bin/dropbear ] && command -v ssh >/dev/null; then $(MAKE) --no-print-directory ssh-smoke-run; \
 	else echo "SSH SMOKE SKIP (make busybox ports net-ports, and an ssh client on the host)"; fi
-ssh-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img
+ssh-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/net-data.img $(BUILD)/auditverify
 	cp $(BUILD)/root-test.img $(OUT)/ssh-root.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" tests/smoke/ssh-smoke.sh $(BUILD) $(BUILD)/go-unix.img $(OUT)/ssh-root.img 420
+	@rm -rf $(OUT)/ssh-audit && mkdir -p $(OUT)/ssh-audit && \
+		PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "rdump /var/log/audit $(OUT)/ssh-audit" $(OUT)/ssh-root.img >/dev/null 2>&1; \
+		python3 tests/smoke/ssh-audit-check.py $(abspath $(BUILD)/auditverify) $(OUT)/ssh-audit/audit
 # The browser (W24-S04): `make browser` builds NetSurf's framebuffer front
 # end on libnsfb's X surface into build/net-root (scripts/browser.sh,
 # pinned downloads in ~/.cache/burrow-net; needs make x11 net-ports).

@@ -38,6 +38,13 @@ wait Retype
 type alicepw
 key ret
 wait changed
+# W37-S06: the rules the second boot loads: alice may not connect, and
+# a refused open is recorded.
+type mkdir -p /etc/audit; echo '-a always,deny -F arch=b64 -S connect -F uid=1001 -k net-deny' > /etc/audit/audit.rules
+key ret
+type echo '-a always,exit -F arch=b64 -S open,openat -F exit=-EACCES -k access' >> /etc/audit/audit.rules; echo wri''tten
+key ret
+wait written
 type exit
 key ret
 wait $ 

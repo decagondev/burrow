@@ -1,6 +1,7 @@
-// filter.go - which calls are recorded (W37-S02, S03): the rules in
-// order, the first that matches a finished call deciding (always records,
-// never does not), as Linux's exit list. MayWant is on every system
+// filter.go - which calls are recorded (W37-S02, S03) or refused (S06):
+// the exit rules in order, the first that matches a finished call
+// deciding (always records, never does not), as Linux's exit list; the
+// deny rules in order before the call, the first that matches refusing it. MayWant is on every system
 // call's path: with no rule, or audit off (-e 0), one atomic load; else a
 // bit in the union of what the always rules can match. Control takes
 // auditctl's lines: -a/-A/-w add, -d/-W delete, -D deletes all, -e 0|1|2
@@ -29,7 +30,8 @@ var (
 
 type filterState struct {
 	rules []*Rule
-	may   calls // what an always rule can match
+	may   calls // what an always or deny rule can match
+	deny  calls // what a deny rule can match
 	paths calls // calls a path rule can match: their paths are resolved first
 }
 
@@ -64,7 +66,7 @@ func (f *Filter) NeedsPaths(nr uint64) bool { return f.load().paths.has(nr) }
 // Decide says whether c is recorded, and with which keys.
 func (f *Filter) Decide(c *Call) (bool, []string) {
 	for _, r := range f.load().rules {
-		if r.match(c) {
+		if !r.Deny && r.match(c) {
 			return !r.Never, r.keys
 		}
 	}
@@ -175,6 +177,9 @@ func (f *Filter) set(rs []*Rule) {
 		m := r.mayMatch()
 		if !r.Never {
 			s.may.or(&m)
+		}
+		if r.Deny {
+			s.deny.or(&m)
 		}
 		if r.needsPaths() {
 			s.paths.or(&m)

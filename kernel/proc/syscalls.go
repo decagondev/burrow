@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"syscall"
 
+	"burrow/kernel/audit"
+
 	"gvisor.dev/gvisor/pkg/tcpip"
 )
 
@@ -138,6 +140,8 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 		} else {
 			n, err = w.WriteCancel(b, t.cancel()) // may block until a reader makes room
 		}
+	case audit.SubjectWriter: // /dev/audit: config and user records name their writer (W37-S06)
+		n, err = w.WriteAs(b, t.subject())
 	case Canceller:
 		n, err = w.WriteCancel(b, t.cancel())
 	case io.Writer: // a device or a writable file

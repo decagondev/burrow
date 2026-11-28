@@ -8,7 +8,9 @@ package proc
 // arguments and result, and what auditargs.go reads from its arguments
 // before the call (paths, a socket address, execve's argv) and after it
 // (an accepted peer); credentials before and after when the call changed
-// them; "denied" for EACCES and EPERM. Never changes what a call does.
+// them; "denied" for EACCES and EPERM. A deny rule (S06) refuses a call
+// with EACCES before it runs and records it with "action": "deny";
+// nothing else here changes what a call does.
 // Docs: docs/04-plan/waves/WAVE-37-audit.md.
 
 import (
@@ -61,6 +63,15 @@ func (t *Thread) audited(nr uint64, a [6]uint64) (int64, bool) {
 		c.Paths = p.auditResolve(nr, a)
 	}
 	c.Subj = t.subject()
+	if deny, keys := l.Denied(c); deny { // W37-S06: refused before it runs, always recorded
+		res := -int64(syscall.EACCES)
+		f["result"], f["success"], f["denied"], f["action"] = res, false, true, "deny"
+		if len(keys) > 0 {
+			f["key"] = keys
+		}
+		l.Emit(audit.TypeSyscall, c.Subj, f)
+		return res, false
+	}
 	before := subjIDs(c.Subj)
 	res, exited := t.run(nr, a)
 	c.Result, c.Exited = res, exited

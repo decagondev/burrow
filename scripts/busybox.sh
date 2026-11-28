@@ -3,7 +3,8 @@
 # Downloads the pinned source release once into $BUSYBOX_CACHE (default
 # ~/.cache/burrow-busybox), refuses it unless its sha256 matches the pin,
 # configures it from user/busybox.config on top of allnoconfig, builds it
-# static with musl-gcc out of tree, and copies the binary to <out> (and,
+# static with musl-gcc out of tree (from a copy with user/busybox-patches
+# applied, W37-S06), and copies the binary to <out> (and,
 # since W30-S03, its configuration to <out>.config).
 # Never builds inside the unpacked source and never runs anything from it
 # but its own Makefile. Docs: docs/04-plan/waves/WAVE-10-a-unix.md (S08).
@@ -34,6 +35,22 @@ if [ ! -d "$SRC" ]; then
   mkdir -p "$CACHE/src"
   tar -xjf "$TARBALL" -C "$CACHE/src" --no-same-owner
 fi
+
+# W37-S06: user/busybox-patches/*.patch on a copy of the source; when they
+# change, the copy and the build start again from the release.
+PATCHES="$(cd "$(dirname "$0")/.." && pwd)/user/busybox-patches"
+PSUM=$(cat "$PATCHES"/*.patch 2>/dev/null | sha256sum | cut -c1-16)
+PSRC="$CACHE/src-patched-$VERSION"
+if [ "$(cat "$PSRC/.burrow-patches" 2>/dev/null)" != "$PSUM" ]; then
+  rm -rf "$PSRC" "$BUILD"
+  cp -R "$SRC" "$PSRC"
+  for p in "$PATCHES"/*.patch; do
+    [ -f "$p" ] || continue
+    patch -s -p1 -d "$PSRC" < "$p" || { echo "busybox: $p does not apply"; exit 1; }
+  done
+  echo "$PSUM" > "$PSRC/.burrow-patches"
+fi
+SRC="$PSRC"
 
 # Configure: allnoconfig, then every option in busybox.config, then let
 # oldconfig settle the dependents. Rebuilt whenever busybox.config changes.

@@ -5,7 +5,9 @@
  * line by line and reports refusals. Usage:
  *   auditctl -l | -s | -D | -e 0|1|2 | -R <file>
  *   auditctl -a|-A|-d always|never,exit [-S call,..] [-F f<op>v] [-C a<op>b] [-k key]
+ *   auditctl -a|-A|-d always,deny -S call,.. [-F f<op>v] [-k key]   (W37-S06)
  *   auditctl -w|-W <path> [-p rwxa] [-k key]
+ *   auditctl -m <text>   (a user record, W37-S06)
  * Root's alone, as /dev/audit is. Never retries a refused line.
  * Docs: docs/04-plan/waves/WAVE-37-audit.md. */
 #include <errno.h>
@@ -101,7 +103,7 @@ static int load(const char *path) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "usage: auditctl -l | -s | -D | -e 0|1|2 | -R file | -a|-A|-d|-w|-W ...\n");
+        fprintf(stderr, "usage: auditctl -l | -s | -D | -e 0|1|2 | -R file | -m text | -a|-A|-d|-w|-W ...\n");
         return 2;
     }
     dev = open("/dev/audit", O_RDWR | O_NONBLOCK);

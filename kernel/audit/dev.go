@@ -1,11 +1,13 @@
-// dev.go - /dev/audit (W37-S02, S03): each open reads the record from the
-// oldest line the ring holds, waiting for more at its end (or EAGAIN with
-// O_NONBLOCK through Poll); a reader that fell behind gets one "lost"
+// dev.go - /dev/audit (W37-S02, S03, S06): each open reads the record from
+// the oldest line the ring holds, waiting for more at its end (or EAGAIN
+// with O_NONBLOCK through Poll); a reader that fell behind gets one "lost"
 // record first. Writing takes auditctl's control lines (filter.go), each
-// change recorded as a config record; a query's answer (-l, -s) or a
-// refusal's reason is the handle's next read, before any record, as a
-// netlink reply would be. Who may open it is devfs's mode (root's alone);
-// this file never checks a caller. Docs: docs/04-plan/waves/WAVE-37-audit.md.
+// change recorded as a config record with its writer's subject, and user
+// records (user.go: "user TYPE key=value ...", "-m text"); a query's
+// answer (-l, -s) or a refusal's reason is the handle's next read, before
+// any record, as a netlink reply would be. Who may open it is devfs's
+// mode (root's alone); this file never checks a caller.
+// Docs: docs/04-plan/waves/WAVE-37-audit.md.
 package audit
 
 import (
@@ -30,9 +32,12 @@ func (d Device) Open() (devfs.Device, error) {
 	return h, nil
 }
 
-func (d Device) Read([]byte) (int, error) { return 0, syscall.EAGAIN }
-func (d Device) Write(b []byte) (int, error) {
-	n, _, err := control(d.L, b)
+func (d Device) Read([]byte) (int, error)    { return 0, syscall.EAGAIN }
+func (d Device) Write(b []byte) (int, error) { return d.WriteAs(b, nil) }
+
+// WriteAs is Write by a known writer (SubjectWriter).
+func (d Device) WriteAs(b []byte, s *Subject) (int, error) {
+	n, _, err := control(d.L, b, s)
 	return n, err
 }
 
@@ -78,8 +83,12 @@ func (h *reader) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 	}
 }
 
-func (h *reader) Write(b []byte) (int, error) {
-	n, reply, err := control(h.l, b)
+func (h *reader) Write(b []byte) (int, error) { return h.WriteAs(b, nil) }
+
+// WriteAs is Write by a known writer (SubjectWriter): kernel/proc passes
+// the calling thread's subject, which config and user records carry.
+func (h *reader) WriteAs(b []byte, s *Subject) (int, error) {
+	n, reply, err := control(h.l, b, s)
 	h.mu.Lock()
 	h.reply = reply
 	h.mu.Unlock()
@@ -104,8 +113,9 @@ func (h *reader) Poll() (int16, <-chan struct{}) {
 }
 
 // control applies each line of b; the first it refuses ends the write
-// with its errno, the lines before it staying applied, each recorded.
-func control(l *Log, b []byte) (int, string, error) {
+// with its errno, the lines before it staying applied, each recorded
+// with who wrote it (subj, nil when unknown).
+func control(l *Log, b []byte, subj *Subject) (int, string, error) {
 	var reply strings.Builder
 	for _, line := range strings.Split(string(b), "\n") {
 		line = strings.TrimSpace(line)
@@ -116,15 +126,25 @@ func control(l *Log, b []byte) (int, string, error) {
 			reply.WriteString(l.status())
 			continue
 		}
+		if f, isUser, err := userLine(line); isUser {
+			if err != nil {
+				reply.WriteString("error: " + err.Error() + "\n")
+				return 0, reply.String(), errnoOf(err)
+			}
+			if l.Enabled() != 0 { // -e 0: dropped, as Linux drops them
+				l.Emit(TypeUser, subj, f)
+			}
+			continue
+		}
 		out, err := l.Control(line)
 		if err != nil {
-			l.Emit(TypeAudit, nil, Fields{"op": "config", "line": line, "error": err.Error()})
+			l.Emit(TypeAudit, subj, Fields{"op": "config", "line": line, "error": err.Error()})
 			reply.WriteString("error: " + err.Error() + "\n")
 			return 0, reply.String(), errnoOf(err)
 		}
 		reply.WriteString(out)
 		if out == "" { // a change, not a query
-			l.Emit(TypeAudit, nil, Fields{"op": "config", "line": line, "rules": l.Rules(), "enabled": l.Enabled()})
+			l.Emit(TypeAudit, subj, Fields{"op": "config", "line": line, "rules": l.Rules(), "enabled": l.Enabled()})
 		}
 	}
 	return len(b), reply.String(), nil

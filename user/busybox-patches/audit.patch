@@ -1,0 +1,129 @@
+# audit.patch - user records for Burrow's audit log (W37-S06): busybox
+# login, su and passwd write USER_LOGIN, USER_AUTH, USER_START and
+# USER_CHAUTHTOK lines to /dev/audit beside their syslog calls, and
+# login sets /proc/self/loginuid (include/burrow_audit.h). Applied by
+# scripts/busybox.sh. Docs: docs/04-plan/waves/WAVE-37-audit.md.
+diff -ruN a/include/burrow_audit.h b/include/burrow_audit.h
+--- a/include/burrow_audit.h	1970-01-01 01:00:00.000000000 +0100
++++ b/include/burrow_audit.h	2026-11-28 07:33:00.681955484 +0000
+@@ -0,0 +1,36 @@
++/* burrow_audit.h - user records for Burrow's audit log (W37-S06): one
++ * line "user TYPE key=value ..." written to /dev/audit, as libaudit's
++ * audit_log_acct_message sends Linux's; and the login uid, as
++ * pam_loginuid sets it. Both do nothing where they cannot open the file
++ * (not root, or not Burrow), so the programs run anywhere as before. */
++#ifndef BURROW_AUDIT_H
++#define BURROW_AUDIT_H 1
++#include <stdarg.h>
++
++static void burrow_audit(const char *type, const char *fmt, ...)
++{
++	va_list p;
++	char *msg, *line;
++	int fd = open("/dev/audit", O_WRONLY | O_CLOEXEC);
++	if (fd < 0)
++		return;
++	va_start(p, fmt);
++	if (vasprintf(&msg, fmt, p) < 0) msg = xstrdup("?");
++	va_end(p);
++	line = xasprintf("user %s %s\n", type, msg);
++	full_write(fd, line, strlen(line));
++	close(fd);
++	free(line);
++	free(msg);
++}
++
++static void burrow_loginuid(uid_t uid)
++{
++	char buf[sizeof(unsigned) * 3 + 1];
++	int fd = open("/proc/self/loginuid", O_WRONLY | O_CLOEXEC);
++	if (fd < 0)
++		return;
++	full_write(fd, buf, sprintf(buf, "%u", (unsigned)uid));
++	close(fd);
++}
++#endif
+diff -ruN a/loginutils/login.c b/loginutils/login.c
+--- a/loginutils/login.c	2026-11-28 07:33:00.681955484 +0000
++++ b/loginutils/login.c	2026-11-28 07:33:00.681955484 +0000
+@@ -69,6 +69,7 @@
+ #include "libbb.h"
+ #include "common_bufsiz.h"
+ #include <syslog.h>
++#include "burrow_audit.h"
+ 
+ #if ENABLE_SELINUX
+ # include <selinux/selinux.h>  /* for is_selinux_enabled()  */
+@@ -520,6 +521,8 @@
+ 		puts("Login incorrect");
+ 		syslog(LOG_WARNING, "invalid password for '%s'%s",
+ 					username, fromhost);
++		burrow_audit("USER_LOGIN", "op=login acct=\"%s\" exe=\"/bin/login\" terminal=%s res=failed",
++					username, short_tty);
+ 		if (++count == 3) {
+ 			if (ENABLE_FEATURE_CLEAN_UP)
+ 				free(fromhost);
+@@ -558,6 +561,10 @@
+ 	fchown(0, pw->pw_uid, pw->pw_gid);
+ 	fchmod(0, 0600);
+ 
++	burrow_loginuid(pw->pw_uid);
++	burrow_audit("USER_LOGIN", "op=login id=%u acct=\"%s\" exe=\"/bin/login\" terminal=%s res=success",
++				(unsigned)pw->pw_uid, username, short_tty);
++
+ 	/* We trust environment only if we run by root */
+ 	if (ENABLE_LOGIN_SCRIPTS && run_by_root)
+ 		run_login_script(pw, full_tty);
+diff -ruN a/loginutils/passwd.c b/loginutils/passwd.c
+--- a/loginutils/passwd.c	2026-11-28 07:33:00.681955484 +0000
++++ b/loginutils/passwd.c	2026-11-28 07:33:00.681955484 +0000
+@@ -39,6 +39,7 @@
+ 
+ #include "libbb.h"
+ #include <syslog.h>
++#include "burrow_audit.h"
+ 
+ static char* new_password(const struct passwd *pw, uid_t myuid, const char *algo)
+ {
+@@ -57,6 +58,7 @@
+ 		encrypted = pw_encrypt(orig, pw->pw_passwd, 1); /* returns malloced str */
+ 		if (strcmp(encrypted, pw->pw_passwd) != 0) {
+ 			syslog(LOG_WARNING, "incorrect password for %s", pw->pw_name);
++			burrow_audit("USER_CHAUTHTOK", "op=chauthtok acct=\"%s\" exe=\"/bin/passwd\" res=failed", pw->pw_name);
+ 			pause_after_failed_login();
+ 			puts("Incorrect password");
+ 			goto err_ret;
+@@ -229,6 +231,7 @@
+ 	if (rc < 0)
+ 		bb_error_msg_and_die("can't update password file %s", filename);
+ 	bb_info_msg("password for %s changed by %s", name, myname);
++	burrow_audit("USER_CHAUTHTOK", "op=chauthtok acct=\"%s\" exe=\"/bin/passwd\" res=success", name);
+ 
+ 	/*if (ENABLE_FEATURE_CLEAN_UP) free(newp); - can't, it may be non-malloced */
+  skip:
+diff -ruN a/loginutils/su.c b/loginutils/su.c
+--- a/loginutils/su.c	2026-11-28 07:33:00.681955484 +0000
++++ b/loginutils/su.c	2026-11-28 07:33:00.681955484 +0000
+@@ -45,6 +45,7 @@
+ 
+ #include "libbb.h"
+ #include <syslog.h>
++#include "burrow_audit.h"
+ 
+ #if ENABLE_FEATURE_SU_CHECKS_SHELLS
+ /* Return 1 if SHELL is a restricted shell (one not returned by
+@@ -141,11 +142,14 @@
+ 		if (ENABLE_FEATURE_SU_SYSLOG)
+ 			syslog(LOG_NOTICE, "%c %s %s:%s",
+ 				'+', tty, old_user, opt_username);
++		burrow_audit("USER_AUTH", "op=su acct=\"%s\" exe=\"/bin/su\" res=success", opt_username);
++		burrow_audit("USER_START", "op=su acct=\"%s\" exe=\"/bin/su\" res=success", opt_username);
+ 	} else {
+  fail:
+ 		if (ENABLE_FEATURE_SU_SYSLOG)
+ 			syslog(LOG_NOTICE, "%c %s %s:%s",
+ 				'-', tty, old_user, opt_username);
++		burrow_audit("USER_AUTH", "op=su acct=\"%s\" exe=\"/bin/su\" res=failed", opt_username);
+ 		pause_after_failed_login();
+ 		bb_simple_error_msg_and_die("incorrect password");
+ 	}

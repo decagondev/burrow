@@ -1,0 +1,131 @@
+# dropbear-audit.patch - user records for Burrow's audit log (W37-S06):
+# dropbear writes USER_AUTH and USER_LOGIN lines to /dev/audit beside its
+# own log lines for password and public-key logins, and sets the
+# session child's /proc/self/loginuid before it becomes the user
+# (src/burrow_audit.h). Applied by scripts/net-ports.sh.
+# Docs: docs/04-plan/waves/WAVE-37-audit.md.
+diff -ruN a/src/burrow_audit.h b/src/burrow_audit.h
+--- a/src/burrow_audit.h	1970-01-01 01:00:00.000000000 +0100
++++ b/src/burrow_audit.h	2026-11-28 07:34:00.889942936 +0000
+@@ -0,0 +1,45 @@
++/* burrow_audit.h - user records for Burrow's audit log (W37-S06): one
++ * line "user TYPE key=value ..." written to /dev/audit beside dropbear's
++ * own log line, and the login uid set for a session's child, as
++ * pam_loginuid does. Both do nothing where the file cannot be opened
++ * (not root, or not Burrow: the smokes run dropbear on the host too). */
++#ifndef BURROW_AUDIT_H
++#define BURROW_AUDIT_H 1
++#include <fcntl.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++
++static void burrow_audit(const char *type, const char *fmt, ...)
++{
++	char line[512];
++	va_list p;
++	int n, fd = open("/dev/audit", O_WRONLY | O_CLOEXEC);
++	if (fd < 0)
++		return;
++	n = snprintf(line, sizeof(line), "user %s ", type);
++	va_start(p, fmt);
++	n += vsnprintf(line + n, sizeof(line) - n - 1, fmt, p);
++	va_end(p);
++	if (n > (int)sizeof(line) - 2)
++		n = sizeof(line) - 2;
++	line[n++] = '\n';
++	if (write(fd, line, n) < 0) {
++		/* nothing to do: the record is lost, as a syslog line can be */
++	}
++	close(fd);
++}
++
++static void burrow_loginuid(unsigned uid)
++{
++	char buf[16];
++	int fd = open("/proc/self/loginuid", O_WRONLY | O_CLOEXEC);
++	if (fd < 0)
++		return;
++	if (write(fd, buf, snprintf(buf, sizeof(buf), "%u", uid)) < 0) {
++		/* not Burrow, or not root: no login uid */
++	}
++	close(fd);
++}
++#endif
+diff -ruN a/src/svr-authpasswd.c b/src/svr-authpasswd.c
+--- a/src/svr-authpasswd.c	2026-11-28 07:34:00.889942936 +0000
++++ b/src/svr-authpasswd.c	2026-11-28 07:34:00.893942934 +0000
+@@ -30,6 +30,7 @@
+ #include "dbutil.h"
+ #include "auth.h"
+ #include "runopts.h"
++#include "burrow_audit.h"
+ 
+ #if DROPBEAR_SVR_PASSWORD_AUTH
+ 
+@@ -120,6 +121,8 @@
+ 					"Password auth succeeded for '%s' from %s",
+ 					ses.authstate.pw_name,
+ 					svr_ses.addrstring);
++			burrow_audit("USER_AUTH", "op=password acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=success", ses.authstate.pw_name, svr_ses.addrstring);
++			burrow_audit("USER_LOGIN", "op=login acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=success", ses.authstate.pw_name, svr_ses.addrstring);
+ 			send_msg_userauth_success();
+ 		}
+ 	} else {
+@@ -127,6 +130,8 @@
+ 				"Bad password attempt for '%s' from %s",
+ 				ses.authstate.pw_name,
+ 				svr_ses.addrstring);
++		burrow_audit("USER_AUTH", "op=password acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=failed", ses.authstate.pw_name, svr_ses.addrstring);
++		burrow_audit("USER_LOGIN", "op=login acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=failed", ses.authstate.pw_name, svr_ses.addrstring);
+ 		send_msg_userauth_failure(0, 1);
+ 	}
+ }
+diff -ruN a/src/svr-authpubkey.c b/src/svr-authpubkey.c
+--- a/src/svr-authpubkey.c	2026-11-28 07:34:00.889942936 +0000
++++ b/src/svr-authpubkey.c	2026-11-28 07:34:00.893942934 +0000
+@@ -65,6 +65,7 @@
+ #include "packet.h"
+ #include "algo.h"
+ #include "runopts.h"
++#include "burrow_audit.h"
+ 
+ #if DROPBEAR_SVR_PUBKEY_AUTH
+ 
+@@ -229,6 +230,8 @@
+ 					ses.authstate.pw_name,
+ 					signkey_name_from_type(keytype, NULL), fp,
+ 					svr_ses.addrstring);
++			burrow_audit("USER_AUTH", "op=pubkey acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=success", ses.authstate.pw_name, svr_ses.addrstring);
++			burrow_audit("USER_LOGIN", "op=login acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=success", ses.authstate.pw_name, svr_ses.addrstring);
+ 			send_msg_userauth_success();
+ 		}
+ #if DROPBEAR_PLUGIN
+@@ -241,6 +244,7 @@
+ 		dropbear_log(LOG_WARNING,
+ 				"Pubkey auth bad signature for '%s' with key %s from %s",
+ 				ses.authstate.pw_name, fp, svr_ses.addrstring);
++		burrow_audit("USER_AUTH", "op=pubkey acct=\"%s\" exe=\"/opt/net/bin/dropbear\" addr=%s res=failed", ses.authstate.pw_name, svr_ses.addrstring);
+ 		send_msg_userauth_failure(0, 1);
+ 	}
+ 	m_free(fp);
+diff -ruN a/src/svr-chansession.c b/src/svr-chansession.c
+--- a/src/svr-chansession.c	2026-11-28 07:34:00.889942936 +0000
++++ b/src/svr-chansession.c	2026-11-28 07:34:00.893942934 +0000
+@@ -36,6 +36,7 @@
+ #include "x11fwd.h"
+ #include "agentfwd.h"
+ #include "runopts.h"
++#include "burrow_audit.h"
+ #include "auth.h"
+ 
+ /* Handles sessions (either shells or programs) requested by the client */
+@@ -984,6 +985,7 @@
+ 	/* We can only change uid/gid as root ... */
+ 	if (getuid() == 0) {
+ 
++		burrow_loginuid(ses.authstate.pw_uid);
+ 		if ((setgid(ses.authstate.pw_gid) < 0) ||
+ 			(initgroups(ses.authstate.pw_name, 
+ 						ses.authstate.pw_gid) < 0)) {

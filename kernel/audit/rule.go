@@ -1,6 +1,6 @@
 // rule.go - one audit rule in auditctl's words (W37-S03): "-a|-A
-// always|never,exit" with -S calls, -F <field><op><value>, -C
-// <field><op><field> and -k keys, or a watch "-w <path> -p rwxa -k key".
+// always|never,exit" (or S06's "always,deny", deny.go) with -S calls, -F
+// <field><op><value>, -C <field><op><field> and -k keys, or a watch "-w <path> -p rwxa -k key".
 // parseRule turns the words into a Rule and Rule.String lists it as
 // Linux's auditctl -l does (src/auditctl-listing.c: the head, the arch,
 // -S in call-number order or "all", the fields in the order given with -1
@@ -142,6 +142,7 @@ type cond struct {
 // Rule is one parsed rule.
 type Rule struct {
 	Never  bool
+	Deny   bool   // always,deny: refused before the call (S06)
 	all    bool   // every call (no -S, or -S all)
 	nrs    calls  // the -S calls when !all
 	conds  []cond // in the order given; a kKey cond marks where the keys go
@@ -168,8 +169,10 @@ func parseRule(w []string) (*Rule, error) {
 	case "always,exit", "exit,always":
 	case "never,exit", "exit,never":
 		r.Never = true
+	case "always,deny", "deny,always":
+		r.Deny = true
 	default:
-		return nil, errf("%s %s: only the exit list, always or never", w[0], w[1])
+		return nil, errf("%s %s: only the exit list, always or never, or always,deny", w[0], w[1])
 	}
 	for i := 2; i < len(w); i += 2 {
 		if i+1 >= len(w) {
@@ -311,6 +314,9 @@ func (r *Rule) check() error {
 	}
 	if hasPerm && !hasPath {
 		return errf("perm wants a path or dir field")
+	}
+	if r.Deny {
+		return r.checkDeny()
 	}
 	return nil
 }

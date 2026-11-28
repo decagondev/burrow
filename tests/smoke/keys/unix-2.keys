@@ -1,6 +1,15 @@
 # The M19 demo, second boot (W19-S06): alice, added on the first boot,
 # logs in with the password root gave her; burrow's home is closed to her;
-# burrow's link is still there for burrow.
+# burrow's link is still there for burrow. W37-S06: a wrong password
+# first (a failed login's record), and alice's connect refused by the
+# deny rule the first boot put in /etc/audit/audit.rules.
+wait login: 
+type alice
+key ret
+wait Password:
+type wrongpw
+key ret
+wait Login incorrect
 wait login: 
 type alice
 key ret
@@ -14,6 +23,9 @@ wait /home/alice
 type ls /home/burrow
 key ret
 wait Permission denied
+type wget -q -O- http://127.0.0.1:1/; echo wget do''ne
+key ret
+wait wget done
 type exit
 key ret
 wait burrow> 

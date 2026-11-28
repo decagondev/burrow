@@ -152,6 +152,8 @@ func (r *Rule) String() string {
 	b.WriteString("-a ")
 	if r.Never {
 		b.WriteString("never,exit")
+	} else if r.Deny {
+		b.WriteString("always,deny")
 	} else {
 		b.WriteString("always,exit")
 	}

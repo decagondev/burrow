@@ -159,3 +159,36 @@ func BenchmarkAuditWantsNoRule(b *testing.B) {
 		}
 	}
 }
+
+// W37-S06: a deny rule refuses a matching call with EACCES before it
+// runs (an open that would succeed creates nothing) and records it; the
+// same call by another user runs.
+func TestAuditDenyRule(t *testing.T) {
+	r, l, read := auditRig(t)
+	root := r.spawn()
+	u := r.user(1000)
+	if err := l.Apply("-a always,deny -S getpid,open -F uid=1000 -k nope"); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.call(u, nrGetpidAudit); got != -int64(syscall.EACCES) {
+		t.Fatalf("user's getpid = %d, want EACCES", got)
+	}
+	if got := r.call(u, nrOpenAudit, r.str(u, scratch, "/tmp/made"), oWRONLY|0o100); got != -int64(syscall.EACCES) {
+		t.Fatalf("user's open(O_CREAT) = %d, want EACCES", got)
+	}
+	if got := r.call(root, nrGetpidAudit); got != int64(root.PID) {
+		t.Fatalf("root's getpid = %d", got)
+	}
+	if e := r.call(root, nrOpenAudit, r.str(root, scratch, "/tmp/made"), 0); e != -int64(syscall.ENOENT) {
+		t.Fatalf("the denied open created its file: open = %d", e)
+	}
+	recs := syscalls(read())
+	if len(recs) != 2 {
+		t.Fatalf("%d records, want the two refusals: %v", len(recs), recs)
+	}
+	for _, m := range recs {
+		if m["action"] != "deny" || m["denied"] != true || m["result"] != float64(-13) || fmt.Sprint(m["key"]) != "[nope]" {
+			t.Errorf("record: %v", m)
+		}
+	}
+}

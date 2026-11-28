@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37-S06: refusals and user records
+Did:       deny rules (`-a always,deny -S ...`, refused with EACCES before the call and recorded with `action: deny`; `kernel/audit/deny.go`), user records written to `/dev/audit` with the writer's subject added by the kernel (`user.go`, `audit.SubjectWriter`), patches to busybox login/su/passwd and dropbear that write them, `/etc/audit/audit.rules` loaded at boot; `unix-smoke` and `ssh-smoke` check the records.
+Surprise:  nothing in the kernel; the busybox patch first named a value with a space unquoted (`op=change password`), which the kernel's parser rightly refused, and called a helper busybox does not export.
+Learned:   a program should never be trusted to say who it is: taking the subject from the writing thread, as Linux's netlink does from the socket's credentials, leaves the program to say only what happened, and `-m` from a shell is as good a record as login's.
+Suite:     127 jobs; two timing selftests on one CPU ran over under the suite's load (mem-smoke's sleep, 114 ms for 100..110; ports-dl-smoke's one-shots, 183 ms for 90..130) and passed when run alone.
+Next:      W37-S07, M37.
+
 ## 2026-11-28 — W37-S05: shipping the record
 Did:       `user/go/root/auditshipd`: the stored log's lines in RFC 5424 frames over RFC 5425 TLS, a cursor by mac, the window sent again on a new connection, anchors every minute and at a stop; root sets the wall clock (`proc/setclock.go`) and busybox `ntpd` steps it; `make audit-ship-smoke` with a Python collector and NTP responder on the host. BUG-0129 fixed on the way.
 Surprise:  the shipper saw the log's first lines and never another: an ext2 file open for reading had kept its inode from the open since W19 (BUG-0129). Writers through system calls had hidden it, sharing their contents with readers; the audit store writes from the kernel and shares nothing. And S04's prefill for `audit-smoke` had never filled anything: debugfs writes a file of zeros as a hole, so the guest still filled the whole disk and the suite timed it out on both CPU counts; the prefill is now bytes that are not zero.

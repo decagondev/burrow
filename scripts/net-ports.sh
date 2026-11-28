@@ -87,10 +87,16 @@ echo "net-ports: curl $CURL (mbedTLS) -> $OUT/bin/curl"
 # dropbear (W24-S02): the server, its client, key maker and scp as four
 # static programs (a FAT disk holds no links for a multi-call binary); no
 # PAM, no login records, no zlib; options in user/net/localoptions.h.
-if [ ! -f "$CACHE/stamp/dropbear-$DROPBEAR" ] || [ "$ROOT/user/net/localoptions.h" -nt "$CACHE/stamp/dropbear-$DROPBEAR" ]; then
+# W37-S06: user/net/patches/dropbear-*.patch (audit's user records) on the copy.
+if [ ! -f "$CACHE/stamp/dropbear-$DROPBEAR" ] || [ "$ROOT/user/net/localoptions.h" -nt "$CACHE/stamp/dropbear-$DROPBEAR" ] \
+   || [ -n "$(find "$ROOT/user/net/patches" -name 'dropbear-*.patch' -newer "$CACHE/stamp/dropbear-$DROPBEAR" 2>/dev/null)" ]; then
   log="$CACHE/build/dropbear.log"
   rm -rf "$CACHE/build/dropbear" && cp -R "$CACHE/src/dropbear-$DROPBEAR" "$CACHE/build/dropbear"
   cp "$ROOT/user/net/localoptions.h" "$CACHE/build/dropbear/localoptions.h"
+  for p in "$ROOT"/user/net/patches/dropbear-*.patch; do
+    [ -f "$p" ] || continue
+    patch -s -p1 -d "$CACHE/build/dropbear" < "$p" || { echo "net-ports: $p does not apply"; exit 1; }
+  done
   (cd "$CACHE/build/dropbear" && ./configure --host=x86_64-linux-musl CC="$CC" AR="$AR" --enable-static     --disable-zlib --disable-pam --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx     --disable-pututline --disable-pututxline > "$log" 2>&1) || fail "dropbear configure" "$log"
   make -C "$CACHE/build/dropbear" -j"$JOBS" PROGRAMS="dropbear dbclient dropbearkey scp" >> "$log" 2>&1 || fail "dropbear" "$log"
   touch "$CACHE/stamp/dropbear-$DROPBEAR"
