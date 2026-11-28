@@ -104,6 +104,9 @@ The same AMD Athlon 200GE (2 cores, 4 threads, 16 GB) ran the demo stick's `run-
 | 64 MiB written to the FAT stick | 0.5 MiB/s | 0.4 MiB/s (FAT writes are slow: BACKLOG E33) |
 
 `smpdiag.sh` on the stick showed four processes using all four CPUs at once, and nothing busy at idle.
+With BUG-0127 fixed (2026-11-28) the Athlon prints `smp: 2 threads a core`
+at start-up and `primes` on four threads is 2x again: its two busy threads
+now run on different cores.
 
 ## What to send back
 

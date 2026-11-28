@@ -18,7 +18,7 @@ Links:     BUG-xxxx, ADR-xxxx
 Did:       `nucleus/smt.c` (pure: the hyperthread bits of an APIC ID from CPUID, an idle CPU on an idle core first, a move off a shared core), each CPU's `core` in `smp.c`, `sched_kick` choosing by core, and `smt_balance` on a busy CPU's tick handing its thread to an idle core; unit tests and a ktest suite `smt` on QEMU's `-smp 4,cores=2,threads=2`.
 Surprise:  QEMU gives a guest the hyperthread topology it is asked for under TCG and under KVM alike, so the move can be tested without a PC that has SMT; speed cannot (a vCPU pair is not a real core), so the test checks where the threads run, not how fast.
 Learned:   placing work at a wake-up is not enough when the threads that will stay busy are not yet known; a cheap check on each tick fixes what placement guessed wrong.
-Next:      the Athlon's `primes` and `smpdiag.sh` with the next stick; the server track to plan.
+Next:      the server track to plan. (2026-11-28: on the Athlon the stick printed `smp: 2 threads a core` and `primes` gained 2x, up from 1.01x.)
 Links:     BUG-0127
 
 ## 2026-11-27 — W36 done: M36, bare metal and speed
