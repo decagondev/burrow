@@ -356,7 +356,7 @@ Why: the real PCs' onboard Ethernet has no cable to plug into, and a Wi-Fi drive
 - Later: iPhone tethering (Apple's own protocol, `ipheth`, needing the phone's trust pairing) · USB Ethernet adapters (Realtek RTL8153) · real Wi-Fi by chip (a TP-Link dongle: AR9271 is the open, easier one; Realtek ones are harder) with WPA2 through `wpa_supplicant`.
 
 ## E30 A secure server
-*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); `docs/research/SECURITY_AND_SERVER.md`]
+*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
 
 - [ ] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules).
 - [ ] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, ASLR and W^X, so that services run with only what they need.
