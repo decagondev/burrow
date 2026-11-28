@@ -48,6 +48,9 @@ func sysConnectFn(t *Thread, a [6]uint64) (int64, bool) {
 	if l == nil {
 		return ok(-int64(syscall.ECONNREFUSED))
 	}
+	if name[0] == 0 && p.llScopedAbstract(l) { // W38-S03: an abstract name outside a scoped layer
+		return ok(-int64(syscall.EPERM))
+	}
 	return ok(t.connectTo(s, l, f.flags&oNonblock == 0))
 }
 

@@ -18,6 +18,7 @@ import (
 	"sync"
 	"syscall"
 
+	"burrow/kernel/landlock"
 	"burrow/kernel/vfs"
 )
 
@@ -29,7 +30,8 @@ const (
 // listenQ is a listener's queue of connections nobody accepted yet.
 type listenQ struct {
 	backlog int
-	cred    peerCred // who listened: SO_PEERCRED for the clients
+	cred    peerCred         // who listened: SO_PEERCRED for the clients
+	ll      *landlock.Domain // ...and its Landlock domain: an abstract name's scope (W38-S03)
 	pending []*sockEnd
 	changed chan struct{}
 }
@@ -207,7 +209,7 @@ func (p *Process) makeSocketNode(rel string) int64 {
 		return -int64(syscall.EROFS)
 	}
 	c := p.Cred()
-	if err := p.mayCreate(&c, rel); err != nil { // W19-S04
+	if err := p.mayMake(&c, rel, fs.ModeSocket); err != nil { // W19-S04; W38-S03: MAKE_SOCK
 		return errno(err)
 	}
 	return p.sys.onOK(errno(m.MakeSocketAs(rel, p.newAttrs(&c, rel, 0o777, false))), func() { p.sys.noteCreated(rel, false) })
@@ -232,7 +234,7 @@ func sysListenFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	backlog := min(max(int(int32(a[1])), 0), somaxconn)
 	if s.lis == nil {
-		s.lis = &listenQ{cred: p.peerCred(), changed: make(chan struct{})}
+		s.lis = &listenQ{cred: p.peerCred(), ll: p.Cred().Landlock, changed: make(chan struct{})}
 	}
 	s.lis.backlog = backlog
 	s.lis.notify()

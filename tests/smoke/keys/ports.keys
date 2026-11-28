@@ -166,5 +166,10 @@ type run /bin/scload -- /bin/ls /etc/seccomp
 key ret
 wait docker-default.json
 wait burrow>
+# W38-S03: Landlock, every case of ABI 6, and Linux's sandboxer sample
+type run /bin/landlocktest /tmp /bin/sandboxer
+key ret
+wait landlocktest: ok
+wait burrow>
 type poweroff
 key ret

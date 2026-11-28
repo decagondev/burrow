@@ -13,6 +13,8 @@ import (
 	"encoding/binary"
 	"slices"
 	"syscall"
+
+	"burrow/kernel/landlock"
 )
 
 // keep is -1 as an id argument: leave that id as it is.
@@ -34,9 +36,10 @@ type ids [4]uint32
 type Cred struct {
 	UID, GID   ids
 	Groups     []uint32
-	Caps       caps   // W38-S01
-	Secure     uint32 // securebits
-	NoNewPrivs bool   // PR_SET_NO_NEW_PRIVS: execve gains nothing
+	Caps       caps             // W38-S01
+	Secure     uint32           // securebits
+	NoNewPrivs bool             // PR_SET_NO_NEW_PRIVS: execve gains nothing
+	Landlock   *landlock.Domain // W38-S03: its layers (immutable, shared); nil: none
 }
 
 func (c Cred) clone() Cred {
@@ -146,6 +149,8 @@ func (p *Process) peerCred() peerCred {
 func (p *Process) mayKill(t *Process, sig int) bool {
 	from, to := p.Cred(), t.Cred()
 	switch {
+	case p.llScoped(landlock.ScopeSignal, t): // W38-S03: outside a signal-scoped layer, whatever the ids
+		return false
 	case from.capable(capKill), sig == sigCONT && p.SID == t.SID:
 		return true
 	}

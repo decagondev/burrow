@@ -4,13 +4,14 @@
 # typed on the USB keyboard, run by tests/smoke/unix-desktop.sh. The stick is
 # uba: its boot partition named, never mounted; the root, net and X
 # partitions found by label; the hardware report written to the root. Then
-# the same session as unix-desktop.txt. Append-only.
+# the same session as unix-desktop.txt. Append-only (the stick's size
+# follows its 64 MiB boot partition since W38-S02).
 BURROW:EFI:OK
 [nucleus] irq ok (isa lines 0-15 on vectors 20-2f, i/o apic
 BURROW:NUCLEUS:OK
 BURROW:GO:OK goroutine says 42
 [driver] INFO: ps2: no device
-[xhci] INFO: uba: 259 MiB in 512-byte blocks
+[xhci] INFO: uba: 289 MiB in 512-byte blocks
 [xhci] INFO: port 1: super-speed 46f4:0001 "QEMU USB HARDDRIVE"; interface 0: storage uba
 [xhci] INFO: port 5: high-speed 0627:0001 "QEMU USB Keyboard"; interface 0: keyboard
 [block] INFO: uba: GPT, boot partition "BURROWBOOT"

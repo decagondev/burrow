@@ -157,6 +157,7 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	d := newFile(f, nil)
 	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
 	d.notes, d.noteDir = p.sys, exists && info.IsDir()
+	d.llNo = c.llDenied(name, info) // W38-S03: TRUNCATE, IOCTL_DEV, decided at open
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()
@@ -183,8 +184,10 @@ func (p *Process) mayOpen(c *Cred, name string, info fs.FileInfo, exists bool, f
 		return 0
 	case exists && !c.allows(info, accessWant(flags)):
 		return -int64(syscall.EACCES)
+	case exists && !p.llAllow(c, name, llOpen(info, flags)): // W38-S03
+		return -int64(syscall.EACCES)
 	case !exists && flags&oCreat != 0:
-		return errno(p.mayCreate(c, name))
+		return errno(p.mayMake(c, name, 0))
 	case exists && accessWant(flags)&mayWrite != 0 && !c.capable(capFsetid) && info.Mode().IsRegular():
 		m := info.Mode()
 		drop := m & fs.ModeSetuid
@@ -352,7 +355,7 @@ func (p *Process) mkdirAt(dirfd, nameVA uint64, mode uint32) int64 {
 		return -int64(syscall.EEXIST) // before permission, as Linux: mkdir -p / (BUG-0031)
 	}
 	c := p.Cred()
-	if err := p.mayCreate(&c, name); err != nil {
+	if err := p.mayMake(&c, name, fs.ModeDir); err != nil {
 		return errno(err)
 	}
 	return p.sys.onOK(errno(wfs.MkdirAs(name, p.newAttrs(&c, name, unixToMode(mode), true))), func() { p.sys.noteCreated(name, true) })

@@ -14,6 +14,7 @@ import (
 	"path"
 	"syscall"
 
+	"burrow/kernel/landlock"
 	"burrow/kernel/vfs"
 )
 
@@ -52,6 +53,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if err := p.permit(&cred, file, mayExec); err != nil { // W19-S04
 		return errno(err)
 	}
+	if !p.llAllow(&cred, file, landlock.Execute) { // W38-S03
+		return -int64(syscall.EACCES)
+	}
 	prog, head, err := s.openProgram(file)
 	if err != nil {
 		return errno(err)
@@ -63,6 +67,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if run != file { // the interpreter runs instead
 		if err := p.permit(&cred, run, mayExec); err != nil {
 			return errno(err)
+		}
+		if !p.llAllow(&cred, run, landlock.Execute) {
+			return -int64(syscall.EACCES)
 		}
 		if prog, _, err = s.openProgram(run); err != nil {
 			return errno(err)

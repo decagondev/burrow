@@ -30,6 +30,8 @@ type file struct {
 
 	notes   *System // set for a file opened by path: its last close is IN_CLOSE_* (inotifywatch.go)
 	noteDir bool    // ...and whether it is a directory
+
+	llNo uint64 // Landlock rights decided at open and refused (TRUNCATE, IOCTL_DEV; landlockcheck.go)
 }
 
 func newFile(f fs.File, console io.Writer) *file {

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W38-S03: Landlock
+Did:       `kernel/landlock` (rulesets, a domain of up to 16 layers, `REFER`'s rule, ports, scopes), Landlock's three calls at ABI 6 with the domain on `Cred`, and the checks at each place a right is asked: `execve`, `open`, the calls that make, remove, link and rename, truncate, a device's ioctl, TCP bind and connect, kill, an abstract socket's connect; audit `landlock` records. `user/landlocktest` and Linux's own `sandboxer` sample in `make ports-smoke`.
+Surprise:  Burrow passed all fourteen landlocktest cases on its first boot, including the three the host's Linux 6.6 (ABI 3) cannot run. The one bug was in the draft's error mapping (`llErrno(nil)` was `EINVAL`, so every `landlock_add_rule` failed), and the host test in `kernel/proc` caught it before any boot. Rules on resolved paths, not inodes, were enough for every case, because one walker makes every path canonical.
+Learned:   a test that runs the real calls through the dispatcher on a real VFS finds what a pure package's tests cannot: the glue's error mapping.
+Suite:     `make ACCEL=kvm test-par`: 127 of 129 jobs passed. usb-desktop-smoke failed on both CPU counts: S02's 64 MiB boot partition made the M27 stick 289 MiB, and `usb-desktop.txt` named its old 259 (S02's suite had used a stick built before the change). With the size line corrected it passed alone: `SMP=4 make ACCEL=kvm usb-desktop-smoke`, and `SMP=1`.
+Next:      S04, pledge and unveil.
+
 ## 2026-11-28 — W38-S02: seccomp-bpf
 Did:       `kernel/seccomp` (Linux's checker, an interpreter, a chain whose strictest answer wins, Linux's allow cache), `seccomp(2)` and `PR_SET_SECCOMP` per thread (`kernel/proc/seccomp.go`), every action at the top of `Thread.syscall` (`secdecide.go`: SIGSYS forced with its `_sigsys`, TRACE stops, audit `seccomp` records), `/proc` status lines; `user/go/seccomp`, a compiler for Docker's JSON profiles, and `scload`; `user/seccomptest`; `strace --seccomp-bpf` in strace-smoke.
 Surprise:  everything was written and checked against the host's Linux while S01's suite ran, outside the tree: the compiled Docker profile was accepted by the host's kernel and gave Docker's answers before Burrow ran it, and on Burrow seccomptest's sixteen cases, scload's probes and strace's own filter passed on their first boot. The profile compiles to 1171 instructions; without Linux's allow cache every call would run them in Go.

@@ -46,7 +46,10 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 	if err := p.mayRemove(&c, from, src); err != nil { // W19-S04: both directories, the sticky rule on both names
 		return errno(err)
 	}
-	if err := p.mayCreate(&c, to); err != nil {
+	if err := p.llReparent(&c, from, to); err != nil { // W38-S03: REFER
+		return errno(err)
+	}
+	if err := p.mayMake(&c, to, src.Mode()); err != nil {
 		return errno(err)
 	}
 	if dst != nil {

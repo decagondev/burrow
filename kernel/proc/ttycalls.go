@@ -6,6 +6,7 @@ import (
 	"syscall"
 	"time"
 
+	"burrow/kernel/landlock"
 	"burrow/kernel/tty"
 )
 
@@ -93,6 +94,9 @@ const (
 func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 	a[1] = uint64(uint32(a[1])) // the request is an unsigned int: musl's int arrives sign-extended (BUG-0019)
 	f := p.fds.get(a[0])
+	if f != nil && f.llNo&landlock.IoctlDev != 0 && !llIoctlFree[a[1]] { // W38-S03
+		return ok(-int64(syscall.EACCES))
+	}
 	if f == nil {
 		return ok(-int64(syscall.EBADF))
 	}

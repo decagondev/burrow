@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"burrow/kernel/landlock"
 	"burrow/kernel/vfs"
 )
 
@@ -122,10 +123,30 @@ func (p *Process) mayCreate(c *Cred, name string) error {
 	return p.permit(c, path.Dir(name), mayWrite|mayExec)
 }
 
-// mayRemove is mayCreate plus the sticky bit's rule, for victim (name's file).
+// mayMake is mayCreate for a new file of mode m, with Landlock's MAKE_*
+// right on the directory (W38-S03).
+func (p *Process) mayMake(c *Cred, name string, m fs.FileMode) error {
+	if err := p.mayCreate(c, name); err != nil {
+		return err
+	}
+	if !p.llAllow(c, path.Dir(name), llMake(m)) {
+		return syscall.EACCES
+	}
+	return nil
+}
+
+// mayRemove is mayCreate plus the sticky bit's rule, for victim (name's
+// file), and Landlock's REMOVE_* right on the directory.
 func (p *Process) mayRemove(c *Cred, name string, victim fs.FileInfo) error {
 	if err := p.mayCreate(c, name); err != nil {
 		return err
+	}
+	rm := uint64(landlock.RemoveFile)
+	if victim.IsDir() {
+		rm = landlock.RemoveDir
+	}
+	if !p.llAllow(c, path.Dir(name), rm) {
+		return syscall.EACCES
 	}
 	dir, err := fs.Stat(p.sys.files, path.Dir(name))
 	if err != nil {

@@ -12,10 +12,11 @@ import "encoding/json"
 
 // Record types.
 const (
-	TypeSyscall = "syscall" // a call a filter asked for, with what its points noted
-	TypeAudit   = "audit"   // audit's own start, configuration and losses
-	TypePower   = "power"   // a restart or power-off (reboot.go)
-	TypeSeccomp = "seccomp" // a seccomp filter's kill, or an answer it asked to log (W38-S02)
+	TypeSyscall  = "syscall"  // a call a filter asked for, with what its points noted
+	TypeAudit    = "audit"    // audit's own start, configuration and losses
+	TypePower    = "power"    // a restart or power-off (reboot.go)
+	TypeSeccomp  = "seccomp"  // a seccomp filter's kill, or an answer it asked to log (W38-S02)
+	TypeLandlock = "landlock" // an access a Landlock domain refused (W38-S03)
 )
 
 // Unset is an auid or session id never set (Linux's (uid_t)-1).

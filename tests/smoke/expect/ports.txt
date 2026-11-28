@@ -365,4 +365,20 @@ scload: x32 getpid refused ok
 scload: probe ok
 burrow> run /bin/scload -- /bin/ls /etc/seccomp
 docker-default.json
+burrow> run /bin/landlocktest /tmp /bin/sandboxer
+landlocktest: setup ok
+landlocktest: abi ok
+landlocktest: refusals ok
+landlocktest: tree ok
+landlocktest: execute ok
+landlocktest: truncate ok
+landlocktest: refer ok
+landlocktest: refer-granted ok
+landlocktest: layers ok
+landlocktest: inherit ok
+landlocktest: tcp ok
+landlocktest: ioctl-dev ok
+landlocktest: scopes ok
+landlocktest: sandboxer ok
+landlocktest: ok
 burrow> poweroff

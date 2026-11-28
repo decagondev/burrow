@@ -10,6 +10,7 @@ package proc
 // links (FAT, devfs) say EPERM. Docs: POSIX_COVERAGE.md.
 
 import (
+	"io/fs"
 	"syscall"
 
 	"burrow/kernel/vfs"
@@ -44,7 +45,7 @@ func (p *Process) symlinkAt(targetVA, dirfd, nameVA uint64) int64 {
 		return -int64(syscall.EPERM)
 	}
 	c := p.Cred()
-	if err := p.mayCreate(&c, name); err != nil {
+	if err := p.mayMake(&c, name, fs.ModeSymlink); err != nil {
 		return errno(err)
 	}
 	return p.sys.onOK(errno(l.Symlink(target, name, p.newAttrs(&c, name, 0o777, false))), func() { p.sys.noteCreated(name, false) })
@@ -85,7 +86,10 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	if !c.owns(src) && !c.allows(src, mayRead|mayWrite) {
 		return -int64(syscall.EPERM) // protected_hardlinks
 	}
-	if err := p.mayCreate(&c, to); err != nil {
+	if err := p.llReparent(&c, from, to); err != nil { // W38-S03: REFER
+		return errno(err)
+	}
+	if err := p.mayMake(&c, to, src.Mode()); err != nil {
 		return errno(err)
 	}
 	l, ok := p.sys.files.(linkFS)

@@ -6,6 +6,7 @@ import (
 	"syscall"
 	"time"
 
+	"burrow/kernel/landlock"
 	"burrow/kernel/vfs"
 )
 
@@ -229,6 +230,8 @@ func sysFtruncateFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EBADF))
 	case int64(a[1]) < 0:
 		return ok(-int64(syscall.EINVAL))
+	case f.llNo&landlock.Truncate != 0: // W38-S03: decided at open
+		return ok(-int64(syscall.EACCES))
 	}
 	t, isT := f.f.(interface{ Truncate(int64) error })
 	if !isT {

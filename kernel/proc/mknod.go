@@ -9,6 +9,7 @@ package proc
 // Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
+	"io/fs"
 	"syscall"
 
 	"burrow/kernel/vfs"
@@ -73,7 +74,7 @@ func (p *Process) mkfifoAt(dirfd, nameVA uint64, mode uint32) int64 {
 		return -int64(syscall.EPERM)
 	}
 	c := p.Cred()
-	if err := p.mayCreate(&c, name); err != nil {
+	if err := p.mayMake(&c, name, fs.ModeNamedPipe); err != nil {
 		return errno(err)
 	}
 	return p.sys.onOK(errno(m.MakeFifoAs(name, p.newAttrs(&c, name, unixToMode(mode&0o7777), false))), func() { p.sys.noteCreated(name, false) })

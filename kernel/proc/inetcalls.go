@@ -12,6 +12,8 @@ import (
 
 	"gvisor.dev/gvisor/pkg/tcpip"
 	"gvisor.dev/gvisor/pkg/waiter"
+
+	"burrow/kernel/landlock"
 )
 
 // inetFD is fd's inet socket and description, if fd is one.
@@ -78,6 +80,9 @@ func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.capable(capNetBindService) {
 		return -int64(syscall.EACCES) // BUG-0088; CAP_NET_BIND_SERVICE since W38-S01
 	}
+	if s.typ == sockStream && !p.llPort(addr.Port, landlock.BindTCP) { // W38-S03
+		return -int64(syscall.EACCES)
+	}
 	if err := s.ep.Bind(addr); err != nil {
 		return inetErrno(err)
 	}
@@ -105,6 +110,8 @@ func (t *Thread) inetConnect(s *inetSock, f *file, va, n uint64) int64 {
 		return 0
 	case unspec:
 		return -int64(syscall.EAFNOSUPPORT)
+	case s.typ == sockStream && !t.p.llPort(addr.Port, landlock.ConnectTCP): // W38-S03
+		return -int64(syscall.EACCES)
 	}
 	err := s.ep.Connect(addr)
 	switch err.(type) {
