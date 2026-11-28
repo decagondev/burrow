@@ -77,6 +77,7 @@ func (f *FS) change(opName, name string, op func() error) error {
 	}
 	err := op()
 	f.pending = true
+	f.changes.Add(1) // BUG-0129: open readers look at their inode again
 	if err != nil {
 		return pathErr(opName, name, err)
 	}

@@ -1,0 +1,34 @@
+# W37-S05: shipping the audit log (tests/smoke/audit-ship.sh). The clock
+# starts in 2020, so auditshipd's TLS check refuses the collector's new
+# certificate until busybox ntpd sets the clock from the host; then a rule
+# on execve and 60 programs (a rotation, and the collector cutting the
+# first connection after 40 lines), a clean stop with its anchor, and a
+# restart that goes on from the cursor.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type auditshipd -anchor 5s 2>/tmp/ship1.err &
+key ret
+wait #
+type sleep 4; grep -q 'not yet valid' /tmp/ship1.err && echo refused while the clock is 20''20
+key ret
+wait refused while the clock is 2020
+type ntpd -n -q -p host:@NTPPORT@ && date +%Y | grep -qv 2020 && echo clock se''t
+key ret
+wait clock set
+type auditctl -a always,exit -F arch=b64 -S execve -k run; for i in $(seq 60); do /bin/true; done; sleep 8; echo ran do''ne
+key ret
+wait ran done
+type pkill -TERM auditshipd; sleep 3; grep -hE 'connected|lost|stopped' /tmp/ship1.err
+key ret
+wait auditshipd: stopped after
+type auditshipd -anchor 5s 2>/tmp/ship2.err & sleep 6; pkill -TERM auditshipd; sleep 3; grep -hE 'to ship|stopped' /tmp/ship2.err
+key ret
+wait lines to ship after the cursor
+wait auditshipd: stopped after
+type poweroff
+key ret

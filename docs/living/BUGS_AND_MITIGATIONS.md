@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0129: a file open for reading on ext2 never saw what was written after its open
+- Found: 2026-11-28, W37-S05's audit-ship-smoke: auditshipd read the audit log's first 8 lines and then nothing more, while the kernel went on appending 67 lines to it.
+- Severity: major (`tail -f` and every reader that follows a growing file on an ext2 root, the audit shipper among them; and a reader of a file rewritten whole read the old blocks).
+- Root cause: since W19-S01 an open ext2 file kept the inode it read at open, its block map and (W33-S01) its page-cache generation, so its size and blocks never changed while it stayed open. Writers that share proc's contents (wshare.go) hid it for files written through a system call while the reader was open, but not the kernel's own writers (the audit store) or a reader opened before a writer.
+- Fix: every operation through `FS.change` counts in `FS.changes`; a file whose count is behind reads its inode again before its next read, seek, stat or cached page, takes the page cache's current generation, and makes a new block map if the inode changed (`fs/ext2/file.go`'s `state`, under a lock of its own: reads run on many threads at once). A file removed since keeps what it had. A volume nothing writes pays one atomic load per read.
+- Regression: `TestBUG0129ReaderSeesLaterWrites` (`kernel/fs/ext2/reader_test.go`: an append past a block and a whole rewrite seen by an open reader, with and without the page cache; e2fsck); `make audit-ship-smoke`.
+
 ### BUG-0128: a full ext2 never told a writer: writes went on into memory and hung
 - Found: 2026-11-28, W37-S04's audit-smoke: `dd if=/dev/zero of=/fill` on a 64 MiB ext2 root never ended; the syncer warned `flush: write fill: ext2: no space left on device` every 5 s and SysRq's dump showed `dd` in `wfile.Write` waiting for the file's lock.
 - Severity: major (any program filling an ext2 volume: it neither stops nor learns why, and the kernel's memory fills with its pages).

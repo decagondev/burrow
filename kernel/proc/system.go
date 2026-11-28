@@ -55,6 +55,7 @@ type System struct {
 	power                func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
 	cache                PageCache           // the page cache (SetPageCache, W33-S01), or nil
 	audit                *audit.Log          // the security record (SetAudit, W37-S02), or nil
+	setClock             func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go

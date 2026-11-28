@@ -4,8 +4,8 @@ package proc
 // clock_getres, gettimeofday and time; and sleeping on them (W29-S01:
 // clock_nanosleep, and nanosleep through it). The realtime clocks are wall time:
 // the RTC driver sets the nucleus's wall clock at boot, and the Go
-// runtime's time.Now reads it. Every other clock counts from boot. Nobody
-// may set a clock (clock_settime, settimeofday: -EPERM). Docs:
+// runtime's time.Now reads it. Every other clock counts from boot. Root
+// sets the wall clock in setclock.go (W37-S05). Docs:
 // POSIX_COVERAGE.md.
 
 import (
@@ -106,8 +106,6 @@ func sysTimeFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(sec)
 }
 
-func sysSetClockFn(*Process, [6]uint64) (int64, bool) { return ok(-int64(syscall.EPERM)) }
-
 const (
 	clockProcessCPU = 2 // CPU-time clocks: no sleeping on them here
 	clockThreadCPU  = 3
@@ -152,7 +150,6 @@ func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
 func init() {
 	for nr, h := range map[uint64]handler{
 		229: sysClockGetresFn, 96: sysGettimeofdayFn, 201: sysTimeFn,
-		227: sysSetClockFn, 164: sysSetClockFn, // clock_settime, settimeofday
 	} {
 		table[nr] = h
 	}

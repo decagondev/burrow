@@ -16,6 +16,7 @@ import (
 	"io"
 	"io/fs"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -44,6 +45,7 @@ type FS struct {
 	now     func() time.Time
 	cache   *pagecache.Cache // regular files read through it (W33-S01), or nil
 	vol     uint64           // this volume in the cache
+	changes atomic.Uint64    // operations through change (BUG-0129, file.go's refresh)
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.
 	ReadOnlyFeatures bool
@@ -192,7 +194,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 		}
 		return &dir{fsys: f, info: f.info(base(name), in), ents: ents}, nil
 	}
-	fl := &file{fsys: f, in: in, name: base(name), m: newBlockMap(f, in)}
+	fl := &file{fsys: f, in: in, name: base(name), m: newBlockMap(f, in), seen: f.changes.Load()}
 	if f.cache != nil && in.isReg() {
 		fl.gen = f.cache.Gen(f.cacheFile(in))
 	}

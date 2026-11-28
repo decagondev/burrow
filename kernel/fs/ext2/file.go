@@ -3,26 +3,55 @@ package ext2
 // file.go - open files and directories (W19-S01): a file reads through its
 // block map (io.ReaderAt, which lazy execve wants, W18-S02) and seeks; a
 // directory lists its entries in on-disk order (fs.ReadDirFile). Never
-// writes. Docs: WAVE-19-unix.md.
+// writes. BUG-0129: after any change on the volume a file reads its inode
+// again before its next read, seek or stat, so it sees what was written
+// since its open (tail -f, auditshipd); a file removed since keeps what
+// it had. Lock order: a file's mu, then the FS's. Docs: WAVE-19-unix.md.
 
 import (
 	"io"
 	"io/fs"
+	"sync"
 
 	"burrow/kernel/pagecache"
 )
 
 type file struct {
 	fsys *FS
-	in   *inode
 	name string
-	m    *blockMap
 	off  int64
-	gen  pagecache.Gen // the file's generation in the page cache at open (W33-S01)
+	mu   sync.Mutex // in, m, gen and seen: ReadAt runs on many threads at once
+	in   *inode
+	m    *blockMap
+	gen  pagecache.Gen // the file's generation in the page cache (W33-S01)
+	seen uint64        // fsys.changes when in was read
 }
 
-func (f *file) Stat() (fs.FileInfo, error) { return f.fsys.info(f.name, f.in), nil }
-func (f *file) Close() error               { return nil }
+// state is the file as it is now: its inode read again if the volume
+// changed since, its block map new if the inode did.
+func (f *file) state() (*inode, *blockMap, pagecache.Gen) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if n := f.fsys.changes.Load(); n != f.seen && f.in.isReg() {
+		f.fsys.mu.RLock()
+		in, err := f.fsys.inode(f.in.ino)
+		if err == nil && f.fsys.cache != nil {
+			f.gen = f.fsys.cache.Gen(f.fsys.cacheFile(in))
+		}
+		f.fsys.mu.RUnlock()
+		if err == nil && in.isReg() && in.links > 0 && in.dtime == 0 && (in.size != f.in.size || in.raw != f.in.raw) {
+			f.in, f.m = in, newBlockMap(f.fsys, in)
+		}
+		f.seen = n
+	}
+	return f.in, f.m, f.gen
+}
+
+func (f *file) Stat() (fs.FileInfo, error) {
+	in, _, _ := f.state()
+	return f.fsys.info(f.name, in), nil
+}
+func (f *file) Close() error { return nil }
 
 func (f *file) Read(p []byte) (int, error) {
 	n, err := f.ReadAt(p, f.off)
@@ -37,12 +66,13 @@ func (f *file) ReadAt(p []byte, off int64) (int, error) {
 	if off < 0 {
 		return 0, &fs.PathError{Op: "read", Path: f.name, Err: fs.ErrInvalid}
 	}
+	in, m, gen := f.state()
 	var n int
 	var err error
-	if c := f.fsys.cache; c != nil && f.in.isReg() {
-		n, err = c.ReadAt(f.fsys.cacheFile(f.in), f.gen, readerAt{f.m}, f.in.size, p, off)
+	if c := f.fsys.cache; c != nil && in.isReg() {
+		n, err = c.ReadAt(f.fsys.cacheFile(in), gen, readerAt{m}, in.size, p, off)
 	} else {
-		n, err = f.m.readAt(p, off)
+		n, err = m.readAt(p, off)
 	}
 	if err != nil && err != io.EOF {
 		return n, &fs.PathError{Op: "read", Path: f.name, Err: err}
@@ -54,11 +84,12 @@ func (f *file) ReadAt(p []byte, off int64) (int, error) {
 // (W33-S02): proc maps that frame instead of a copy, and gives it back
 // with the cache's Unpin. pagecache.ErrNoPage: map a copy instead.
 func (f *file) CachedPage(off int64) (*pagecache.Cache, uint64, error) {
+	in, m, gen := f.state()
 	c := f.fsys.cache
-	if c == nil || !f.in.isReg() {
+	if c == nil || !in.isReg() {
 		return nil, 0, pagecache.ErrNoPage
 	}
-	pa, err := c.Pin(f.fsys.cacheFile(f.in), f.gen, readerAt{f.m}, f.in.size, off)
+	pa, err := c.Pin(f.fsys.cacheFile(in), gen, readerAt{m}, in.size, off)
 	return c, pa, err
 }
 
@@ -72,7 +103,8 @@ func (f *file) Seek(offset int64, whence int) (int64, error) {
 	case io.SeekCurrent:
 		offset += f.off
 	case io.SeekEnd:
-		offset += f.in.size
+		in, _, _ := f.state()
+		offset += in.size
 	}
 	if offset < 0 {
 		return 0, &fs.PathError{Op: "seek", Path: f.name, Err: fs.ErrInvalid}

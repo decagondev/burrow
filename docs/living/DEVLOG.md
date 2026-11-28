@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37-S05: shipping the record
+Did:       `user/go/root/auditshipd`: the stored log's lines in RFC 5424 frames over RFC 5425 TLS, a cursor by mac, the window sent again on a new connection, anchors every minute and at a stop; root sets the wall clock (`proc/setclock.go`) and busybox `ntpd` steps it; `make audit-ship-smoke` with a Python collector and NTP responder on the host. BUG-0129 fixed on the way.
+Surprise:  the shipper saw the log's first lines and never another: an ext2 file open for reading had kept its inode from the open since W19 (BUG-0129). Writers through system calls had hidden it, sharing their contents with readers; the audit store writes from the kernel and shares nothing. And S04's prefill for `audit-smoke` had never filled anything: debugfs writes a file of zeros as a hole, so the guest still filled the whole disk and the suite timed it out on both CPU counts; the prefill is now bytes that are not zero.
+Learned:   TLS gives no acknowledgement, so "delivered" is only knowable on the collector's side: the shipper sends again everything it sent on a lost connection and the collector keeps a line once by its mac; anchors make what the collector should hold checkable. Shipping the chained lines, not the ring's, lets the host run the same `auditverify`.
+Next:      W37-S06, refusals and user records.
+Links:     BUG-0129
+
 ## 2026-11-28 — W37-S04: the store and the chain
 Did:       ext2's append-only and immutable flags on every write path, `FS_IOC_GETFLAGS`/`SETFLAGS`, busybox `chattr`/`lsattr`; the store (`kernel/audit/store.go`, `chain.go`, `seal.go`, `filesink.go`) writing `/var/log/audit/audit.log` on the ext2 root from the kernel, every line with its place, prev and mac, the key moving forward every 256 lines, K(0) sealed for the verifier's X25519 key; rotation; `audit=halt|block|fail-open`; `kernel/cmd/auditverify`; `make audit-smoke`. BUG-0128 fixed on the way.
 Surprise:  filling the disk to test `audit=halt` hung `dd` instead: since W33 a failed write-back on ext2 never reached the writer (BUG-0128). And the first rotation chained the new file's log-start after the lines written ahead of it, so rotation has to be decided when a line is chained, not when it is written.

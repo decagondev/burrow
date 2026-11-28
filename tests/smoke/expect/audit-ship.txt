@@ -1,0 +1,12 @@
+# W37-S05: the audit log shipped over TLS (tests/smoke/keys/audit-ship.keys)
+[audit] INFO: store: /var/log/audit/audit.log, append-only, sealed, audit=halt, rotated at 32768 bytes
+refused while the clock is 2020
+clock set to
+clock set
+ran done
+auditshipd: connected to
+auditshipd: lost the connection:
+auditshipd: stopped after
+lines to ship after the cursor
+auditshipd: stopped after
+[power] INFO: poweroff

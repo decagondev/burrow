@@ -47,8 +47,10 @@ func TestClocks(t *testing.T) {
 	if n := r.call(p, 201, scratch); n < now || n > now+1 || int64(le.Uint64(read(p, scratch, 8))) != n {
 		t.Errorf("time = %d", n)
 	}
-	if e := r.call(p, 227, 0, scratch); e != -int64(syscall.EPERM) {
-		t.Errorf("clock_settime = %d, want EPERM", e)
+	// W37-S05: root may set the wall clock, through the kernel's SetClock;
+	// with none installed (this rig) there is nothing to set it with
+	if e := r.call(p, 227, 0, scratch); e != -int64(syscall.ENOSYS) {
+		t.Errorf("clock_settime with no SetClock = %d, want ENOSYS", e)
 	}
 }
 

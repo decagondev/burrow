@@ -58,10 +58,11 @@ python3 tests/smoke/audit-tamper.py "$VERIFY" "$W/priv" "$W/log/audit"
 # The host fills all but 2 MiB of the root first (/prefill), so the
 # second boot's dd writes only the rest over IDE before ENOSPC: filling
 # 64 MiB from inside took past the timeout under the parallel suite.
+# Not zeros: debugfs writes a block of zeros as a hole (no space used).
 bs=$(dumpe2fs -h "$DISK" 2>/dev/null | sed -n 's/^Block size: *//p')
 free=$(dumpe2fs -h "$DISK" 2>/dev/null | sed -n 's/^Free blocks: *//p')
 fill=$(( free * bs - 2048 * 1024 ))
-[ "$fill" -gt 0 ] && head -c "$fill" /dev/zero > "$W/prefill" && debugfs -w -R "write $W/prefill /prefill" "$DISK" >/dev/null 2>&1
+[ "$fill" -gt 0 ] && head -c "$fill" /dev/zero | tr "\0" x > "$W/prefill" && debugfs -w -R "write $W/prefill /prefill" "$DISK" >/dev/null 2>&1
 rm -f "$W/prefill"
 
 QEMU_EXTRA="$DRIVE" tests/smoke/smoke.sh "$IMG" tests/smoke/expect/audit-2.txt 300 tests/smoke/keys/audit-2.keys
