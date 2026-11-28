@@ -86,3 +86,23 @@ func TestLandlockThroughCalls(t *testing.T) {
 		t.Errorf("a later layer widened the first: %d", fd)
 	}
 }
+
+// BUG-0131: an older caller's smaller struct (8 bytes at ABI 1-3, 16 at
+// ABI 4-5) panicked the kernel: the check for a newer struct's fields
+// sliced past the size it was given.
+func TestBUG0131LandlockOlderAttr(t *testing.T) {
+	r, root := permRig(t)
+	var attr [32]byte
+	binary.LittleEndian.PutUint64(attr[:], llReadFile)
+	r.put(root, scratch+512, attr[:])
+	for _, size := range []uint64{8, 16, 24, 32} {
+		if fd := r.call(root, nrLLCreate, scratch+512, size, 0); fd < 0 {
+			t.Errorf("landlock_create_ruleset of %d bytes = %d", size, fd)
+		}
+	}
+	attr[28] = 1
+	r.put(root, scratch+512, attr[:])
+	if e := r.call(root, nrLLCreate, scratch+512, 32, 0); e != -int64(syscall.E2BIG) {
+		t.Errorf("a newer struct's unknown field: %d, want E2BIG", e)
+	}
+}

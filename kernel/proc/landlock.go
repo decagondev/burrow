@@ -68,7 +68,7 @@ func sysLandlockCreateFn(p *Process, a [6]uint64) (int64, bool) {
 	if err := p.mem.CopyIn(va, b[:min(size, uint64(len(b)))]); err != nil {
 		return ok(errno(err))
 	}
-	for _, x := range b[llAttrBytes:size] { // a newer struct's fields must be zero
+	for _, x := range b[llAttrBytes:max(size, llAttrBytes)] { // a newer struct's fields must be zero; an older one's missing are (BUG-0131)
 		if x != 0 {
 			return ok(-int64(syscall.E2BIG))
 		}

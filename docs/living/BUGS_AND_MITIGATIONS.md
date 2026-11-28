@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0131: landlock_create_ruleset with an older ABI's struct panicked the Go kernel
+- Found: 2026-11-28, W38-S06's first svc-smoke: svc, built against Go's ABI 4 struct (16 bytes: fs and net rights), made its first ruleset and the kernel died with `slice bounds out of range [24:16]` in `sysLandlockCreateFn`.
+- Severity: major (any program could stop the machine with one call; S03's tests and landlocktest passed only 24 bytes).
+- Root cause: the check that a newer struct's extra fields are zero sliced `b[llAttrBytes:size]` without asking whether `size` was smaller than Burrow's 24 bytes. Linux takes 8, 16 or 24 and reads the fields an older caller left out as zero.
+- Fix: the slice ends at `max(size, llAttrBytes)` (`kernel/proc/landlock.go`); the buffer was already zeroed to 24 bytes.
+- Regression: `TestBUG0131LandlockOlderAttr` (`kernel/proc/landlock_test.go`: 8, 16, 24 and 32 bytes, and a nonzero unknown field refused with `E2BIG`); `make svc-smoke`.
+
 ### BUG-0130: randtest read AT_RANDOM's 16 bytes in one read and failed about one run in sixteen
 - Found: 2026-11-28, W38-S02's suite: `randtest: FAIL AT_RANDOM (5 bytes from the second run)` on 4 CPUs and `(7 bytes ...)` on 1, while ports-smoke passed alone.
 - Severity: minor (a test: Burrow's pipes and AT_RANDOM were right; it fails on Linux the same way).
