@@ -80,8 +80,12 @@ static void at_random(const char *self) {
         _exit(127);
     }
     close(fd[1]);
+    /* BUG-0130: musl's first fwrite to stdout writes up to a '\n' byte
+     * before it learns the pipe is no terminal, so the 16 bytes can come
+     * in two writes: read until all 16 or the end. */
     uint8_t other[16];
-    ssize_t n = read(fd[0], other, sizeof other);
+    ssize_t n = 0, got;
+    while (n < 16 && (got = read(fd[0], other + n, sizeof other - n)) > 0) n += got;
     waitpid(pid, 0, 0);
     close(fd[0]);
     const uint8_t *mine = (const uint8_t *)getauxval(AT_RANDOM);

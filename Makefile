@@ -315,8 +315,10 @@ $(BUILD)/go-uefi-dhcp.img: $(UEFI_PARTS) $(BUILD)/initrd.tar
 # W26-S05: the other Go images' UEFI twins (go-busybox, go-doom, go-dev,
 # go-unix), each from its BIOS image's payload list (GO_*_PAYLOADS), the
 # nucleus and the video request; $(call uefi_go_image,name,payloads).
+# The boot partition is 64 MiB unless a third argument says (W38-S02:
+# go-dev's kernel and initrd outgrew mkfat's 34 MiB).
 UEFI_PARTS := $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/mkimage $(BUILD)/kernel.elf $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
-uefi_go_image = $(call uefi_image,$(1),-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf $(2),$(3))
+uefi_go_image = $(call uefi_image,$(1),-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf $(2),$(or $(3),64))
 
 # W26-S01: OVMF runs the UEFI loader (tests/smoke/expect/boot_to_efi.txt);
 # skips without the ovmf package. S03: on to BURROW:NUCLEUS:OK, then again
@@ -530,7 +532,7 @@ USER_BINS := $(patsubst user/%.asm,$(BUILD)/user/%,$(USER_ASM)) $(patsubst user/
 # binaries by the host's Go toolchain (no cgo), like any Linux Go program.
 USER_GO   := $(patsubst user/go/%/main.go,$(BUILD)/user/%,$(wildcard user/go/*/main.go))
 USER_BINS += $(USER_GO)
-$(BUILD)/user/%: user/go/%/main.go user/go/go.mod | $(BUILD)/user
+$(BUILD)/user/%: user/go/%/main.go user/go/go.mod $(wildcard user/go/seccomp/*.go) | $(BUILD)/user
 	cd user/go && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GO) build -trimpath -ldflags=-s -o $(abspath $@) ./$*
 $(BUILD)/user/%.o: user/%.asm | $(BUILD)/user
 	$(NASM) -f elf64 $< -o $@
@@ -785,7 +787,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -800,15 +802,18 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/proctest a b > $(OUT)/proctest-linux.log  # W23-S01: /proc reads alike
 	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
+	$(BUILD)/user/scload -profile initrd/etc/seccomp/docker-default.json -probe > $(OUT)/scload-linux.log  # W38-S02: the compiler and Linux agree
 	@# W19-S03, S04: credtest and permtest need root on Linux (and a disk without nosuid for --exec)
 	@# W38-S01: captest too, its set-user-id copy in /var/tmp (not nosuid on WSL)
 	@if [ "$$(id -u)" = 0 ]; then $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
 		$(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
 		mkdir -p /var/tmp/captest$(TMP_TAG) && $(BUILD)/user/captest /var/tmp/captest$(TMP_TAG) > $(OUT)/captest-linux.log; \
+		$(BUILD)/user/seccomptest > $(OUT)/seccomptest-linux.log; \
 	elif sudo -n true 2>/dev/null; then sudo -n $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
 		sudo -n $(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
 		sudo -n mkdir -p /var/tmp/captest$(TMP_TAG) && sudo -n $(BUILD)/user/captest /var/tmp/captest$(TMP_TAG) > $(OUT)/captest-linux.log; \
-	else echo "CREDTEST PERMTEST CAPTEST LINUX SKIP (need root or sudo -n)"; fi
+		sudo -n $(BUILD)/user/seccomptest > $(OUT)/seccomptest-linux.log; \
+	else echo "CREDTEST PERMTEST CAPTEST SECCOMPTEST LINUX SKIP (need root or sudo -n)"; fi
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/ports.txt 120 tests/smoke/keys/ports.keys
 
 # The X11 desktop (W16-S01): `make x11` fetches the X libraries, TinyX, dwm,

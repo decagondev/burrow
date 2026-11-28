@@ -2,7 +2,8 @@
 # of sh running a pipeline (every process traced, each exit seen), strace -c's
 # summary of fixed (its counts are fixed's), strace -p attaching to a running
 # fixed spin and detaching on SIGINT (the program runs on and finishes), and
-# -e trace= with a name, a class and a negation. One "sx: <name> ok" line, or
+# -e trace= with a name, a class and a negation, and (W38-S02) --seccomp-bpf.
+# One "sx: <name> ok" line, or
 # "sx: <name> FAIL ..." with the evidence, per check; "sx: checks done" last.
 # Runs on Burrow and on the host alike (busybox or the host's tools). It runs
 # in <work>, which it makes and empties, and must never write anywhere else.
@@ -57,4 +58,14 @@ nw=$(grep -c '^write(' nowrite.tr)
 nr=$(grep -c '^read(' nowrite.tr)
 if [ "$n1" = 1 ] && [ "$nother" = 0 ] && [ "$ndesc" -ge 15 ] && [ "$nmk" = 0 ] && [ "$nw" = 0 ] && [ "$nr" = 3 ]; then ok filters
 else bad filters "pipe2=$n1 other=$nother desc=$ndesc mkdir=$nmk write=$nw read=$nr"; fi
+
+# --seccomp-bpf (W38-S02): strace's own filter stops only at the calls -e
+# names (SECCOMP_RET_TRACE, PTRACE_O_TRACESECCOMP); the others run untraced.
+"$S" -f --seccomp-bpf -e trace=pipe2,write -o bpf.tr "$F" > /dev/null 2> bpf.err
+sed 's/^[0-9][0-9]* *//' bpf.tr > bpf.calls # -f puts the pid first
+bp=$(grep -c '^pipe2(' bpf.calls)
+bw=$(grep -c '^write(' bpf.calls)
+bo=$(grep -vc '^pipe2(\|^write(\|^+++\|^---' bpf.calls)
+if [ "$bp" = 1 ] && [ "$bw" = 5 ] && [ "$bo" = 0 ] && ! grep -qi 'seccomp' bpf.err; then ok seccomp-bpf
+else bad seccomp-bpf "pipe2=$bp write=$bw other=$bo"; cat bpf.err; fi
 echo "sx: checks done"

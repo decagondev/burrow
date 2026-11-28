@@ -153,5 +153,18 @@ type run /bin/captest /tmp
 key ret
 wait captest: ok
 wait burrow>
+# W38-S02: seccomp's modes and actions; Docker's default profile compiled and loaded
+type run /bin/seccomptest
+key ret
+wait seccomptest: ok
+wait burrow>
+type run /bin/scload -probe
+key ret
+wait scload: probe ok
+wait burrow>
+type run /bin/scload -- /bin/ls /etc/seccomp
+key ret
+wait docker-default.json
+wait burrow>
 type poweroff
 key ret

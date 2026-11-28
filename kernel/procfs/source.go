@@ -59,6 +59,7 @@ type Proc struct {
 	CapEff, CapBnd       uint64
 	CapAmb               uint64
 	NoNewPrivs           bool
+	Seccomp, SeccompN    int // the main thread's seccomp mode and filters (W38-S02)
 }
 
 // Task is one thread of a process.

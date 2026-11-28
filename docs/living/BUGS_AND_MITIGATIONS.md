@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0130: randtest read AT_RANDOM's 16 bytes in one read and failed about one run in sixteen
+- Found: 2026-11-28, W38-S02's suite: `randtest: FAIL AT_RANDOM (5 bytes from the second run)` on 4 CPUs and `(7 bytes ...)` on 1, while ports-smoke passed alone.
+- Severity: minor (a test: Burrow's pipes and AT_RANDOM were right; it fails on Linux the same way).
+- Root cause: `randtest again` writes AT_RANDOM with one `fwrite` to stdout, a pipe. musl's stdout starts line-buffered and learns it is no terminal only at its first write (TIOCGWINSZ), so an `fwrite` holding a `\n` byte writes up to it first and the rest at exit. With 16 random bytes that is one run in about sixteen, and the parent read once.
+- Fix: the parent reads until it has 16 bytes or the end (`user/randtest.c`'s `at_random`).
+- Regression: `make ports-smoke` (randtest on Burrow, and on the host as root).
+
 ### BUG-0129: a file open for reading on ext2 never saw what was written after its open
 - Found: 2026-11-28, W37-S05's audit-ship-smoke: auditshipd read the audit log's first 8 lines and then nothing more, while the kernel went on appending 67 lines to it.
 - Severity: major (`tail -f` and every reader that follows a growing file on an ext2 root, the audit shipper among them; and a reader of a file rewritten whole read the old blocks).
@@ -1336,8 +1343,8 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-154 | W37 | A random generator is easy to get subtly wrong: a fork's child repeating its parent's stream, output before a seed, a silent TSC fallback | closed (S01: RFC 8439's known answers in Go and C; the generator is the kernel's, so a child draws new bytes, `randtest`'s fork check; the first state from `crypto/rand`, which the nucleus seeds before Go starts; the source named at boot, a warning for TSC jitter alone) |
 | PIT-155 | W37 | Rule files copied from STIG content name calls and fields Burrow may not serve | closed (S03: the kernel refuses a rule it cannot honour whole, with its reason: other lists than exit, b32, object fields, `-b`, `-f`; `TestFilterRefusesWhatItCannotHonour`; stig.rules leaves out `-b` and `-f` and says why) |
 | PIT-156 | W38 | Turning root into capabilities can lock root out: a check given the wrong capability refuses what root always could | open: S01's checks each name Linux's capability; `capability_test.go` and captest (on the host's Linux and on Burrow) and the whole suite before the commit |
-| PIT-157 | W38 | Two paths to the dispatcher, one filter: a call answered in `quick` must be filtered exactly as one answered in `handle` | open (S02) |
-| PIT-158 | W38 | seccomp's arch and x32 checks: Docker's profile tests `AUDIT_ARCH_X86_64` and the x32 bit | open (S02) |
+| PIT-157 | W38 | Two paths to the dispatcher, one filter: a call answered in `quick` must be filtered exactly as one answered in `handle` | closed (S02: the check is at the top of `Thread.syscall`, which both paths call; `quick.go` answers a filtered call only when the chain allows it outright; `TestSeccompAnswersEveryCall` sends calls 0..459 through both under an ERRNO filter) |
+| PIT-158 | W38 | seccomp's arch and x32 checks: Docker's profile tests `AUDIT_ARCH_X86_64` and the x32 bit | closed (S02: `seccomp_data.arch` is always `AUDIT_ARCH_X86_64` and a call with bit 30 reaches the filter as its number; the compiler checks the arch first and gives x32's numbers the default action; `scload`'s x32 probe is refused on the host and on Burrow alike) |
 | PIT-159 | W38 | W^X breaks JITs quietly: V8, libffi's closures and `tcc -run` map writable and executable memory | open (S05: `wx=log` before `enforce`) |
 | PIT-160 | W38 | ASLR moves every address the tests compare | open (S05: `norandmaps` or patterns) |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |

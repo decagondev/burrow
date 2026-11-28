@@ -81,6 +81,9 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	k := &p.cred.Caps
 	out.CapInh, out.CapPrm, out.CapEff, out.CapBnd, out.CapAmb = k.inh, k.perm(), k.eff(), k.bnd(), k.amb
 	out.NoNewPrivs = p.cred.NoNewPrivs
+	if p.main != nil {
+		out.Seccomp, out.SeccompN = p.main.secFilters()
+	}
 	out.Umask = p.umask
 	out.BrkStart, out.Brk = p.brkStart, p.brk
 	out.Threads, out.SigPending = len(p.threads), p.pending

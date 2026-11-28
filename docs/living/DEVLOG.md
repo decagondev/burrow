@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W38-S02: seccomp-bpf
+Did:       `kernel/seccomp` (Linux's checker, an interpreter, a chain whose strictest answer wins, Linux's allow cache), `seccomp(2)` and `PR_SET_SECCOMP` per thread (`kernel/proc/seccomp.go`), every action at the top of `Thread.syscall` (`secdecide.go`: SIGSYS forced with its `_sigsys`, TRACE stops, audit `seccomp` records), `/proc` status lines; `user/go/seccomp`, a compiler for Docker's JSON profiles, and `scload`; `user/seccomptest`; `strace --seccomp-bpf` in strace-smoke.
+Surprise:  everything was written and checked against the host's Linux while S01's suite ran, outside the tree: the compiled Docker profile was accepted by the host's kernel and gave Docker's answers before Burrow ran it, and on Burrow seccomptest's sixteen cases, scload's probes and strace's own filter passed on their first boot. The profile compiles to 1171 instructions; without Linux's allow cache every call would run them in Go.
+Learned:   draft a slice in a scratch module while the suite runs: nothing under `kernel/` or `user/` changes under a running job, and the host's kernel is the oracle for a filter compiler.
+Suite:     `make ACCEL=kvm test-par`: 120 of 129 jobs passed. scload (2.2 MB) took go-dev's kernel and initrd past mkfat's 34 MiB boot partition, so uefi-smoke and usb-smoke could not make go-dev-uefi.img: every UEFI twin's boot partition is now 64 MiB. ports-smoke failed on both CPU counts with BUG-0130 (randtest's own read). go-smoke, devices-smoke and ports-dl-smoke stalled mid-boot on 4 CPUs under the suite's load. Every one passed when run again alone: `SMP=4 make ACCEL=kvm go-smoke devices-smoke ports-dl-smoke ports-smoke`, `make ACCEL=kvm uefi-smoke usb-smoke`.
+Next:      S03, Landlock.
+Links:     PIT-157, PIT-158, BUG-0130
+
 ## 2026-11-28 — W38-S01: capabilities and no_new_privs
 Did:       Linux's five capability sets, securebits and `no_new_privs` on `Cred` (`kernel/proc/capability.go`; the zero value is still root), every root check turned into `capable(CAP_...)` with Linux's capability, `execve`'s and the id calls' transformations, real `capget`/`capset`, prctl's capability options (`capprctl.go`), `/proc/<pid>/status`'s lines, and `/dev/audit`'s control and user lines behind `CAP_AUDIT_CONTROL` and `CAP_AUDIT_WRITE`. `user/captest` in `make ports-smoke`.
 Surprise:  only two of captest's checks failed on the host's Linux at first, and both were the test's: root owns the file it reads, so its owner bits let it in with no capability at all; a mode-0 file makes every read a capability's. Burrow then passed all twelve cases on its first boot. The checks were few to find: two functions (`Root()`, the fs-uid `root()`) and a dozen `UID[1] == 0`.

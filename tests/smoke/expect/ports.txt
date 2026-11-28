@@ -330,4 +330,39 @@ captest: suid-exec ok
 captest: no-new-privs ok
 captest: status ok
 captest: ok
+# W38-S02: seccomp, as on the host's Linux; Docker's default profile
+burrow> run /bin/seccomptest
+seccomptest: strict ok
+seccomptest: errno ok
+seccomptest: kill-process ok
+seccomptest: kill-thread ok
+seccomptest: trap ok
+seccomptest: trace-alone ok
+seccomptest: trace-skip ok
+seccomptest: log ok
+seccomptest: argument ok
+seccomptest: stacking ok
+seccomptest: fork-exec ok
+seccomptest: needs-nnp ok
+seccomptest: tsync ok
+seccomptest: refused ok
+seccomptest: action-avail ok
+seccomptest: status ok
+seccomptest: ok
+burrow> run /bin/scload -probe
+scload: getpid allowed ok
+scload: uname allowed ok
+scload: reboot refused ok
+scload: mount refused ok
+scload: unshare refused ok
+scload: keyctl refused ok
+scload: clone3 is ENOSYS ok
+scload: vsock refused ok
+scload: personality(1) refused ok
+scload: personality query allowed ok
+scload: settimeofday refused ok
+scload: x32 getpid refused ok
+scload: probe ok
+burrow> run /bin/scload -- /bin/ls /etc/seccomp
+docker-default.json
 burrow> poweroff

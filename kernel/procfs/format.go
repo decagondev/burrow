@@ -146,6 +146,8 @@ func status(p *Proc, cpus int) string {
 	line("CapBnd", "%016x", p.CapBnd)
 	line("CapAmb", "%016x", p.CapAmb)
 	line("NoNewPrivs", "%d", b2i(p.NoNewPrivs))
+	line("Seccomp", "%d", p.Seccomp)
+	line("Seccomp_filters", "%d", p.SeccompN)
 	line("Cpus_allowed_list", "0-%d", max(0, cpus-1))
 	return b.String()
 }

@@ -18,5 +18,6 @@ sx: pipeline ok
 sx: summary ok
 sx: attach ok
 sx: filters ok
+sx: seccomp-bpf ok
 sx: checks done
 burrow> poweroff

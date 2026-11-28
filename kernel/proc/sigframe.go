@@ -44,8 +44,11 @@ type sigInfo struct {
 	pid         int32  // kill: the sender
 	status      int32  // SIGCHLD: the exit code or the signal (W35-S01)
 	uid         uint32 // kill: the sender's real uid (W19-S03)
-	addr        uint64 // faults: the address
+	addr        uint64 // faults: the address; SIGSYS: si_call_addr
 	what        string // faults: for the log ("page fault")
+	sysNr       int32  // SIGSYS from seccomp (W38-S02): si_syscall, si_arch, si_errno
+	sysArch     uint32
+	errno       int32
 }
 
 // altStack is a thread's sigaltstack (size 0: none).
@@ -63,7 +66,12 @@ func putSiginfo(si []byte, info sigInfo) {
 	le := binary.LittleEndian
 	le.PutUint32(si[0:], uint32(info.signo))
 	le.PutUint32(si[8:], uint32(info.code))
-	if info.addr != 0 {
+	if info.signo == sigSYS && info.code == sysSECCOMP { // struct _sigsys
+		le.PutUint32(si[4:], uint32(info.errno))
+		le.PutUint64(si[siAddrOffset:], info.addr)
+		le.PutUint32(si[siAddrOffset+8:], uint32(info.sysNr))
+		le.PutUint32(si[siAddrOffset+12:], info.sysArch)
+	} else if info.addr != 0 {
 		le.PutUint64(si[siAddrOffset:], info.addr)
 	} else {
 		le.PutUint32(si[siAddrOffset:], uint32(info.pid))

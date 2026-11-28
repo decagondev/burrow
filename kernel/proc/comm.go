@@ -38,7 +38,8 @@ func (t *Thread) setName(b []byte) {
 	t.p.mu.Unlock()
 }
 
-// prctl(option, ...): the thread name; anything else EINVAL.
+// prctl(option, ...): the thread name, dumpable, the capability options
+// (capprctl.go) and seccomp's (seccomp.go); anything else EINVAL.
 func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 	p := t.p
 	switch a[0] {
@@ -59,6 +60,9 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(errno(p.mem.CopyOut(a[1], name)))
 	}
 	if res, handled := p.capPrctl(a); handled { // W38-S01 (capprctl.go)
+		return ok(res)
+	}
+	if res, handled := t.secPrctl(a); handled { // W38-S02 (seccomp.go)
 		return ok(res)
 	}
 	return ok(-int64(syscall.EINVAL))

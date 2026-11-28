@@ -56,10 +56,11 @@ type Thread struct {
 	traceNote      int           // a stop's wait status its tracer has not been told (0: none)
 	traceGone      bool          // its process ended and the tracer has not been told
 
-	inNr    atomic.Int64 // the system call in flight, -1 for none (dump.go)
-	inSince atomic.Int64 // when it began, Unix nanoseconds
-	calls   atomic.Int64 // calls made so far (dump.go: a thread spinning on one)
-	lastNr  atomic.Int64 // the last call answered and its result
+	sec     atomic.Pointer[secState] // seccomp's mode and chain (seccomp.go, W38-S02); nil: none
+	inNr    atomic.Int64             // the system call in flight, -1 for none (dump.go)
+	inSince atomic.Int64             // when it began, Unix nanoseconds
+	calls   atomic.Int64             // calls made so far (dump.go: a thread spinning on one)
+	lastNr  atomic.Int64             // the last call answered and its result
 	lastRes atomic.Int64
 	recent  [recentCalls]atomic.Int64 // the last calls, nr<<48 | result's low 48 bits (dump.go)
 	recentN atomic.Uint64
@@ -105,6 +106,13 @@ func (t *Thread) wakeLocked() {
 // syscall runs one call for t: every path (handle, quick, a traced call)
 // comes here, so audit sees them all (W37-S02, audit.go).
 func (t *Thread) syscall(nr uint64, a [6]uint64) (int64, bool) {
+	if t.sec.Load() != nil { // W38-S02: the thread's seccomp chain decides first (secdecide.go)
+		v := t.seccompCheck(nr, a)
+		if !v.run {
+			return v.res, v.exited
+		}
+		nr, a = v.nr, v.args
+	}
 	if l := t.p.sys.audit; l != nil && l.MayWant(nr) {
 		return t.audited(nr, a)
 	}
