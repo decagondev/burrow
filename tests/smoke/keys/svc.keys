@@ -1,0 +1,37 @@
+# W38-S06 (make svc-smoke): go-svc.img's kargs say "svc login", so the
+# kernel starts /bin/svc before login. root logs in; every service is up
+# under svc status; each one's ids, capabilities, no_new_privs and seccomp
+# mode are read from /proc; svc stop and start; a killed httpd started
+# again; a line through syslogd; svc killed, started again by the kernel
+# with its services; then the host's checks (tests/smoke/svc-host.py:
+# httpd's page, burrow's and root's ssh sessions) leave /tmp/svc-done.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type until svc status | grep -q 'httpd running'; do sleep 1; done; svc status
+key ret
+wait httpd running pid
+type for s in syslogd httpd dropbear; do p=$(svc status $s | sed -n 's/.* pid \([0-9]*\).*/\1/p'); awk -v s=$s '/^Uid:/{u=$2} /^CapEff:/{c=$2} /^NoNewPrivs:/{n=$2} /^Seccomp:/{m=$2} END{print "svc: " s " uid " u " eff " c " nnp " n " seccomp " m}' /proc/$p/status; done; echo svc: proc'' read
+key ret
+wait svc: proc read
+type svc stop httpd && svc status httpd && svc start httpd && sleep 1 && svc status httpd && echo svc: started'' by hand
+key ret
+wait svc: started by hand
+type kill -9 $(svc status httpd | sed -n 's/.* pid \([0-9]*\).*/\1/p'); sleep 3; svc status httpd
+key ret
+wait killed by signal 9
+type logger -t svccheck hello-from-logger; sleep 1; grep svccheck /var/log/messages
+key ret
+wait svccheck: hello-from-logger
+type kill -9 $(pidof svc); sleep 5; until svc status | grep -q 'httpd running'; do sleep 1; done; svc status
+key ret
+wait httpd running pid
+type while [ ! -f /tmp/svc-done ]; do sleep 1; done; cat /tmp/svc-report
+key ret
+wait svc: host checks done
+type poweroff
+key ret

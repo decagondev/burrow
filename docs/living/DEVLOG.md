@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W38-S06: a service supervisor
+Did:       `svc` (`user/go/root/svc`: services' files in `/etc/svc`, each launched by `svc -launch` with rlimits, Landlock, the bounding set, ids, capabilities and ambient ones, `no_new_privs` and Docker's seccomp profile before `execve`; restarts with a back-off; output to syslogd; a control socket for root or `CAP_SYS_ADMIN`), the kernel starting and restarting it with kargs `svc`, `PR_SET_PDEATHSIG`; syslogd, auditshipd, dropbear and busybox `httpd` as services; `make svc-smoke`.
+Surprise:  svc's first boot stopped the kernel: svc's struct for `landlock_create_ruleset` is ABI 4's 16 bytes (fs and net rights), and the check for a newer struct's fields sliced past it (BUG-0131). S03's tests and both landlock programs had only ever passed 24.
+Learned:   doing every step in one short-lived `svc -launch` process, as root and in the order Linux needs (Landlock before the ids change, capabilities after, seccomp last), kept svc itself free of sandboxing state: the supervisor only forks, waits and answers its socket.
+Suite:     `make ACCEL=kvm test-par`: 130 of 131 jobs passed (svc-smoke on both CPU counts). storage-smoke on 4 CPUs failed the IRQ selftest's timing under load (ten 10 ms one-shots took 460 ms); it passed alone, `SMP=4 make ACCEL=kvm storage-smoke`.
+Next:      S07, M38.
+
 ## 2026-11-28 — W38-S05: ASLR and W^X for programs
 Did:       a random layout per `execve` (`kernel/proc/layout.go`: the stack and vDSO, the mmap base, a PIE's and musl's loader's bases, `brk`'s start; `ADDR_NO_RANDOMIZE`, kargs `norandmaps`, `randomize_va_space`), W^X (`wx.go`: kargs `wx=off|log|enforce`, enforce by default, `.note.burrow.wxneeded` exempts a program, audit `wx` records), `PROT_NONE` unmapping touched pages (`page.none`); `user/aslrtest` and `user/wxtest` in ports-smoke, `vdsotest --fixed`.
 Surprise:  the first `PROT_NONE` round trip faulted as it should and then failed to come back: `mprotect` to `PROT_READ` unmapped the page before mapping it again, and the nucleus refuses to unmap what is not mapped (`EINVAL` to the program). munmap, `MADV_DONTNEED` and mremap had the same step; `unmapPageLocked` skips it for a none page, and `TestProtNone*` cover each. vdsotest's pinned vDSO address moved with the stack; it now runs itself under `ADDR_NO_RANDOMIZE` so the line still checks the fixed layout. The suite named the programs W^X refuses: Node with the JIT (killed by a trap once V8's code space was refused) and Qt's static programs (one `mmap`, and they go on); node now carries the note, added when its disk is packed.

@@ -69,6 +69,7 @@ func (p *Process) change(group, fsOnly bool, f func(x *ids, priv bool) error) in
 	}
 	if o, x := idsOf(&p.cred, group), idsOf(&n, group); o[idEff] != x[idEff] || o[idFS] != x[idFS] {
 		p.undumpable = true // as Linux's commit_creds: no tracing a process whose ids changed (W35-S02)
+		p.pdeathSig = 0     // and no parent's death signal (W38-S06)
 	}
 	p.cred = n
 	return 0

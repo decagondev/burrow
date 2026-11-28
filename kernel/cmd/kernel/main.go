@@ -196,6 +196,9 @@ func main() {
 	con := console.New(out, input)
 	k.con = con
 	addCommands(con, k)
+	if hasKarg("svc") { // W38-S06: the service supervisor, before login (svcboot.go)
+		go superviseSvc(k, log.With("svc"))
+	}
 	if loginAtBoot() { // W19-S06: someone logs in first; after they log out, the console
 		if loginMissing(k) { // BUG-0077: no root, so say why on the screen
 			writeBootTrouble(k, out)

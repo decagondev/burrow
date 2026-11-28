@@ -88,6 +88,7 @@ type Process struct {
 	tracees    map[int]*Thread
 	traced     int
 	undumpable bool // PR_SET_DUMPABLE 0, a set-id execve, or changed ids
+	pdeathSig  int  // PR_SET_PDEATHSIG (W38-S06, pdeath.go): sent when the parent exits
 }
 
 // Wait blocks until the process has exited and returns a shell's view of
@@ -176,10 +177,15 @@ func (p *Process) exit(code, sig int, reason string) {
 	p.exitCode, p.termSig, p.reason = code, sig, reason
 	tracers := p.endTracedLocked(threads)
 	adopted := false
+	var orphans []*Process
+	var deathSigs []int
 	for pid, c := range p.children {
 		c.PPID = 1
 		s.init.children[pid] = c
 		adopted = adopted || c.zombie
+		if sig := c.pdeathOf(); sig != 0 && !c.zombie { // W38-S06
+			orphans, deathSigs = append(orphans, c), append(deathSigs, sig)
+		}
 	}
 	p.children = nil
 	if adopted { // zombies it never reaped: init does it now
@@ -193,6 +199,7 @@ func (p *Process) exit(code, sig int, reason string) {
 		delete(s.byPID, p.PID) // nobody will wait: reaped now
 	}
 	s.mu.Unlock()
+	sendPdeath(orphans, deathSigs, p.PID)
 	close(p.done)
 	how, status := int32(cldExited), int32(p.exitCode)
 	if p.termSig != 0 {

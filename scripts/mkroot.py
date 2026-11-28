@@ -30,7 +30,9 @@ SALT = 'burrowsalt'  # fixed: the same image every build
 USERS = [  # name, uid, gid, password, home
     ('root', 0, 0, 'root', '/root'),
     ('burrow', 1000, 1000, 'burrow', '/home/burrow'),
-]  # and nobody (65534, no password, no shell; etc_files), which Linux systems have (W31-S03)
+]  # and nobody (65534, no password, no shell; etc_files), which Linux systems have (W31-S03),
+# and www (80, the same; W38-S06: busybox httpd's user under svc)
+SYSTEM_USERS = [('nobody', 65534, '/'), ('www', 80, '/var/www')]
 SPECIAL = {  # path: (mode, uid, gid)
     'root': (0o040700, 0, 0),
     'home/burrow': (0o040700, 1000, 1000),
@@ -100,15 +102,18 @@ def etc_files(etc_src, etc):
     with open(os.path.join(etc, 'passwd'), 'w') as f:
         for name, uid, gid, _, home in USERS:
             f.write('%s:x:%d:%d:%s:%s:/bin/sh\n' % (name, uid, gid, name, home))
-        f.write('nobody:x:65534:65534:nobody:/:/bin/false\n')
+        for name, uid, home in SYSTEM_USERS:
+            f.write('%s:x:%d:%d:%s:%s:/bin/false\n' % (name, uid, uid, name, home))
     with open(os.path.join(etc, 'group'), 'w') as f:
         for name, _, gid, _, _ in USERS:
             f.write('%s:x:%d:\n' % (name, gid))
-        f.write('nobody:x:65534:\n')
+        for name, uid, _ in SYSTEM_USERS:
+            f.write('%s:x:%d:\n' % (name, uid))
     with open(os.path.join(etc, 'shadow'), 'w') as f:
         for name, _, _, password, _ in USERS:
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))
-        f.write('nobody:*:19000:0:99999:7:::\n')  # no password: never logs in
+        for name, _, _ in SYSTEM_USERS:
+            f.write('%s:*:19000:0:99999:7:::\n' % name)  # no password: never logs in
     with open(os.path.join(etc, 'profile'), 'w') as f:
         f.write(PROFILE)
     with open(os.path.join(etc, 'ld-musl-x86_64.path'), 'w') as f:
@@ -128,8 +133,11 @@ def merge(src, root):
 
 
 def tree(root, busybox, etc_src, xserver):
-    for d in ['bin', 'etc', 'etc/dropbear', 'root', 'home/burrow', 'tmp', 'dev', 'mnt', 'usr/bin']:
+    for d in ['bin', 'etc', 'etc/dropbear', 'root', 'home/burrow', 'tmp', 'dev', 'mnt', 'usr/bin',
+              'run', 'var/log', 'var/www', 'var/lib/auditshipd']:  # W38-S06: what svc's services write
         os.makedirs(os.path.join(root, d))
+    with open(os.path.join(root, 'var/www/index.html'), 'w') as f:
+        f.write('<html><body><p>svc: httpd serves this page</p></body></html>\n')
     shutil.copy(busybox, os.path.join(root, 'bin/busybox'))
     if xserver:
         shutil.copy(xserver, os.path.join(root, 'usr/bin', os.path.basename(xserver)))

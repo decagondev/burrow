@@ -1,0 +1,14 @@
+supervises /etc/svc
+login:
+httpd running pid
+svc: syslogd uid 0 eff 0000000000000000 nnp 1 seccomp 2
+svc: httpd uid 80 eff 0000000000000400 nnp 1 seccomp 2
+svc: dropbear uid 0 eff 00000000200004e9 nnp 0 seccomp 0
+svc: proc read
+svc: started by hand
+killed by signal 9
+svccheck: hello-from-logger
+ended (status
+supervises /etc/svc
+httpd running pid
+svc: host checks done (3 of 3 passed)
