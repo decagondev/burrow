@@ -102,8 +102,17 @@ func (t *Thread) wakeLocked() {
 	}
 }
 
-// syscall runs one call for t.
+// syscall runs one call for t: every path (handle, quick, a traced call)
+// comes here, so audit sees them all (W37-S02, audit.go).
 func (t *Thread) syscall(nr uint64, a [6]uint64) (int64, bool) {
+	if l := t.p.sys.audit; l != nil && l.Wants(t.p.PID, nr) {
+		return t.audited(nr, a)
+	}
+	return t.run(nr, a)
+}
+
+// run is the call itself.
+func (t *Thread) run(nr uint64, a [6]uint64) (int64, bool) {
 	if h, found := ttable[nr]; found {
 		return h(t, a)
 	}

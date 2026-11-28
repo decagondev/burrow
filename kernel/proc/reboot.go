@@ -11,7 +11,12 @@ package proc
 // (SetPower); this file only decides who may. Docs: POSIX_COVERAGE.md,
 // docs/04-plan/waves/WAVE-28-more-devices.md.
 
-import "syscall"
+import (
+	"fmt"
+	"syscall"
+
+	"burrow/kernel/audit"
+)
 
 // reboot(2)'s commands and magic numbers (include/uapi/linux/reboot.h).
 const (
@@ -47,6 +52,9 @@ func (s *System) doPower(cmd uint32) int64 {
 	s.mu.Unlock()
 	if f == nil {
 		return -int64(syscall.ENOSYS)
+	}
+	if l := s.audit; l != nil { // W37-S02: whatever asked, before it happens
+		l.Emit(audit.TypePower, nil, audit.Fields{"cmd": fmt.Sprintf("%#x", cmd)})
 	}
 	f(cmd)
 	return 0

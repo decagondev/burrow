@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"burrow/kernel/audit"
 	"burrow/kernel/klog"
 	"burrow/kernel/random"
 	"burrow/kernel/tty"
@@ -53,6 +54,7 @@ type System struct {
 	loadAvg              [3]float64          // 1, 5 and 15 minutes (procsource.go, W23-S01)
 	power                func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
 	cache                PageCache           // the page cache (SetPageCache, W33-S01), or nil
+	audit                *audit.Log          // the security record (SetAudit, W37-S02), or nil
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go
@@ -201,7 +203,7 @@ func (s *System) Spawn(file string, argv, envp []string) (*Process, error) {
 func (s *System) newProcess(file string, mem *Mem, fds *fdTable) *Process {
 	p := &Process{PID: s.newID(), Path: file, sys: s, mem: mem, fds: fds, mmapNext: mmapBase,
 		cwd: "/", umask: defaultUmask, children: map[int]*Process{}, childEvent: make(chan struct{}, 1), childGen: make(chan struct{}), done: make(chan struct{}),
-		threads: map[int]*Thread{}, start: time.Since(bootTime)}
+		threads: map[int]*Thread{}, start: time.Since(bootTime), auid: audit.Unset, ses: audit.Unset}
 	fds.onClose = s.lockCloser(p.PID)
 	return p
 }

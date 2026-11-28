@@ -110,6 +110,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 		out.Files = p.fds.snapshot()
 	}
 	out.TTY, out.TPGID = s.ttyOf(ctty)
+	out.LoginUID, out.SessionID = p.Login()
 	own := p.cpu()
 	kids, _ := p.childTimes()
 	out.User, out.Sys, out.ChildUser, out.ChildSys = own.user, own.sys, kids.user, kids.sys

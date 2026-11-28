@@ -69,8 +69,12 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	if res, isMem := p.openMem(name, flags); isMem { // another process's memory (W35-S02)
 		return res
 	}
-	if flags&oAccMode != oRDONLY { // a thread's name (comm.go)
-		if cf, e, isComm := p.openComm(name); isComm {
+	if flags&oAccMode != oRDONLY { // a thread's name (comm.go), the login uid (loginuid.go, W37-S02)
+		cf, e, isComm := p.openComm(name)
+		if !isComm {
+			cf, e, isComm = p.openLogin(name)
+		}
+		if isComm {
 			if e < 0 {
 				return e
 			}

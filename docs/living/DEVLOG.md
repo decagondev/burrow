@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37-S02: audit records from the dispatcher
+Did:       `kernel/audit` (JSON-line records, a ring with a cursor per reader and `lost` records, a filter, `/dev/audit`); the hook in `Thread.syscall`; arguments decoded into paths, socket addresses and argv; `/proc/<pid>/loginuid` and `sessionid`; `power` and `start` records; `user/audittest` in `make ports-smoke`. Also `uname` now says 0.37 and the commit, set by the Makefile.
+Surprise:  every path to a call (`handle`, `quick`, a traced call) already met in `Thread.syscall`, so one hook covers them all. And a device opened `O_NONBLOCK` refuses writes unless its `Poll` says writable: `/dev/audit` said only readable at first.
+Learned:   reading a call's arguments before it runs, as Linux's audit does, beats a note in each handler: handlers that take a process cannot tell which thread's record a note is for.
+Next:      W37-S03, the rest of the rule language and `auditctl`.
+Links:     PIT-152
+
 ## 2026-11-28 — W37-S01: a random generator fit for cryptography
 Did:       W37 planned (audit, the server track's first wave); `kernel/random` as ChaCha20 with fast key erasure, seeded from RDSEED/RDRAND and TSC jitter and reseeded every minute; the nucleus's `getrandom` for the Go kernel from the same kind of generator in C (`nucleus/chacha.c`, `entropy.c`); `AT_RANDOM` from it; `user/randtest` in `make ports-smoke`.
 Surprise:  QEMU's TCG gives RDSEED on Broadwell-noTSX-IBRS, so the reference runs use the strongest source. And the smoke checker matched two expect lines against one log line in order, so a second, stricter line for the same output can never pass: the stricter marker went on the nucleus's own line instead.

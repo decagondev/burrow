@@ -303,4 +303,9 @@ randtest: devices ok
 randtest: AT_RANDOM ok
 randtest: 1 MiB looks uniform ok
 randtest: ok
+# W37-S02: audit records from the dispatcher, through /dev/audit
+burrow> run /bin/audittest
+audittest: config recorded ok
+audittest: 14 calls in order ok
+audittest: ok
 burrow> poweroff

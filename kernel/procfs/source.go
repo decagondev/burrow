@@ -54,6 +54,7 @@ type Proc struct {
 	ChildUser, ChildSys  time.Duration // its reaped children's
 	Tasks                []Task        // its threads (task/)
 	TGID                 int           // in a task's view, the process's pid (0: PID)
+	LoginUID, SessionID  uint32        // audit's login uid and session (W37-S02; 4294967295: unset)
 }
 
 // Task is one thread of a process.

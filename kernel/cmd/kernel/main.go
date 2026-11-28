@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"burrow/kernel/arch/amd64"
+	"burrow/kernel/audit"
 	"burrow/kernel/bootinfo"
 	"burrow/kernel/console"
 	"burrow/kernel/driver"
@@ -73,6 +74,7 @@ type kernel struct {
 	net     *netstack.Stack  // TCP/IP (W17-S02); nil if it did not start
 	lines   *driver.Lines    // the PCI drivers' interrupt lines (`irqs`, W27-S01)
 	cache   *pagecache.Cache // file pages of every ext2 and FAT volume (W33-S01)
+	audit   *audit.Log       // the security record, /dev/audit (W37-S02)
 }
 
 func main() {
@@ -170,6 +172,8 @@ func main() {
 	k.procs = proc.NewSystem(reclaimNucleus{cache: k.cache}, k.fs, out, log.With("proc"))
 	k.procs.SetPageCache(k.cache) // /proc/meminfo, drop_caches
 	k.procs.SetPower(k.power)     // W28-S04: reboot(2) and PID 1's signals
+	k.procs.SetAudit(k.audit)     // W37-S02: calls the rules ask for, recorded
+	k.audit.Emit(audit.TypeAudit, nil, audit.Fields{"op": "start", "rules": 0})
 	k.mountProc(log.With("procfs"))
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)

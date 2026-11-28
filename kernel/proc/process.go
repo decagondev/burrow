@@ -37,6 +37,7 @@ type Process struct {
 	persona       uint32               // personality(2) (W35-S05, personality.go): kept, read back
 	rlims         map[uint64][2]uint64 // limits it set (limits.go); fork copies them
 	cred          Cred                 // who it is (W19-S03, cred.go); the zero value is root
+	auid, ses     uint32               // login uid and session (W37-S02, loginuid.go); audit.Unset until set
 	timers        [3]itimer            // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
 	cpuWatch      bool                 // a goroutine watches the CPU-time timers (itimer.go)
 	ctty          *tty.TTY             // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console

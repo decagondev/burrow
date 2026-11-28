@@ -111,5 +111,10 @@ type run /bin/randtest
 key ret
 wait randtest: ok
 wait burrow>
+# W37-S02: a child's calls recorded through /dev/audit (Burrow only)
+type run /bin/audittest
+key ret
+wait audittest: ok
+wait burrow>
 type poweroff
 key ret

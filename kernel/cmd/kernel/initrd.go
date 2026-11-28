@@ -7,6 +7,7 @@ import (
 	"io/fs"
 
 	"burrow/kernel/arch/amd64"
+	"burrow/kernel/audit"
 	"burrow/kernel/bootinfo"
 	"burrow/kernel/fs/devfs"
 	"burrow/kernel/fs/memfs"
@@ -29,7 +30,9 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	dev.Register("random", random.Kernel, 0o666) // W37-S01: ChaCha20, seeded from the CPU
 	dev.Register("urandom", random.Kernel, 0o666)
 	dev.Register("lattrace", lattrace.New(amd64.LatTracer{}), 0o666) // W25-S01: the round trip's steps
-	for _, name := range []string{"tty", "tty0", "tty1"} {           // listed here; proc opens the terminal (W14-S08)
+	k.audit = audit.New(nil)
+	dev.Register("audit", audit.Device{L: k.audit}, 0o600) // W37-S02: root's alone
+	for _, name := range []string{"tty", "tty0", "tty1"} { // listed here; proc opens the terminal (W14-S08)
 		dev.Register(name, devfs.WriteOnly{Writer: console}, 0o620)
 	}
 	for name, target := range map[string]string{ // BUG-0086: as Linux's udev makes them
