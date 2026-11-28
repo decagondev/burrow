@@ -532,6 +532,7 @@ USER_BINS := $(patsubst user/%.asm,$(BUILD)/user/%,$(USER_ASM)) $(patsubst user/
 # binaries by the host's Go toolchain (no cgo), like any Linux Go program.
 USER_GO   := $(patsubst user/go/%/main.go,$(BUILD)/user/%,$(wildcard user/go/*/main.go))
 USER_BINS += $(USER_GO)
+USER_BINS += $(BUILD)/user/wxtest-needed # W38-S05: wxtest with the W^X exemption note
 $(BUILD)/user/%: user/go/%/main.go user/go/go.mod $(wildcard user/go/seccomp/*.go) | $(BUILD)/user
 	cd user/go && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GO) build -trimpath -ldflags=-s -o $(abspath $@) ./$*
 $(BUILD)/user/%.o: user/%.asm | $(BUILD)/user
@@ -543,6 +544,16 @@ MUSL_GCC ?= musl-gcc
 $(BUILD)/user/%: user/%.c $(BUILD)/uapi/.stamp | $(BUILD)/user
 	@command -v $(MUSL_GCC) >/dev/null || { echo "$(MUSL_GCC) not found: install musl-tools (sudo apt install musl-tools) or set MUSL_GCC=..."; exit 1; }
 	$(MUSL_GCC) -static -Os -I user/include -isystem $(BUILD)/uapi -o $@ $<
+# W38-S05: aslrtest is a static PIE, so its code moves too; wxtest-needed
+# is wxtest with a .note.burrow.wxneeded section (exempt from W^X).
+$(BUILD)/user/aslrtest: user/aslrtest.c $(BUILD)/uapi/.stamp | $(BUILD)/user
+	$(MUSL_GCC) -static-pie -fPIE -Os -isystem $(BUILD)/uapi -o $@ $<
+$(BUILD)/user/wxtest-needed: $(BUILD)/user/wxtest
+	printf 'Burrow\0\0' > $@.note && $(OBJCOPY) --add-section .note.burrow.wxneeded=$@.note --set-section-flags .note.burrow.wxneeded=noload,readonly $< $@ && rm $@.note
+# W38-S05: $(call wx_exempt,<program>) adds the same note in place, once
+# (node: V8's code space is writable and executable at once).
+wx_exempt = grep -qa '\.note\.burrow\.wxneeded' $(1) || { printf 'Burrow\0\0' > $(1).wxnote && \
+	$(OBJCOPY) --add-section .note.burrow.wxneeded=$(1).wxnote --set-section-flags .note.burrow.wxneeded=noload,readonly $(1) && rm $(1).wxnote; }
 # W38-S04: Burrow's own headers (user/include/burrow/pledge.h).
 $(BUILD)/user/pledgetest: user/include/burrow/pledge.h
 # W38-S03: Linux's Landlock sample; its <linux/prctl.h> clashes with musl's
@@ -793,7 +804,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -809,6 +820,8 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
 	$(BUILD)/user/scload -profile initrd/etc/seccomp/docker-default.json -probe > $(OUT)/scload-linux.log  # W38-S02: the compiler and Linux agree
+	$(BUILD)/user/aslrtest > $(OUT)/aslrtest-linux.log  # W38-S05: Linux randomizes alike
+	$(BUILD)/user/wxtest $(BUILD)/user/wxtest-needed > $(OUT)/wxtest-linux.log  # W38-S05: no W^X there, its cases skipped
 	rm -rf /tmp/landlocktest-linux$(TMP_TAG) && mkdir -p /tmp/landlocktest-linux$(TMP_TAG) && $(BUILD)/user/landlocktest /tmp/landlocktest-linux$(TMP_TAG) $(abspath $(BUILD)/user/sandboxer) > $(OUT)/landlocktest-linux.log 		|| { grep -q 'abi FAIL' $(OUT)/landlocktest-linux.log && echo "LANDLOCKTEST LINUX SKIP (no Landlock)"; }  # W38-S03; cases past the host's ABI are skipped
 	@# W19-S03, S04: credtest and permtest need root on Linux (and a disk without nosuid for --exec)
 	@# W38-S01: captest too, its set-user-id copy in /var/tmp (not nosuid on WSL)
@@ -1833,6 +1846,7 @@ node-census:
 NODE_DATA_SIZE ?= 256M
 $(BUILD)/node-data.img: $(BUILD)/node-root/bin/node user/node/node.env scripts/mkext2.py
 	cp user/node/node.env $(BUILD)/node-root/node.env
+	$(call wx_exempt,$(BUILD)/node-root/bin/node)
 	python3 scripts/mkext2.py $(BUILD)/node-root NODEDATA $@ $(NODE_DATA_SIZE)
 # W31-S02: make node-smoke: burrow on go-unix.img (a fresh ext2 root,
 # NODEDATA at /opt/node, the NODETESTS disk of tests/node at /mnt, on

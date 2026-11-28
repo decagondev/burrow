@@ -27,15 +27,16 @@ func (s *System) mapVdso(mem *Mem) (uint64, error) {
 	if s.vdso.DataPA == 0 || len(s.vdso.CodePA) == 0 {
 		return 0, nil
 	}
-	if err := mem.MapDevice(VvarBase, s.vdso.DataPA, PageSize, 0); err != nil {
+	l := mem.Layout // W38-S05: [vvar] at the stack's top, [vdso] above it
+	if err := mem.MapDevice(l.StackTop, s.vdso.DataPA, PageSize, 0); err != nil {
 		return 0, err
 	}
 	for i, pa := range s.vdso.CodePA {
-		if err := mem.MapDevice(VdsoBase+uint64(i)*PageSize, pa, PageSize, ProtExec); err != nil {
+		if err := mem.MapDevice(l.VdsoBase()+uint64(i)*PageSize, pa, PageSize, ProtExec); err != nil {
 			return 0, err
 		}
 	}
-	return VdsoBase, nil
+	return l.VdsoBase(), nil
 }
 
 // vdsoMaxPages is the most code pages the nucleus hands out
@@ -43,11 +44,11 @@ func (s *System) mapVdso(mem *Mem) (uint64, error) {
 const vdsoMaxPages = 4
 
 // vdsoName is the /proc/<pid>/maps name of a vDSO page, or "".
-func vdsoName(va uint64) string {
+func (l Layout) vdsoName(va uint64) string {
 	switch {
-	case va == VvarBase:
+	case va == l.StackTop:
 		return "[vvar]"
-	case va >= VdsoBase && va < VdsoBase+vdsoMaxPages*PageSize:
+	case va >= l.VdsoBase() && va < l.VdsoBase()+vdsoMaxPages*PageSize:
 		return "[vdso]"
 	}
 	return ""

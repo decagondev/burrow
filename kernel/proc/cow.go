@@ -114,6 +114,9 @@ func (m *Mem) remapLocked(va uint64, pg page) error {
 	if err := m.nu.Unmap(m.as, va, PageSize); err != nil {
 		return err
 	}
+	if pg.none { // W38-S05: kept unmapped until mprotect makes it accessible
+		return nil
+	}
 	return m.nu.Map(m.as, va, pg.pa, PageSize, pg.hwProt())
 }
 
@@ -181,6 +184,9 @@ func (m *Mem) shareInto(c *Mem, va uint64, pg page) error {
 	}
 	m.refs.share(pg.pa)
 	c.pages[va] = pg
+	if pg.none { // W38-S05: the child's stays unmapped too
+		return nil
+	}
 	return c.nu.Map(c.as, va, pg.pa, PageSize, pg.hwProt())
 }
 
@@ -215,6 +221,9 @@ func (m *Mem) cloneBatchedLocked(c *Mem, bm BatchMapper) error {
 			shared = append(shared, pg.pa)
 		}
 		c.pages[va] = pg
+		if pg.none { // W38-S05: kept, not mapped
+			continue
+		}
 		prot := pg.prot
 		if !pg.device && pg.shm == nil {
 			prot = pg.hwProt()

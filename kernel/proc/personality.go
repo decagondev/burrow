@@ -15,6 +15,7 @@ const (
 	// PER_CLEAR_ON_SETID: READ_IMPLIES_EXEC, ADDR_NO_RANDOMIZE,
 	// ADDR_COMPAT_LAYOUT and MMAP_PAGE_ZERO.
 	personaClearOnSetID = 0x0400000 | 0x0040000 | 0x0200000 | 0x0100000
+	personaNoRandomize  = 0x0040000 // ADDR_NO_RANDOMIZE (W38-S05): execve keeps the fixed layout
 )
 
 func sysPersonalityFn(p *Process, a [6]uint64) (int64, bool) {

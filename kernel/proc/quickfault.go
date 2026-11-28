@@ -47,6 +47,8 @@ func (m *Mem) quickFill(va uint64, write bool) bool {
 	p := pageDown(va)
 	if pg, backed := m.pages[p]; backed {
 		switch {
+		case pg.none:
+			return false // W38-S05: PROT_NONE, SIGSEGV from the goroutine
 		case !write:
 			return true // BUG-0027: filled meanwhile
 		case pg.prot&ProtWrite == 0:

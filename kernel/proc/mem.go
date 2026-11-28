@@ -29,6 +29,8 @@ type Mem struct {
 	sysv  map[uint64]*sysvSeg // SysV segments attached here, by address (W18-S04)
 
 	shmHeld map[*shmObj]bool // the shared objects its areas map, each held once (shmhold.go)
+
+	Layout Layout // where execve put the stack, mmap, PIE and interpreter (W38-S05, layout.go)
 }
 
 type page struct {
@@ -38,6 +40,7 @@ type page struct {
 	cow    bool             // the frame may be shared: mapped read-only until a write
 	shm    *shmObj          // the frame is this shared object's (W18-S03): never cow, never freed here
 	cache  *pagecache.Cache // the frame is this page cache's (W33-S02, cachemap.go): always cow, unpinned, never freed here
+	none   bool             // PROT_NONE (W38-S05): kept, but not mapped, so any access faults
 }
 
 func NewMem(nu Nucleus) (*Mem, error) {
@@ -45,7 +48,7 @@ func NewMem(nu Nucleus) (*Mem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("proc: new address space: %w", err)
 	}
-	return &Mem{nu: nu, as: as, pages: map[uint64]page{}, refs: newFrameRefs()}, nil
+	return &Mem{nu: nu, as: as, pages: map[uint64]page{}, refs: newFrameRefs(), Layout: FixedLayout}, nil
 }
 
 // Space is the nucleus handle (for StartThread).
@@ -120,6 +123,15 @@ func (m *Mem) Unmap(va, n uint64) error {
 	return m.unmapLocked(va, n)
 }
 
+// unmapPageLocked takes pg's mapping at va away; a PROT_NONE page has
+// none (W38-S05), and the nucleus refuses to unmap what is not mapped.
+func (m *Mem) unmapPageLocked(va uint64, pg page) error {
+	if pg.none {
+		return nil
+	}
+	return m.nu.Unmap(m.as, va, PageSize)
+}
+
 func (m *Mem) unmapLocked(va, n uint64) error {
 	m.cutAreas(pageDown(va), pageUp(va+n))
 	for p := pageDown(va); p < va+n && p < UserTop; p += PageSize {
@@ -127,7 +139,7 @@ func (m *Mem) unmapLocked(va, n uint64) error {
 		if !ok {
 			continue
 		}
-		if err := m.nu.Unmap(m.as, p, PageSize); err != nil {
+		if err := m.unmapPageLocked(p, pg); err != nil {
 			return err
 		}
 		m.releaseLocked(pg)
@@ -170,7 +182,7 @@ func (m *Mem) access(va uint64, n int, need Prot, writes bool, each func(frame [
 			}
 			ok = true
 		}
-		if !ok || pg.prot&need != need || pg.device || cur >= UserTop { // device memory: not through the physmap
+		if !ok || pg.prot&need != need || pg.device || pg.none || cur >= UserTop { // device memory: not through the physmap
 			return ErrFault
 		}
 		if writes && pg.cow {
@@ -243,7 +255,7 @@ func (m *Mem) Clone() (*Mem, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.refs = m.refs
+	c.refs, c.Layout = m.refs, m.Layout // W38-S05: fork keeps the layout
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c.areas = append([]area(nil), m.areas...)

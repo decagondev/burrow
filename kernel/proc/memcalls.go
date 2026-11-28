@@ -13,7 +13,7 @@ func sysBrkFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	want := a[0]
-	if want < p.brkStart || want >= mmapBase {
+	if want < p.brkStart || want >= p.mem.Layout.MmapBase {
 		return ok(int64(p.brk))
 	}
 	oldTop, newTop := pageUp(p.brk), pageUp(want)
@@ -48,6 +48,9 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	n = pageUp(n)
+	if e := p.wxCheck("mmap", prot); e != 0 { // W38-S05
+		return ok(e)
+	}
 	var pr Prot
 	if prot&protWrite != 0 {
 		pr |= ProtWrite
@@ -137,11 +140,14 @@ func (p *Process) pickAddr(addr, n uint64, fixed bool) (uint64, int64) {
 }
 
 // mprotect: new protection for mapped memory (musl opens a thread's stack
-// with it). PROT_NONE makes untouched pages inaccessible; touched ones stay
-// readable.
+// with it). PROT_NONE makes every page inaccessible, touched or not (W38-S05:
+// touched ones used to stay readable).
 func sysMprotectFn(p *Process, a [6]uint64) (int64, bool) {
 	if a[0]%PageSize != 0 {
 		return ok(-int64(syscall.EINVAL))
+	}
+	if e := p.wxCheck("mprotect", a[2]); e != 0 { // W38-S05
+		return ok(e)
 	}
 	var pr Prot
 	if a[2]&protWrite != 0 {

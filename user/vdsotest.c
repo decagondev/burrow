@@ -5,7 +5,9 @@
  * getcpu gives a CPU that exists; four threads reading the monotonic clock
  * never see it step back, whichever CPUs they run on; and how long a read
  * takes. Prints "vdsotest: <check> ok" lines and "vdsotest: ok", or
- * "vdsotest: FAIL ..." and exits 1. Never changes a clock.
+ * "vdsotest: FAIL ..." and exits 1. Never changes a clock. With --fixed it
+ * runs itself again under personality(ADDR_NO_RANDOMIZE), so the vDSO is
+ * where the fixed layout puts it (W38-S05: layouts are random).
  * Docs: docs/04-plan/waves/WAVE-25-speed.md. */
 #define _GNU_SOURCE
 #include <pthread.h>
@@ -14,7 +16,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/auxv.h>
+#include <sys/personality.h>
 #include <sys/syscall.h>
 #include <sys/time.h>
 #include <time.h>
@@ -60,7 +64,13 @@ static void *reader(void *arg) {
     return 0;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "--fixed") == 0) {
+        personality(ADDR_NO_RANDOMIZE);
+        execl("/proc/self/exe", argv[0], (char *)0);
+        FAIL("execl");
+        return 1;
+    }
     setvbuf(stdout, 0, _IOLBF, 0);
     unsigned long ehdr = getauxval(AT_SYSINFO_EHDR);
     if (!ehdr) FAIL("no AT_SYSINFO_EHDR");

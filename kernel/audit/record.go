@@ -18,6 +18,7 @@ const (
 	TypeSeccomp  = "seccomp"  // a seccomp filter's kill, or an answer it asked to log (W38-S02)
 	TypeLandlock = "landlock" // an access a Landlock domain refused (W38-S03)
 	TypePledge   = "pledge"   // a call outside a process's promises (W38-S04)
+	TypeWX       = "wx"       // writable and executable memory asked for (W38-S05)
 )
 
 // Unset is an auid or session id never set (Linux's (uid_t)-1).

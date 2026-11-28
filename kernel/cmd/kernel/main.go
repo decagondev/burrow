@@ -172,10 +172,12 @@ func main() {
 	k.mountSys(withFB, log.With("sysfs")) // W32-S01: fb0 on the platform bus, for Xorg's fbdevhw
 	k.writeHWReport(log.With("hw"), out)  // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
 	k.procs = proc.NewSystem(reclaimNucleus{cache: k.cache}, k.fs, out, log.With("proc"))
-	k.procs.SetPageCache(k.cache)       // /proc/meminfo, drop_caches
-	k.procs.SetPower(k.power)           // W28-S04: reboot(2) and PID 1's signals
-	k.procs.SetAudit(k.audit)           // W37-S02: calls the rules ask for, recorded
-	k.procs.SetClock(amd64.SetRealtime) // W37-S05: root's clock_settime, settimeofday (ntpd)
+	k.procs.SetPageCache(k.cache)                // /proc/meminfo, drop_caches
+	k.procs.SetPower(k.power)                    // W28-S04: reboot(2) and PID 1's signals
+	k.procs.SetAudit(k.audit)                    // W37-S02: calls the rules ask for, recorded
+	k.procs.SetClock(amd64.SetRealtime)          // W37-S05: root's clock_settime, settimeofday (ntpd)
+	k.procs.SetRandomize(!hasKarg("norandmaps")) // W38-S05: ASLR for programs
+	k.procs.SetWX(wxMode(log.With("proc")))      // W38-S05: kargs wx=
 	k.audit.Emit(audit.TypeAudit, nil, audit.Fields{"op": "start", "rules": 0})
 	k.startAuditStore(out) // W37-S04: /var/log/audit/audit.log, chained
 	k.loadAuditRules()     // W37-S06: /etc/audit/audit.rules

@@ -87,7 +87,7 @@ key ret
 wait proctest: ok
 wait burrow> 
 # W25-S02: the vDSO's clocks agree with the system calls (passed on the host's Linux first)
-type run /bin/vdsotest
+type run /bin/vdsotest --fixed
 key ret
 wait vdsotest: ok
 wait burrow>
@@ -175,6 +175,15 @@ wait burrow>
 type run /bin/pledgetest /tmp
 key ret
 wait pledgetest: ok
+wait burrow>
+# W38-S05: a random layout at every execve, W^X, PROT_NONE
+type run /bin/aslrtest
+key ret
+wait aslrtest: ok
+wait burrow>
+type run /bin/wxtest /bin/wxtest-needed
+key ret
+wait wxtest: ok
 wait burrow>
 type poweroff
 key ret

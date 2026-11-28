@@ -106,7 +106,7 @@ func (m *Mem) maps(exe string, brkStart, brk uint64) []procfs.Map {
 			e.Name, e.Offset = a.name, uint64(a.off)
 		case a.start >= brkStart && a.end <= pageUp(brk):
 			e.Name = "[heap]"
-		case a.start >= StackTop-StackSize && a.end <= StackTop: // a demand-zero area since BUG-0043
+		case a.start >= m.Layout.StackTop-StackSize && a.end <= m.Layout.StackTop: // a demand-zero area since BUG-0043
 			e.Name = "[stack]"
 		}
 		out = append(out, e)
@@ -130,16 +130,16 @@ func (m *Mem) pageRuns(exe string, brkStart uint64) []procfs.Map {
 	var out []procfs.Map
 	for i := 0; i < len(vas); {
 		j, pg := i, m.pages[vas[i]]
-		for j+1 < len(vas) && vas[j+1] == vas[j]+PageSize && m.pages[vas[j+1]].device == pg.device && vas[j+1] != VdsoBase {
+		for j+1 < len(vas) && vas[j+1] == vas[j]+PageSize && m.pages[vas[j+1]].device == pg.device && vas[j+1] != m.Layout.VdsoBase() {
 			j++
 		}
 		e := procfs.Map{Start: vas[i], End: vas[j] + PageSize, Perms: perms(pg.prot, false, pg.device)}
 		switch {
-		case pg.device && vdsoName(vas[i]) != "": // W25-S02: private, as Linux shows them
-			e.Name, e.Perms = vdsoName(vas[i]), perms(pg.prot, false, false)
+		case pg.device && m.Layout.vdsoName(vas[i]) != "": // W25-S02: private, as Linux shows them
+			e.Name, e.Perms = m.Layout.vdsoName(vas[i]), perms(pg.prot, false, false)
 		case pg.device:
 			e.Name = "/dev/fb0"
-		case vas[i] >= StackTop-StackSize && vas[j] < StackTop:
+		case vas[i] >= m.Layout.StackTop-StackSize && vas[j] < m.Layout.StackTop:
 			e.Name = "[stack]"
 		case vas[j] < brkStart:
 			e.Name = exe

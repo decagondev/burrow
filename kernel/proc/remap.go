@@ -81,11 +81,13 @@ func (m *Mem) move(from, to, n uint64) error {
 		if !ok {
 			continue
 		}
-		if err := m.nu.Unmap(m.as, p, PageSize); err != nil {
+		if err := m.unmapPageLocked(p, pg); err != nil {
 			return err
 		}
-		if err := m.nu.Map(m.as, p-from+to, pg.pa, PageSize, pg.hwProt()); err != nil {
-			return err
+		if !pg.none { // W38-S05: a PROT_NONE page moves unmapped
+			if err := m.nu.Map(m.as, p-from+to, pg.pa, PageSize, pg.hwProt()); err != nil {
+				return err
+			}
 		}
 		delete(m.pages, p)
 		m.pages[p-from+to] = pg

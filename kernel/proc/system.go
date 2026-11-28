@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -24,16 +25,18 @@ import (
 // system calls: every request from the nucleus queue is handled in its own
 // goroutine (a slow read or a wait4 never holds up another process).
 type System struct {
-	nu      Nucleus
-	vdso    Vdso // the vDSO's frames (W25-S02)
-	files   fs.FS
-	console io.Writer
-	log     *klog.Logger
-	names   sockNames  // bound Unix socket names (socknames.go)
-	written written    // regular files' contents while open for writing (wshare.go)
-	locks   lockTable  // record locks (locks.go)
-	fifos   fifoTable  // open named pipes (fifo.go)
-	watches watchTable // inotify watches (inotifywatch.go)
+	nu        Nucleus
+	randomize atomic.Bool  // W38-S05: random layouts at execve (layout.go)
+	wx        atomic.Int32 // W38-S05: W^X's mode (wx.go)
+	vdso      Vdso         // the vDSO's frames (W25-S02)
+	files     fs.FS
+	console   io.Writer
+	log       *klog.Logger
+	names     sockNames  // bound Unix socket names (socknames.go)
+	written   written    // regular files' contents while open for writing (wshare.go)
+	locks     lockTable  // record locks (locks.go)
+	fifos     fifoTable  // open named pipes (fifo.go)
+	watches   watchTable // inotify watches (inotifywatch.go)
 
 	mu                   sync.Mutex
 	byTID                map[uint64]*Thread  // live threads, by nucleus thread
@@ -131,21 +134,25 @@ type image struct {
 	mem       *Mem
 	entry, sp uint64
 	end       uint64
+	wxNeeded  bool // W38-S05
 }
 
 // prepare loads the ELF in data with its entry stack into a new Mem; id
 // goes into the auxiliary vector.
-func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id AuxIDs) (*image, error) {
+func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id AuxIDs, fixed bool) (*image, error) {
 	mem, err := NewMem(s.nu)
 	if err != nil {
 		return nil, err
+	}
+	if s.randomize.Load() && !fixed { // W38-S05: kargs norandmaps, ADDR_NO_RANDOMIZE
+		mem.Layout = RandomLayout()
 	}
 	img, err := LoadELF(mem, prog)
 	if err == nil && img.Interp != "" { // dynamic: the loader starts first (W18-S05)
 		err = s.loadInterp(mem, &img)
 	}
 	if err == nil {
-		err = mem.Reserve(StackTop-StackSize, StackSize, ProtWrite, false) // demand-zero (BUG-0043)
+		err = mem.Reserve(mem.Layout.StackTop-StackSize, StackSize, ProtWrite, false) // demand-zero (BUG-0043)
 	}
 	if err == nil {
 		id.Sysinfo, err = s.mapVdso(mem) // W25-S02: AT_SYSINFO_EHDR
@@ -167,7 +174,7 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 	if img.Start != 0 {
 		start = img.Start
 	}
-	return &image{mem: mem, entry: start, sp: sp, end: img.End}, nil
+	return &image{mem: mem, entry: start, sp: sp, end: img.End + mem.Layout.BrkGap, wxNeeded: img.WXNeeded}, nil
 }
 
 // Spawn loads the program at file (an io/fs path) and starts it as a
@@ -177,12 +184,13 @@ func (s *System) Spawn(file string, argv, envp []string) (*Process, error) {
 	if err != nil {
 		return nil, err
 	}
-	im, err := s.prepare("/"+file, prog, argv, envp, AuxIDs{}) // root
+	im, err := s.prepare("/"+file, prog, argv, envp, AuxIDs{}, false) // root
 	if err != nil {
 		return nil, err
 	}
 	p := s.newProcess("/"+file, im.mem, s.stdio())
-	p.brkStart, p.brk = im.end, im.end
+	p.brkStart, p.brk, p.mmapNext = im.end, im.end, im.mem.Layout.MmapBase
+	p.wxNeeded = im.wxNeeded
 	if len(argv) == 0 {
 		argv = []string{"/" + file}
 	}

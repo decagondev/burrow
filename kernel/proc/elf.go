@@ -33,6 +33,7 @@ type Image struct {
 	End                       uint64 // page-aligned end of the highest segment: brk starts here
 	Interp                    string // PT_INTERP: the loader to start instead (W18-S05)
 	Base, Start               uint64 // the interpreter's load address and entry (0 without one)
+	WXNeeded                  bool   // a .note.burrow.wxneeded section: exempt from W^X (W38-S05, wx.go)
 }
 
 // openProgram opens file for execve: a reader over it (the file itself
@@ -79,7 +80,7 @@ func LoadELF(m *Mem, r io.ReaderAt) (Image, error) {
 	switch f.Type {
 	case elf.ET_EXEC:
 	case elf.ET_DYN:
-		base = PIEBase
+		base = m.Layout.PIEBase // W38-S05: random unless the layout is fixed
 	default:
 		return Image{}, fmt.Errorf("elf: type %v is not an executable", f.Type)
 	}
@@ -106,6 +107,7 @@ func LoadELF(m *Mem, r io.ReaderAt) (Image, error) {
 			img.End = max(img.End, pageUp(base+p.Vaddr+p.Memsz))
 		}
 	}
+	img.WXNeeded = f.Section(WXNote) != nil
 	if img.End == 0 {
 		return Image{}, errors.New("elf: no loadable segment")
 	}
@@ -196,10 +198,10 @@ func LoadInterp(m *Mem, r io.ReaderAt) (base, entry uint64, err error) {
 	}
 	for _, p := range f.Progs {
 		if p.Type == elf.PT_LOAD {
-			if err := loadSegment(m, r, p, InterpBase); err != nil {
+			if err := loadSegment(m, r, p, m.Layout.InterpBase); err != nil {
 				return 0, 0, err
 			}
 		}
 	}
-	return InterpBase, InterpBase + f.Entry, nil
+	return m.Layout.InterpBase, m.Layout.InterpBase + f.Entry, nil
 }

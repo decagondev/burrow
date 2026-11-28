@@ -238,8 +238,8 @@ func (m *Mem) FaultIn(va uint64, write bool) Fault {
 		return FaultSignal
 	}
 	if pg, backed := m.pages[p]; backed {
-		if write && pg.prot&ProtWrite == 0 {
-			return FaultSignal // the page is there: a protection fault
+		if pg.none || write && pg.prot&ProtWrite == 0 {
+			return FaultSignal // the page is there: a protection fault (or PROT_NONE, W38-S05)
 		}
 		if write && pg.cow {
 			if err := m.breakAroundLocked(p, pg); err != nil { // a write to a shared page (W18-S01; a window, W36-S03)
@@ -302,12 +302,20 @@ func (m *Mem) Protect(va, n uint64, prot Prot, none bool) error {
 	for p := va; p < va+n; p += PageSize {
 		pg, ok := m.pages[p]
 		want := prot | pg.prot&ProtWC // a page's cache type is the device's, not mprotect's
-		if !ok || pg.prot == want {
+		if !ok || pg.prot == want && pg.none == none {
 			continue
 		}
-		pg.prot = want // a cow page stays mapped read-only (hwProt)
-		if err := m.remapLocked(p, pg); err != nil {
-			return err
+		was := pg.none
+		pg.prot, pg.none = want, none // a cow page stays mapped read-only (hwProt); a none page unmapped
+		switch {
+		case was && !none: // W38-S05: nothing mapped to unmap first
+			if err := m.nu.Map(m.as, p, pg.pa, PageSize, pg.hwProt()); err != nil {
+				return err
+			}
+		case !was:
+			if err := m.remapLocked(p, pg); err != nil {
+				return err
+			}
 		}
 		m.pages[p] = pg
 	}
@@ -332,7 +340,7 @@ func (m *Mem) Zero(va, n uint64) {
 		if !ok || pg.device {
 			continue
 		}
-		if _, inArea := m.areaAt(p); inArea && m.nu.Unmap(m.as, p, PageSize) == nil {
+		if _, inArea := m.areaAt(p); inArea && m.unmapPageLocked(p, pg) == nil {
 			m.releaseLocked(pg)
 			delete(m.pages, p)
 			continue

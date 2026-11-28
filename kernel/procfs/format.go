@@ -46,6 +46,9 @@ var systemFiles = []struct {
 	{"version", func(f *FS) []byte { return []byte(version(f.src.Uname())) }},
 }
 
+// Randomizer is a Source that says whether programs get random layouts.
+type Randomizer interface{ Randomizes() bool }
+
 // kernelFiles are sys/kernel's, each one line.
 var kernelFiles = []struct {
 	name string
@@ -57,6 +60,12 @@ var kernelFiles = []struct {
 	{"osrelease", func(f *FS) string { return f.src.Uname().Release }},
 	{"version", func(f *FS) string { return f.src.Uname().Version }},
 	{"pid_max", func(*FS) string { return fmt.Sprint(pidMax) }},
+	{"randomize_va_space", func(f *FS) string { // W38-S05
+		if r, ok := f.src.(Randomizer); ok && !r.Randomizes() {
+			return "0"
+		}
+		return "2"
+	}},
 }
 
 // the kinds of file system the VFS mounts (the mount table's names)

@@ -99,7 +99,7 @@ func putStrings(m *Mem, argv, envp []string) (av, ev []uint64, low uint64, err e
 	for _, s := range append(append([]string(nil), argv...), envp...) {
 		total += len(s) + 1
 	}
-	low = uint64(StackTop) - uint64(total)
+	low = m.Layout.StackTop - uint64(total)
 	b := make([]byte, 0, total)
 	place := func(list []string) []uint64 {
 		out := make([]uint64, len(list))

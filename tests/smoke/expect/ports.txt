@@ -400,4 +400,17 @@ pledgetest: pledge-locks ok
 pledgetest: pledge-unveil ok
 pledgetest: unveil-exec ok
 pledgetest: ok
+aslrtest: stack ok
+aslrtest: mmap ok
+aslrtest: heap ok
+aslrtest: code ok
+aslrtest: vdso ok
+aslrtest: norandomize ok
+aslrtest: ok
+wxtest: mmap-rwx ok
+wxtest: mprotect-rwx ok
+wxtest: note ok
+wxtest: jit ok
+wxtest: prot-none ok
+wxtest: ok
 burrow> poweroff

@@ -20,7 +20,7 @@ const cowAroundPages = 16
 
 // privateCow says whether pg is a plain private page still shared by fork.
 func (pg page) privateCow() bool {
-	return pg.cow && pg.cache == nil && pg.shm == nil && !pg.device
+	return pg.cow && pg.cache == nil && pg.shm == nil && !pg.device && !pg.none // W38-S05: a none page stays unmapped
 }
 
 // ownedPlain says whether pg is a private page this process alone writes.

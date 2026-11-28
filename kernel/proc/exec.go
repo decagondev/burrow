@@ -77,7 +77,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		file = run
 	}
 	id := execCred(&cred, s.files, file)
-	im, err := s.prepare("/"+file, prog, argv, envp, id)
+	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0)
 	if err != nil {
 		s.log.Warnf("pid %d (%s): execve /%s: %v", p.PID, path.Base(p.Path), file, err)
 		return execErrno(err)
@@ -109,8 +109,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		argv = []string{"/" + file}
 	}
 	p.argv, p.envp = argv, envp
-	p.brkStart, p.brk, p.mmapNext = im.end, im.end, mmapBase
-	for sig := range p.actions { // handlers do not survive the old program; "ignore" does
+	p.brkStart, p.brk, p.mmapNext = im.end, im.end, im.mem.Layout.MmapBase
+	p.wxNeeded, p.wxSeen = im.wxNeeded, false // W38-S05
+	for sig := range p.actions {              // handlers do not survive the old program; "ignore" does
 		if p.actions[sig].handler != sigIGN {
 			p.actions[sig] = sigaction{}
 		}
