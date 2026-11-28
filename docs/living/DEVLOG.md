@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W37-S01: a random generator fit for cryptography
+Did:       W37 planned (audit, the server track's first wave); `kernel/random` as ChaCha20 with fast key erasure, seeded from RDSEED/RDRAND and TSC jitter and reseeded every minute; the nucleus's `getrandom` for the Go kernel from the same kind of generator in C (`nucleus/chacha.c`, `entropy.c`); `AT_RANDOM` from it; `user/randtest` in `make ports-smoke`.
+Surprise:  QEMU's TCG gives RDSEED on Broadwell-noTSX-IBRS, so the reference runs use the strongest source. And the smoke checker matched two expect lines against one log line in order, so a second, stricter line for the same output can never pass: the stricter marker went on the nucleus's own line instead.
+Learned:   a generator inside the kernel needs no reseed at fork; only user-space generators do. What it does need is to never write caller memory under its spinlock, since the Go kernel's pages fill on a fault.
+Next:      W37-S02, audit records from the dispatcher.
+Links:     PIT-154
+
 ## 2026-11-27 — BUG-0127: threads placed by core
 Did:       `nucleus/smt.c` (pure: the hyperthread bits of an APIC ID from CPUID, an idle CPU on an idle core first, a move off a shared core), each CPU's `core` in `smp.c`, `sched_kick` choosing by core, and `smt_balance` on a busy CPU's tick handing its thread to an idle core; unit tests and a ktest suite `smt` on QEMU's `-smp 4,cores=2,threads=2`.
 Surprise:  QEMU gives a guest the hyperthread topology it is asked for under TCG and under KVM alike, so the move can be tested without a PC that has SMT; speed cannot (a vCPU pair is not a real core), so the test checks where the threads run, not how fast.

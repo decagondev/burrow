@@ -3,6 +3,8 @@
 # console (typed by tests/smoke/keys/boot_to_go.keys).
 [stage2] vbe: 1024x768x32 pitch 4096 at
 [nucleus] framebuffer 1024x768x32 pitch 4096 at fd000000 (vbe; red 8@16 green 8@8 blue 8@0)
+# W37-S01: the nucleus serves the Go kernel's getrandom from ChaCha20 seeded by the CPU
+[nucleus] random: seeded from
 BURROW:NUCLEUS:OK
 [nucleus] go kernel mapped
 [nucleus] starting the Go kernel
@@ -12,7 +14,8 @@ BURROW:NUCLEUS:OK
 [boot] INFO: module nucleus:
 # W23-S01: /bin/proctest is one more file, and /proc one more name in /
 # W35-S01: /bin/stoptest one more; W35-S02: /bin/ptracetest
-[initrd] INFO: tarfs: 64 files, 5 directories
+# W37-S01: /bin/randtest one more
+[initrd] INFO: tarfs: 65 files, 5 directories
 BURROW:GO:OK goroutine says 42
 [go-selftest] sleep ok
 [go-selftest] language ok

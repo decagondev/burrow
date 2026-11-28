@@ -33,6 +33,7 @@
 #include "protect.h"
 #include "acpi.h"
 #include "smp.h"
+#include "entropy.h"
 #include "pat.h"
 #include "screen.h"
 
@@ -77,6 +78,7 @@ void __attribute__((noreturn)) nucleus_main(struct boot_info *bi) {
     vdso_init();   /* W25-S02: before time_init publishes the clock in it */
     time_init();
     fpu_init();
+    entropy_init();   /* W37-S01: before anything asks getrandom */
     sched_init();
     syscall_init();
     irq_init();

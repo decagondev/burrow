@@ -106,5 +106,10 @@ type run /bin/ptracetest2
 key ret
 wait ptracetest2: ok
 wait burrow>
+# W37-S01: getrandom, the devices, AT_RANDOM, a fork (passed on the host's Linux first)
+type run /bin/randtest
+key ret
+wait randtest: ok
+wait burrow>
 type poweroff
 key ret

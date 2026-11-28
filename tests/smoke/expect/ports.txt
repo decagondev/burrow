@@ -295,4 +295,12 @@ ptracetest2: exitkill ok
 ptracetest2: group-stop ok
 ptracetest2: listen ok
 ptracetest2: ok
+# W37-S01: random bytes from ChaCha20 seeded by the CPU
+burrow> run /bin/randtest
+randtest: getrandom flags ok
+randtest: fork ok
+randtest: devices ok
+randtest: AT_RANDOM ok
+randtest: 1 MiB looks uniform ok
+randtest: ok
 burrow> poweroff

@@ -21,6 +21,14 @@ TEXT ·rdrand(SB), NOSPLIT, $0-9
 	MOVQ AX, v+0(FP)
 	RET
 
+// func rdseed() (v uint64, ok bool)
+// CF=1 when the value is valid (W37-S01).
+TEXT ·rdseed(SB), NOSPLIT, $0-9
+	RDSEEDQ AX
+	SETCS ok+8(FP)
+	MOVQ AX, v+0(FP)
+	RET
+
 // func rdtsc() uint64
 TEXT ·rdtsc(SB), NOSPLIT, $0-8
 	RDTSC

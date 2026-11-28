@@ -26,7 +26,7 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	dev.Register("null", devfs.Null{}, 0o666)
 	dev.Register("zero", devfs.Zero{}, 0o666)
 	dev.Register("console", devfs.WriteOnly{Writer: console}, 0o620)
-	dev.Register("random", random.Kernel, 0o666) // W14-S03: not for cryptography
+	dev.Register("random", random.Kernel, 0o666) // W37-S01: ChaCha20, seeded from the CPU
 	dev.Register("urandom", random.Kernel, 0o666)
 	dev.Register("lattrace", lattrace.New(amd64.LatTracer{}), 0o666) // W25-S01: the round trip's steps
 	for _, name := range []string{"tty", "tty0", "tty1"} {           // listed here; proc opens the terminal (W14-S08)

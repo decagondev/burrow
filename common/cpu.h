@@ -52,6 +52,18 @@ static inline uint64_t rdtsc(void) {
     __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
     return ((uint64_t)hi << 32) | lo;
 }
+/* RDRAND and RDSEED (W37-S01): 1 and *v set when the CPU gave a value
+ * (CF=1), 0 when it had none ready. Only after CPUID says it has them. */
+static inline int rdrand64(uint64_t *v) {
+    uint8_t ok;
+    __asm__ volatile("rdrand %0; setc %1" : "=r"(*v), "=qm"(ok) :: "cc");
+    return ok;
+}
+static inline int rdseed64(uint64_t *v) {
+    uint8_t ok;
+    __asm__ volatile("rdseed %0; setc %1" : "=r"(*v), "=qm"(ok) :: "cc");
+    return ok;
+}
 /* The TSC read after every earlier instruction (RDTSCP waits; BUG-0056):
  * for clocks that other CPUs' readings must never be ahead of. */
 static inline uint64_t rdtsc_ordered(void) {

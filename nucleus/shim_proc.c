@@ -11,6 +11,7 @@
 #include "serial.h"
 #include "spinlock.h"
 #include "smp.h"
+#include "entropy.h"
 #include "kprintf.h"
 #include "lib_string.h"
 #include "panic.h"
@@ -110,14 +111,11 @@ long sys_clock_gettime(struct syscall_frame *f) {
     return 0;
 }
 
-/* Not cryptographic: TSC jitter through a 64-bit mixer. Fine for map hash seeds. */
+/* W37-S01: ChaCha20 seeded from the CPU (entropy.c), so crypto/rand in the
+ * Go kernel is fit for keys. Never blocks; the flags change nothing. */
 long sys_getrandom(struct syscall_frame *f) {
-    uint8_t *buf = (uint8_t *)SYSARG0(f);
-    uint64_t n = SYSARG1(f), x = rdtsc();
-    for (uint64_t i = 0; i < n; i++) {
-        if (i % 8 == 0) { x ^= rdtsc() + i; x *= 0x9E3779B97F4A7C15ull; x ^= x >> 31; }
-        buf[i] = (uint8_t)(x >> (8 * (i % 8)));
-    }
+    uint64_t n = SYSARG1(f);
+    entropy_read((uint8_t *)SYSARG0(f), n);
     return (long)n;
 }
 

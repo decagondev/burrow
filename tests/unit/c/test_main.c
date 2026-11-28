@@ -45,6 +45,7 @@ TEST(go_stack_layout); TEST(go_stack_sysinfo_ehdr);
 TEST(go_stack_split_words);
 TEST(drclean_keeps_what_gdb_sets); TEST(drclean_refusals);
 TEST(smt_shift_from_cpuid); TEST(smt_pick_prefers_an_idle_core); TEST(smt_move_off_a_shared_core);
+TEST(chacha20_block_rfc8439); TEST(chacha20_keystream_rfc8439); TEST(chacha_drbg_erases_and_mixes);
 
 int main(void) {
     puts("[crc32]");    RUN(crc32_standard_check_value); RUN(crc32_empty);
@@ -96,6 +97,7 @@ int main(void) {
     puts("[go_stack]"); RUN(go_stack_layout); RUN(go_stack_split_words); RUN(go_stack_sysinfo_ehdr);
     puts("[drclean]");  RUN(drclean_keeps_what_gdb_sets); RUN(drclean_refusals);
     puts("[smt]");      RUN(smt_shift_from_cpuid); RUN(smt_pick_prefers_an_idle_core); RUN(smt_move_off_a_shared_core);
+    puts("[chacha]");   RUN(chacha20_block_rfc8439); RUN(chacha20_keystream_rfc8439); RUN(chacha_drbg_erases_and_mixes);
     printf("\n%d checks, %d failures\n", mt_checks, mt_failures);
     return mt_failures ? 1 : 0;
 }

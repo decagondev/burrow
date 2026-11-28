@@ -1,7 +1,6 @@
 package proc
 
 import (
-	"crypto/rand"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"burrow/kernel/klog"
+	"burrow/kernel/random"
 	"burrow/kernel/tty"
 	"burrow/kernel/vt"
 
@@ -150,7 +150,7 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 	var sp uint64
 	if err == nil {
 		var rnd [16]byte
-		rand.Read(rnd[:])
+		random.Kernel.Read(rnd[:]) // W37-S01: the same generator as getrandom
 		if len(argv) == 0 {
 			argv = []string{file}
 		}
