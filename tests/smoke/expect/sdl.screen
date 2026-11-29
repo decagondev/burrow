@@ -1,0 +1,18 @@
+# Pixels of SDL2 on Burrow (W40-S01), dumped by tests/smoke/keys/sdl.keys
+# (make sdl-smoke). Append-only.
+# sdltest's 640x400 window, which dwm floats (SDL fixes its size) at
+# 193,185 inside a one-pixel #005577 border: the #203060 background, the red
+# square at the window's 100,100, the #30c040 bar along its bottom.
+size  build/screen-sdl-start.ppm 1024 768
+pixel build/screen-sdl-start.ppm 10 10 #005577
+pixel build/screen-sdl-start.ppm 192 184 #005577
+pixel build/screen-sdl-start.ppm 193 185 #203060
+pixel build/screen-sdl-start.ppm 820 200 #203060
+pixel build/screen-sdl-start.ppm 350 345 #e02020
+pixel build/screen-sdl-start.ppm 400 560 #30c040
+pixel build/screen-sdl-start.ppm 832 584 #30c040
+# a tablet click at 600,500 moved the square there; the old place is background
+size  build/screen-sdl-click.ppm 1024 768
+pixel build/screen-sdl-click.ppm 350 345 #203060
+pixel build/screen-sdl-click.ppm 660 560 #e02020
+pixel build/screen-sdl-click.ppm 400 560 #30c040

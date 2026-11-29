@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# census-sdl.sh - W40-S01: which system calls do SDL2 programs make? Runs
+# build/emu-root's sdltest (a key, a click, q) and SDL's testsprite2 (a few
+# seconds of sprites, then a polite close) on the host's Xvfb under
+# strace -f, through musl's loader with the tree's libraries, as burrow
+# would run them. The host has no OSS device, so SDL's audio runs on its
+# disk driver into a file (its thread and timing calls); /dev/dsp's own
+# calls are Doom's (W22). Compares the names of their own calls
+# (census-own.py: programs under build/emu-root) with
+# tests/regression/census-sdl.txt:
+#
+#   new name   -> FAIL: add it to census-sdl.txt with its Linux number, and
+#                 either implement it in kernel/proc or name the slice that
+#                 will (kernel/proc's TestCensusSdl checks the file)
+#   name gone  -> fine (reported, not a failure)
+#
+# Never writes outside build/ and a temporary directory it removes.
+# Usage: tests/regression/census-sdl.sh [build-dir]
+set -euo pipefail
+B="$(cd "${1:-build}" && pwd)"
+E="$B/emu-root"
+EXPECT="tests/regression/census-sdl.txt"
+for t in strace Xvfb xdotool; do command -v $t >/dev/null || { echo "SDL CENSUS FAIL: $t is not installed"; exit 1; }; done
+[ -x "$E/bin/sdltest" ] || { echo "SDL CENSUS SKIP (make sdl builds it)"; exit 0; }
+[ -e /lib/ld-musl-x86_64.so.1 ] || { echo "SDL CENSUS FAIL: no musl loader on the host (musl-tools)"; exit 1; }
+WORK="$(mktemp -d /tmp/burrow-sdl-census.XXXXXX)"
+D=:58
+Xvfb $D -screen 0 1024x768x24 > "$WORK/xvfb.log" 2>&1 &
+XV=$!
+trap 'kill $XV 2> /dev/null; rm -rf "$WORK"' EXIT
+for _ in $(seq 50); do DISPLAY=$D xdotool getdisplaygeometry > /dev/null 2>&1 && break; sleep 0.1; done
+
+# run <name> <window class> <program and arguments>: start it, drive it, close it.
+run() {
+  local name=$1 title=$2
+  shift 2
+  (cd "$E/share/sdl-tests" && env -i PATH=/usr/bin:/bin HOME="$WORK" DISPLAY=$D LD_LIBRARY_PATH="$E/lib" \
+    SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$WORK/audio.raw" strace -f -qq -o "$B/census-sdl-$name.strace" "$@") \
+    > "$B/census-sdl-$name.out" 2>&1 &
+  local pid=$!
+  local w=""
+  for _ in $(seq 100); do w=$(DISPLAY=$D xdotool search --class "^$title$" 2> /dev/null | head -1) && [ -n "$w" ] && break; sleep 0.2; done
+  [ -n "$w" ] || { echo "SDL CENSUS FAIL: $name showed no window:"; cat "$B/census-sdl-$name.out"; exit 1; }
+  if [ "$name" = sdltest ]; then
+    DISPLAY=$D xdotool windowfocus --sync "$w" sleep 2 key Right mousemove --window "$w" 300 200 click 1 sleep 1 key q
+  else
+    sleep 3
+    DISPLAY=$D xdotool windowclose "$w" 2> /dev/null || kill "$pid"
+  fi
+  for _ in $(seq 50); do kill -0 "$pid" 2> /dev/null || break; sleep 0.1; done
+  kill "$pid" 2> /dev/null || true
+  wait "$pid" 2> /dev/null || true
+  echo "sdl census: $name ran ($(grep -c . "$B/census-sdl-$name.strace") strace lines)"
+  python3 tests/regression/census-own.py "$B/census-sdl-$name.strace" "$E/" >> "$B/census-sdl.seen.all"
+}
+: > "$B/census-sdl.seen.all"
+run sdltest sdltest "$E/bin/sdltest"
+for want in "video x11" "key Right" "click 300 200" "tone done" "bye"; do
+  grep -q "sdltest: $want" "$B/census-sdl-sdltest.out" || { echo "SDL CENSUS FAIL: sdltest never said '$want':"; cat "$B/census-sdl-sdltest.out"; exit 1; }
+done
+run testsprite2 testsprite2 "$E/share/sdl-tests/testsprite2"
+sort -u "$B/census-sdl.seen.all" > "$B/census-sdl.seen"
+grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-sdl.expected"
+new=$(comm -23 "$B/census-sdl.seen" "$B/census-sdl.expected")
+gone=$(comm -13 "$B/census-sdl.seen" "$B/census-sdl.expected")
+if [ -n "$gone" ]; then echo "sdl census: no longer used: $(echo $gone)"; fi
+if [ -n "$new" ]; then
+  echo "SDL CENSUS FAIL: new syscalls: $(echo $new)"
+  echo "  add them to $EXPECT with their numbers (and implement them or name the slice)"
+  exit 1
+fi
+echo "SDL CENSUS PASS ($(wc -l < "$B/census-sdl.seen") syscalls; kernel/proc's TestCensusSdl checks each is served)"

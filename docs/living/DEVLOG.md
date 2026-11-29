@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W40-S01: SDL2 on X11 and OSS
+Did:       `make sdl` (SDL2 2.32 with X11 and OSS, SDL2_mixer, _net, _image and _ttf, the X client libraries again under `/opt/emu`; `scripts/sdl.sh`, `emu-build.sh`, `sdl-libs.sh`), the ext2 `EMUDATA` disk at `/opt/emu` with `emu.env`, `user/emu/sdltest.c`, `make sdl-census` (44 calls, all served), `make sdl-smoke`.
+Surprise:  Burrow needed nothing: sdltest drew, took a key and a tablet click and played its tone on the first boot. The time went to the build: SDL builds its tests only against its static library, CMake gave the installed tests no rpath, `pkg-config --libs sdl2` names the staging tree in its rpath, and under `env -i` an SDL window has no `WM_NAME`, so the census looks for it by class.
+Learned:   linking SDL to libX11 rather than letting it `dlopen` it keeps musl's loader on the library's own rpath; every later port on EMUDATA gets that for free.
+Suite:     `make ACCEL=kvm test-par`: 139 of 139 jobs passed (sdl-smoke on both CPU counts), 70.6 min.
+Next:      S02, SDL on the console.
+Links:     W40, PIT-169
+
 ## 2026-11-29 — W39 done: M39, jails
 Did:       the wave: `mount(2)`, `umount2` and `chroot` (S01), one `Jail` with mount, UTS and IPC namespaces, `unshare`, `setns` and `pivot_root` (S02), pid namespaces (S03), cgroup v2's `pids` and `memory` (S04) and `cpu` in the nucleus (S05), network namespaces with veth (S06), a bridge, NAT and the `jail` tool (S07), and the M39 demo and bench (S08).
 Surprise:  the parts mostly worked the first time they met; what broke was older. busybox httpd's children were never reaped under a process ignoring SIGCHLD (BUG-0136), auditshipd's cursor is still open (BUG-0135), and svc's restart of a jail killed with `kill -9` found its cgroup and port forward still there.

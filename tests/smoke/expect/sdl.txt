@@ -1,0 +1,7 @@
+# Ordered markers for make sdl-smoke (W40-S01, tests/smoke/keys/sdl.keys). Append-only.
+sdltest: video x11 audio dsp
+sdltest: tone done
+sdltest: key Right
+sdltest: click
+sdltest: bye
+sdl: gone

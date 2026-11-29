@@ -1,0 +1,36 @@
+# SDL2 on Burrow (W40-S01): go-dev.img with the X disk, the EMUDATA disk
+# (/opt/emu), QEMU's tablet and an AC'97 recorded to a WAV file. Xorg and
+# dwm; sdltest draws its pattern, plays its tone, echoes a key and a
+# tablet click (its square moves there), and quits on q. xfocus reports
+# its window on the console (/dev/tty1). Expect files:
+# tests/smoke/expect/sdl.txt, sdl.screen; the tone is checked by
+# tests/smoke/checkwav.py.
+wait burrow>
+screen 1024 768
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (/opt/x11/bin/xfocus -w -t 300 sdltest) > /dev/tty1 & /opt/emu/bin/sdltest > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo sdl: go''ne
+key ret
+wait xfocus: sdltest
+wait sdltest: tone done
+sleep 1
+screendump build/screen-sdl-start.ppm
+# keyslint: typed into X (sdltest)
+key right
+wait sdltest: key Right
+abs 600 500
+sleep 1
+click left
+wait sdltest: click
+sleep 1
+screendump build/screen-sdl-click.ppm
+key q
+wait sdltest: bye
+key alt-shift-q
+wait sdl: gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
