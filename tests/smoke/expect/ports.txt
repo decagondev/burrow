@@ -413,4 +413,17 @@ wxtest: note ok
 wxtest: jit ok
 wxtest: prot-none ok
 wxtest: ok
+burrow> run /bin/mounttest /tmp/mounttest
+mounttest: tmpfs ok
+mounttest: bind ok
+mounttest: readonly ok
+mounttest: mountinfo ok
+mounttest: noexec-nosuid ok
+mounttest: nodev ok
+mounttest: recursive ok
+mounttest: detach ok
+mounttest: proc ok
+mounttest: chroot ok
+mounttest: user ok
+mounttest: ok
 burrow> poweroff

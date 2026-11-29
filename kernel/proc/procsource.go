@@ -106,7 +106,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	mem, ctty, cwd, brkStart, brk := p.mem, p.ctty, p.cwd, p.brkStart, p.brk
 	p.mu.Unlock()
 	if !out.Kernel {
-		out.Exe, out.Cwd = p.Path, cwd
+		out.Exe, out.Cwd, out.Root = p.Path, cwd, p.root()
 	}
 	if mem != nil && out.State != 'Z' {
 		out.SizeBytes, out.RSSBytes = mem.usage()

@@ -185,5 +185,10 @@ type run /bin/wxtest /bin/wxtest-needed
 key ret
 wait wxtest: ok
 wait burrow>
+# W39-S01: mount, umount2 and chroot (tmpfs, binds, flags, detach, proc, chroot's escapes)
+type run /bin/mounttest /tmp/mounttest
+key ret
+wait mounttest: ok
+wait burrow>
 type poweroff
 key ret

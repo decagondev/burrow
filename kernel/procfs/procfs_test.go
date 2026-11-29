@@ -47,7 +47,8 @@ func (f *fake) CPUs() []CPUTime {
 		{User: time.Second, Sys: 500 * time.Millisecond, Idle: 20 * time.Second, Switches: 2}}
 }
 func (f *fake) Mounts() []Mount {
-	return []Mount{{"tarfs", "/", "tarfs", true}, {"ramfs", "/tmp", "ramfs", false}}
+	return []Mount{{Device: "tarfs", Point: "/", Kind: "tarfs", ReadOnly: true, ID: 1},
+		{Device: "ramfs", Point: "/tmp", Kind: "ramfs", ID: 2, Parent: 1}}
 }
 
 // MayTrace: a process traces itself; pid 1 (root) traces anyone.
@@ -280,5 +281,13 @@ func TestDescriptorsAndLinks(t *testing.T) {
 	}
 	if got := read(t, f, "7/mounts"); got != "tarfs / tarfs ro 0 0\nramfs /tmp ramfs rw 0 0\n" {
 		t.Errorf("mounts = %q", got)
+	}
+	want := "1 0 0:1 / / ro - tarfs tarfs ro\n2 1 0:2 / /tmp rw - ramfs ramfs rw\n" // W39-S01
+	if got := read(t, f, "7/mountinfo"); got != want {
+		t.Errorf("mountinfo = %q", got)
+	}
+	if got := mountinfo([]Mount{{Device: "/dev/vdb", Point: "/mnt", Kind: "ext2", ID: 9, Parent: 1,
+		Root: "/srv", Options: "rw,nosuid,noexec", ReadOnly: true}}); got != "9 1 0:9 /srv /mnt ro,nosuid,noexec - ext2 /dev/vdb ro\n" {
+		t.Errorf("a bind's mountinfo = %q", got)
 	}
 }

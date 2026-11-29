@@ -56,6 +56,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if !p.llAllow(&cred, file, landlock.Execute) { // W38-S03
 		return -int64(syscall.EACCES)
 	}
+	if p.mountFlags(file)&vfs.NoExec != 0 { // W39-S01
+		return -int64(syscall.EACCES)
+	}
 	prog, head, err := s.openProgram(file)
 	if err != nil {
 		return errno(err)
@@ -68,7 +71,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		if err := p.permit(&cred, run, mayExec); err != nil {
 			return errno(err)
 		}
-		if !p.llAllow(&cred, run, landlock.Execute) {
+		if !p.llAllow(&cred, run, landlock.Execute) || p.mountFlags(run)&vfs.NoExec != 0 {
 			return -int64(syscall.EACCES)
 		}
 		if prog, _, err = s.openProgram(run); err != nil {
@@ -77,7 +80,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		file = run
 	}
 	id := execCred(&cred, s.files, file)
-	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0)
+	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0, p.root())
 	if err != nil {
 		s.log.Warnf("pid %d (%s): execve /%s: %v", p.PID, path.Base(p.Path), file, err)
 		return execErrno(err)
@@ -133,7 +136,11 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 // count: file is what runs.
 func execCred(c *Cred, files fs.FS, file string) AuxIDs {
 	old := c.clone()
-	if info, err := fs.Stat(files, file); err == nil && !c.NoNewPrivs { // no_new_privs: set-id bits ignored (W38-S01)
+	nosuid := false
+	if m, isM := files.(mounter); isM {
+		nosuid = m.FlagsOf(file)&vfs.NoSuid != 0 // W39-S01: a nosuid mount ignores them too
+	}
+	if info, err := fs.Stat(files, file); err == nil && !c.NoNewPrivs && !nosuid { // no_new_privs: set-id bits ignored (W38-S01)
 		a, _ := vfs.AttrOf(info)
 		m := info.Mode()
 		if m&fs.ModeSetuid != 0 {

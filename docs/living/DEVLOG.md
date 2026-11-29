@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S01: mount, umount2 and chroot
+Did:       `mount(2)` (tmpfs, proc, sysfs, ext2 and vfat on a free data volume, binds of directories and files with `MS_REC`, remounts with `MS_RDONLY`/`NOSUID`/`NODEV`/`NOEXEC`, stacked mounts, every mount private) and `umount2(2)` (`MNT_DETACH`) over the VFS's mount table (`vfs/mounts.go`, `proc/mountcalls.go`, `cmd/kernel/mounttypes.go`), `chroot(2)` with the walker's root (`proc/chroot.go`, `vfs.Caller.Root`), `/proc/<pid>/mountinfo`; busybox `mount`, `umount`, `chroot`, `switch_root`; `user/mounttest` in ports-smoke, busybox-smoke's mount and chroot.
+Surprise:  a bind mount of a file read as a directory: the VFS names a mount's root after its point with a wrapper that offers `ReadDir`, which the read path takes to mean `EISDIR`. Only directories are renamed now; a bound file keeps its own name, as Linux's stat has none. And since a working directory is a path here, not an inode, a cwd at a mount point is inside whatever is mounted there now, so that mount is busy (Linux would keep the directory below).
+Learned:   one base path per mount made bind mounts nearly free: every operation already went through `resolve`, which now joins the base. `wsl -u root` with `unshare -m` runs mounttest as Linux's root without sudo, so its cases were checked on Linux even though the suite skips them there.
+Suite:     `make ACCEL=kvm test-par`: 128 of 133 jobs passed. Five on one CPU failed under the suite's load (76.7 min, 10 more than W38's): geany-smoke's sleep selftest and sandbox-demo-smoke's IRQ selftest took too long, ports-smoke and proc-smoke waited past their timeouts for lines that came, and regress had three cases time out; each passed alone, `SMP=1 make ACCEL=kvm ports-smoke` (proc-smoke, geany-smoke, sandbox-demo-smoke, regress).
+Next:      S02, the jail and its mount, UTS and IPC namespaces.
+Links:     W39, PIT-162
+
 ## 2026-11-28 — W38 done: M38, sandboxing
 Did:       the wave: Linux's capabilities and `no_new_privs` on `Cred` (S01), seccomp-bpf with Linux's allow cache and Docker's JSON profiles (S02), Landlock at ABI 6 (S03), OpenBSD's `pledge` and `unveil` as front ends over them (S04), ASLR and W^X for programs (S05), the `svc` supervisor with four sandboxed services (S06), and the M38 demo and bench (S07).
 Surprise:  most of what broke was in the seams between the pieces, not in them. An older Landlock struct panicked the kernel (BUG-0131). A service's Landlock file lacked its own program (BUG-0133). Docker's profile quietly refused httpd's pledge for a whole slice, because a program written to run on Linux too ignores the answer (BUG-0134).

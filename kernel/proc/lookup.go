@@ -28,7 +28,9 @@ type resolver interface {
 }
 
 // caller is p as the VFS knows it.
-func (p *Process) caller() vfs.Caller { return vfs.Caller{PID: p.PID, TID: p.PID} }
+func (p *Process) caller() vfs.Caller {
+	return vfs.Caller{PID: p.PID, TID: p.PID, Root: vfs.Clean(p.root())} // W39-S01: chroot
+}
 
 // rawPath is name as the walker takes it: from the root for an absolute
 // name, else after the cwd (AT_FDCWD) or the directory open at dirfd.
@@ -37,7 +39,7 @@ func (p *Process) rawPath(dirfd uint64, name string) (string, error) {
 	case name == "":
 		return "", syscall.ENOENT
 	case strings.HasPrefix(name, "/"):
-		return name, nil
+		return p.fromRoot(name), nil // W39-S01: from the process's root
 	case int32(dirfd) == atFDCWD:
 		p.mu.Lock()
 		defer p.mu.Unlock()
@@ -53,8 +55,10 @@ func (p *Process) rawPath(dirfd uint64, name string) (string, error) {
 // lookupAs resolves raw as c may (search permission on every directory),
 // following a final link when follow is set.
 func (p *Process) lookupAs(c *Cred, raw string, follow bool) (string, error) {
-	if name := cleanPath(raw); isShmPath(name) || isPTYPath(name) {
-		return name, nil // /dev/shm and /dev/pts are tables, not directories of the tree
+	if seen, in := seenFrom(p.root(), "/"+cleanPath(raw)); in { // W39-S01: as the root sees it
+		if name := cleanPath(seen); isShmPath(name) || isPTYPath(name) {
+			return name, nil // /dev/shm and /dev/pts are tables, not directories of the tree
+		}
 	}
 	r, ok := p.sys.files.(resolver)
 	if !ok {

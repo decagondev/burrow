@@ -40,8 +40,13 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	}
 	if err := k.fs.Mount("sys", sysTree{m}, "sysfs"); err != nil {
 		log.Errorf("/sys: %v", err)
+		return
 	}
+	sysFS = sysTree{m} // mount(2)'s sysfs (W39-S01, mounttypes.go)
 }
+
+// sysFS is /sys's tree once mounted.
+var sysFS fs.FS
 
 // sysTree passes on reading and links only: /sys is read-only.
 type sysTree struct{ m *memfs.FS }

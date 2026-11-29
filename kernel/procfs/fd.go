@@ -33,10 +33,13 @@ type Map struct {
 	Name               string // a path, [heap], [stack], or ""
 }
 
-// Mount is one line of mounts.
+// Mount is one line of mounts (and, since W39-S01, of mountinfo).
 type Mount struct {
 	Device, Point, Kind string
 	ReadOnly            bool
+	ID, Parent          int
+	Root                string // the mount's root inside its file system
+	Options             string // "rw,nosuid,..." (mounts' options when set)
 }
 
 const inoFD = 1 << 61 // fd and fdinfo inodes: pid, number and kind above this
@@ -47,7 +50,7 @@ func (f *FS) guarded(pid int, target string) func(vfs.Caller) (string, error) {
 		if c.PID != 0 && !f.src.MayTrace(c, pid) {
 			return "", syscall.EACCES
 		}
-		return target, nil
+		return c.Sees(target), nil // W39-S01: from the reader's root
 	}
 }
 
@@ -62,7 +65,11 @@ func (f *FS) procLink(p *Proc, a fsattr.Attr, name string) (node, bool) {
 	if cwd == "" { // the kernel's init
 		cwd = "/"
 	}
-	targets := map[string]string{"exe": p.Exe, "cwd": cwd, "root": "/"}
+	root := p.Root
+	if root == "" {
+		root = "/"
+	}
+	targets := map[string]string{"exe": p.Exe, "cwd": cwd, "root": root} // W39-S01: chroot's root
 	t, ok := targets[name]
 	if !ok || (name == "exe" && t == "") {
 		return node{}, false
@@ -120,11 +127,33 @@ func maps(p *Proc) string {
 func mounts(ms []Mount) string {
 	var b strings.Builder
 	for _, m := range ms {
-		opt := "rw"
-		if m.ReadOnly {
-			opt = "ro"
+		fmt.Fprintf(&b, "%s %s %s %s 0 0\n", m.Device, m.Point, m.Kind, m.options())
+	}
+	return b.String()
+}
+
+func (m Mount) options() string {
+	opt := m.Options
+	if opt == "" {
+		opt = "rw"
+	}
+	if m.ReadOnly && strings.HasPrefix(opt, "rw") {
+		opt = "ro" + opt[2:]
+	}
+	return opt
+}
+
+// mountinfo is /proc/<pid>/mountinfo (W39-S01): "id parent major:minor
+// root point options - kind source super-options", every mount private.
+func mountinfo(ms []Mount) string {
+	var b strings.Builder
+	for _, m := range ms {
+		root := m.Root
+		if root == "" {
+			root = "/"
 		}
-		fmt.Fprintf(&b, "%s %s %s %s 0 0\n", m.Device, m.Point, m.Kind, opt)
+		fmt.Fprintf(&b, "%d %d 0:%d %s %s %s - %s %s %s\n", m.ID, m.Parent, m.ID, root, m.Point,
+			m.options(), m.Kind, m.Device, strings.SplitN(m.options(), ",", 2)[0])
 	}
 	return b.String()
 }

@@ -79,5 +79,24 @@ type run /bin/busybox ls -l /tmp/v.txt
 key ret
 wait -rw
 wait burrow>
+# W39-S01: busybox mounts a tmpfs, lists it, unmounts it, and runs a
+# command under chroot (40 + 2: the answer is not in the typed line)
+type run /bin/busybox mkdir /tmp/bbm
+key ret
+wait burrow>
+type run /bin/busybox mount -t tmpfs -o mode=700 none /tmp/bbm
+key ret
+wait burrow>
+type run /bin/busybox mount
+key ret
+wait none on /tmp/bbm type tmpfs
+wait burrow>
+type run /bin/busybox umount /tmp/bbm
+key ret
+wait burrow>
+type run /bin/busybox chroot /bin /busybox expr 40 + 2
+key ret
+wait 42
+wait burrow>
 type poweroff
 key ret

@@ -175,6 +175,7 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 		return
 	}
 	seen[v.label] = name
+	holdVolume(name) // W39-S01: mount(2) never opens it again
 	point := "mnt"
 	disk, isData := dataDisks[v.label]
 	switch {

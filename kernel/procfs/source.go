@@ -48,6 +48,7 @@ type Proc struct {
 	BrkStart, Brk        uint64
 	Files                []FD   // open descriptors (W23-S03)
 	Exe, Cwd             string // the program's path and the working directory
+	Root                 string // its root directory (chroot, W39-S01); "" is "/"
 	Maps                 []Map
 	Kernel               bool
 	User, Sys            time.Duration // CPU time (W23-S02)

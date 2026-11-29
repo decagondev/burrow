@@ -1,0 +1,255 @@
+package proc
+
+// mountcalls.go - mount(2) and umount2(2) (W39-S01), both CAP_SYS_ADMIN's:
+// a new file system of a kind the kernel registered (AddFSType: tmpfs,
+// proc, sysfs, the data disks' ext2 and vfat) over an existing directory,
+// a bind mount of a directory or a file (MS_REC with its submounts), a
+// remount that changes a mount's flags (MS_RDONLY, MS_NOSUID, MS_NODEV,
+// MS_NOEXEC; with or without MS_BIND), and the propagation types, which
+// are all private for now (MS_PRIVATE, MS_SLAVE and MS_UNBINDABLE are
+// accepted and change nothing; MS_SHARED is EINVAL until the OCI wave;
+// MS_MOVE is EINVAL). umount2 takes the top mount at a point away: EBUSY
+// while a process's root, working directory, program or descriptor lies
+// on it, unless MNT_DETACH, which leaves open files working; MNT_FORCE
+// unmounts as plainly, as Linux does for a file system without a forced
+// path. The flags are checked where they matter: open (nodev, and EROFS
+// for writing through a read-only mount), execve (noexec, nosuid; exec.go).
+// Never mounts for a caller without CAP_SYS_ADMIN.
+// Docs: docs/04-plan/waves/WAVE-39-jails.md.
+
+import (
+	"io/fs"
+	"strings"
+	"syscall"
+
+	"burrow/kernel/vfs"
+)
+
+// mount(2)'s flags (Linux's MS_*).
+const (
+	msFlagsMask    = uint64(vfs.ReadOnly | vfs.NoSuid | vfs.NoDev | vfs.NoExec)
+	msRemount      = 1 << 5
+	msBind         = 1 << 12
+	msMove         = 1 << 13
+	msRec          = 1 << 14
+	msUnbindable   = 1 << 17
+	msPrivate      = 1 << 18
+	msSlave        = 1 << 19
+	msShared       = 1 << 20
+	msPropagation  = msUnbindable | msPrivate | msSlave | msShared
+	mntForce       = 1 // umount2's flags
+	mntDetach      = 2
+	mntExpire      = 4
+	umountNofollow = 8
+)
+
+// FSMaker makes a file system for mount(2) from the source it was given (a
+// device such as /dev/vdb, or any name) and its options string.
+type FSMaker func(source, data string) (fs.FS, error)
+
+// AddFSType lets mount(2) make file systems of kind.
+func (s *System) AddFSType(kind string, mk FSMaker) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fsTypes == nil {
+		s.fsTypes = map[string]FSMaker{}
+	}
+	s.fsTypes[kind] = mk
+}
+
+// mounter is what mount(2) needs of the tree (the VFS).
+type mounter interface {
+	MountOver(point string, fsys fs.FS, kind, source string, flags vfs.MountFlags) error
+	Bind(src, point string, recursive bool) error
+	SetMountFlags(point string, flags vfs.MountFlags) error
+	IsMountPoint(name string) bool
+	Unmount(point string, detach bool) error
+	FlagsOf(name string) vfs.MountFlags
+}
+
+// optString is the string at va, or "" for a null pointer.
+func (p *Process) optString(va uint64) (string, error) {
+	if va == 0 {
+		return "", nil
+	}
+	return p.mem.CString(va, 4096)
+}
+
+func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
+	c := p.Cred()
+	m, isM := p.sys.files.(mounter)
+	switch {
+	case !c.capable(capSysAdmin):
+		return ok(-int64(syscall.EPERM))
+	case !isM:
+		return ok(-int64(syscall.ENOSYS))
+	}
+	target, err := p.at(uint64(atFDCWD&0xFFFFFFFF), a[1])
+	if err != nil {
+		return ok(errno(err))
+	}
+	tinfo, err := p.statPath(target, true)
+	if err != nil {
+		return ok(errno(err))
+	}
+	flags := a[3]
+	switch {
+	case flags&msPropagation != 0:
+		if flags&msShared != 0 || !m.IsMountPoint(target) {
+			return ok(-int64(syscall.EINVAL))
+		}
+		return ok(0) // every mount is private (S01)
+	case flags&msMove != 0:
+		return ok(-int64(syscall.EINVAL))
+	case flags&msRemount != 0:
+		if !m.IsMountPoint(target) {
+			return ok(-int64(syscall.EINVAL))
+		}
+		return ok(errno(m.SetMountFlags(target, vfs.MountFlags(flags&msFlagsMask))))
+	case flags&msBind != 0:
+		return ok(p.bindMount(m, a[0], target, tinfo, flags&msRec != 0))
+	}
+	return ok(p.newMount(m, a, target, tinfo, vfs.MountFlags(flags&msFlagsMask)))
+}
+
+// bindMount mounts what srcVA names again at target (a file onto a file, a
+// directory onto a directory).
+func (p *Process) bindMount(m mounter, srcVA uint64, target string, tinfo fs.FileInfo, rec bool) int64 {
+	src, err := p.at(uint64(atFDCWD&0xFFFFFFFF), srcVA)
+	if err != nil {
+		return errno(err)
+	}
+	sinfo, err := p.statPath(src, true)
+	switch {
+	case err != nil:
+		return errno(err)
+	case sinfo.IsDir() != tinfo.IsDir():
+		return -int64(syscall.ENOTDIR)
+	}
+	return errno(m.Bind(src, target, rec))
+}
+
+// newMount makes a file system of the kind a[2] names over target.
+func (p *Process) newMount(m mounter, a [6]uint64, target string, tinfo fs.FileInfo, flags vfs.MountFlags) int64 {
+	kind, err := p.optString(a[2])
+	if err != nil {
+		return errno(err)
+	}
+	source, err := p.optString(a[0])
+	if err != nil {
+		return errno(err)
+	}
+	data, err := p.optString(a[4])
+	if err != nil {
+		return errno(err)
+	}
+	p.sys.mu.Lock()
+	mk := p.sys.fsTypes[kind]
+	p.sys.mu.Unlock()
+	switch {
+	case mk == nil:
+		return -int64(syscall.ENODEV)
+	case !tinfo.IsDir():
+		return -int64(syscall.ENOTDIR)
+	}
+	fsys, err := mk(source, data)
+	if err != nil {
+		return errno(err)
+	}
+	if source == "" {
+		source = kind
+	}
+	return errno(m.MountOver(target, fsys, kind, source, flags))
+}
+
+func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
+	c := p.Cred()
+	m, isM := p.sys.files.(mounter)
+	flags := a[1]
+	switch {
+	case !c.capable(capSysAdmin):
+		return ok(-int64(syscall.EPERM))
+	case !isM:
+		return ok(-int64(syscall.ENOSYS))
+	case flags&^uint64(mntForce|mntDetach|mntExpire|umountNofollow) != 0,
+		flags&mntExpire != 0: // expiry marks are not kept
+		return ok(-int64(syscall.EINVAL))
+	}
+	target, err := p.atFollow(uint64(atFDCWD&0xFFFFFFFF), a[0], flags&umountNofollow == 0)
+	if err != nil {
+		return ok(errno(err))
+	}
+	switch {
+	case !m.IsMountPoint(target):
+		return ok(-int64(syscall.EINVAL))
+	case flags&mntDetach == 0 && p.sys.mountBusy(target):
+		return ok(-int64(syscall.EBUSY))
+	}
+	return ok(errno(m.Unmount(target, flags&mntDetach != 0)))
+}
+
+// mountBusy says whether a process's root, working directory, program or
+// open file lies at or below point (an io/fs path).
+func (s *System) mountBusy(point string) bool {
+	s.mu.Lock()
+	procs := make([]*Process, 0, len(s.byPID))
+	for _, p := range s.byPID {
+		procs = append(procs, p)
+	}
+	s.mu.Unlock()
+	on := func(name string) bool {
+		name = vfs.Clean(name)
+		return point == "." || name == point || strings.HasPrefix(name, point+"/")
+	}
+	for _, p := range procs {
+		p.mu.Lock()
+		cwd, exe := p.cwd, p.Path
+		p.mu.Unlock()
+		if (cwd != "" && on(cwd)) || (exe != "" && on(exe)) || (p.root() != "/" && on(p.root())) {
+			return true
+		}
+		if p.fds != nil && p.fds.holds(on) {
+			return true
+		}
+	}
+	return false
+}
+
+// holds says whether a descriptor's file has a path on says yes to.
+func (t *fdTable) holds(on func(string) bool) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, e := range t.fds {
+		if e.file != nil && e.file.path != "" && on(e.file.path) {
+			return true
+		}
+	}
+	return false
+}
+
+// mountFlags are the flags of the mount holding name (none without a VFS).
+func (p *Process) mountFlags(name string) vfs.MountFlags {
+	if m, isM := p.sys.files.(mounter); isM {
+		return m.FlagsOf(name)
+	}
+	return 0
+}
+
+// mayOpenMount refuses what name's mount forbids: a device on a nodev
+// mount, and writing a file or directory through a read-only one.
+func (p *Process) mayOpenMount(name string, info fs.FileInfo, exists bool, flags int) int64 {
+	mf := p.mountFlags(name)
+	special := exists && info.Mode()&(fs.ModeDevice|fs.ModeCharDevice|fs.ModeNamedPipe|fs.ModeSocket) != 0
+	switch {
+	case mf&vfs.NoDev != 0 && exists && info.Mode()&(fs.ModeDevice|fs.ModeCharDevice) != 0:
+		return -int64(syscall.EACCES)
+	case mf&vfs.ReadOnly != 0 && !special && (flags&oAccMode != oRDONLY || flags&oTrunc != 0 || !exists && flags&oCreat != 0):
+		return -int64(syscall.EROFS)
+	}
+	return 0
+}
+
+func init() {
+	table[165] = sysMountFn
+	table[166] = sysUmount2Fn
+}

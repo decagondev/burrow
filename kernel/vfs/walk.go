@@ -25,8 +25,29 @@ import (
 const maxLinks = 40 // as Linux
 
 // Caller is the process (and thread) a path is walked for; the zero Caller
-// is the kernel itself.
-type Caller struct{ PID, TID int }
+// is the kernel itself. Root (W39-S01) is the caller's root directory, a
+// link-free io/fs path ("" or "." for the tree's): ".." stops there and an
+// absolute link starts there, as chroot(2) wants.
+type Caller struct {
+	PID, TID int
+	Root     string
+}
+
+// Sees is p (an absolute path from the tree's root) as c names it from its
+// root (W39-S01, /proc's links): "/" at the root, the part below it, or p
+// itself when it lies outside.
+func (c Caller) Sees(p string) string {
+	if c.Root == "" || c.Root == "." || !strings.HasPrefix(p, "/") {
+		return p
+	}
+	switch r := "/" + c.Root; {
+	case p == r:
+		return "/"
+	case strings.HasPrefix(p, r+"/"):
+		return p[len(r):]
+	}
+	return p
+}
 
 // CallerLinks is a file system whose links read differently for each
 // caller (procfs: self is the caller's pid). ReadLink without one is
@@ -138,6 +159,7 @@ func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string
 	trailing := strings.HasSuffix(raw, "/")
 	var done []string
 	cur, links := ".", 0
+	root := rootParts(c.Root)
 	curInfo, err := fs.Stat(v, ".")
 	if err != nil {
 		return "", err
@@ -157,6 +179,9 @@ func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string
 			}
 		}
 		if part == ".." {
+			if atRoot(done, root) {
+				continue // ".." at the caller's root stays there (W39-S01)
+			}
 			if len(done) > 0 {
 				done = done[:len(done)-1]
 			}
@@ -183,7 +208,7 @@ func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string
 				return "", err
 			}
 			if strings.HasPrefix(target, "/") {
-				done = nil
+				done = append([]string(nil), root...) // from the caller's root (W39-S01)
 			}
 			todo = append(strings.Split(target, "/"), todo...)
 			if cur, curInfo, err = v.at(done); err != nil {
@@ -197,6 +222,27 @@ func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string
 		return "", syscall.ENOTDIR
 	}
 	return cur, nil
+}
+
+// rootParts are a root directory's components (none for the tree's root).
+func rootParts(root string) []string {
+	if root == "" || root == "." {
+		return nil
+	}
+	return strings.Split(root, "/")
+}
+
+// atRoot says whether the walk stands at the caller's root.
+func atRoot(done, root []string) bool {
+	if len(done) != len(root) {
+		return false
+	}
+	for i := range done {
+		if done[i] != root[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // at is the path of parts and what is there.

@@ -122,6 +122,9 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	if e := p.mayOpenFlags(name, exists, flags); e != 0 { // W37-S04: append-only, immutable
 		return e
 	}
+	if e := p.mayOpenMount(name, info, exists, flags); e != 0 { // W39-S01: nodev, a read-only mount
+		return e
+	}
 	slash := p.endsInSlash(nameVA) // "name/": only a directory (W29-S03)
 	var f fs.File
 	switch {
@@ -290,6 +293,11 @@ func sysGetcwdFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mu.Lock()
 	cwd := p.cwd
 	p.mu.Unlock()
+	if seen, in := seenFrom(p.root(), cwd); in { // W39-S01: as the process's root sees it
+		cwd = seen
+	} else {
+		cwd = "(unreachable)" + cwd // outside the root, as Linux writes it
+	}
 	b := append([]byte(cwd), 0)
 	if uint64(len(b)) > a[1] {
 		return ok(-int64(syscall.ERANGE))

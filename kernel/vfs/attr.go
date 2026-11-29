@@ -92,6 +92,9 @@ func (v *VFS) owner(op, name string) (fsattr.Owner, string, error) {
 	if !isO {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.EPERM}
 	}
+	if m.flags&ReadOnly != 0 { // W39-S01
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.EROFS}
+	}
 	return o, rel, nil
 }
 
@@ -146,6 +149,9 @@ func (v *VFS) flagger(op, name string) (fsattr.Flagger, string, error) {
 	if !isF {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.ENOTTY}
 	}
+	if m.flags&ReadOnly != 0 && op != "getflags" { // W39-S01
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.EROFS}
+	}
 	return f, rel, nil
 }
 
@@ -161,7 +167,7 @@ func (v *VFS) Chtimes(name string, atime, mtime time.Time) error {
 		return &fs.PathError{Op: "utimes", Path: name, Err: fs.ErrNotExist}
 	}
 	t, isT := m.fsys.(fsattr.Timer)
-	if !isT {
+	if !isT || m.flags&ReadOnly != 0 { // W39-S01: a read-only mount too
 		return &fs.PathError{Op: "utimes", Path: name, Err: syscall.EROFS}
 	}
 	return wrap("utimes", name, t.Chtimes(rel, atime, mtime))

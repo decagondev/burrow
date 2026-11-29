@@ -16,6 +16,7 @@ import (
 	"burrow/kernel/klog"
 	"burrow/kernel/random"
 	"burrow/kernel/tty"
+	"burrow/kernel/vfs"
 	"burrow/kernel/vt"
 
 	"gvisor.dev/gvisor/pkg/tcpip/stack"
@@ -59,6 +60,7 @@ type System struct {
 	cache                PageCache           // the page cache (SetPageCache, W33-S01), or nil
 	audit                *audit.Log          // the security record (SetAudit, W37-S02), or nil
 	setClock             func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
+	fsTypes              map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go
@@ -139,7 +141,7 @@ type image struct {
 
 // prepare loads the ELF in data with its entry stack into a new Mem; id
 // goes into the auxiliary vector.
-func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id AuxIDs, fixed bool) (*image, error) {
+func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id AuxIDs, fixed bool, root string) (*image, error) {
 	mem, err := NewMem(s.nu)
 	if err != nil {
 		return nil, err
@@ -149,7 +151,7 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 	}
 	img, err := LoadELF(mem, prog)
 	if err == nil && img.Interp != "" { // dynamic: the loader starts first (W18-S05)
-		err = s.loadInterp(mem, &img)
+		err = s.loadInterp(mem, &img, root)
 	}
 	if err == nil {
 		err = mem.Reserve(mem.Layout.StackTop-StackSize, StackSize, ProtWrite, false) // demand-zero (BUG-0043)
@@ -184,7 +186,7 @@ func (s *System) Spawn(file string, argv, envp []string) (*Process, error) {
 	if err != nil {
 		return nil, err
 	}
-	im, err := s.prepare("/"+file, prog, argv, envp, AuxIDs{}, false) // root
+	im, err := s.prepare("/"+file, prog, argv, envp, AuxIDs{}, false, "/") // root
 	if err != nil {
 		return nil, err
 	}
@@ -357,12 +359,21 @@ func (s *System) unknown(p *Process, nr uint64) {
 	}
 }
 
-// loadInterp loads img's interpreter (an absolute path) into mem.
-func (s *System) loadInterp(mem *Mem, img *Image) error {
+// loadInterp loads img's interpreter (an absolute path, under root: the
+// process's root directory, W39-S01) into mem.
+func (s *System) loadInterp(mem *Mem, img *Image, root string) error {
 	if !strings.HasPrefix(img.Interp, "/") {
 		return fmt.Errorf("elf: interpreter %q is not an absolute path", img.Interp)
 	}
-	r, _, err := s.openProgram(img.Interp[1:])
+	name := img.Interp[1:]
+	if r, isR := s.files.(resolver); isR && root != "/" {
+		res, err := r.ResolveAs(root+img.Interp, true, vfs.Caller{Root: vfs.Clean(root)}, nil)
+		if err != nil {
+			return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
+		}
+		name = res
+	}
+	r, _, err := s.openProgram(name)
 	if err != nil { // BUG-0068: a missing loader is ENOENT (as on Linux), not ENOEXEC
 		return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
 	}

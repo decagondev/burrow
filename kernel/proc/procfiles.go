@@ -158,7 +158,8 @@ func (s *System) Mounts() []procfs.Mount {
 	}
 	var out []procfs.Mount
 	for _, m := range v.Mounts() {
-		out = append(out, procfs.Mount{Device: m.Kind, Point: m.Point, Kind: m.Kind, ReadOnly: m.ReadOnly})
+		out = append(out, procfs.Mount{Device: m.Source, Point: m.Point, Kind: m.Kind, ReadOnly: m.ReadOnly,
+			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: m.Flags.Names()})
 	}
 	return out
 }

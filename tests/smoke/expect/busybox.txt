@@ -31,4 +31,8 @@ burrow> run /bin/busybox date
 Wed Jan  2 03:0
 burrow> run /bin/busybox ls -l /tmp/v.txt
 Jan  2 03:0
+none on /tmp/bbm type tmpfs (rw)
+burrow> run /bin/busybox umount /tmp/bbm
+burrow> run /bin/busybox chroot /bin /busybox expr 40 + 2
+42
 burrow> poweroff

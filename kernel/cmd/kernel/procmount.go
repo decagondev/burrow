@@ -22,4 +22,5 @@ func (k *kernel) mountProc(log *klog.Logger) {
 		return
 	}
 	log.Infof("/proc mounted: %d CPUs, %s", st.CPUs, st.CPU.Name)
+	k.addFSTypes(st, sysFS) // W39-S01: mount(2)
 }

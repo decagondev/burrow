@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -34,21 +33,35 @@ type Writable interface {
 // VFS is safe for concurrent use.
 type VFS struct {
 	mu     sync.RWMutex
-	mounts []mount // longest point first
+	mounts []mount // longest point first; at one point, the newest first
 	now    func() time.Time
+	lastID int // the last mount's ID (W39-S01)
 }
 
 type mount struct {
 	point string // "." is the root
 	fsys  fs.FS
 	kind  string
+	// W39-S01 (mounts.go): where the mount starts inside fsys ("." its
+	// root; a bind mount's source), its flags, its number and its parent's,
+	// and what mount(2) was given as the source
+	base       string
+	flags      MountFlags
+	id, parent int
+	source     string
 }
 
 // MountInfo describes one mount, for `mounts` and /proc/mounts (ReadOnly
-// since W23-S03: a file system that cannot be written, or says it is not).
+// since W23-S03: a file system that cannot be written, or says it is not;
+// since W39-S01 also a mount made read-only).
 type MountInfo struct {
 	Point, Kind string
 	ReadOnly    bool
+	// W39-S01: /proc/<pid>/mountinfo's fields
+	ID, Parent int
+	Root       string // the mount's root inside its file system ("/", or a bind's source)
+	Source     string
+	Flags      MountFlags
 }
 
 func New() *VFS { return &VFS{now: time.Now} }
@@ -61,7 +74,8 @@ func Clean(p string) string {
 	return "."
 }
 
-// Mount attaches fsys at point (an io/fs path). Points are unique.
+// Mount attaches fsys at point (an io/fs path). The kernel's points are
+// unique; mount(2)'s may be stacked (MountOver, mounts.go).
 func (v *VFS) Mount(point string, fsys fs.FS, kind string) error {
 	if !fsattr.ValidPath(point) {
 		return &fs.PathError{Op: "mount", Path: point, Err: fs.ErrInvalid}
@@ -73,8 +87,7 @@ func (v *VFS) Mount(point string, fsys fs.FS, kind string) error {
 			return &fs.PathError{Op: "mount", Path: point, Err: fs.ErrExist}
 		}
 	}
-	v.mounts = append(v.mounts, mount{point, fsys, kind})
-	sort.SliceStable(v.mounts, func(i, j int) bool { return depth(v.mounts[i].point) > depth(v.mounts[j].point) })
+	v.addLocked(mount{point: point, fsys: fsys, kind: kind, base: ".", source: kind})
 	return nil
 }
 
@@ -101,23 +114,30 @@ func (v *VFS) Mounts() []MountInfo {
 	defer v.mu.RUnlock()
 	out := make([]MountInfo, len(v.mounts))
 	for i, m := range v.mounts {
-		out[len(out)-1-i] = MountInfo{"/" + strings.TrimPrefix(m.point, "."), m.kind, readOnly(m.fsys)}
-	}
+		out[len(out)-1-i] = MountInfo{Point: "/" + strings.TrimPrefix(m.point, "."), Kind: m.kind,
+			ReadOnly: readOnly(m.fsys) || m.flags&ReadOnly != 0, ID: m.id, Parent: m.parent,
+			Root: "/" + strings.TrimPrefix(m.base, "."), Source: m.source, Flags: m.flags}
+	} // the shallowest first; at one point, the oldest first
 	return out
 }
 
-// resolve finds the mount for name and the path inside it.
+// resolve finds the mount for name and the path inside its file system
+// (below a bind mount's base, W39-S01).
 func (v *VFS) resolve(name string) (mount, string, bool) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
+	return v.resolveLocked(name)
+}
+
+func (v *VFS) resolveLocked(name string) (mount, string, bool) {
 	for _, m := range v.mounts {
 		switch {
 		case m.point == ".":
-			return m, name, true
+			return m, inside(m.base, name), true
 		case name == m.point:
-			return m, ".", true
+			return m, m.base, true
 		case strings.HasPrefix(name, m.point+"/"):
-			return m, name[len(m.point)+1:], true
+			return m, inside(m.base, name[len(m.point)+1:]), true
 		}
 	}
 	return mount{}, "", false
@@ -152,8 +172,8 @@ func (v *VFS) Open(name string) (fs.File, error) {
 		}
 		return nil, &fs.PathError{Op: "open", Path: name, Err: unwrap(err)}
 	}
-	if rel == "." && name != "." {
-		f = renamed{f, path.Base(name)} // a mount root is named after its point
+	if st, err := f.Stat(); name == m.point && name != "." && err == nil && st.IsDir() {
+		f = renamed{f, path.Base(name)} // a mount root is named after its point; a bound file stays itself (W39-S01)
 	}
 	if st, err := f.Stat(); err == nil && st.IsDir() {
 		if extra := v.below(name); len(extra) > 0 {
@@ -181,6 +201,9 @@ func (v *VFS) writable(op, name string) (Writable, string, error) {
 	w, ok := m.fsys.(Writable)
 	if !ok || rel == "." {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrPermission}
+	}
+	if m.flags&ReadOnly != 0 { // W39-S01: a mount made read-only
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.EROFS}
 	}
 	return w, rel, nil
 }
@@ -299,7 +322,7 @@ func (v *VFS) Remount(point string, fsys fs.FS, kind string) error {
 	defer v.mu.Unlock()
 	for i, m := range v.mounts {
 		if m.point == point {
-			v.mounts[i] = mount{point, fsys, kind}
+			v.mounts[i].fsys, v.mounts[i].kind, v.mounts[i].base, v.mounts[i].source = fsys, kind, ".", kind
 			return nil
 		}
 	}

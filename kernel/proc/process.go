@@ -34,6 +34,7 @@ type Process struct {
 	brkStart, brk    uint64
 	mmapNext         uint64
 	cwd              string
+	rootDir          atomic.Pointer[string]      // chroot(2) (W39-S01, chroot.go); nil is "/"
 	umask            uint32                      // umask(2); applied from W19-S04
 	nice             int                         // getpriority/setpriority (priority.go): kept, not weighed
 	persona          uint32                      // personality(2) (W35-S05, personality.go): kept, read back
