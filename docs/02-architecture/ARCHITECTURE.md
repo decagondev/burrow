@@ -999,6 +999,28 @@ W37 gave Burrow a security record of its own (ADR-0015; `docs/06-guides/AUDIT.md
 
 `make audit-demo-smoke` (M37) does PCI DSS 10.2.1.1-7 and the STIG's items in one boot, restarts, and ships the log. The host finds each item's record in a verified, sealed copy, and a tampered copy is named at its line. `make audit-bench` measures the cost in one boot of `user/lat`. Under KVM, getpid takes 8.5 us with no rule, 8.0 with audit off and 8.7 with the STIG's rules loaded (getpid is in none of them). A recorded getpid costs 14 us more.
 
+### 7.23 Sandboxing (Wave 38)
+
+W38 split root and let a process give up what it does not need (ADR-0016; `docs/06-guides/SANDBOXING.md`). The mechanism is Linux's ABIs, and OpenBSD's calls are front ends over it. All of it is policy in the Go kernel. The nucleus gained nothing.
+
+- **Capabilities** (`kernel/proc/capability.go`): Linux's five sets, securebits and `no_new_privs` live on `Cred`. Every check root used to pass asks `capable(cap)` for the capability Linux asks for there. `execve` transforms the sets as Linux does, without file capabilities.
+- **seccomp** (`kernel/seccomp`, pure: the checker, an interpreter, a chain with Linux's allow cache): the filter is asked at the top of `Thread.syscall`, on both of the dispatcher's paths (`quickAllowed`), before W37's deny rules. `user/go/seccomp` compiles Docker's JSON profiles for `scload`.
+- **Landlock** (`kernel/landlock`, pure: ABI 6): the domain lives on `Cred`. It is asked with the walk's resolved path after the permission bits, and on TCP bind and connect, signals and abstract sockets (`landlockcheck.go`).
+- **pledge and unveil** (`kernel/pledge`; calls 0x4010 and 0x4011): promises become a seccomp program kept on the process and checked first. unveil is a Landlock domain of its own that `execve` drops.
+- **ASLR and W^X for programs** (`layout.go`, `wx.go`): a `Layout` is drawn per `execve`, and writable-and-executable mappings are refused unless the program carries `.note.burrow.wxneeded`.
+- **svc** (`user/go/root/svc`): a supervisor program on every ext2 root, started by the kernel with kargs `svc` (`cmd/kernel/svcboot.go`). A short-lived `svc -launch` applies each service's sandbox in Linux's order before `execve`. `PR_SET_PDEATHSIG` ties the services to svc.
+
+Refusals are records: `seccomp`, `landlock`, `pledge` and `wx`, plus `syscall` records for the permission bits or a missing capability when a rule asks.
+
+`make sandbox-demo-smoke` (M38) boots svc with syslogd, httpd, dropbear and auditshipd, each sandboxed:
+
+- a compromised CGI is refused at every step;
+- root over ssh cannot set the clock;
+- `scload` runs busybox under Docker's profile;
+- the host finds each refusal's record in the copy auditshipd shipped.
+
+`make sandbox-bench` measures `lat` plain, under Docker's profile, in a Landlock domain and without ASLR, in one boot. Under KVM, getpid takes 7.5-7.9 us plain, 7.6-8.6 under Docker's profile (Linux's allow cache answers it with one bit test), and 7.8-8.7 in a Landlock domain. Without ASLR it takes 7.7-8.5, within the 16% that runs of one boot differ.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

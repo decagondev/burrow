@@ -1,0 +1,26 @@
+# make sandbox-bench (W38-S07): user/lat four times in one boot of
+# go-busybox.img, from busybox sh: plain (with ASLR, the default), under
+# Docker's default profile (scload), inside a Landlock domain (Linux's
+# sandboxer sample: / read-only, /tmp writable) and without ASLR (setarch
+# -R); tests/smoke/sandbox-budgets.py compares the runs.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type /bin/lat
+key ret
+wait lat: ok
+type /bin/scload -- /bin/lat
+key ret
+wait lat: ok
+type LL_FS_RO=/ LL_FS_RW=/tmp /bin/sandboxer /bin/lat
+key ret
+wait lat: ok
+type busybox setarch linux64 -R /bin/lat
+key ret
+wait lat: ok
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

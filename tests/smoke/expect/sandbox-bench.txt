@@ -1,0 +1,10 @@
+# Ordered markers for make sandbox-bench (W38-S07, tests/smoke/keys/sandbox-bench.keys); the numbers are checked by tests/smoke/sandbox-budgets.py. Append-only.
+lat: getpid
+lat: ok
+lat: getpid
+lat: ok
+lat: getpid
+lat: ok
+lat: getpid
+lat: ok
+burrow> poweroff

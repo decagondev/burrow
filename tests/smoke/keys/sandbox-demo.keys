@@ -1,0 +1,40 @@
+# W38-S07 (make sandbox-demo-smoke, the M38 demo): go-svc.img's kargs say
+# "svc login", so svc starts syslogd, httpd, dropbear and auditshipd,
+# each in its sandbox. root logs in; every service is up; aslrtest wants
+# each run's layout to differ; scload runs its probes under Docker's
+# default profile with every refusal logged, then busybox under it; the
+# host's checks (tests/smoke/sandbox-host.py: the CGI's refused steps, a
+# root session that cannot set the clock) leave /tmp/sandbox-done; httpd
+# killed and restarted by svc; auditshipd stopped, so its last anchor is
+# sent before the power-off.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type until svc status | grep -q 'auditshipd running'; do sleep 1; done; svc status
+key ret
+wait auditshipd running pid
+type aslrtest | tail -1
+key ret
+wait aslrtest: ok
+type scload -log -probe | tail -1; scload -- /bin/busybox printf 'scload: %s\n' busybox-ran''
+key ret
+wait scload: probe ok
+wait scload: busybox-ran
+type while [ ! -f /tmp/sandbox-done ]; do sleep 1; done; cat /tmp/sandbox-report
+key ret
+wait sandbox: host checks done
+type kill -9 $(svc status httpd | sed -n 's/.* pid \([0-9]*\).*/\1/p'); sleep 3; svc status httpd
+key ret
+wait killed by signal 9
+type until svc status httpd | grep -q running; do sleep 1; done; svc status httpd; echo svc: httpd rest''arted
+key ret
+wait svc: httpd restarted
+type svc stop auditshipd; sleep 2; svc status auditshipd; echo svc: ship''ped
+key ret
+wait svc: shipped
+type poweroff
+key ret

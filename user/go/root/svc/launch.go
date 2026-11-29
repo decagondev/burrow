@@ -164,6 +164,7 @@ func compileProfile(c *Conf) ([]seccomp.Insn, error) {
 	for _, n := range c.Caps {
 		env.Caps[strings.ToUpper(CapName(n))] = true
 	}
+	seccomp.AllowNarrowing(p) // a service may still pledge and unveil itself (W38-S07)
 	return seccomp.Compile(p, env)
 }
 

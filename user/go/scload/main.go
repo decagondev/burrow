@@ -7,8 +7,8 @@
 // lines on the host's Linux and on Burrow say the compiler and the kernel
 // agree. Usage:
 //
-//	scload [-profile file] [-kernel 6.6] -probe
-//	scload [-profile file] [-kernel 6.6] -- program [args...]
+//	scload [-profile file] [-kernel 6.6] [-log] -probe
+//	scload [-profile file] [-kernel 6.6] [-log] -- program [args...]
 //
 // Never runs the program without the filter in place.
 // Docs: docs/04-plan/waves/WAVE-38-sandboxing.md (S02).
@@ -29,6 +29,7 @@ const (
 	sysSeccomp      = 317
 	setModeFilter   = 1
 	filterFlagTsync = 1
+	filterFlagLog   = 2 // SECCOMP_FILTER_FLAG_LOG: every answer but allow is an audit record
 	prSetNoNewPrivs = 38
 	afVsock         = 40
 	cloneNewuser    = 0x10000000
@@ -40,15 +41,17 @@ func main() {
 	profile := flag.String("profile", defaultProfile, "a profile in Docker's JSON format")
 	kernel := flag.String("kernel", "6.6", "the kernel version includes and excludes are decided against")
 	probe := flag.Bool("probe", false, "make known calls under the profile and print their answers")
+	logged := flag.Bool("log", false, "install with SECCOMP_FILTER_FLAG_LOG, so refusals are audit records (W38-S07)")
 	flag.Parse()
 	if !*probe && flag.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: scload [-profile file] [-kernel 6.6] (-probe | -- program [args...])")
+		fmt.Fprintln(os.Stderr, "usage: scload [-profile file] [-kernel 6.6] [-log] (-probe | -- program [args...])")
 		os.Exit(2)
 	}
 	b, err := os.ReadFile(*profile)
 	check(err)
 	p, err := seccomp.Parse(b)
 	check(err)
+	seccomp.AllowNarrowing(p) // the program may still pledge and unveil itself (W38-S07)
 	env := seccomp.Env{Caps: map[string]bool{}}
 	for _, c := range seccomp.DefaultCaps {
 		env.Caps[c] = true
@@ -66,7 +69,11 @@ func main() {
 		_   [6]byte
 		ptr unsafe.Pointer
 	}{len: uint16(len(prog)), ptr: unsafe.Pointer(&code[0])}
-	r, _, e := syscall.RawSyscall(sysSeccomp, setModeFilter, filterFlagTsync, uintptr(unsafe.Pointer(&fprog)))
+	flags := uintptr(filterFlagTsync)
+	if *logged {
+		flags |= filterFlagLog
+	}
+	r, _, e := syscall.RawSyscall(sysSeccomp, setModeFilter, flags, uintptr(unsafe.Pointer(&fprog)))
 	runtime.KeepAlive(code)
 	if e != 0 || r != 0 {
 		check(fmt.Errorf("seccomp(SET_MODE_FILTER, TSYNC): %d %v", r, e))

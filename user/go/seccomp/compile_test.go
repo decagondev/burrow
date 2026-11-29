@@ -132,3 +132,45 @@ func TestOperators(t *testing.T) {
 		t.Errorf("masked eq")
 	}
 }
+
+// Docker's default profile refuses Burrow's pledge and unveil; with
+// AllowNarrowing they pass and nothing else changes (W38-S07).
+func TestAllowNarrowing(t *testing.T) {
+	b, err := os.ReadFile("../../../initrd/etc/seccomp/docker-default.json")
+	if err != nil {
+		t.Skip(err)
+	}
+	env := Env{Caps: map[string]bool{}, Kernel: [2]int{6, 6}}
+	for _, c := range DefaultCaps {
+		env.Caps[c] = true
+	}
+	compile := func(narrow bool) []Insn {
+		p, err := Parse(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if narrow {
+			AllowNarrowing(p)
+		}
+		prog, err := Compile(p, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return prog
+	}
+	plain, narrow := compile(false), compile(true)
+	const eperm = retErrno | 1
+	for _, nr := range []int{NrPledge, NrUnveil} {
+		if got := run(t, plain, nr, archX86_64, [6]uint64{}); got != eperm {
+			t.Errorf("%#x without AllowNarrowing: %#x, want EPERM", nr, got)
+		}
+		if got := run(t, narrow, nr, archX86_64, [6]uint64{}); got != retAllow {
+			t.Errorf("%#x with AllowNarrowing: %#x, want allow", nr, got)
+		}
+	}
+	for _, name := range []string{"getpid", "reboot", "mount", "settimeofday"} {
+		if a, b := run(t, plain, Numbers[name], archX86_64, [6]uint64{}), run(t, narrow, Numbers[name], archX86_64, [6]uint64{}); a != b {
+			t.Errorf("%s: %#x without, %#x with AllowNarrowing", name, a, b)
+		}
+	}
+}

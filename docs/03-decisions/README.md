@@ -19,3 +19,4 @@ An ADR records one significant decision: context, options, choice, consequences.
 | [0013](ADR-0013-uefi-loader.md) | A UEFI loader of our own beside the BIOS chain | Accepted |
 | [0014](ADR-0014-modern-devices.md) | The I/O APIC and MSI beside virtual wire; one USB stack for HID and storage | Accepted |
 | [0015](ADR-0015-audit.md) | Audit in the Go kernel: records, rules, an append-only hash-chained store; only shipping is a program | Accepted |
+| [0016](ADR-0016-sandboxing.md) | Sandboxing as Linux's ABI (capabilities, seccomp, Landlock), pledge and unveil as front ends; a supervisor program | Accepted |

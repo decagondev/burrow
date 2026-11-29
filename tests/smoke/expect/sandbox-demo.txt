@@ -1,0 +1,10 @@
+supervises /etc/svc
+login:
+auditshipd running pid
+aslrtest: ok
+scload: probe ok
+scload: busybox-ran
+sandbox: host checks done (7 of 7 passed)
+killed by signal 9
+svc: httpd restarted
+svc: shipped

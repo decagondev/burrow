@@ -1,0 +1,18 @@
+# httpd-cgi-index.patch - busybox 1.36.1's httpd with CGI and without
+# basic authentication answers 404 for every directory URL: it cuts the
+# appended index.html off for the authentication check under BASIC_AUTH
+# or CGI, but puts it back only under BASIC_AUTH (W38-S07, found when the
+# M38 demo turned CGI on). Applied by scripts/busybox.sh.
+# Docs: docs/04-plan/waves/WAVE-38-sandboxing.md.
+
+--- a/networking/httpd.c
++++ b/networking/httpd.c
+@@ -2614,7 +2614,7 @@
+ 	/* !CGI: it can be only GET or HEAD */
+ #endif
+
+-#if ENABLE_FEATURE_HTTPD_BASIC_AUTH
++#if ENABLE_FEATURE_HTTPD_BASIC_AUTH || ENABLE_FEATURE_HTTPD_CGI
+ 	/* Restore truncated .../index.html */
+ 	if (urlp[-1] == '/')
+ 		urlp[0] = index_page[0];

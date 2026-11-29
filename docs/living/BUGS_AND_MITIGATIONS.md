@@ -31,6 +31,27 @@ flowchart LR
 
 ## Open
 
+### BUG-0134: busybox httpd under svc never pledged itself
+- Found: 2026-11-28, W38-S07's sandbox-demo-smoke: the compromised CGI's shell ran. httpd's `pledge` and `unveil` (W38-S04's patch, whose answers it ignores so it also runs on Linux) had been answered `EPERM` all along.
+- Severity: major (a sandboxed service ran without the narrowing it asks for; svc-smoke read only svc's own settings from `/proc`).
+- Root cause: svc puts httpd under Docker's default profile, whose default action refuses every call it does not list, and Burrow's 0x4010 and 0x4011 are in no Linux profile. Seccomp is asked before a process has pledged, so the pledge itself was refused.
+- Fix: `user/go/seccomp/burrow.go` names `pledge` and `unveil`, and `AllowNarrowing` adds a rule allowing them, as Docker's profile allows `seccomp` and `landlock_*`: they only take rights away. svc and scload call it.
+- Regression: `TestAllowNarrowing` (`user/go/seccomp`); `make sandbox-demo-smoke` wants the CGI's shell refused by pledge, with its record.
+
+### BUG-0133: auditshipd under svc could not execute itself
+- Found: 2026-11-28, W38-S07's first sandbox-demo-smoke: with `/etc/audit/auditshipd.conf` present for the first time under svc, every launch ended `exec /bin/auditshipd: permission denied` and svc backed off to 30 s.
+- Severity: major (the service that copies the audit log off the machine never ran under svc).
+- Root cause: `auditshipd.conf`'s Landlock lines named the log, the cursor, `/etc` and `/proc` but not the program, and a handled file system needs `EXECUTE` on what `execve` opens. svc-smoke had no configuration for it, so the service was only ever absent.
+- Fix: `landlock /bin/auditshipd rx` (`user/go/root/svc/etc/auditshipd.conf`).
+- Regression: `make sandbox-demo-smoke` waits for `auditshipd running` and wants its shipped copy.
+
+### BUG-0132: busybox httpd with CGI answered 404 for every directory URL
+- Found: 2026-11-28, W38-S07: turning on `FEATURE_HTTPD_CGI` for the M38 demo's CGI made `/` a 404, on the host's Linux too.
+- Severity: minor (busybox's own bug; only with CGI on and basic authentication off).
+- Root cause: busybox 1.36.1's `handle_incoming_and_exit` cuts the appended `index.html` off for the authentication check under `BASIC_AUTH || CGI`, but puts it back only under `BASIC_AUTH`, so `send_file_and_exit` was given the directory.
+- Fix: `user/busybox-patches/httpd-cgi-index.patch` restores it under either.
+- Regression: `make sandbox-demo-smoke` (the host fetches `/` and `/cgi-bin/pwn` from svc's httpd).
+
 ### BUG-0131: landlock_create_ruleset with an older ABI's struct panicked the Go kernel
 - Found: 2026-11-28, W38-S06's first svc-smoke: svc, built against Go's ABI 4 struct (16 bytes: fs and net rights), made its first ruleset and the kernel died with `slice bounds out of range [24:16]` in `sysLandlockCreateFn`.
 - Severity: major (any program could stop the machine with one call; S03's tests and landlocktest passed only 24 bytes).
@@ -1349,11 +1370,11 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-153 | W37 | The store writes from inside the kernel: a record of an audited call on the same ext2 volume could wait on the lock that call holds | closed (S04: the ring is the buffer and the store a goroutine of its own, so `Emit` never waits on a write; `audit=block` holds a call before it runs, holding nothing; the store writes the file through ext2 directly, never through a system call, so it is never recorded or held itself) |
 | PIT-154 | W37 | A random generator is easy to get subtly wrong: a fork's child repeating its parent's stream, output before a seed, a silent TSC fallback | closed (S01: RFC 8439's known answers in Go and C; the generator is the kernel's, so a child draws new bytes, `randtest`'s fork check; the first state from `crypto/rand`, which the nucleus seeds before Go starts; the source named at boot, a warning for TSC jitter alone) |
 | PIT-155 | W37 | Rule files copied from STIG content name calls and fields Burrow may not serve | closed (S03: the kernel refuses a rule it cannot honour whole, with its reason: other lists than exit, b32, object fields, `-b`, `-f`; `TestFilterRefusesWhatItCannotHonour`; stig.rules leaves out `-b` and `-f` and says why) |
-| PIT-156 | W38 | Turning root into capabilities can lock root out: a check given the wrong capability refuses what root always could | open: S01's checks each name Linux's capability; `capability_test.go` and captest (on the host's Linux and on Burrow) and the whole suite before the commit |
+| PIT-156 | W38 | Turning root into capabilities can lock root out: a check given the wrong capability refuses what root always could | closed (S01's checks each name Linux's capability, tested by `capability_test.go` and captest on the host's Linux and on Burrow; the whole suite passed before each of W38's commits, and S06's services run with only their capabilities) |
 | PIT-157 | W38 | Two paths to the dispatcher, one filter: a call answered in `quick` must be filtered exactly as one answered in `handle` | closed (S02: the check is at the top of `Thread.syscall`, which both paths call; `quick.go` answers a filtered call only when the chain allows it outright; `TestSeccompAnswersEveryCall` sends calls 0..459 through both under an ERRNO filter) |
 | PIT-158 | W38 | seccomp's arch and x32 checks: Docker's profile tests `AUDIT_ARCH_X86_64` and the x32 bit | closed (S02: `seccomp_data.arch` is always `AUDIT_ARCH_X86_64` and a call with bit 30 reaches the filter as its number; the compiler checks the arch first and gives x32's numbers the default action; `scload`'s x32 probe is refused on the host and on Burrow alike) |
-| PIT-159 | W38 | W^X breaks JITs quietly: V8, libffi's closures and `tcc -run` map writable and executable memory | open (S05: `wx=log` before `enforce`) |
-| PIT-160 | W38 | ASLR moves every address the tests compare | open (S05: `norandmaps` or patterns) |
+| PIT-159 | W38 | W^X breaks JITs quietly: V8, libffi's closures and `tcc -run` map writable and executable memory | closed (S05: the suite ran with `wx=log` first; only V8 needed the note, which `make` adds to Node with `wx_exempt`; Qt's static programs ask once and go on; every refusal is a `wx` record) |
+| PIT-160 | W38 | ASLR moves every address the tests compare | closed (S05-S07: the suite passes on four CPUs and on one with ASLR on; the one test that pinned an address, vdsotest's vDSO line, runs itself under `ADDR_NO_RANDOMIZE`; gdb-smoke's addresses come through gdb's `disable-randomization`; `aslrtest` checks the layout itself) |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

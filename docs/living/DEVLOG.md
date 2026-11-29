@@ -14,6 +14,20 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-28 — W38 done: M38, sandboxing
+Did:       the wave: Linux's capabilities and `no_new_privs` on `Cred` (S01), seccomp-bpf with Linux's allow cache and Docker's JSON profiles (S02), Landlock at ABI 6 (S03), OpenBSD's `pledge` and `unveil` as front ends over them (S04), ASLR and W^X for programs (S05), the `svc` supervisor with four sandboxed services (S06), and the M38 demo and bench (S07).
+Surprise:  most of what broke was in the seams between the pieces, not in them. An older Landlock struct panicked the kernel (BUG-0131). A service's Landlock file lacked its own program (BUG-0133). Docker's profile quietly refused httpd's pledge for a whole slice, because a program written to run on Linux too ignores the answer (BUG-0134).
+Learned:   Linux's ABIs as the one mechanism paid off twice: Linux's own programs (Docker's profile, `sandboxer`, strace's `--seccomp-bpf`) were the tests, and pledge's and unveil's refusals are decided and recorded where seccomp's and Landlock's are. Under KVM the sandboxes cost nothing a single boot can see (getpid 7.5-8.7 us in all four runs).
+Next:      the next wave, to be decided with the user (named in this wave: namespaces, cgroups and jails; then trusted boot).
+Links:     M38, ADR-0016, BUG-0131..0134, PIT-156..160, R-17
+
+## 2026-11-28 — W38-S07: M38
+Did:       `make sandbox-demo-smoke` (`tests/smoke/sandbox-demo.sh`, `sandbox-host.py`, `sandbox-check.py`; `user/cgipwn`, httpd's compromised CGI) and `make sandbox-bench` (`sandbox-budgets.py`); busybox with `FEATURE_HTTPD_CGI` and `SETARCH`; `scload -log`; `AllowNarrowing` in `user/go/seccomp`; the wave's docs (ARCHITECTURE.md §7.23, ADR-0016, `docs/06-guides/SANDBOXING.md`, RISKS R-17).
+Surprise:  three misses before the demo passed. auditshipd could not execute itself under svc (BUG-0133). busybox 1.36.1's httpd with CGI answers 404 for every directory (BUG-0132, on Linux too). And the CGI's shell ran, because httpd had never been pledged under svc: Docker's profile answered `pledge` with `EPERM` (BUG-0134). Also, busybox `date -s` prints "can't set date" and still exits 0, so the host's first clock check said the clock was set when the kernel had refused.
+Learned:   unveil is dropped by `execve`, so a CGI's own sandbox is the Landlock domain it inherits from svc, and the permission bits answer before Landlock, so a refusal of `/etc/shadow` to www is theirs (a rule records it). The demo now says which mechanism refused each step, rather than the plan's pledge/unveil/seccomp in order.
+Suite:     `make ACCEL=kvm test-par`: 131 of 133 jobs passed (sandbox-demo-smoke on both CPU counts). go-smoke failed on both: `user/cgipwn` made the initrd 80 files, and `boot_to_go.txt`'s count said 79; with the count updated it passed alone, `SMP=4` and `SMP=1 make ACCEL=kvm go-smoke`.
+Next:      the next wave, with the user.
+
 ## 2026-11-28 — W38-S06: a service supervisor
 Did:       `svc` (`user/go/root/svc`: services' files in `/etc/svc`, each launched by `svc -launch` with rlimits, Landlock, the bounding set, ids, capabilities and ambient ones, `no_new_privs` and Docker's seccomp profile before `execve`; restarts with a back-off; output to syslogd; a control socket for root or `CAP_SYS_ADMIN`), the kernel starting and restarting it with kargs `svc`, `PR_SET_PDEATHSIG`; syslogd, auditshipd, dropbear and busybox `httpd` as services; `make svc-smoke`.
 Surprise:  svc's first boot stopped the kernel: svc's struct for `landlock_create_ruleset` is ABI 4's 16 bytes (fs and net rights), and the check for a newer struct's fields sliced past it (BUG-0131). S03's tests and both landlock programs had only ever passed 24.
