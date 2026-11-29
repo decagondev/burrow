@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # census-sdl.sh - W40-S01: which system calls do SDL2 programs make? Runs
 # build/emu-root's sdltest (a key, a click, q) and SDL's testsprite2 (a few
-# seconds of sprites, then a polite close) on the host's Xvfb under
+# seconds of sprites, then a polite close), and since W40-S04 Chocolate
+# Doom (E1M1) and OpenTyrian (its title) when built, on the host's Xvfb under
 # strace -f, through musl's loader with the tree's libraries, as burrow
 # would run them. The host has no OSS device, so SDL's audio runs on its
 # disk driver into a file (its thread and timing calls); /dev/dsp's own
@@ -45,8 +46,10 @@ run() {
     sleep 1 # the window can be found before it is mapped (SetInputFocus: BadMatch)
     DISPLAY=$D xdotool windowfocus --sync "$w" sleep 2 key Right mousemove --window "$w" 300 200 click 1 sleep 1 key q
   else
-    sleep 3
+    sleep 5
     DISPLAY=$D xdotool windowclose "$w" 2> /dev/null || kill "$pid"
+    sleep 1
+    kill -0 "$pid" 2> /dev/null && kill "$pid" # Doom asks before it quits
   fi
   for _ in $(seq 50); do kill -0 "$pid" 2> /dev/null || break; sleep 0.1; done
   kill "$pid" 2> /dev/null || true
@@ -60,6 +63,12 @@ for want in "video x11" "key Right" "click 300 200" "tone done" "bye"; do
   grep -q "sdltest: $want" "$B/census-sdl-sdltest.out" || { echo "SDL CENSUS FAIL: sdltest never said '$want':"; cat "$B/census-sdl-sdltest.out"; exit 1; }
 done
 run testsprite2 testsprite2 "$E/share/sdl-tests/testsprite2"
+if [ -x "$E/bin/chocolate-doom" ]; then # W40-S04: the SDL games, when make sdl-games built them
+  G="$E/share/games"
+  run chocolate-doom chocolate-doom "$E/bin/chocolate-doom" -iwad "$G/doom/freedoom1.wad" -config "$G/doom/default.cfg" \
+    -extraconfig "$G/doom/chocolate-doom.cfg" -warp 1 1
+  run opentyrian opentyrian "$E/bin/opentyrian" -t "$G/tyrian"
+fi
 sort -u "$B/census-sdl.seen.all" > "$B/census-sdl.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-sdl.expected"
 new=$(comm -23 "$B/census-sdl.seen" "$B/census-sdl.expected")

@@ -6,10 +6,15 @@
  *                      they report, send a button and a stick through
  *                      uinput and read them back from both, destroy it and
  *                      check both nodes are gone; prints "padtest: ok"
- *   padtest play [s]   make the pad, wait 3 s for a program to find it,
- *                      then press A, push the left stick right and back,
- *                      press the hat right, and keep the pad s seconds
- *                      (default 5) before destroying it
+ *   padtest play [hold [delay [step...]]]
+ *                      make the pad, wait delay seconds (default 3) for a
+ *                      program to find it, take each step 0.6 s apart
+ *                      (a b start back: a button pressed and released;
+ *                      x+ x- x0 y+ y- y0: the left stick; hat+ hat0: the
+ *                      hat right and back; wait: a second; by default A,
+ *                      the stick right and back, the hat right and back),
+ *                      print each, and keep the pad hold seconds (default
+ *                      5) before destroying it (W40-S04: steps)
  *
  * Runs the same on the host's Linux as root (with the uinput module;
  * PADTEST_NO_JS=1 where the kernel has no joydev, as WSL's has none).
@@ -156,21 +161,60 @@ static void check_js(int js, int ui)
     printf("padtest: js ok (%d axes, %d buttons)\n", axes, nbuttons);
 }
 
-static void play(int ui, int seconds)
+/* One step of play: a button pressed and released, a stick or hat moved. */
+struct step {
+    const char *name;
+    int type, code, value; /* value -1: a button pressed and released */
+};
+
+static const struct step steps[] = {
+    { "a", EV_KEY, BTN_SOUTH, -1 },  { "b", EV_KEY, BTN_EAST, -1 },     { "start", EV_KEY, BTN_START, -1 },
+    { "back", EV_KEY, BTN_SELECT, -1 }, { "x+", EV_ABS, ABS_X, 32767 }, { "x-", EV_ABS, ABS_X, -32768 },
+    { "x0", EV_ABS, ABS_X, 0 },     { "y+", EV_ABS, ABS_Y, 32767 },     { "y-", EV_ABS, ABS_Y, -32768 },
+    { "y0", EV_ABS, ABS_Y, 0 },     { "hat+", EV_ABS, ABS_HAT0X, 1 },   { "hat0", EV_ABS, ABS_HAT0X, 0 },
+};
+
+static void step(int ui, const char *name)
 {
-    printf("padtest: playing\n");
-    fflush(stdout);
-    sleep(3);
-    int steps[][3] = { { EV_KEY, BTN_SOUTH, 1 }, { EV_KEY, BTN_SOUTH, 0 }, { EV_ABS, ABS_X, 32767 },
-                       { EV_ABS, ABS_X, 0 }, { EV_ABS, ABS_HAT0X, 1 }, { EV_ABS, ABS_HAT0X, 0 } };
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
-        emit(ui, steps[i][0], steps[i][1], steps[i][2]);
+        const struct step *s = &steps[i];
+        if (strcmp(s->name, name) != 0)
+            continue;
+        emit(ui, s->type, s->code, s->value < 0 ? 1 : s->value);
         emit(ui, EV_SYN, SYN_REPORT, 0);
-        usleep(300000);
+        if (s->value < 0) {
+            usleep(150000);
+            emit(ui, s->type, s->code, 0);
+            emit(ui, EV_SYN, SYN_REPORT, 0);
+        }
+        printf("padtest: %s\n", name);
+        return;
+    }
+    if (strcmp(name, "wait") == 0) {
+        sleep(1);
+        return;
+    }
+    printf("padtest: FAIL unknown step %s\n", name);
+    exit(1);
+}
+
+/* play waits delay seconds, takes each step 0.6 s apart, then keeps the pad
+ * hold seconds more. */
+static void play(int ui, int hold, int delay, char **names, int n)
+{
+    static char *dflt[] = { "a", "x+", "x0", "hat+", "hat0" };
+    if (n == 0) {
+        names = dflt;
+        n = 5;
+    }
+    printf("padtest: playing\n");
+    sleep(delay);
+    for (int i = 0; i < n; i++) {
+        step(ui, names[i]);
+        usleep(600000);
     }
     printf("padtest: played\n");
-    fflush(stdout);
-    sleep(seconds);
+    sleep(hold);
 }
 
 int main(int argc, char **argv)
@@ -178,7 +222,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
     int ui = make_pad();
     if (argc > 1 && strcmp(argv[1], "play") == 0) {
-        play(ui, argc > 2 ? atoi(argv[2]) : 5);
+        play(ui, argc > 2 ? atoi(argv[2]) : 5, argc > 3 ? atoi(argv[3]) : 3, argv + 4, argc > 4 ? argc - 4 : 0);
         ioctl(ui, UI_DEV_DESTROY);
         printf("padtest: gone\n");
         return 0;

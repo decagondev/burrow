@@ -1,0 +1,5 @@
+#!/bin/busybox sh
+# cdoom - Chocolate Doom on Freedoom with the configs on EMUDATA (W40-S04):
+# OPL music, the gamepad (START opens the menu, A fires and selects).
+D=/opt/emu/share/games/doom
+exec /opt/emu/bin/chocolate-doom -iwad $D/freedoom1.wad -config $D/default.cfg -extraconfig $D/chocolate-doom.cfg "$@"

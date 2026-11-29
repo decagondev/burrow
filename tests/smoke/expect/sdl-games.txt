@@ -1,0 +1,8 @@
+# Ordered markers for make sdl-games-smoke (W40-S04, tests/smoke/keys/sdl-games.keys). Append-only.
+xfocus: chocolate-doom
+xfocus: opentyrian
+games: gone
+padtest: start
+padtest: played
+I_InitGamepad: X360 Controller
+console doom gone

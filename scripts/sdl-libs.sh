@@ -57,6 +57,10 @@ auto SDL2_mixer SDL2_mixer-2.8.1 --disable-music-opus --disable-music-mod-xmp --
   --disable-music-midi-fluidsynth --enable-music-midi-timidity --disable-music-flac-libflac --enable-music-flac-drflac \
   --disable-music-mp3-mpg123 --enable-music-mp3-minimp3 --disable-music-ogg-vorbis --enable-music-ogg-stb \
   --disable-music-gme --disable-music-wavpack
+# The satellites' CMake files name /opt/emu/lib, where nothing is on the
+# build machine; relative to their own place they find the staged ones
+# (W40-S04: Chocolate Doom's find_package(SDL2_mixer)).
+sed -i 's|^set(libdir "/opt/emu/lib")|set(libdir "${prefix}/lib")|' "$L"/cmake/SDL2_*/sdl2_*-config.cmake
 
 # user/emu's programs (sdltest), built against the staged SDL (its flags
 # by hand: sdl2.pc's rpath would name the staging tree).

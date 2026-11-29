@@ -46,3 +46,6 @@ uname 63
 writev 20
 inotify_add_watch 254  # W40-S03: SDL watches /dev/input for game controllers
 inotify_init1 294
+getdents64 217  # W40-S04: the SDL games: OpenTyrian lists its data, Chocolate Doom makes its config directory
+mkdir 83
+unlink 87

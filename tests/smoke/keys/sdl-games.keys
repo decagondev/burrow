@@ -1,0 +1,81 @@
+# SDL games on Burrow (W40-S04): go-dev.img with the X and EMUDATA disks,
+# the tablet and an AC'97 recorded. In dwm, Chocolate Doom's title with its
+# OPL music, E1M1 from the menu by keys, a quit through the menu;
+# OpenTyrian's menus to its first level by keys. On the console, Chocolate
+# Doom again with a uinput gamepad made before it starts (padtest play):
+# START opens the menu and A takes New Game, the episode and the skill to
+# E1M1. Expect files: tests/smoke/expect/sdl-games.txt, sdl-games.screen.
+wait burrow>
+screen 1024 768
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (/opt/x11/bin/xfocus -w -t 300 chocolate-doom; /opt/x11/bin/xfocus -w -t 300 opentyrian) > /dev/tty1 & (/opt/emu/bin/cdoom; /opt/emu/bin/tyrian) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo games: go''ne
+key ret
+wait xfocus: chocolate-doom
+sleep 6
+# keyslint: typed into X (Chocolate Doom)
+key esc
+sleep 1
+key ret
+sleep 1
+key ret
+sleep 1
+key ret
+sleep 5
+screendump build/screen-games-doom-e1m1.ppm
+key esc
+sleep 1
+key up
+sleep 1
+key ret
+sleep 1
+key y
+wait xfocus: opentyrian
+# OpenTyrian: its logo turns into the main menu by itself; each menu is
+# waited for by a pixel of its own before Enter (the intro swallows keys):
+# start a new game, one player, the first episode, the difficulty; at the
+# game menu, Play Next Level (four down, a second apart: OpenTyrian drops
+# quick repeats) and the Tyrian location start the first level
+waitpixel 629 248 #8a6541
+sleep 1
+screendump build/screen-games-tyrian-title.ppm
+key ret
+waitpixel 449 227 #c39649
+key ret
+waitpixel 344 227 #c39649
+key ret
+waitpixel 365 227 #c39649
+key ret
+waitpixel 671 206 #c39251
+sleep 1
+screendump build/screen-games-tyrian-menu.ppm
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key down
+sleep 1
+key ret
+sleep 3
+key ret
+sleep 8
+screendump build/screen-games-tyrian-level.ppm
+key alt-shift-q
+wait games: gone
+type unset DISPLAY; /bin/padtest play 2 12 start a a a & /opt/emu/bin/cdoom > /tmp/cdoom.log 2>&1; grep -a InitGamepad /tmp/cdoom.log; echo console doom go''ne
+key ret
+wait padtest: played
+sleep 5
+screendump build/screen-games-console-e1m1.ppm
+key f10
+sleep 1
+key y
+wait console doom gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

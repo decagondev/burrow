@@ -1,0 +1,28 @@
+# Pixels of the SDL games on Burrow (W40-S04), dumped by
+# tests/smoke/keys/sdl-games.keys (make sdl-games-smoke). Append-only.
+# Chocolate Doom's E1M1 started from its menu by keys, in a 640x480 window
+# dwm floats at 193,145: the status bar's red 50 and 100% and its 0%
+# armour, and the start's view (E1M1 begins the same every time)
+size  build/screen-games-doom-e1m1.ppm 1024 768
+pixel build/screen-games-doom-e1m1.ppm 233 559 #d40000
+pixel build/screen-games-doom-e1m1.ppm 311 559 #d40000
+pixel build/screen-games-doom-e1m1.ppm 623 559 #bc0000
+pixel build/screen-games-doom-e1m1.ppm 513 245 #141414
+pixel build/screen-games-doom-e1m1.ppm 293 445 #20180c
+pixel build/screen-games-doom-e1m1.ppm 753 585 #383838
+# OpenTyrian: its main menu, its game menu after a new game, its first
+# level running (the sidebar's frame and SHIELD label)
+pixel build/screen-games-tyrian-title.ppm 629 248 #8a6541
+pixel build/screen-games-tyrian-menu.ppm 671 206 #c39251
+pixel build/screen-games-tyrian-level.ppm 760 200 #412c18
+pixel build/screen-games-tyrian-level.ppm 800 560 #412c18
+pixel build/screen-games-tyrian-level.ppm 770 465 #007d00
+# Chocolate Doom on the console (burrowfb), E1M1 started by the uinput
+# gamepad: the same frame at the screen's top-left corner, the rest black
+size  build/screen-games-console-e1m1.ppm 1024 768
+pixel build/screen-games-console-e1m1.ppm 40 414 #d40000
+pixel build/screen-games-console-e1m1.ppm 118 414 #d40000
+pixel build/screen-games-console-e1m1.ppm 430 414 #bc0000
+pixel build/screen-games-console-e1m1.ppm 320 100 #141414
+pixel build/screen-games-console-e1m1.ppm 100 300 #20180c
+pixel build/screen-games-console-e1m1.ppm 700 300 #000000

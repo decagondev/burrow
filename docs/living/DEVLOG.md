@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W40-S04: SDL games
+Did:       `make sdl-games` (Chocolate Doom 3.1.1 with Freedoom and its OPL music, OpenTyrian 2.1 with Tyrian's freeware data; `scripts/sdl-games.sh`, launchers `cdoom` and `tyrian`, Doom's configs in `user/emu/doom`), `padtest play` with steps, both games in the SDL census, `make sdl-games-smoke`.
+Surprise:  every snag was in the games' setup, none in Burrow: a launcher on `#!/bin/sh` ran Burrow's own small shell, which waited on its input; Chocolate Doom's quit sat on its ENDOOM screen waiting for a key (it looked like a spin: SDL's subsystems going up and down for each poll), and it looks for a gamepad only with `use_joystick 1` and a GUID set; SDL2_mixer's CMake file named `/opt/emu/lib` on the build machine; OpenTyrian's intro eats a variable number of Enters, so the smoke waits for each menu's pixels.
+Learned:   E1M1's first frame is the same whether reached by keys in X or by a gamepad on the console, so one set of pixels checks both drivers.
+Suite:     `make ACCEL=kvm test-par`: 141 of 141 jobs passed (sdl-games-smoke on both CPU counts), 72.7 min; the five jobs that failed under load in S03's run all passed.
+Next:      S05, Mesa's software OpenGL.
+Links:     W40
+
 ## 2026-11-29 — W40-S03: gamepads
 Did:       run-time input devices (`kernel/evdev/pad.go`), joydev (`joydev.go`), `/dev/uinput` (`uinput.go`), a registry that names them and tells inotify (`cmd/kernel/inputs.go`, devfs's `Unregister`, `proc.System.DeviceNode`), a HID report descriptor parser and Linux's hid-input mapping for USB gamepads and joysticks (`kernel/usb/report.go`, `padmap.go`, `pad.go`); `user/padtest` in ports-smoke; sdltest opens game controllers, and sdl-smoke's second boot plugs a uinput pad in under it.
 Surprise:  two Linux details padtest found by running the same checks on the host first: joydev's INIT events describe the state at the first read, not at the open, and a removed device's readers get ENODEV before any events still queued. WSL's kernel has uinput and evdev but no joydev and no udev, so the host run takes devtmpfs's nodes in a mount namespace of its own and skips the js half.
