@@ -51,6 +51,9 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	if sys != nil {
 		k.procs.AddFSType("sysfs", func(string, string, *proc.Process) (fs.FS, error) { return sys, nil })
 	}
+	k.procs.AddFSType("cgroup2", func(_, _ string, by *proc.Process) (fs.FS, error) { // W39-S04: from by's cgroup namespace
+		return by.CgroupFS(), nil
+	})
 	for _, kind := range []string{"ext2", "vfat"} {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
 	}

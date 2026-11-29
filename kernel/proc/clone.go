@@ -94,10 +94,15 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 	if f != nil {
 		regs.Flags = RegsStartHeld
 	}
+	g := p.cgroupOf()
+	if !g.Tree().CanChargePids(g, 1) { // W39-S04: pids.max
+		return -int64(syscall.EAGAIN)
+	}
 	tid := s.newID()
 	if !p.pidSpace().add(tid) { // W39-S03: a number in its pid namespace too
 		return -int64(syscall.ENOMEM)
 	}
+	g.Tree().ForcePids(g, 1)
 	var word [4]byte
 	binary.LittleEndian.PutUint32(word[:], uint32(p.out(tid)))
 	for _, w := range []struct {
@@ -112,6 +117,7 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 	nt, err := s.nu.StartThreadFrom(p.mem.Space(), &regs)
 	if err != nil {
 		p.pidSpace().drop(tid)
+		g.Tree().UnchargePids(g, 1)
 		return errno(err)
 	}
 	c := p.addThread(nt, tid)
@@ -176,7 +182,8 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	if kids.level > 0 {
 		c.pidns = kids
 	}
-	c.jailPtr.Store(j) // W39-S02
+	c.cg.Store(p.cg.Load()) // W39-S04: the parent's cgroup
+	c.jailPtr.Store(j)      // W39-S02
 	c.nice = p.nice
 	for r, l := range p.rlims {
 		if c.rlims == nil {
@@ -201,6 +208,11 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	t.clearForcedTF(&regs) // a parent's single step is not its child's
 	if f != nil {
 		regs.Flags = RegsStartHeld // stopped for the tracer before it runs
+	}
+	if g := p.cgroupOf(); !g.Tree().CanChargePids(g, 1) { // W39-S04: pids.max
+		mem.Close()
+		c.fds.closeAll()
+		return -int64(syscall.EAGAIN)
 	}
 	if !kids.add(c.PID) { // its init has ended: Linux answers ENOMEM
 		mem.Close()

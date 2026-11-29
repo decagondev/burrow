@@ -200,5 +200,10 @@ type run /bin/pidnstest
 key ret
 wait pidnstest: ok
 wait burrow>
+# W39-S04: cgroup v2's pids and memory
+type run /bin/cgtest
+key ret
+wait cgtest: ok
+wait burrow>
 type poweroff
 key ret

@@ -64,3 +64,13 @@ func (v *VFS) FSOf(name string) fs.FS {
 	}
 	return m.fsys
 }
+
+// FSPath is the file system that holds name and name inside it (W39-S04:
+// kernel/proc opens a cgroup2 file itself).
+func (v *VFS) FSPath(name string) (fs.FS, string) {
+	m, inner, ok := v.resolve(name)
+	if !ok {
+		return nil, ""
+	}
+	return m.fsys, inner
+}

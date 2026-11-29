@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"burrow/kernel/cgroup"
 	"burrow/kernel/landlock"
 	"burrow/kernel/tty"
 )
@@ -35,31 +36,32 @@ type Process struct {
 	brkStart, brk    uint64
 	mmapNext         uint64
 	cwd              string
-	rootDir          atomic.Pointer[string]      // chroot(2) (W39-S01, chroot.go); nil is "/"
-	pidns            *pidNS                      // the pid namespace it is in (W39-S03, pidns.go); nil is the first, never changed
-	jailPtr          atomic.Pointer[Jail]        // its namespaces (W39-S02, jail.go); nil is the system's first
-	umask            uint32                      // umask(2); applied from W19-S04
-	nice             int                         // getpriority/setpriority (priority.go): kept, not weighed
-	persona          uint32                      // personality(2) (W35-S05, personality.go): kept, read back
-	rlims            map[uint64][2]uint64        // limits it set (limits.go); fork copies them
-	cred             Cred                        // who it is (W19-S03, cred.go); the zero value is root
-	pledge           atomic.Pointer[pledgeState] // its promises (W38-S04, pledge.go); nil: none
-	execPledge       *pledgeState                // its execpromises (p.mu); nil: none
-	unveil           *landlock.Ruleset           // unveil's rules so far (p.mu); nil: unveil never called
-	wxNeeded, wxSeen bool                        // W38-S05: exempt from W^X; asked once already (wx.go)
-	unveilLocked     bool                        // unveil(NULL, NULL), or a pledge without "unveil"
-	auid, ses        uint32                      // login uid and session (W37-S02, loginuid.go); audit.Unset until set
-	timers           [3]itimer                   // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
-	cpuWatch         bool                        // a goroutine watches the CPU-time timers (itimer.go)
-	ctty             *tty.TTY                    // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
-	noCtty           bool                        // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)
-	argv, envp       []string                    // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
-	start            time.Duration               // since boot (/proc/<pid>/stat's starttime)
-	ended            cpuTimes                    // CPU time of its threads that have ended (cputime.go, W23-S02)
-	final            cpuTimes                    // its own CPU time, fixed at exit before it is a zombie
-	finalRSS         uint64                      // its memory at exit (wait4's ru_maxrss)
-	kids             cpuTimes                    // its reaped children's CPU time, and theirs
-	semAdj           map[semKey]int              // SEM_UNDO's adjustments, applied at exit (sem.go, W23-S06)
+	rootDir          atomic.Pointer[string]       // chroot(2) (W39-S01, chroot.go); nil is "/"
+	pidns            *pidNS                       // the pid namespace it is in (W39-S03, pidns.go); nil is the first, never changed
+	cg               atomic.Pointer[cgroup.Group] // its cgroup (W39-S04, cgcharge.go); nil: the root
+	jailPtr          atomic.Pointer[Jail]         // its namespaces (W39-S02, jail.go); nil is the system's first
+	umask            uint32                       // umask(2); applied from W19-S04
+	nice             int                          // getpriority/setpriority (priority.go): kept, not weighed
+	persona          uint32                       // personality(2) (W35-S05, personality.go): kept, read back
+	rlims            map[uint64][2]uint64         // limits it set (limits.go); fork copies them
+	cred             Cred                         // who it is (W19-S03, cred.go); the zero value is root
+	pledge           atomic.Pointer[pledgeState]  // its promises (W38-S04, pledge.go); nil: none
+	execPledge       *pledgeState                 // its execpromises (p.mu); nil: none
+	unveil           *landlock.Ruleset            // unveil's rules so far (p.mu); nil: unveil never called
+	wxNeeded, wxSeen bool                         // W38-S05: exempt from W^X; asked once already (wx.go)
+	unveilLocked     bool                         // unveil(NULL, NULL), or a pledge without "unveil"
+	auid, ses        uint32                       // login uid and session (W37-S02, loginuid.go); audit.Unset until set
+	timers           [3]itimer                    // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
+	cpuWatch         bool                         // a goroutine watches the CPU-time timers (itimer.go)
+	ctty             *tty.TTY                     // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
+	noCtty           bool                         // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)
+	argv, envp       []string                     // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
+	start            time.Duration                // since boot (/proc/<pid>/stat's starttime)
+	ended            cpuTimes                     // CPU time of its threads that have ended (cputime.go, W23-S02)
+	final            cpuTimes                     // its own CPU time, fixed at exit before it is a zombie
+	finalRSS         uint64                       // its memory at exit (wait4's ru_maxrss)
+	kids             cpuTimes                     // its reaped children's CPU time, and theirs
+	semAdj           map[semKey]int               // SEM_UNDO's adjustments, applied at exit (sem.go, W23-S06)
 	kidsRSS          uint64
 
 	children   map[int]*Process // live and zombie (s.mu)
@@ -206,7 +208,10 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 	s.mu.Unlock()
 	sendPdeath(orphans, deathSigs, p.PID)
-	p.endNamespace() // W39-S03: an init takes its namespace with it
+	p.endNamespace()  // W39-S03: an init takes its namespace with it
+	g := p.cgroupOf() // W39-S04: its task leaves the group's count
+	g.Tree().UnchargePids(g, 1)
+	g.Tree().Leave(p.PID, g)
 	close(p.done)
 	how, status := int32(cldExited), int32(p.exitCode)
 	if p.termSig != 0 {

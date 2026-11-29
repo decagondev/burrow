@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S04: cgroup v2's pids and memory
+Did:       `kernel/cgroup` (the tree, subtree_control, hierarchical charges, the cgroup2 file system), memory charged at the frame (`kernel/proc/cgcharge.go`: a wrapper of every Mem's nucleus and a table of charged frames), pids at fork and thread start, cgroup2 files opened by proc (`cgfiles.go`), `CLONE_NEWCGROUP`, `/proc/<pid>/cgroup`, `/sys/fs/cgroup`; `user/cgtest` in ports-smoke.
+Surprise:  Linux disagreed with the plan on two points, and cgtest on the host found both: "no internal processes" holds only for domain controllers (`memory`), so a group with processes may enable `pids`; and a host with swap pushes a hog out instead of killing it (`memory.swap.max` 0 in the test, a file Burrow does not have). On Burrow cgtest passed at its first boot.
+Learned:   charging at `PageAlloc` through a wrapper kept the change to one file: the fault paths, copy-on-write, fork and exit already go through the Mem's nucleus, and a table of charged frames makes the free give the charge back to the right group whoever frees it.
+Suite:     `make ACCEL=kvm test-par`: all 133 jobs passed (67.5 min).
+Next:      S05, the cpu controller in the nucleus.
+Links:     W39, PIT-164
+
 ## 2026-11-29 — W39-S03: pid namespaces
 Did:       pid namespaces (`kernel/proc/pidns.go`: numbers both ways per namespace, translation at every crossing, init's adoption, signal rule and death), `CLONE_NEWPID` through unshare, clone, `clone3` (`clone3.go`) and setns, `/proc` per pid namespace (`procview.go`); `user/pidnstest` in ports-smoke, `unshare -p -f --mount-proc` in proc-smoke.
 Surprise:  pidnstest's first boot failed three cases that the host tests passed: a wait in a namespace answered 0, because the reap released the child's number before the answer was translated; the host tests never waited. The fix takes the waiter's number first. Also found in passing: `/proc/<pid>/task/<tid>/mem` unlocked a nil process when the tid was not the process's.

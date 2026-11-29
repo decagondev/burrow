@@ -57,6 +57,7 @@ type Proc struct {
 	Root                 string  // its root directory (chroot, W39-S01); "" is "/"
 	NS                   []NS    // its namespaces (W39-S02)
 	NSpid, NSpgid, NSsid []int   // its numbers from the mount's pid namespace down (W39-S03)
+	Cgroup               string  // /proc/<pid>/cgroup's text (W39-S04)
 	Mounts               []Mount // its mount namespace's table (W39-S02); nil: Source.Mounts
 	Maps                 []Map
 	Kernel               bool

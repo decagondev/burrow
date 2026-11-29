@@ -88,6 +88,9 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 			return int64(n)
 		}
 	}
+	if res, isCg := p.openCgroup(name, flags); isCg { // a cgroup2 file (W39-S04, cgfiles.go)
+		return res
+	}
 	if isShmPath(name) { // POSIX shared memory (W18-S03)
 		f, err := p.openShm(name, flags)
 		if err != nil {

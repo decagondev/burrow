@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"burrow/kernel/audit"
+	"burrow/kernel/cgroup"
 	"burrow/kernel/klog"
 	"burrow/kernel/random"
 	"burrow/kernel/tty"
@@ -58,6 +59,8 @@ type System struct {
 	audit    *audit.Log          // the security record (SetAudit, W37-S02), or nil
 	setClock func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
 	fsTypes  map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
+	cgTree   *cgroup.Tree        // cgroup v2 (W39-S04, cgcharge.go)
+	cgOnce   sync.Once
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go
@@ -239,6 +242,9 @@ func (s *System) newID() int {
 // register publishes p with its main thread, nucleus thread nt (s.mu held).
 func (s *System) register(p *Process, nt uint64) *Thread {
 	s.byPID[p.PID] = p
+	g := p.cgroupOf() // W39-S04: in its group, one task (a fork asked CanChargePids first)
+	g.Tree().Move(p.PID, nil, g)
+	g.Tree().ForcePids(g, 1)
 	return p.addThread(nt, p.PID)
 }
 

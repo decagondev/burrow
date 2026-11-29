@@ -100,6 +100,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	delete(p.threads, t.TID)
 	if t.TID != p.PID {
 		p.pidSpace().drop(t.TID) // W39-S03: the leader's number is the thread's now
+		p.cgroupOf().Tree().UnchargePids(p.cgroupOf(), 1)
 	}
 	oldTID := t.TID
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
@@ -107,7 +108,8 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	p.threads[t.TID], p.main = t, t
 	p.execPledgeLocked(&cred) // W38-S04: execpromises; unveil dropped
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
-	p.undumpable = id.Secure // W35-S02: a set-id program may not be traced
+	im.mem.cg.Store(p.cg.Load()) // W39-S04: the new image's frames are the group's too
+	p.undumpable = id.Secure     // W35-S02: a set-id program may not be traced
 	if id.Secure {
 		p.pdeathSig = 0                   // W38-S06, as Linux's set-id execve
 		p.persona &^= personaClearOnSetID // W35-S05, as Linux's bprm->per_clear
@@ -173,6 +175,7 @@ func (t *Thread) endOthers() {
 			delete(p.threads, tid)
 			if tid != p.PID {
 				p.pidSpace().drop(tid) // W39-S03
+				p.cgroupOf().Tree().UnchargePids(p.cgroupOf(), 1)
 			}
 		}
 	}

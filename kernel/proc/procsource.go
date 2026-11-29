@@ -113,6 +113,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 		out.NS = append(out.NS, procfs.NS{Kind: k.name, ID: j.part(k.name, p)})
 	}
 	out.Mounts = mountsOf(j.mnt.files)
+	out.Cgroup = p.cgroupLine()                                                                                            // W39-S04
 	out.NSpid, out.NSpgid, out.NSsid = p.chain(firstPidNS, p.PID), p.chain(firstPidNS, p.PGID), p.chain(firstPidNS, p.SID) // from the first namespace down (procview.go)
 	if mem != nil && out.State != 'Z' {
 		out.SizeBytes, out.RSSBytes = mem.usage()

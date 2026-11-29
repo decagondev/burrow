@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"burrow/kernel/arch/amd64"
+	"burrow/kernel/cgroup"
 	"burrow/kernel/klog"
 	"burrow/kernel/procfs"
 )
@@ -23,4 +24,8 @@ func (k *kernel) mountProc(log *klog.Logger) {
 	}
 	log.Infof("/proc mounted: %d CPUs, %s", st.CPUs, st.CPU.Name)
 	k.addFSTypes(st, sysFS) // W39-S01: mount(2)
+	cg := k.procs.Cgroups() // W39-S04: cgroup v2 at /sys/fs/cgroup
+	if err := k.fs.Mount("sys/fs/cgroup", cgroup.FS{Tree: cg, Base: cg.Root()}, "cgroup2"); err != nil {
+		log.Errorf("/sys/fs/cgroup: %v", err)
+	}
 }

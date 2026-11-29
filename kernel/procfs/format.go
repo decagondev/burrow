@@ -19,6 +19,7 @@ var pidFiles = []struct {
 	mode fs.FileMode
 	gen  func(f *FS, p *Proc) []byte
 }{
+	{"cgroup", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Cgroup) }}, // W39-S04
 	{"cmdline", fileMode, func(_ *FS, p *Proc) []byte { return nulList(p.Cmdline) }},
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},

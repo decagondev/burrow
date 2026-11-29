@@ -190,7 +190,8 @@ func (t *Thread) exitThread(code int) {
 	delete(p.threads, t.TID)
 	p.mu.Unlock()
 	if t.TID != p.PID {
-		p.pidSpace().drop(t.TID) // W39-S03
+		p.pidSpace().drop(t.TID)                          // W39-S03
+		p.cgroupOf().Tree().UnchargePids(p.cgroupOf(), 1) // W39-S04
 	}
 	if err := s.nu.Kill(t.nt); err != nil {
 		s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)

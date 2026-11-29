@@ -444,4 +444,11 @@ pidnstest: signal ok
 pidnstest: death ok
 pidnstest: proc ok
 pidnstest: ok
+burrow> run /bin/cgtest
+cgtest: pids ok
+cgtest: memory ok
+cgtest: kill ok
+cgtest: freeze ok
+cgtest: internal ok
+cgtest: ok
 burrow> poweroff

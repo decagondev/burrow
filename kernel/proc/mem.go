@@ -1,11 +1,13 @@
 package proc
 
 import (
+	"burrow/kernel/cgroup"
 	"bytes"
 	"errors"
 	"fmt"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"syscall"
 
 	"burrow/kernel/pagecache"
@@ -21,6 +23,7 @@ var ErrFault = errors.New("proc: bad user address")
 // for concurrent use.
 type Mem struct {
 	mu    sync.Mutex
+	cg    atomic.Pointer[cgroup.Group] // whose frames these are (W39-S04, cgcharge.go); nil: nobody's
 	nu    Nucleus
 	as    uint64
 	pages map[uint64]page     // page-aligned va -> its frame
@@ -48,7 +51,9 @@ func NewMem(nu Nucleus) (*Mem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("proc: new address space: %w", err)
 	}
-	return &Mem{nu: nu, as: as, pages: map[uint64]page{}, refs: newFrameRefs(), Layout: FixedLayout}, nil
+	m := &Mem{as: as, pages: map[uint64]page{}, refs: newFrameRefs(), Layout: FixedLayout}
+	m.nu = charging(nu, m) // W39-S04: frames charged to the Mem's cgroup (cgcharge.go)
+	return m, nil
 }
 
 // Space is the nucleus handle (for StartThread).
@@ -256,6 +261,7 @@ func (m *Mem) Clone() (*Mem, error) {
 		return nil, err
 	}
 	c.refs, c.Layout = m.refs, m.Layout // W38-S05: fork keeps the layout
+	c.cg.Store(m.cg.Load())             // W39-S04: and the cgroup its frames are charged to
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c.areas = append([]area(nil), m.areas...)
