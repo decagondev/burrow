@@ -170,8 +170,9 @@ func nlError(req []byte, errno syscall.Errno, pid uint32) []byte {
 }
 
 // nlAnswer is what the kernel says to one datagram of requests: a dump
-// for RTM_GETLINK or RTM_GETADDR, else EOPNOTSUPP; an ack where asked.
-func nlAnswer(req []byte, nics []nicView, pid uint32) [][]byte {
+// for RTM_GETLINK or RTM_GETADDR, a change through change (W39-S06:
+// netlinkset.go; nil refuses them), else EOPNOTSUPP; an ack where asked.
+func nlAnswer(req []byte, nics []nicView, pid uint32, change func(typ uint16, body []byte) syscall.Errno) [][]byte {
 	var out [][]byte
 	le := binary.LittleEndian
 	for len(req) >= nlmsgHdrBytes {
@@ -190,6 +191,11 @@ func nlAnswer(req []byte, nics []nicView, pid uint32) [][]byte {
 			out = append(out, linkDump(nics, seq, pid))
 		case typ == rtmGetaddr && flags&nlmFDump == nlmFDump:
 			out = append(out, addrDump(nics, family, seq, pid))
+		case change != nil && isChange(typ):
+			if e := change(typ, req[nlmsgHdrBytes:l]); e != 0 {
+				out = append(out, nlError(req[:l], e, pid))
+				flags &^= nlmFAck
+			}
 		default: // the error is the request's answer, ack or not
 			out = append(out, nlError(req[:l], syscall.EOPNOTSUPP, pid))
 			flags &^= nlmFAck
@@ -200,4 +206,13 @@ func nlAnswer(req []byte, nics []nicView, pid uint32) [][]byte {
 		req = req[min((l+3)&^3, len(req)):]
 	}
 	return out
+}
+
+// isChange says whether typ is one of the requests netlinkset.go applies.
+func isChange(typ uint16) bool {
+	switch typ {
+	case rtmNewlink, rtmDellink, rtmSetlink, rtmNewaddr, rtmDeladdr, rtmNewroute, rtmDelroute:
+		return true
+	}
+	return false
 }

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S06: network namespaces and veth
+Did:       network namespaces as gVisor stacks of their own (`kernel/proc/netns.go`), veth pairs (`kernel/netstack/veth.go`), rtnetlink's changes and the interface-flag ioctls (`netlinkset.go`); `user/netnstest` in ports-smoke.
+Surprise:  a veth end moved to a second stack carried nothing: gVisor closes a NIC's link endpoint when the NIC is removed, so each attach now makes a new one (the host test found it before any boot). Otherwise netnstest passed on Linux and on Burrow at the first try.
+Learned:   the stack was reached in only three places (socket creation, netlink, the ioctls), so a namespace's stack was a matter of asking the caller's jail; the work was in netlink's message shapes, which netnstest builds by hand so the same bytes are checked against Linux.
+Suite:     `make ACCEL=kvm test-par`: 132 of 133 jobs passed. storage-smoke on 4 CPUs lost a line typed into kilo under load (as in W38-S05); it passed alone, `SMP=4 make ACCEL=kvm storage-smoke`.
+Next:      S07, a bridge, NAT and the jail tool.
+Links:     W39, PIT-165
+
 ## 2026-11-29 — W39-S05: cgroup v2's cpu controller
 Did:       cpu groups in the nucleus (`nucleus/cgsched.c`, pure; `sched_pick.c` compares a grouped thread by its group's weighted virtual run time and skips a throttled group; `cgcalls.c`, `nu_cgroup_*` 0x1033-0x1036), Go's half (`arch/amd64/cgsched.go`, `kernel/proc/cgcpu.go`: a nucleus slot per group that uses cpu, threads placed as they start and move); ktest suite `cgsched`, `user/cputest` in ports-smoke.
 Surprise:  the first ktest hung in `cgroup_move`: `thread_find` takes the scheduler's lock itself, and the call held it already. And cputest's first form pinned two spinners to CPU 0 with `sched_setaffinity`, which Burrow keeps without applying, so on four CPUs each had a CPU to itself (150 : 150 ticks); it now runs a spinner per CPU in each group.

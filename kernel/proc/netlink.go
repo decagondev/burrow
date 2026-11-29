@@ -30,6 +30,7 @@ const (
 
 type netlinkSock struct {
 	sys   *System
+	p     *Process // its maker: whose namespace it reads and changes (W39-S06)
 	mu    sync.Mutex
 	queue [][]byte
 	more  chan struct{} // closed when an answer is queued
@@ -45,7 +46,7 @@ func (p *Process) netlinkSocket(a [6]uint64) int64 {
 	if a[2] != netlinkRoute {
 		return -int64(syscall.EPROTONOSUPPORT)
 	}
-	s := &netlinkSock{sys: p.sys, more: make(chan struct{}), pid: uint32(p.PID)}
+	s := &netlinkSock{sys: p.sys, p: p, more: make(chan struct{}), pid: uint32(p.PID)}
 	f := newFile(s, nil)
 	f.flags = oRDWR
 	if a[1]&sockNonblock != 0 {
@@ -74,7 +75,7 @@ func (p *Process) netlinkFD(fd uint64) (*netlinkSock, *file) {
 
 // nics is every interface of the network stack, in index order.
 func (s *netlinkSock) nics() []nicView {
-	st := s.sys.network()
+	st := s.p.network() // W39-S06: its maker's network namespace
 	if st == nil {
 		return nil
 	}
@@ -98,7 +99,7 @@ func (s *netlinkSock) nics() []nicView {
 
 // WriteCancel takes one datagram of requests and queues the answers.
 func (s *netlinkSock) WriteCancel(b []byte, _ <-chan struct{}) (int, error) {
-	answers := nlAnswer(b, s.nics(), s.pid)
+	answers := nlAnswer(b, s.nics(), s.pid, s.change)
 	s.mu.Lock()
 	s.queue = append(s.queue, answers...)
 	if len(answers) > 0 {
@@ -193,7 +194,7 @@ func (s *netlinkSock) setOption(level, name uint64, _ uint32) int64 {
 // ifIoctl answers SIOCGIFINDEX and SIOCGIFNAME on any socket: a struct
 // ifreq's name and index (handled false: not one of them).
 func (p *Process) ifIoctl(f *file, req, arg uint64) (int64, bool) {
-	if req != siocgifindex && req != siocgifname {
+	if req != siocgifindex && req != siocgifname && req != siocgifflags && req != siocsifflags {
 		return 0, false
 	}
 	switch f.f.(type) {
@@ -205,7 +206,7 @@ func (p *Process) ifIoctl(f *file, req, arg uint64) (int64, bool) {
 	if err := p.mem.CopyIn(arg, ifr[:]); err != nil {
 		return -int64(syscall.EFAULT), true
 	}
-	st := p.sys.network()
+	st := p.network()
 	if st == nil {
 		return -int64(syscall.ENODEV), true
 	}
@@ -213,6 +214,9 @@ func (p *Process) ifIoctl(f *file, req, arg uint64) (int64, bool) {
 	name := string(ifr[:ifNameBytes])
 	if i := slices.Index(ifr[:ifNameBytes], 0); i >= 0 {
 		name = string(ifr[:i])
+	}
+	if req == siocgifflags || req == siocsifflags { // W39-S06 (netlinkset.go)
+		return p.flagsIoctlNIC(st, req, name, arg), true
 	}
 	for id, info := range st.NICInfo() {
 		if req == siocgifindex && info.Name == name {

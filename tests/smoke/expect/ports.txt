@@ -456,4 +456,9 @@ cputest: weights ok
 cputest: max ok
 cputest: refusals ok
 cputest: ok
+burrow> run /bin/netnstest
+netnstest: lo ok
+netnstest: veth ok
+netnstest: user ok
+netnstest: ok
 burrow> poweroff

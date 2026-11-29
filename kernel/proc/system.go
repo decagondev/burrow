@@ -15,6 +15,7 @@ import (
 	"burrow/kernel/audit"
 	"burrow/kernel/cgroup"
 	"burrow/kernel/klog"
+	"burrow/kernel/netstack"
 	"burrow/kernel/random"
 	"burrow/kernel/tty"
 	"burrow/kernel/vfs"
@@ -40,28 +41,32 @@ type System struct {
 	fifos     fifoTable  // open named pipes (fifo.go)
 	watches   watchTable // inotify watches (inotifywatch.go)
 
-	mu       sync.Mutex
-	byTID    map[uint64]*Thread  // live threads, by nucleus thread
-	gone     map[uint64]bool     // threads ended while a request of theirs may still be queued
-	byPID    map[int]*Process    // live processes and zombies
-	nextPID  int                 // pids and tids share one number space
-	reported map[uint64]bool     // unknown syscall numbers already logged
-	tty      *tty.TTY            // the controlling terminal (SetTerminal), or nil
-	ptys     map[int]*tty.Master // open pseudo-terminal pairs by number (ptycalls.go)
-	ptyAttrs map[int]*ptyAttr    // their slaves' owners and modes (ptyowner.go)
-	net      *stack.Stack        // TCP/IP for inet sockets (W17-S03; nil: none)
-	rootJail *Jail               // the first jail: the tree, uname's names, the IPC objects (jail.go, W39-S02)
-	vt       *vt.VT              // its keyboard and display modes (SetVT), or nil
-	init     *Process            // pid 1 (kernel-side, no thread)
-	loadAvg  [3]float64          // 1, 5 and 15 minutes (procsource.go, W23-S01)
-	power    func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
-	cache    PageCache           // the page cache (SetPageCache, W33-S01), or nil
-	audit    *audit.Log          // the security record (SetAudit, W37-S02), or nil
-	setClock func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
-	fsTypes  map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
-	cgTree   *cgroup.Tree        // cgroup v2 (W39-S04, cgcharge.go)
-	cgOnce   sync.Once
-	slots    cpuSlots // the cpu groups\' nucleus slots (W39-S05, cgcpu.go)
+	mu        sync.Mutex
+	byTID     map[uint64]*Thread  // live threads, by nucleus thread
+	gone      map[uint64]bool     // threads ended while a request of theirs may still be queued
+	byPID     map[int]*Process    // live processes and zombies
+	nextPID   int                 // pids and tids share one number space
+	reported  map[uint64]bool     // unknown syscall numbers already logged
+	tty       *tty.TTY            // the controlling terminal (SetTerminal), or nil
+	ptys      map[int]*tty.Master // open pseudo-terminal pairs by number (ptycalls.go)
+	ptyAttrs  map[int]*ptyAttr    // their slaves' owners and modes (ptyowner.go)
+	net       *stack.Stack        // TCP/IP for inet sockets (W17-S03; nil: none)
+	rootJail  *Jail               // the first jail: the tree, uname's names, the IPC objects (jail.go, W39-S02)
+	vt        *vt.VT              // its keyboard and display modes (SetVT), or nil
+	init      *Process            // pid 1 (kernel-side, no thread)
+	loadAvg   [3]float64          // 1, 5 and 15 minutes (procsource.go, W23-S01)
+	power     func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
+	cache     PageCache           // the page cache (SetPageCache, W33-S01), or nil
+	audit     *audit.Log          // the security record (SetAudit, W37-S02), or nil
+	setClock  func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
+	fsTypes   map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
+	cgTree    *cgroup.Tree        // cgroup v2 (W39-S04, cgcharge.go)
+	cgOnce    sync.Once
+	slots     cpuSlots  // the cpu groups\' nucleus slots (W39-S05, cgcpu.go)
+	netOnce   sync.Once // W39-S06 (netns.go): the first network namespace
+	firstNet  *netNS
+	vethHome  sync.Mutex
+	vethHomes map[*netstack.VethEnd]*netNS // where each veth end is attached
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go
@@ -247,6 +252,7 @@ func (s *System) register(p *Process, nt uint64) *Thread {
 	g.Tree().Move(p.PID, nil, g)
 	g.Tree().ForcePids(g, 1)
 	p.placeThread(nt) // W39-S05: a forked child in its parent's cpu group
+	p.netNS().enter() // W39-S06: one more process in its network namespace
 	return p.addThread(nt, p.PID)
 }
 

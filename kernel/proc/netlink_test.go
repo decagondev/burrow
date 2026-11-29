@@ -86,10 +86,10 @@ func TestNetlinkRouteDumps(t *testing.T) {
 	if n := r.call(p, 45, uint64(s), scratch+100, 8192, 0x40, 0, 0); n != -int64(syscall.EAGAIN) {
 		t.Errorf("recv with nothing asked = %d, want EAGAIN", n)
 	}
-	// RTM_NEWLINK (a change) is refused with NLMSG_ERROR EOPNOTSUPP
+	// RTM_NEWLINK with no ifinfomsg: NLMSG_ERROR EINVAL (W39-S06 serves changes, netlinkset.go)
 	types, bodies = dump(16, 3)
-	if len(types) != 1 || types[0] != 2 || int32(binary.LittleEndian.Uint32(bodies[0])) != -int32(syscall.EOPNOTSUPP) {
-		t.Errorf("RTM_NEWLINK answered %v % x, want NLMSG_ERROR -EOPNOTSUPP", types, bodies)
+	if len(types) != 1 || types[0] != 2 || int32(binary.LittleEndian.Uint32(bodies[0])) != -int32(syscall.EINVAL) {
+		t.Errorf("RTM_NEWLINK answered %v % x, want NLMSG_ERROR -EINVAL", types, bodies)
 	}
 }
 

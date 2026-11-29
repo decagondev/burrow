@@ -210,5 +210,10 @@ type run /bin/cputest
 key ret
 wait cputest: ok
 wait burrow>
+# W39-S06: network namespaces and veth
+type run /bin/netnstest
+key ret
+wait netnstest: ok
+wait burrow>
 type poweroff
 key ret

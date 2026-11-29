@@ -41,7 +41,9 @@ func sysUnshareFn(p *Process, a [6]uint64) (int64, bool) {
 	if err != nil {
 		return ok(errno(err))
 	}
+	old := p.netNS()
 	p.jailPtr.Store(j)
+	p.moveNet(old)
 	return ok(0)
 }
 
@@ -52,6 +54,7 @@ type nsFile struct {
 	flag uint64
 	id   uint64
 	pid  *pidNS // a pid or pid_for_children link's space (W39-S03)
+	net  *netNS // a net link's namespace (W39-S06)
 }
 
 func (f *nsFile) Read([]byte) (int, error) { return 0, syscall.EINVAL }
@@ -112,6 +115,8 @@ func (p *Process) nsFD(name string) (*file, int64) {
 			nf.pid = q.pidSpace()
 		case "pid_for_children":
 			nf.pid = j.kids(q)
+		case "net":
+			nf.net = q.netNS()
 		}
 		d := newFile(nf, nil)
 		return d, 0
@@ -159,7 +164,9 @@ func sysSetnsFn(p *Process, a [6]uint64) (int64, bool) {
 	if flags&cloneNewPID != 0 && (from.pid == nil || !from.pid.under(p.pidSpace())) {
 		return ok(-int64(syscall.EINVAL)) // a pid namespace not below the caller's
 	}
+	old := p.netNS()
 	p.jailPtr.Store(p.jail().joined(from, flags))
+	p.moveNet(old)
 	if flags&cloneNewNS != 0 { // as Linux: the root and cwd become the namespace's "/"
 		p.setRoot("/")
 		p.mu.Lock()
@@ -210,6 +217,14 @@ func sysPivotRootFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	p.mu.Unlock()
 	return ok(0)
+}
+
+// moveNet counts p in its network namespace now instead of old (W39-S06).
+func (p *Process) moveNet(old *netNS) {
+	if n := p.netNS(); n != old {
+		n.enter()
+		old.leave()
+	}
 }
 
 func init() {

@@ -34,7 +34,7 @@ const (
 	cloneNewPID    = 0x20000000
 	cloneNewNet    = 0x40000000
 	cloneNewAll    = cloneNewTime | cloneNewNS | cloneNewCgroup | cloneNewUTS | cloneNewIPC | cloneNewUser | cloneNewPID | cloneNewNet
-	cloneNewServed = cloneNewNS | cloneNewUTS | cloneNewIPC | cloneNewPID | cloneNewCgroup
+	cloneNewServed = cloneNewNS | cloneNewUTS | cloneNewIPC | cloneNewPID | cloneNewCgroup | cloneNewNet
 	cloneSysvsem   = 0x40000
 )
 
@@ -44,7 +44,7 @@ var nsKinds = []struct {
 	name  string
 	flag  uint64
 	first uint64
-}{{"cgroup", cloneNewCgroup, 4026531835}, {"ipc", cloneNewIPC, 4026531839}, {"mnt", cloneNewNS, 4026531841}, {"pid", cloneNewPID, 4026531836},
+}{{"cgroup", cloneNewCgroup, 4026531835}, {"ipc", cloneNewIPC, 4026531839}, {"mnt", cloneNewNS, 4026531841}, {"net", cloneNewNet, 4026531840}, {"pid", cloneNewPID, 4026531836},
 	{"pid_for_children", cloneNewPID, 4026531836}, {"uts", cloneNewUTS, 4026531838}}
 
 var lastNS atomic.Uint64 // new parts' numbers, after Linux's initial ones
@@ -77,6 +77,7 @@ type Jail struct {
 	ipc *ipcNS
 	pid *pidNS // pid_for_children (W39-S03): where its children are made; nil is the maker's own
 	cg  *cgNS  // the cgroup namespace (W39-S04): its root group; nil is the tree's root
+	net *netNS // the network namespace (W39-S06, netns.go); nil is the first
 }
 
 // cgNS is a cgroup namespace: the group its processes see as "/".
@@ -87,8 +88,18 @@ type cgNS struct {
 
 // newRootJail is the first jail, over the system's tree.
 func newRootJail(files fs.FS) *Jail {
-	return &Jail{mnt: &mntNS{id: nsKinds[2].first, files: files}, uts: &utsNS{id: nsKinds[5].first},
-		ipc: &ipcNS{id: nsKinds[1].first}}
+	return &Jail{mnt: &mntNS{id: nsFirst("mnt"), files: files}, uts: &utsNS{id: nsFirst("uts")},
+		ipc: &ipcNS{id: nsFirst("ipc")}}
+}
+
+// nsFirst is the first namespace's number of a kind.
+func nsFirst(kind string) uint64 {
+	for _, k := range nsKinds {
+		if k.name == kind {
+			return k.first
+		}
+	}
+	return 0
 }
 
 // part is the id of j's part of kind (pid: the space p is in, W39-S03).
@@ -98,7 +109,9 @@ func (j *Jail) part(kind string, p *Process) uint64 {
 		if j.cg != nil {
 			return j.cg.id
 		}
-		return nsKinds[0].first
+		return nsFirst("cgroup")
+	case "net":
+		return p.netNS().id
 	case "pid":
 		return p.pidSpace().id
 	case "pid_for_children":
@@ -151,6 +164,9 @@ func (j *Jail) joined(from *Jail, flags uint64) *Jail {
 	}
 	if flags&cloneNewCgroup != 0 {
 		n.cg = from.cg
+	}
+	if flags&cloneNewNet != 0 {
+		n.net = from.net
 	}
 	return &n
 }

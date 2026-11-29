@@ -31,7 +31,7 @@ func (p *Process) inetFD(fd uint64) (*inetSock, *file) {
 
 // inetSocket is socket(AF_INET or AF_INET6, type, protocol).
 func (p *Process) inetSocket(a [6]uint64) int64 {
-	st := p.sys.network()
+	st := p.network() // W39-S06: the caller's network namespace
 	if st == nil {
 		return -int64(syscall.EAFNOSUPPORT)
 	}

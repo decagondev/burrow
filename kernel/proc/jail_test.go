@@ -60,8 +60,8 @@ func TestUnshareRefusals(t *testing.T) {
 	if e := r.call(p, nrUnshare, newUser); e != -int64(syscall.EINVAL) {
 		t.Errorf("CLONE_NEWUSER = %d, want EINVAL", e)
 	}
-	if e := r.call(p, nrUnshare, newNet); e != -int64(syscall.EINVAL) {
-		t.Errorf("CLONE_NEWNET (S06) = %d", e)
+	if e := r.call(p, nrUnshare, 0x80); e != -int64(syscall.EINVAL) { // CLONE_NEWTIME: not served
+		t.Errorf("CLONE_NEWTIME = %d", e)
 	}
 	if e := r.call(p, nrUnshare, 0x400|0x200); e != 0 {
 		t.Errorf("unshare(CLONE_FILES|CLONE_FS) = %d", e)

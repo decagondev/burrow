@@ -174,6 +174,9 @@ func (ns *pidNS) claimInit(c *Process) {
 // namespace below p's for CLONE_NEWPID: its first child is its init).
 func (p *Process) newJail(flags uint64) (*Jail, error) {
 	j, err := p.jail().with(flags)
+	if err == nil && flags&cloneNewNet != 0 { // W39-S06: a stack of its own, lo alone
+		j.net, err = p.sys.newNetNS()
+	}
 	if err == nil && flags&cloneNewCgroup != 0 { // W39-S04: rooted at the caller's group
 		j.cg = &cgNS{id: lastNS.Add(1), root: p.cgroupOf()}
 	}
