@@ -22,10 +22,12 @@ const (
 	qemuVendor = 0x0627
 )
 
-// absAxis is an absolute axis a device reports, with its range.
+// absAxis is an absolute axis a device reports, with its range (and since
+// W40-S03 the fuzz, flat and resolution a pad or uinput device gives).
 type absAxis struct {
-	code     uint16
-	min, max int32
+	code            uint16
+	min, max        int32
+	fuzz, flat, res int32
 }
 
 // Tablet is an absolute pointer's event device.
@@ -47,7 +49,7 @@ type Tablet struct {
 // none).
 func NewTablet(clock func() time.Duration, name string, x, y [2]int32, mice *Mice, screen func() (w, h int)) *Tablet {
 	id := identity{name: name, phys: "virtio0/input0", bus: busVirtual, vendor: qemuVendor, product: 1,
-		keys: buttonCodes[:], abs: []absAxis{{AbsX, x[0], x[1]}, {AbsY, y[0], y[1]}}}
+		keys: buttonCodes[:], abs: []absAxis{{code: AbsX, min: x[0], max: x[1]}, {code: AbsY, min: y[0], max: y[1]}}}
 	return &Tablet{core: newCore(id, clock), mice: mice, screen: screen}
 }
 
@@ -143,6 +145,9 @@ func (c *core) absinfo(code uint16) ([]byte, bool) {
 		le.PutUint32(b, uint32(v))
 		le.PutUint32(b[4:], uint32(a.min))
 		le.PutUint32(b[8:], uint32(a.max))
+		le.PutUint32(b[12:], uint32(a.fuzz))
+		le.PutUint32(b[16:], uint32(a.flat))
+		le.PutUint32(b[20:], uint32(a.res))
 		return b, true
 	}
 	return nil, false

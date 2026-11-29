@@ -1,7 +1,8 @@
 # W40-S02: SDL's burrowfb driver at fb-smoke's odd mode, 1280x1024 with a
 # 5248-byte pitch (go-dev-odd.img): sdltest on the console, its window at
 # the top-left corner, a tablet click, the rest of the screen black; then
-# sdltest killed with SIGKILL gives the console back
+# sdltest killed with SIGKILL gives the console back; since W40-S03 a pad
+# made through /dev/uinput reaches sdltest as a game controller
 # (make sdl-smoke's second boot; tests/smoke/expect/sdl-odd.txt, sdl-odd.screen).
 wait burrow>
 screen 1280 1024
@@ -26,6 +27,19 @@ key ret
 wait sdl killed, console back
 sleep 1
 screendump build/screen-sdl-odd-killed.ppm
+# W40-S03: a gamepad plugged in while sdltest runs (padtest play over
+# /dev/uinput; SDL finds it through inotify on /dev/input): A, the left
+# stick right, the D-pad right
+type (sleep 3; /bin/padtest play 3) & /opt/emu/bin/sdltest; echo sdl pad go''ne
+key ret
+wait sdltest: video burrowfb audio dsp
+wait sdltest: pad
+wait sdltest: pad button a
+wait sdltest: pad axis leftx +
+wait sdltest: pad button dpright
+wait padtest: gone
+key q
+wait sdl pad gone
 type exit
 key ret
 wait burrow>

@@ -29,6 +29,14 @@ func (h *handle) push(ev []byte) {
 	h.changed = make(chan struct{})
 }
 
+// wake tells a blocked reader to look again (the device went).
+func (h *handle) wake() {
+	h.mu.Lock()
+	close(h.changed)
+	h.changed = make(chan struct{})
+	h.mu.Unlock()
+}
+
 func (h *handle) Read(b []byte) (int, error) { return h.ReadCancel(b, nil) }
 
 // ReadCancel returns as many whole events as fit, waiting for at least one
@@ -38,6 +46,9 @@ func (h *handle) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 		return 0, syscall.EINVAL
 	}
 	for {
+		if h.d.gone.Load() {
+			return 0, syscall.ENODEV // removed, queued events or not: Linux's evdev says the same
+		}
 		h.mu.Lock()
 		if len(h.queue) > 0 {
 			n := min(len(b)/EventSize*EventSize, len(h.queue))
@@ -72,6 +83,9 @@ func (h *handle) WriteCancel(b []byte, _ <-chan struct{}) (int, error) { return 
 func (h *handle) Poll() (int16, <-chan struct{}) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.d.gone.Load() {
+		return 0x18, h.changed // POLLERR | POLLHUP
+	}
 	if len(h.queue) > 0 {
 		return 0x1, h.changed // POLLIN
 	}

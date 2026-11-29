@@ -157,11 +157,13 @@ type inputHooks struct {
 	scancodes func(byte) bool
 	mouse     func(dx, dy, wheel int, buttons uint8)
 	tablet    func(driver.TabletInfo) func(typ, code uint16, value int32)
+	inputs    *inputs // W40-S03: gamepads and uinput devices
 }
 
 // registerInput makes the input devices, /dev/input/event0 (the keyboard),
 // event1 (the mouse) and mice (W14-S02), and event2 (an absolute pointer,
-// W22-S05) when its driver finds one.
+// W22-S05) when its driver finds one; since W40-S03 /dev/uinput and the
+// registry of devices that come and go (inputs.go).
 func registerInput(dev *devfs.FS, boot time.Time) inputHooks {
 	clock := func() time.Duration { return time.Since(boot) }
 	kbd, mice := evdev.New(clock), evdev.NewMice()
@@ -175,5 +177,7 @@ func registerInput(dev *devfs.FS, boot time.Time) inputHooks {
 		dev.Register("input/event2", t, 0o660)
 		return t.Feed
 	}
-	return inputHooks{kbd.Feed, mouse.Feed, tablet}
+	in := newInputs(dev, clock)
+	dev.Register("uinput", evdev.NewUInput(in, clock), 0o660)
+	return inputHooks{kbd.Feed, mouse.Feed, tablet, in}
 }

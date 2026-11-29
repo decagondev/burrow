@@ -45,7 +45,11 @@ type Env struct {
 	// name and axes' ranges; virtioinput, W22-S04) and returns what gets each
 	// of its events (an evdev type, code and value: EV_ABS, EV_KEY, EV_SYN).
 	Tablet func(TabletInfo) func(typ, code uint16, value int32)
-	Dev    *devfs.FS // where a driver registers its device files (/dev)
+	// Pad, if set, makes the event device of a gamepad or joystick (a USB
+	// HID one, W40-S03) and returns what gets each of its evdev events and
+	// what removes it when it is unplugged.
+	Pad func(PadInfo) (feed func(typ, code uint16, value int32), gone func())
+	Dev *devfs.FS // where a driver registers its device files (/dev)
 	// MapMMIO maps device memory (a PCI BAR) and returns it.
 	MapMMIO func(pa, n uint64) ([]byte, error)
 	// MapMMIOWC, if set, maps it write-combining (a framebuffer, W21-S04).
@@ -59,6 +63,22 @@ type Env struct {
 	// Framebuffer is the display mode the firmware set (stage2's VBE mode,
 	// checked by the nucleus; W21-S03); Source 0 when there is none.
 	Framebuffer bootinfo.Framebuffer
+}
+
+// PadInfo is what an input device made at run time says about itself (a
+// USB gamepad, a uinput device; W40-S03): its name and ids as EVIOCGNAME and
+// EVIOCGID give them, and the evdev codes it sends.
+type PadInfo struct {
+	Name, Phys                    string
+	Bus, Vendor, Product, Version uint16
+	Keys, Rels                    []uint16
+	Abs                           []Axis
+}
+
+// Axis is one absolute axis of a PadInfo, as struct input_absinfo has it.
+type Axis struct {
+	Code                      uint16
+	Min, Max, Fuzz, Flat, Res int32
 }
 
 // TabletInfo is what an absolute pointer says about itself.

@@ -5,7 +5,9 @@
 // Decoder), boot mice driver.Env.Mouse; a mass storage interface becomes a
 // block device named uba, ubb, ... (W27-S04, storage.go), a hub runs the
 // hub driver, which enumerates and binds what is behind it (W28-S02,
-// hub.go). Each interface's reports are read
+// hub.go), and since W40-S03 another HID interface whose report descriptor
+// is a gamepad's or a joystick's is an event device (pad.go). Each
+// interface's reports are read
 // by a goroutine of its own that ends when its pipe fails (the device is
 // gone). Never blocks the caller on a report.
 package usb
@@ -62,6 +64,8 @@ func bindInterface(env *driver.Env, d Device, ifc Interface) (string, error) {
 		return "storage" + what, err
 	case ifc.Class == ClassHub:
 		return startHub(env, d, ifc)
+	case ifc.Class == ClassHID: // W40-S03: a gamepad or joystick (pad.go)
+		return startPad(env, d, ifc)
 	}
 	return fmt.Sprintf("class %02x.%02x.%02x (no driver)", ifc.Class, ifc.SubClass, ifc.Protocol), nil
 }

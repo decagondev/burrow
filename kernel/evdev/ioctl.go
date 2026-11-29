@@ -89,7 +89,7 @@ func (h *handle) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error)
 		b := binary.LittleEndian.AppendUint16(nil, bus)
 		b = binary.LittleEndian.AppendUint16(b, vendor)
 		b = binary.LittleEndian.AppendUint16(b, c.id.product)
-		return 0, out(arg, binary.LittleEndian.AppendUint16(b, 1))
+		return 0, out(arg, binary.LittleEndian.AppendUint16(b, max(c.id.ver, 1)))
 	case eviocgrab:
 		return 0, nil // always granted: an open keyboard already has the keys
 	}

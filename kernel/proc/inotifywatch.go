@@ -271,3 +271,15 @@ func (s *System) noteMoved(from, to string, dir, replaced bool) {
 		w.byPath[moved] = append(w.byPath[moved], list...)
 	}
 }
+
+// DeviceNode is IN_CREATE or IN_DELETE for a device file the kernel made or
+// removed under /dev (W40-S03: input devices that come and go, which SDL's
+// joystick code watches /dev/input for; no process made the change, so no
+// call notes it). name is below /dev ("input/event3").
+func (s *System) DeviceNode(name string, added bool) {
+	if added {
+		s.noteCreated(path.Join("dev", name), false)
+	} else {
+		s.noteRemoved(path.Join("dev", name), false)
+	}
+}

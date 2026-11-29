@@ -225,3 +225,17 @@ func (Zero) Seek(int64, int) (int64, error) { return 0, nil }
 type WriteOnly struct{ io.Writer }
 
 func (WriteOnly) Read([]byte) (int, error) { return 0, io.EOF }
+
+// Unregister removes a device file a driver registered (a gamepad pulled
+// out, a uinput device destroyed: W40-S03). Files already open keep their
+// handles; the device tells them it is gone.
+func (f *FS) Unregister(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	e, ok := f.devs[name]
+	if !ok || e.dev == nil || e.mode.Type()&fs.ModeDevice == 0 {
+		return &fs.PathError{Op: "unregister", Path: name, Err: fs.ErrNotExist}
+	}
+	delete(f.devs, name)
+	return nil
+}

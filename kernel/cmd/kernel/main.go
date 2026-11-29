@@ -120,6 +120,7 @@ func main() {
 	input := make(chan byte, 256)
 	driver.Register(uart.NewInput(com1, "serial", uart.COM1IRQ))
 	hooks := registerInput(dev, k.boot)
+	hooks.inputs.log = log.With("input")
 	keys := &vtKeys{vt: vt.New(), evdev: hooks.scancodes} // the console's modes (W14-S08)
 	lines := driver.NewLines(func(line int) hal.IRQLine { return amd64.NewIRQ(line) }, log.With("driver"))
 	k.lines = lines
@@ -136,6 +137,7 @@ func main() {
 		Scancodes:   keys.Feed,
 		Mouse:       hooks.mouse,
 		Tablet:      hooks.tablet,
+		Pad:         hooks.inputs.pad,
 		MapMMIO:     amd64.MapMMIO,
 		MapMMIOWC:   amd64.MapMMIOWC,
 		DMAPage:     dmaPage,
@@ -178,6 +180,7 @@ func main() {
 	k.procs.SetClock(amd64.SetRealtime)          // W37-S05: root's clock_settime, settimeofday (ntpd)
 	k.procs.SetRandomize(!hasKarg("norandmaps")) // W38-S05: ASLR for programs
 	k.procs.SetWX(wxMode(log.With("proc")))      // W38-S05: kargs wx=
+	hooks.inputs.setNotify(k.procs.DeviceNode)   // W40-S03: /dev/input's devices that come and go
 	k.audit.Emit(audit.TypeAudit, nil, audit.Fields{"op": "start", "rules": 0})
 	k.startAuditStore(out) // W37-S04: /var/log/audit/audit.log, chained
 	k.loadAuditRules()     // W37-S06: /etc/audit/audit.rules

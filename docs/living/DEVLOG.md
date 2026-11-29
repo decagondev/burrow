@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W40-S03: gamepads
+Did:       run-time input devices (`kernel/evdev/pad.go`), joydev (`joydev.go`), `/dev/uinput` (`uinput.go`), a registry that names them and tells inotify (`cmd/kernel/inputs.go`, devfs's `Unregister`, `proc.System.DeviceNode`), a HID report descriptor parser and Linux's hid-input mapping for USB gamepads and joysticks (`kernel/usb/report.go`, `padmap.go`, `pad.go`); `user/padtest` in ports-smoke; sdltest opens game controllers, and sdl-smoke's second boot plugs a uinput pad in under it.
+Surprise:  two Linux details padtest found by running the same checks on the host first: joydev's INIT events describe the state at the first read, not at the open, and a removed device's readers get ENODEV before any events still queued. WSL's kernel has uinput and evdev but no joydev and no udev, so the host run takes devtmpfs's nodes in a mount namespace of its own and skips the js half.
+Learned:   SDL without udev needed nothing from Burrow but inotify on `/dev/input`, which W31 had; making the kernel raise IN_CREATE for nodes no process made was the only new piece.
+Suite:     `make ACCEL=kvm test-par`: 134 of 139 jobs passed, in 82.8 min against the usual 70 (the host was slower throughout). sdl-smoke on one CPU (dwm missed Alt+Shift+Q after sdltest quit), qt-x11-smoke (no qtdemo window), and python-net-smoke, unix-desktop-smoke and debug-demo-smoke on four (hung) failed; each passed alone (`SMP=1 make ACCEL=kvm sdl-smoke`, `make ACCEL=kvm qt-x11-smoke python-net-smoke unix-desktop-smoke debug-demo-smoke` one at a time). Three of the five use no input device, so the load, not the pads, is the suspect; the next slice's suite checks again.
+Next:      S04, SDL games.
+Links:     W40, PIT-168
+
 ## 2026-11-29 — W40-S02: SDL on the console
 Did:       `burrowfb`, a video driver of Burrow's in SDL (`user/emu/sdl/SDL_burrowfb.c`, `burrowfb.patch`: registered after X11, and SDL's evdev code finds devices without udev by scanning `/dev/input`); `sdl-smoke`'s console half and a second boot at 1280x1024 with a padded pitch.
 Surprise:  it worked on the first boot: video, keys, the tablet's absolute clicks (a window at the top-left corner keeps screen and window coordinates the same, which is what SDL's evdev assumes) and the console's return even after a SIGKILL, all from W11's and W14's devices as they were. The one gap was in SDL: without udev its evdev code has a "scan like a caveman" TODO and finds nothing.

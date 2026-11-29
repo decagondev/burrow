@@ -5,3 +5,12 @@ sdltest: click 400 300
 sdltest: bye
 sdl odd gone
 sdl killed, console back
+sdltest: video burrowfb audio dsp
+padtest: playing
+sdltest: pad
+sdltest: pad button a
+sdltest: pad axis leftx +
+sdltest: pad button dpright
+padtest: gone
+sdltest: bye
+sdl pad gone

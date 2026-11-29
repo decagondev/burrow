@@ -215,5 +215,10 @@ type run /bin/netnstest
 key ret
 wait netnstest: ok
 wait burrow>
+# W40-S03: a gamepad made through /dev/uinput, read back through evdev and joydev
+type run /bin/padtest
+key ret
+wait padtest: ok
+wait burrow>
 type poweroff
 key ret

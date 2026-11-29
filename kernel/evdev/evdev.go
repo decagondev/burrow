@@ -13,6 +13,7 @@ package evdev
 import (
 	"encoding/binary"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -60,6 +61,7 @@ func KeyCode(e0 bool, code byte) uint16 {
 type identity struct {
 	name, phys           string
 	bus, vendor, product uint16    // EVIOCGID; bus 0 means the 8042's
+	ver                  uint16    // EVIOCGID's version; 0 says 1
 	keys, rels           []uint16  // the EV_KEY and EV_REL codes it can send
 	abs                  []absAxis // the EV_ABS axes, in code order from ABS_X
 }
@@ -74,6 +76,18 @@ type core struct {
 	opens map[*handle]bool
 	// absValue is each absolute axis's last value (EVIOCGABS)
 	absValue map[uint16]int32
+	// gone: the device was removed (W40-S03); its open files read ENODEV
+	gone atomic.Bool
+}
+
+// remove marks the device gone and wakes every reader.
+func (c *core) remove() {
+	c.gone.Store(true)
+	c.mu.Lock()
+	for h := range c.opens {
+		h.wake()
+	}
+	c.mu.Unlock()
 }
 
 func newCore(id identity, clock func() time.Duration) core {

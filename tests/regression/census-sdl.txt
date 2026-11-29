@@ -44,3 +44,5 @@ socket 41
 stat 4
 uname 63
 writev 20
+inotify_add_watch 254  # W40-S03: SDL watches /dev/input for game controllers
+inotify_init1 294

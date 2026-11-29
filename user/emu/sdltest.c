@@ -4,7 +4,10 @@
  * "sdltest: key <name>" for each key, "sdltest: click <x> <y>" for each
  * left click (the click also moves the red square there, so a pixel check
  * can see it), "sdltest: tone done" when the tone has played, and
- * "sdltest: bye" on q or a window close. Must never depend on a driver: it
+ * "sdltest: bye" on q or a window close. Since W40-S03 it opens each game
+ * controller SDL finds ("sdltest: pad <name>") and echoes its buttons
+ * ("sdltest: pad button a") and its sticks past half way ("sdltest: pad
+ * axis leftx +"), which also move the square. Must never depend on a driver: it
  * runs on X11, on the console (burrowfb, S02) and on the host's Xvfb for
  * the census. Built by scripts/sdl-libs.sh against the staged SDL.
  * Docs: docs/04-plan/waves/WAVE-40-sdl-emulators.md (S01). */
@@ -70,7 +73,7 @@ int main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         printf("sdltest: SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
@@ -85,7 +88,7 @@ int main(int argc, char **argv)
     SDL_AudioDeviceID dev = open_tone();
     printf("sdltest: video %s audio %s\n", SDL_GetCurrentVideoDriver(), dev ? SDL_GetCurrentAudioDriver() : "none");
     fflush(stdout);
-    int told = 0, running = 1;
+    int told = 0, running = 1, axis_dir[SDL_CONTROLLER_AXIS_MAX] = { 0 };
     while (running) {
         SDL_Event e;
         while (SDL_WaitEventTimeout(&e, 50)) {
@@ -99,6 +102,21 @@ int main(int argc, char **argv)
                 printf("sdltest: click %d %d\n", e.button.x, e.button.y);
                 sx = e.button.x;
                 sy = e.button.y;
+            } else if (e.type == SDL_CONTROLLERDEVICEADDED) {
+                SDL_GameController *c = SDL_GameControllerOpen(e.cdevice.which);
+                printf("sdltest: pad %s\n", c ? SDL_GameControllerName(c) : SDL_GetError());
+            } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+                printf("sdltest: pad button %s\n", SDL_GameControllerGetStringForButton(e.cbutton.button));
+                sx += 40;
+            } else if (e.type == SDL_CONTROLLERAXISMOTION && e.caxis.axis < SDL_CONTROLLER_AXIS_MAX) {
+                int dir = e.caxis.value > 16000 ? 1 : e.caxis.value < -16000 ? -1 : 0;
+                if (dir == axis_dir[e.caxis.axis])
+                    continue;
+                axis_dir[e.caxis.axis] = dir;
+                if (dir == 0)
+                    continue;
+                printf("sdltest: pad axis %s %c\n", SDL_GameControllerGetStringForAxis(e.caxis.axis), dir > 0 ? '+' : '-');
+                sy += 40 * dir;
             } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_EXPOSED) {
                 /* redrawn below */
             } else {

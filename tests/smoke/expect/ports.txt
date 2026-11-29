@@ -461,4 +461,9 @@ netnstest: lo ok
 netnstest: veth ok
 netnstest: user ok
 netnstest: ok
+burrow> run /bin/padtest
+padtest: /dev/input/event3 and /dev/input/js0
+padtest: evdev ok
+padtest: js ok (8 axes, 11 buttons)
+padtest: ok
 burrow> poweroff

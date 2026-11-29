@@ -42,6 +42,7 @@ run() {
   for _ in $(seq 100); do w=$(DISPLAY=$D xdotool search --class "^$title$" 2> /dev/null | head -1) && [ -n "$w" ] && break; sleep 0.2; done
   [ -n "$w" ] || { echo "SDL CENSUS FAIL: $name showed no window:"; cat "$B/census-sdl-$name.out"; exit 1; }
   if [ "$name" = sdltest ]; then
+    sleep 1 # the window can be found before it is mapped (SetInputFocus: BadMatch)
     DISPLAY=$D xdotool windowfocus --sync "$w" sleep 2 key Right mousemove --window "$w" 300 200 click 1 sleep 1 key q
   else
     sleep 3
