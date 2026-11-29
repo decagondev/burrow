@@ -199,10 +199,18 @@ func (p *Process) exit(code, sig int, reason string) {
 		reaper.childExited()
 	}
 	parent := s.byPID[p.PPID]
-	if parent != nil && !parent.zombie {
+	// BUG-0136: a parent that ignores SIGCHLD (or set SA_NOCLDWAIT) never
+	// waits for its children: they are reaped at once, as on Linux
+	autoReap := parent != nil && !parent.zombie && parent != s.init && parent.reapsAtOnce()
+	switch {
+	case parent != nil && !parent.zombie && !autoReap:
 		p.zombie = true
 		parent.childExited()
-	} else {
+	default:
+		if autoReap {
+			delete(parent.children, p.PID)
+			parent.childExited() // a wait in progress sees it gone: ECHILD once none is left
+		}
 		delete(s.byPID, p.PID) // nobody will wait: reaped now
 		p.pidSpace().drop(p.PID)
 	}

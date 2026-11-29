@@ -67,7 +67,9 @@ if [ ! -f "$BUILD/.config" ] || [ "$CONFIG" -nt "$BUILD/.config" ]; then
   done < "$CONFIG"
   yes "" | make -s -C "$BUILD" oldconfig >/dev/null 2>&1 || true
 fi
-make -s -C "$BUILD" -j"$(nproc)" CC="$MUSL_GCC" HOSTCC=gcc >/dev/null
+# W39-S07: ip wants the Linux UAPI headers (build/uapi, the host's linux-libc-dev), as user/ programs do
+UAPI="$(cd "$(dirname "$0")/.." && pwd)/build/uapi"
+make -s -C "$BUILD" -j"$(nproc)" CC="$MUSL_GCC" HOSTCC=gcc EXTRA_CFLAGS="-isystem $UAPI" >/dev/null
 cp "$BUILD/busybox" "$OUT"
 cp "$BUILD/.config" "$OUT.config"  # W30-S03: the configuration, for building busybox on Burrow
 echo "busybox: $VERSION -> $OUT ($(stat -c %s "$OUT") bytes)"

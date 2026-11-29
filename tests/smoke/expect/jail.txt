@@ -1,0 +1,11 @@
+# Ordered markers for make jail-smoke (W39-S07, tests/smoke/keys/jail.keys). Append-only.
+login:
+NAME
+a
+is b pid 1
+jail a page
+outside page
+no shadow
+httpd -f -p 80 -h /www
+web
+jails emptied

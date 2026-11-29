@@ -1,0 +1,30 @@
+# W39-S07 (make jail-smoke): root logs in on go-svc.img; jail a runs busybox
+# httpd with limits and a published port (the host fetches it); jail b is
+# pid 1 under its own name and root, fetches jail a's page over bridge0 and
+# the host's page through the masquerade, and cannot see the machine's
+# files; jail exec runs ps in a; jail list; jail stop a leaves no cgroup.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type jail run --name a --root /jails/a --hostname web --net 10.99.0.2/24 --mem 64M --pids 32 --publish 8090:80 -- /bin/busybox httpd -f -p 80 -h /www &
+key ret
+type sleep 3; jail list
+key ret
+wait NAME
+# the answers are not in the typed line: $$ and $(hostname) are expanded inside
+type jail run --name b --root /jails/b --net 10.99.0.3/24 -- /bin/busybox sh -c "echo is \$(hostname) pid \$\$; wget -qO- http://10.99.0.2/; wget -qO- http://10.0.2.2:$(cat /etc/jail-host-port)/; ls /etc/shadow || echo no shad''ow; ip addr | grep -c inet"
+key ret
+wait is b pid 1
+wait no shadow
+type jail exec a -- /bin/busybox ps; jail exec a -- /bin/busybox hostname
+key ret
+wait web
+type jail stop a; sleep 2; ls /sys/fs/cgroup/jails; echo jails emp''tied
+key ret
+wait jails emptied
+type poweroff
+key ret

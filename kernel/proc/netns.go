@@ -24,6 +24,9 @@ type netNS struct {
 	mu    sync.Mutex
 	refs  int
 	veths map[string]*netstack.VethEnd // ends attached here, by name
+	// W39-S07: its bridges by name, and its NAT (natcall.go)
+	bridges map[string]*netstack.Bridge
+	nat     netstack.NAT
 }
 
 // stack is ns's network stack (nil before the kernel's started).
@@ -82,6 +85,9 @@ func (ns *netNS) leave() {
 	ns.mu.Unlock()
 	if !last {
 		return
+	}
+	for _, b := range ns.bridges {
+		b.Delete()
 	}
 	for _, e := range ends {
 		ns.sys.dropVeth(e.Peer())

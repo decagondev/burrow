@@ -55,6 +55,7 @@ type Conf struct {
 	TCPBind    []uint16 // ports it may bind
 	TCPConnect []uint16 // ports it may connect to
 	Needs      []string
+	Jail       []string // W39-S07: jail run's flags; the service runs in a jail of its own
 }
 
 var rlimits = map[string]int{"cpu": 0, "fsize": 1, "data": 2, "stack": 3, "core": 4, "nproc": 6, "nofile": 7, "memlock": 8, "as": 9}
@@ -144,6 +145,11 @@ func (c *Conf) set(key string, v []string) error {
 			err = fmt.Errorf("needs wants an absolute path")
 		}
 		c.Needs = append(c.Needs, s)
+	case "jail": // W39-S07: e.g. jail --root /jails/web --net 10.99.0.2/24 --mem 64M --publish 8090:80
+		if len(v) == 0 {
+			return fmt.Errorf("jail wants jail run's flags (--root at least)")
+		}
+		c.Jail = v
 	case "env":
 		if len(v) != 1 || !strings.Contains(v[0], "=") {
 			return fmt.Errorf("env wants KEY=VALUE")

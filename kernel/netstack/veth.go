@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"sync"
 
-	"gvisor.dev/gvisor/pkg/buffer"
 	"gvisor.dev/gvisor/pkg/tcpip"
 	"gvisor.dev/gvisor/pkg/tcpip/link/channel"
 	"gvisor.dev/gvisor/pkg/tcpip/link/ethernet"
@@ -33,6 +32,9 @@ type VethEnd struct {
 	nic  tcpip.NICID
 	stop context.CancelFunc
 	dead bool
+	// master is the bridge this end is a port of (W39-S07, bridge.go): its
+	// peer's frames go there instead of to a stack
+	master func(frame []byte)
 }
 
 // NewVeth is a pair named a and b, attached to nothing yet.
@@ -112,7 +114,7 @@ func (e *VethEnd) Delete() {
 	}
 }
 
-// pump hands every frame e's stack sends to the peer's stack.
+// pump hands every frame e's stack sends to the peer.
 func (e *VethEnd) pump(ctx context.Context, link *channel.Endpoint) {
 	for {
 		pkt := link.ReadContext(ctx)
@@ -121,20 +123,9 @@ func (e *VethEnd) pump(ctx context.Context, link *channel.Endpoint) {
 		}
 		view := pkt.ToView()
 		pkt.DecRef()
-		p := e.peer
-		p.mu.Lock()
-		to := p.link
-		if p.st == nil {
-			to = nil
-		}
-		p.mu.Unlock()
-		if to != nil {
-			in := stack.NewPacketBuffer(stack.PacketBufferOptions{Payload: buffer.MakeWithView(view)})
-			to.InjectInbound(0, in)
-			in.DecRef()
-		} else {
-			view.Release()
-		}
+		frame := append([]byte(nil), view.AsSlice()...)
+		view.Release()
+		e.Send(frame) // to the peer's stack, or the bridge it is a port of
 	}
 }
 

@@ -80,6 +80,12 @@ func launch(c *Conf) error {
 			return fmt.Errorf("rlimit %d: %v", l.Resource, e)
 		}
 	}
+	if len(c.Jail) > 0 { // W39-S07: the jail is the sandbox; jail run needs root to make it
+		args := append(append([]string{"jail", "run", "--name", c.Name}, c.Jail...), "--")
+		args = append(args, c.Exec...)
+		env := append([]string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "HOME=/", "SVC_NAME=" + c.Name}, c.Env...)
+		return fmt.Errorf("exec /bin/jail: %v", syscall.Exec("/bin/jail", args, env))
+	}
 	if len(c.Landlock) > 0 || c.TCPSet {
 		if err := restrict(c); err != nil {
 			return fmt.Errorf("landlock: %v", err)

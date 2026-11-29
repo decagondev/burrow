@@ -39,6 +39,13 @@ flowchart LR
 - Fix: open; a cursor that only moves past what the collector acknowledges (its anchors) would hold whatever the cause.
 - Regression: audit-ship-smoke (intermittent under load).
 
+### BUG-0136: children of a process ignoring SIGCHLD stayed zombies
+- Found: 2026-11-29, W39-S07's jail-smoke: `jail exec a -- ps` listed busybox httpd's served children as zombies (`Z`) under httpd, pid 1 of the jail.
+- Severity: minor (a pid and a table entry per child, never given back; any program that ignores SIGCHLD, as busybox httpd does, leaks them; svc's httpd since W38-S06 too).
+- Root cause: exit made a child a zombie whenever its parent lived; Linux reaps at once when the parent's SIGCHLD action is SIG_IGN or has SA_NOCLDWAIT.
+- Fix: `kernel/proc/process.go`'s exit reaps such a child at once and wakes the parent, whose wait then says ECHILD (`reapsAtOnce`, `stop.go`).
+- Regression: `TestBUG0136IgnoredSIGCHLDReapsAtOnce` (`kernel/proc/pidns_test.go`); jail-smoke's ps lists none.
+
 ### BUG-0134: busybox httpd under svc never pledged itself
 - Found: 2026-11-28, W38-S07's sandbox-demo-smoke: the compromised CGI's shell ran. httpd's `pledge` and `unveil` (W38-S04's patch, whose answers it ignores so it also runs on Linux) had been answered `EPERM` all along.
 - Severity: major (a sandboxed service ran without the narrowing it asks for; svc-smoke read only svc's own settings from `/proc`).

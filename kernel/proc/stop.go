@@ -20,6 +20,7 @@ package proc
 
 const (
 	saNocldstop = 1 // sigaction flag: no SIGCHLD when a child stops or continues
+	saNocldwait = 2 // sigaction flag: children are reaped at once (BUG-0136)
 
 	cldStopped   = 5 // si_code of SIGCHLD and waitid's siginfo
 	cldContinued = 6
@@ -179,4 +180,13 @@ func (p *Process) notifyParent(code, sig int) {
 	if !quiet {
 		parent.send(sigCHLD, chldInfo(p, int32(parent.out(p.PID)), int32(code), int32(sig)))
 	}
+}
+
+// reapsAtOnce says whether p's children are reaped as they exit (BUG-0136):
+// it ignores SIGCHLD, or set SA_NOCLDWAIT for it.
+func (p *Process) reapsAtOnce() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	a := p.actions[sigCHLD]
+	return a.handler == sigIGN || a.flags&saNocldwait != 0
 }

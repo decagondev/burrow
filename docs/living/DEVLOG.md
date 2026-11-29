@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S07: a bridge, NAT and the jail tool
+Did:       a learning bridge and NAT on gVisor's iptables (`kernel/netstack/bridge.go`, `nat.go`), rtnetlink's `bridge` kind and `IFLA_MASTER`, Burrow's NAT call 0x4012, the `jail` tool (`user/go/root/jail`: run, list, exec, stop), svc's `jail` key, busybox's `ip`; `make jail-smoke`.
+Surprise:  the bridge and NAT host test passed at once (masquerade out, a forward in), and so did the first jail-smoke boot's jail checks; what it showed instead was a bug of every Burrow so far: busybox httpd ignores SIGCHLD, and its children stayed zombies (BUG-0136). busybox's `ip` needed the UAPI headers its build had never been given, then `SIOCGIFTXQLEN`.
+Learned:   making each namespace a whole gVisor stack paid off again: forwarding, conntrack and masquerade were gVisor's, and the bridge was a hundred lines of Go between channel endpoints.
+Suite:     `make ACCEL=kvm test-par`: 134 of 135 jobs passed (jail-smoke on both CPU counts). cache-demo-smoke on one CPU read the 1 GiB file warm only 1.3 times faster than cold under the suite's load (it wants 1.5); it passed alone at 2.3x, `SMP=1 make ACCEL=kvm cache-demo-smoke`.
+Next:      S08, M39.
+Links:     W39, BUG-0136, PIT-162, PIT-165
+
 ## 2026-11-29 — W39-S06: network namespaces and veth
 Did:       network namespaces as gVisor stacks of their own (`kernel/proc/netns.go`), veth pairs (`kernel/netstack/veth.go`), rtnetlink's changes and the interface-flag ioctls (`netlinkset.go`); `user/netnstest` in ports-smoke.
 Surprise:  a veth end moved to a second stack carried nothing: gVisor closes a NIC's link endpoint when the NIC is removed, so each attach now makes a new one (the host test found it before any boot). Otherwise netnstest passed on Linux and on Burrow at the first try.

@@ -32,11 +32,13 @@ const (
 	iflaLinkinfo, iflaNetNsPid         = 18, 19
 	iflaNetNsFd                        = 28
 	iflaInfoKind, iflaInfoData         = 1, 2
+	iflaMaster                         = 10
 	vethInfoPeer                       = 1
 	rtaDst, rtaOif, rtaGateway         = 1, 4, 5
 	ifinfoBytes, ifaddrBytes, rtmBytes = 16, 8, 12
 	capNetAdmin                        = 12
 	siocgifflags, siocsifflags         = 0x8913, 0x8914
+	siocgiftxqlen                      = 0x8942
 )
 
 // attrs splits rtattrs into type -> data (the last of a type wins).
@@ -103,6 +105,9 @@ func (s *netlinkSock) link(ns *netNS, st *stack.Stack, typ uint16, body []byte) 
 	nic, found := nicNamed(st, name, index)
 	if typ == rtmNewlink && !found {
 		info := attrs(a[iflaLinkinfo])
+		if cstr(info[iflaInfoKind]) == "bridge" { // W39-S07
+			return s.makeBridge(ns, st, name)
+		}
 		if cstr(info[iflaInfoKind]) != "veth" {
 			return syscall.EOPNOTSUPP
 		}
@@ -117,7 +122,18 @@ func (s *netlinkSock) link(ns *netNS, st *stack.Stack, typ uint16, body []byte) 
 	}
 	ns.mu.Lock()
 	end := ns.veths[st.NICInfo()[nic].Name]
+	br := ns.bridges[st.NICInfo()[nic].Name]
 	ns.mu.Unlock()
+	if typ == rtmDellink && br != nil { // W39-S07
+		ns.mu.Lock()
+		delete(ns.bridges, br.Name)
+		ns.mu.Unlock()
+		br.Delete()
+		return 0
+	}
+	if m, ok := a[iflaMaster]; ok && len(m) >= 4 { // W39-S07: enslave end to a bridge
+		return s.enslave(ns, st, end, int32(le.Uint32(m)))
+	}
 	if typ == rtmDellink {
 		if end == nil {
 			return syscall.EOPNOTSUPP
@@ -366,4 +382,45 @@ func (p *Process) flagsIoctlNIC(st *stack.Stack, req uint64, name string, arg ui
 		return -int64(syscall.EFAULT)
 	}
 	return -int64(setUp(st, nic, binary.LittleEndian.Uint16(b[:])&iffUp != 0))
+}
+
+// makeBridge makes bridge name in ns (W39-S07), down.
+func (s *netlinkSock) makeBridge(ns *netNS, st *stack.Stack, name string) syscall.Errno {
+	if name == "" {
+		name = "bridge0"
+	}
+	if _, used := nicNamed(st, name, 0); used {
+		return syscall.EEXIST
+	}
+	b, err := netstack.NewBridge(st, name)
+	if err != nil {
+		return syscall.EINVAL
+	}
+	ns.mu.Lock()
+	if ns.bridges == nil {
+		ns.bridges = map[string]*netstack.Bridge{}
+	}
+	ns.bridges[name] = b
+	ns.mu.Unlock()
+	return 0
+}
+
+// enslave makes veth end a port of the bridge whose NIC is index.
+func (s *netlinkSock) enslave(ns *netNS, st *stack.Stack, end *netstack.VethEnd, index int32) syscall.Errno {
+	if end == nil {
+		return syscall.EOPNOTSUPP // only a veth end can be a port
+	}
+	ns.mu.Lock()
+	var br *netstack.Bridge
+	for _, b := range ns.bridges {
+		if _, nic := b.NIC(); int32(nic) == index {
+			br = b
+		}
+	}
+	ns.mu.Unlock()
+	if br == nil {
+		return syscall.ENODEV
+	}
+	br.Enslave(end)
+	return 0
 }

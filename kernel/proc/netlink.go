@@ -194,7 +194,7 @@ func (s *netlinkSock) setOption(level, name uint64, _ uint32) int64 {
 // ifIoctl answers SIOCGIFINDEX and SIOCGIFNAME on any socket: a struct
 // ifreq's name and index (handled false: not one of them).
 func (p *Process) ifIoctl(f *file, req, arg uint64) (int64, bool) {
-	if req != siocgifindex && req != siocgifname && req != siocgifflags && req != siocsifflags {
+	if req != siocgifindex && req != siocgifname && req != siocgifflags && req != siocsifflags && req != siocgiftxqlen {
 		return 0, false
 	}
 	switch f.f.(type) {
@@ -217,6 +217,12 @@ func (p *Process) ifIoctl(f *file, req, arg uint64) (int64, bool) {
 	}
 	if req == siocgifflags || req == siocsifflags { // W39-S06 (netlinkset.go)
 		return p.flagsIoctlNIC(st, req, name, arg), true
+	}
+	if req == siocgiftxqlen { // W39-S07: busybox's ip addr; Linux's default queue
+		if _, ok := nicNamed(st, name, 0); !ok {
+			return -int64(syscall.ENODEV), true
+		}
+		return errno(p.mem.CopyOut(arg+ifNameBytes, binary.LittleEndian.AppendUint32(nil, 1000))), true
 	}
 	for id, info := range st.NICInfo() {
 		if req == siocgifindex && info.Name == name {

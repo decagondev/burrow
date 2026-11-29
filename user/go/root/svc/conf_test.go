@@ -115,3 +115,16 @@ func TestCaps(t *testing.T) {
 		t.Fatalf("rights(rwxc) = %#x, want every handled right %#x", r, llHandled)
 	}
 }
+
+func TestJailKey(t *testing.T) { // W39-S07
+	c, err := ParseConf("web", "exec /bin/busybox httpd -f -p 80 -h /www\njail --root /jails/web --net 10.99.0.2/24 --publish 8090:80\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(c.Jail, " ") != "--root /jails/web --net 10.99.0.2/24 --publish 8090:80" {
+		t.Errorf("Jail = %q", c.Jail)
+	}
+	if _, err := ParseConf("x", "exec /bin/true\njail\n"); err == nil {
+		t.Errorf("an empty jail line was taken")
+	}
+}

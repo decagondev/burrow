@@ -119,3 +119,26 @@ func TestWaitInPidNamespace(t *testing.T) { // the waiter's answer is the child'
 		t.Errorf("wait4(2) in the namespace = %d, want 2", got)
 	}
 }
+
+// BUG-0136: a parent ignoring SIGCHLD leaves no zombie, and wait4 says ECHILD.
+func TestBUG0136IgnoredSIGCHLDReapsAtOnce(t *testing.T) {
+	r, p := mountRig(t)
+	act := make([]byte, 32)
+	binary.LittleEndian.PutUint64(act, 1) // SIG_IGN
+	r.put(p, scratch+512, act)
+	if e := r.call(p, 13, sigChld, scratch+512, 0, 8); e != 0 { // rt_sigaction(SIGCHLD, SIG_IGN)
+		t.Fatalf("rt_sigaction = %d", e)
+	}
+	kid := r.call(p, nrFork)
+	kt := r.newestThread(p.TID())
+	r.nu.Inject(proc.Request{TID: kt, Nr: 231})
+	if !r.gone(int(kid)) {
+		t.Fatalf("the child did not end")
+	}
+	if pr, ok := r.sys.Process(int(kid)); ok {
+		t.Errorf("the child is still in the table, state %c (a zombie nobody will reap)", pr.State)
+	}
+	if got := r.call(p, 61, ^uint64(0), 0, 0, 0); got != -int64(syscall.ECHILD) { // wait4(-1)
+		t.Errorf("wait4 after an ignored child = %d, want ECHILD", got)
+	}
+}
