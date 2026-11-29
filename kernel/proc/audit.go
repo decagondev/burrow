@@ -127,7 +127,23 @@ func (p *Process) subjectAs(tid int, comm string) *audit.Subject {
 		AUID: p.auid, SES: p.ses, CapEff: c.Caps.eff()}
 	p.mu.Unlock()
 	s.TTY = p.sys.ttyName(ctty, none)
+	s.Jail = p.jailName() // W39-S08
 	return s
+}
+
+// jailName is the jail p runs in: its cgroup's name below /jails (jail
+// run's), "" outside one.
+func (p *Process) jailName() string {
+	g := p.cg.Load()
+	if g == nil {
+		return ""
+	}
+	for x := g; x.Parent() != nil; x = x.Parent() {
+		if par := x.Parent(); par.Parent() != nil && par.Parent().Parent() == nil && par.Name() == "jails" {
+			return x.Name()
+		}
+	}
+	return ""
 }
 
 // subjectIDs are a subject's ids as one comparable value (cred_before, cred_after).

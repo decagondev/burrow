@@ -14,6 +14,21 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39 done: M39, jails
+Did:       the wave: `mount(2)`, `umount2` and `chroot` (S01), one `Jail` with mount, UTS and IPC namespaces, `unshare`, `setns` and `pivot_root` (S02), pid namespaces (S03), cgroup v2's `pids` and `memory` (S04) and `cpu` in the nucleus (S05), network namespaces with veth (S06), a bridge, NAT and the `jail` tool (S07), and the M39 demo and bench (S08).
+Surprise:  the parts mostly worked the first time they met; what broke was older. busybox httpd's children were never reaped under a process ignoring SIGCHLD (BUG-0136), auditshipd's cursor is still open (BUG-0135), and svc's restart of a jail killed with `kill -9` found its cgroup and port forward still there.
+Learned:   one `Jail` with Linux's interfaces as views kept every check in one place, and Linux's own tools (busybox `unshare`, `nsenter`, `ip`, the test programs run on the host's Linux as root) were the tests again. A jail costs nothing a single boot can see under KVM (getpid 8.3 us inside, 8.7 outside).
+Next:      the next wave, to be decided with the user (named in this wave: OCI containers with podman, user namespaces and propagation; then trusted boot).
+Links:     M39, ADR-0017, BUG-0135, BUG-0136, PIT-161..165, R-18
+
+## 2026-11-29 — W39-S08: M39
+Did:       `make jail-demo-smoke` (two jails under svc: `web` reached from the host and from `work`, `work` held to a quarter of a CPU and its `pids.max`, a memory hog in `web` killed alone, `user/jailescape` refused nine times, svc's restart, every refusal recorded with its jail), audit's `subj.jail`, `make jail-bench`; ARCHITECTURE.md §7.24, ADR-0017, JAILS.md, R-18.
+Surprise:  the demo's own scripts were the bugs: a `pgrep -f` that matched `jail run` too left a cgroup and a forward behind for svc's next run (now cleared by `jail run`), ash gives up a `-c` script at the first fork `pids.max` refuses, so the bomb is checked by `pids.events`, and musl's `settimeofday` is `clock_settime`.
+Learned:   naming the jail in the subject took one field; the records were already there, with the key as a list.
+Suite:     `make ACCEL=kvm test-par`: 137 of 137 jobs passed (jail-demo-smoke on both CPU counts), 69.7 min.
+Next:      W39 done.
+Links:     W39, M39, ADR-0017, R-18
+
 ## 2026-11-29 — W39-S07: a bridge, NAT and the jail tool
 Did:       a learning bridge and NAT on gVisor's iptables (`kernel/netstack/bridge.go`, `nat.go`), rtnetlink's `bridge` kind and `IFLA_MASTER`, Burrow's NAT call 0x4012, the `jail` tool (`user/go/root/jail`: run, list, exec, stop), svc's `jail` key, busybox's `ip`; `make jail-smoke`.
 Surprise:  the bridge and NAT host test passed at once (masquerade out, a forward in), and so did the first jail-smoke boot's jail checks; what it showed instead was a bug of every Burrow so far: busybox httpd ignores SIGCHLD, and its children stayed zombies (BUG-0136). busybox's `ip` needed the UAPI headers its build had never been given, then `SIOCGIFTXQLEN`.

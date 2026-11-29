@@ -1,0 +1,21 @@
+# make jail-bench (W39-S08): user/lat outside a jail and inside one (every
+# namespace, a cgroup), then five jail runs of busybox true timed by
+# /proc/uptime; tests/smoke/jail-budgets.py reads the numbers.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type /jails/b/bin/lat
+key ret
+wait lat: ok
+type jail run --name lat --root /jails/b -- /bin/lat
+key ret
+wait lat: ok
+type a=$(cut -d' ' -f1 /proc/uptime); for i in 1 2 3 4 5; do jail run --name t$i --root /jails/b -- /bin/busybox true; done; b=$(cut -d' ' -f1 /proc/uptime); echo jail five runs $a $b se''conds
+key ret
+wait seconds
+type poweroff
+key ret

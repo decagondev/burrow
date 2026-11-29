@@ -1,0 +1,22 @@
+# Ordered markers for make jail-demo-smoke, the M39 demo (W39-S08, tests/smoke/keys/jail-demo.keys). Append-only.
+login:
+MEMORY
+jail a page
+work held to its quarter
+spinner gone
+bomb held
+jail a page
+oom_kill
+web still serving
+jailescape: dotdot refused
+jailescape: proc refused
+jailescape: kill refused
+jailescape: mount refused
+jailescape: unshare refused
+jailescape: loopback refused
+jailescape: clock refused
+jailescape: reboot refused
+jailescape: netlink refused
+jailescape: 9 of 9 refused
+web back again
+ns pid 1

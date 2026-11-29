@@ -21,7 +21,7 @@ Each line is one JSON object with sorted keys:
 
 The fields:
 
-- `subj` is who: the pid and tid, the four uids and gids, the login uid (`auid`, -1 until a login sets it), the session, comm, exe and tty.
+- `subj` is who: the pid and tid, the four uids and gids, the login uid (`auid`, -1 until a login sets it), the session, comm, exe and tty, and since W39-S08 `jail`, the name of the jail a process is in (its cgroup below `/sys/fs/cgroup/jails`; absent outside one, [JAILS.md](JAILS.md)).
 - A `syscall` record has the call's number, its first four arguments, `result` and `success`, and what the call named: `path`, `saddr` and `argv`. It also has `denied` for EACCES and EPERM, `key` for the rule that wanted it, and `cred_before`/`cred_after` when the call changed the subject's ids.
 - `chain`, `prev` and `mac` belong to the store; see section 4.
 

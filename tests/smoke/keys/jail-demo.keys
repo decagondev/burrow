@@ -1,0 +1,46 @@
+# W39-S08, the M39 demo (make jail-demo-smoke): svc runs the web and work
+# jails; work reaches web over bridge0; work is held to a quarter of a CPU;
+# a fork bomb in work stops at its pids.max while web answers; a memory hog
+# in web is killed alone; jailescape is refused at every step; web's httpd
+# killed, svc runs the jail again; busybox unshare in the root shell.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type until svc status | grep -q 'web running' && svc status | grep -q 'work running'; do sleep 1; done; sleep 2; jail list
+key ret
+wait MEMORY
+type jail exec work -- /bin/busybox wget -qO- http://10.99.0.2/
+key ret
+wait jail a page
+# CPU: md5sum of /dev/zero spins in work; its cpu.stat over 4 s is its share
+type jail exec work -- /bin/busybox md5sum /dev/zero & sleep 1; a=$(sed -n 's/usage_usec //p' /sys/fs/cgroup/jails/work/cpu.stat); sleep 4; b=$(sed -n 's/usage_usec //p' /sys/fs/cgroup/jails/work/cpu.stat); c=$(( (b - a) / 40000 )); echo work cpu $c percent; [ $c -ge 15 ] && [ $c -le 35 ] && echo work held to its qua''rter
+key ret
+wait work held to its quarter
+type jail exec work -- /bin/busybox pkill md5sum; sleep 1; echo spin''ner gone
+key ret
+wait spinner gone
+# processes: sixty sleeps in a jail allowed 32 tasks (jail exec's own threads count too);
+# ash gives up its -c script at the fork refused, and pids.events counts it
+type jail exec work -- /bin/busybox sh -c 'for i in $(seq 60); do sleep 30 & done' 2>/dev/null; grep -q 'max [1-9]' /sys/fs/cgroup/jails/work/pids.events && echo bomb he''ld; wget -qO- http://10.99.0.2/; pkill -f 'sleep 30'
+key ret
+wait jail a page
+# memory: a hog in web past its 64 MiB is killed alone, httpd answers on
+type jail exec web -- /bin/memtest oom; grep oom_kill /sys/fs/cgroup/jails/web/memory.events; wget -qO- http://10.99.0.2/ && echo web still'' serving
+key ret
+wait web still serving
+type jail exec work -- /bin/jailescape
+key ret
+wait jailescape: 9 of 9 refused
+# svc runs the web jail again once its httpd, the jail's pid 1, is killed
+type kill -9 $(pgrep -f '^/bin/busybox httpd -f -p 80 -h /www'); sleep 4; until svc status | grep -q 'web running'; do sleep 1; done; sleep 2; wget -qO- http://10.99.0.2/ && echo web back'' again
+key ret
+wait web back again
+type unshare -p -f --mount-proc sh -c 'echo ns pid $$; ps | wc -l'
+key ret
+wait ns pid 1
+type poweroff
+key ret

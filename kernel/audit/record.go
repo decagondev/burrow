@@ -35,6 +35,7 @@ type Subject struct {
 	FSGID uint32 `json:"fsgid"`
 	FSUID uint32 `json:"fsuid"`
 	GID   uint32 `json:"gid"`
+	Jail  string `json:"jail,omitempty"` // W39-S08: the jail it runs in (its cgroup under /jails); absent outside one
 	PID   int    `json:"pid"`
 	PPID  int    `json:"ppid"`
 	SES   uint32 `json:"ses"`

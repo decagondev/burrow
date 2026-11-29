@@ -1,0 +1,7 @@
+# Ordered markers for make jail-bench (W39-S08, tests/smoke/keys/jail-bench.keys); the numbers are checked by tests/smoke/jail-budgets.py. Append-only.
+login:
+lat: getpid
+lat: ok
+lat: getpid
+lat: ok
+jail five runs

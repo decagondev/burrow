@@ -1021,6 +1021,28 @@ Refusals are records: `seccomp`, `landlock`, `pledge` and `wx`, plus `syscall` r
 
 `make sandbox-bench` measures `lat` plain, under Docker's profile, in a Landlock domain and without ASLR, in one boot. Under KVM, getpid takes 7.5-7.9 us plain, 7.6-8.6 under Docker's profile (Linux's allow cache answers it with one bit test), and 7.8-8.7 in a Landlock domain. Without ASLR it takes 7.7-8.5, within the 16% that runs of one boot differ.
 
+### 7.24 Jails, namespaces and cgroups (Wave 39)
+
+W39 let services on one Burrow stop seeing each other (ADR-0017; `docs/06-guides/JAILS.md`). A process's `Jail` (`kernel/proc/jail.go`) points to its parts: a mount view, UTS names, IPC objects, a pid space and one for its children, a cgroup root and a network stack. Linux's interfaces are views onto it: `unshare`, `setns` and `clone`'s and `clone3`'s `CLONE_NEW*` copy the jail with the named parts new or joined. Root makes jails; there are no user namespaces.
+
+- **Mounts** (`kernel/vfs/mounts.go`, `views.go`; `proc/mountcalls.go`, `chroot.go`): `mount(2)`, `umount2(2)`, binds, remounts, `MNT_DETACH`, `chroot` and `pivot_root`, every mount private. A view is a copy of the mount table; `vfs.Sync` walks every live view.
+- **Pids** (`proc/pidns.go`, `procview.go`): the kernel keeps global numbers, and every pid that crosses a boundary is translated (`out`, `in`, `lookPID`). A namespace's init adopts its orphans, and its death kills the namespace. A proc mount shows its mounter's namespace.
+- **cgroup v2** (`kernel/cgroup`, pure; `proc/cgcharge.go`, `cgfiles.go`): `pids` charged at fork and thread start, `memory` charged by a wrapper of the nucleus wherever a process gets frames, the out-of-memory kill chosen inside the group. The **cpu** controller is the one part in the nucleus: `nucleus/cgsched.c` (pure) gives groups weighted virtual run time and quotas for `sched_pick.c`, set through `nu_cgroup_*` 0x1033-0x1036 (`proc/cgcpu.go`); only user threads are in groups.
+- **Networks** (`proc/netns.go`; `netstack/veth.go`, `bridge.go`, `nat.go`): a gVisor stack per namespace with `lo` alone, veth pairs and a learning bridge made through rtnetlink, masquerade and port forwards on gVisor's iptables through Burrow's call 0x4012.
+- **The jail tool** (`user/go/root/jail`): `jail run|list|exec|stop` makes a cgroup under `/sys/fs/cgroup/jails`, every namespace, a `pivot_root`, a veth end on `bridge0`, and drops `CAP_SYS_ADMIN` and five more from the jail's bounding set. svc's `jail` key runs a service in one.
+
+Audit records of a jailed process name its jail (`subj.jail`, the group below `/jails`).
+
+`make jail-demo-smoke` (M39) boots svc with two jails, `web` (busybox `httpd`, 64 MiB, 32 tasks, a published port) and `work` (a quarter of a CPU, 32 tasks):
+
+- the host and `work` reach `web`;
+- `work`'s spinner is held to its quarter, and its fork bomb stops at `pids.max` while `web` answers;
+- a memory hog in `web` is killed alone;
+- `user/jailescape` is refused at each of nine steps from `work`, each refusal recorded with `subj.jail` "work";
+- svc runs `web` again after its pid 1 is killed.
+
+`make jail-bench` runs `lat` outside and inside a jail in one boot. Under KVM getpid takes 8.7 us outside and 8.3 inside, the ping-pongs differ within noise, and a `jail run` of `true` takes 0.1 s.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

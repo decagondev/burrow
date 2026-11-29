@@ -90,6 +90,9 @@ func (o runOpts) cgroup() (string, error) {
 	os.Mkdir(cgJails, 0o755)
 	put(cgJails+"/cgroup.subtree_control", "+pids +memory +cpu")
 	dir := cgJails + "/" + o.name
+	if ev, err := os.ReadFile(dir + "/cgroup.events"); err == nil && strings.Contains(string(ev), "populated 0") {
+		os.Remove(dir) // an empty group a killed run left behind (svc restarts after a kill -9)
+	}
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		return "", fmt.Errorf("cgroup: %v (is a jail of that name running?)", err)
 	}
@@ -186,6 +189,7 @@ func (o runOpts) place(pid int, dir string) error {
 		if !ok || err1 != nil || err2 != nil {
 			return fmt.Errorf("--publish %q: want HOSTPORT:JAILPORT", p)
 		}
+		nat(3, netip.Prefix{}, "", uint16(hp), 0, netip.Addr{}) // a forward a killed run left behind
 		if err := nat(2, netip.Prefix{}, "", uint16(hp), uint16(jp), o.addr.Addr()); err != nil {
 			return fmt.Errorf("--publish %s: %v", p, err)
 		}

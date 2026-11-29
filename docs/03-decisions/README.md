@@ -20,3 +20,4 @@ An ADR records one significant decision: context, options, choice, consequences.
 | [0014](ADR-0014-modern-devices.md) | The I/O APIC and MSI beside virtual wire; one USB stack for HID and storage | Accepted |
 | [0015](ADR-0015-audit.md) | Audit in the Go kernel: records, rules, an append-only hash-chained store; only shipping is a program | Accepted |
 | [0016](ADR-0016-sandboxing.md) | Sandboxing as Linux's ABI (capabilities, seccomp, Landlock), pledge and unveil as front ends; a supervisor program | Accepted |
+| [0017](ADR-0017-jails.md) | Jails as one object with Linux's namespaces and cgroup v2 as its views; the cpu controller in the nucleus; a gVisor stack per network namespace | Accepted |
