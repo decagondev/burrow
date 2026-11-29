@@ -187,7 +187,7 @@ func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) {
 	if !f.dirRead {
 		ents, err := rd.ReadDir(-1) // the handle lists its entries once
 		if f.dirListed && f.path != "" {
-			ents, err = fs.ReadDir(p.sys.files, f.path) // after a rewind: the directory as it is now
+			ents, err = fs.ReadDir(p.files(), f.path) // after a rewind: the directory as it is now
 		}
 		f.dirListed = true
 		if err != nil {
@@ -262,7 +262,7 @@ func (consoleInfo) Sys() any           { return nil }
 // uname: struct utsname, six 65-byte strings.
 func sysUnameFn(p *Process, a [6]uint64) (int64, bool) {
 	b := make([]byte, 6*65)
-	node, domain := p.sys.host()
+	node, domain := p.jail().uts.host()
 	for i, s := range []string{unameSys, node, unameRelease, unameVersion, unameMachine, domain} {
 		copy(b[i*65:], s)
 	}
@@ -280,7 +280,7 @@ func (p *Process) direntIno(f *file, e fs.DirEntry) uint64 {
 		info, err = f.f.Stat()
 	case "..":
 		name = path.Dir(f.path)
-		info, err = fs.Stat(p.sys.files, name)
+		info, err = fs.Stat(p.files(), name)
 	default:
 		info, err = e.Info()
 	}

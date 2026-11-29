@@ -35,8 +35,21 @@ func sysCloneFn(t *Thread, a [6]uint64) (int64, bool) {
 	switch {
 	case flags&clonePidfd != 0 && flags&(cloneThread|cloneParentSettid) != 0:
 		return ok(-int64(syscall.EINVAL)) // a pidfd is a process's; parent_tid holds one of them
+	case flags&cloneThread != 0 && flags&cloneNewAll != 0:
+		return ok(-int64(syscall.EINVAL)) // a thread shares its process's namespaces
 	case flags&cloneThread == 0: // a new process: fork (CLONE_VM|CLONE_VFORK copies too)
-		pid := t.forkOnto(a[1], cloneEvent(flags), sysClone) // on the stack it was given (BUG-0028)
+		var j *Jail
+		if flags&cloneNewAll != 0 { // W39-S02: the child's own namespaces
+			c := t.p.Cred()
+			if e := mayNamespace(&c, flags); e != 0 {
+				return ok(e)
+			}
+			var err error
+			if j, err = t.p.jail().with(flags); err != nil {
+				return ok(errno(err))
+			}
+		}
+		pid := t.forkOnto(a[1], cloneEvent(flags), sysClone, j) // on the stack it was given (BUG-0028)
 		if pid > 0 && flags&clonePidfd != 0 {
 			return ok(t.p.forkPidfd(int(pid), a[2]))
 		}
@@ -108,15 +121,15 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 // fork: a copy of p (memory, descriptors, and the calling thread's
 // registers with RAX = 0) as its child, with one thread; event is the
 // ptrace event it is to a tracer (W35-S03, ptraceevent.go).
-func (t *Thread) fork(event int, nr uint64) int64 { return t.forkOnto(0, event, nr) }
+func (t *Thread) fork(event int, nr uint64) int64 { return t.forkOnto(0, event, nr, nil) }
 
 // forkOnto is fork whose child starts on stack (0: the caller's). clone's
 // process shape passes one: musl's posix_spawn (and so system()) clones with
 // CLONE_VM|CLONE_VFORK onto a stack holding the function the child runs,
 // and a child on the parent's stack jumped to garbage (BUG-0028).
-func (t *Thread) forkOnto(stack uint64, event int, nr uint64) int64 {
+func (t *Thread) forkOnto(stack uint64, event int, nr uint64, j *Jail) int64 {
 	f := t.followFor(event)
-	pid := t.forkFollowed(stack, f)
+	pid := t.forkFollowed(stack, f, j)
 	if pid > 0 && f != nil {
 		t.forkEvent(f, int(pid), nr)
 	}
@@ -124,7 +137,8 @@ func (t *Thread) forkOnto(stack uint64, event int, nr uint64) int64 {
 }
 
 // forkFollowed is forkOnto's child, traced as f says (nil: not traced).
-func (t *Thread) forkFollowed(stack uint64, f *follow) int64 {
+// j is the child's jail (nil: the parent's, W39-S02).
+func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	p, s := t.p, t.p.sys
 	var regs Regs
 	if err := s.nu.Regs(t.nt, &regs, false); err != nil {
@@ -139,6 +153,10 @@ func (t *Thread) forkFollowed(stack uint64, f *follow) int64 {
 	c.brkStart, c.brk, c.mmapNext, c.cwd, c.umask = p.brkStart, p.brk, p.mmapNext, p.cwd, p.umask
 	c.persona = p.persona             // W35-S05
 	c.rootDir.Store(p.rootDir.Load()) // W39-S01
+	if j == nil {
+		j = p.jailPtr.Load()
+	}
+	c.jailPtr.Store(j) // W39-S02
 	c.nice = p.nice
 	for r, l := range p.rlims {
 		if c.rlims == nil {

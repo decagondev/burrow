@@ -35,7 +35,7 @@ type VFS struct {
 	mu     sync.RWMutex
 	mounts []mount // longest point first; at one point, the newest first
 	now    func() time.Time
-	lastID int // the last mount's ID (W39-S01)
+	views  *views // W39-S02: the mount namespaces' tables this one was copied with (views.go)
 }
 
 type mount struct {

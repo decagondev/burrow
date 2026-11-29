@@ -71,7 +71,7 @@ func (g *sysvSeg) detach(pid int32) {
 // shmget(key, size, flags).
 func sysShmgetFn(p *Process, a [6]uint64) (int64, bool) {
 	key, size, flags := int32(a[0]), a[1], a[2]
-	t := &p.sys.sysv
+	t := &p.jail().ipc.sysv
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if key != ipcPrivate {
@@ -118,7 +118,7 @@ func (t *sysvTab) get(id uint64) *sysvSeg {
 // shmat(id, addr, flags): maps the segment shared at addr or where there
 // is room; returns where.
 func sysShmatFn(p *Process, a [6]uint64) (int64, bool) {
-	g := p.sys.sysv.get(a[0])
+	g := p.jail().ipc.sysv.get(a[0])
 	if g == nil {
 		return ok(-int64(syscall.EINVAL))
 	}
@@ -154,7 +154,7 @@ func sysShmdtFn(p *Process, a [6]uint64) (int64, bool) {
 
 // shmctl(id, cmd, buf): IPC_RMID, IPC_STAT, IPC_SET (accepted).
 func sysShmctlFn(p *Process, a [6]uint64) (int64, bool) {
-	g := p.sys.sysv.get(a[0])
+	g := p.jail().ipc.sysv.get(a[0])
 	if g == nil {
 		return ok(-int64(syscall.EINVAL))
 	}

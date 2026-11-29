@@ -43,6 +43,14 @@ key ctrl-c
 type echo jo''b status $?
 key ret
 wait job status
+# W39-S02: busybox unshare gives a shell a hostname of its own, and nsenter
+# joins pid 1's UTS namespace again (in2 and BURROW are not in the typed line)
+type unshare -u sh -c 'hostname in$((1+1)); hostname; nsenter -t 1 -u hostname | tr a-z A-Z'
+key ret
+wait BURROW
+type hostname | tr a-z A-Z; echo host''name kept
+key ret
+wait hostname kept
 type exit
 key ret
 wait burrow>

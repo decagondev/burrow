@@ -12,7 +12,7 @@ import (
 
 // semctl(id, num, cmd, arg): arg is a value (SETVAL) or an address.
 func sysSemctlFn(p *Process, a [6]uint64) (int64, bool) {
-	t := &p.sys.sems
+	t := &p.jail().ipc.sems
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	id, num, cmd := int(a[0]), int(int32(a[1])), a[2]&^0x100 // IPC_64

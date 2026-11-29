@@ -77,7 +77,7 @@ func (p *Process) optString(va uint64) (string, error) {
 
 func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
 	c := p.Cred()
-	m, isM := p.sys.files.(mounter)
+	m, isM := p.files().(mounter)
 	switch {
 	case !c.capable(capSysAdmin):
 		return ok(-int64(syscall.EPERM))
@@ -164,7 +164,7 @@ func (p *Process) newMount(m mounter, a [6]uint64, target string, tinfo fs.FileI
 
 func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 	c := p.Cred()
-	m, isM := p.sys.files.(mounter)
+	m, isM := p.files().(mounter)
 	flags := a[1]
 	switch {
 	case !c.capable(capSysAdmin):
@@ -182,15 +182,16 @@ func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 	switch {
 	case !m.IsMountPoint(target):
 		return ok(-int64(syscall.EINVAL))
-	case flags&mntDetach == 0 && p.sys.mountBusy(target):
+	case flags&mntDetach == 0 && p.sys.mountBusy(target, p.jail().mnt):
 		return ok(-int64(syscall.EBUSY))
 	}
 	return ok(errno(m.Unmount(target, flags&mntDetach != 0)))
 }
 
-// mountBusy says whether a process's root, working directory, program or
-// open file lies at or below point (an io/fs path).
-func (s *System) mountBusy(point string) bool {
+// mountBusy says whether a process of the mount namespace ns (W39-S02: the
+// others see other tables) has its root, working directory, program or an
+// open file at or below point (an io/fs path).
+func (s *System) mountBusy(point string, ns *mntNS) bool {
 	s.mu.Lock()
 	procs := make([]*Process, 0, len(s.byPID))
 	for _, p := range s.byPID {
@@ -202,6 +203,9 @@ func (s *System) mountBusy(point string) bool {
 		return point == "." || name == point || strings.HasPrefix(name, point+"/")
 	}
 	for _, p := range procs {
+		if p.jail().mnt != ns {
+			continue
+		}
 		p.mu.Lock()
 		cwd, exe := p.cwd, p.Path
 		p.mu.Unlock()
@@ -229,7 +233,7 @@ func (t *fdTable) holds(on func(string) bool) bool {
 
 // mountFlags are the flags of the mount holding name (none without a VFS).
 func (p *Process) mountFlags(name string) vfs.MountFlags {
-	if m, isM := p.sys.files.(mounter); isM {
+	if m, isM := p.files().(mounter); isM {
 		return m.FlagsOf(name)
 	}
 	return 0

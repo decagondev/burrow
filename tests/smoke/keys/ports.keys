@@ -190,5 +190,10 @@ type run /bin/mounttest /tmp/mounttest
 key ret
 wait mounttest: ok
 wait burrow>
+# W39-S02: mount, UTS and IPC namespaces, setns, pivot_root
+type run /bin/nstest /tmp/nstest
+key ret
+wait nstest: ok
+wait burrow>
 type poweroff
 key ret

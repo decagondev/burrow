@@ -39,28 +39,25 @@ type System struct {
 	fifos     fifoTable  // open named pipes (fifo.go)
 	watches   watchTable // inotify watches (inotifywatch.go)
 
-	mu                   sync.Mutex
-	byTID                map[uint64]*Thread  // live threads, by nucleus thread
-	gone                 map[uint64]bool     // threads ended while a request of theirs may still be queued
-	byPID                map[int]*Process    // live processes and zombies
-	nextPID              int                 // pids and tids share one number space
-	reported             map[uint64]bool     // unknown syscall numbers already logged
-	tty                  *tty.TTY            // the controlling terminal (SetTerminal), or nil
-	ptys                 map[int]*tty.Master // open pseudo-terminal pairs by number (ptycalls.go)
-	ptyAttrs             map[int]*ptyAttr    // their slaves' owners and modes (ptyowner.go)
-	net                  *stack.Stack        // TCP/IP for inet sockets (W17-S03; nil: none)
-	hostname, domainname string              // uname's names (hostname.go; "" until set)
-	shmNames             shmTab              // /dev/shm (shm.go, W18-S03)
-	sysv                 sysvTab             // SysV shared memory segments (sysv.go, W18-S04)
-	sems                 semTab              // SysV semaphores (sem.go, W23-S06)
-	vt                   *vt.VT              // its keyboard and display modes (SetVT), or nil
-	init                 *Process            // pid 1 (kernel-side, no thread)
-	loadAvg              [3]float64          // 1, 5 and 15 minutes (procsource.go, W23-S01)
-	power                func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
-	cache                PageCache           // the page cache (SetPageCache, W33-S01), or nil
-	audit                *audit.Log          // the security record (SetAudit, W37-S02), or nil
-	setClock             func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
-	fsTypes              map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
+	mu       sync.Mutex
+	byTID    map[uint64]*Thread  // live threads, by nucleus thread
+	gone     map[uint64]bool     // threads ended while a request of theirs may still be queued
+	byPID    map[int]*Process    // live processes and zombies
+	nextPID  int                 // pids and tids share one number space
+	reported map[uint64]bool     // unknown syscall numbers already logged
+	tty      *tty.TTY            // the controlling terminal (SetTerminal), or nil
+	ptys     map[int]*tty.Master // open pseudo-terminal pairs by number (ptycalls.go)
+	ptyAttrs map[int]*ptyAttr    // their slaves' owners and modes (ptyowner.go)
+	net      *stack.Stack        // TCP/IP for inet sockets (W17-S03; nil: none)
+	rootJail *Jail               // the first jail: the tree, uname's names, the IPC objects (jail.go, W39-S02)
+	vt       *vt.VT              // its keyboard and display modes (SetVT), or nil
+	init     *Process            // pid 1 (kernel-side, no thread)
+	loadAvg  [3]float64          // 1, 5 and 15 minutes (procsource.go, W23-S01)
+	power    func(cmd uint32)    // restart or power off (reboot.go, W28-S04), or nil
+	cache    PageCache           // the page cache (SetPageCache, W33-S01), or nil
+	audit    *audit.Log          // the security record (SetAudit, W37-S02), or nil
+	setClock func(time.Time)     // moves the wall clock (SetClock, W37-S05), or nil
+	fsTypes  map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go
@@ -70,7 +67,7 @@ type System struct {
 // PID 1 is init, kept by the kernel itself (no thread): it adopts orphans
 // and reaps every child of its own as soon as it exits.
 func NewSystem(nu Nucleus, files fs.FS, console io.Writer, log *klog.Logger) *System {
-	s := &System{nu: nu, files: files, console: console, log: log,
+	s := &System{nu: nu, files: files, console: console, log: log, rootJail: newRootJail(files),
 		byTID: map[uint64]*Thread{}, gone: map[uint64]bool{}, byPID: map[int]*Process{}, nextPID: 1, reported: map[uint64]bool{},
 		futexes: map[futexKey][]*futexWaiter{}}
 	if v, err := nu.Vdso(); err == nil {
@@ -141,7 +138,7 @@ type image struct {
 
 // prepare loads the ELF in data with its entry stack into a new Mem; id
 // goes into the auxiliary vector.
-func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id AuxIDs, fixed bool, root string) (*image, error) {
+func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id AuxIDs, fixed bool, root string, files fs.FS) (*image, error) {
 	mem, err := NewMem(s.nu)
 	if err != nil {
 		return nil, err
@@ -151,7 +148,7 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 	}
 	img, err := LoadELF(mem, prog)
 	if err == nil && img.Interp != "" { // dynamic: the loader starts first (W18-S05)
-		err = s.loadInterp(mem, &img, root)
+		err = s.loadInterp(mem, &img, root, files)
 	}
 	if err == nil {
 		err = mem.Reserve(mem.Layout.StackTop-StackSize, StackSize, ProtWrite, false) // demand-zero (BUG-0043)
@@ -182,11 +179,11 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 // Spawn loads the program at file (an io/fs path) and starts it as a
 // child of init (which reaps it); Process.Wait reports how it ended.
 func (s *System) Spawn(file string, argv, envp []string) (*Process, error) {
-	prog, _, err := s.openProgram(file)
+	prog, _, err := s.openProgram(s.files, file)
 	if err != nil {
 		return nil, err
 	}
-	im, err := s.prepare("/"+file, prog, argv, envp, AuxIDs{}, false, "/") // root
+	im, err := s.prepare("/"+file, prog, argv, envp, AuxIDs{}, false, "/", s.files) // root
 	if err != nil {
 		return nil, err
 	}
@@ -361,19 +358,19 @@ func (s *System) unknown(p *Process, nr uint64) {
 
 // loadInterp loads img's interpreter (an absolute path, under root: the
 // process's root directory, W39-S01) into mem.
-func (s *System) loadInterp(mem *Mem, img *Image, root string) error {
+func (s *System) loadInterp(mem *Mem, img *Image, root string, files fs.FS) error {
 	if !strings.HasPrefix(img.Interp, "/") {
 		return fmt.Errorf("elf: interpreter %q is not an absolute path", img.Interp)
 	}
 	name := img.Interp[1:]
-	if r, isR := s.files.(resolver); isR && root != "/" {
+	if r, isR := files.(resolver); isR && root != "/" {
 		res, err := r.ResolveAs(root+img.Interp, true, vfs.Caller{Root: vfs.Clean(root)}, nil)
 		if err != nil {
 			return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
 		}
 		name = res
 	}
-	r, _, err := s.openProgram(name)
+	r, _, err := s.openProgram(files, name)
 	if err != nil { // BUG-0068: a missing loader is ENOENT (as on Linux), not ENOEXEC
 		return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
 	}

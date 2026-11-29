@@ -46,9 +46,11 @@ type Proc struct {
 	SigIgnored           uint64
 	SigCaught            uint64
 	BrkStart, Brk        uint64
-	Files                []FD   // open descriptors (W23-S03)
-	Exe, Cwd             string // the program's path and the working directory
-	Root                 string // its root directory (chroot, W39-S01); "" is "/"
+	Files                []FD    // open descriptors (W23-S03)
+	Exe, Cwd             string  // the program's path and the working directory
+	Root                 string  // its root directory (chroot, W39-S01); "" is "/"
+	NS                   []NS    // its namespaces (W39-S02)
+	Mounts               []Mount // its mount namespace's table (W39-S02); nil: Source.Mounts
 	Maps                 []Map
 	Kernel               bool
 	User, Sys            time.Duration // CPU time (W23-S02)

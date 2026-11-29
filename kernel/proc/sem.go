@@ -61,7 +61,7 @@ type semKey struct{ id, num int }
 // semget(key, nsems, flags).
 func sysSemgetFn(p *Process, a [6]uint64) (int64, bool) {
 	key, nsems, flags := int32(a[0]), int(int32(a[1])), a[2]
-	t := &p.sys.sems
+	t := &p.jail().ipc.sems
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if key != ipcPrivate {
@@ -148,7 +148,7 @@ func (t *Thread) semop(id, sopsVA, nsops, timeoutVA uint64) int64 {
 // semTry applies ops if all can go now (0), fails (-errno), or says what to
 // wait for (a channel closed at the next change).
 func (p *Process) semTry(id int, ops []sembuf) (int64, <-chan struct{}) {
-	t := &p.sys.sems
+	t := &p.jail().ipc.sems
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	s := t.byID[id]
@@ -195,7 +195,7 @@ func (p *Process) semExit() {
 	if len(adj) == 0 {
 		return
 	}
-	t := &p.sys.sems
+	t := &p.jail().ipc.sems
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for k, d := range adj {

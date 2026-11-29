@@ -170,3 +170,44 @@ func TestResolveUnderRoot(t *testing.T) {
 		t.Errorf("Sees outside = %q", got)
 	}
 }
+
+type countSync struct {
+	*memfs.FS
+	n *int
+}
+
+func (c countSync) Sync() error { *c.n++; return nil }
+
+func TestViewsAndPivot(t *testing.T) { // W39-S02
+	v := tree(t)
+	n := 0
+	w := v.NewView()
+	if err := w.MountOver("tmp", countSync{memfs.New(), &n}, "tmpfs", "none", 0); err != nil {
+		t.Fatal(err)
+	}
+	if v.FlagsOf("tmp") != 0 || len(v.Mounts()) == len(w.Mounts()) {
+		t.Errorf("a mount in one view is seen in the other")
+	}
+	if err := v.Sync(); err != nil || n != 1 {
+		t.Errorf("Sync from the first view reached the other's file system %d times, %v", n, err)
+	}
+	w.Mkdir("tmp/old")
+	if err := w.PivotRoot("tmp", "tmp/old"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Stat(w, "old/etc/motd"); err != nil {
+		t.Errorf("the old root below put_old: %v", err)
+	}
+	if err := w.Unmount("old", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Stat(w, "old/etc/motd"); err == nil {
+		t.Errorf("the old root after its unmount")
+	}
+	if _, err := fs.Stat(v, "etc/motd"); err != nil {
+		t.Errorf("the first view is unchanged: %v", err)
+	}
+	if err := w.PivotRoot("nowhere", "nowhere"); !errors.Is(err, syscall.EINVAL) {
+		t.Errorf("pivot onto no mount = %v", err)
+	}
+}

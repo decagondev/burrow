@@ -40,7 +40,7 @@ func (p *Process) symlinkAt(targetVA, dirfd, nameVA uint64) int64 {
 	if _, err := p.statPath(name, false); err == nil {
 		return -int64(syscall.EEXIST)
 	}
-	l, ok := p.sys.files.(linkFS)
+	l, ok := p.files().(linkFS)
 	if !ok {
 		return -int64(syscall.EPERM)
 	}
@@ -66,7 +66,7 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	}
 	switch fromShm, toShm := isShmPath(from), isShmPath(to); {
 	case fromShm && toShm: // /dev/shm is a table of objects, not a directory (W29-S02: sem_open)
-		return p.sys.linkShm(from, to)
+		return p.linkShm(from, to)
 	case fromShm || toShm:
 		return -int64(syscall.EXDEV)
 	}
@@ -92,7 +92,7 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	if err := p.mayMake(&c, to, src.Mode()); err != nil {
 		return errno(err)
 	}
-	l, ok := p.sys.files.(linkFS)
+	l, ok := p.files().(linkFS)
 	if !ok {
 		return -int64(syscall.EPERM)
 	}

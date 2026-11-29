@@ -1,9 +1,9 @@
 package proc
 
 // hostname.go - the node and domain names uname reports (W17-S04), set by
-// sethostname and setdomainname (everyone is root), "burrow" and "(none)"
-// until then, as /etc/hostname says. One per system: there are no UTS
-// namespaces. Docs: POSIX_COVERAGE.md.
+// sethostname and setdomainname (CAP_SYS_ADMIN since W39-S02), "burrow"
+// and "(none)" until then, as /etc/hostname says. One per UTS namespace
+// since W39-S02 (jail.go); /proc/sys/kernel/hostname shows the first one's. Docs: POSIX_COVERAGE.md.
 
 import "syscall"
 
@@ -26,11 +26,11 @@ const (
 	hostMax       = 64 // __NEW_UTS_LEN
 )
 
-// host is the node and domain names.
-func (s *System) host() (node, domain string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	node, domain = s.hostname, s.domainname
+// host is the node and domain names of the UTS namespace u (W39-S02).
+func (u *utsNS) host() (node, domain string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	node, domain = u.hostname, u.domainname
 	if node == "" {
 		node = defaultHost
 	}
@@ -42,6 +42,9 @@ func (s *System) host() (node, domain string) {
 
 // setName reads n bytes at va as a new name for *dst.
 func (p *Process) setName(dst *string, va, n uint64) int64 {
+	if c := p.Cred(); !c.capable(capSysAdmin) { // W39-S02: as Linux, CAP_SYS_ADMIN in the UTS namespace
+		return -int64(syscall.EPERM)
+	}
 	if n > hostMax {
 		return -int64(syscall.EINVAL)
 	}
@@ -49,19 +52,20 @@ func (p *Process) setName(dst *string, va, n uint64) int64 {
 	if err := p.mem.CopyIn(va, b); err != nil {
 		return errno(err)
 	}
-	p.sys.mu.Lock()
+	u := p.jail().uts
+	u.mu.Lock()
 	*dst = string(b)
-	p.sys.mu.Unlock()
+	u.mu.Unlock()
 	return 0
 }
 
 // sethostname(name, len) and setdomainname(name, len).
 func sysSethostnameFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.setName(&p.sys.hostname, a[0], a[1]))
+	return ok(p.setName(&p.jail().uts.hostname, a[0], a[1]))
 }
 
 func sysSetdomainnameFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.setName(&p.sys.domainname, a[0], a[1]))
+	return ok(p.setName(&p.jail().uts.domainname, a[0], a[1]))
 }
 
 func init() {

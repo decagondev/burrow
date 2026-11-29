@@ -33,6 +33,18 @@ func (p *Process) openProcFD(dirfd, nameVA uint64, flags int) (res int64, done b
 		return 0, false
 	}
 	d, e := p.pathlessFD(name)
+	if d == nil && e == 0 {
+		d, e = p.nsFD(name) // /proc/<pid>/ns/<kind> (W39-S02, jailcalls.go)
+		if d != nil {
+			d.path, d.flags = name, flags&oAccMode
+			got, err := p.fds.add(d, 0, flags&oCloexec != 0)
+			if err != nil {
+				d.unref()
+				return errno(err), true
+			}
+			return int64(got), true
+		}
+	}
 	switch {
 	case e != 0:
 		return e, true
@@ -79,7 +91,7 @@ func (p *Process) pathlessFD(name string) (*file, int64) {
 // /proc: there a descriptor without a path is a link the walker cannot
 // follow ("pipe:[N]"), and openProcFD gives the same description instead.
 func (p *Process) towardProcFD(name string) string {
-	cl, isCL := p.sys.files.(interface {
+	cl, isCL := p.files().(interface {
 		ReadLinkAs(string, vfs.Caller) (string, error)
 	})
 	if !isCL {

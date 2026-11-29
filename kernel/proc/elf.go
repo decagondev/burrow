@@ -39,8 +39,9 @@ type Image struct {
 // openProgram opens file for execve: a reader over it (the file itself
 // when its file system can read at an offset, as every Burrow one can) and
 // its first scriptLine bytes, for "#!".
-func (s *System) openProgram(file string) (io.ReaderAt, []byte, error) {
-	f, err := s.files.Open(file)
+// files is the caller's tree (its mount namespace's view, W39-S02).
+func (s *System) openProgram(files fs.FS, file string) (io.ReaderAt, []byte, error) {
+	f, err := files.Open(file)
 	if err != nil {
 		return nil, nil, err
 	}

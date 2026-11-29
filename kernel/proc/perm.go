@@ -88,7 +88,7 @@ func (p *Process) search(c *Cred, name string) error {
 	dir := "."
 	parts := strings.Split(name, "/")
 	for i := 0; i < len(parts); i++ {
-		info, err := fs.Stat(p.sys.files, dir)
+		info, err := fs.Stat(p.files(), dir)
 		switch {
 		case err != nil:
 			return err
@@ -108,7 +108,7 @@ func (p *Process) search(c *Cred, name string) error {
 // permit checks want on name itself: name comes from the walk, which
 // checked search permission on the way (lookup.go).
 func (p *Process) permit(c *Cred, name string, want uint32) error {
-	info, err := fs.Stat(p.sys.files, name)
+	info, err := fs.Stat(p.files(), name)
 	if err != nil {
 		return err
 	}
@@ -148,7 +148,7 @@ func (p *Process) mayRemove(c *Cred, name string, victim fs.FileInfo) error {
 	if !p.llAllow(c, path.Dir(name), rm) {
 		return syscall.EACCES
 	}
-	dir, err := fs.Stat(p.sys.files, path.Dir(name))
+	dir, err := fs.Stat(p.files(), path.Dir(name))
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func (p *Process) newAttrs(c *Cred, name string, mode fs.FileMode, isDir bool) v
 	umask := fs.FileMode(p.umask)
 	p.mu.Unlock()
 	n := vfs.NewFile{UID: c.UID[idFS], GID: c.GID[idFS], Mode: mode &^ umask, Mtime: time.Now()}
-	if dir, err := fs.Stat(p.sys.files, path.Dir(name)); err == nil && dir.Mode()&fs.ModeSetgid != 0 {
+	if dir, err := fs.Stat(p.files(), path.Dir(name)); err == nil && dir.Mode()&fs.ModeSetgid != 0 {
 		a, _ := vfs.AttrOf(dir)
 		n.GID = a.GID
 		if isDir {

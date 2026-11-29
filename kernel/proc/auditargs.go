@@ -119,7 +119,7 @@ func (p *Process) auditPerm(nr uint64, a [6]uint64) uint8 {
 // the call (links followed as the call would, a missing last part kept),
 // for watches and path rules; a name that cannot be walked is left out.
 func (p *Process) auditResolve(nr uint64, a [6]uint64) []string {
-	r, ok := p.sys.files.(resolver)
+	r, ok := p.files().(resolver)
 	var out []string
 	for _, pa := range auditPaths[nr] {
 		name, err := p.mem.CString(a[pa.path], auditStringMax)

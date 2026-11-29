@@ -70,7 +70,7 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 	case !explicit && !c.owns(info) && !c.allows(info, mayWrite):
 		return ok(-int64(syscall.EACCES))
 	}
-	t, isT := p.sys.files.(timer)
+	t, isT := p.files().(timer)
 	if !isT {
 		return ok(-int64(syscall.EROFS))
 	}

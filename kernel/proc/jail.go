@@ -1,0 +1,155 @@
+package proc
+
+// jail.go - the jail (W39-S02, ADR-0017 to come): one value per process
+// that holds what it shares with others, a part for each of Linux's
+// namespaces Burrow serves: the mount table (a vfs view), the UTS names and
+// the IPC objects (SysV segments and semaphores, /dev/shm). A part is
+// shared until a process asks for a new one (unshare, clone's CLONE_NEW*)
+// or joins another's (setns), as Linux's nsproxy: every combination Linux
+// allows is a Jail with some parts new and the rest shared, and a Burrow
+// jail is one whose every part is new. Each part has the inode number its
+// /proc/<pid>/ns link names. Only CAP_SYS_ADMIN makes or joins one;
+// CLONE_NEWUSER is EINVAL, as on a kernel without user namespaces, and the
+// pid, network, cgroup and time namespaces are EINVAL until their slices.
+// Docs: docs/04-plan/waves/WAVE-39-jails.md.
+
+import (
+	"io/fs"
+	"sync"
+	"sync/atomic"
+	"syscall"
+
+	"burrow/kernel/vfs"
+)
+
+// Linux's CLONE_NEW* flags.
+const (
+	cloneNewTime   = 0x80
+	cloneNewNS     = 0x20000
+	cloneNewCgroup = 0x02000000
+	cloneNewUTS    = 0x04000000
+	cloneNewIPC    = 0x08000000
+	cloneNewUser   = 0x10000000
+	cloneNewPID    = 0x20000000
+	cloneNewNet    = 0x40000000
+	cloneNewAll    = cloneNewTime | cloneNewNS | cloneNewCgroup | cloneNewUTS | cloneNewIPC | cloneNewUser | cloneNewPID | cloneNewNet
+	cloneNewServed = cloneNewNS | cloneNewUTS | cloneNewIPC
+	cloneSysvsem   = 0x40000
+)
+
+// nsKinds are the parts /proc/<pid>/ns lists, in Linux's order, with the
+// inode number of the first jail's (Linux's numbers for the initial ones).
+var nsKinds = []struct {
+	name  string
+	flag  uint64
+	first uint64
+}{{"ipc", cloneNewIPC, 4026531839}, {"mnt", cloneNewNS, 4026531841}, {"uts", cloneNewUTS, 4026531838}}
+
+var lastNS atomic.Uint64 // new parts' numbers, after Linux's initial ones
+
+func init() { lastNS.Store(4026532159) }
+
+type mntNS struct {
+	id    uint64
+	files fs.FS // a *vfs.VFS view, or a plain tree in tests
+}
+
+type utsNS struct {
+	id                   uint64
+	mu                   sync.Mutex
+	hostname, domainname string // uname's names (hostname.go; "" until set)
+}
+
+type ipcNS struct {
+	id       uint64
+	shmNames shmTab  // /dev/shm (shm.go, W18-S03)
+	sysv     sysvTab // SysV shared memory segments (sysv.go, W18-S04)
+	sems     semTab  // SysV semaphores (sem.go, W23-S06)
+}
+
+// Jail is a process's set of parts; never changed once made (a new set is
+// made instead), so it may be read without a lock.
+type Jail struct {
+	mnt *mntNS
+	uts *utsNS
+	ipc *ipcNS
+}
+
+// newRootJail is the first jail, over the system's tree.
+func newRootJail(files fs.FS) *Jail {
+	return &Jail{mnt: &mntNS{id: nsKinds[1].first, files: files}, uts: &utsNS{id: nsKinds[2].first},
+		ipc: &ipcNS{id: nsKinds[0].first}}
+}
+
+// part is the id of j's part of kind.
+func (j *Jail) part(kind string) uint64 {
+	switch kind {
+	case "ipc":
+		return j.ipc.id
+	case "mnt":
+		return j.mnt.id
+	case "uts":
+		return j.uts.id
+	}
+	return 0
+}
+
+// with is j with a new part for each CLONE_NEW* in flags.
+func (j *Jail) with(flags uint64) (*Jail, error) {
+	n := *j
+	if flags&cloneNewNS != 0 {
+		v, isV := j.mnt.files.(interface{ NewView() *vfs.VFS })
+		if !isV {
+			return nil, syscall.EINVAL
+		}
+		n.mnt = &mntNS{id: lastNS.Add(1), files: v.NewView()}
+	}
+	if flags&cloneNewUTS != 0 {
+		j.uts.mu.Lock()
+		n.uts = &utsNS{id: lastNS.Add(1), hostname: j.uts.hostname, domainname: j.uts.domainname}
+		j.uts.mu.Unlock()
+	}
+	if flags&cloneNewIPC != 0 {
+		n.ipc = &ipcNS{id: lastNS.Add(1)}
+	}
+	return &n, nil
+}
+
+// joined is j with from's parts of the kinds flags names.
+func (j *Jail) joined(from *Jail, flags uint64) *Jail {
+	n := *j
+	if flags&cloneNewNS != 0 {
+		n.mnt = from.mnt
+	}
+	if flags&cloneNewUTS != 0 {
+		n.uts = from.uts
+	}
+	if flags&cloneNewIPC != 0 {
+		n.ipc = from.ipc
+	}
+	return &n
+}
+
+// jail is the process's jail.
+func (p *Process) jail() *Jail {
+	if j := p.jailPtr.Load(); j != nil {
+		return j
+	}
+	return p.sys.rootJail
+}
+
+// files is the process's file tree: its mount namespace's view.
+func (p *Process) files() fs.FS { return p.jail().mnt.files }
+
+// mayNamespace says whether c may make or join namespaces of flags.
+func mayNamespace(c *Cred, flags uint64) int64 {
+	switch {
+	case flags&cloneNewUser != 0:
+		return -int64(syscall.EINVAL) // no user namespaces (the OCI wave)
+	case flags&cloneNewAll&^cloneNewServed != 0:
+		return -int64(syscall.EINVAL) // pid, net, cgroup and time: later slices
+	case flags&cloneNewAll != 0 && !c.capable(capSysAdmin):
+		return -int64(syscall.EPERM)
+	}
+	return 0
+}

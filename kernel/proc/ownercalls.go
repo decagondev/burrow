@@ -28,7 +28,7 @@ type ownerFS interface {
 }
 
 func (p *Process) owners() (ownerFS, bool) {
-	o, ok := p.sys.files.(ownerFS)
+	o, ok := p.files().(ownerFS)
 	return o, ok
 }
 
@@ -97,7 +97,7 @@ func (p *Process) chownAt(name string, uid, gid uint32, follow bool) int64 {
 		return -int64(syscall.EROFS)
 	}
 	if isLink(info) { // lchown (W19-S05): the link's own owner; no mode to fix
-		l, ok := p.sys.files.(interface {
+		l, ok := p.files().(interface {
 			Lchown(string, uint32, uint32) error
 		})
 		if !ok {

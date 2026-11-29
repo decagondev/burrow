@@ -34,7 +34,7 @@ type flagger interface {
 
 // fileFlags is name's flags, 0 where nothing keeps them.
 func (p *Process) fileFlags(name string) uint32 {
-	if fl, ok := p.sys.files.(flagger); ok {
+	if fl, ok := p.files().(flagger); ok {
 		if v, err := fl.Flags(name); err == nil {
 			return v
 		}
@@ -68,7 +68,7 @@ func (p *Process) flagsIoctl(f *file, req, arg uint64) (int64, bool) {
 	if req != fsIocGetflags && req != fsIoc32Getflags && req != fsIocSetflags && req != fsIoc32Setflags {
 		return 0, false
 	}
-	fl, ok := p.sys.files.(flagger)
+	fl, ok := p.files().(flagger)
 	if !ok || f.path == "" {
 		return -int64(syscall.ENOTTY), true
 	}

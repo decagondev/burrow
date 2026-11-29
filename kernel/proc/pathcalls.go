@@ -89,7 +89,7 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 		}
 	}
 	if isShmPath(name) { // POSIX shared memory (W18-S03)
-		f, err := p.sys.openShm(name, flags)
+		f, err := p.openShm(name, flags)
 		if err != nil {
 			return errno(err)
 		}
@@ -109,7 +109,7 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 		}
 		return int64(n)
 	}
-	fsys := p.sys.files
+	fsys := p.files()
 	c := p.Cred()
 	info, statErr := p.statPath(name, follow)
 	exists := statErr == nil
@@ -206,7 +206,7 @@ func (p *Process) mayOpen(c *Cred, name string, info fs.FileInfo, exists bool, f
 
 // writable opens (or creates, as n says) a regular file for writing.
 func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (fs.File, error) {
-	wfs, isW := p.sys.files.(WritableFS)
+	wfs, isW := p.files().(WritableFS)
 	if !isW {
 		return nil, syscall.EROFS
 	}
@@ -283,7 +283,7 @@ func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective, follow 
 		}
 	}
 	if mode&7 == 0 {
-		_, err = fs.Stat(p.sys.files, name)
+		_, err = fs.Stat(p.files(), name)
 		return errno(err)
 	}
 	return errno(p.permit(&c, name, mode&7))
@@ -325,7 +325,7 @@ func sysFchdirFn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 func (p *Process) chdir(name string) int64 {
-	info, err := fs.Stat(p.sys.files, name)
+	info, err := fs.Stat(p.files(), name)
 	if err != nil {
 		return errno(err)
 	}
@@ -351,7 +351,7 @@ func sysMkdiratFn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 func (p *Process) mkdirAt(dirfd, nameVA uint64, mode uint32) int64 {
-	wfs, isW := p.sys.files.(WritableFS)
+	wfs, isW := p.files().(WritableFS)
 	name, err := p.atNoFollow(dirfd, nameVA)
 	switch {
 	case err != nil:
@@ -380,13 +380,13 @@ func sysRmdirFn(p *Process, a [6]uint64) (int64, bool) {
 func sysUnlinkatFn(p *Process, a [6]uint64) (int64, bool) { return ok(p.unlinkAt(a[0], a[1], a[2])) }
 
 func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
-	wfs, isW := p.sys.files.(WritableFS)
+	wfs, isW := p.files().(WritableFS)
 	name, err := p.atNoFollow(dirfd, nameVA)
 	if err != nil {
 		return errno(err)
 	}
 	if isShmPath(name) { // shm_unlink (W18-S03)
-		return p.sys.unlinkShm(name)
+		return p.unlinkShm(name)
 	}
 	info, err := p.statPath(name, false) // a link goes, not what it points at
 	switch {

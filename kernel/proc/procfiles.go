@@ -10,6 +10,7 @@ package proc
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"sort"
 	"unsafe"
 
@@ -150,9 +151,12 @@ func (m *Mem) pageRuns(exe string, brkStart uint64) []procfs.Map {
 	return out
 }
 
-// Mounts is the mount table as /proc/mounts lists it.
-func (s *System) Mounts() []procfs.Mount {
-	v, ok := s.files.(interface{ Mounts() []vfs.MountInfo })
+// Mounts is the first mount namespace's table, as /proc/mounts lists it.
+func (s *System) Mounts() []procfs.Mount { return mountsOf(s.files) }
+
+// mountsOf is a view's mount table as /proc/<pid>/mounts lists it (W39-S02).
+func mountsOf(files fs.FS) []procfs.Mount {
+	v, ok := files.(interface{ Mounts() []vfs.MountInfo })
 	if !ok {
 		return nil
 	}

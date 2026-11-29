@@ -68,7 +68,7 @@ func inoOf(name string, info fs.FileInfo) uint64 {
 // programs tell file systems apart (df, find -xdev; W23-S03): an anonymous
 // device, major 0, as Linux gives tmpfs and procfs.
 func (p *Process) withDev(st []byte, name string) []byte {
-	if m, ok := p.sys.files.(interface{ MountOf(string) string }); ok {
+	if m, ok := p.files().(interface{ MountOf(string) string }); ok {
 		h := fnv.New32a()
 		h.Write([]byte(m.MountOf(name)))
 		binary.LittleEndian.PutUint64(st[0:], uint64(h.Sum32()%0xFFFF+1)) // st_dev
@@ -242,15 +242,15 @@ func (p *Process) readlinkAt(dirfd, nameVA, bufVA, size uint64) int64 {
 	if err != nil {
 		return errno(err)
 	}
-	rl, ok := p.sys.files.(fs.ReadLinkFS)
+	rl, ok := p.files().(fs.ReadLinkFS)
 	if !ok {
-		if _, err := fs.Stat(p.sys.files, name); err != nil {
+		if _, err := fs.Stat(p.files(), name); err != nil {
 			return errno(err)
 		}
 		return -int64(syscall.EINVAL)
 	}
 	var target string
-	if cl, as := p.sys.files.(interface {
+	if cl, as := p.files().(interface {
 		ReadLinkAs(string, vfs.Caller) (string, error)
 	}); as {
 		target, err = cl.ReadLinkAs(name, p.caller()) // /proc/self (W23-S01)

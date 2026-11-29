@@ -60,7 +60,7 @@ func (p *Process) lookupAs(c *Cred, raw string, follow bool) (string, error) {
 			return name, nil // /dev/shm and /dev/pts are tables, not directories of the tree
 		}
 	}
-	r, ok := p.sys.files.(resolver)
+	r, ok := p.files().(resolver)
 	if !ok {
 		name := cleanPath(raw)
 		return name, p.search(c, name)
@@ -114,10 +114,10 @@ func (p *Process) statPath(name string, follow bool) (fs.FileInfo, error) {
 	}
 	var info fs.FileInfo
 	var err error
-	if rl, ok := p.sys.files.(fs.ReadLinkFS); ok && !follow {
+	if rl, ok := p.files().(fs.ReadLinkFS); ok && !follow {
 		info, err = rl.Lstat(name)
 	} else {
-		info, err = fs.Stat(p.sys.files, name)
+		info, err = fs.Stat(p.files(), name)
 	}
 	if err != nil {
 		return nil, err

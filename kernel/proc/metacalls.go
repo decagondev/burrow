@@ -57,7 +57,7 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 			return errno(err)
 		}
 	}
-	r, ok := p.sys.files.(renamer)
+	r, ok := p.files().(renamer)
 	if !ok {
 		return -int64(syscall.EROFS)
 	}
@@ -72,7 +72,7 @@ const atFDCWDArg = uint64(atFDCWD & 0xFFFFFFFF)
 // permissions (BUG-0090: Node's test-fs-error-messages renames from /tmp
 // onto a directory on the FAT test disk and wants EXDEV, not EACCES).
 func (p *Process) sameMount(a, b string) bool {
-	m, ok := p.sys.files.(interface{ MountOf(string) string })
+	m, ok := p.files().(interface{ MountOf(string) string })
 	return !ok || m.MountOf(a) == m.MountOf(b)
 }
 
@@ -110,7 +110,7 @@ func (p *Process) pathExists(dirfd, nameVA uint64) int64 {
 	if err != nil {
 		return errno(err)
 	}
-	if _, err := fs.Stat(p.sys.files, name); err != nil {
+	if _, err := fs.Stat(p.files(), name); err != nil {
 		return errno(err)
 	}
 	return 0

@@ -18,29 +18,30 @@ const (
 
 // openShm opens /dev/shm/<name> (path is its io/fs path), creating it with
 // O_CREAT (and failing with O_EXCL if it exists).
-func (s *System) openShm(path string, flags int) (*file, error) {
+func (p *Process) openShm(path string, flags int) (*file, error) {
+	s, t := p.sys, &p.jail().ipc.shmNames // W39-S02: the IPC namespace's
 	name := strings.TrimPrefix(path, shmPrefix)
 	if strings.Contains(name, "/") {
 		return nil, syscall.EINVAL
 	}
-	s.shmNames.mu.Lock()
-	o := s.shmNames.m[name]
+	t.mu.Lock()
+	o := t.m[name]
 	switch {
 	case o != nil && flags&oCreat != 0 && flags&oExcl != 0:
-		s.shmNames.mu.Unlock()
+		t.mu.Unlock()
 		return nil, syscall.EEXIST
 	case o == nil && flags&oCreat == 0:
-		s.shmNames.mu.Unlock()
+		t.mu.Unlock()
 		return nil, syscall.ENOENT
 	case o == nil:
 		o = newShmObj(s.nu, name, 0)
 		o.names = 1
-		if s.shmNames.m == nil {
-			s.shmNames.m = map[string]*shmObj{}
+		if t.m == nil {
+			t.m = map[string]*shmObj{}
 		}
-		s.shmNames.m[name] = o
+		t.m[name] = o
 	}
-	s.shmNames.mu.Unlock()
+	t.mu.Unlock()
 	if flags&oTrunc != 0 && flags&oAccMode != oRDONLY {
 		o.truncate(0)
 	}
@@ -50,12 +51,13 @@ func (s *System) openShm(path string, flags int) (*file, error) {
 }
 
 // unlinkShm removes /dev/shm/<name>; the object lives on while open or mapped.
-func (s *System) unlinkShm(path string) int64 {
+func (p *Process) unlinkShm(path string) int64 {
+	t := &p.jail().ipc.shmNames // W39-S02
 	name := strings.TrimPrefix(path, shmPrefix)
-	s.shmNames.mu.Lock()
-	o := s.shmNames.m[name]
-	delete(s.shmNames.m, name)
-	s.shmNames.mu.Unlock()
+	t.mu.Lock()
+	o := t.m[name]
+	delete(t.m, name)
+	t.mu.Unlock()
 	if o == nil {
 		return -int64(syscall.ENOENT)
 	}
@@ -70,24 +72,25 @@ func (s *System) unlinkShm(path string) int64 {
 // linkShm gives the object /dev/shm/<from> the name /dev/shm/<to> too
 // (W29-S02: musl's sem_open makes a semaphore as a temporary object and
 // links it to its name, so the name appears only once it is whole).
-func (s *System) linkShm(fromPath, toPath string) int64 {
+func (p *Process) linkShm(fromPath, toPath string) int64 {
+	t := &p.jail().ipc.shmNames // W39-S02
 	from, to := strings.TrimPrefix(fromPath, shmPrefix), strings.TrimPrefix(toPath, shmPrefix)
 	if strings.Contains(to, "/") {
 		return -int64(syscall.EINVAL)
 	}
-	s.shmNames.mu.Lock()
-	defer s.shmNames.mu.Unlock()
-	o := s.shmNames.m[from]
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	o := t.m[from]
 	switch {
 	case o == nil:
 		return -int64(syscall.ENOENT)
-	case s.shmNames.m[to] != nil:
+	case t.m[to] != nil:
 		return -int64(syscall.EEXIST)
 	}
 	o.mu.Lock()
 	o.names++
 	o.mu.Unlock()
-	s.shmNames.m[to] = o
+	t.m[to] = o
 	return 0
 }
 

@@ -131,8 +131,10 @@ func (v *VFS) IsMountPoint(name string) bool {
 }
 
 // Unmount takes away the top mount at point: EINVAL when nothing is
-// mounted there, EBUSY for the root and, unless detach, for a mount with
-// mounts below it (detach takes those too).
+// mounted there, EBUSY for the namespace's root (a mount with no parent:
+// after pivot_root the old root on top of "." has one) and, unless detach,
+// for a mount with mounts on it (detach takes those too: every mount whose
+// parents lead to it).
 func (v *VFS) Unmount(point string, detach bool) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -146,19 +148,16 @@ func (v *VFS) Unmount(point string, detach bool) error {
 	switch {
 	case top < 0:
 		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EINVAL}
-	case point == ".":
+	case v.mounts[top].parent == 0:
+		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
+	}
+	gone := v.descendants(v.mounts[top].id)
+	if len(gone) > 1 && !detach {
 		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
 	}
 	var keep []mount
-	for i, m := range v.mounts {
-		below := m.point != point && under(m.point, point)
-		switch {
-		case i == top:
-		case below && v.stackedAbove(i, top): // on top's tree; one on an older mount hidden at point stays
-			if !detach {
-				return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
-			}
-		default:
+	for _, m := range v.mounts {
+		if !gone[m.id] {
 			keep = append(keep, m)
 		}
 	}
@@ -166,15 +165,24 @@ func (v *VFS) Unmount(point string, detach bool) error {
 	return nil
 }
 
-// stackedAbove says whether mount i (below the point of mount top) was made
-// after top, so that it lies on top's tree and not on an older one hidden there.
-func (v *VFS) stackedAbove(i, top int) bool { return v.mounts[i].id > v.mounts[top].id }
+// descendants are the mount id and every mount whose parents lead to it.
+func (v *VFS) descendants(id int) map[int]bool {
+	out := map[int]bool{id: true}
+	for grew := true; grew; {
+		grew = false
+		for _, m := range v.mounts {
+			if !out[m.id] && out[m.parent] {
+				out[m.id], grew = true, true
+			}
+		}
+	}
+	return out
+}
 
 // addLocked numbers m, finds its parent and puts it first among the mounts
 // at its point, keeping the longest points first.
 func (v *VFS) addLocked(m mount) {
-	v.lastID++
-	m.id = v.lastID
+	m.id = v.tree().nextID()
 	if p, _, ok := v.resolveLocked(m.point); ok {
 		m.parent = p.id
 	}

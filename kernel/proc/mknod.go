@@ -69,7 +69,7 @@ func (p *Process) mkfifoAt(dirfd, nameVA uint64, mode uint32) int64 {
 	if _, err := p.statPath(name, false); err == nil {
 		return -int64(syscall.EEXIST)
 	}
-	m, isM := p.sys.files.(fifoMaker)
+	m, isM := p.files().(fifoMaker)
 	if !isM {
 		return -int64(syscall.EPERM)
 	}

@@ -59,7 +59,7 @@ func sysConnectFn(t *Thread, a [6]uint64) (int64, bool) {
 // for MAY_WRITE; Node's test-net-pipe-connect-errors), ECONNREFUSED for
 // another kind of file.
 func (p *Process) socketNode(key string) int64 {
-	st, err := fs.Stat(p.sys.files, key)
+	st, err := fs.Stat(p.files(), key)
 	switch {
 	case err != nil:
 		return errno(err)

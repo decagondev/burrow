@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S02: the jail: mount, UTS and IPC namespaces
+Did:       a `Jail` per process with mount, UTS and IPC parts (`kernel/proc/jail.go`), mount namespaces as copied VFS views (`kernel/vfs/views.go`), `unshare`, `setns` (ns descriptors and pidfds), `pivot_root` and `clone`'s `CLONE_NEW*` (`jailcalls.go`), `/proc/<pid>/ns`; busybox `unshare`, `nsenter`; `user/nstest` in ports-smoke.
+Surprise:  nothing broke on the first run of nstest on Burrow; the work was in moving the system-wide state (the tree, the names, SysV and `/dev/shm`) behind the process, 47 places and five `System` methods that had read `s.files` for a caller. Unmounting by "made after it" stopped working once pivot_root moves mounts, so descendants are now found by parent links, which also makes crun's `pivot_root(".", ".")` and `umount2(".", MNT_DETACH)` work.
+Learned:   a view per namespace needs the registry for more than mount numbers: a file system mounted only inside a jail must still be synced, and weak pointers let `Sync` reach it without keeping a dead namespace alive.
+Suite:     `make ACCEL=kvm test-par`: 132 of 133 jobs passed. ports-smoke on one CPU ran out of its 120 s while nstest ran (every case had passed; the dump was at the budget, not a hang): alone it takes about 110 s on one CPU, and with mounttest and nstest it no longer fits under the suite's load. Its budget is 180 s now; it passed alone, `SMP=1 make ACCEL=kvm ports-smoke`.
+Next:      S03, pid namespaces (and `clone3`).
+Links:     W39, PIT-161, PIT-162
+
 ## 2026-11-29 — W39-S01: mount, umount2 and chroot
 Did:       `mount(2)` (tmpfs, proc, sysfs, ext2 and vfat on a free data volume, binds of directories and files with `MS_REC`, remounts with `MS_RDONLY`/`NOSUID`/`NODEV`/`NOEXEC`, stacked mounts, every mount private) and `umount2(2)` (`MNT_DETACH`) over the VFS's mount table (`vfs/mounts.go`, `proc/mountcalls.go`, `cmd/kernel/mounttypes.go`), `chroot(2)` with the walker's root (`proc/chroot.go`, `vfs.Caller.Root`), `/proc/<pid>/mountinfo`; busybox `mount`, `umount`, `chroot`, `switch_root`; `user/mounttest` in ports-smoke, busybox-smoke's mount and chroot.
 Surprise:  a bind mount of a file read as a directory: the VFS names a mount's root after its point with a wrapper that offers `ReadDir`, which the read path takes to mean `EISDIR`. Only directories are renamed now; a bound file keeps its own name, as Linux's stat has none. And since a working directory is a path here, not an inode, a cwd at a mount point is inside whatever is mounted there now, so that mount is busy (Linux would keep the directory below).

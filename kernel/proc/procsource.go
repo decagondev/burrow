@@ -108,6 +108,11 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	if !out.Kernel {
 		out.Exe, out.Cwd, out.Root = p.Path, cwd, p.root()
 	}
+	j := p.jail() // W39-S02: init (pid 1, the kernel's) has the first jail's
+	for _, k := range nsKinds {
+		out.NS = append(out.NS, procfs.NS{Kind: k.name, ID: j.part(k.name)})
+	}
+	out.Mounts = mountsOf(j.mnt.files)
 	if mem != nil && out.State != 'Z' {
 		out.SizeBytes, out.RSSBytes = mem.usage()
 		out.Maps = mem.maps(out.Exe, brkStart, brk)
@@ -294,6 +299,6 @@ func (s *System) DropCaches() {
 
 // Uname is what uname(2) reports.
 func (s *System) Uname() procfs.Uname {
-	node, domain := s.host()
+	node, domain := s.rootJail.uts.host()
 	return procfs.Uname{Sys: unameSys, Node: node, Release: unameRelease, Version: unameVersion, Domain: domain}
 }

@@ -24,9 +24,9 @@ var pidFiles = []struct {
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},
 	{"loginuid", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.LoginUID), 10)) }}, // W37-S02: written through kernel/proc (loginuid.go)
 	{"maps", fileMode, func(_ *FS, p *Proc) []byte { return []byte(maps(p)) }},
-	{"mem", 0o600, func(*FS, *Proc) []byte { return nil }},                                            // W35-S02: opened by kernel/proc (ptracemem.go)
-	{"mountinfo", fileMode, func(f *FS, _ *Proc) []byte { return []byte(mountinfo(f.src.Mounts())) }}, // W39-S01
-	{"mounts", fileMode, func(f *FS, _ *Proc) []byte { return []byte(mounts(f.src.Mounts())) }},
+	{"mem", 0o600, func(*FS, *Proc) []byte { return nil }},                                           // W35-S02: opened by kernel/proc (ptracemem.go)
+	{"mountinfo", fileMode, func(f *FS, p *Proc) []byte { return []byte(mountinfo(f.mountsOf(p))) }}, // W39-S01
+	{"mounts", fileMode, func(f *FS, p *Proc) []byte { return []byte(mounts(f.mountsOf(p))) }},
 	{"sessionid", fileMode, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.SessionID), 10)) }},
 	{"stat", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statLine(p)) }},
 	{"statm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statm(p)) }},

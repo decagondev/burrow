@@ -22,6 +22,10 @@ jobs listed
 [1]+  Running                    sh -c
 job in the background
 job status 130
+in2
+BURROW
+BURROW
+hostname kept
 # exit
 burrow> run /bin/busybox vi /tmp/v.txt
 '/tmp/v.txt' 2L, 26C

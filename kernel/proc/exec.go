@@ -59,7 +59,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if p.mountFlags(file)&vfs.NoExec != 0 { // W39-S01
 		return -int64(syscall.EACCES)
 	}
-	prog, head, err := s.openProgram(file)
+	prog, head, err := s.openProgram(p.files(), file)
 	if err != nil {
 		return errno(err)
 	}
@@ -74,13 +74,13 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		if !p.llAllow(&cred, run, landlock.Execute) || p.mountFlags(run)&vfs.NoExec != 0 {
 			return -int64(syscall.EACCES)
 		}
-		if prog, _, err = s.openProgram(run); err != nil {
+		if prog, _, err = s.openProgram(p.files(), run); err != nil {
 			return errno(err)
 		}
 		file = run
 	}
-	id := execCred(&cred, s.files, file)
-	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0, p.root())
+	id := execCred(&cred, p.files(), file)
+	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0, p.root(), p.files())
 	if err != nil {
 		s.log.Warnf("pid %d (%s): execve /%s: %v", p.PID, path.Base(p.Path), file, err)
 		return execErrno(err)

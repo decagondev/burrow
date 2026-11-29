@@ -39,7 +39,7 @@ type spaceFS interface {
 
 // space is the size of the file system holding name, a ramfs sized as tmpfs.
 func (p *Process) space(name string) fsattr.Space {
-	sp, ok := p.sys.files.(spaceFS)
+	sp, ok := p.files().(spaceFS)
 	if !ok {
 		return fsattr.Space{}
 	}
@@ -53,7 +53,7 @@ func (p *Process) space(name string) fsattr.Space {
 }
 
 func (p *Process) kindOf(name string) string {
-	if k, ok := p.sys.files.(kindFS); ok {
+	if k, ok := p.files().(kindFS); ok {
 		return k.KindOf(name)
 	}
 	return ""

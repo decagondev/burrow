@@ -426,4 +426,14 @@ mounttest: proc ok
 mounttest: chroot ok
 mounttest: user ok
 mounttest: ok
+burrow> run /bin/nstest /tmp/nstest
+nstest: uts ok
+nstest: clone ok
+nstest: ipc ok
+nstest: mnt ok
+nstest: setns ok
+nstest: pidfd ok
+nstest: pivot_root ok
+nstest: user ok
+nstest: ok
 burrow> poweroff

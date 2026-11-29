@@ -201,10 +201,10 @@ func sysBindFn(p *Process, a [6]uint64) (int64, bool) {
 
 // makeSocketNode creates the node for a path name (an io/fs path).
 func (p *Process) makeSocketNode(rel string) int64 {
-	if _, err := fs.Stat(p.sys.files, rel); err == nil {
+	if _, err := fs.Stat(p.files(), rel); err == nil {
 		return -int64(syscall.EADDRINUSE)
 	}
-	m, ok := p.sys.files.(socketMaker)
+	m, ok := p.files().(socketMaker)
 	if !ok {
 		return -int64(syscall.EROFS)
 	}

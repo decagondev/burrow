@@ -12,18 +12,11 @@ type Syncer interface {
 	Sync() error
 }
 
-// Sync syncs every mounted Syncer and returns the first error.
+// Sync syncs every mounted Syncer and returns the first error; since
+// W39-S02 every Syncer mounted in any view of v's family (views.go), once.
 func (v *VFS) Sync() error {
-	v.mu.RLock()
-	var syncers []Syncer
-	for _, m := range v.mounts {
-		if s, ok := m.fsys.(Syncer); ok {
-			syncers = append(syncers, s)
-		}
-	}
-	v.mu.RUnlock()
 	var first error
-	for _, s := range syncers {
+	for _, s := range v.syncers() {
 		if err := s.Sync(); err != nil && first == nil {
 			first = err
 		}

@@ -128,7 +128,7 @@ func (f *FS) pidNode(pid int, rest []string) (node, error) {
 	switch len(rest) {
 	case 0:
 		return f.dir(strconv.Itoa(pid), a, func() []string {
-			names := []string{"task", "fd", "fdinfo", "cwd", "root"}
+			names := []string{"task", "fd", "fdinfo", "cwd", "root", "ns"}
 			if p.Exe != "" {
 				names = append(names, "exe")
 			}
@@ -143,6 +143,8 @@ func (f *FS) pidNode(pid int, rest []string) (node, error) {
 		return f.taskNode(&p, a, rest[1:])
 	case "fd", "fdinfo":
 		return f.fdNode(&p, a, rest[0], rest[1:])
+	case "ns": // W39-S02
+		return f.nsNode(&p, a, rest[1:])
 	}
 	if l, ok := f.procLink(&p, a, rest[0]); ok && len(rest) == 1 {
 		return l, nil
