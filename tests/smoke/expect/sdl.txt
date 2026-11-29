@@ -5,3 +5,9 @@ sdltest: key Right
 sdltest: click
 sdltest: bye
 sdl: gone
+sdltest: video burrowfb audio dsp
+sdltest: tone done
+sdltest: key Right
+sdltest: click 400 300
+sdltest: bye
+sdl console gone

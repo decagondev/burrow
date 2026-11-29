@@ -1,0 +1,7 @@
+# Ordered markers for make sdl-smoke's second boot (W40-S02, tests/smoke/keys/sdl-odd.keys). Append-only.
+sdltest: video burrowfb audio dsp
+sdltest: tone done
+sdltest: click 400 300
+sdltest: bye
+sdl odd gone
+sdl killed, console back

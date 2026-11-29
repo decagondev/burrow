@@ -1707,7 +1707,8 @@ git-tests: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/dev-data.im
 # (build/emu-data.img) at /opt/emu. `make sdl-census`: sdltest and
 # testsprite2 on the host's Xvfb under strace (kernel/proc TestCensusSdl).
 # `make sdl-smoke` (in make test): sdltest in dwm on go-dev.img with the X
-# and EMUDATA disks, the tablet and an AC'97 recorded (tests/smoke/keys/sdl.keys).
+# and EMUDATA disks, the tablet and an AC'97 recorded (tests/smoke/keys/sdl.keys),
+# then on the console (burrowfb, W40-S02), and a second boot at VIDEO_ODD.
 sdl: | $(BUILD)
 	scripts/sdl.sh $(BUILD)/emu-root
 sdl-census:
@@ -1720,10 +1721,13 @@ SDL_WAV = $(OUT)/sdl-smoke.wav
 SDL_DRIVES = -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk,snapshot=on 	-drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on $(TABLET_DEV) 	-audiodev wav,id=snd0,path=$(SDL_WAV) -device AC97,audiodev=snd0
 sdl-smoke:
 	@if [ -x $(BUILD)/emu-root/bin/sdltest ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ]; then 		$(MAKE) --no-print-directory sdl-smoke-run; else echo "SDL SMOKE SKIP (make x11 xorg sdl busybox)"; fi
-sdl-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/emu-data.img
+# W40-S02: its second boot, the console at fb-smoke's odd mode (VIDEO_ODD)
+SDL_DRIVES_ODD = -drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on $(TABLET_DEV) 	-audiodev none,id=snd0 -device AC97,audiodev=snd0
+sdl-smoke-run: $(BUILD)/go-dev.img $(BUILD)/go-dev-odd.img $(BUILD)/x11-data.img $(BUILD)/emu-data.img
 	rm -f $(SDL_WAV)
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(SDL_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/sdl.txt 300 tests/smoke/keys/sdl.keys
-	python3 tests/smoke/checkwav.py $(SDL_WAV) sounds 1
+	python3 tests/smoke/checkwav.py $(SDL_WAV) sounds 2
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(SDL_DRIVES_ODD)" tests/smoke/smoke.sh $(BUILD)/go-dev-odd.img tests/smoke/expect/sdl-odd.txt 300 tests/smoke/keys/sdl-odd.keys
 # W32-S02: `make gtk` (scripts/gtk.sh, pinned in ~/.cache/burrow-gtk; needs
 # make gcc x11): glib, pango, cairo, gdk-pixbuf, atk and GTK 3.24 with its
 # demos for musl, shared under /opt/gtk, into build/gtk-root; the ext2

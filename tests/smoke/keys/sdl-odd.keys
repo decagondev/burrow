@@ -1,0 +1,33 @@
+# W40-S02: SDL's burrowfb driver at fb-smoke's odd mode, 1280x1024 with a
+# 5248-byte pitch (go-dev-odd.img): sdltest on the console, its window at
+# the top-left corner, a tablet click, the rest of the screen black; then
+# sdltest killed with SIGKILL gives the console back
+# (make sdl-smoke's second boot; tests/smoke/expect/sdl-odd.txt, sdl-odd.screen).
+wait burrow>
+screen 1280 1024
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/emu/bin/sdltest; echo sdl odd go''ne
+key ret
+wait sdltest: video burrowfb audio dsp
+wait sdltest: tone done
+abs 400 300
+sleep 1
+click left
+wait sdltest: click 400 300
+sleep 1
+screendump build/screen-sdl-odd.ppm
+key q
+wait sdl odd gone
+# killed with no chance to clean up: the console takes its screen and keyboard back
+type /opt/emu/bin/sdltest > /dev/null & sleep 4; kill -9 $!; sleep 1; echo sdl killed, console ba''ck
+key ret
+wait sdl killed, console back
+sleep 1
+screendump build/screen-sdl-odd-killed.ppm
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W40-S02: SDL on the console
+Did:       `burrowfb`, a video driver of Burrow's in SDL (`user/emu/sdl/SDL_burrowfb.c`, `burrowfb.patch`: registered after X11, and SDL's evdev code finds devices without udev by scanning `/dev/input`); `sdl-smoke`'s console half and a second boot at 1280x1024 with a padded pitch.
+Surprise:  it worked on the first boot: video, keys, the tablet's absolute clicks (a window at the top-left corner keeps screen and window coordinates the same, which is what SDL's evdev assumes) and the console's return even after a SIGKILL, all from W11's and W14's devices as they were. The one gap was in SDL: without udev its evdev code has a "scan like a caveman" TODO and finds nothing.
+Learned:   a framebuffer driver for SDL is two hundred lines when the kernel already behaves like Linux's fbdev and evdev; the work is in deciding where a window sits.
+Suite:     `make ACCEL=kvm test-par`: 138 of 139 jobs passed (sdl-smoke with its second boot on both CPU counts). jail-demo-smoke on one CPU timed out waiting for web after svc restarted it (its wget to 10.99.0.2 timed out under the suite's load); it passed alone, `SMP=1 make ACCEL=kvm jail-demo-smoke`.
+Next:      S03, gamepads.
+Links:     W40, PIT-167
+
 ## 2026-11-29 — W40-S01: SDL2 on X11 and OSS
 Did:       `make sdl` (SDL2 2.32 with X11 and OSS, SDL2_mixer, _net, _image and _ttf, the X client libraries again under `/opt/emu`; `scripts/sdl.sh`, `emu-build.sh`, `sdl-libs.sh`), the ext2 `EMUDATA` disk at `/opt/emu` with `emu.env`, `user/emu/sdltest.c`, `make sdl-census` (44 calls, all served), `make sdl-smoke`.
 Surprise:  Burrow needed nothing: sdltest drew, took a key and a tablet click and played its tone on the first boot. The time went to the build: SDL builds its tests only against its static library, CMake gave the installed tests no rpath, `pkg-config --libs sdl2` names the staging tree in its rpath, and under `env -i` an SDL window has no `WM_NAME`, so the census looks for it by class.

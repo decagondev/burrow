@@ -1,0 +1,102 @@
+# burrowfb.patch - registers SDL_burrowfb.c, Burrow's console video driver, after X11,
+# and finds evdev devices without udev (W40-S02). Applied by scripts/sdl.sh.
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-11-29 16:58:49.241551404 +0000
++++ b/CMakeLists.txt	2026-11-29 16:58:49.245551404 +0000
+@@ -1667,6 +1667,10 @@
+     if(HAVE_LINUX_INPUT_H)
+       list(APPEND SOURCE_FILES "${SDL2_SOURCE_DIR}/src/core/linux/SDL_evdev.c")
+       list(APPEND SOURCE_FILES "${SDL2_SOURCE_DIR}/src/core/linux/SDL_evdev_kbd.c")
++      # Burrow (W40-S02): the console's driver over /dev/fb0 and evdev
++      set(SDL_VIDEO_DRIVER_BURROWFB 1)
++      file(GLOB BURROWFB_SOURCES ${SDL2_SOURCE_DIR}/src/video/burrowfb/*.c)
++      list(APPEND SOURCE_FILES ${BURROWFB_SOURCES})
+     endif()
+ 
+     if(HAVE_INPUT_KBIO)
+diff -ruN a/include/SDL_config.h.cmake b/include/SDL_config.h.cmake
+--- a/include/SDL_config.h.cmake	2026-11-29 16:58:49.241551404 +0000
++++ b/include/SDL_config.h.cmake	2026-11-29 16:58:49.245551404 +0000
+@@ -412,6 +412,7 @@
+ #cmakedefine SDL_VIDEO_DRIVER_DIRECTFB @SDL_VIDEO_DRIVER_DIRECTFB@
+ #cmakedefine SDL_VIDEO_DRIVER_DIRECTFB_DYNAMIC @SDL_VIDEO_DRIVER_DIRECTFB_DYNAMIC@
+ #cmakedefine SDL_VIDEO_DRIVER_DUMMY @SDL_VIDEO_DRIVER_DUMMY@
++#cmakedefine SDL_VIDEO_DRIVER_BURROWFB @SDL_VIDEO_DRIVER_BURROWFB@
+ #cmakedefine SDL_VIDEO_DRIVER_OFFSCREEN @SDL_VIDEO_DRIVER_OFFSCREEN@
+ #cmakedefine SDL_VIDEO_DRIVER_WINDOWS @SDL_VIDEO_DRIVER_WINDOWS@
+ #cmakedefine SDL_VIDEO_DRIVER_WINRT @SDL_VIDEO_DRIVER_WINRT@
+diff -ruN a/src/core/linux/SDL_evdev.c b/src/core/linux/SDL_evdev.c
+--- a/src/core/linux/SDL_evdev.c	2026-11-29 16:58:49.241551404 +0000
++++ b/src/core/linux/SDL_evdev.c	2026-11-29 16:58:49.245551404 +0000
+@@ -160,6 +160,38 @@
+     }
+ }
+ 
++#ifndef SDL_USE_LIBUDEV
++/* Burrow (W40-S02): no udev, so the event devices are found by name and
++   classed by their capabilities, as udev's input_id would. */
++static void SDL_EVDEV_scan_devices(void)
++{
++    int i;
++    for (i = 0; i < 32; i++) {
++        unsigned long ev[NBITS(EV_MAX)] = { 0 }, abs[NBITS(ABS_MAX)] = { 0 };
++        unsigned long key[NBITS(KEY_MAX)] = { 0 }, rel[NBITS(REL_MAX)] = { 0 };
++        char path[32];
++        int fd, cls;
++        (void)SDL_snprintf(path, sizeof(path), "/dev/input/event%d", i);
++        fd = open(path, O_RDONLY | O_CLOEXEC);
++        if (fd < 0) {
++            continue;
++        }
++        if (ioctl(fd, EVIOCGBIT(0, sizeof(ev)), ev) < 0) {
++            close(fd);
++            continue;
++        }
++        (void)ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(abs)), abs);
++        (void)ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key)), key);
++        (void)ioctl(fd, EVIOCGBIT(EV_REL, sizeof(rel)), rel);
++        close(fd);
++        cls = SDL_EVDEV_GuessDeviceClass(ev, abs, key, rel);
++        if (cls & (SDL_UDEV_DEVICE_MOUSE | SDL_UDEV_DEVICE_KEYBOARD | SDL_UDEV_DEVICE_TOUCHSCREEN | SDL_UDEV_DEVICE_TOUCHPAD)) {
++            SDL_EVDEV_device_added(path, cls);
++        }
++    }
++}
++#endif
++
+ int SDL_EVDEV_Init(void)
+ {
+     if (!_this) {
+@@ -207,7 +239,7 @@
+                     }
+                 }
+             } else {
+-                /* TODO: Scan the devices manually, like a caveman */
++                SDL_EVDEV_scan_devices();
+             }
+         }
+ #endif /* SDL_USE_LIBUDEV */
+diff -ruN a/src/video/SDL_sysvideo.h b/src/video/SDL_sysvideo.h
+--- a/src/video/SDL_sysvideo.h	2026-11-29 16:58:49.241551404 +0000
++++ b/src/video/SDL_sysvideo.h	2026-11-29 16:58:49.245551404 +0000
+@@ -458,6 +458,7 @@
+ /* Not all of these are available in a given build. Use #ifdefs, etc. */
+ extern VideoBootStrap COCOA_bootstrap;
+ extern VideoBootStrap X11_bootstrap;
++extern VideoBootStrap BURROWFB_bootstrap;
+ extern VideoBootStrap DirectFB_bootstrap;
+ extern VideoBootStrap WINDOWS_bootstrap;
+ extern VideoBootStrap WINRT_bootstrap;
+diff -ruN a/src/video/SDL_video.c b/src/video/SDL_video.c
+--- a/src/video/SDL_video.c	2026-11-29 16:58:49.241551404 +0000
++++ b/src/video/SDL_video.c	2026-11-29 16:58:49.245551404 +0000
+@@ -78,6 +78,9 @@
+ #ifdef SDL_VIDEO_DRIVER_X11
+     &X11_bootstrap,
+ #endif
++#ifdef SDL_VIDEO_DRIVER_BURROWFB
++    &BURROWFB_bootstrap,
++#endif
+ #ifdef SDL_VIDEO_DRIVER_WAYLAND
+     &Wayland_bootstrap,
+ #endif

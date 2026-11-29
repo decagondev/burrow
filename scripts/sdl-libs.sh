@@ -28,6 +28,18 @@ fi
 auto libpng libpng-1.6.59
 auto freetype freetype-2.15.0 --with-zlib=yes --with-png=yes --with-harfbuzz=no --with-brotli=no --with-bzip2=no
 
+# W40-S02: Burrow's console driver (user/emu/sdl) into SDL's tree, the
+# patch once per unpacked tree; SDL is built again when either changes.
+S="$CACHE/src/SDL2-2.32.10"
+if [ ! -f "$S/.burrowfb" ]; then
+  patch -d "$S" -p1 < "$ROOT/user/emu/sdl/burrowfb.patch" > "$CACHE/build/burrowfb-patch.log" 2>&1 ||
+    fail "the burrowfb patch" "$CACHE/build/burrowfb-patch.log"
+  touch "$S/.burrowfb"
+fi
+mkdir -p "$S/src/video/burrowfb" && cp "$ROOT/user/emu/sdl/SDL_burrowfb.c" "$S/src/video/burrowfb/"
+fbsum=$(cat "$ROOT"/user/emu/sdl/* | sha256sum | cut -c1-16)
+[ "$(cat "$CACHE/stamp/emu-SDL2" 2> /dev/null)" = "$fbsum" ] || rm -f "$CACHE/stamp/emu-SDL2"
+
 # SDL2: X11 linked, OSS, OpenGL loaded when asked for (Mesa, S05); its tests
 # installed for testsprite2 and testgamecontroller (SDL links its tests
 # with the static library, so it is built too; only the shared one ships).
@@ -36,6 +48,7 @@ cmk SDL2 SDL2-2.32.10 -DSDL_SHARED=ON -DSDL_STATIC=ON -DSDL_TEST=ON -DSDL_TESTS=
   -DSDL_OSS=ON -DSDL_ALSA=OFF -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_ESD=OFF \
   -DSDL_ARTS=OFF -DSDL_NAS=OFF -DSDL_LIBSAMPLERATE=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_VULKAN=OFF \
   -DSDL_OPENGLES=OFF -DSDL_OPENGL=ON -DSDL_DBUS=OFF -DSDL_IBUS=OFF -DSDL_LIBUDEV=OFF -DSDL_RPATH=ON
+echo "$fbsum" > "$CACHE/stamp/emu-SDL2"
 auto SDL2_net SDL2_net-2.2.0
 auto SDL2_image SDL2_image-2.8.8 --disable-jpg --disable-tif --disable-webp --disable-avif --disable-jxl --disable-qoi \
   --enable-png --disable-png-shared --enable-stb-image=no

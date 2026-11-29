@@ -1,0 +1,13 @@
+# Pixels of SDL's burrowfb driver at 1280x1024 with a 5248-byte pitch
+# (W40-S02, tests/smoke/keys/sdl-odd.keys). Append-only.
+size  build/screen-sdl-odd.ppm 1280 1024
+pixel build/screen-sdl-odd.ppm 0 0 #203060
+pixel build/screen-sdl-odd.ppm 50 50 #203060
+pixel build/screen-sdl-odd.ppm 450 350 #e02020
+pixel build/screen-sdl-odd.ppm 639 399 #30c040
+pixel build/screen-sdl-odd.ppm 640 100 #000000
+pixel build/screen-sdl-odd.ppm 1279 1023 #000000
+pixel build/screen-sdl-odd.ppm 0 1023 #000000
+# sdltest killed with SIGKILL: the console painted itself again
+pixel build/screen-sdl-odd-killed.ppm 0 0 #007d9c
+pixel build/screen-sdl-odd-killed.ppm 450 350 #1e1e28

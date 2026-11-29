@@ -2,7 +2,8 @@
 # (/opt/emu), QEMU's tablet and an AC'97 recorded to a WAV file. Xorg and
 # dwm; sdltest draws its pattern, plays its tone, echoes a key and a
 # tablet click (its square moves there), and quits on q. xfocus reports
-# its window on the console (/dev/tty1). Expect files:
+# its window on the console (/dev/tty1). Since W40-S02 sdltest runs again
+# on the console with no X display (burrowfb). Expect files:
 # tests/smoke/expect/sdl.txt, sdl.screen; the tone is checked by
 # tests/smoke/checkwav.py.
 wait burrow>
@@ -29,6 +30,28 @@ key q
 wait sdltest: bye
 key alt-shift-q
 wait sdl: gone
+# W40-S02: the same program on the console, with no X display: SDL's
+# burrowfb driver draws at the screen's top-left corner, keys and the
+# tablet come through evdev
+type unset DISPLAY; /opt/emu/bin/sdltest; echo sdl console go''ne
+key ret
+wait sdltest: video burrowfb audio dsp
+wait sdltest: tone done
+sleep 1
+screendump build/screen-sdl-console.ppm
+key right
+wait sdltest: key Right
+abs 400 300
+sleep 1
+click left
+wait sdltest: click 400 300
+sleep 1
+screendump build/screen-sdl-console-click.ppm
+key q
+wait sdltest: bye
+wait sdl console gone
+sleep 1
+screendump build/screen-sdl-console-after.ppm
 type exit
 key ret
 wait burrow>

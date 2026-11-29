@@ -16,3 +16,18 @@ size  build/screen-sdl-click.ppm 1024 768
 pixel build/screen-sdl-click.ppm 350 345 #203060
 pixel build/screen-sdl-click.ppm 660 560 #e02020
 pixel build/screen-sdl-click.ppm 400 560 #30c040
+# W40-S02: sdltest on the console (burrowfb): its 640x400 window at the
+# screen's top-left corner, the rest black
+size  build/screen-sdl-console.ppm 1024 768
+pixel build/screen-sdl-console.ppm 0 0 #203060
+pixel build/screen-sdl-console.ppm 150 150 #e02020
+pixel build/screen-sdl-console.ppm 220 220 #203060
+pixel build/screen-sdl-console.ppm 639 399 #30c040
+pixel build/screen-sdl-console.ppm 640 100 #000000
+pixel build/screen-sdl-console.ppm 700 700 #000000
+# a tablet click at 400,300 (screen and window coordinates are the same)
+pixel build/screen-sdl-console-click.ppm 150 150 #203060
+pixel build/screen-sdl-console-click.ppm 450 350 #e02020
+# after sdltest exits, the console paints itself again (its banner, its background)
+pixel build/screen-sdl-console-after.ppm 0 0 #007d9c
+pixel build/screen-sdl-console-after.ppm 450 350 #1e1e28
