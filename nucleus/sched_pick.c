@@ -16,8 +16,15 @@
  *    on every system call, so the busiest would be woken the most;
  *  - else the least virtual run time; a tick switches to a thread more than
  *    GRAN_NS behind the one running, and a slice (10 ticks) ends anyway.
+ * W39-S05: a user thread in a cpu cgroup (t->cg, cgsched.h) is compared by
+ * its group's virtual run time, which grows at the group's weight, so a
+ * group is one entity beside the threads in none (Linux's group
+ * scheduling, one level); among its threads the least run time goes first.
+ * A group whose quota is spent is not runnable until its period ends, and
+ * a tick switches away from a thread whose group has just spent it.
  * Docs: BUGS_AND_MITIGATIONS.md BUG-0059; ADR-0011 for the one run queue. */
 #include "sched_priv.h"
+#include "cgsched.h"
 #include "percpu.h"
 #include "time.h"
 
@@ -32,18 +39,28 @@ static uint32_t g_cursor;      /* where a search from an idle CPU starts */
 static uint32_t g_woken;       /* runnable threads marked woken */
 static uint64_t g_min_vr;      /* never decreases: the least virtual run time seen */
 static uint64_t g_last_starve; /* when a starving thread was last picked */
+struct cgs_table g_cgsched;    /* W39-S05: the cpu cgroups */
 
 /* Runnable, allowed on c, and not a thread c just handed to another core
  * (BUG-0127: sched.c's smt_balance; the kicked CPU gets LEAVE_NS to take it). */
 static int runnable_here(const struct thread *t, const struct percpu *c, uint64_t now_ns) {
     if (t->left_cpu == c->index + 1 && now_ns - t->left_ns < LEAVE_NS) return 0;
-    return t->state == T_RUNNABLE && sched_can_run_on(t, c->index);
+    if (t->state != T_RUNNABLE || !sched_can_run_on(t, c->index)) return 0;
+    return !t->cg || !cgs_throttled(&g_cgsched, t->cg, now_ns);   /* W39-S05: a spent quota */
 }
 
-/* Its virtual run time now, counting the stint it is in if it is running. */
-static uint64_t vr_now(const struct thread *t, uint64_t now_ns) {
-    return t->state == T_RUNNING && now_ns > t->run_start_ns ? t->vruntime_ns + now_ns - t->run_start_ns
-                                                             : t->vruntime_ns;
+/* What a pick compares: a thread's virtual run time, or its group's
+ * (W39-S05); running is the stint it is in, if it is running. */
+static uint64_t key_of(const struct thread *t, uint64_t now_ns, int running) {
+    uint64_t stint = running && now_ns > t->run_start_ns ? now_ns - t->run_start_ns : 0;
+    if (!t->cg) return t->vruntime_ns + stint;
+    uint64_t floor = g_min_vr > SLEEP_CREDIT_NS ? g_min_vr - SLEEP_CREDIT_NS : 0;
+    return cgs_key(&g_cgsched, t->cg, floor, stint);
+}
+
+/* Whether a running thread's group would spend its quota by now. */
+static int spent(const struct thread *t, uint64_t now_ns) {
+    return t->cg && cgs_over(&g_cgsched, t->cg, now_ns > t->run_start_ns ? now_ns - t->run_start_ns : 0);
 }
 
 static void place(struct thread *t, uint64_t now_ns, uint64_t credit_ns) {
@@ -55,6 +72,7 @@ static void place(struct thread *t, uint64_t now_ns, uint64_t credit_ns) {
 
 void sched_new(struct thread *t) {
     t->vruntime_ns = 0;
+    t->cg = 0;   /* W39-S05: a slot used again is in no group */
     place(t, time_monotonic_ns(), 0);
 }
 
@@ -95,9 +113,10 @@ static void survey(struct pick *p, const struct percpu *c, uint32_t start, uint6
         if (may_starve && now_ns - t->runnable_ns >= STARVE_NS &&
             (!p->starving || t->runnable_ns < p->starving->runnable_ns))
             p->starving = t;
-        if (t->vruntime_ns < p->least_vr) {
+        uint64_t key = key_of(t, now_ns, 0);
+        if (key < p->least_vr || (key == p->least_vr && p->least && t->vruntime_ns < p->least->vruntime_ns)) {
             p->least = t;
-            p->least_vr = t->vruntime_ns;
+            p->least_vr = key;
         }
     }
 }
@@ -105,8 +124,8 @@ static void survey(struct pick *p, const struct percpu *c, uint32_t start, uint6
 struct thread *sched_pick(struct percpu *c, struct thread *from, uint64_t now_ns) {
     struct pick p;
     survey(&p, c, from->is_idle ? g_cursor : (uint32_t)(from - g_threads), now_ns);
-    int from_on = from->state == T_RUNNING && !from->is_idle;
-    uint64_t from_vr = from_on ? vr_now(from, now_ns) : ~0ull;
+    int from_on = from->state == T_RUNNING && !from->is_idle && !spent(from, now_ns);   /* W39-S05 */
+    uint64_t from_vr = from_on ? key_of(from, now_ns, 1) : ~0ull;
     uint64_t least = from_vr < p.least_vr ? from_vr : p.least_vr;
     if (least != ~0ull && least > g_min_vr) g_min_vr = least;
     struct thread *next = p.starving ? p.starving : p.woken;
@@ -131,7 +150,10 @@ void sched_picked(struct thread *t, uint64_t now_ns) {
 }
 
 void sched_left(struct thread *t, uint64_t now_ns) {
-    if (now_ns > t->run_start_ns) t->vruntime_ns += now_ns - t->run_start_ns;
+    if (now_ns > t->run_start_ns) {
+        t->vruntime_ns += now_ns - t->run_start_ns;
+        if (t->cg) cgs_charge(&g_cgsched, t->cg, now_ns - t->run_start_ns, now_ns);   /* W39-S05 */
+    }
     t->run_start_ns = now_ns;
 }
 
@@ -151,12 +173,13 @@ int sched_tick_preempts(struct percpu *c, uint64_t now_ns) {
     if (cur->boost_ticks) cur->boost_ticks--;
     if (find_woken(c, now_ns)) return 1;
     if (cur->boost_ticks) return 0;
-    uint64_t limit = vr_now(cur, now_ns);
+    if (spent(cur, now_ns)) return 1;   /* W39-S05: its group's quota */
+    uint64_t limit = key_of(cur, now_ns, 1);
     if (limit < GRAN_NS) return 0;
     limit -= GRAN_NS;
     for (uint32_t k = 0; k < THREADS_MAX; k++) {
         const struct thread *t = &g_threads[k];
-        if (runnable_here(t, c, now_ns) && t->vruntime_ns < limit) return 1;
+        if (runnable_here(t, c, now_ns) && key_of(t, now_ns, 0) < limit) return 1;
     }
     return 0;
 }

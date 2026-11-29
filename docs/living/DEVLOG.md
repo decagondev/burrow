@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S05: cgroup v2's cpu controller
+Did:       cpu groups in the nucleus (`nucleus/cgsched.c`, pure; `sched_pick.c` compares a grouped thread by its group's weighted virtual run time and skips a throttled group; `cgcalls.c`, `nu_cgroup_*` 0x1033-0x1036), Go's half (`arch/amd64/cgsched.go`, `kernel/proc/cgcpu.go`: a nucleus slot per group that uses cpu, threads placed as they start and move); ktest suite `cgsched`, `user/cputest` in ports-smoke.
+Surprise:  the first ktest hung in `cgroup_move`: `thread_find` takes the scheduler's lock itself, and the call held it already. And cputest's first form pinned two spinners to CPU 0 with `sched_setaffinity`, which Burrow keeps without applying, so on four CPUs each had a CPU to itself (150 : 150 ticks); it now runs a spinner per CPU in each group.
+Learned:   making a group one entity beside the ungrouped threads, rather than weighing each thread, was a change to the pick's key alone: 1:3.06 in the ktest and 1:3.05 between real processes, and a quarter quota held to 25%.
+Suite:     `make ACCEL=kvm test-par`: all 133 jobs passed (67.5 min); ktest's `cgsched` on both CPU counts.
+Next:      S06, network namespaces and veth.
+Links:     W39, PIT-163
+
 ## 2026-11-29 — W39-S04: cgroup v2's pids and memory
 Did:       `kernel/cgroup` (the tree, subtree_control, hierarchical charges, the cgroup2 file system), memory charged at the frame (`kernel/proc/cgcharge.go`: a wrapper of every Mem's nucleus and a table of charged frames), pids at fork and thread start, cgroup2 files opened by proc (`cgfiles.go`), `CLONE_NEWCGROUP`, `/proc/<pid>/cgroup`, `/sys/fs/cgroup`; `user/cgtest` in ports-smoke.
 Surprise:  Linux disagreed with the plan on two points, and cgtest on the host found both: "no internal processes" holds only for domain controllers (`memory`), so a group with processes may enable `pids`; and a host with swap pushes a hog out instead of killing it (`memory.swap.max` 0 in the test, a file Burrow does not have). On Burrow cgtest passed at its first boot.

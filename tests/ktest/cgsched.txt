@@ -1,0 +1,4 @@
+# Suite "cgsched" (W39-S05): the cpu controller in the scheduler, on -smp 1 and 4.
+cgsched_weights
+cgsched_quota
+cgsched_calls

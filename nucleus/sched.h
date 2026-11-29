@@ -55,6 +55,7 @@ struct thread {
     uint64_t run_start_ns;      /* when its current stint on a CPU began */
     uint32_t cpu;               /* CPU index it last ran on */
     uint32_t left_cpu;          /* BUG-0127: index + 1 of a CPU that handed it to another core, 0 none */
+    uint32_t cg;                /* W39-S05: its cpu cgroup (cgsched.h), 0 none; only user threads have one */
     uint64_t left_ns;           /* when; that CPU leaves it to others for LEAVE_NS (sched_pick.c) */
     /* CPU time (cputime.c, W23-S02): written by the CPU running it */
     uint64_t user_ns, sys_ns;   /* in ring 3; in the kernel (an idle thread: idle) */

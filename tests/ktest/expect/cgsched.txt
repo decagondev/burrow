@@ -1,0 +1,7 @@
+# Ordered markers for ktest suite "cgsched" (tests/ktest/cgsched.txt; W39-S05). Append-only.
+[nucleus] sched ok
+[ktest] running suite
+[ktest] cgsched_weights ok
+[ktest] cgsched_quota ok
+[ktest] cgsched_calls ok
+BURROW:KTEST:OK

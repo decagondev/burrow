@@ -118,6 +118,10 @@ int kt_bug0067_pinned_thread_stays(void);
 int kt_smp_user_threads_everywhere(void);
 /* ktest_smt.c (BUG-0127), suite "smt" on -smp 4,cores=2,threads=2 */
 int kt_smt_topology(void);
+/* ktest_cgsched.c (W39-S05), suite "cgsched" */
+int kt_cgsched_weights(void);
+int kt_cgsched_quota(void);
+int kt_cgsched_calls(void);
 int kt_smt_busy_threads_spread(void);
 /* 1 if the ktest boot module names this test (smp.c breaks the trampoline for one). */
 int ktest_listed(const char *name);

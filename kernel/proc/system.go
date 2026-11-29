@@ -61,6 +61,7 @@ type System struct {
 	fsTypes  map[string]FSMaker  // what mount(2) may make (AddFSType, W39-S01)
 	cgTree   *cgroup.Tree        // cgroup v2 (W39-S04, cgcharge.go)
 	cgOnce   sync.Once
+	slots    cpuSlots // the cpu groups\' nucleus slots (W39-S05, cgcpu.go)
 
 	futexMu sync.Mutex
 	futexes map[futexKey][]*futexWaiter // futex.go
@@ -245,6 +246,7 @@ func (s *System) register(p *Process, nt uint64) *Thread {
 	g := p.cgroupOf() // W39-S04: in its group, one task (a fork asked CanChargePids first)
 	g.Tree().Move(p.PID, nil, g)
 	g.Tree().ForcePids(g, 1)
+	p.placeThread(nt) // W39-S05: a forked child in its parent's cpu group
 	return p.addThread(nt, p.PID)
 }
 

@@ -89,9 +89,6 @@ func (i info) ModTime() time.Time { return time.Time{} }
 func (i info) IsDir() bool        { return i.mode.IsDir() }
 func (i info) Sys() any           { return attr(i.a, i.file) }
 
-// CPUStat is cpu.stat's source (S05: the nucleus's counts); nil reads 0.
-var CPUStat func(g *Group) (usageUsec, throttled, throttledUsec int64)
-
 func cpuContent(s Stats, file string) string {
 	switch file {
 	case "cpu.weight":
@@ -111,8 +108,8 @@ func cpuContent(s Stats, file string) string {
 // cpuStat is cpu.stat for g.
 func cpuStat(g *Group) string {
 	var use, n, t int64
-	if CPUStat != nil {
-		use, n, t = CPUStat(g)
+	if f := g.tree.CPUStat; f != nil {
+		use, n, t = f(g)
 	}
 	return fmt.Sprintf("usage_usec %d\nuser_usec %d\nsystem_usec 0\nnr_periods 0\nnr_throttled %d\nthrottled_usec %d\n", use, use, n, t)
 }
@@ -122,16 +119,22 @@ func (f FS) cpuControl(g *Group, file, v string) (bool, error) {
 	switch file {
 	case "cpu.weight":
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 10000 {
+		switch {
+		case err != nil:
 			return true, syscall.EINVAL
+		case n < 1 || n > 10000:
+			return true, syscall.ERANGE // as Linux
 		}
 		t.mu.Lock()
 		g.cpu.Weight = n
 		t.mu.Unlock()
 	case "cpu.weight.nice":
 		n, err := strconv.Atoi(v)
-		if err != nil || n < -20 || n > 19 {
+		switch {
+		case err != nil:
 			return true, syscall.EINVAL
+		case n < -20 || n > 19:
+			return true, syscall.ERANGE
 		}
 		t.mu.Lock()
 		g.cpu.Weight = niceToWeight(n)
@@ -155,14 +158,11 @@ func (f FS) cpuControl(g *Group, file, v string) (bool, error) {
 	default:
 		return false, syscall.EINVAL
 	}
-	if OnCPU != nil {
-		OnCPU(g)
+	if t.OnCPU != nil {
+		t.OnCPU(g)
 	}
 	return true, nil
 }
-
-// OnCPU is told when a group's cpu settings change (S05: to the nucleus).
-var OnCPU func(g *Group)
 
 // CPU is g's cpu settings.
 func (g *Group) CPU() CPUSettings { return g.Stats().CPU }

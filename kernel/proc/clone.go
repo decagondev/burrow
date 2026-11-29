@@ -121,7 +121,8 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 		return errno(err)
 	}
 	c := p.addThread(nt, tid)
-	c.inheritSec(t) // W38-S02: its creator's seccomp chain
+	c.inheritSec(t)   // W38-S02: its creator's seccomp chain
+	p.placeThread(nt) // W39-S05: its process's cpu group
 	p.mu.Lock()
 	c.sigMask, c.fs, c.affinity = mask, fs, cpus // the alternate signal stack is not inherited (Linux)
 	if flags&cloneChildCleartid != 0 {

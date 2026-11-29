@@ -23,6 +23,7 @@
 #include "uspace.h"
 #include "uthread.h"
 #include "debugregs.h"
+#include "cgcalls.h"
 #include "frames.h"
 #include "time.h"
 #include "cputime.h"
@@ -177,6 +178,12 @@ static long nu_uthread_xstate(struct syscall_frame *f) {   /* W35-S02 */
 static long nu_uthread_debugregs(struct syscall_frame *f) {   /* W35-S06 */
     return uthread_debugregs(SYSARG0(f), (uint64_t *)SYSARG1(f), SYSARG2(f) != 0);
 }
+static long nu_cgroup_set(struct syscall_frame *f) {
+    return cgroup_set((uint32_t)SYSARG0(f), (uint32_t)SYSARG1(f), (int64_t)SYSARG2(f), SYSARG3(f));
+}
+static long nu_cgroup_move(struct syscall_frame *f) { return cgroup_move((uint32_t)SYSARG0(f), (uint32_t)SYSARG1(f)); }
+static long nu_cgroup_destroy(struct syscall_frame *f) { return cgroup_destroy((uint32_t)SYSARG0(f)); }
+static long nu_cgroup_stat(struct syscall_frame *f) { return cgroup_stat((uint32_t)SYSARG0(f), (uint64_t *)SYSARG1(f)); }
 static long nu_uthread_create_from(struct syscall_frame *f) {
     return uthread_create_from(SYSARG0(f), (const struct uregs *)SYSARG1(f));
 }
@@ -213,6 +220,10 @@ static const sys_fn g_nu_table[] = {
     [NU_reset - NU_BASE] = nu_reset,
     [NU_uthread_xstate - NU_BASE] = nu_uthread_xstate,
     [NU_uthread_debugregs - NU_BASE] = nu_uthread_debugregs,
+    [NU_cgroup_set - NU_BASE] = nu_cgroup_set,         /* W39-S05, cgcalls.c */
+    [NU_cgroup_move - NU_BASE] = nu_cgroup_move,
+    [NU_cgroup_destroy - NU_BASE] = nu_cgroup_destroy,
+    [NU_cgroup_stat - NU_BASE] = nu_cgroup_stat,
     [NU_bootinfo - NU_BASE] = nu_bootinfo,
     [NU_mmio_map - NU_BASE] = nu_mmio_map,
     [NU_mem_info - NU_BASE] = nu_mem_info,

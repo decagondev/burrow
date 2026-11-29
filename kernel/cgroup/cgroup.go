@@ -42,6 +42,11 @@ type Tree struct {
 	mu   sync.Mutex
 	root *Group
 	last int
+	// S05 (kernel/proc's cgcpu.go): told when a group's cpu settings change
+	// and when a group is removed, and asked for cpu.stat's numbers (µs)
+	OnCPU   func(g *Group)
+	OnRmdir func(g *Group)
+	CPUStat func(g *Group) (usageUsec, throttled, throttledUsec int64)
 }
 
 // Group is one cgroup.
@@ -167,6 +172,9 @@ func (t *Tree) Rmdir(g *Group) error {
 		return syscall.EBUSY
 	}
 	delete(g.parent.kids, g.name)
+	if t.OnRmdir != nil {
+		go t.OnRmdir(g) // not under the tree's lock
+	}
 	return nil
 }
 

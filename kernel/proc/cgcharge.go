@@ -113,6 +113,7 @@ func (s *System) cgroups() *cgroup.Tree {
 		if s.cgTree == nil {
 			s.cgTree = cgroup.New()
 		}
+		s.cgTree.OnCPU, s.cgTree.OnRmdir, s.cgTree.CPUStat = s.cpuChanged, s.cpuGone, s.cpuStat // W39-S05
 	})
 	return s.cgTree
 }
@@ -143,6 +144,7 @@ func (p *Process) joinCgroup(g *cgroup.Group) error {
 	if mem != nil {
 		mem.cg.Store(g)
 	}
+	p.placeThreads() // W39-S05: its threads in the group's nucleus group
 	return nil
 }
 

@@ -88,6 +88,9 @@ static const struct ktest g_tests[] = {
     { "bug0067_pinned_thread_stays", kt_bug0067_pinned_thread_stays },
     { "smp_user_threads_everywhere", kt_smp_user_threads_everywhere },
     { "smt_topology",       kt_smt_topology },
+    { "cgsched_weights",    kt_cgsched_weights },   /* W39-S05 */
+    { "cgsched_quota",      kt_cgsched_quota },
+    { "cgsched_calls",      kt_cgsched_calls },
     { "smt_busy_threads_spread", kt_smt_busy_threads_spread },
 };
 

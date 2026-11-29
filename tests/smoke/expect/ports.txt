@@ -451,4 +451,9 @@ cgtest: kill ok
 cgtest: freeze ok
 cgtest: internal ok
 cgtest: ok
+burrow> run /bin/cputest
+cputest: weights ok
+cputest: max ok
+cputest: refusals ok
+cputest: ok
 burrow> poweroff

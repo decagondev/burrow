@@ -205,5 +205,10 @@ type run /bin/cgtest
 key ret
 wait cgtest: ok
 wait burrow>
+# W39-S05: cgroup v2's cpu controller
+type run /bin/cputest
+key ret
+wait cputest: ok
+wait burrow>
 type poweroff
 key ret
