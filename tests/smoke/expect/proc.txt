@@ -29,4 +29,6 @@ proc on /proc type proc
 1
 smoke: second message
 spinning gone
+pid 1
+4
 burrow> poweroff

@@ -118,15 +118,29 @@ func (s *System) kill(from *Process, pid int64, sig int) int64 {
 	if sig < 0 || sig > nSig {
 		return -int64(syscall.EINVAL)
 	}
-	if pid == 1 { // W28-S04: busybox's reboot, poweroff and halt ask init by signal
+	if pid == 1 && (from == nil || from.pidSpace().level == 0) { // W28-S04: busybox's reboot, poweroff and halt ask init by signal
 		if res, handled := s.killInit(from, sig); handled {
 			return res
+		}
+	}
+	var ns *pidNS = firstPidNS
+	if from != nil { // W39-S03: the numbers as the sender names them, and only what it can see
+		ns = from.pidSpace()
+		switch {
+		case pid > 0:
+			if pid = int64(from.in(int(pid))); pid == 0 {
+				return -int64(syscall.ESRCH)
+			}
+		case pid < -1:
+			if pid = -int64(from.in(int(-pid))); pid == 0 {
+				return -int64(syscall.ESRCH)
+			}
 		}
 	}
 	s.mu.Lock()
 	var targets []*Process
 	for _, t := range s.byPID {
-		if t.zombie {
+		if t.zombie || !t.pidSpace().under(ns) || pid == -1 && t == ns.init {
 			continue
 		}
 		switch {
@@ -151,7 +165,10 @@ func (s *System) kill(from *Process, pid int64, sig int) int64 {
 			continue
 		}
 		sent++
-		if sig != 0 {
+		if from != nil {
+			info.pid = int32(t.out(from.PID)) // W39-S03: as the receiver names the sender
+		}
+		if sig != 0 && !t.initIgnores(from, sig) {
 			t.send(sig, info)
 		}
 	}
@@ -216,6 +233,14 @@ func (s *System) threadKill(from *Thread, tgid int64, tid, sig int) int64 {
 	if sig < 0 || sig > nSig || tid <= 0 || tgid == 0 || tgid < -1 {
 		return -int64(syscall.EINVAL)
 	}
+	if tid = from.p.in(tid); tid == 0 { // W39-S03
+		return -int64(syscall.ESRCH)
+	}
+	if tgid > 0 {
+		if tgid = int64(from.p.in(int(tgid))); tgid == 0 {
+			return -int64(syscall.ESRCH)
+		}
+	}
 	target := s.thread(tgid, tid)
 	if target == nil {
 		return -int64(syscall.ESRCH)
@@ -223,8 +248,8 @@ func (s *System) threadKill(from *Thread, tgid int64, tid, sig int) int64 {
 	if !from.p.mayKill(target.p, sig) {
 		return -int64(syscall.EPERM)
 	}
-	if sig != 0 {
-		target.send(sig, sigInfo{signo: int32(sig), code: siTkill, pid: int32(from.p.PID), uid: from.p.Cred().UID[idReal]})
+	if sig != 0 && !target.p.initIgnores(from.p, sig) {
+		target.send(sig, sigInfo{signo: int32(sig), code: siTkill, pid: int32(target.p.out(from.p.PID)), uid: from.p.Cred().UID[idReal]})
 	}
 	return 0
 }

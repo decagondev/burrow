@@ -195,5 +195,10 @@ type run /bin/nstest /tmp/nstest
 key ret
 wait nstest: ok
 wait burrow>
+# W39-S03: pid namespaces
+type run /bin/pidnstest
+key ret
+wait pidnstest: ok
+wait burrow>
 type poweroff
 key ret

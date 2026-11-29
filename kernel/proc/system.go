@@ -89,6 +89,7 @@ func (s *System) reap() {
 			if c.zombie {
 				delete(s.init.children, pid)
 				delete(s.byPID, pid)
+				c.pidSpace().drop(pid) // W39-S03
 			}
 		}
 		s.mu.Unlock()

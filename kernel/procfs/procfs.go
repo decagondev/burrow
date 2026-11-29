@@ -22,6 +22,9 @@ type FS struct {
 	st  Static
 }
 
+// Source is what f shows (W39-S03: kernel/proc asks a pid namespace's view for its numbers).
+func (f *FS) Source() Source { return f.src }
+
 // New is /proc for src.
 func New(src Source, st Static) *FS { return &FS{src: src, st: st} }
 
@@ -106,6 +109,12 @@ func (f *FS) self() node {
 		link: func(c vfs.Caller) (string, error) {
 			if c.PID == 0 {
 				return "1", nil
+			}
+			if l, isL := f.src.(Local); isL { // W39-S03: a pid namespace's view
+				if n := l.Local(c); n > 0 {
+					return strconv.Itoa(n), nil
+				}
+				return "", fs.ErrNotExist
 			}
 			return strconv.Itoa(c.PID), nil
 		}}

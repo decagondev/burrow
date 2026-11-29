@@ -170,6 +170,6 @@ func (p *Process) mayClaim(b []byte) bool {
 	c := p.Cred()
 	le := binary.LittleEndian
 	pid, uid, gid := int32(le.Uint32(b)), le.Uint32(b[4:]), le.Uint32(b[8:])
-	return (int(pid) == p.PID || c.capable(capSysAdmin)) &&
+	return (p.in(int(pid)) == p.PID || c.capable(capSysAdmin)) && // W39-S03: the claim in the sender's numbers
 		(c.UID.has(uid) || c.capable(capSetuid)) && (c.GID.has(gid) || c.capable(capSetgid))
 }

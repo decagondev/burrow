@@ -19,6 +19,7 @@ import (
 	"syscall"
 
 	"burrow/kernel/fs/memfs"
+	"burrow/kernel/proc"
 	"burrow/kernel/procfs"
 )
 
@@ -40,13 +41,15 @@ func holdVolume(name string) bool {
 }
 
 func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
-	k.procs.AddFSType("tmpfs", func(_, data string) (fs.FS, error) {
+	k.procs.AddFSType("tmpfs", func(_, data string, _ *proc.Process) (fs.FS, error) {
 		m := memfs.New()
 		return m, m.Chmod(".", tmpfsMode(data))
 	})
-	k.procs.AddFSType("proc", func(string, string) (fs.FS, error) { return procfs.New(k.procs, st), nil })
+	k.procs.AddFSType("proc", func(_, _ string, by *proc.Process) (fs.FS, error) { // W39-S03: by's pid namespace
+		return procfs.New(by.ProcSource(), st), nil
+	})
 	if sys != nil {
-		k.procs.AddFSType("sysfs", func(string, string) (fs.FS, error) { return sys, nil })
+		k.procs.AddFSType("sysfs", func(string, string, *proc.Process) (fs.FS, error) { return sys, nil })
 	}
 	for _, kind := range []string{"ext2", "vfat"} {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
@@ -70,8 +73,8 @@ func tmpfsMode(data string) fs.FileMode {
 }
 
 // volumeMaker opens a data volume named by source as kind.
-func (k *kernel) volumeMaker(kind string) func(source, data string) (fs.FS, error) {
-	return func(source, _ string) (fs.FS, error) {
+func (k *kernel) volumeMaker(kind string) proc.FSMaker {
+	return func(source, _ string, _ *proc.Process) (fs.FS, error) {
 		name, _ := strings.CutPrefix(source, "/dev/")
 		for _, v := range dataVolumes(k.log.With("block").Warnf) {
 			if v.name != name {

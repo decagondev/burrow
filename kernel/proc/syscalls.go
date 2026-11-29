@@ -73,7 +73,7 @@ func init() {
 	}
 }
 
-func pidFn(p *Process, _ [6]uint64) (int64, bool) { return ok(int64(p.PID)) }
+func pidFn(p *Process, _ [6]uint64) (int64, bool) { return ok(int64(p.out(p.PID))) } // W39-S03
 func zeroFn(*Process, [6]uint64) (int64, bool)    { return ok(0) }
 
 const maxIO = 1 << 20 // one read or write moves at most this much
@@ -298,11 +298,15 @@ func sysNanosleepFn(t *Thread, a [6]uint64) (int64, bool) {
 func sysGetppidFn(p *Process, _ [6]uint64) (int64, bool) {
 	p.sys.mu.Lock()
 	defer p.sys.mu.Unlock()
-	return ok(int64(p.PPID))
+	return ok(int64(p.out(p.PPID))) // W39-S03: 0 for a parent outside the namespace
 }
 
-func sysForkFn(t *Thread, _ [6]uint64) (int64, bool)  { return ok(t.fork(eventFork, sysFork)) }
-func sysVforkFn(t *Thread, _ [6]uint64) (int64, bool) { return ok(t.fork(eventVfork, sysVfork)) }
+func sysForkFn(t *Thread, _ [6]uint64) (int64, bool) {
+	return ok(t.p.outID(t.fork(eventFork, sysFork)))
+}
+func sysVforkFn(t *Thread, _ [6]uint64) (int64, bool) {
+	return ok(t.p.outID(t.fork(eventVfork, sysVfork)))
+}
 
 func sysExecveFn(t *Thread, a [6]uint64) (int64, bool) { return ok(t.execve(a[0], a[1], a[2])) }
 

@@ -288,6 +288,9 @@ func sysGetsockoptFn(p *Process, a [6]uint64) (int64, bool) {
 	if e < 0 {
 		return ok(e)
 	}
+	if a[1] == solSocket && a[2] == soPeercred && len(v) == ucredBytes { // W39-S03: the peer as p names it
+		p.outPid(v)
+	}
 	k := min(int(n), len(v))
 	if err := p.mem.CopyOut(a[3], v[:k]); err != nil {
 		return ok(errno(err))

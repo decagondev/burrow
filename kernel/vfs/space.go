@@ -54,3 +54,13 @@ func readOnly(fsys any) bool {
 	_, w := fsys.(Writable)
 	return !w
 }
+
+// FSOf is the file system that holds name (W39-S03: kernel/proc asks a
+// /proc path's procfs which pid namespace numbers it), nil for none.
+func (v *VFS) FSOf(name string) fs.FS {
+	m, _, ok := v.resolve(name)
+	if !ok {
+		return nil
+	}
+	return m.fsys
+}

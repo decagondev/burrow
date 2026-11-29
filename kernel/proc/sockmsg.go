@@ -230,7 +230,7 @@ func (p *Process) controlOut(fd uint64, r received, room uint64, cloexec bool) (
 		}
 		return true
 	}
-	if pass && !put(scmCredentials, ucred(r.cred)) {
+	if pass && !put(scmCredentials, p.outPid(ucred(r.cred))) { // W39-S03
 		ctrunc = true
 	}
 	fit := 0

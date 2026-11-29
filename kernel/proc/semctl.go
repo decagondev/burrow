@@ -35,7 +35,7 @@ func sysSemctlFn(p *Process, a [6]uint64) (int64, bool) {
 		if !one() {
 			return ok(-int64(syscall.EINVAL))
 		}
-		return ok(map[uint64]int64{getVal: int64(s.vals[num]), getPID: int64(s.pids[num])}[cmd]) // no counts of waiters: 0
+		return ok(map[uint64]int64{getVal: int64(s.vals[num]), getPID: int64(p.out(int(s.pids[num])))}[cmd]) // no counts of waiters: 0
 	case setVal:
 		v := int(int32(a[3]))
 		switch {

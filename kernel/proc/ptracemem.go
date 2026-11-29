@@ -62,15 +62,16 @@ func (p *Process) openMem(name string, flags int) (int64, bool) {
 	pid, err := strconv.Atoi(parts[1])
 	s := p.sys
 	s.mu.Lock()
-	q := s.byPID[pid]
+	q := s.byPID[p.procPID(name, pid)] // W39-S03: as the mount numbers it
 	s.mu.Unlock()
 	if err == nil && q != nil && task {
 		tid, terr := strconv.Atoi(parts[3])
 		q.mu.Lock()
-		if _, mine := q.threads[tid]; terr != nil || !mine {
+		_, mine := q.threads[p.procPID(name, tid)]
+		q.mu.Unlock() // before q may become nil (it was unlocked after, a nil dereference)
+		if terr != nil || !mine {
 			q = nil
 		}
-		q.mu.Unlock()
 	}
 	switch {
 	case err != nil || q == nil || q.TID() == 0:

@@ -54,6 +54,7 @@ type waited struct {
 	note      int // ...and its stop's status word (code cldTrapped)
 	// W35-S03: a traced thread's exit (note: its wait status), never reaped
 	threadExit bool
+	seen       int // W39-S03: id() as the waiter names it, taken before the reap
 }
 
 // id is the pid (or a tracee's TID) a wait returns for w.
@@ -102,12 +103,16 @@ func (t *Thread) waitChild(match func(c *Process, id int) bool, want uint64, noH
 				found = w
 			}
 		}
+		if found.c != nil {
+			found.seen = p.out(found.id()) // W39-S03: before a reap gives the number back
+		}
 		if found.c != nil && !keep && found.tid == 0 {
 			if found.code == cldStopped || found.code == cldContinued {
 				found.c.waitNote = 0
 			} else {
 				delete(p.children, found.c.PID)
 				delete(s.byPID, found.c.PID)
+				found.c.pidSpace().drop(found.c.PID) // W39-S03
 				p.dropTraceeLocked(found.c)
 			}
 		}
@@ -158,10 +163,13 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 	case pAll:
 		match = func(*Process, int) bool { return true }
 	case pPID:
-		match = func(_ *Process, tid int) bool { return tid == id }
+		id = p.in(id) // W39-S03: the caller's number (0 matches nothing)
+		match = func(_ *Process, tid int) bool { return id != 0 && tid == id }
 	case pPGID:
 		if id == 0 {
 			id = p.PGID
+		} else {
+			id = p.in(id)
 		}
 		match = func(c *Process, _ int) bool { return c.PGID == id }
 	case pPIDFD: // BUG-0116: the child a pidfd names
@@ -190,7 +198,7 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 		}
 	}
 	if infoVA != 0 {
-		return ok(errno(p.mem.CopyOut(infoVA, siginfo(w))))
+		return ok(errno(p.mem.CopyOut(infoVA, siginfo(w, p))))
 	}
 	return ok(0)
 }
@@ -204,7 +212,7 @@ func chldInfo(c *Process, id, code, status int32) sigInfo {
 
 // siginfo is the siginfo_t waitid fills for what it found (all zeros when
 // nothing was ready: WNOHANG).
-func siginfo(w waited) []byte {
+func siginfo(w waited, p *Process) []byte {
 	b := make([]byte, siginfoSize)
 	c := w.c
 	if c == nil {
@@ -220,7 +228,7 @@ func siginfo(w waited) []byte {
 		status = uint32(w.note>>8) & 0xFF
 	}
 	le.PutUint32(b[8:], code)
-	le.PutUint32(b[16:], uint32(w.id()))       // si_pid
+	le.PutUint32(b[16:], uint32(w.seen))       // si_pid, as the waiter names it (W39-S03)
 	le.PutUint32(b[20:], c.Cred().UID[idReal]) // si_uid (W19-S03)
 	le.PutUint32(b[24:], status)
 	return b

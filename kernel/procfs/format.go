@@ -137,6 +137,22 @@ func status(p *Proc, cpus int) string {
 		fmt.Fprintf(&groups, "%d ", g)
 	}
 	line("Groups", "%s", groups.String())
+	if len(p.NSpid) > 0 { // W39-S03
+		ns := func(v []int) string {
+			var b strings.Builder
+			for i, n := range v {
+				if i > 0 {
+					b.WriteByte('\t')
+				}
+				fmt.Fprintf(&b, "%d", n)
+			}
+			return b.String()
+		}
+		line("NStgid", "%s", ns(p.NSpid))
+		line("NSpid", "%s", ns(p.NSpid))
+		line("NSpgid", "%s", ns(p.NSpgid))
+		line("NSsid", "%s", ns(p.NSsid))
+	}
 	if p.State != 'Z' && !p.Kernel {
 		line("VmPeak", "%8d kB", p.SizeBytes>>10)
 		line("VmSize", "%8d kB", p.SizeBytes>>10)

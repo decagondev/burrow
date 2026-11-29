@@ -31,6 +31,14 @@ flowchart LR
 
 ## Open
 
+### BUG-0135: auditshipd's cursor can pass records the collector never received
+- Found: 2026-11-29, W39-S03's suite: audit-ship-smoke on four CPUs under the suite's load; the collector's copy failed auditverify ("seq 66 at place 67, the chain is at 50"). It passed three runs alone; W37-S05 to W39-S02's suites never saw it. Evidence kept in `build/bug-0135/` (the collector's `received.log` and `collector.log`, the serial log).
+- Severity: major (records missing from the shipped copy; the stored log on the disk is whole, and auditverify names the gap, so nothing is silently lost).
+- What happened: the first connection was cut at 40 records as the test asks; the second sent the window again, and the collector logged "10 new, 40 again" (up to record 50) before it ended; auditshipd, stopped with SIGTERM, wrote its cursor at record 67, the last line it had *written* to the socket; the restart shipped from there, so 51..66 were never received.
+- Root cause: open. auditshipd counts a record sent once `Write` returns (ship.go's `sentMac`), and TLS cannot say what was delivered; why the bytes after 50 did not reach the collector (an exit before Burrow's TCP sent its queue, a cut the collector saw, or the collector itself) is not known yet.
+- Fix: open; a cursor that only moves past what the collector acknowledges (its anchors) would hold whatever the cause.
+- Regression: audit-ship-smoke (intermittent under load).
+
 ### BUG-0134: busybox httpd under svc never pledged itself
 - Found: 2026-11-28, W38-S07's sandbox-demo-smoke: the compromised CGI's shell ran. httpd's `pledge` and `unveil` (W38-S04's patch, whose answers it ignores so it also runs on Linux) had been answered `EPERM` all along.
 - Severity: major (a sandboxed service ran without the narrowing it asks for; svc-smoke read only svc's own settings from `/proc`).

@@ -436,4 +436,12 @@ nstest: pidfd ok
 nstest: pivot_root ok
 nstest: user ok
 nstest: ok
+burrow> run /bin/pidnstest
+pidnstest: numbers ok
+pidnstest: orphan ok
+pidnstest: outside ok
+pidnstest: signal ok
+pidnstest: death ok
+pidnstest: proc ok
+pidnstest: ok
 burrow> poweroff

@@ -33,7 +33,7 @@ const (
 	cloneNewPID    = 0x20000000
 	cloneNewNet    = 0x40000000
 	cloneNewAll    = cloneNewTime | cloneNewNS | cloneNewCgroup | cloneNewUTS | cloneNewIPC | cloneNewUser | cloneNewPID | cloneNewNet
-	cloneNewServed = cloneNewNS | cloneNewUTS | cloneNewIPC
+	cloneNewServed = cloneNewNS | cloneNewUTS | cloneNewIPC | cloneNewPID
 	cloneSysvsem   = 0x40000
 )
 
@@ -43,7 +43,8 @@ var nsKinds = []struct {
 	name  string
 	flag  uint64
 	first uint64
-}{{"ipc", cloneNewIPC, 4026531839}, {"mnt", cloneNewNS, 4026531841}, {"uts", cloneNewUTS, 4026531838}}
+}{{"ipc", cloneNewIPC, 4026531839}, {"mnt", cloneNewNS, 4026531841}, {"pid", cloneNewPID, 4026531836},
+	{"pid_for_children", cloneNewPID, 4026531836}, {"uts", cloneNewUTS, 4026531838}}
 
 var lastNS atomic.Uint64 // new parts' numbers, after Linux's initial ones
 
@@ -73,17 +74,22 @@ type Jail struct {
 	mnt *mntNS
 	uts *utsNS
 	ipc *ipcNS
+	pid *pidNS // pid_for_children (W39-S03): where its children are made; nil is the maker's own
 }
 
 // newRootJail is the first jail, over the system's tree.
 func newRootJail(files fs.FS) *Jail {
-	return &Jail{mnt: &mntNS{id: nsKinds[1].first, files: files}, uts: &utsNS{id: nsKinds[2].first},
+	return &Jail{mnt: &mntNS{id: nsKinds[1].first, files: files}, uts: &utsNS{id: nsKinds[4].first},
 		ipc: &ipcNS{id: nsKinds[0].first}}
 }
 
-// part is the id of j's part of kind.
-func (j *Jail) part(kind string) uint64 {
+// part is the id of j's part of kind (pid: the space p is in, W39-S03).
+func (j *Jail) part(kind string, p *Process) uint64 {
 	switch kind {
+	case "pid":
+		return p.pidSpace().id
+	case "pid_for_children":
+		return j.kids(p).id
 	case "ipc":
 		return j.ipc.id
 	case "mnt":
@@ -126,6 +132,9 @@ func (j *Jail) joined(from *Jail, flags uint64) *Jail {
 	}
 	if flags&cloneNewIPC != 0 {
 		n.ipc = from.ipc
+	}
+	if flags&cloneNewPID != 0 {
+		n.pid = from.pid
 	}
 	return &n
 }

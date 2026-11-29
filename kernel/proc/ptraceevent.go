@@ -88,11 +88,15 @@ func (f *follow) attachLocked(c *Thread) {
 // forkEvent stops t, which made child or thread id, for f's event (and
 // PTRACE_EVENT_VFORK_DONE after a vfork: Burrow's parent does not wait).
 func (t *Thread) forkEvent(f *follow, id int, nr uint64) {
-	if !t.ptraceEvent(f.event, uint64(id), int64(nr), uint64(id)) {
+	msg, rax := uint64(id), uint64(t.p.out(id)) // W39-S03: the answer as the caller names the child
+	if tr := t.tracer; tr != nil {
+		msg = uint64(tr.out(id)) // and the message as the tracer does
+	}
+	if !t.ptraceEvent(f.event, msg, int64(nr), rax) {
 		return
 	}
 	if f.event == eventVfork && f.options&(1<<eventVforkDone) != 0 {
-		t.ptraceEvent(eventVforkDone, uint64(id), int64(nr), uint64(id))
+		t.ptraceEvent(eventVforkDone, msg, int64(nr), rax)
 	}
 }
 
@@ -129,7 +133,7 @@ func (t *Thread) execEvent(oldTID int) {
 	switch {
 	case tracer == nil:
 	case options&(1<<eventExec) != 0:
-		t.ptraceEvent(eventExec, uint64(oldTID), sysExecve, 0)
+		t.ptraceEvent(eventExec, uint64(tracer.out(oldTID)), sysExecve, 0)
 	case !seized:
 		t.send(sigTRAP, sigInfo{signo: sigTRAP, code: siUser})
 	}
@@ -159,7 +163,7 @@ func (t *Thread) threadGone(code int) {
 	t.p.mu.Lock()
 	t.p.traced--
 	t.p.mu.Unlock()
-	tracer.send(sigCHLD, chldInfo(t.p, int32(t.TID), cldExited, int32(code)))
+	tracer.send(sigCHLD, chldInfo(t.p, int32(tracer.out(t.TID)), cldExited, int32(code)))
 }
 
 // groupTraceStop is a traced thread's part of a group stop, with r: its

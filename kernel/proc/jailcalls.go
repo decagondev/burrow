@@ -37,7 +37,7 @@ func sysUnshareFn(p *Process, a [6]uint64) (int64, bool) {
 	case flags&cloneNewAll == 0:
 		return ok(0)
 	}
-	j, err := p.jail().with(flags)
+	j, err := p.newJail(flags)
 	if err != nil {
 		return ok(errno(err))
 	}
@@ -50,12 +50,14 @@ type nsFile struct {
 	jail *Jail
 	kind string
 	flag uint64
+	id   uint64
+	pid  *pidNS // a pid or pid_for_children link's space (W39-S03)
 }
 
 func (f *nsFile) Read([]byte) (int, error) { return 0, syscall.EINVAL }
 func (f *nsFile) Close() error             { return nil }
 func (f *nsFile) Stat() (fs.FileInfo, error) {
-	return nsInfo{f.kind, f.jail.part(f.kind)}, nil
+	return nsInfo{f.kind, f.id}, nil
 }
 
 // Ioctl answers NS_GET_NSTYPE.
@@ -91,7 +93,7 @@ func (p *Process) nsFD(name string) (*file, int64) {
 	pid, err := strconv.Atoi(parts[1])
 	s := p.sys
 	s.mu.Lock()
-	q := s.byPID[pid]
+	q := s.byPID[p.procPID(name, pid)] // W39-S03: as the mount numbers it
 	s.mu.Unlock()
 	if err != nil || q == nil {
 		return nil, 0
@@ -103,7 +105,15 @@ func (p *Process) nsFD(name string) (*file, int64) {
 		if q != p && !s.MayTrace(p.caller(), pid) {
 			return nil, -int64(syscall.EACCES)
 		}
-		d := newFile(&nsFile{jail: q.jail(), kind: k.name, flag: k.flag}, nil)
+		j := q.jail()
+		nf := &nsFile{jail: j, kind: k.name, flag: k.flag, id: j.part(k.name, q)}
+		switch k.name {
+		case "pid":
+			nf.pid = q.pidSpace()
+		case "pid_for_children":
+			nf.pid = j.kids(q)
+		}
+		d := newFile(nf, nil)
 		return d, 0
 	}
 	return nil, 0
@@ -124,11 +134,19 @@ func sysSetnsFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(-int64(syscall.EINVAL))
 		}
 		from, flags = f.jail, f.flag
+		if f.pid != nil { // W39-S03: the children's namespace, one at or below the caller's
+			from = &Jail{pid: f.pid}
+		}
 	case *pidfd:
 		if nstype == 0 || nstype&^uint64(cloneNewAll) != 0 {
 			return ok(-int64(syscall.EINVAL))
 		}
 		from, flags = f.target.jail(), nstype
+		if nstype&cloneNewPID != 0 {
+			fj := *from
+			fj.pid = f.target.pidSpace()
+			from = &fj
+		}
 	default:
 		return ok(-int64(syscall.EINVAL))
 	}
@@ -137,6 +155,9 @@ func sysSetnsFn(p *Process, a [6]uint64) (int64, bool) {
 			e = -int64(syscall.EPERM)
 		}
 		return ok(e)
+	}
+	if flags&cloneNewPID != 0 && (from.pid == nil || !from.pid.under(p.pidSpace())) {
+		return ok(-int64(syscall.EINVAL)) // a pid namespace not below the caller's
 	}
 	p.jailPtr.Store(p.jail().joined(from, flags))
 	if flags&cloneNewNS != 0 { // as Linux: the root and cwd become the namespace's "/"

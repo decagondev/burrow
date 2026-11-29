@@ -81,6 +81,13 @@ func (p *Process) schedTarget(pid uint64) int64 {
 	if n < 0 {
 		return -int64(syscall.EINVAL)
 	}
+	if n > 0 { // W39-S03: the caller's number
+		g := p.in(int(n))
+		if g == 0 {
+			return -int64(syscall.ESRCH)
+		}
+		n = int32(g)
+	}
 	if n == 0 || int(n) == p.PID {
 		return 0
 	}

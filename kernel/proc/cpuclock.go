@@ -44,6 +44,9 @@ func (t *Thread) cpuClock(id uint64) (time.Duration, int64) {
 	if c&cpuClockThread != 0 {
 		th := t
 		if who != 0 {
+			if who = t.p.in(who); who == 0 { // W39-S03: the caller's number
+				return 0, -int64(syscall.EINVAL)
+			}
 			t.p.mu.Lock()
 			th = t.p.threads[who]
 			t.p.mu.Unlock()
@@ -54,6 +57,11 @@ func (t *Thread) cpuClock(id uint64) (time.Duration, int64) {
 		ct = th.times()
 	} else {
 		p, s := t.p, t.p.sys
+		if who != 0 {
+			if who = p.in(who); who == 0 { // W39-S03
+				return 0, -int64(syscall.EINVAL)
+			}
+		}
 		if who != 0 && who != p.PID {
 			s.mu.Lock()
 			p = s.byPID[who]

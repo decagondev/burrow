@@ -150,14 +150,14 @@ func (p *Process) live() []*Thread {
 	return out
 }
 
-func sysGettidFn(t *Thread, _ [6]uint64) (int64, bool) { return ok(int64(t.TID)) }
+func sysGettidFn(t *Thread, _ [6]uint64) (int64, bool) { return ok(int64(t.p.out(t.TID))) }
 
 // set_tid_address: where to write 0 and wake a futex when t exits.
 func sysSetTidAddressFn(t *Thread, a [6]uint64) (int64, bool) {
 	t.p.mu.Lock()
 	t.clearTID = a[0]
 	t.p.mu.Unlock()
-	return ok(int64(t.TID))
+	return ok(int64(t.p.out(t.TID)))
 }
 
 // exitThread ends t alone (exit(2)); the last thread to go ends the process.
@@ -189,6 +189,9 @@ func (t *Thread) exitThread(code int) {
 	p.mu.Lock()
 	delete(p.threads, t.TID)
 	p.mu.Unlock()
+	if t.TID != p.PID {
+		p.pidSpace().drop(t.TID) // W39-S03
+	}
 	if err := s.nu.Kill(t.nt); err != nil {
 		s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)
 	}

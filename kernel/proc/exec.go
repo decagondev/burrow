@@ -98,6 +98,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	old := p.mem
 	p.mu.Lock()
 	delete(p.threads, t.TID)
+	if t.TID != p.PID {
+		p.pidSpace().drop(t.TID) // W39-S03: the leader's number is the thread's now
+	}
 	oldTID := t.TID
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
 	t.clearDebug() // W35-S06: a new program starts with no breakpoints
@@ -168,6 +171,9 @@ func (t *Thread) endOthers() {
 			o.wakeLocked() // its blocked handler returns, and answers nobody (BUG-0026)
 			others = append(others, o)
 			delete(p.threads, tid)
+			if tid != p.PID {
+				p.pidSpace().drop(tid) // W39-S03
+			}
 		}
 	}
 	p.mu.Unlock()

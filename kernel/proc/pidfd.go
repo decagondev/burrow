@@ -51,7 +51,7 @@ func sysPidfdOpenFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	s := p.sys
 	s.mu.Lock()
-	target := s.byPID[int(pid)]
+	target := p.lookPID(int(pid)) // W39-S03: the caller's number
 	s.mu.Unlock()
 	if target == nil {
 		return ok(-int64(syscall.ESRCH))
@@ -136,7 +136,7 @@ func (p *Process) pidfdTarget(f *file) (*Process, int64) {
 		return nil, -int64(syscall.EBADF) // not a pidfd, as Linux
 	}
 	p.sys.mu.Lock()
-	q := p.sys.byPID[pid]
+	q := p.sys.byPID[p.procPID(f.path, pid)] // W39-S03: as the mount numbers it
 	p.sys.mu.Unlock()
 	if q == nil {
 		return nil, -int64(syscall.ESRCH)

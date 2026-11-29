@@ -14,7 +14,7 @@ const (
 	nrUnshare, nrSetns, nrPivotRoot, nrPidfdOpen = 272, 308, 155, 434
 	nrSethostname, nrUname, nrShmget             = 170, 63, 29
 	newNS, newUTS, newIPC                        = 0x20000, 0x04000000, 0x08000000
-	newUser, newPID                              = 0x10000000, 0x20000000
+	newUser, newPID, newNet                      = 0x10000000, 0x20000000, 0x40000000
 )
 
 func TestUnshareUTSAndSetns(t *testing.T) {
@@ -60,8 +60,8 @@ func TestUnshareRefusals(t *testing.T) {
 	if e := r.call(p, nrUnshare, newUser); e != -int64(syscall.EINVAL) {
 		t.Errorf("CLONE_NEWUSER = %d, want EINVAL", e)
 	}
-	if e := r.call(p, nrUnshare, newPID); e != -int64(syscall.EINVAL) {
-		t.Errorf("CLONE_NEWPID (S03) = %d", e)
+	if e := r.call(p, nrUnshare, newNet); e != -int64(syscall.EINVAL) {
+		t.Errorf("CLONE_NEWNET (S06) = %d", e)
 	}
 	if e := r.call(p, nrUnshare, 0x400|0x200); e != 0 {
 		t.Errorf("unshare(CLONE_FILES|CLONE_FS) = %d", e)

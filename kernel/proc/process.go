@@ -5,6 +5,7 @@ import (
 	"path"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"burrow/kernel/landlock"
@@ -35,6 +36,7 @@ type Process struct {
 	mmapNext         uint64
 	cwd              string
 	rootDir          atomic.Pointer[string]      // chroot(2) (W39-S01, chroot.go); nil is "/"
+	pidns            *pidNS                      // the pid namespace it is in (W39-S03, pidns.go); nil is the first, never changed
 	jailPtr          atomic.Pointer[Jail]        // its namespaces (W39-S02, jail.go); nil is the system's first
 	umask            uint32                      // umask(2); applied from W19-S04
 	nice             int                         // getpriority/setpriority (priority.go): kept, not weighed
@@ -179,19 +181,20 @@ func (p *Process) exit(code, sig int, reason string) {
 	p.exitCode, p.termSig, p.reason = code, sig, reason
 	tracers := p.endTracedLocked(threads)
 	adopted := false
+	reaper := p.reaperFor() // W39-S03: the namespace's init, else the kernel's
 	var orphans []*Process
 	var deathSigs []int
 	for pid, c := range p.children {
-		c.PPID = 1
-		s.init.children[pid] = c
+		c.PPID = reaper.PID
+		reaper.children[pid] = c
 		adopted = adopted || c.zombie
 		if sig := c.pdeathOf(); sig != 0 && !c.zombie { // W38-S06
 			orphans, deathSigs = append(orphans, c), append(deathSigs, sig)
 		}
 	}
 	p.children = nil
-	if adopted { // zombies it never reaped: init does it now
-		s.init.childExited()
+	if adopted { // zombies it never reaped: the reaper does it now
+		reaper.childExited()
 	}
 	parent := s.byPID[p.PPID]
 	if parent != nil && !parent.zombie {
@@ -199,20 +202,22 @@ func (p *Process) exit(code, sig int, reason string) {
 		parent.childExited()
 	} else {
 		delete(s.byPID, p.PID) // nobody will wait: reaped now
+		p.pidSpace().drop(p.PID)
 	}
 	s.mu.Unlock()
 	sendPdeath(orphans, deathSigs, p.PID)
+	p.endNamespace() // W39-S03: an init takes its namespace with it
 	close(p.done)
 	how, status := int32(cldExited), int32(p.exitCode)
 	if p.termSig != 0 {
 		how, status = cldKilled, int32(p.termSig)
 	}
 	if parent != nil {
-		parent.send(sigCHLD, chldInfo(p, int32(p.PID), how, status))
+		parent.send(sigCHLD, chldInfo(p, int32(parent.out(p.PID)), how, status))
 	}
 	for _, tr := range tracers { // W35-S02: a tracer that is not the parent hears too
 		if tr != parent {
-			tr.send(sigCHLD, chldInfo(p, int32(p.PID), how, status))
+			tr.send(sigCHLD, chldInfo(p, int32(tr.out(p.PID)), how, status))
 		}
 	}
 }
@@ -232,6 +237,16 @@ const (
 // 0 any in our group, < -1 any in group -pid. Blocks unless WNOHANG.
 func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 	p := t.p
+	switch { // W39-S03: the caller's numbers; one it cannot see is no child of its
+	case pid > 0:
+		if pid = int64(p.in(int(pid))); pid == 0 {
+			return -int64(syscall.ECHILD)
+		}
+	case pid < -1:
+		if pid = -int64(p.in(int(-pid))); pid == 0 {
+			return -int64(syscall.ECHILD)
+		}
+	}
 	want := uint64(wExited) | options&wUntraced | options&wContinued // W35-S01
 	w, e := t.waitChild(func(c *Process, id int) bool {
 		return !(pid > 0 && int64(id) != pid || pid == 0 && c.PGID != p.PGID || pid < -1 && int64(c.PGID) != -pid)
@@ -250,5 +265,5 @@ func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 			return errno(err)
 		}
 	}
-	return int64(w.id())
+	return int64(w.seen) // W39-S03: as the waiter names it
 }

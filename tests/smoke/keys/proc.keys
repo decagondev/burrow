@@ -55,6 +55,11 @@ key ret
 wait spinning gone
 type ps | grep -c 'busybox sh'
 key ret
+# W39-S03: busybox unshare makes a pid namespace with a /proc of its own:
+# the shell is pid 1 there, and ps lists the header, sh, ps and wc
+type unshare -p -f --mount-proc sh -c 'echo pid $$; ps | wc -l'
+key ret
+wait pid 1
 type exit
 key ret
 wait burrow>

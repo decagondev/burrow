@@ -53,6 +53,11 @@ const (
 // ptrace(request, pid, addr, data).
 func sysPtraceFn(t *Thread, a [6]uint64) (int64, bool) {
 	req, pid, addr, data := a[0], int(int32(a[1])), a[2], a[3]
+	if pid > 0 { // W39-S03: the tracer's number
+		if pid = t.p.in(pid); pid == 0 {
+			return ok(-int64(syscall.ESRCH))
+		}
+	}
 	switch req {
 	case ptTraceme:
 		return ok(t.traceMe())

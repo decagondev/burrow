@@ -24,7 +24,7 @@ const (
 
 func mountRig(t *testing.T) (*rig, *proc.Process) {
 	r, _ := vfsRig(t)
-	r.sys.AddFSType("tmpfs", func(string, string) (fs.FS, error) { return memfs.New(), nil })
+	r.sys.AddFSType("tmpfs", func(string, string, *proc.Process) (fs.FS, error) { return memfs.New(), nil })
 	return r, r.spawn()
 }
 

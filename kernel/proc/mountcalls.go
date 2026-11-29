@@ -44,8 +44,9 @@ const (
 )
 
 // FSMaker makes a file system for mount(2) from the source it was given (a
-// device such as /dev/vdb, or any name) and its options string.
-type FSMaker func(source, data string) (fs.FS, error)
+// device such as /dev/vdb, or any name) and its options string, for the
+// process by (W39-S03: a proc mount shows by's pid namespace).
+type FSMaker func(source, data string, by *Process) (fs.FS, error)
 
 // AddFSType lets mount(2) make file systems of kind.
 func (s *System) AddFSType(kind string, mk FSMaker) {
@@ -152,7 +153,7 @@ func (p *Process) newMount(m mounter, a [6]uint64, target string, tinfo fs.FileI
 	case !tinfo.IsDir():
 		return -int64(syscall.ENOTDIR)
 	}
-	fsys, err := mk(source, data)
+	fsys, err := mk(source, data, p)
 	if err != nil {
 		return errno(err)
 	}

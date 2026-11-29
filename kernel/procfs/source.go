@@ -27,6 +27,12 @@ type Source interface {
 	MayTrace(c vfs.Caller, pid int) bool
 }
 
+// Local is a Source whose numbers are a pid namespace's (W39-S03): the
+// caller's number there, 0 when it is not in it.
+type Local interface {
+	Local(c vfs.Caller) int
+}
+
 // Proc is one process as /proc/<pid>/ shows it.
 type Proc struct {
 	PID, PPID, PGID, SID int
@@ -50,6 +56,7 @@ type Proc struct {
 	Exe, Cwd             string  // the program's path and the working directory
 	Root                 string  // its root directory (chroot, W39-S01); "" is "/"
 	NS                   []NS    // its namespaces (W39-S02)
+	NSpid, NSpgid, NSsid []int   // its numbers from the mount's pid namespace down (W39-S03)
 	Mounts               []Mount // its mount namespace's table (W39-S02); nil: Source.Mounts
 	Maps                 []Map
 	Kernel               bool

@@ -110,9 +110,10 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	}
 	j := p.jail() // W39-S02: init (pid 1, the kernel's) has the first jail's
 	for _, k := range nsKinds {
-		out.NS = append(out.NS, procfs.NS{Kind: k.name, ID: j.part(k.name)})
+		out.NS = append(out.NS, procfs.NS{Kind: k.name, ID: j.part(k.name, p)})
 	}
 	out.Mounts = mountsOf(j.mnt.files)
+	out.NSpid, out.NSpgid, out.NSsid = p.chain(firstPidNS, p.PID), p.chain(firstPidNS, p.PGID), p.chain(firstPidNS, p.SID) // from the first namespace down (procview.go)
 	if mem != nil && out.State != 'Z' {
 		out.SizeBytes, out.RSSBytes = mem.usage()
 		out.Maps = mem.maps(out.Exe, brkStart, brk)

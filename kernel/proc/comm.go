@@ -94,14 +94,14 @@ func (p *Process) commTarget(name string) (*Thread, bool) {
 	}
 	s := p.sys
 	s.mu.Lock()
-	q := s.byPID[pid]
+	q := s.byPID[p.procPID(name, pid)] // W39-S03: as the mount numbers it
 	s.mu.Unlock()
 	if q == nil {
 		return nil, true
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.threads[tid], true
+	return q.threads[p.procPID(name, tid)], true
 }
 
 // openComm opens a comm file for writing: a file whose writes name the

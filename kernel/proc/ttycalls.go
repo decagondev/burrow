@@ -154,14 +154,14 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(0)
 	case tiocgpgrp:
 		b := make([]byte, 4)
-		le.PutUint32(b, uint32(t.Foreground()))
+		le.PutUint32(b, uint32(p.out(t.Foreground())))
 		return put(b)
 	case tiocspgrp:
 		b := make([]byte, 4)
 		if err := p.mem.CopyIn(a[2], b); err != nil {
 			return ok(errno(err))
 		}
-		t.SetForeground(int(int32(le.Uint32(b))))
+		t.SetForeground(p.in(int(int32(le.Uint32(b))))) // W39-S03: the caller's number
 		return ok(0)
 	case fionread:
 		b := make([]byte, 4)
@@ -169,7 +169,7 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		return put(b)
 	case tiocgsid:
 		b := make([]byte, 4)
-		le.PutUint32(b, uint32(p.SID))
+		le.PutUint32(b, uint32(p.out(p.SID)))
 		return put(b)
 	}
 	if master != nil {
@@ -188,6 +188,16 @@ func sysSetpgidFn(p *Process, a [6]uint64) (int64, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	pid, pgid := int(int32(a[0])), int(int32(a[1]))
+	if pid > 0 { // W39-S03: the caller's numbers
+		if pid = p.in(pid); pid == 0 {
+			return ok(-int64(syscall.ESRCH))
+		}
+	}
+	if pgid > 0 {
+		if pgid = p.in(pgid); pgid == 0 {
+			return ok(-int64(syscall.EPERM))
+		}
+	}
 	if pid == 0 {
 		pid = p.PID
 	}
@@ -213,11 +223,11 @@ func sysGetpgidFn(p *Process, a [6]uint64) (int64, bool) {
 	defer s.mu.Unlock()
 	t := p
 	if a[0] != 0 {
-		if t = s.byPID[int(int32(a[0]))]; t == nil {
+		if t = p.lookPID(int(int32(a[0]))); t == nil {
 			return ok(-int64(syscall.ESRCH))
 		}
 	}
-	return ok(int64(t.PGID))
+	return ok(int64(p.out(t.PGID)))
 }
 
 func sysGetpgrpFn(p *Process, _ [6]uint64) (int64, bool) { return sysGetpgidFn(p, [6]uint64{}) }
@@ -233,7 +243,7 @@ func sysSetsidFn(p *Process, _ [6]uint64) (int64, bool) {
 	}
 	p.SID, p.PGID = p.PID, p.PID
 	p.ctty, p.noCtty = nil, true // a new session has no controlling terminal until TIOCSCTTY (BUG-0117)
-	return ok(int64(p.PID))
+	return ok(int64(p.out(p.PID)))
 }
 
 func sysGetsidFn(p *Process, a [6]uint64) (int64, bool) {
@@ -242,11 +252,11 @@ func sysGetsidFn(p *Process, a [6]uint64) (int64, bool) {
 	defer s.mu.Unlock()
 	t := p
 	if a[0] != 0 {
-		if t = s.byPID[int(int32(a[0]))]; t == nil {
+		if t = p.lookPID(int(int32(a[0]))); t == nil {
 			return ok(-int64(syscall.ESRCH))
 		}
 	}
-	return ok(int64(t.SID))
+	return ok(int64(p.out(t.SID)))
 }
 
 func init() {

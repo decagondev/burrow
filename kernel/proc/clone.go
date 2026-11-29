@@ -31,38 +31,44 @@ const (
 
 // clone(flags, stack, parent_tid, child_tid, tls) on x86-64.
 func sysCloneFn(t *Thread, a [6]uint64) (int64, bool) {
-	flags := a[0]
+	return ok(t.clone(a[0], a[1], a[2], a[3], a[4], a[2], sysClone))
+}
+
+// clone is clone(2) and clone3(2) (W39-S03, clone3.go): the fork shape's
+// pidfd goes to pidfdVA (clone's parent_tid, clone3's own field); nr is
+// the call, for a tracer's events.
+func (t *Thread) clone(flags, stack, parentTID, childTID, tls, pidfdVA uint64, nr uint64) int64 {
 	switch {
 	case flags&clonePidfd != 0 && flags&(cloneThread|cloneParentSettid) != 0:
-		return ok(-int64(syscall.EINVAL)) // a pidfd is a process's; parent_tid holds one of them
+		return -int64(syscall.EINVAL) // a pidfd is a process's; parent_tid holds one of them
 	case flags&cloneThread != 0 && flags&cloneNewAll != 0:
-		return ok(-int64(syscall.EINVAL)) // a thread shares its process's namespaces
+		return -int64(syscall.EINVAL) // a thread shares its process's namespaces
 	case flags&cloneThread == 0: // a new process: fork (CLONE_VM|CLONE_VFORK copies too)
 		var j *Jail
 		if flags&cloneNewAll != 0 { // W39-S02: the child's own namespaces
 			c := t.p.Cred()
 			if e := mayNamespace(&c, flags); e != 0 {
-				return ok(e)
+				return e
 			}
 			var err error
-			if j, err = t.p.jail().with(flags); err != nil {
-				return ok(errno(err))
+			if j, err = t.p.newJail(flags); err != nil {
+				return errno(err)
 			}
 		}
-		pid := t.forkOnto(a[1], cloneEvent(flags), sysClone, j) // on the stack it was given (BUG-0028)
+		pid := t.forkOnto(stack, cloneEvent(flags), nr, j) // on the stack it was given (BUG-0028)
 		if pid > 0 && flags&clonePidfd != 0 {
-			return ok(t.p.forkPidfd(int(pid), a[2]))
+			return t.p.outID(t.p.forkPidfd(int(pid), pidfdVA))
 		}
-		return ok(pid)
+		return t.p.outID(pid) // W39-S03: as the parent names it
 	case flags&threadNeeds != threadNeeds || flags&(cloneFS|cloneFiles) != cloneFS|cloneFiles:
-		return ok(-int64(syscall.EINVAL)) // a thread shares memory, handlers, files and cwd
+		return -int64(syscall.EINVAL) // a thread shares memory, handlers, files and cwd
 	}
 	f := t.followFor(cloneEvent(flags)) // W35-S03: PTRACE_O_TRACECLONE
-	tid := t.cloneThread(flags, a[1], a[2], a[3], a[4], f)
+	tid := t.cloneThread(flags, stack, parentTID, childTID, tls, f)
 	if tid > 0 && f != nil {
-		t.forkEvent(f, int(tid), sysClone)
+		t.forkEvent(f, int(tid), nr)
 	}
-	return ok(tid)
+	return t.p.outID(tid)
 }
 
 // cloneThread starts a thread of t's process from t's registers: RAX 0, the
@@ -89,8 +95,11 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 		regs.Flags = RegsStartHeld
 	}
 	tid := s.newID()
+	if !p.pidSpace().add(tid) { // W39-S03: a number in its pid namespace too
+		return -int64(syscall.ENOMEM)
+	}
 	var word [4]byte
-	binary.LittleEndian.PutUint32(word[:], uint32(tid))
+	binary.LittleEndian.PutUint32(word[:], uint32(p.out(tid)))
 	for _, w := range []struct {
 		flag, va uint64
 	}{{cloneParentSettid, parentTID}, {cloneChildSettid, childTID}} {
@@ -102,6 +111,7 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 	defer s.mu.Unlock()
 	nt, err := s.nu.StartThreadFrom(p.mem.Space(), &regs)
 	if err != nil {
+		p.pidSpace().drop(tid)
 		return errno(err)
 	}
 	c := p.addThread(nt, tid)
@@ -156,6 +166,16 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	if j == nil {
 		j = p.jailPtr.Load()
 	}
+	kids := p.pidSpace() // W39-S03: the child's pid namespace is the parent's pid_for_children
+	if j != nil && j.pid != nil {
+		kids = j.pid
+		cj := *j
+		cj.pid = nil // the child's own children are made in its namespace
+		j = &cj
+	}
+	if kids.level > 0 {
+		c.pidns = kids
+	}
 	c.jailPtr.Store(j) // W39-S02
 	c.nice = p.nice
 	for r, l := range p.rlims {
@@ -182,10 +202,17 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	if f != nil {
 		regs.Flags = RegsStartHeld // stopped for the tracer before it runs
 	}
+	if !kids.add(c.PID) { // its init has ended: Linux answers ENOMEM
+		mem.Close()
+		c.fds.closeAll()
+		return -int64(syscall.ENOMEM)
+	}
+	kids.claimInit(c)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tid, err := s.nu.StartThreadFrom(mem.Space(), &regs)
 	if err != nil {
+		kids.drop(c.PID)
 		mem.Close()
 		c.fds.closeAll()
 		return errno(err)

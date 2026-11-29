@@ -20,6 +20,11 @@ import (
 // affinityOf is the thread a pid names for the caller t, or an errno.
 func (t *Thread) affinityOf(pid uint64) (*Thread, int64) {
 	n := int(int32(pid))
+	if n > 0 { // W39-S03: the caller's number
+		if n = t.p.in(n); n == 0 {
+			return nil, -int64(syscall.ESRCH)
+		}
+	}
 	switch {
 	case n < 0:
 		return nil, -int64(syscall.ESRCH)

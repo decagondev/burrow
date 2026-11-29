@@ -57,6 +57,13 @@ func (p *Process) capTarget(hdr uint64) (*Process, int, int64) {
 	if pid < 0 {
 		return nil, 0, -int64(syscall.EINVAL)
 	}
+	if pid > 0 { // W39-S03: the caller's number
+		g := p.in(int(pid))
+		if g == 0 {
+			return nil, 0, -int64(syscall.ESRCH)
+		}
+		pid = int32(g)
+	}
 	if pid == 0 || int(pid) == p.PID {
 		return p, words, 0
 	}

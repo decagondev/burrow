@@ -65,6 +65,9 @@ func (p *Process) limitTarget(pid uint64) (*Process, int64) {
 	if n < 0 {
 		return nil, -int64(syscall.ESRCH)
 	}
+	if n = p.in(n); n == 0 { // W39-S03: the caller's number
+		return nil, -int64(syscall.ESRCH)
+	}
 	p.sys.mu.Lock()
 	q := p.sys.byPID[n]
 	p.sys.mu.Unlock()

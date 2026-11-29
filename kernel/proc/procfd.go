@@ -71,7 +71,7 @@ func (p *Process) pathlessFD(name string) (*file, int64) {
 	n, err2 := strconv.Atoi(parts[3])
 	s := p.sys
 	s.mu.Lock()
-	q := s.byPID[pid]
+	q := s.byPID[p.procPID(name, pid)] // W39-S03: as the mount numbers it
 	s.mu.Unlock()
 	if err1 != nil || err2 != nil || q == nil {
 		return nil, 0

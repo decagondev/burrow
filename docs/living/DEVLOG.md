@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-29 — W39-S03: pid namespaces
+Did:       pid namespaces (`kernel/proc/pidns.go`: numbers both ways per namespace, translation at every crossing, init's adoption, signal rule and death), `CLONE_NEWPID` through unshare, clone, `clone3` (`clone3.go`) and setns, `/proc` per pid namespace (`procview.go`); `user/pidnstest` in ports-smoke, `unshare -p -f --mount-proc` in proc-smoke.
+Surprise:  pidnstest's first boot failed three cases that the host tests passed: a wait in a namespace answered 0, because the reap released the child's number before the answer was translated; the host tests never waited. The fix takes the waiter's number first. Also found in passing: `/proc/<pid>/task/<tid>/mem` unlocked a nil process when the tid was not the process's.
+Learned:   keeping global numbers inside and translating only at the edges kept the change to the crossings (about 40 places, each one line); PIT-161's danger is the places that compute a number late, after a lookup or a reap, not the ones that read it.
+Suite:     `make ACCEL=kvm test-par`: 132 of 133 jobs passed. audit-ship-smoke on four CPUs failed: the shipped copy missed records 51..66 (BUG-0135, open: auditshipd's cursor passed what the collector received). It passed alone three times, `SMP=4 make ACCEL=kvm audit-ship-smoke`; nothing in S03 touches auditshipd or the network.
+Next:      S04, cgroup v2's pids and memory.
+Links:     W39, PIT-161, BUG-0135
+
 ## 2026-11-29 — W39-S02: the jail: mount, UTS and IPC namespaces
 Did:       a `Jail` per process with mount, UTS and IPC parts (`kernel/proc/jail.go`), mount namespaces as copied VFS views (`kernel/vfs/views.go`), `unshare`, `setns` (ns descriptors and pidfds), `pivot_root` and `clone`'s `CLONE_NEW*` (`jailcalls.go`), `/proc/<pid>/ns`; busybox `unshare`, `nsenter`; `user/nstest` in ports-smoke.
 Surprise:  nothing broke on the first run of nstest on Burrow; the work was in moving the system-wide state (the tree, the names, SysV and `/dev/shm`) behind the process, 47 places and five `System` methods that had read `s.files` for a caller. Unmounting by "made after it" stopped working once pivot_root moves mounts, so descendants are now found by parent links, which also makes crun's `pivot_root(".", ".")` and `umount2(".", MNT_DETACH)` work.
