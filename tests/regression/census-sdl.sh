@@ -6,6 +6,7 @@
 # and sdltest through SDL's OpenGL renderer on Mesa, since W40-S06 DOSBox
 # Staging (the dynamic core: sbtone, FreeDOS's TREE and MEM, then its exit),
 # since W40-S07 ScummVM (Beneath a Steel Sky and Flight of the Amazon Queen),
+# since W40-S08 Amiberry (an A1200 booting AROS, interpreted and on the JIT),
 # on the host's Xvfb under strace -f, through musl's loader with the tree's libraries, as burrow
 # would run them. The host has no OSS device, so SDL's audio runs on its
 # disk driver into a file (its thread and timing calls); /dev/dsp's own
@@ -38,7 +39,7 @@ for _ in $(seq 50); do DISPLAY=$D xdotool getdisplaygeometry > /dev/null 2>&1 &&
 run() {
   local name=$1 title=$2
   shift 2
-  (cd "$E/share/sdl-tests" && env -i PATH=/usr/bin:/bin HOME="$WORK" DISPLAY=$D LD_LIBRARY_PATH="$E/lib" \
+  (cd "$E/share/sdl-tests" && env -i PATH=/usr/bin:/bin HOME="$WORK" DISPLAY=$D LD_LIBRARY_PATH="$E/lib" ${RUN_ENV:-} \
     SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$WORK/audio.raw" strace -f -qq -o "$B/census-sdl-$name.strace" "$@") \
     > "$B/census-sdl-$name.out" 2>&1 &
   local pid=$!
@@ -102,6 +103,14 @@ if [ -x "$E/bin/scummvm" ]; then # W40-S07: ScummVM and its two freeware games, 
     WAIT_S=15 run scummvm-$g scummvm "$E/bin/scummvm" --config="$WORK/scummvm.ini" $g
     f=sky.dsk; [ $g = sky ] || f=queen.1 # its output is buffered, and it may be killed: its game's data file read
     grep -q "$f" "$B/census-sdl-scummvm-$g.strace" || { echo "SDL CENSUS FAIL: ScummVM did not start $g:"; tail -20 "$B/census-sdl-scummvm-$g.out"; exit 1; }
+  done
+fi
+if [ -x "$E/bin/amiberry" ]; then # W40-S08: Amiberry booting AROS, when make amiberry built it
+  mkdir -p "$WORK/amiberry/conf" "$WORK/.local/share/amiberry/whdboot" # with no whdboot Amiberry fetches WHDLoad with wget
+  for c in a1200 a1200-jit; do
+    sed "s|/opt/emu|$E|g" "$E/share/amiga/$c.uae" > "$WORK/amiberry/conf/$c.uae"
+    RUN_ENV="AMIBERRY_HOME_DIR=$WORK/amiberry AMIBERRY_CONFIG_DIR=$WORK/amiberry/conf AMIBERRY_DATA_DIR=$E/share/amiberry/data"       WAIT_S=60 run amiberry-$c amiberry "$E/bin/amiberry" -G -f "$WORK/amiberry/conf/$c.uae"
+    grep -q "S/Startup-Sequence" "$B/census-sdl-amiberry-$c.strace" || { echo "SDL CENSUS FAIL: Amiberry did not boot AROS ($c):"; tail -20 "$B/census-sdl-amiberry-$c.out"; exit 1; }
   done
 fi
 sort -u "$B/census-sdl.seen.all" > "$B/census-sdl.seen"

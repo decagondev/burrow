@@ -74,7 +74,7 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 	if flags&mapShared != 0 { // shared anonymous memory: an unnamed object fork shares (W18-S03)
 		return ok(p.mmapShared(newShmObj(p.sys.nu, "", int64(n)), 0, n, pr, prot&7 == 0, flags&mapFixed != 0, addr))
 	}
-	addr, e := p.pickAddr(addr, n, flags&mapFixed != 0)
+	addr, e := p.pickAddrFlags(addr, n, flags)
 	if e != 0 {
 		return ok(e)
 	}
@@ -104,7 +104,7 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 	case flags&mapShared != 0 && prot&protWrite != 0:
 		return -int64(syscall.ENODEV)
 	}
-	addr, e := p.pickAddr(addr, n, flags&mapFixed != 0)
+	addr, e := p.pickAddrFlags(addr, n, flags)
 	if e != 0 {
 		return e
 	}
@@ -120,8 +120,12 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 }
 
 // pickAddr chooses where n bytes go: addr itself for MAP_FIXED (what was
-// there is unmapped), else the next free range above mmapBase.
+// there is unmapped), else a free hint (mmaphint.go), else the next free
+// range above mmapBase.
 func (p *Process) pickAddr(addr, n uint64, fixed bool) (uint64, int64) {
+	if !fixed && addr != 0 {
+		return p.pickAddrFlags(addr, n, 0)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if fixed {
@@ -131,8 +135,12 @@ func (p *Process) pickAddr(addr, n uint64, fixed bool) (uint64, int64) {
 		p.mem.Unmap(addr, n) // MAP_FIXED replaces what was there
 		return addr, 0
 	}
-	for p.mem.Mapped(p.mmapNext, 1) { // skip MAP_FIXED leftovers
-		p.mmapNext += PageSize
+	for { // skip MAP_FIXED leftovers and mappings made at hints, all of the range
+		end, busy := p.mem.busyEnd(p.mmapNext, n)
+		if !busy {
+			break
+		}
+		p.mmapNext = pageUp(end) + PageSize
 	}
 	addr = p.mmapNext
 	p.mmapNext += n + PageSize // one unmapped guard page between mappings

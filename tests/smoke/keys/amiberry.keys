@@ -1,0 +1,110 @@
+# Amiberry on Burrow (W40-S08): go-dev.img with the X and EMUDATA disks and
+# an AC'97 recorded, no tablet: the Amiga's mouse is relative, so the PS/2
+# mouse drives it (after a first click captures it, a move of (dx, dy) moves
+# the Amiga pointer (dx, 2*dy) on the screen). In dwm, an A1200 boots AROS
+# from its Live CD system twice, interpreted and on the JIT: each time AROS
+# says a line at boot (Paula, recorded: checkwav.py), the Workbench is up
+# (a pixel of an icon), Wanderer's menu (the right button held at the
+# screen's title bar) opens a Shell window, and echo answers in it. F12
+# opens Amiberry's GUI, Esc goes back, F11 (amiberry.quit_amiberry) quits.
+# Then on the console through SDL's burrowfb, on the JIT and fullscreen,
+# the same Shell.
+# Amiberry's log (--log) goes to a file (its standard output is block
+# buffered on a pipe), and after each run two of its lines to the serial line.
+# Expect files: tests/smoke/expect/amiberry.txt, amiberry.screen.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (for c in a1200 a1200-jit; do /opt/emu/bin/amiberry-run $c --log > /tmp/am-$c.log 2>&1; grep -a -m1 "FS: mounted virtual unit" /tmp/am-$c.log; grep -a -m1 "MMU=0, JIT=" /tmp/am-$c.log; echo amiberry: $c do''ne; done) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo amiberry: x11 go''ne
+key ret
+# the Workbench: the Install icon's arrow (the interpreter takes longest)
+waitpixel 325 210 #6688bb
+sleep 2
+screendump build/screen-amiberry-wb.ppm
+# keyslint: typed into Amiberry (AROS)
+# a click captures the mouse; the pointer is at the screen's top left
+click left
+sleep 1
+mouse 30 0
+sleep 1
+press right
+sleep 1
+mouse 0 10
+sleep 1
+screendump build/screen-amiberry-menu.ppm
+mouse 0 33
+sleep 1
+release right
+# the Shell's title bar
+waitpixel 240 137 #6688bb
+# the Shell draws its title before it reads keys (a loaded host)
+sleep 4
+# echocheck: off (typed into AROS: no echo on the serial line)
+type echo burrow
+key ret
+# echocheck: on
+# echo's answer, black
+waitpixel 196 191 #000000
+screendump build/screen-amiberry-shell.ppm
+key f12
+sleep 4
+screendump build/screen-amiberry-gui.ppm
+key esc
+sleep 3
+key f11
+wait amiberry: a1200 done
+waitpixel 325 210 #6688bb
+sleep 2
+screendump build/screen-amiberry-jit-wb.ppm
+click left
+sleep 1
+mouse 30 0
+sleep 1
+press right
+sleep 1
+mouse 0 43
+sleep 1
+release right
+waitpixel 240 137 #6688bb
+# the Shell draws its title before it reads keys (a loaded host)
+sleep 4
+# echocheck: off (typed into AROS: no echo on the serial line)
+type echo jit
+key ret
+# echocheck: on
+# echo's answer, black
+waitpixel 196 191 #000000
+screendump build/screen-amiberry-jit-shell.ppm
+key f11
+wait amiberry: a1200-jit done
+key alt-shift-q
+wait amiberry: x11 gone
+type unset DISPLAY; /opt/emu/bin/amiberry-run a1200-jit --log > /tmp/am-console.log 2>&1; grep -a -m1 "FS: mounted virtual unit" /tmp/am-console.log; grep -a -m1 "MMU=0, JIT=" /tmp/am-console.log; echo amiberry: console go''ne
+key ret
+# fullscreen on the console (amiberry-run): scaled to the screen, the mouse
+# captured from the start
+waitpixel 301 167 #6688bb
+sleep 2
+screendump build/screen-amiberry-console-wb.ppm
+mouse 30 0
+sleep 1
+press right
+sleep 1
+mouse 0 53
+sleep 1
+release right
+sleep 6
+# echocheck: off (typed into AROS: no echo on the serial line)
+type echo console
+key ret
+# echocheck: on
+sleep 3
+screendump build/screen-amiberry-console-shell.ppm
+key f11
+wait amiberry: console gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

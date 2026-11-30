@@ -1,0 +1,4 @@
+; User-Startup - Burrow's addition to AROS's Live CD system (W40-S08): at
+; every boot AROS says a line through narrator.device, which plays on the
+; emulated Paula (the smoke records it). Docs: WAVE-40-sdl-emulators.md.
+Say "Hello from Burrow"

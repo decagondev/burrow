@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-30 — W40-S08: Amiberry and AROS
+Did:       `make amiberry` (Amiberry 7.1.1 with FLAC and mpg123, AROS's m68k Live CD system unpacked by `scripts/isoextract.py`), `mmap` address hints, `MAP_FIXED_NOREPLACE` and `MAP_32BIT` (`kernel/proc/mmaphint.go`), relative mouse mode in burrowfb, Amiberry in `make sdl-census`, `make amiberry-smoke`.
+Surprise:  Burrow ignored `mmap` hints, and Amiberry reserves the Amiga's memory with them below 4 GiB; the next-free search also looked only at a range's first page (now all of it, `busyEnd`). AROS's nightly boot floppy wants the Live CD, and the 2025 ROMs Amiberry ships crash the 2026 system; the Live CD's own ROMs boot it. Wanderer needs an FPU, and fails opening a drawer on a 68020, 68030 and 68040 alike, on the host too, so the smoke opens a Shell from its menu. Amiberry sizes its reservation from the RAM, so a 1 GiB guest leaves Zorro III memory outside it and the JIT faults. Amiberry runs `wget` for WHDLoad files and `cp` through `system()` unless their folders exist, asks SDL only for an accelerated renderer, and captures the mouse only in a focused window: on the console it runs fullscreen. Its standard output is block-buffered on a pipe, so the smoke reads its log from a file after each run. QEMU's `mouse_move` goes to the tablet when there is one, so this smoke has none.
+Learned:   An emulated Amiga wants a relative mouse: after the capture click a PS/2 move of (dx, dy) moves the pointer (dx, 2dy) on the screen. `CPU=..., JIT=` in Amiberry's log tells the interpreter from the JIT; "JIT: Installing" appears either way.
+Suite:     `make ACCEL=kvm test-par`: 149 jobs, 13 failed, 109.8 min, on a host shared with a transcription that held half its CPUs for the first hour: eight boots failed the Go kernel's timing self-tests (sleep 111-120 ms against 100-110), `cache-demo-smoke` went over its warm budgets, `qt-smoke` timed out twice, `mesa-smoke` lost its emu-data.img to a build writing the tree beside it, and `1/amiberry-smoke` typed into AROS's Shell before it read keys (the keys now wait 4 s and then for echo's answer); all 13 passed alone, one at a time, `1/amiberry-smoke` with the new waits.
+Next:      S09, 86Box.
+Links:     W40
+
 ## 2026-11-30 — W40-S07: ScummVM
 Did:       `make scummvm` (ScummVM 2026.4.0 with two engines, libvorbis, Beneath a Steel Sky's CD and Flight of the Amazon Queen's floppy freeware releases), ScummVM in `make sdl-census`, `make scummvm-smoke`.
 Surprise:  Both of FOTAQ's talkie releases are MP3 inside (the `queen.1c` header's compression byte), so the floppy release it is. Exploratory boots run by hand outside make lost `ACCEL=kvm` and `SMP=4`: on TCG FOTAQ sat on its copyright screen and Ctrl-Q seemed not to quit, both only slowness. On the console burrowfb draws the game one pixel up and left of where X puts it in its window.

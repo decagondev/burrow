@@ -1,0 +1,34 @@
+# Pixels of Amiberry in make amiberry-smoke (W40-S08,
+# tests/smoke/keys/amiberry.keys). In dwm Amiberry's window floats at
+# (113,85): AROS's Workbench (the Install icon's blue arrow, the screen
+# title bar, the grey backdrop); Wanderer's menu held open (its title
+# highlighted where the screen title bar was); the Shell it opened (blue
+# title bar, echo's answer in black, the prompt's blue); Amiberry's GUI
+# (F12); the same Workbench and Shell on the JIT. On the console Amiberry is
+# fullscreen, scaled to 1024x768: the Workbench and the Shell again, checked
+# in flat areas (the scaling blends edges).
+size  build/screen-amiberry-wb.ppm 1024 768
+pixel build/screen-amiberry-wb.ppm 325 210 #6688bb
+pixel build/screen-amiberry-wb.ppm 500 135 #eeeeee
+pixel build/screen-amiberry-wb.ppm 600 400 #999999
+pixel build/screen-amiberry-menu.ppm 192 128 #6688bb
+pixel build/screen-amiberry-menu.ppm 256 130 #6688bb
+pixel build/screen-amiberry-menu.ppm 500 200 #999999
+pixel build/screen-amiberry-shell.ppm 240 137 #6688bb
+pixel build/screen-amiberry-shell.ppm 196 191 #000000
+pixel build/screen-amiberry-shell.ppm 210 207 #6688bb
+pixel build/screen-amiberry-shell.ppm 500 400 #999999
+pixel build/screen-amiberry-gui.ppm 600 300 #dedede
+pixel build/screen-amiberry-gui.ppm 160 120 #6289bd
+pixel build/screen-amiberry-jit-wb.ppm 325 210 #6688bb
+pixel build/screen-amiberry-jit-wb.ppm 500 135 #eeeeee
+pixel build/screen-amiberry-jit-shell.ppm 240 137 #6688bb
+pixel build/screen-amiberry-jit-shell.ppm 196 191 #000000
+pixel build/screen-amiberry-jit-shell.ppm 210 207 #6688bb
+pixel build/screen-amiberry-console-wb.ppm 300 175 #6688bb
+pixel build/screen-amiberry-console-wb.ppm 600 60 #eeeeee
+pixel build/screen-amiberry-console-wb.ppm 700 500 #999999
+pixel build/screen-amiberry-console-shell.ppm 400 62 #6688bb
+pixel build/screen-amiberry-console-shell.ppm 600 70 #6688bb
+pixel build/screen-amiberry-console-shell.ppm 700 300 #999999
+pixel build/screen-amiberry-console-shell.ppm 955 300 #6688bb

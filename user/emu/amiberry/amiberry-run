@@ -1,0 +1,26 @@
+#!/bin/busybox sh
+# amiberry-run - Amiberry on Burrow (W40-S08): starts /opt/emu/bin/amiberry
+# with its home, configurations and saves in a writable directory
+# ($AMIBERRY_HOME, else /tmp/amiberry) and its data from /opt/emu. An
+# argument names one of /opt/emu/share/amiga's configurations (a1200,
+# a1200-jit: an A1200 booting AROS's Live CD system), started at once
+# without the GUI; with none Amiberry opens its GUI. Under X it opens a
+# window, on the console it draws on /dev/fb0 through SDL's burrowfb.
+# Never writes outside $AMIBERRY_HOME.
+# Docs: docs/06-guides/PORTING.md (SDL), WAVE-40-sdl-emulators.md (S08).
+D="${AMIBERRY_HOME:-/tmp/amiberry}"
+mkdir -p "$D/conf" "$D/saves" "$D/amiberry/whdboot" # with no whdboot Amiberry fetches WHDLoad with wget
+# its controllers, copied here, else Amiberry runs cp -R through system()
+[ -d "$D/amiberry/controllers" ] || cp -R /opt/emu/share/amiberry/controllers "$D/amiberry/"
+export AMIBERRY_HOME_DIR="$D" AMIBERRY_CONFIG_DIR="$D/conf" AMIBERRY_DATA_DIR=/opt/emu/share/amiberry/data
+export HOME="$D" XDG_CONFIG_HOME="$D" XDG_DATA_HOME="$D" XDG_CACHE_HOME="$D"
+if [ -n "$1" ] && [ -f "/opt/emu/share/amiga/$1.uae" ]; then
+  c="$1"
+  shift
+  cp "/opt/emu/share/amiga/$c.uae" "$D/conf/$c.uae"
+  # on the console, fullscreen: SDL on /dev/fb0 scales it to the screen, and
+  # Amiberry captures the mouse from the start (a window there never would)
+  [ -n "$DISPLAY" ] || set -- "$@" -s gfx_fullscreen_amiga=true
+  exec /opt/emu/bin/amiberry -G -f "$D/conf/$c.uae" "$@"
+fi
+exec /opt/emu/bin/amiberry "$@"

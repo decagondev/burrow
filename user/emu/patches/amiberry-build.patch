@@ -1,0 +1,115 @@
+Amiberry 7.1.1 needs four changes for Burrow (W40-S08). With libserialport
+off, custom.cpp still calls serial_rbf_change(), whose serial.h it includes
+only with SERIAL_PORT, which only USE_LIBSERIALPORT defines: the call is
+made only with the serial port emulated, as the include is. With pcap off,
+amiberry_uaenet.cpp declares ethernet_paused only with WITH_UAENET_PCAP but
+sets it in ethernet_pause() and ethernet_reset() either way: it gets a
+declaration without pcap too. On musl the x86-64 JIT's context macros must
+say ucontext_t, not struct ucontext_t (musl's struct is __ucontext). And
+Amiberry asks SDL only for an accelerated renderer, which SDL on /dev/fb0
+(burrowfb) does not have: when there is none it takes any, as SDL programs
+usually do.
+
+--- a/src/custom.cpp
++++ b/src/custom.cpp
+@@ -8836,9 +8836,11 @@
+ 
+ static void intreq_checks(uae_u16 oldreq, uae_u16 newreq)
+ {
++#ifdef SERIAL_PORT
+ 	if ((oldreq & 0x0800) != (newreq & 0x0800)) {
+ 		serial_rbf_change((newreq & 0x0800) ? 1 : 0);
+ 	}
++#endif
+ }
+ 
+ static void event_doint_delay_do_ext(uae_u32 v)
+--- a/src/osdep/amiberry_uaenet.cpp
++++ b/src/osdep/amiberry_uaenet.cpp
+@@ -414,6 +414,10 @@
+ 
+ #endif // WITH_UAENET_PCAP
+ 
++#ifndef WITH_UAENET_PCAP
++static int ethernet_paused;
++#endif
++
+ // Pause ethernet operations
+ void ethernet_pause(int pause)
+ {
+--- a/src/jit/x86/exception_handler.cpp
++++ b/src/jit/x86/exception_handler.cpp
+@@ -193,23 +193,23 @@
+ 
+ typedef void *CONTEXT_T;
+ #define HAVE_CONTEXT_T 1
+-#define CONTEXT_RIP(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RIP])
+-#define CONTEXT_RAX(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RAX])
+-#define CONTEXT_RCX(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RCX])
+-#define CONTEXT_RDX(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RDX])
+-#define CONTEXT_RBX(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RBX])
+-#define CONTEXT_RSP(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RSP])
+-#define CONTEXT_RBP(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RBP])
+-#define CONTEXT_RSI(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RSI])
+-#define CONTEXT_RDI(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_RDI])
+-#define CONTEXT_R8(context)  (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R8])
+-#define CONTEXT_R9(context)  (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R9])
+-#define CONTEXT_R10(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R10])
+-#define CONTEXT_R11(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R11])
+-#define CONTEXT_R12(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R12])
+-#define CONTEXT_R13(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R13])
+-#define CONTEXT_R14(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R14])
+-#define CONTEXT_R15(context) (((struct ucontext_t *) context)->uc_mcontext.gregs[REG_R15])
++#define CONTEXT_RIP(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RIP])
++#define CONTEXT_RAX(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RAX])
++#define CONTEXT_RCX(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RCX])
++#define CONTEXT_RDX(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RDX])
++#define CONTEXT_RBX(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RBX])
++#define CONTEXT_RSP(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RSP])
++#define CONTEXT_RBP(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RBP])
++#define CONTEXT_RSI(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RSI])
++#define CONTEXT_RDI(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_RDI])
++#define CONTEXT_R8(context)  (((ucontext_t *) context)->uc_mcontext.gregs[REG_R8])
++#define CONTEXT_R9(context)  (((ucontext_t *) context)->uc_mcontext.gregs[REG_R9])
++#define CONTEXT_R10(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_R10])
++#define CONTEXT_R11(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_R11])
++#define CONTEXT_R12(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_R12])
++#define CONTEXT_R13(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_R13])
++#define CONTEXT_R14(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_R14])
++#define CONTEXT_R15(context) (((ucontext_t *) context)->uc_mcontext.gregs[REG_R15])
+ 
+ #endif
+ 
+--- a/src/osdep/amiberry_gfx.cpp
++++ b/src/osdep/amiberry_gfx.cpp
+@@ -356,6 +356,8 @@
+ 	{
+ 		Uint32 flags = SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC;
+ 		mon->amiga_renderer = SDL_CreateRenderer(mon->amiga_window, -1, flags);
++		if (mon->amiga_renderer == nullptr) // no accelerated renderer (SDL on /dev/fb0): any
++			mon->amiga_renderer = SDL_CreateRenderer(mon->amiga_window, -1, 0);
+ 		check_error_sdl(mon->amiga_renderer == nullptr, "Unable to create a renderer:");
+ 	}
+ 	DPIHandler::set_render_scale(mon->amiga_renderer);
+--- a/src/osdep/gui/main_window.cpp
++++ b/src/osdep/gui/main_window.cpp
+@@ -346,6 +346,8 @@
+ 	if (mon->gui_renderer == nullptr)
+ 	{
+ 		mon->gui_renderer = SDL_CreateRenderer(mon->gui_window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
++		if (mon->gui_renderer == nullptr) // no accelerated renderer (SDL on /dev/fb0): any
++			mon->gui_renderer = SDL_CreateRenderer(mon->gui_window, -1, 0);
+ 		check_error_sdl(mon->gui_renderer == nullptr, "Unable to create a renderer:");
+ 	}
+ 	DPIHandler::set_render_scale(mon->gui_renderer);
+--- a/src/osdep/gui/ShowMessage.cpp
++++ b/src/osdep/gui/ShowMessage.cpp
+@@ -119,6 +119,8 @@
+ 	if (mon->gui_renderer == nullptr)
+ 	{
+ 		mon->gui_renderer = SDL_CreateRenderer(mon->gui_window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
++		if (mon->gui_renderer == nullptr) // no accelerated renderer (SDL on /dev/fb0): any
++			mon->gui_renderer = SDL_CreateRenderer(mon->gui_window, -1, 0);
+ 		check_error_sdl(mon->gui_renderer == nullptr, "Unable to create a renderer:");
+ 		SDL_RenderSetLogicalSize(mon->gui_renderer, GUI_WIDTH, GUI_HEIGHT);
+ 	}

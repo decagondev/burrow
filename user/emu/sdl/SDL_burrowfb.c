@@ -59,6 +59,15 @@ static Uint32 BURROWFB_Format(const struct fb_var_screeninfo *v)
     return SDL_PIXELFORMAT_UNKNOWN;
 }
 
+/* Relative mouse mode (W40-S08: Amiberry captures the mouse with it): a
+ * mouse's evdev events are relative already and nothing on the console
+ * needs hiding or warping, so there is nothing to switch. */
+static int BURROWFB_SetRelativeMouseMode(SDL_bool enabled)
+{
+    (void)enabled;
+    return 0;
+}
+
 static int BURROWFB_VideoInit(_THIS)
 {
     struct fb_var_screeninfo v;
@@ -101,6 +110,7 @@ static int BURROWFB_VideoInit(_THIS)
     }
     SDL_AddDisplayMode(&_this->displays[0], &mode);
     SDL_EVDEV_Init();
+    SDL_GetMouse()->SetRelativeMouseMode = BURROWFB_SetRelativeMouseMode;
     return 0;
 }
 

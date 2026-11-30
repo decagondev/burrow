@@ -19,3 +19,10 @@ func LockMem(m *Mem) (unlock func()) {
 
 // QuickFill is Mem.quickFill (W36-S02).
 func (m *Mem) QuickFill(va uint64, write bool) bool { return m.quickFill(va, write) }
+
+// PickAddr runs mmap's choice of address (W40-S08, mmaphint.go) for a
+// process whose memory is m and whose next free address is mmapBase.
+func PickAddr(m *Mem, addr, n, flags uint64) (uint64, int64) {
+	p := &Process{mem: m, mmapNext: mmapBase}
+	return p.pickAddrFlags(addr, n, flags)
+}

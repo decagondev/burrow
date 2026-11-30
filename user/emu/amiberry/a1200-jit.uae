@@ -1,0 +1,40 @@
+; a1200-jit.uae - an A1200 for Amiberry on Burrow (W40-S08): AGA, a 68020
+; with a 68882 (AROS's Wanderer needs an FPU), 2 MiB of chip and 8 MiB of Zorro II fast memory, AROS's
+; ROMs, and AROS's Live CD system (a directory) as the boot volume DH0:,
+; read-only (AROS copies its fonts into RAM: then nothing writes to /opt/emu).
+; The CPU on the JIT (cachesize 8192 KiB); a1200.uae is the same machine interpreted.
+; Docs: docs/04-plan/waves/WAVE-40-sdl-emulators.md (S08).
+config_description=Burrow: A1200 with AROS, on the JIT
+use_gui=no
+amiberry.quit_amiberry=F11
+chipset=aga
+chipset_compatible=A1200
+cpu_type=68020
+cpu_model=68020
+cpu_speed=max
+cpu_compatible=false
+cpu_24bit_addressing=false
+fpu_model=68882
+chipmem_size=4
+fastmem_size=8
+z3mem_size=0
+kickstart_rom_file=/opt/emu/share/amiga/aros/boot/amiga/aros-rom.bin
+kickstart_ext_rom_file=/opt/emu/share/amiga/aros/boot/amiga/aros-ext.bin
+filesystem2=ro,DH0:AROS Live CD:/opt/emu/share/amiga/aros,0
+nr_floppies=0
+cachesize=8192
+comp_trustbyte=indirect
+comp_trustword=indirect
+comp_trustlong=indirect
+comp_trustnaddr=indirect
+comp_nf=true
+comp_constjump=true
+gfx_width=720
+gfx_height=568
+gfx_width_windowed=720
+gfx_height_windowed=568
+gfx_fullscreen_amiga=false
+gfx_linemode=double
+sound_output=exact
+sound_frequency=22050
+sound_channels=stereo

@@ -70,3 +70,4 @@ getxattr 191  # W40-S06: DOSBox, as fsetxattr
 getcwd 79  # W40-S06: DOSBox
 openat 257  # W40-S06: DOSBox
 utimensat 280  # W40-S06: DOSBox dates a file a DOS program writes
+lstat 6  # W40-S08: Amiberry's directory file system (AROS's Live CD system as DH0:)

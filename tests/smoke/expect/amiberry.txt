@@ -1,0 +1,10 @@
+FS: mounted virtual unit DH0
+MMU=0, JIT=0.
+amiberry: a1200 done
+FS: mounted virtual unit DH0
+MMU=0, JIT=CPU/FPU=8192.
+amiberry: a1200-jit done
+amiberry: x11 gone
+FS: mounted virtual unit DH0
+MMU=0, JIT=CPU/FPU=8192.
+amiberry: console gone

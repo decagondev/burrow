@@ -81,7 +81,7 @@ func (p *Process) mmapDevice(fd, off, n uint64, flags uint64, pr Prot, fixed boo
 	if off%PageSize != 0 || off > size || n > pageUp(size)-off {
 		return -int64(syscall.EINVAL)
 	}
-	addr, err := p.pickAddr(addr, n, fixed)
+	addr, err := p.pickAddrFlags(addr, n, flags)
 	if err != 0 {
 		return err
 	}
