@@ -1,0 +1,15 @@
+#!/bin/busybox sh
+# dosbox-run - DOSBox Staging on Burrow (W40-S06): copies the DOS programs
+# of /opt/emu/share/dos (tests/emu/dos's and FreeDOS's TREE and MEM) into a
+# writable directory ($DOSDIR, else /tmp/dos), mounts it as C: and starts
+# dosbox with /opt/emu/share/dos/dosbox.conf, its own configuration kept
+# in /tmp; further arguments go to dosbox (-c "command" runs a command
+# after the mount). Under X it opens a window, on the console it draws on
+# /dev/fb0 through SDL's burrowfb. Never writes outside $DOSDIR and /tmp.
+# Docs: docs/06-guides/PORTING.md (SDL), WAVE-40-sdl-emulators.md (S06).
+S=/opt/emu/share/dos
+D="${DOSDIR:-/tmp/dos}"
+mkdir -p "$D" /tmp/dosbox-config
+cp "$S"/*.com "$S"/freedos/* "$D"/ 2> /dev/null
+export XDG_CONFIG_HOME=/tmp/dosbox-config
+exec /opt/emu/bin/dosbox --noprimaryconf --nolocalconf --conf "$S/dosbox.conf" -c "mount c $D" -c "c:" "$@"

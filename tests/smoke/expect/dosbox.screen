@@ -1,0 +1,57 @@
+# Pixels of bars.com's mode 13h in DOSBox Staging (W40-S06,
+# tests/smoke/keys/dosbox.keys): eight bars of the default VGA palette, 80
+# pixels wide when DOSBox doubles them; in dwm a floating window at
+# (193,145) with the bars at y 185-585, then the same through SDL's OpenGL
+# output on Mesa (DOSBox's CRT colour profile shifts the colours), then on
+# the console through burrowfb at (0,56). Append-only.
+size  build/screen-dosbox-bars.ppm 1024 768
+pixel build/screen-dosbox-bars.ppm 240 300 #ffffff
+pixel build/screen-dosbox-bars.ppm 320 300 #ffff55
+pixel build/screen-dosbox-bars.ppm 400 300 #55ffff
+pixel build/screen-dosbox-bars.ppm 480 300 #55ff55
+pixel build/screen-dosbox-bars.ppm 560 300 #ff55ff
+pixel build/screen-dosbox-bars.ppm 640 300 #ff5555
+pixel build/screen-dosbox-bars.ppm 720 300 #5555ff
+pixel build/screen-dosbox-bars.ppm 800 300 #000000
+pixel build/screen-dosbox-bars.ppm 240 560 #ffffff
+pixel build/screen-dosbox-bars.ppm 320 560 #ffff55
+pixel build/screen-dosbox-bars.ppm 400 560 #55ffff
+pixel build/screen-dosbox-bars.ppm 480 560 #55ff55
+pixel build/screen-dosbox-bars.ppm 560 560 #ff55ff
+pixel build/screen-dosbox-bars.ppm 640 560 #ff5555
+pixel build/screen-dosbox-bars.ppm 720 560 #5555ff
+pixel build/screen-dosbox-bars.ppm 800 560 #000000
+size  build/screen-dosbox-bars-gl.ppm 1024 768
+pixel build/screen-dosbox-bars-gl.ppm 240 300 #f2fbff
+pixel build/screen-dosbox-bars-gl.ppm 320 300 #f4fa4a
+pixel build/screen-dosbox-bars-gl.ppm 400 300 #53faff
+pixel build/screen-dosbox-bars-gl.ppm 480 300 #58f94f
+pixel build/screen-dosbox-bars-gl.ppm 560 300 #eb4eff
+pixel build/screen-dosbox-bars-gl.ppm 640 300 #ed4b4b
+pixel build/screen-dosbox-bars-gl.ppm 720 300 #3e4aff
+pixel build/screen-dosbox-bars-gl.ppm 800 300 #000000
+pixel build/screen-dosbox-bars-gl.ppm 240 560 #f2fbff
+pixel build/screen-dosbox-bars-gl.ppm 320 560 #f4fa4a
+pixel build/screen-dosbox-bars-gl.ppm 400 560 #53faff
+pixel build/screen-dosbox-bars-gl.ppm 480 560 #58f94f
+pixel build/screen-dosbox-bars-gl.ppm 560 560 #eb4eff
+pixel build/screen-dosbox-bars-gl.ppm 640 560 #ed4b4b
+pixel build/screen-dosbox-bars-gl.ppm 720 560 #3e4aff
+pixel build/screen-dosbox-bars-gl.ppm 800 560 #000000
+size  build/screen-dosbox-console.ppm 1024 768
+pixel build/screen-dosbox-console.ppm 40 100 #ffffff
+pixel build/screen-dosbox-console.ppm 120 100 #ffff55
+pixel build/screen-dosbox-console.ppm 200 100 #55ffff
+pixel build/screen-dosbox-console.ppm 280 100 #55ff55
+pixel build/screen-dosbox-console.ppm 360 100 #ff55ff
+pixel build/screen-dosbox-console.ppm 440 100 #ff5555
+pixel build/screen-dosbox-console.ppm 520 100 #5555ff
+pixel build/screen-dosbox-console.ppm 600 100 #000000
+pixel build/screen-dosbox-console.ppm 40 420 #ffffff
+pixel build/screen-dosbox-console.ppm 120 420 #ffff55
+pixel build/screen-dosbox-console.ppm 200 420 #55ffff
+pixel build/screen-dosbox-console.ppm 280 420 #55ff55
+pixel build/screen-dosbox-console.ppm 360 420 #ff55ff
+pixel build/screen-dosbox-console.ppm 440 420 #ff5555
+pixel build/screen-dosbox-console.ppm 520 420 #5555ff
+pixel build/screen-dosbox-console.ppm 600 420 #000000

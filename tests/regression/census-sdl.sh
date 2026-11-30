@@ -3,8 +3,9 @@
 # build/emu-root's sdltest (a key, a click, q) and SDL's testsprite2 (a few
 # seconds of sprites, then a polite close), and since W40-S04 Chocolate
 # Doom (E1M1) and OpenTyrian (its title) when built, since W40-S05 glxgears
-# and sdltest through SDL's OpenGL renderer on Mesa, on the host's Xvfb under
-# strace -f, through musl's loader with the tree's libraries, as burrow
+# and sdltest through SDL's OpenGL renderer on Mesa, since W40-S06 DOSBox
+# Staging (the dynamic core: sbtone, FreeDOS's TREE and MEM, then its exit),
+# on the host's Xvfb under strace -f, through musl's loader with the tree's libraries, as burrow
 # would run them. The host has no OSS device, so SDL's audio runs on its
 # disk driver into a file (its thread and timing calls); /dev/dsp's own
 # calls are Doom's (W22). Compares the names of their own calls
@@ -51,6 +52,10 @@ run() {
   if [ "$name" = sdltest ]; then
     sleep 1 # the window can be found before it is mapped (SetInputFocus: BadMatch)
     DISPLAY=$D xdotool windowfocus --sync "$w" sleep 2 key Right mousemove --window "$w" 300 200 click 1 sleep 1 key q
+  elif [ "$name" = dosbox ]; then
+    # DOSBox leaves by its own -c exit (a window destroyed under it ends in
+    # SIGSEGV at its exit, on Linux too)
+    for _ in $(seq 600); do kill -0 "$pid" 2> /dev/null || break; sleep 0.2; done
   else
     sleep 5
     DISPLAY=$D xdotool windowclose "$w" 2> /dev/null || kill "$pid"
@@ -82,6 +87,12 @@ if [ -x "$E/bin/glxgears" ]; then # W40-S05: OpenGL in software, when make mesa 
   run glxgears glxgears "$E/bin/glxgears"
   run sdltest-gl sdltest env SDLTEST_GL=1 "$E/bin/sdltest"
   grep -q "sdltest: renderer opengl" "$B/census-sdl-sdltest-gl.out" || { echo "SDL CENSUS FAIL: sdltest drew no OpenGL:"; cat "$B/census-sdl-sdltest-gl.out"; exit 1; }
+fi
+if [ -x "$E/bin/dosbox" ]; then # W40-S06: DOSBox Staging, when make dosbox built it
+  mkdir -p "$WORK/dos" "$WORK/dosbox-config"
+  cp "$E"/share/dos/*.com "$E"/share/dos/freedos/* "$WORK/dos/"
+  run dosbox org.dosbox_staging.dosbox_staging env XDG_CONFIG_HOME="$WORK/dosbox-config" "$E/bin/dosbox" --noprimaryconf     --nolocalconf --conf "$E/share/dos/dosbox.conf" --set core=dynamic -c "mount c $WORK/dos" -c c: -c sbtone     -c "tree /f > tree.txt" -c "mem > mem.txt" -c exit
+  grep -q "Directory PATH listing" "$WORK/dos/TREE.TXT" || { echo "SDL CENSUS FAIL: DOSBox ran no TREE:"; tail -20 "$B/census-sdl-dosbox.out"; exit 1; }
 fi
 sort -u "$B/census-sdl.seen.all" > "$B/census-sdl.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-sdl.expected"

@@ -1,0 +1,46 @@
+# DOSBox Staging on Burrow (W40-S06): go-dev.img with the X and EMUDATA
+# disks and an AC'97 recorded. In dwm: a uinput pad made first (padtest
+# play presses A again and again), then dosbox-run on the dynamic core runs
+# joy.com (the game port's button 1 from the pad), bars.com (mode 13h,
+# checked by pixel, left by a key), sbtone.com (a Sound Blaster 16 tone,
+# measured by checkwav.py), FreeDOS's TREE and MEM into files, exit; then
+# again with SDL's OpenGL output on Mesa for the bars. On the console,
+# through burrowfb: the bars again. DOSBox's own log goes to the serial
+# line through /dev/tty1, which is what the waits read.
+# Expect files: tests/smoke/expect/dosbox.txt, dosbox.screen.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/xfocus -w -t 300 org.dosbox_staging.dosbox_staging > /dev/tty1 & (/bin/padtest play 300 12 a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait > /dev/null & P=$!; sleep 2; DOSDIR=/tmp/dos /opt/emu/bin/dosbox-run --set core=dynamic -c joy -c "config -get cpu core > core.txt" -c bars -c sbtone -c "tree /f > tree.txt" -c "mem > mem.txt" -c exit; kill $P; cat /tmp/dos/JOY.TXT /tmp/dos/CORE.TXT /tmp/dos/TREE.TXT /tmp/dos/MEM.TXT; echo dosbox: run 1 do''ne; /opt/emu/bin/dosbox-run --set output=opengl -c bars -c exit; echo dosbox: x11 do''ne) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo dosbox: x11 go''ne
+key ret
+wait xfocus: org.dosbox_staging.dosbox_staging
+# joy.com ends at the pad's first A after it starts (what it saw is in
+# JOY.TXT, shown after DOSBox exits); bars.com draws next
+wait graphics mode 13h
+sleep 2
+screendump build/screen-dosbox-bars.ppm
+# keyslint: typed into X (DOSBox)
+key spc
+wait dosbox: run 1 done
+# the OpenGL output on Mesa
+wait graphics mode 13h
+sleep 2
+screendump build/screen-dosbox-bars-gl.ppm
+key spc
+wait dosbox: x11 done
+key alt-shift-q
+wait dosbox: x11 gone
+# the console, through burrowfb
+type unset DISPLAY; DOSDIR=/tmp/dosc /opt/emu/bin/dosbox-run -c bars -c exit 2>&1 | tee /tmp/dosbox-console.log; echo dosbox: console go''ne
+key ret
+wait graphics mode 13h
+sleep 2
+screendump build/screen-dosbox-console.ppm
+key spc
+wait dosbox: console gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

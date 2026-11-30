@@ -1,0 +1,17 @@
+# Ordered markers for make dosbox-smoke (W40-S06, tests/smoke/keys/dosbox.keys). Append-only.
+xfocus: org.dosbox_staging.dosbox_staging
+256-colour graphics mode 13h
+SB16: Resetting DSP
+joy: button 1 pressed
+dynamic
+Directory PATH listing for Volume C_DRIVE
+SBTONE.COM
+Total memory       16,384K
+dosbox: run 1 done
+OPENGL: Version: 4.6, GLSL version: 4.60, vendor: Mesa
+256-colour graphics mode 13h
+dosbox: x11 done
+dosbox: x11 gone
+SDL: burrowfb video initialised
+256-colour graphics mode 13h
+dosbox: console gone

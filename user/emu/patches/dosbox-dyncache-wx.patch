@@ -1,0 +1,19 @@
+# dosbox-dyncache-wx.patch - DOSBox Staging's dynamic core maps its code cache
+# writable only; with per-page W^X each page is made writable or executable
+# before use, and W^X refuses both at once (W40-S06). Applied by scripts/dosbox.sh.
+--- a/src/cpu/dyn_cache.h
++++ b/src/cpu/dyn_cache.h
+@@ -980,7 +980,13 @@
+ 			cache_code_start_ptr = static_cast<uint8_t *>(lp_vmem);
+ #elif defined(HAVE_MMAP)
+ 			int map_flags = MAP_PRIVATE | MAP_ANON;
++#if C_PER_PAGE_W_OR_X
++			// Burrow (W40-S06): never writable and executable at once;
++			// each page is made one or the other before it is used
++			int prot_flags = PROT_READ | PROT_WRITE;
++#else
+ 			int prot_flags = PROT_READ | PROT_WRITE | PROT_EXEC;
++#endif
+ #if defined(HAVE_MAP_JIT)
+ 			map_flags |= MAP_JIT;
+ #endif

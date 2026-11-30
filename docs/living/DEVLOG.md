@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-30 — W40-S06: DOSBox Staging
+Did:       `make dosbox` (DOSBox Staging 0.83.1 with eight libraries it needed, FreeDOS's TREE and MEM, three DOS programs of our own), DOSBox in `make sdl-census`, `make dosbox-smoke`.
+Surprise:  0.83 still ships meson files, but they are stale, and its CMake insists on ALSA, Munt and FluidSynth; two small patches and a FluidSynth without glib. W^X caught DOSBox's dynamic core as PIT-166 expected, but only its first map: the core already flips each page between writable and executable, so one line keeps the recompiler. The game port read a press before the pad made one: presses from before DOSBox's window opened reach it as it starts, so `joy.com` lets 3 s pass first.
+Learned:   DOSBox's own log on standard output is the easiest way to follow it from a smoke (its mode changes are logged); a DOS program reports back through a file on the mounted directory.
+Suite:     `make ACCEL=kvm test-par`: 145 jobs, 0 failed (dosbox-smoke on both CPU counts), 74.2 min.
+Next:      S07, ScummVM.
+Links:     W40, PIT-166, PIT-169
+
 ## 2026-11-30 — W40-S05: Mesa's software OpenGL
 Did:       `make mesa` (LLVM 22's X86 back end for musl, Mesa 26.2 with llvmpipe and softpipe behind GLX over Xlib, GLU, glxinfo, glxgears), SDL with GLX, sdltest through SDL's OpenGL renderer, `sched_setscheduler`/`sched_setparam`, `make mesa-smoke`, `make mesa-bench`, sendkeys' `keyuntil`.
 Surprise:  W^X caught Mesa on the first boot, as PIT-166 said it might, but not LLVM: LLVM's JIT writes and then makes code read-execute, while Mesa's old SSE vertex translator keeps a 10 MiB heap mapped writable and executable at once; one line of a patch picks the generic translator. The build was the rest: LLVM's host tablegen built with the cross compiler from the environment, Mesa wanting libxshmfence and bison for a GLX that uses neither, mesa-demos wanting libglvnd's glx.pc. And once SDL had OpenGL, the games smoke lost an Esc now and then while Doom was still loading.

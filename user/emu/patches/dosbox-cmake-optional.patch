@@ -1,0 +1,27 @@
+# dosbox-cmake-optional.patch - DOSBox Staging's CMake build without ALSA
+# (Burrow has OSS) and without Munt unless MT-32 emulation is on (W40-S06).
+# Applied by scripts/dosbox.sh.
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -402,7 +402,9 @@
+ set(C_CORESERVICES   "${DOSBOX_PLATFORM_MACOS}")
+ 
+ # Linux
+-set(C_ALSA "${DOSBOX_PLATFORM_LINUX}")
++# Burrow (W40-S06): ALSA is optional; Burrow has OSS only
++option(OPT_ALSA "Enable ALSA MIDI support" "${DOSBOX_PLATFORM_LINUX}")
++set(C_ALSA "${OPT_ALSA}")
+ 
+ # Windows
+ if (DOSBOX_PLATFORM_WINDOWS)
+@@ -462,7 +464,9 @@
+ find_package(iir REQUIRED)
+ find_package(PNG REQUIRED)
+ find_package(OpenGL REQUIRED)
+-find_package(MT32Emu REQUIRED)
++if (OPT_MT32EMU) # Burrow (W40-S06): only with MT-32 emulation
++  find_package(MT32Emu REQUIRED)
++endif()
+ find_package(FluidSynth REQUIRED CONFIG)
+ if (C_ALSA)
+   find_package(ALSA REQUIRED)
