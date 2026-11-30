@@ -13,6 +13,13 @@ The keys file is a small script, one step per line ('#' comments):
     waitpixel <x> <y> <#rrggbb>
                    dump the screen until pixel (x, y) has that colour: for a
                    guest that shows progress only on screen, without a race
+    keyuntil <key> <x> <y> <#rrggbb>
+    keyuntil <key> text <text>
+                   press the key, and again every few seconds, until pixel
+                   (x, y) has that colour, or <text> appears in the serial
+                   log as a wait would find it (W40-S05: a program that
+                   drops a key sent while it is busy; only for a key whose
+                   second press would do no harm before the first's answer)
     mouse <dx> <dy> move the PS/2 mouse (screen directions: dy > 0 is down)
     click <button>  press and release left, right or middle
     press <button>  hold that button down (mouse steps then drag); release <button> lets go
@@ -117,6 +124,9 @@ def wait_for_file(path, deadline):
         last = size
         time.sleep(0.1)
     raise SystemExit(f'sendkeys: QEMU never wrote {path}')
+
+
+KEYUNTIL_RETRY_S = 4.0  # how long keyuntil waits for the screen before pressing again
 
 
 def pixel(path, x, y):
@@ -270,6 +280,28 @@ def main():
                             break
                         if time.time() > deadline:
                             raise SystemExit(f'sendkeys: pixel ({x},{y}) never became {want}')
+                        time.sleep(0.2)
+                elif op == 'keyuntil':
+                    name, rest = arg.split(None, 1)
+                    probe = os.path.abspath(log + '.probe.ppm')
+                    next_press = 0.0
+                    while True:
+                        if time.time() >= next_press:
+                            press(name)  # again if the guest never answered (a key lost)
+                            next_press = time.time() + KEYUNTIL_RETRY_S
+                        if rest.startswith('text '):  # text in the serial log, after the last wait
+                            with open(log, 'rb') as f:
+                                i = f.read().find(rest[5:].encode(), cursor)
+                            if i >= 0:
+                                cursor = i + len(rest) - 5
+                                break
+                        else:
+                            x, y, want = rest.split()
+                            dump(probe)
+                            if pixel(probe, int(x), int(y)) == want.lower():
+                                break
+                        if time.time() > deadline:
+                            raise SystemExit(f'sendkeys: {name} never brought {rest}')
                         time.sleep(0.2)
                 else:
                     raise SystemExit(f'sendkeys: unknown step {line!r}')

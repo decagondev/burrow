@@ -4,7 +4,9 @@
 # SDL2_image (PNG) and SDL2_ttf (over FreeType), and the X client libraries
 # SDL links, cross-built for musl with W30's GCC 14 as shared libraries
 # under /opt/emu (found through their rpath, as GTK's under /opt/gtk);
-# SDL's own test programs and user/emu/*.c in /opt/emu/bin. Downloads go
+# SDL's own test programs and user/emu/*.c in /opt/emu/bin. Mesa's GL
+# headers (only its headers: make mesa builds Mesa) let SDL build its GLX
+# support, which loads libGL.so.1 when a program asks for OpenGL (W40-S05). Downloads go
 # once into $EMU_CACHE/dl (default ~/.cache/burrow-emu) and are refused
 # unless their sha256 matches the pin (SDL's tarballs as first downloaded
 # on 2026-11-29; the X sources from ~/.cache/burrow-x11 and FreeType,
@@ -36,6 +38,7 @@ SOURCES="
 - SDL2_net-2.2.0.tar.gz 4e4a891988316271974ff4e9585ed1ef729a123d22c08bd473129179dc857feb https://github.com/libsdl-org/SDL_net/releases/download/release-2.2.0/SDL2_net-2.2.0.tar.gz
 - SDL2_image-2.8.8.tar.gz 2213b56fdaff2220d0e38c8e420cbe1a83c87374190cba8c70af2156097ce30a https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.8/SDL2_image-2.8.8.tar.gz
 - SDL2_ttf-2.24.0.tar.gz 0b2bf1e7b6568adbdbc9bb924643f79d9dedafe061fa1ed687d1d9ac4e453bfd https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.24.0/SDL2_ttf-2.24.0.tar.gz
+- mesa-26.2.8.tar.xz 58878dbad3a4bf7ec29639f5db8e2905631a52169729282a2f2614adf3cecbcf https://archive.mesa3d.org/mesa-26.2.8.tar.xz
 G freetype-2.15.0.tar.xz 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5 -
 G libpng-1.6.59.tar.xz d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389 -
 G libXrandr-1.5.5.tar.xz 72b922c2e765434e9e9f0960148070bd4504b288263e2868a4ccce1b7cf2767a -

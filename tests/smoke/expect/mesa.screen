@@ -1,0 +1,10 @@
+# Pixels of sdltest drawn through SDL's OpenGL renderer on Mesa's llvmpipe
+# (W40-S05, tests/smoke/keys/mesa.keys): the same as sdl.screen's software
+# drawing. Append-only.
+size  build/screen-mesa-sdltest.ppm 1024 768
+pixel build/screen-mesa-sdltest.ppm 192 184 #005577
+pixel build/screen-mesa-sdltest.ppm 193 185 #203060
+pixel build/screen-mesa-sdltest.ppm 820 200 #203060
+pixel build/screen-mesa-sdltest.ppm 350 345 #e02020
+pixel build/screen-mesa-sdltest.ppm 400 560 #30c040
+pixel build/screen-mesa-sdltest.ppm 832 584 #30c040

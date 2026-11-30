@@ -1,0 +1,27 @@
+# Mesa's software OpenGL on Burrow (W40-S05): go-dev.img with the X and
+# EMUDATA disks. In dwm: glxinfo names llvmpipe, and softpipe with
+# GALLIUM_DRIVER=softpipe; glxgears runs for 12 s and prints its frame
+# rate; sdltest draws its pattern through SDL's OpenGL renderer, which must
+# give sdl-smoke's pixels. xfocus reports sdltest's window on the console.
+# Expect files: tests/smoke/expect/mesa.txt, mesa.screen.
+wait burrow>
+screen 1024 768
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (E=/opt/emu/bin; $E/glxinfo -B | grep -a 'renderer string'; GALLIUM_DRIVER=softpipe $E/glxinfo -B | grep -a 'renderer string'; $E/glxgears & sleep 12; kill $!; /opt/x11/bin/xfocus -w -t 300 sdltest & SDLTEST_GL=1 $E/sdltest) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo mesa: go''ne
+key ret
+wait xfocus: sdltest
+wait sdltest: tone done
+sleep 1
+screendump build/screen-mesa-sdltest.ppm
+# keyslint: typed into X (sdltest)
+key q
+wait sdltest: bye
+key alt-shift-q
+wait mesa: gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

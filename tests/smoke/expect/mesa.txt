@@ -1,0 +1,9 @@
+# Ordered markers for make mesa-smoke (W40-S05, tests/smoke/keys/mesa.keys). Append-only.
+OpenGL renderer string: llvmpipe
+OpenGL renderer string: softpipe
+frames in 5.0 seconds
+sdltest: video x11 audio dsp
+sdltest: renderer opengl
+sdltest: tone done
+sdltest: bye
+mesa: gone

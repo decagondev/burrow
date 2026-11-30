@@ -147,3 +147,34 @@ func TestSchedAndMembarrier(t *testing.T) {
 		t.Errorf("membarrier GLOBAL = %d, want EINVAL", e)
 	}
 }
+
+// W40-S05: sched_setscheduler and sched_setparam (llvmpipe's SCHED_IDLE).
+func TestSchedSetscheduler(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	r.put(p, scratch, []byte{0, 0, 0, 0})
+	for _, policy := range []uint64{0, 3, 5, 5 | 0x40000000} {
+		if e := r.call(p, 144, 0, policy, scratch); e != 0 {
+			t.Errorf("sched_setscheduler(policy %#x, 0) = %d", policy, e)
+		}
+	}
+	if e := r.call(p, 142, uint64(p.PID), scratch); e != 0 {
+		t.Errorf("sched_setparam(0) = %d", e)
+	}
+	if e := r.call(p, 145, 0); e != 0 {
+		t.Errorf("sched_getscheduler after SCHED_IDLE = %d, want SCHED_OTHER still", e)
+	}
+	r.put(p, scratch, []byte{10, 0, 0, 0})
+	if e := r.call(p, 144, 0, 1, scratch); e != -int64(syscall.EPERM) {
+		t.Errorf("sched_setscheduler(SCHED_FIFO, 10) = %d, want EPERM", e)
+	}
+	if e := r.call(p, 144, 0, 0, scratch); e != -int64(syscall.EINVAL) {
+		t.Errorf("sched_setscheduler(SCHED_OTHER, 10) = %d, want EINVAL", e)
+	}
+	if e := r.call(p, 144, 0, 7, scratch); e != -int64(syscall.EINVAL) {
+		t.Errorf("sched_setscheduler(policy 7) = %d, want EINVAL", e)
+	}
+	if e := r.call(p, 144, 999, 0, scratch); e != -int64(syscall.ESRCH) {
+		t.Errorf("sched_setscheduler(999) = %d, want ESRCH", e)
+	}
+}

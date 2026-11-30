@@ -49,3 +49,19 @@ inotify_init1 294
 getdents64 217  # W40-S04: the SDL games: OpenTyrian lists its data, Chocolate Doom makes its config directory
 mkdir 83
 unlink 87
+fallocate 285  # W40-S05: Mesa's shader cache, llvmpipe and glxgears
+flock 73
+ftruncate 77
+getegid 108
+geteuid 107
+getgid 104
+getrandom 318
+getuid 102
+memfd_create 319
+rename 82
+sched_getaffinity 204
+sched_setaffinity 203
+sched_setscheduler 144  # llvmpipe's threads ask for SCHED_IDLE (proc/schedpolicy.go)
+statfs 137
+sysinfo 99
+write 1

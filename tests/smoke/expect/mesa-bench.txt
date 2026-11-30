@@ -1,0 +1,4 @@
+# Ordered markers for make mesa-bench (W40-S05, tests/smoke/keys/mesa-bench.keys); the numbers are checked by tests/smoke/mesa-budgets.py. Append-only.
+frames in 5.0 seconds
+frames in 5.0 seconds
+bench gone

@@ -12,42 +12,41 @@ key ret
 wait built-in shell
 type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (/opt/x11/bin/xfocus -w -t 300 chocolate-doom; /opt/x11/bin/xfocus -w -t 300 opentyrian) > /dev/tty1 & (/opt/emu/bin/cdoom; /opt/emu/bin/tyrian) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo games: go''ne
 key ret
+# Doom drops keys sent before its loop starts: its last start-up line, its
+# window (mapped after it), a moment, then each key pressed until a pixel
+# of what it opens shows (keyuntil: a key lost is pressed again): the main
+# menu's NEW GAME, Choose Episode, Choose Skill Level, E1M1's first view
+wait ST_Init: Init status bar.
 wait xfocus: chocolate-doom
-sleep 6
+sleep 3
 # keyslint: typed into X (Chocolate Doom)
-key esc
-sleep 1
-key ret
-sleep 1
-key ret
-sleep 1
-key ret
-sleep 5
+keyuntil esc 482 302 #fc0000
+keyuntil ret 456 240 #0000fc
+keyuntil ret 404 182 #fc0000
+keyuntil ret 513 245 #141414
+sleep 2
 screendump build/screen-games-doom-e1m1.ppm
-key esc
-sleep 1
+# out through the menu: Quit Game (up from New Game), its prompt (a random
+# message of one to three lines, so no pixel marks it), y until OpenTyrian,
+# which starts next, has its window
+keyuntil esc 482 302 #fc0000
 key up
 sleep 1
 key ret
-sleep 1
-key y
-wait xfocus: opentyrian
-# OpenTyrian: its logo turns into the main menu by itself; each menu is
-# waited for by a pixel of its own before Enter (the intro swallows keys):
+sleep 2
+keyuntil y text xfocus: opentyrian
+# OpenTyrian: its logo turns into the main menu by itself; each Enter is
+# pressed until a pixel of the next menu shows (the intro swallows keys):
 # start a new game, one player, the first episode, the difficulty; at the
 # game menu, Play Next Level (four down, a second apart: OpenTyrian drops
 # quick repeats) and the Tyrian location start the first level
 waitpixel 629 248 #8a6541
 sleep 1
 screendump build/screen-games-tyrian-title.ppm
-key ret
-waitpixel 449 227 #c39649
-key ret
-waitpixel 344 227 #c39649
-key ret
-waitpixel 365 227 #c39649
-key ret
-waitpixel 671 206 #c39251
+keyuntil ret 449 227 #c39649
+keyuntil ret 344 227 #c39649
+keyuntil ret 365 227 #c39649
+keyuntil ret 671 206 #c39251
 sleep 1
 screendump build/screen-games-tyrian-menu.ppm
 key down

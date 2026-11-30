@@ -7,13 +7,16 @@
  * "sdltest: bye" on q or a window close. Since W40-S03 it opens each game
  * controller SDL finds ("sdltest: pad <name>") and echoes its buttons
  * ("sdltest: pad button a") and its sticks past half way ("sdltest: pad
- * axis leftx +"), which also move the square. Must never depend on a driver: it
+ * axis leftx +"), which also move the square. With SDLTEST_GL set (W40-S05)
+ * it draws through SDL's OpenGL renderer and says which ("sdltest: renderer
+ * opengl"); the pixels are the same. Must never depend on a driver: it
  * runs on X11, on the console (burrowfb, S02) and on the host's Xvfb for
  * the census. Built by scripts/sdl-libs.sh against the staged SDL.
  * Docs: docs/04-plan/waves/WAVE-40-sdl-emulators.md (S01). */
 #include <SDL.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { WIDTH = 640, HEIGHT = 400, SQUARE = 120, TONE_HZ = 440, RATE_HZ = 48000, TONE_MS = 1500 };
@@ -77,8 +80,10 @@ int main(int argc, char **argv)
         printf("sdltest: SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
-    SDL_Window *w = SDL_CreateWindow("sdltest", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, WIDTH, HEIGHT, 0);
-    SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE) : NULL;
+    int gl = getenv("SDLTEST_GL") != NULL; /* W40-S05: draw through SDL's OpenGL renderer (Mesa) */
+    SDL_Window *w = SDL_CreateWindow("sdltest", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, WIDTH, HEIGHT,
+                                     gl ? SDL_WINDOW_OPENGL : 0);
+    SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, gl ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) : NULL;
     if (!r) {
         printf("sdltest: no window: %s\n", SDL_GetError());
         return 1;
@@ -87,6 +92,11 @@ int main(int argc, char **argv)
     draw(r, sx, sy);
     SDL_AudioDeviceID dev = open_tone();
     printf("sdltest: video %s audio %s\n", SDL_GetCurrentVideoDriver(), dev ? SDL_GetCurrentAudioDriver() : "none");
+    if (gl) {
+        SDL_RendererInfo info;
+        SDL_GetRendererInfo(r, &info);
+        printf("sdltest: renderer %s\n", info.name);
+    }
     fflush(stdout);
     int told = 0, running = 1, axis_dir[SDL_CONTROLLER_AXIS_MAX] = { 0 };
     while (running) {

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-30 — W40-S05: Mesa's software OpenGL
+Did:       `make mesa` (LLVM 22's X86 back end for musl, Mesa 26.2 with llvmpipe and softpipe behind GLX over Xlib, GLU, glxinfo, glxgears), SDL with GLX, sdltest through SDL's OpenGL renderer, `sched_setscheduler`/`sched_setparam`, `make mesa-smoke`, `make mesa-bench`, sendkeys' `keyuntil`.
+Surprise:  W^X caught Mesa on the first boot, as PIT-166 said it might, but not LLVM: LLVM's JIT writes and then makes code read-execute, while Mesa's old SSE vertex translator keeps a 10 MiB heap mapped writable and executable at once; one line of a patch picks the generic translator. The build was the rest: LLVM's host tablegen built with the cross compiler from the environment, Mesa wanting libxshmfence and bison for a GLX that uses neither, mesa-demos wanting libglvnd's glx.pc. And once SDL had OpenGL, the games smoke lost an Esc now and then while Doom was still loading.
+Learned:   llvmpipe on four CPUs under KVM draws glxgears at a third of the host's rate (227 against 672 frames a second), drawn into Xorg's framebuffer through Xlib; a smoke that drives a game must expect a key to be dropped while the game is busy and press it again.
+Suite:     `make ACCEL=kvm test-par`: 143 jobs, 0 failed, 73.1 min.
+Next:      S06, DOSBox Staging.
+Links:     W40, PIT-166
+
 ## 2026-11-29 — W40-S04: SDL games
 Did:       `make sdl-games` (Chocolate Doom 3.1.1 with Freedoom and its OPL music, OpenTyrian 2.1 with Tyrian's freeware data; `scripts/sdl-games.sh`, launchers `cdoom` and `tyrian`, Doom's configs in `user/emu/doom`), `padtest play` with steps, both games in the SDL census, `make sdl-games-smoke`.
 Surprise:  every snag was in the games' setup, none in Burrow: a launcher on `#!/bin/sh` ran Burrow's own small shell, which waited on its input; Chocolate Doom's quit sat on its ENDOOM screen waiting for a key (it looked like a spin: SDL's subsystems going up and down for each poll), and it looks for a gamepad only with `use_joystick 1` and a GUID set; SDL2_mixer's CMake file named `/opt/emu/lib` on the build machine; OpenTyrian's intro eats a variable number of Enters, so the smoke waits for each menu's pixels.

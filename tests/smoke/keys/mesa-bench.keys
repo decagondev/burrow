@@ -1,0 +1,15 @@
+# make mesa-bench (W40-S05): glxgears for 22 s in dwm on go-dev.img with
+# the X and EMUDATA disks; tests/smoke/mesa-budgets.py compares its last
+# frame rate with the host's (tests/smoke/mesa-bench.sh).
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (/opt/emu/bin/glxgears & sleep 22; kill $!) > /dev/tty1 2>&1 & /opt/x11/bin/dwm & sleep 30; kill %1 %3; wait; echo bench go''ne
+key ret
+wait bench gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

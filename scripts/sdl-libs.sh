@@ -28,6 +28,14 @@ fi
 auto libpng libpng-1.6.59
 auto freetype freetype-2.15.0 --with-zlib=yes --with-png=yes --with-harfbuzz=no --with-brotli=no --with-bzip2=no
 
+# W40-S05: Mesa's GL and KHR headers, so SDL builds GLX in (make mesa
+# installs the same ones with Mesa).
+mkdir -p "$STAGE$P/include/GL" "$STAGE$P/include/KHR"
+cp "$CACHE"/src/mesa-26.2.8/include/GL/{gl.h,glext.h,glx.h,glxext.h} "$STAGE$P/include/GL/"
+cp "$CACHE"/src/mesa-26.2.8/include/KHR/khrplatform.h "$STAGE$P/include/KHR/"
+[ -f "$CACHE/stamp/emu-SDL2-gl" ] || rm -f "$CACHE/stamp/emu-SDL2" # built before it had the headers
+touch "$CACHE/stamp/emu-SDL2-gl"
+
 # W40-S02: Burrow's console driver (user/emu/sdl) into SDL's tree, the
 # patch once per unpacked tree; SDL is built again when either changes.
 S="$CACHE/src/SDL2-2.32.10"
@@ -43,7 +51,7 @@ fbsum=$(cat "$ROOT"/user/emu/sdl/* | sha256sum | cut -c1-16)
 # SDL2: X11 linked, OSS, OpenGL loaded when asked for (Mesa, S05); its tests
 # installed for testsprite2 and testgamecontroller (SDL links its tests
 # with the static library, so it is built too; only the shared one ships).
-cmk SDL2 SDL2-2.32.10 -DSDL_SHARED=ON -DSDL_STATIC=ON -DSDL_TEST=ON -DSDL_TESTS=ON -DSDL_INSTALL_TESTS=ON \
+cmk SDL2 SDL2-2.32.10 -DCMAKE_C_FLAGS="-I$STAGE$P/include" -DCMAKE_REQUIRED_INCLUDES="$STAGE$P/include" -DSDL_SHARED=ON -DSDL_STATIC=ON -DSDL_TEST=ON -DSDL_TESTS=ON -DSDL_INSTALL_TESTS=ON \
   -DSDL_X11=ON -DSDL_X11_SHARED=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XSHAPE=OFF -DSDL_X11_XDBE=OFF \
   -DSDL_OSS=ON -DSDL_ALSA=OFF -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_ESD=OFF \
   -DSDL_ARTS=OFF -DSDL_NAS=OFF -DSDL_LIBSAMPLERATE=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_VULKAN=OFF \
