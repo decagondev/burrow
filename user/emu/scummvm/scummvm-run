@@ -1,0 +1,15 @@
+#!/bin/busybox sh
+# scummvm-run - ScummVM on Burrow (W40-S07): starts /opt/emu/bin/scummvm
+# with a configuration of its own in a writable directory ($SCUMMVM_HOME,
+# else /tmp/scummvm), copied at the first start from
+# /opt/emu/share/games/scummvm.ini, which names the freeware games on the
+# disk (targets sky and queen) and keeps saves beside it. With no
+# arguments it opens the launcher; a target starts that game. Under X it
+# opens a window, on the console it draws on /dev/fb0 through SDL's
+# burrowfb. Never writes outside $SCUMMVM_HOME.
+# Docs: docs/06-guides/PORTING.md (SDL), WAVE-40-sdl-emulators.md (S07).
+D="${SCUMMVM_HOME:-/tmp/scummvm}"
+mkdir -p "$D/saves"
+[ -f "$D/scummvm.ini" ] || sed "s|@SAVES@|$D/saves|" /opt/emu/share/games/scummvm.ini > "$D/scummvm.ini"
+export XDG_CONFIG_HOME="$D" XDG_DATA_HOME="$D" XDG_CACHE_HOME="$D"
+exec /opt/emu/bin/scummvm --config="$D/scummvm.ini" "$@"

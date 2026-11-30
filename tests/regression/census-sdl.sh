@@ -5,6 +5,7 @@
 # Doom (E1M1) and OpenTyrian (its title) when built, since W40-S05 glxgears
 # and sdltest through SDL's OpenGL renderer on Mesa, since W40-S06 DOSBox
 # Staging (the dynamic core: sbtone, FreeDOS's TREE and MEM, then its exit),
+# since W40-S07 ScummVM (Beneath a Steel Sky and Flight of the Amazon Queen),
 # on the host's Xvfb under strace -f, through musl's loader with the tree's libraries, as burrow
 # would run them. The host has no OSS device, so SDL's audio runs on its
 # disk driver into a file (its thread and timing calls); /dev/dsp's own
@@ -57,7 +58,7 @@ run() {
     # SIGSEGV at its exit, on Linux too)
     for _ in $(seq 600); do kill -0 "$pid" 2> /dev/null || break; sleep 0.2; done
   else
-    sleep 5
+    sleep "${WAIT_S:-5}" # WAIT_S: a slower start (ScummVM under strace)
     DISPLAY=$D xdotool windowclose "$w" 2> /dev/null || kill "$pid"
     sleep 1
     kill -0 "$pid" 2> /dev/null && kill "$pid" # Doom asks before it quits
@@ -93,6 +94,15 @@ if [ -x "$E/bin/dosbox" ]; then # W40-S06: DOSBox Staging, when make dosbox buil
   cp "$E"/share/dos/*.com "$E"/share/dos/freedos/* "$WORK/dos/"
   run dosbox org.dosbox_staging.dosbox_staging env XDG_CONFIG_HOME="$WORK/dosbox-config" "$E/bin/dosbox" --noprimaryconf     --nolocalconf --conf "$E/share/dos/dosbox.conf" --set core=dynamic -c "mount c $WORK/dos" -c c: -c sbtone     -c "tree /f > tree.txt" -c "mem > mem.txt" -c exit
   grep -q "Directory PATH listing" "$WORK/dos/TREE.TXT" || { echo "SDL CENSUS FAIL: DOSBox ran no TREE:"; tail -20 "$B/census-sdl-dosbox.out"; exit 1; }
+fi
+if [ -x "$E/bin/scummvm" ]; then # W40-S07: ScummVM and its two freeware games, when make scummvm built them
+  mkdir -p "$WORK/scummvm"
+  sed "s|@SAVES@|$WORK/scummvm|; s|/opt/emu|$E|g" "$E/share/games/scummvm.ini" > "$WORK/scummvm.ini"
+  for g in sky queen; do
+    WAIT_S=15 run scummvm-$g scummvm "$E/bin/scummvm" --config="$WORK/scummvm.ini" $g
+    f=sky.dsk; [ $g = sky ] || f=queen.1 # its output is buffered, and it may be killed: its game's data file read
+    grep -q "$f" "$B/census-sdl-scummvm-$g.strace" || { echo "SDL CENSUS FAIL: ScummVM did not start $g:"; tail -20 "$B/census-sdl-scummvm-$g.out"; exit 1; }
+  done
 fi
 sort -u "$B/census-sdl.seen.all" > "$B/census-sdl.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-sdl.expected"

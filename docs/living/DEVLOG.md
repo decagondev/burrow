@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-11-30 — W40-S07: ScummVM
+Did:       `make scummvm` (ScummVM 2026.4.0 with two engines, libvorbis, Beneath a Steel Sky's CD and Flight of the Amazon Queen's floppy freeware releases), ScummVM in `make sdl-census`, `make scummvm-smoke`.
+Surprise:  Both of FOTAQ's talkie releases are MP3 inside (the `queen.1c` header's compression byte), so the floppy release it is. Exploratory boots run by hand outside make lost `ACCEL=kvm` and `SMP=4`: on TCG FOTAQ sat on its copyright screen and Ctrl-Q seemed not to quit, both only slowness. On the console burrowfb draws the game one pixel up and left of where X puts it in its window.
+Learned:   ScummVM's launcher takes a game's first letter and Enter, so a smoke needs no launcher pixels to start a game; `keyuntil esc` with a pixel of the first room skips an intro of any length.
+Suite:     `make ACCEL=kvm test-par`: 147 jobs, 2 failed, 75.1 min: `4/audit-ship-smoke` (BUG-0135 again: the collector's copy out of order under the load) and `1/devices-smoke` (BUG-0120 again: gc_stress at 143 MiB), both passed alone; scummvm-smoke passed on both CPU counts.
+Next:      S08, Amiberry and AROS.
+Links:     W40, PIT-169
+
 ## 2026-11-30 — W40-S06: DOSBox Staging
 Did:       `make dosbox` (DOSBox Staging 0.83.1 with eight libraries it needed, FreeDOS's TREE and MEM, three DOS programs of our own), DOSBox in `make sdl-census`, `make dosbox-smoke`.
 Surprise:  0.83 still ships meson files, but they are stale, and its CMake insists on ALSA, Munt and FluidSynth; two small patches and a FluidSynth without glib. W^X caught DOSBox's dynamic core as PIT-166 expected, but only its first map: the core already flips each page between writable and executable, so one line keeps the recompiler. The game port read a press before the pad made one: presses from before DOSBox's window opened reach it as it starts, so `joy.com` lets 3 s pass first.

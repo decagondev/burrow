@@ -1,0 +1,82 @@
+# ScummVM on Burrow (W40-S07): go-dev.img with the X and EMUDATA disks, the
+# tablet and an AC'97 recorded. In dwm, ScummVM's launcher twice: typing a
+# game's first letter selects it and Enter starts it. Beneath a Steel Sky
+# (CD): Esc skips its intro (pressed until a pixel of the first room
+# shows), a click on the gantry walks Foster away, its AdLib music is
+# recorded (checkwav.py); Ctrl-Q quits. Flight of the Amazon Queen
+# (floppy): Esc through its intro to Joe's hotel room, a click walks Joe
+# to the window. On the console, through SDL's burrowfb, Beneath a Steel
+# Sky again with a click by the tablet. ScummVM's log (-d1 names SDL's
+# video driver) goes to the serial line through /dev/tty1.
+# Expect files: tests/smoke/expect/scummvm.txt, scummvm.screen.
+wait burrow>
+screen 1024 768
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (for g in sky queen; do /opt/emu/bin/scummvm-run -d1 & P=$!; /opt/x11/bin/xfocus -w -t 300 scummvm; wait $P; echo scummvm: $g do''ne; done) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo scummvm: x11 go''ne
+key ret
+wait Using SDL Video Driver "x11"
+wait xfocus: scummvm
+# the launcher (a floating 640x400 window at (192,184)) is drawn
+waitpixel 250 200 #cd6500
+sleep 2
+screendump build/screen-scummvm-launcher.ppm
+# keyslint: typed into X (ScummVM)
+key b
+sleep 1
+key ret
+wait User picked target 'sky'
+wait Found BASS version
+keyuntil esc 290 440 #c5cee6
+# the pointer away from what the dumps check
+abs 820 200
+sleep 2
+screendump build/screen-scummvm-sky.ppm
+abs 330 370
+click left
+sleep 12
+screendump build/screen-scummvm-sky-walk.ppm
+key ctrl-q
+wait scummvm: sky done
+wait xfocus: scummvm
+waitpixel 250 200 #cd6500
+sleep 2
+key f
+sleep 1
+key ret
+wait User picked target 'queen'
+wait Running Flight of the Amazon Queen
+keyuntil esc 285 320 #7b7994
+abs 820 200
+sleep 2
+screendump build/screen-scummvm-queen.ppm
+abs 650 420
+click left
+sleep 8
+screendump build/screen-scummvm-queen-walk.ppm
+key ctrl-q
+wait scummvm: queen done
+key alt-shift-q
+wait scummvm: x11 gone
+# the console, through burrowfb: the game at the top-left corner (one
+# pixel in from where X draws it at (193,185))
+type unset DISPLAY; /opt/emu/bin/scummvm-run -d1 sky 2>&1 | tee /tmp/scummvm-console.log; echo scummvm: console go''ne
+key ret
+wait Using SDL Video Driver "burrowfb"
+wait Found BASS version
+keyuntil esc 98 256 #c5cee6
+abs 900 700
+sleep 2
+screendump build/screen-scummvm-console.ppm
+abs 140 186
+click left
+sleep 12
+screendump build/screen-scummvm-console-walk.ppm
+key ctrl-q
+wait scummvm: console gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

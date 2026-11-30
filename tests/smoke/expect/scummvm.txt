@@ -1,0 +1,15 @@
+# Ordered markers for make scummvm-smoke (W40-S07, tests/smoke/keys/scummvm.keys). Append-only.
+Using SDL Video Driver "x11"
+xfocus: scummvm
+User picked target 'sky'
+Found BASS version
+scummvm: sky done
+xfocus: scummvm
+User picked target 'queen'
+Running Flight of the Amazon Queen (Floppy/DOS/English)
+scummvm: queen done
+scummvm: x11 gone
+Using SDL Video Driver "burrowfb"
+User picked target 'sky'
+Found BASS version
+scummvm: console gone

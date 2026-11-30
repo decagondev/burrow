@@ -1,0 +1,51 @@
+# Pixels of ScummVM in make scummvm-smoke (W40-S07,
+# tests/smoke/keys/scummvm.keys). In dwm ScummVM's window floats at
+# (192,184), 640x400 (the games' 320x200 doubled): the launcher (orange
+# frame, the list's cream, a button's red); Beneath a Steel Sky's first
+# room with Foster on the gantry, then the same room with him gone from
+# where he stood; Flight of the Amazon Queen's hotel room with Joe by the
+# coat stand, then Joe at the window; on the console through burrowfb the
+# game at (0,0) (X's (193,185) less one: the same pixels) with black beside and below it, before and after the walk.
+# Append-only.
+size  build/screen-scummvm-launcher.ppm 1024 768
+pixel build/screen-scummvm-launcher.ppm 250 200 #cd6500
+pixel build/screen-scummvm-launcher.ppm 230 560 #cd6500
+pixel build/screen-scummvm-launcher.ppm 500 334 #fff2cd
+pixel build/screen-scummvm-launcher.ppm 400 450 #fff2cd
+pixel build/screen-scummvm-launcher.ppm 755 470 #8b2c10
+size  build/screen-scummvm-sky.ppm 1024 768
+pixel build/screen-scummvm-sky.ppm 780 200 #626173
+pixel build/screen-scummvm-sky.ppm 360 260 #7b8d9c
+pixel build/screen-scummvm-sky.ppm 290 440 #c5cee6
+pixel build/screen-scummvm-sky.ppm 570 500 #cdd6ee
+pixel build/screen-scummvm-sky.ppm 640 500 #a4adc5
+pixel build/screen-scummvm-sky.ppm 515 330 #180808
+size  build/screen-scummvm-sky-walk.ppm 1024 768
+pixel build/screen-scummvm-sky-walk.ppm 780 200 #626173
+pixel build/screen-scummvm-sky-walk.ppm 360 260 #7b8d9c
+pixel build/screen-scummvm-sky-walk.ppm 570 500 #cdd6ee
+pixel build/screen-scummvm-sky-walk.ppm 512 300 #6a717b
+pixel build/screen-scummvm-sky-walk.ppm 515 330 #9ca5ac
+size  build/screen-scummvm-queen.ppm 1024 768
+pixel build/screen-scummvm-queen.ppm 290 260 #aca9ac
+pixel build/screen-scummvm-queen.ppm 285 320 #7b7994
+pixel build/screen-scummvm-queen.ppm 560 300 #8b5431
+pixel build/screen-scummvm-queen.ppm 400 540 #737573
+pixel build/screen-scummvm-queen.ppm 345 375 #1061bd
+pixel build/screen-scummvm-queen.ppm 345 400 #084483
+size  build/screen-scummvm-queen-walk.ppm 1024 768
+pixel build/screen-scummvm-queen-walk.ppm 290 260 #aca9ac
+pixel build/screen-scummvm-queen-walk.ppm 560 300 #8b5431
+pixel build/screen-scummvm-queen-walk.ppm 345 375 #000000
+pixel build/screen-scummvm-queen-walk.ppm 648 380 #084483
+size  build/screen-scummvm-console.ppm 1024 768
+pixel build/screen-scummvm-console.ppm 98 256 #c5cee6
+pixel build/screen-scummvm-console.ppm 168 76 #838594
+pixel build/screen-scummvm-console.ppm 377 315 #cdd6ee
+pixel build/screen-scummvm-console.ppm 322 145 #180808
+pixel build/screen-scummvm-console.ppm 700 300 #000000
+pixel build/screen-scummvm-console.ppm 320 500 #000000
+size  build/screen-scummvm-console-walk.ppm 1024 768
+pixel build/screen-scummvm-console-walk.ppm 98 256 #c5cee6
+pixel build/screen-scummvm-console-walk.ppm 319 115 #6a717b
+pixel build/screen-scummvm-console-walk.ppm 322 145 #9ca5ac
