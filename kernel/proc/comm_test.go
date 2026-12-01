@@ -33,3 +33,23 @@ func TestCommWriteNamesAThread(t *testing.T) {
 		t.Errorf("a thread that is not there = %d, want ENOENT", e)
 	}
 }
+
+// W41-S05: execve names the program after the path it was run by, as
+// Linux's comm: through a link, the link's own name (alpine's sleep is a
+// link to busybox).
+func TestExecNamesTheLinkRunBy(t *testing.T) {
+	r, _ := vfsRig(t)
+	p := r.spawn()
+	if e := r.call(p, 88, r.str(p, scratch, "/bin/prog"), r.str(p, scratch+256, "/tmp/sleep")); e != 0 {
+		t.Fatalf("symlink = %d", e)
+	}
+	if e := r.call(p, 59, r.str(p, scratch, "/tmp/sleep"), 0, 0); e != 0 {
+		t.Fatalf("execve /tmp/sleep = %d", e)
+	}
+	if e := r.call(p, 157, 16, scratch+1024); e != 0 { // PR_GET_NAME
+		t.Fatalf("PR_GET_NAME = %d", e)
+	}
+	if got := string(read(p, scratch+1024, 6)); got != "sleep\x00" {
+		t.Errorf("the name after execve of a link is %q, want sleep", got)
+	}
+}

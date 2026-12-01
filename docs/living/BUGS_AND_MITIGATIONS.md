@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0137: a blocked SIGCHLD at SIG_DFL was dropped, and conmon never saw its container end
+- Found: 2026-12-01, W41-S05's first `podman run` on Burrow: the container's init ended, a zombie under conmon, and conmon sat in `ppoll` for ever; podman waited on it.
+- Severity: major (any program that blocks a default-ignored signal to take it from a signalfd or `sigwait` never got it: conmon's SIGCHLD, GLib's and catatonit's signalfds).
+- Root cause: `send` dropped a signal whose action is to ignore it, without asking whether a thread blocks it. Linux's `sig_ignored` keeps a blocked signal pending whatever its action, since the action may change before it is unblocked, and a signalfd reads it from there.
+- Fix: `kernel/proc/signal.go`'s `droppedOnArrival`: discarded only when no thread blocks it (the thread it is sent to, for a thread's signal). Setting SIG_IGN still discards what is pending, as POSIX says. With it, a subreaper also hears a child that ended before it adopted it (`subreaper.go`'s `notifyAdopted`, as Linux's `reparent_leader`).
+- Regression: `TestBUG0137BlockedDefaultIgnoredStaysPending`, `TestSubreaperHearsAnAdoptedZombie` (`kernel/proc/subreaper_test.go`); `make pod-smoke`'s `podman run` boot.
+
 ### BUG-0136: children of a process ignoring SIGCHLD stayed zombies
 - Found: 2026-11-29, W39-S07's jail-smoke: `jail exec a -- ps` listed busybox httpd's served children as zombies (`Z`) under httpd, pid 1 of the jail.
 - Severity: minor (a pid and a table entry per child, never given back; any program that ignores SIGCHLD, as busybox httpd does, leaks them; svc's httpd since W38-S06 too).

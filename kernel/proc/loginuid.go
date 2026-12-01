@@ -39,7 +39,7 @@ func (p *Process) openLogin(name string) (fs.File, int64, bool) {
 	if !is {
 		return nil, 0, false
 	}
-	if c := p.Cred(); pid != p.PID || !c.capable(capAuditControl) {
+	if c := p.Cred(); p.in(pid) != p.PID || !c.capable(capAuditControl) { // W41-S05: its number in its pid namespace
 		return nil, -int64(syscall.EPERM), true
 	}
 	return &loginFile{p: p}, 0, true

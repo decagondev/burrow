@@ -2,10 +2,11 @@
 // as they call runc, and it builds each container from W39's jail through
 // Linux's own calls (clone3's namespaces, mount, pivot_root, cgroup v2,
 // capabilities, seccomp), never a Burrow-private one, so what works for it
-// works for crun later. W41-S01 is its command line, version and features,
-// which `podman version` and `podman info` ask for; create, start, state,
-// kill and delete come with W41-S05. Never touches a container it did not
-// make (its state lives under --root).
+// works for crun later. W41-S01 gave it its command line, version and
+// features, which `podman version` and `podman info` ask for; W41-S05
+// create, start, state, kill, delete, exec and list (create.go, init.go,
+// commands.go, exec.go), from config.json through the pure spec package.
+// Never touches a container it did not make (its state lives under --root).
 // Docs: docs/04-plan/waves/WAVE-41-oci-podman.md (S01, S05), ADR-0019.
 package main
 
@@ -14,6 +15,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
+
+	"burrow/user/go/root/burrow-oci/spec"
 )
 
 const (
@@ -28,6 +32,14 @@ type options struct {
 }
 
 func main() {
+	if len(os.Args) > 1 { // this program's own children (create's init, exec's process)
+		switch os.Args[1] {
+		case "-init":
+			os.Exit(initMain(os.Args[2:]))
+		case "-exec":
+			os.Exit(execMain(os.Args[2:]))
+		}
+	}
 	o, args := globals(os.Args[1:])
 	if len(args) == 0 {
 		usage()
@@ -38,8 +50,20 @@ func main() {
 		fmt.Printf("burrow-oci version %s\nspec: %s\n", version, specVersion)
 	case "features":
 		features()
-	case "create", "start", "run", "state", "kill", "delete", "exec", "list", "ps", "pause", "resume", "update", "checkpoint", "restore":
-		fail(o, "burrow-oci: %s comes with W41-S05", cmd)
+	case "create", "start", "state", "kill", "delete", "list":
+		ops := map[string]func([]string) error{"create": o.create, "start": o.start, "state": o.state,
+			"kill": o.kill, "delete": o.delete, "list": o.list}
+		if err := ops[cmd](args[1:]); err != nil {
+			fail(o, "burrow-oci: %s: %v", cmd, err)
+		}
+	case "exec":
+		code, err := o.exec(args[1:])
+		if err != nil {
+			fail(o, "burrow-oci: exec: %v", err)
+		}
+		os.Exit(code)
+	case "run", "ps", "pause", "resume", "update", "checkpoint", "restore", "events":
+		fail(o, "burrow-oci: %s is not implemented (podman does not need it)", cmd)
 	default:
 		fail(o, "burrow-oci: unknown command %q", cmd)
 	}
@@ -90,7 +114,7 @@ func features() {
 		"mountOptions":  []string{"bind", "rbind", "ro", "rw", "nosuid", "nodev", "noexec", "private", "rprivate", "shared", "rshared", "slave", "rslave"},
 		"linux": map[string]any{
 			"namespaces":   []string{"cgroup", "ipc", "mount", "network", "pid", "uts"},
-			"capabilities": capabilityNames,
+			"capabilities": spec.CapNames,
 			"cgroup":       map[string]any{"v1": false, "v2": true, "systemd": false},
 			"seccomp":      map[string]any{"enabled": true, "actions": []string{"SCMP_ACT_ALLOW", "SCMP_ACT_ERRNO", "SCMP_ACT_KILL", "SCMP_ACT_KILL_PROCESS", "SCMP_ACT_KILL_THREAD", "SCMP_ACT_LOG", "SCMP_ACT_TRACE", "SCMP_ACT_TRAP"}},
 			"apparmor":     map[string]any{"enabled": false},
@@ -102,14 +126,25 @@ func features() {
 	fmt.Println(string(b))
 }
 
-// capabilityNames are Linux's, in number order (CAP_CHOWN .. CAP_CHECKPOINT_RESTORE).
-var capabilityNames = []string{"CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_DAC_READ_SEARCH", "CAP_FOWNER", "CAP_FSETID", "CAP_KILL",
-	"CAP_SETGID", "CAP_SETUID", "CAP_SETPCAP", "CAP_LINUX_IMMUTABLE", "CAP_NET_BIND_SERVICE", "CAP_NET_BROADCAST",
-	"CAP_NET_ADMIN", "CAP_NET_RAW", "CAP_IPC_LOCK", "CAP_IPC_OWNER", "CAP_SYS_MODULE", "CAP_SYS_RAWIO", "CAP_SYS_CHROOT",
-	"CAP_SYS_PTRACE", "CAP_SYS_PACCT", "CAP_SYS_ADMIN", "CAP_SYS_BOOT", "CAP_SYS_NICE", "CAP_SYS_RESOURCE", "CAP_SYS_TIME",
-	"CAP_SYS_TTY_CONFIG", "CAP_MKNOD", "CAP_LEASE", "CAP_AUDIT_WRITE", "CAP_AUDIT_CONTROL", "CAP_SETFCAP", "CAP_MAC_OVERRIDE",
-	"CAP_MAC_ADMIN", "CAP_SYSLOG", "CAP_WAKE_ALARM", "CAP_BLOCK_SUSPEND", "CAP_AUDIT_READ", "CAP_PERFMON", "CAP_BPF",
-	"CAP_CHECKPOINT_RESTORE"}
+// logf writes a line to --log (JSON with --log-format json), as runc's
+// logrus does; without --log it says nothing.
+func (o options) logf(level, format string, a ...any) {
+	msg := fmt.Sprintf(format, a...)
+	if o.log == "" { // no log asked for: notes stay quiet, as runc's do (an error still reaches stderr through fail)
+		return
+	}
+	f, err := os.OpenFile(o.log, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if o.logFormat == "json" {
+		b, _ := json.Marshal(map[string]string{"level": level, "msg": msg, "time": time.Now().UTC().Format(time.RFC3339Nano)})
+		f.Write(append(b, '\n'))
+		return
+	}
+	fmt.Fprintf(f, "%s: %s\n", level, msg)
+}
 
 // fail reports msg as runc does: to stderr, and to --log as JSON when asked.
 func fail(o options, format string, a ...any) {

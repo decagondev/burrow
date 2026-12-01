@@ -20,4 +20,4 @@ printf 'write %s /etc/pod-registry\n' "$D/registry" | PATH="$PATH:/usr/sbin:/sbi
 python3 tests/smoke/oci-registry.py "$R" --images "$HOME/.cache/burrow-pod/images" > "$W/oci-registry.log" 2>&1 &
 REG=$!
 QEMU_EXTRA="-drive file=$ROOT,format=raw,if=ide,index=1,media=disk -drive file=$DATA,format=raw,if=virtio,snapshot=on -nic user,model=${NIC_MODEL:-e1000}" \
-  tests/smoke/smoke.sh "$IMG" tests/smoke/expect/pod.txt "$TIMEOUT" tests/smoke/keys/pod.keys
+  tests/smoke/smoke.sh "$IMG" "${POD_EXPECT:-tests/smoke/expect/pod.txt}" "$TIMEOUT" "${POD_KEYS:-tests/smoke/keys/pod.keys}"

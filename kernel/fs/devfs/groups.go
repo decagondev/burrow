@@ -39,19 +39,21 @@ func (f *FS) groupOf(name string) uint32 {
 	return 0
 }
 
-// groupInfo describes a device of a group other than root's: its Attr has
-// that group, one name and no inode number (stat hashes the path).
-type groupInfo struct {
+// attrInfo describes a device of a group other than root's or with a
+// Linux number (numbers.go): its Attr has that group and number, one name
+// and no inode number (stat hashes the path).
+type attrInfo struct {
 	info
-	gid uint32
+	gid  uint32
+	rdev uint64
 }
 
-func (g groupInfo) Sys() any { return fsattr.Attr{GID: g.gid, Nlink: 1} }
+func (g attrInfo) Sys() any { return fsattr.Attr{GID: g.gid, Nlink: 1, Rdev: g.rdev} }
 
-// withGroup is i, owned by gid when gid is not root's.
-func withGroup(i info, gid uint32) fs.FileInfo {
-	if gid == 0 {
+// withAttr is i, owned by gid and numbered rdev when either is set.
+func withAttr(i info, gid uint32, rdev uint64) fs.FileInfo {
+	if gid == 0 && rdev == 0 {
 		return i
 	}
-	return groupInfo{i, gid}
+	return attrInfo{i, gid, rdev}
 }

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S05: burrow-oci
+Did:       Burrow's own OCI runtime, `burrow-oci`, and podman running containers through it: removed and detached runs, a terminal, exec, logs, stop, capabilities dropped, a seccomp profile, memory and pids limits. runtime-tools' validation programs run on Burrow in `make oci-smoke`: 3187 of 3259 cases pass, the rest named.
+Surprise:  The kernel, not the runtime, was most of the work: conmon needed a subreaper and SIGCHLD from a signalfd (BUG-0137: Burrow dropped a blocked, default-ignored signal), podman `O_PATH`, every container 1048576 descriptors where Burrow had a fixed 256. Go restores its own start-up `RLIMIT_NOFILE` in `syscall.Exec` unless the limit is set through `syscall.Setrlimit`. A static glibc refuses to start on a kernel whose release reads `0.41`.
+Learned:   Booting `podman run` again after each fix found the gaps in the order a real container meets them; runtime-tools then found the details podman never looks at (device numbers, mountinfo's order, hooks after a changed config).
+Suite:     `make ACCEL=kvm test-par`: 157 jobs, 7 failed (114.8 min). usb-smoke, storage-smoke (the irq selftest's one-shots under load), 86box-smoke (checkwav), dosbox-smoke and emu-demo-smoke passed alone; pod-smoke failed on both: a line typed after `podman run -it` reached the terminal before podman gave it back (now typed on the same line), and `--pids-limit 5` refused the Go init a thread (pids.max now written by `start` after the process's `execve`); pod-smoke and oci-smoke then passed on 4 and 1 CPUs.
+Next:      S06, nftables.
+Links:     W41, BUG-0137
+
 ## 2026-12-01 — W41-S04: mount propagation
 Did:       Shared subtrees in `kernel/vfs` (`propagate.go`, `spread.go`): peer groups, slaves, private and unbindable mounts, mounts and unmounts carried as trees to peers and slaves in every mount namespace, `mountinfo`'s fields, and four new `mounttest` cases that pass on the host's Linux and on Burrow.
 Surprise:  The four cases need no real root on Linux: in `unshare -rm` they pass while W39's older cases (nodev, proc, a set-user-id copy) do not, so ports-smoke now runs them on a host without sudo. A recursive make-rslave of `/` must reach mounts by place too: a mount made before `/` has no parent.

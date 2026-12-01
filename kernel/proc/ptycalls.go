@@ -57,7 +57,7 @@ func (f ptmFile) Close() error {
 func (s *System) openPTY(name string, uid, gid uint32) (*file, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if name == "dev/ptmx" {
+	if name == "dev/ptmx" || name == ptsPrefix+"ptmx" { // W41-S05: a container's /dev/ptmx links to pts/ptmx
 		if s.ptys == nil {
 			s.ptys = map[int]*tty.Master{}
 		}

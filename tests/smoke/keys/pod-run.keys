@@ -1,0 +1,62 @@
+# podman run on Burrow (W41-S05, make pod-smoke's second boot): root runs
+# containers through burrow-oci with --network none: one that prints and
+# is removed, an interactive shell on a terminal, a detached one listed,
+# logged, entered with exec, stopped and removed; then capabilities
+# dropped, a seccomp profile, a memory and a pids limit, each seen from
+# inside the container.
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type R=$(cat /etc/pod-registry); podman pull -q --tls-verify=false $R/alpine:latest >/dev/null && echo pod: pu''lled; A=$R/alpine:latest; N='--network none'
+key ret
+wait pod: pulled
+type podman run --rm $N $A echo pod: hi from a''lpine; echo pod: rc=$?
+key ret
+wait pod: hi from alpine
+wait pod: rc=0
+# an interactive shell: its terminal is a pseudo-terminal conmon holds
+# the host's shell says it is back once conmon gives its terminal back (a
+# line typed after exit could reach the terminal while podman still held it)
+type podman run -it --rm $N --hostname box $A sh; echo pod: ba''ck
+key ret
+wait / #
+type echo pod: in''side $(hostname) $(id -u); test -t 0 && echo pod: a term''inal
+key ret
+wait pod: inside box 0
+wait pod: a terminal
+type echo pod: le''aving; exit
+key ret
+wait pod: leaving
+wait pod: back
+type podman run -d --name web $N $A sh -c 'echo pod: start''ed; exec sleep 1000' >/dev/null; podman ps --format '{{.Names}} {{.Status}}' | cut -c1-6; echo pod: li''sted
+key ret
+wait pod: listed
+type podman logs web; podman exec web sh -c 'echo pod: exec in $(hostname | wc -c) $(cat /proc/1/comm)'; echo pod: ex''eced
+key ret
+wait pod: execed
+type podman stop -t 2 web >/dev/null; podman ps -a --format '{{.Names}} {{.Status}}' | cut -c1-16; podman rm web >/dev/null; podman ps -aq | wc -l; echo pod: sto''pped
+key ret
+wait pod: stopped
+type podman run --rm $N --cap-drop ALL $A grep CapEff /proc/self/status; podman run --rm $N --cap-drop CHOWN $A chown 65534 /etc/hostname 2>&1; echo pod: ca''ps
+key ret
+wait pod: caps
+type printf '{"defaultAction":"SCMP_ACT_ALLOW","syscalls":[{"names":["mkdir","mkdirat"],"action":"SCMP_ACT_ERRNO","errnoRet":1}]}' > /tmp/nomkdir.json; podman run --rm $N --security-opt seccomp=/tmp/nomkdir.json $A mkdir /tmp/x 2>&1; echo pod: secc''omp
+key ret
+wait pod: seccomp
+type podman run --rm $N --memory 32m --pids-limit 5 $A sh -c 'cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max; for i in 1 2 3 4 5 6; do sleep 3 & done 2>&1 | grep -c fork; wait'; echo pod: lim''its
+key ret
+wait pod: limits
+type podman ps -aq | wc -l; ls /run/burrow-oci | wc -l; echo pod: cl''ean
+key ret
+wait pod: clean
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

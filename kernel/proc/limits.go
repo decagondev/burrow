@@ -2,7 +2,8 @@ package proc
 
 // limits.go - madvise, prlimit64, getrlimit and setrlimit (W12-S02): what
 // the Go runtime and libc ask at start-up. RLIMIT_NOFILE and RLIMIT_STACK
-// are fixed by the kernel (the descriptor table, the 8 MiB stack): their
+// are bounded by the kernel (since W41-S05 fs.nr_open for descriptors,
+// Linux's 1024 and 4096 by default; the 8 MiB stack): above that their
 // hard limits cannot be raised, by root either. Since W29-S03 every limit
 // is kept per process as it is set, and inherited by fork (CPython's
 // test_resource sets RLIMIT_FSIZE and reads it back): soft above hard is
@@ -41,7 +42,7 @@ func sysMadviseFn(p *Process, a [6]uint64) (int64, bool) {
 func limit(r uint64) (uint64, uint64) {
 	switch r {
 	case rlimitNofile:
-		return maxFDs, maxFDs
+		return defaultNofile, defaultNofileHard
 	case rlimitStack:
 		return StackSize, StackSize
 	}
@@ -118,7 +119,13 @@ func (p *Process) rlimit(by *Process, r, newVA, oldVA uint64) int64 {
 		return 0
 	}
 	ns, nh := le.Uint64(nb[:]), le.Uint64(nb[8:])
-	_, fixed := limit(r)
+	fixed := rlimInfinity
+	switch r {
+	case rlimitNofile:
+		fixed = nrOpen
+	case rlimitStack:
+		fixed = StackSize
+	}
 	cred := by.Cred()
 	switch {
 	case ns > nh:
@@ -132,6 +139,9 @@ func (p *Process) rlimit(by *Process, r, newVA, oldVA uint64) int64 {
 	}
 	p.rlims[r] = [2]uint64{ns, nh}
 	p.mu.Unlock()
+	if r == rlimitNofile { // the table hands out descriptors below the soft limit
+		p.fds.max.Store(int32(ns))
+	}
 	return 0
 }
 

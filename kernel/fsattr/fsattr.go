@@ -92,3 +92,10 @@ type Flagger interface {
 	Flags(name string) (uint32, error)
 	SetFlags(name string, flags uint32) error
 }
+
+// Mkdev is Linux's dev_t for a major and minor number (glibc's makedev),
+// as st_rdev carries it (W41-S05: devfs's devices have Linux's numbers).
+func Mkdev(major, minor uint32) uint64 {
+	ma, mi := uint64(major), uint64(minor)
+	return mi&0xff | ma&0xfff<<8 | mi&^0xff<<12 | ma&^0xfff<<32
+}

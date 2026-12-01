@@ -72,7 +72,7 @@ func (t *Thread) sel(nfds uint64, sets [3]uint64, timeout time.Duration) int64 {
 	if n < 0 {
 		return -int64(syscall.EINVAL)
 	}
-	n = min(n, maxFDs)
+	n = min(n, int64(p.fds.limit()))
 	var bits [3][]byte
 	for i, va := range sets {
 		if va != 0 {

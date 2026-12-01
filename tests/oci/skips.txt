@@ -1,0 +1,36 @@
+# skips.txt - runtime-tools validation cases burrow-oci fails on Burrow
+# (W41-S05, tests/oci/compare.py): "<program> <case>" or "<program> *",
+# each with its reason. Shrinks as Burrow grows.
+
+# runtime-tools reads cgroups only from a v1 hierarchy (cgroups/cgroups.go:
+# "cgroupv2 is not supported yet"); Burrow has only cgroup v2, whose limits
+# pod-smoke's podman run boot checks from inside a container instead
+linux_cgroups_blkio *  # cgroup v1 only
+linux_cgroups_cpus *  # cgroup v1 only
+linux_cgroups_devices *  # cgroup v1 only
+linux_cgroups_hugetlb *  # cgroup v1 only (and no hugepages)
+linux_cgroups_memory *  # cgroup v1 only
+linux_cgroups_network *  # cgroup v1 only (net_cls, net_prio)
+linux_cgroups_pids *  # cgroup v1 only
+linux_cgroups_relative_blkio *  # cgroup v1 only
+linux_cgroups_relative_cpus *  # cgroup v1 only
+linux_cgroups_relative_devices *  # cgroup v1 only
+linux_cgroups_relative_hugetlb *  # cgroup v1 only (and no hugepages)
+linux_cgroups_relative_memory *  # cgroup v1 only
+linux_cgroups_relative_network *  # cgroup v1 only
+linux_cgroups_relative_pids *  # cgroup v1 only
+delete_resources *  # reads the pids controller from a cgroup v1 hierarchy
+delete_only_create_resources *  # opens /sys/fs/cgroup/pids/..., cgroup v1
+
+# not yet on Burrow: later slices of W41
+linux_ns_nopath *  # asks for a user namespace (W41-S07)
+linux_uid_mappings *  # user namespaces (W41-S07)
+linux_sysctl *  # net.ipv4.ip_forward, which W41-S06 serves
+config_updates_without_affect *  # its config sets net.ipv4.ip_forward (W41-S06)
+
+# burrow-oci's choices
+linux_ns_itype *  # a container with no mount namespace: burrow-oci builds every container in one
+linux_ns_path 4  # a pid namespace by path needs a second fork; podman never asks
+pidfile 1  # kills a container whose `true` has ended; the spec: "MUST generate an error"
+start 7  # wants start to succeed with no process, while its message (and the spec) say it MUST fail
+start 8  # follows from 7: the container never starts

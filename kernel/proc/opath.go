@@ -1,0 +1,46 @@
+package proc
+
+// opath.go - open(2)'s O_PATH (W41-S05): a descriptor that names a file
+// without opening it, for fstat, fchdir, the *at calls and
+// /proc/self/fd/N. podman opens conmon's attach socket so and connects to
+// /proc/self/fd/N, which keeps a socket's name under sun_path's 108
+// bytes. Only search permission on the way is checked (the walk does it);
+// the file itself is not opened, so a socket, a fifo or a device with no
+// driver is fine. Never reads or writes: both are EBADF.
+// Docs: docs/04-plan/waves/WAVE-41-oci-podman.md (S05).
+
+import (
+	"io/fs"
+	"syscall"
+)
+
+const oPath = 0x200000
+
+// openPath is openat with O_PATH, name already resolved.
+func (p *Process) openPath(name string, follow bool, flags int) int64 {
+	info, err := p.statPath(name, follow)
+	switch {
+	case err != nil:
+		return errno(err)
+	case isLink(info) && flags&oNofollow != 0 && flags&oDirectory != 0:
+		return -int64(syscall.ENOTDIR)
+	case flags&oDirectory != 0 && !info.IsDir():
+		return -int64(syscall.ENOTDIR)
+	}
+	d := newFile(pathFile{info}, nil)
+	d.path, d.flags = name, oPath|flags&oDirectory
+	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
+	if err != nil {
+		d.unref()
+		return errno(err)
+	}
+	return int64(n)
+}
+
+// pathFile is an O_PATH descriptor's file: its stat, nothing else.
+type pathFile struct{ info fs.FileInfo }
+
+func (f pathFile) Stat() (fs.FileInfo, error) { return f.info, nil }
+func (pathFile) Read([]byte) (int, error)     { return 0, syscall.EBADF }
+func (pathFile) Write([]byte) (int, error)    { return 0, syscall.EBADF }
+func (pathFile) Close() error                 { return nil }

@@ -68,7 +68,8 @@ type fd struct {
 type fdTable struct {
 	mu      sync.Mutex
 	fds     map[int]fd
-	onClose func(*file) // run for every descriptor dropped (the owner's locks: locks.go)
+	max     atomic.Int32 // RLIMIT_NOFILE's soft limit (W41-S05); 0: defaultNofile
+	onClose func(*file)  // run for every descriptor dropped (the owner's locks: locks.go)
 }
 
 // dropped runs the close hook for f, a descriptor going away.
@@ -78,7 +79,23 @@ func (t *fdTable) dropped(f *file) {
 	}
 }
 
-const maxFDs = 256
+// W41-S05: RLIMIT_NOFILE as Linux's: a soft limit of 1024 and a hard one
+// of 4096 by default, and root may raise both up to fs.nr_open (podman's
+// containers ask for 1048576). The table is a map, so only what is open
+// costs anything; its soft limit bounds the descriptors it hands out.
+const (
+	defaultNofile     = 1024
+	defaultNofileHard = 4096
+	nrOpen            = 1 << 20
+)
+
+// limit is the number of descriptors the table may hold.
+func (t *fdTable) limit() int {
+	if m := t.max.Load(); m > 0 {
+		return int(m)
+	}
+	return defaultNofile
+}
 
 func newFDTable(console io.Writer) *fdTable {
 	c := newFile(nil, console)
@@ -100,7 +117,7 @@ func (t *fdTable) get(n uint64) *file {
 func (t *fdTable) add(f *file, min int, cloexec bool) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for n := min; n < maxFDs; n++ {
+	for n, lim := min, t.limit(); n < lim; n++ {
 		if _, used := t.fds[n]; !used {
 			t.fds[n] = fd{f, cloexec}
 			return n, nil
@@ -111,7 +128,7 @@ func (t *fdTable) add(f *file, min int, cloexec bool) (int, error) {
 
 // put installs f at n, closing what was there (dup2).
 func (t *fdTable) put(n int, f *file, cloexec bool) error {
-	if n < 0 || n >= maxFDs {
+	if n < 0 || n >= t.limit() {
 		return syscall.EBADF
 	}
 	t.mu.Lock()
@@ -153,6 +170,7 @@ func (t *fdTable) clone() *fdTable {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c := &fdTable{fds: make(map[int]fd, len(t.fds))}
+	c.max.Store(t.max.Load())
 	for n, e := range t.fds {
 		c.fds[n] = fd{e.file.ref(), e.cloexec}
 	}

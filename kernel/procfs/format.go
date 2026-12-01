@@ -29,7 +29,8 @@ var pidFiles = []struct {
 	{"mem", 0o600, func(*FS, *Proc) []byte { return nil }},                                           // W35-S02: opened by kernel/proc (ptracemem.go)
 	{"mountinfo", fileMode, func(f *FS, p *Proc) []byte { return []byte(mountinfo(f.mountsOf(p))) }}, // W39-S01
 	{"mounts", fileMode, func(f *FS, p *Proc) []byte { return []byte(mounts(f.mountsOf(p))) }},
-	{"setgroups", fileMode, func(*FS, *Proc) []byte { return []byte("allow\n") }}, // W41-S01
+	{"oom_score_adj", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.Itoa(p.OOMScoreAdj) + "\n") }}, // W41-S05: written through kernel/proc (oomscore.go)
+	{"setgroups", fileMode, func(*FS, *Proc) []byte { return []byte("allow\n") }},                               // W41-S01
 	{"sessionid", fileMode, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.SessionID), 10)) }},
 	{"stat", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statLine(p)) }},
 	{"statm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statm(p)) }},

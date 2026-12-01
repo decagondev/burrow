@@ -83,6 +83,27 @@ func (p *Process) discarded(sig int) bool {
 	return sig != sigKILL && p.traced == 0 && (act.handler == sigIGN || act.handler == sigDFL && ignoredByDefault(sig))
 }
 
+// droppedOnArrival is discarded unless a thread blocks sig: a blocked
+// signal stays pending whatever its action, since the action may change
+// before it is unblocked and signalfd and sigwait take it (Linux's
+// sig_ignored; BUG-0137: conmon's SIGCHLD, default-ignored and blocked
+// for its signalfd, was dropped). t is the thread it is sent to, or nil
+// for the process (p.mu held).
+func (p *Process) droppedOnArrival(sig int, t *Thread) bool {
+	if !p.discarded(sig) {
+		return false
+	}
+	if t != nil {
+		return t.sigMask&bit(sig) == 0
+	}
+	for _, th := range p.threads {
+		if !th.exited && th.sigMask&bit(sig) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // send makes sig pending for p and wakes the first thread (by TID) that
 // does not block it: its blocking call returns EINTR, or, computing in
 // ring 3, it stops at its next tick (Interrupt).
@@ -93,7 +114,7 @@ func (p *Process) send(sig int, info sigInfo) {
 		return
 	}
 	continued := p.jobControlLocked(sig) // W35-S01: SIGCONT continues even when ignored
-	if p.discarded(sig) {
+	if p.droppedOnArrival(sig, nil) {
 		p.mu.Unlock()
 		if continued {
 			p.notifyParent(cldContinued, sigCONT)
@@ -136,7 +157,7 @@ func (t *Thread) send(sig int, info sigInfo) {
 		return
 	}
 	continued := p.jobControlLocked(sig) // a stop or SIGCONT acts on the whole process
-	if p.discarded(sig) {
+	if p.droppedOnArrival(sig, t) {
 		p.mu.Unlock()
 		if continued {
 			p.notifyParent(cldContinued, sigCONT)

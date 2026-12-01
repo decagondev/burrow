@@ -60,6 +60,9 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		p.mu.Unlock()
 		return ok(errno(p.mem.CopyOut(a[1], name)))
 	}
+	if res, handled := p.subreaperPrctl(a); handled { // W41-S05 (subreaper.go)
+		return ok(res)
+	}
 	if res, handled := p.pdeathPrctl(a); handled { // W38-S06 (pdeath.go)
 		return ok(res)
 	}

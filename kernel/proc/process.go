@@ -94,8 +94,10 @@ type Process struct {
 	// its own threads are traced, and whether it may be (p.mu)
 	tracees    map[int]*Thread
 	traced     int
-	undumpable bool // PR_SET_DUMPABLE 0, a set-id execve, or changed ids
-	pdeathSig  int  // PR_SET_PDEATHSIG (W38-S06, pdeath.go): sent when the parent exits
+	undumpable bool         // PR_SET_DUMPABLE 0, a set-id execve, or changed ids
+	pdeathSig  int          // PR_SET_PDEATHSIG (W38-S06, pdeath.go): sent when the parent exits
+	oomAdj     atomic.Int32 // /proc/<pid>/oom_score_adj (W41-S05, oomscore.go)
+	subreaper  atomic.Bool  // PR_SET_CHILD_SUBREAPER (W41-S05, subreaper.go): adopts orphaned descendants
 }
 
 // Wait blocks until the process has exited and returns a shell's view of
@@ -183,20 +185,22 @@ func (p *Process) exit(code, sig int, reason string) {
 	s.mu.Lock()
 	p.exitCode, p.termSig, p.reason = code, sig, reason
 	tracers := p.endTracedLocked(threads)
-	adopted := false
+	var adopted []*Process
 	reaper := p.reaperFor() // W39-S03: the namespace's init, else the kernel's
 	var orphans []*Process
 	var deathSigs []int
 	for pid, c := range p.children {
 		c.PPID = reaper.PID
 		reaper.children[pid] = c
-		adopted = adopted || c.zombie
+		if c.zombie {
+			adopted = append(adopted, c)
+		}
 		if sig := c.pdeathOf(); sig != 0 && !c.zombie { // W38-S06
 			orphans, deathSigs = append(orphans, c), append(deathSigs, sig)
 		}
 	}
 	p.children = nil
-	if adopted { // zombies it never reaped: the reaper does it now
+	if len(adopted) > 0 { // zombies it never reaped: the reaper does it now
 		reaper.childExited()
 	}
 	parent := s.byPID[p.PPID]
@@ -217,8 +221,9 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 	s.mu.Unlock()
 	sendPdeath(orphans, deathSigs, p.PID)
-	p.endNamespace()  // W39-S03: an init takes its namespace with it
-	g := p.cgroupOf() // W39-S04: its task leaves the group's count
+	notifyAdopted(reaper, adopted) // W41-S05 (subreaper.go)
+	p.endNamespace()               // W39-S03: an init takes its namespace with it
+	g := p.cgroupOf()              // W39-S04: its task leaves the group's count
 	g.Tree().UnchargePids(g, 1)
 	g.Tree().Leave(p.PID, g)
 	p.netNS().leave() // W39-S06: the last one out ends a namespace of its own

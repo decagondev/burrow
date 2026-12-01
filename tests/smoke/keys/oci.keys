@@ -1,0 +1,20 @@
+# The runtime spec's validation programs on Burrow (W41-S05, make
+# oci-smoke): root runs tests/oci/run.sh over the OCITESTS disk at /mnt
+# against /bin/burrow-oci; tests/oci/compare.py reads the lines.
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type burrow-oci --version | head -1; sh /mnt/run.sh /mnt; echo oci: fini''shed
+key ret
+wait oci: finished
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

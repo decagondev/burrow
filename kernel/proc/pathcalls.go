@@ -58,6 +58,9 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	if err != nil {
 		return errno(err)
 	}
+	if flags&oPath != 0 { // W41-S05 (opath.go): a name, not an open file
+		return p.openPath(name, follow, flags)
+	}
 	tf, isTTY := p.ttyByPath(name) // the console terminal (W14-S08) or the controlling one
 	if isPTYPath(name) {           // a pseudo-terminal (W16-S03)
 		c := p.Cred()
@@ -73,6 +76,9 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 		cf, e, isComm := p.openComm(name)
 		if !isComm {
 			cf, e, isComm = p.openLogin(name)
+		}
+		if !isComm {
+			cf, e, isComm = p.openOOM(name) // W41-S05 (oomscore.go)
 		}
 		if isComm {
 			if e < 0 {

@@ -184,15 +184,31 @@ func TestMadviseAndLimits(t *testing.T) {
 	}
 	lim := make([]byte, 16)
 	p.Mem().CopyIn(scratch+64, lim)
-	if le.Uint64(lim) != 256 || le.Uint64(lim[8:]) != 256 {
+	if le.Uint64(lim) != 1024 || le.Uint64(lim[8:]) != 4096 { // W41-S05: Linux's defaults
 		t.Errorf("RLIMIT_NOFILE %d/%d", le.Uint64(lim), le.Uint64(lim[8:]))
 	}
 	if r.call(p, 302, 0, 7, scratch+64, 0) != 0 { // setting it to what it is
 		t.Error("prlimit64 set to the hard limit")
 	}
-	le.PutUint64(lim[8:], 1<<20)
+	le.PutUint64(lim[8:], 1<<20+1)
 	r.put(p, scratch+64, lim)
 	if e := r.call(p, 302, 0, 7, scratch+64, 0); e != -int64(syscall.EPERM) {
-		t.Errorf("raising the hard limit = %d", e)
+		t.Errorf("raising the hard limit above fs.nr_open = %d", e)
+	}
+	le.PutUint64(lim, 1<<20) // W41-S05: root may raise both to fs.nr_open (podman's containers)
+	le.PutUint64(lim[8:], 1<<20)
+	r.put(p, scratch+64, lim)
+	if e := r.call(p, 302, 0, 7, scratch+64, 0); e != 0 {
+		t.Errorf("raising RLIMIT_NOFILE to fs.nr_open = %d", e)
+	}
+	le.PutUint64(lim, 5) // the soft limit bounds the table: 0-2 and two more
+	r.put(p, scratch+64, lim)
+	r.call(p, 302, 0, 7, scratch+64, 0)
+	var last int64
+	for i := 0; i < 4; i++ {
+		last = r.call(p, 32, 0) // dup(0)
+	}
+	if last != -int64(syscall.EMFILE) {
+		t.Errorf("the third dup under a soft limit of 5 = %d, want EMFILE", last)
 	}
 }

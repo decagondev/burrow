@@ -62,7 +62,7 @@ func sysPpollFn(t *Thread, a [6]uint64) (int64, bool) {
 // (negative: never) or a signal arrives (EINTR); it returns how many are ready.
 func (t *Thread) poll(va, n uint64, timeout time.Duration) int64 {
 	p := t.p
-	if n > maxFDs {
+	if n > uint64(p.fds.limit()) { // Linux: more than RLIMIT_NOFILE is EINVAL
 		return -int64(syscall.EINVAL)
 	}
 	buf := make([]byte, n*pollfdSize)

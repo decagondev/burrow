@@ -1,0 +1,29 @@
+# Ordered markers for make pod-smoke's podman run boot (W41-S05,
+# tests/smoke/keys/pod-run.keys). Append-only.
+pod: pulled
+pod: hi from alpine
+pod: rc=0
+pod: inside box 0
+pod: a terminal
+pod: leaving
+pod: back
+web Up
+pod: listed
+pod: started
+pod: exec in 13 sleep
+pod: execed
+web Exited (143)
+0
+pod: stopped
+CapEff:	0000000000000000
+chown: /etc/hostname: Operation not permitted
+pod: caps
+mkdir: can't create directory '/tmp/x': Operation not permitted
+pod: seccomp
+33554432
+5
+pod: limits
+0
+0
+pod: clean
+burrow> poweroff

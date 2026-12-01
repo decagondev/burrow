@@ -120,8 +120,8 @@ func (p *Process) towardProcFD(name string) string {
 
 // ptyInfo describes /dev/ptmx and an open pair's /dev/pts/N.
 func (s *System) ptyInfo(name string) (fs.FileInfo, error) {
-	if name == "dev/ptmx" {
-		return ttyInfo{}, nil
+	if name == "dev/ptmx" || name == ptsPrefix+"ptmx" { // W41-S05: a container's pts/ptmx too
+		return ptmxInfo{}, nil
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(name, ptsPrefix))
 	s.mu.Lock()

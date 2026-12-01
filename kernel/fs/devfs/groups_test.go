@@ -25,8 +25,8 @@ func TestGroupOfDevices(t *testing.T) {
 		info, _ := file.Stat()
 		a, ok := fsattr.Of(info)
 		if want == 0 {
-			if ok {
-				t.Errorf("%s has an Attr %+v, want root's (none)", name, a)
+			if ok && (a.GID != 0 || a.UID != 0) {
+				t.Errorf("%s has an Attr %+v, want root's", name, a)
 			}
 			continue
 		}

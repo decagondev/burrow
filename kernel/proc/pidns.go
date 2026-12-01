@@ -212,13 +212,17 @@ func (p *Process) initIgnores(from *Process, sig int) bool {
 	return sig == sigKILL || sig == sigSTOP || act.handler == sigDFL
 }
 
-// reaperFor is who adopts p's orphans: its namespace's init while that
-// lives and is not p, else the kernel's init (s.mu held).
+// reaperFor is who adopts p's orphans: the nearest subreaper above it
+// (W41-S05, subreaper.go), else its namespace's init while that lives and
+// is not p, else the kernel's init (s.mu held).
 func (p *Process) reaperFor() *Process {
 	ns := p.pidSpace()
 	ns.mu.Lock()
 	r := ns.init
 	ns.mu.Unlock()
+	if sr := p.subreaperFor(r); sr != nil {
+		return sr
+	}
 	if ns.level == 0 || r == nil || r == p || r.zombie || ns.dying {
 		return p.sys.init
 	}

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -43,6 +44,7 @@ type entry struct {
 	dev    Device
 	mode   fs.FileMode
 	gid    uint32 // its group (groups.go); root's when 0
+	rdev   uint64 // its Linux number (numbers.go, W41-S05)
 	target string // a symbolic link's (links.go); dev is nil
 }
 
@@ -58,7 +60,7 @@ func (f *FS) Register(name string, d Device, perm fs.FileMode) error {
 	if _, dup := f.devs[name]; dup || f.isDir(name) {
 		return &fs.PathError{Op: "register", Path: name, Err: fs.ErrExist}
 	}
-	f.devs[name] = entry{dev: d, mode: fs.ModeDevice | fs.ModeCharDevice | perm.Perm(), gid: f.groupOf(name)}
+	f.devs[name] = entry{dev: d, mode: fs.ModeDevice | fs.ModeCharDevice | perm.Perm(), gid: f.groupOf(name), rdev: numberOf(name)}
 	return nil
 }
 
@@ -93,7 +95,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 			}
 			d = h
 		}
-		return &devFile{info: withGroup(info{path.Base(name), e.mode}, e.gid), dev: d}, nil
+		return &devFile{info: e.describe(name), dev: d}, nil
 	}
 	if !f.isDir(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
@@ -222,6 +224,12 @@ func (Zero) Read(p []byte) (int, error) {
 }
 func (Zero) Write(p []byte) (int, error)    { return len(p), nil }
 func (Zero) Seek(int64, int) (int64, error) { return 0, nil }
+
+// Full reads as zeros like Zero, but every write fails with ENOSPC, as
+// Linux's /dev/full (W41-S05: an OCI container's default device).
+type Full struct{ Zero }
+
+func (Full) Write(p []byte) (int, error) { return 0, syscall.ENOSPC }
 
 // WriteOnly turns a writer (the console) into a device that reads as empty.
 type WriteOnly struct{ io.Writer }

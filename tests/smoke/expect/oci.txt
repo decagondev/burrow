@@ -1,0 +1,6 @@
+# Ordered markers for make oci-smoke (W41-S05, tests/smoke/keys/oci.keys). Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+burrow-oci version 0.1.0
+oci: all done
+oci: finished
+burrow> poweroff

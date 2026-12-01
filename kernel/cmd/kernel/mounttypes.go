@@ -59,6 +59,16 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
 	}
 	k.procs.AddFSType("overlay", makeOverlay) // W41-S03 (overlaymount.go)
+	// W41-S05: a container's /dev/pts and /dev/mqueue. Burrow's terminals
+	// are one table found by path (proc/ptycalls.go), so a devpts mount is
+	// an empty directory where /dev/pts/N and pts/ptmx open as in devfs;
+	// there are no POSIX message queues, so mqueue is an empty one too.
+	for kind, mode := range map[string]fs.FileMode{"devpts": 0o755, "mqueue": fs.ModeSticky | 0o777} {
+		k.procs.AddFSType(kind, func(string, string, *proc.Process) (fs.FS, error) {
+			m := memfs.New()
+			return m, m.Chmod(".", mode)
+		})
+	}
 }
 
 // tmpfsMode is the root's mode from mount's options ("mode=755,size=64m").

@@ -110,6 +110,11 @@ func (p *Process) resolvePath(name string, follow bool) (string, error) {
 // statPath describes name, a final link itself unless follow is set.
 func (p *Process) statPath(name string, follow bool) (fs.FileInfo, error) {
 	if isPTYPath(name) { // a table, not the tree (procfd.go, W23-S03)
+		if rl, ok := p.files().(fs.ReadLinkFS); ok && !follow { // W41-S05: a container's /dev/ptmx is a link
+			if li, err := rl.Lstat(name); err == nil && li.Mode()&fs.ModeSymlink != 0 {
+				return li, nil
+			}
+		}
 		return p.sys.ptyInfo(name)
 	}
 	var info fs.FileInfo

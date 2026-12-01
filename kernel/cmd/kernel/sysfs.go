@@ -24,7 +24,7 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	m := memfs.New()
 	now := time.Now()
 	root := fsattr.New{Mode: 0o755, Mtime: now}
-	for _, dir := range []string{"bus/platform/devices", "class/graphics", "devices/platform"} {
+	for _, dir := range []string{"bus/platform/devices", "class/graphics", "devices/platform", "fs/cgroup"} { // fs/cgroup: a container mounts cgroup2 on it (W41-S05)
 		if err := m.MkdirAll(dir, 0o755, now); err != nil {
 			log.Errorf("/sys/%s: %v", dir, err)
 			return

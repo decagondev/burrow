@@ -42,7 +42,22 @@ func (i ptsInfo) Mode() fs.FileMode  { return fs.ModeDevice | fs.ModeCharDevice 
 func (i ptsInfo) ModTime() time.Time { return time.Time{} }
 func (i ptsInfo) IsDir() bool        { return false }
 func (i ptsInfo) Sys() any {
-	return fsattr.Attr{UID: i.a.uid, GID: i.a.gid, Nlink: 1, Ino: ptsInoBase + uint64(i.n)}
+	return fsattr.Attr{UID: i.a.uid, GID: i.a.gid, Nlink: 1, Ino: ptsInoBase + uint64(i.n),
+		Rdev: fsattr.Mkdev(ptsMajor, uint32(i.n))} // W41-S05: Linux's numbers
+}
+
+const (
+	ptsMajor  = 136 // UNIX98_PTY_SLAVE_MAJOR
+	ptmxMajor = 5
+	ptmxMinor = 2
+)
+
+// ptmxInfo describes /dev/ptmx, 5:2 as Linux's.
+type ptmxInfo struct{ ttyInfo }
+
+func (ptmxInfo) Name() string { return "ptmx" }
+func (ptmxInfo) Sys() any {
+	return fsattr.Attr{Nlink: 1, Rdev: fsattr.Mkdev(ptmxMajor, ptmxMinor)}
 }
 
 // ptyNumber is N of dev/pts/N, or -1.

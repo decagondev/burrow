@@ -155,7 +155,8 @@ func (m *Mem) pageRuns(exe string, brkStart uint64) []procfs.Map {
 // Mounts is the first mount namespace's table, as /proc/mounts lists it.
 func (s *System) Mounts() []procfs.Mount { return mountsOf(s.files) }
 
-// mountsOf is a view's mount table as /proc/<pid>/mounts lists it (W39-S02).
+// mountsOf is a view's mount table as /proc/<pid>/mounts lists it (W39-S02),
+// oldest first.
 func mountsOf(files fs.FS) []procfs.Mount {
 	v, ok := files.(interface{ Mounts() []vfs.MountInfo })
 	if !ok {
@@ -170,6 +171,10 @@ func mountsOf(files fs.FS) []procfs.Mount {
 		out = append(out, procfs.Mount{Device: m.Source, Point: m.Point, Kind: m.Kind, ReadOnly: m.ReadOnly,
 			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: opts, Optional: optionalFields(m)})
 	}
+	// W41-S05: in the order they were made, as Linux lists them (the
+	// runtime spec's validation wants a container's mounts in its config's
+	// order); the table itself is kept by depth for lookups
+	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 

@@ -104,6 +104,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	}
 	oldTID := t.TID
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
+	if name != "" { // W41-S05: the name it was run by, as Linux's comm (a link's own: alpine's sleep, not busybox)
+		t.name = comm(name)
+	}
 	t.clearDebug() // W35-S06: a new program starts with no breakpoints
 	p.threads[t.TID], p.main = t, t
 	p.execPledgeLocked(&cred) // W38-S04: execpromises; unveil dropped
