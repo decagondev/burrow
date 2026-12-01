@@ -115,22 +115,33 @@ func checkSync(Config) (string, error) {
 }
 
 // checkGC: allocate GCTotal bytes through a sliding window of GCWindow live
-// bytes. The heap must stay bounded (the GC really frees) and must have run.
+// bytes. The GC must have run and must really free. A peak above HeapLimit
+// alone is not a failure (BUG-0120: on one P under a busy host the mark
+// worker can be a cycle late): there a forced collection must bring the
+// live heap back to the window, or the GC is not freeing. The loop yields
+// once a window so the mark worker is not starved.
 func checkGC(cfg Config) (string, error) {
 	const chunk = 64 << 10
 	window := make([][]byte, cfg.GCWindow/chunk)
 	var before, ms runtime.MemStats
 	runtime.ReadMemStats(&before)
 	var peak uint64
+	late := 0
 	for i := int64(0); i < cfg.GCTotal/chunk; i++ {
 		b := make([]byte, chunk)
 		b[0], b[chunk-1] = byte(i), byte(i>>8)
 		window[i%int64(len(window))] = b
+		if i%int64(len(window)) == 0 {
+			runtime.Gosched()
+		}
 		if i%256 == 0 {
 			runtime.ReadMemStats(&ms)
 			peak = max(peak, ms.HeapSys)
 			if ms.HeapSys > cfg.HeapLimit {
-				return "", fmt.Errorf("heap grew to %d MiB (limit %d MiB)", ms.HeapSys/mib, cfg.HeapLimit/mib)
+				if err := gcFrees(&before, cfg); err != nil {
+					return "", fmt.Errorf("heap grew to %d MiB (limit %d MiB): %w", ms.HeapSys/mib, cfg.HeapLimit/mib, err)
+				}
+				late++
 			}
 		}
 	}
@@ -144,8 +155,21 @@ func checkGC(cfg Config) (string, error) {
 	if gcs < 10 {
 		return "", fmt.Errorf("only %d GC cycles for %d MiB", gcs, cfg.GCTotal/mib)
 	}
-	return fmt.Sprintf("%d MiB allocated, %d GC cycles, peak heap %d MiB, %d MiB from the OS, %d MiB released",
-		cfg.GCTotal/mib, gcs, peak/mib, ms.Sys/mib, ms.HeapReleased/mib), nil
+	runtime.KeepAlive(window)
+	return fmt.Sprintf("%d MiB allocated, %d GC cycles, peak heap %d MiB, %d MiB from the OS, %d MiB released, %d late",
+		cfg.GCTotal/mib, gcs, peak/mib, ms.Sys/mib, ms.HeapReleased/mib, late), nil
+}
+
+// gcFrees forces a collection and wants the live heap within two windows of
+// what it was before the stress began.
+func gcFrees(before *runtime.MemStats, cfg Config) error {
+	runtime.GC()
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	if ms.HeapAlloc > before.HeapAlloc+uint64(2*cfg.GCWindow) {
+		return fmt.Errorf("%d MiB live after a forced GC (window %d MiB)", ms.HeapAlloc/mib, cfg.GCWindow/mib)
+	}
+	return nil
 }
 
 // checkParallel (W20-S08): the runtime has a P per CPU the nucleus reports,

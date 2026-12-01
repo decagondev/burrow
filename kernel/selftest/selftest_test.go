@@ -39,6 +39,19 @@ func TestGCStressLimitLeavesRoom(t *testing.T) {
 	}
 }
 
+// BUG-0120: a peak over the limit (a late cycle) passes when a forced
+// collection frees down to the window, and is counted as late.
+func TestGCStressLateCyclePasses(t *testing.T) {
+	cfg := Config{GCTotal: 64 * mib, GCWindow: 1 * mib, HeapLimit: 1 * mib}
+	detail, err := checkGC(cfg)
+	if err != nil {
+		t.Fatalf("checkGC = %v", err)
+	}
+	if !strings.Contains(detail, " late") || strings.HasSuffix(detail, " 0 late") {
+		t.Errorf("detail %q counts no late cycle", detail)
+	}
+}
+
 func TestRunChecksMarkersAndErrors(t *testing.T) {
 	var out strings.Builder
 	ok := Check{"fine", func() (string, error) { return "detail", nil }}

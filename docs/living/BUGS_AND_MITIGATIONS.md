@@ -151,8 +151,9 @@ flowchart LR
 - Severity: minor (a flaky boot check, before any driver or program; nothing W35-S01 changed runs that early).
 - Symptom: BUG-0021's, at a higher heap: once in a long while a Go image fails its boot selftest on one CPU while the host is busy.
 - Root cause: as BUG-0021: on the Go kernel's single P the background mark worker can be late for a cycle, and the allocating goroutine runs ahead; the suite now runs twelve guests at once, so a late cycle can be later than BUG-0021's margin (twice a normal peak) allowed.
-- Mitigation: none yet; if it recurs, make the check measure what a GC frees rather than a peak (`HeapAlloc` after a forced `runtime.GC()` against the live window), or let the churning goroutine yield so the mark worker keeps up.
-- Regression: every Go boot runs the check; BUG-0021's `TestGCStressLimitLeavesRoom`.
+- Seen again: 2026-12-01, W41-S03's suite: seven of eight failures were this check on one CPU (heaps of 131 to 143 MiB), in dev, storage, virtio, usb, cache-demo, amiberry and mesa smokes.
+- Fix: a peak over the limit no longer fails by itself: `checkGC` (`kernel/selftest/runtime_checks.go`) then forces a collection, and only a live heap more than two windows above where it started fails (`gcFrees`), which is what a GC that does not free looks like; the late cycles are counted in the marker's detail. The loop also yields once a window so the mark worker is not starved.
+- Regression: every Go boot runs the check; BUG-0021's `TestGCStressLimitLeavesRoom`; `TestGCStressLateCyclePasses` (a limit every check exceeds passes, counting late cycles).
 
 ### BUG-0119: cache-demo-smoke's warm read was only 1.4 times the cold under the suite's load
 - Found: 2026-11-26, W34-S07's suite (`make ACCEL=kvm test-par`): `1/cache-demo-smoke` reported `OVER read cold 37490 ms, warm 26540 ms, 1.4x` (it wants at least 1.5x); every other figure was within its budget, and 116 of 117 jobs passed.
