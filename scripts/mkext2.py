@@ -4,7 +4,8 @@ toolchain's disk at /opt/gcc): mke2fs -d with the label given, then every
 inode owned by root with its mode by content, as scripts/mkroot.py does for
 the root disk (programs and scripts 0755, other files 0644, directories
 0755), so the image is the same whoever builds it and wherever the tree
-lived (WSL's /mnt/c keeps no modes). Symbolic links are kept. Never writes
+lived (WSL's /mnt/c keeps no modes). Symbolic links are kept, and names
+that are not UTF-8 (an Amiga program's Latin-1, W40-S10) pass byte for byte. Never writes
 outside a temporary directory and the output image.
 
 Usage: scripts/mkext2.py <tree> <label> <out.img> <size>
@@ -25,7 +26,7 @@ def main():
         os.remove(out)
     subprocess.run([mkroot.tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', label, '-E', 'root_owner=0:0',
                     '-d', tree, out, size], check=True)
-    with tempfile.NamedTemporaryFile('w', suffix='.debugfs', delete=False) as f:
+    with tempfile.NamedTemporaryFile('w', suffix='.debugfs', delete=False, encoding='utf-8', errors='surrogateescape') as f:
         f.write(mkroot.debugfs_script(tree))
         script = f.name
     try:

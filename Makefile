@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -1233,6 +1233,32 @@ $(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC
 		$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)") -o $@ >/dev/null
 	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)$(if $(USB_ALL_DEV), DEVDATA)"
 usb-all: $(USB_ALL_IMG)
+# W40-S10: the owner's own stick (make usb-mine; never published, never in
+# make test): burrow-all-usb.img's partitions, a root made with --player
+# (burrow in video and input, so SDL on the console and pads work for it),
+# the EMUDATA disk when make sdl built it, and the USERROMS disk of the
+# user's own ROMs, games and CMOS (USER_ROMS), where nvr/ and whd/ belong to
+# burrow so 86Box's BIOS setup and the games' saves last. It holds ROMs and
+# games Burrow may not give away: it is the owner's alone.
+USB_MINE_IMG := $(BUILD)/burrow-mine-usb.img
+USB_MINE_EMU := $(if $(wildcard $(BUILD)/emu-root/bin/sdltest),$(BUILD)/emu-data.img)
+$(BUILD)/usb-mine-root.img: $(BUILD)/usb-all-root.img
+	$(MKROOT) --player --extra $(BUILD)/usb-all-extra --extra $(BUILD)/ports-root $(BUILD)/busybox initrd/etc $@ $(USB_ALL_ROOT_SIZE)
+$(BUILD)/user-roms-mine.img: $(BUILD)/user-roms.img
+	cp $< $@
+	mkdir -p $(USER_ROMS)/nvr $(USER_ROMS)/whd
+	cd $(USER_ROMS) && find nvr whd -print | sed 's|.*|sif "/&" uid 1000\nsif "/&" gid 1000|' > $(abspath $(BUILD))/user-roms-mine.debugfs
+	PATH="$$PATH:/usr/sbin:/sbin" debugfs -w -f $(BUILD)/user-roms-mine.debugfs $@ > /dev/null
+$(USB_MINE_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-mine-root.img $(BUILD)/user-roms-mine.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_MINE_EMU)
+	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat -part "Burrow root=$(BUILD)/usb-mine-root.img" \
+		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
+		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
+		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
+		$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") \
+		$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)") $(if $(USB_MINE_EMU),-part "Burrow emu=$(USB_MINE_EMU)") \
+		-part "Burrow ROMs=$(BUILD)/user-roms-mine.img" -o $@ >/dev/null
+	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): burrow-all-usb.img's partitions$(if $(USB_MINE_EMU), and EMUDATA), and USERROMS with your own ROMs and games: yours alone, never publish it"
+usb-mine: $(USB_MINE_IMG)
 # make usb-all-smoke: the stick booted the way usb-desktop-smoke boots the
 # M27 one (OVMF, q35 with no PS/2 controller, usb-storage alone, a USB
 # keyboard), every program found and four of them run (not in make test).
@@ -1855,16 +1881,17 @@ amiberry-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/emu-data.
 	$(MAKE) --no-print-directory $(DOS_PROGS)
 	scripts/86box.sh $(BUILD)/emu-root
 USER_ROMS ?= $(HOME)/.cache/burrow-emu/roms
-USER_ROMS_SIZE ?= 192M # 86Box's whole ROM set is 116 MiB
+USER_ROMS_SIZE ?= 512M # 86Box's whole ROM set is 116 MiB; room for the user's own games (adf/, whd/)
 user-roms:
 	mkdir -p $(USER_ROMS)/pc/video/vga $(USER_ROMS)/amiga
 	cp user/emu/roms/README.txt $(USER_ROMS)/README.txt
 	@echo "user-roms: put ROMs you own in $(USER_ROMS) (README.txt says where)"
 pc-roms: user-roms
 	scripts/pc-roms.sh $(USER_ROMS)
-$(BUILD)/user-roms.img: $(wildcard $(USER_ROMS)/pc/video/vga/* $(USER_ROMS)/pc/machines/* $(USER_ROMS)/amiga/* $(USER_ROMS)/disks/* $(USER_ROMS)/nvr/*/*) user/emu/roms/README.txt scripts/mkext2.py
+# made again when anything in the folder is newer (a game added below whd/ or adf/: W40-S10)
+$(BUILD)/user-roms.img: $(if $(shell find $(USER_ROMS) -newer $(BUILD)/user-roms.img -print -quit 2>/dev/null),FORCE) user/emu/roms/README.txt scripts/mkext2.py
 	$(MAKE) --no-print-directory user-roms
-	python3 scripts/mkext2.py $(USER_ROMS) USERROMS $@ $(USER_ROMS_SIZE)
+	python3 scripts/mkext2.py $(USER_ROMS) USERROMS $@ $(USER_ROMS_SIZE) || { rm -f $@; exit 1; }
 PC86_WAV = $(OUT)/86box.wav
 PC86_DRIVES = -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk,snapshot=on \
 	-drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on \

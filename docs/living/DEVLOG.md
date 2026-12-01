@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W40: the owner's own stick
+Did:       `make usb-mine` (`build/burrow-mine-usb.img`: the all-programs stick with a `--player` root, EMUDATA and the owner's USERROMS with `nvr/` and `whd/` theirs to write), the owner's Amiga games on it: three from ADFs (Chuck Rock II, Gods, Superfrog) and seven WHDLoad installs (Body Blows AGA, Dungeon Master, Elvira I and II, Eye of the Beholder I and II, Waxworks), each a configuration `amiberry-run` finds in `/opt/roms/amiga`, WHDLoad from whdload.de, skick's RTBs and XPK from Aminet; all ten boot. The USERROMS disk is 512 MiB and made again when anything below the folder changes; a failed build no longer leaves its half-written image.
+Surprise:  booted from the stick on q35, which has no sound card, Amiberry aborted: `SDL_AUDIODRIVER=dsp` alone makes `SDL_Init` fail without `/dev/dsp` (now `dsp,dummy`: silent). XPK's catalogs carry Latin-1 file names, which `mkext2.py` could not write (now byte for byte). Chuck Rock II's two disk images were named the other way round (the boot block says which). WHDLoad wants Kickstart 3.1 40.68 exactly: the owner dumped one from a chip.
+Learned:   a machine without a sound card is a real PC's case too; the smokes all have one.
+Next:      the next wave, to be decided with the user.
+Links:     W40, ADR-0018
+
 ## 2026-12-01 — W40 done: M40, SDL and emulators
 Did:       the wave: SDL2 in X (S01) and on the console through `burrowfb` (S02), pads through evdev, joydev, uinput and USB HID (S03), Chocolate Doom and OpenTyrian (S04), Mesa's llvmpipe (S05), DOSBox Staging (S06), ScummVM (S07), Amiberry on AROS (S08), 86Box with the user's own ROMs on a disk of their own (S09), and the M40 demo and bench (S10).
 Surprise:  the ports needed little of the kernel: `mmap` hints, `sched_setscheduler`, the pad devices, and at the end the devices' groups, without which no user could play on the console. What cost most was firmware: no free VGA BIOS for 86Box, so the user's own ROMs became a disk that never leaves their machine.

@@ -35,7 +35,7 @@ and the user's next login has them (`id` lists `44(video)` and `97(input)`). A r
 
 - **Quitting**: Chocolate Doom's menu (Esc, Quit Game), DOSBox's `exit` or Ctrl+F9, ScummVM's Ctrl+Q, Amiberry's F11 (F12 opens its GUI), 86Box's menu (Right Ctrl+F11, then "exit").
 - **Pads**: USB HID game pads and joysticks become `/dev/input/eventN` and `/dev/input/jsN` when plugged in (and go away when pulled); SDL's controller database maps them as Linux would. `padtest list` shows them; `padtest play ...` makes a virtual one through `/dev/uinput` (the smokes' pad, since QEMU has none). DOSBox maps the first pad to the game port.
-- **Sound**: SDL's only audio driver is `dsp` (`SDL_AUDIODRIVER=dsp` in `emu.env`), AC'97 or HD Audio. QEMU's run targets have no sound unless `RUN_AUDIO=pa`.
+- **Sound**: SDL plays through OSS's `/dev/dsp` (AC'97 or HD Audio; `SDL_AUDIODRIVER=dsp,dummy` in `emu.env`), and on a machine with no card Burrow drives, programs run silent. QEMU's run targets have no sound unless `RUN_AUDIO=pa`.
 - **Mice**: Amiberry wants a relative mouse. Under QEMU the tablet (`TABLET ?= 1` on the run targets) moves X's pointer absolutely; Amiberry still works, but the PS/2 mouse (`TABLET=0`) feels like an Amiga's.
 
 ## 4. Your own ROMs
