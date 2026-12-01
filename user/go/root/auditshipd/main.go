@@ -92,6 +92,7 @@ func main() {
 		os.Exit(2)
 	}
 	cursor := readCursor(c.cursor)
+	sh.baseMac = cursor
 	t := &tailer{dir: c.dir}
 	backlog, at, found, err := t.start(cursor)
 	if err != nil {
@@ -117,7 +118,7 @@ func main() {
 func run(sh *shipper, t *tailer, c config, every time.Duration, stop chan os.Signal) {
 	tick := time.NewTicker(200 * time.Millisecond)
 	anchor := time.NewTicker(every)
-	saved := sh.lastMac
+	saved := sh.baseMac
 	for {
 		select {
 		case <-stop:
@@ -125,10 +126,13 @@ func run(sh *shipper, t *tailer, c config, every time.Duration, stop chan os.Sig
 			sh.queueLines(lines)
 			sh.anchor()
 			sh.flush()
-			if err := sh.close(); err != nil || sh.pending() > 0 {
+			open := sh.conn != nil
+			at := sh.sentMac // a clean close after every record: past them all
+			if err := sh.close(); err != nil || sh.pending() > 0 || !open {
 				say("stopping with %d records not delivered: %v", sh.pending(), err)
+				at = sh.baseMac // BUG-0135: the window goes again from here
 			}
-			writeCursor(c.cursor, sh.sentMac)
+			writeCursor(c.cursor, at)
 			say("stopped after %d lines", sh.shipped)
 			os.Exit(0)
 		case <-anchor.C:
@@ -141,9 +145,9 @@ func run(sh *shipper, t *tailer, c config, every time.Duration, stop chan os.Sig
 			sh.queueLines(lines)
 		}
 		sh.flush()
-		if sh.sentMac != saved {
-			writeCursor(c.cursor, sh.sentMac)
-			saved = sh.sentMac
+		if sh.baseMac != saved { // BUG-0135: never past the window a new connection sends again
+			writeCursor(c.cursor, sh.baseMac)
+			saved = sh.baseMac
 		}
 	}
 }

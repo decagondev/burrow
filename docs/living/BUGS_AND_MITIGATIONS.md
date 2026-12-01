@@ -35,9 +35,9 @@ flowchart LR
 - Found: 2026-11-29, W39-S03's suite: audit-ship-smoke on four CPUs under the suite's load; the collector's copy failed auditverify ("seq 66 at place 67, the chain is at 50"). It passed three runs alone; W37-S05 to W39-S02's suites never saw it. Evidence kept in `build/bug-0135/` (the collector's `received.log` and `collector.log`, the serial log).
 - Severity: major (records missing from the shipped copy; the stored log on the disk is whole, and auditverify names the gap, so nothing is silently lost).
 - What happened: the first connection was cut at 40 records as the test asks; the second sent the window again, and the collector logged "10 new, 40 again" (up to record 50) before it ended; auditshipd, stopped with SIGTERM, wrote its cursor at record 67, the last line it had *written* to the socket; the restart shipped from there, so 51..66 were never received.
-- Root cause: open. auditshipd counts a record sent once `Write` returns (ship.go's `sentMac`), and TLS cannot say what was delivered; why the bytes after 50 did not reach the collector (an exit before Burrow's TCP sent its queue, a cut the collector saw, or the collector itself) is not known yet.
-- Fix: open; a cursor that only moves past what the collector acknowledges (its anchors) would hold whatever the cause.
-- Regression: audit-ship-smoke (intermittent under load).
+- Root cause: auditshipd kept as its cursor the last line `Write` had taken (ship.go's `sentMac`), but a line written after the collector's cut is never delivered, and auditshipd only learns of the cut on its second write after it: with nothing new but an anchor every 5 s, a stop that came first saved a cursor past every undelivered line (W41-S01's suite and three runs alone: "lost the connection ... 72 records to send again", then "stopped after 67 lines" with no new connection between; the restart shipped from 67).
+- Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
+- Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
 ### BUG-0136: children of a process ignoring SIGCHLD stayed zombies
 - Found: 2026-11-29, W39-S07's jail-smoke: `jail exec a -- ps` listed busybox httpd's served children as zombies (`Z`) under httpd, pid 1 of the jail.

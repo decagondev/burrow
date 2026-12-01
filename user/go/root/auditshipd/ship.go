@@ -3,8 +3,10 @@
 // each framed by its length as RFC 5425 says, over TLS to the collector.
 // Every record goes into a window first; a new connection writes the
 // whole window again, since TLS cannot say what the last one delivered,
-// and the window keeps the last 4 MiB. Never sends without the
-// collector's certificate checked.
+// and the window keeps the last 4 MiB. The cursor kept on the disk is
+// the last line to leave the window (BUG-0135: a written line may never
+// have arrived, and a stop before the next connection would skip it).
+// Never sends without the collector's certificate checked.
 package main
 
 import (
@@ -41,6 +43,7 @@ type shipper struct {
 	lastMac  string // the last line queued
 	lastHash string
 	sentMac  string // the last line written
+	baseMac  string // the last line out of the window: what the cursor may say (BUG-0135)
 }
 
 func newShipper(c config) (*shipper, error) {
@@ -77,6 +80,9 @@ func (s *shipper) add(r record) {
 	s.size += len(r.msg)
 	for s.size > windowBytes && s.sent > 0 { // only what was written may go
 		s.size -= len(s.window[0].msg)
+		if s.window[0].mac != "" {
+			s.baseMac = s.window[0].mac
+		}
 		s.window = s.window[1:]
 		s.sent--
 	}
