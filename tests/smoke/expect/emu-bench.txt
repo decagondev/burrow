@@ -1,0 +1,8 @@
+# Ordered markers for make emu-bench (W40-S10, tests/smoke/keys/emu-bench.keys); the numbers are checked by tests/smoke/emu-budgets.py. Append-only.
+timed 
+frames in 5.0 seconds
+spin: 
+bench: all done
+bench gone
+console: timed 
+bench: console done

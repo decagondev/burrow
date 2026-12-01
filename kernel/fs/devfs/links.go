@@ -55,5 +55,5 @@ func (e entry) describe(name string) fs.FileInfo {
 	if e.target != "" {
 		return linkInfo{info{path.Base(name), e.mode}, e.target}
 	}
-	return info{path.Base(name), e.mode}
+	return withGroup(info{path.Base(name), e.mode}, e.gid)
 }

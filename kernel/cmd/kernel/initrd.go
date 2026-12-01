@@ -18,12 +18,26 @@ import (
 	"burrow/kernel/vfs"
 )
 
+// The groups that own the framebuffer and the input devices (W40-S10), as
+// Debian numbers video and Arch numbers input; scripts/mkroot.py's
+// /etc/group names them.
+const (
+	gidVideo = 44
+	gidInput = 97
+)
+
 // mountFiles builds the file tree: the initrd at /, a ramfs at /tmp and
 // devfs at /dev with the standard devices (drivers add theirs through
 // driver.Env.Dev). console is where /dev/console writes go.
 func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	k.fs = vfs.New()
 	dev := devfs.New()
+	// W40-S10: Linux's groups for the screen and the input devices, so a
+	// user in video and input (scripts/mkroot.py) runs SDL on the console
+	// and makes a pad through uinput
+	dev.Group("fb0", gidVideo)
+	dev.Group("input/", gidInput)
+	dev.Group("uinput", gidInput)
 	dev.Register("null", devfs.Null{}, 0o666)
 	dev.Register("zero", devfs.Zero{}, 0o666)
 	dev.Register("console", devfs.WriteOnly{Writer: console}, 0o620)

@@ -1,0 +1,14 @@
+# Pixels of make emu-demo-smoke's second boot (W40-S10, keys/emu-demo-pc.keys):
+# the Xi 8088 at FreeDOS's prompt and bars.com's bars, 86box.screen's checks.
+size  build/screen-emu-demo-pc-dos.ppm 1024 768
+pixel build/screen-emu-demo-pc-dos.ppm 2 722 #aaaaaa
+pixel build/screen-emu-demo-pc-dos.ppm 2 383 #aaaaaa
+pixel build/screen-emu-demo-pc-dos.ppm 600 650 #000000
+pixel build/screen-emu-demo-pc-bars.ppm 60 400 #ffffff
+pixel build/screen-emu-demo-pc-bars.ppm 192 400 #ffff55
+pixel build/screen-emu-demo-pc-bars.ppm 320 400 #55ffff
+pixel build/screen-emu-demo-pc-bars.ppm 448 400 #55ff55
+pixel build/screen-emu-demo-pc-bars.ppm 576 400 #ff55ff
+pixel build/screen-emu-demo-pc-bars.ppm 704 400 #ff5555
+pixel build/screen-emu-demo-pc-bars.ppm 832 400 #5555ff
+pixel build/screen-emu-demo-pc-bars.ppm 960 400 #000000

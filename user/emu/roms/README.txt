@@ -22,6 +22,19 @@ at /opt/roms.
   amiga/kick205.rom          Kickstart 2.05, for amiberry-run a600-kick205
   amiga/kick31.rom           Kickstart 3.1, for amiberry-run a1200-kick31
   amiga/kick35.rom           Kickstart 3.x, for amiberry-run a4000t-kick35
+  amiga/kick40068.rom        Kickstart 3.1 40.68 (the A1200's), which WHDLoad
+                             installs and their kickstart emulation want
+  amiga/<name>.uae           a configuration of your own: amiberry-run <name>
+                             starts it (its kickstart_rom_file and floppy0..3
+                             must be there), as Burrow's own a600-kick205.uae
+                             with floppy0=/opt/roms/adf/<your disk>.adf
+  adf/                       Amiga disk images of your own games, for those
+                             configurations
+  whd/<game>/                a WHDLoad install of your own, with WHDLoad
+                             (from whdload.de) in its C/ and an
+                             S/Startup-Sequence that runs its slave: a
+                             configuration boots it as DH0: with
+                             filesystem2=rw,DH0:<name>:/opt/roms/whd/<game>,0
 
 The pc/ folder follows 86Box's own ROM layout: anything 86Box looks for
 under roms/ goes under pc/. The Kickstarts must be plain ROM

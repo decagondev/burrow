@@ -2,11 +2,15 @@
 """checkwav.py - what a QEMU -audiodev wav file heard (W22-S02).
 
 Usage: checkwav.py <file.wav> tone
+       checkwav.py <file.wav> tone-among
        checkwav.py <file.wav> sounds <at-least>
 
 tone: the file must hold user/tone.c's two tones, in order: 440 Hz for at
 least 0.9 s, then 880 Hz for at least 0.4 s, each within 2 %, told apart
 by the pitch of each 100 ms (they may follow each other with no silence).
+tone-among (W40-S10): the same two tones, one right after the other, among
+other programs' sounds (make emu-demo-smoke records five programs in one
+file, and their music has notes at 440 or 880 Hz too).
 sounds: at least that many separate sounds (a game's effects: Doom's menu
 and a pistol shot in make doom-smoke).
 
@@ -79,7 +83,7 @@ def main():
     found = sounds(rate, left)
     desc = ', '.join(f'{a:.2f}-{b:.2f} s at {pitch(rate, x):.0f} Hz' for a, b, x in found)
     print(f'checkwav: {path}: {rate} Hz, {len(left) / rate:.2f} s, sounds: {desc or "none"}')
-    if mode == 'tone':
+    if mode in ('tone', 'tone-among'):
         # The two tones may meet with no silence between them (SYNC, then a
         # new rate at once), so label 100 ms windows by their own pitch and
         # look for a run of 440 Hz, then a run of 880 Hz.
@@ -97,7 +101,12 @@ def main():
                 runs.append([hz, PITCH_WINDOW_S])
         tones = [(hz, d) for hz, d in runs if hz and d >= 0.2]
         print('checkwav: tones ' + ', '.join(f'{hz} Hz for {d:.1f} s' for hz, d in tones))
-        if [hz for hz, _ in tones] != [440, 880] or tones[0][1] < 0.9 - PITCH_WINDOW_S or tones[1][1] < 0.4 - PITCH_WINDOW_S:
+        if mode == 'tone-among':
+            pair = any(a[0] == 440 and b[0] == 880 and a[1] >= 0.9 - PITCH_WINDOW_S and b[1] >= 0.4 - PITCH_WINDOW_S
+                       for a, b in zip(tones, tones[1:]))
+            if not pair:
+                sys.exit('checkwav: FAIL want 440 Hz for 0.9 s, then at once 880 Hz for 0.4 s, among the sounds')
+        elif [hz for hz, _ in tones] != [440, 880] or tones[0][1] < 0.9 - PITCH_WINDOW_S or tones[1][1] < 0.4 - PITCH_WINDOW_S:
             sys.exit('checkwav: FAIL want 440 Hz for 0.9 s, then 880 Hz for 0.4 s')
         print('checkwav: PASS (440 Hz, then 880 Hz)')
     elif mode == 'sounds':

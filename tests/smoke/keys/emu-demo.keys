@@ -1,0 +1,135 @@
+# The M40 demo (W40-S10, make emu-demo-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; the X and EMUDATA disks; an AC'97
+# recorded; no tablet: Amiberry's Amiga mouse is relative, so the PS/2 mouse
+# drives it as in amiberry-smoke). Root puts burrow in video and input (su,
+# addgroup), the groups of /dev/fb0 and the input devices and uinput, and
+# su - burrow starts a login shell with them. startx runs dwm and ~/demo.sh, which plays each
+# program in turn, each alone on the screen, and says so on the console:
+# Chocolate Doom to E1M1 with its OPL music, DOSBox Staging on its dynamic
+# core with a uinput pad in its game port (bars.com, sbtone.com's tones),
+# ScummVM's Beneath a Steel Sky to its first room, Amiberry booting AROS's
+# Workbench on the JIT with a Shell, glxgears on llvmpipe. Then on the
+# console through burrowfb: Chocolate Doom to E1M1 by a uinput pad, DOSBox
+# Staging's bars. Pixels in expect/emu-demo.screen, the sounds by
+# checkwav.py, the root by e2fsck; a second boot (emu-demo-pc.keys) plays
+# 86Box when the user's ROMs are there.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type su
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type addgroup burrow video; addgroup burrow input; grep -E '^(video|input):' /etc/group; exec su - burrow
+key ret
+wait input:x:97:burrow
+wait $
+type id; ls -ln /dev/fb0 /dev/uinput
+key ret
+wait 44(video)
+type printf '%s\n' 'X=/opt/x11/bin/xfocus; E=/opt/emu/bin' '$X -w -t 300 chocolate-doom & $E/cdoom > /tmp/cdoom.log 2>&1; echo demo: doom do''ne' > demo.sh
+key ret
+type printf '%s\n' '$X -w -t 300 org.dosbox_staging.dosbox_staging & $E/padtest play 300 12 a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait a wait > /dev/null & P=$!; sleep 2; DOSDIR=/tmp/dos $E/dosbox-run --set core=dynamic -c joy -c bars -c sbtone -c exit; kill $P; cat /tmp/dos/JOY.TXT; echo demo: dosbox do''ne' >> demo.sh
+key ret
+type printf '%s\n' '$X -w -t 300 scummvm & $E/scummvm-run -d1 sky; echo demo: scummvm do''ne' '$E/amiberry-run a1200-jit --log > /tmp/am.log 2>&1; grep -a -m1 "MMU=0, JIT=" /tmp/am.log; echo demo: amiberry do''ne' >> demo.sh
+key ret
+type printf '%s\n' '$E/glxinfo -B | grep -a "renderer string"; $E/glxgears & sleep 12; kill $!; echo demo: all do''ne' >> demo.sh; printf '%s\n' 'sh ~/demo.sh > /dev/tty1 2>&1 &' 'exec dwm' > ~/.xinitrc; startx
+key ret
+# Chocolate Doom: the title, its menu, a new game, E1M1 (sdl-games.keys)
+wait xfocus: chocolate-doom
+sleep 3
+keyuntil esc 482 302 #fc0000
+keyuntil ret 456 240 #0000fc
+keyuntil ret 404 182 #fc0000
+keyuntil ret 513 245 #141414
+sleep 4
+screendump build/screen-emu-demo-doom.ppm
+keyuntil esc 482 302 #fc0000
+key up
+sleep 1
+key ret
+sleep 2
+keyuntil y text demo: doom done
+# DOSBox Staging: joy.com reads the pad's button, then bars.com's mode 13h;
+# a key ends it and sbtone.com plays
+wait xfocus: org.dosbox_staging.dosbox_staging
+wait graphics mode 13h
+sleep 2
+screendump build/screen-emu-demo-dosbox.ppm
+key spc
+wait joy: button 1 pressed
+wait demo: dosbox done
+# ScummVM: Beneath a Steel Sky's intro skipped to the first room
+wait xfocus: scummvm
+wait Found BASS version
+keyuntil esc 290 440 #c5cee6
+mouse 450 350
+sleep 2
+screendump build/screen-emu-demo-scummvm.ppm
+key ctrl-q
+wait demo: scummvm done
+# Amiberry: AROS's Workbench on the JIT, a Shell from Wanderer's menu
+waitpixel 325 210 #6688bb
+sleep 2
+screendump build/screen-emu-demo-amiga.ppm
+click left
+sleep 1
+mouse 30 0
+sleep 1
+press right
+sleep 1
+mouse 0 43
+sleep 1
+release right
+waitpixel 240 137 #6688bb
+sleep 4
+# keyslint: typed into X (AROS's Shell in Amiberry)
+# echocheck: off (typed into AROS: no echo on the serial line)
+type echo burrow
+key ret
+# echocheck: on
+waitpixel 196 191 #000000
+screendump build/screen-emu-demo-amiga-shell.ppm
+key f11
+wait demo: amiberry done
+# glxgears on llvmpipe
+wait frames in
+wait demo: all done
+key alt-shift-q
+wait startx: done
+# the console: Chocolate Doom by a uinput pad (start, then a to E1M1)
+type unset DISPLAY; /opt/emu/bin/padtest play 2 12 start a a a & /opt/emu/bin/cdoom > /tmp/cdoom.log 2>&1; grep -a InitGamepad /tmp/cdoom.log; echo demo: console doom go''ne
+key ret
+wait padtest: played
+sleep 5
+screendump build/screen-emu-demo-console-doom.ppm
+key f10
+sleep 1
+key y
+wait demo: console doom gone
+type DOSDIR=/tmp/dosc /opt/emu/bin/dosbox-run -c bars -c exit 2>&1 | grep -a -e burrowfb -e 'mode 13h'; echo demo: console dosbox go''ne
+key ret
+wait graphics mode 13h
+sleep 2
+screendump build/screen-emu-demo-console-dosbox.ppm
+key spc
+wait demo: console dosbox gone
+type exit
+key ret
+wait $
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

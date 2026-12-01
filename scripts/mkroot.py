@@ -12,10 +12,13 @@ no set-id bits), which startx prefers, so a user can start X; /etc/profile
 gives login sessions the data disks' environment files. With --extra DIR
 (any number of times), DIR's tree is copied in as well, never replacing
 what is already there (busybox's links win), for the all-programs stick
-(make usb-all). Never writes outside a temporary directory and the output
+(make usb-all). W40-S10: /etc/group has video (44) and input (97), the
+groups of /dev/fb0, /dev/input/* and /dev/uinput, with no members; with
+--player burrow is in both, so it runs SDL on the console and a pad (the
+user's own stick). Never writes outside a temporary directory and the output
 image.
 
-Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... <busybox> <etc-dir> <out.img> [size]
+Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] <busybox> <etc-dir> <out.img> [size]
 Docs: docs/06-guides/UNIX.md, docs/04-plan/waves/WAVE-19-unix.md (S06),
 docs/04-plan/waves/WAVE-25-speed.md (S05).
 """
@@ -33,6 +36,7 @@ USERS = [  # name, uid, gid, password, home
 ]  # and nobody (65534, no password, no shell; etc_files), which Linux systems have (W31-S03),
 # and www (80, the same; W38-S06: busybox httpd's user under svc)
 SYSTEM_USERS = [('nobody', 65534, '/'), ('www', 80, '/var/www')]
+DEVICE_GROUPS = [('video', 44), ('input', 97)]  # W40-S10: kernel/cmd/kernel/initrd.go's gidVideo, gidInput
 SPECIAL = {  # path: (mode, uid, gid)
     'root': (0o040700, 0, 0),
     'home/burrow': (0o040700, 1000, 1000),
@@ -99,7 +103,7 @@ def crypt(password):
     return out.stdout.strip()
 
 
-def etc_files(etc_src, etc):
+def etc_files(etc_src, etc, player=False):
     shutil.copytree(etc_src, etc, dirs_exist_ok=True)
     with open(os.path.join(etc, 'passwd'), 'w') as f:
         for name, uid, gid, _, home in USERS:
@@ -111,6 +115,8 @@ def etc_files(etc_src, etc):
             f.write('%s:x:%d:\n' % (name, gid))
         for name, uid, _ in SYSTEM_USERS:
             f.write('%s:x:%d:\n' % (name, uid))
+        for name, gid in DEVICE_GROUPS:
+            f.write('%s:x:%d:%s\n' % (name, gid, 'burrow' if player else ''))
     with open(os.path.join(etc, 'shadow'), 'w') as f:
         for name, _, _, password, _ in USERS:
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))
@@ -134,7 +140,7 @@ def merge(src, root):
                 shutil.copy(os.path.join(dirpath, name), to)
 
 
-def tree(root, busybox, etc_src, xserver):
+def tree(root, busybox, etc_src, xserver, player=False):
     for d in ['bin', 'etc', 'etc/dropbear', 'root', 'home/burrow', 'tmp', 'dev', 'mnt', 'usr/bin',
               'run', 'var/log', 'var/www', 'var/lib/auditshipd']:  # W38-S06: what svc's services write
         os.makedirs(os.path.join(root, d))
@@ -150,7 +156,7 @@ def tree(root, busybox, etc_src, xserver):
     # W31-S03: #!/usr/bin/env lines, and programs that spawn it by that path (Node's tests)
     if 'env' in applets:
         os.symlink('../../bin/busybox', os.path.join(root, 'usr/bin/env'))
-    etc_files(etc_src, os.path.join(root, 'etc'))
+    etc_files(etc_src, os.path.join(root, 'etc'), player)
 
 
 def program(path):
@@ -180,8 +186,11 @@ def debugfs_script(root):
 
 
 def main():
-    args, xserver, extras = sys.argv[1:], None, []
-    while args[:1] in (['--xserver'], ['--extra']):
+    args, xserver, extras, player = sys.argv[1:], None, [], False
+    while args[:1] in (['--xserver'], ['--extra'], ['--player']):
+        if args[0] == '--player':
+            player, args = True, args[1:]
+            continue
         if args[0] == '--xserver':
             xserver = args[1]
         else:
@@ -192,7 +201,7 @@ def main():
     work = tempfile.mkdtemp(prefix='burrow-root-')
     try:
         root = os.path.join(work, 'root')
-        tree(root, busybox, etc_src, xserver)
+        tree(root, busybox, etc_src, xserver, player)
         for extra in extras:
             merge(extra, root)
         if os.path.exists(out):

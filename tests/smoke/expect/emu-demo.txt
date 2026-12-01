@@ -1,0 +1,27 @@
+# Ordered markers for make emu-demo-smoke (W40-S10, tests/smoke/keys/emu-demo.keys), the M40 demo. Append-only.
+[ext2] INFO: hdd: ext2 volume "EMUDATA" mounted at /opt/emu
+input:x:97:burrow
+44(video)
+startx: /home/burrow/.xinitrc
+xfocus: chocolate-doom
+demo: doom done
+xfocus: org.dosbox_staging.dosbox_staging
+256-colour graphics mode 13h
+joy: button 1 pressed
+demo: dosbox done
+xfocus: scummvm
+Found BASS version
+demo: scummvm done
+MMU=0, JIT=CPU/FPU=8192.
+demo: amiberry done
+llvmpipe
+frames in
+demo: all done
+startx: done
+padtest: played
+I_InitGamepad: X360 Controller
+demo: console doom gone
+SDL: burrowfb video initialised
+256-colour graphics mode 13h
+demo: console dosbox gone
+burrow> poweroff

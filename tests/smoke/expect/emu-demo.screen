@@ -1,0 +1,66 @@
+# Pixels of make emu-demo-smoke (W40-S10, tests/smoke/keys/emu-demo.keys), the
+# M40 demo: each program's checks from its own smoke, at the same places
+# (each runs alone in dwm, or fullscreen on the console): Chocolate Doom's
+# E1M1 (sdl-games.screen), DOSBox Staging's bars (dosbox.screen), Beneath a
+# Steel Sky's first room (scummvm.screen), AROS's Workbench and Shell on the
+# JIT (amiberry.screen); then Chocolate Doom and DOSBox on the console.
+size  build/screen-emu-demo-doom.ppm 1024 768
+pixel build/screen-emu-demo-doom.ppm 233 559 #d40000
+pixel build/screen-emu-demo-doom.ppm 311 559 #d40000
+pixel build/screen-emu-demo-doom.ppm 623 559 #bc0000
+pixel build/screen-emu-demo-doom.ppm 513 245 #141414
+pixel build/screen-emu-demo-doom.ppm 293 445 #20180c
+pixel build/screen-emu-demo-doom.ppm 753 585 #383838
+size  build/screen-emu-demo-dosbox.ppm 1024 768
+pixel build/screen-emu-demo-dosbox.ppm 240 300 #ffffff
+pixel build/screen-emu-demo-dosbox.ppm 320 300 #ffff55
+pixel build/screen-emu-demo-dosbox.ppm 400 300 #55ffff
+pixel build/screen-emu-demo-dosbox.ppm 480 300 #55ff55
+pixel build/screen-emu-demo-dosbox.ppm 560 300 #ff55ff
+pixel build/screen-emu-demo-dosbox.ppm 640 300 #ff5555
+pixel build/screen-emu-demo-dosbox.ppm 720 300 #5555ff
+pixel build/screen-emu-demo-dosbox.ppm 800 300 #000000
+pixel build/screen-emu-demo-dosbox.ppm 240 560 #ffffff
+pixel build/screen-emu-demo-dosbox.ppm 320 560 #ffff55
+pixel build/screen-emu-demo-dosbox.ppm 400 560 #55ffff
+pixel build/screen-emu-demo-dosbox.ppm 480 560 #55ff55
+pixel build/screen-emu-demo-dosbox.ppm 560 560 #ff55ff
+pixel build/screen-emu-demo-dosbox.ppm 640 560 #ff5555
+pixel build/screen-emu-demo-dosbox.ppm 720 560 #5555ff
+pixel build/screen-emu-demo-dosbox.ppm 800 560 #000000
+size  build/screen-emu-demo-scummvm.ppm 1024 768
+pixel build/screen-emu-demo-scummvm.ppm 780 200 #626173
+pixel build/screen-emu-demo-scummvm.ppm 360 260 #7b8d9c
+pixel build/screen-emu-demo-scummvm.ppm 290 440 #c5cee6
+pixel build/screen-emu-demo-scummvm.ppm 570 500 #cdd6ee
+pixel build/screen-emu-demo-scummvm.ppm 640 500 #a4adc5
+pixel build/screen-emu-demo-scummvm.ppm 515 330 #180808
+pixel build/screen-emu-demo-amiga.ppm 325 210 #6688bb
+pixel build/screen-emu-demo-amiga.ppm 500 135 #eeeeee
+pixel build/screen-emu-demo-amiga-shell.ppm 240 137 #6688bb
+pixel build/screen-emu-demo-amiga-shell.ppm 196 191 #000000
+pixel build/screen-emu-demo-amiga-shell.ppm 210 207 #6688bb
+size  build/screen-emu-demo-console-doom.ppm 1024 768
+pixel build/screen-emu-demo-console-doom.ppm 40 414 #d40000
+pixel build/screen-emu-demo-console-doom.ppm 118 414 #d40000
+pixel build/screen-emu-demo-console-doom.ppm 430 414 #bc0000
+pixel build/screen-emu-demo-console-doom.ppm 320 100 #141414
+pixel build/screen-emu-demo-console-doom.ppm 100 300 #20180c
+pixel build/screen-emu-demo-console-doom.ppm 700 300 #000000
+size  build/screen-emu-demo-console-dosbox.ppm 1024 768
+pixel build/screen-emu-demo-console-dosbox.ppm 40 100 #ffffff
+pixel build/screen-emu-demo-console-dosbox.ppm 120 100 #ffff55
+pixel build/screen-emu-demo-console-dosbox.ppm 200 100 #55ffff
+pixel build/screen-emu-demo-console-dosbox.ppm 280 100 #55ff55
+pixel build/screen-emu-demo-console-dosbox.ppm 360 100 #ff55ff
+pixel build/screen-emu-demo-console-dosbox.ppm 440 100 #ff5555
+pixel build/screen-emu-demo-console-dosbox.ppm 520 100 #5555ff
+pixel build/screen-emu-demo-console-dosbox.ppm 600 100 #000000
+pixel build/screen-emu-demo-console-dosbox.ppm 40 420 #ffffff
+pixel build/screen-emu-demo-console-dosbox.ppm 120 420 #ffff55
+pixel build/screen-emu-demo-console-dosbox.ppm 200 420 #55ffff
+pixel build/screen-emu-demo-console-dosbox.ppm 280 420 #55ff55
+pixel build/screen-emu-demo-console-dosbox.ppm 360 420 #ff55ff
+pixel build/screen-emu-demo-console-dosbox.ppm 440 420 #ff5555
+pixel build/screen-emu-demo-console-dosbox.ppm 520 420 #5555ff
+pixel build/screen-emu-demo-console-dosbox.ppm 600 420 #000000

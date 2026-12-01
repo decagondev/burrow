@@ -34,13 +34,15 @@ type Opener interface {
 
 // FS is safe for concurrent use; drivers may register while files are open.
 type FS struct {
-	mu   sync.RWMutex
-	devs map[string]entry
+	mu     sync.RWMutex
+	devs   map[string]entry
+	groups []groupRule // groups.go (W40-S10)
 }
 
 type entry struct {
 	dev    Device
 	mode   fs.FileMode
+	gid    uint32 // its group (groups.go); root's when 0
 	target string // a symbolic link's (links.go); dev is nil
 }
 
@@ -56,7 +58,7 @@ func (f *FS) Register(name string, d Device, perm fs.FileMode) error {
 	if _, dup := f.devs[name]; dup || f.isDir(name) {
 		return &fs.PathError{Op: "register", Path: name, Err: fs.ErrExist}
 	}
-	f.devs[name] = entry{dev: d, mode: fs.ModeDevice | fs.ModeCharDevice | perm.Perm()}
+	f.devs[name] = entry{dev: d, mode: fs.ModeDevice | fs.ModeCharDevice | perm.Perm(), gid: f.groupOf(name)}
 	return nil
 }
 
@@ -91,7 +93,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 			}
 			d = h
 		}
-		return &devFile{info: info{path.Base(name), e.mode}, dev: d}, nil
+		return &devFile{info: withGroup(info{path.Base(name), e.mode}, e.gid), dev: d}, nil
 	}
 	if !f.isDir(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
@@ -157,7 +159,7 @@ func (i info) IsDir() bool        { return i.mode.IsDir() }
 func (i info) Sys() any           { return nil }
 
 type devFile struct {
-	info info
+	info fs.FileInfo
 	dev  Device
 }
 

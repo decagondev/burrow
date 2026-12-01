@@ -56,7 +56,7 @@ func statBuf(name string, info fs.FileInfo) []byte {
 // inoOf is name's inode number: the file system's, else a hash of the path
 // (stable per path). getdents64 gives the same (BUG-0045).
 func inoOf(name string, info fs.FileInfo) uint64 {
-	if a, ok := vfs.AttrOf(info); ok {
+	if a, ok := vfs.AttrOf(info); ok && a.Ino != 0 { // devfs's groups give none (W40-S10)
 		return a.Ino
 	}
 	h := fnv.New64a()

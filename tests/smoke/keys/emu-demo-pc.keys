@@ -1,0 +1,60 @@
+# The M40 demo's second boot (W40-S10, make emu-demo-smoke when the user's
+# ROMs are there): the same root disk, so burrow is still in video and
+# input; startx runs 86Box's Xi 8088 (86box-run xi8088, fullscreen in dwm),
+# which boots FreeDOS from its floppy; bars.com's mode 13h, sb2tone.com's
+# tones, then 86Box's menu quits (86box.keys's steps). Pixels in
+# expect/emu-demo-pc.screen; checkwav.py hears a sound (86box-smoke holds
+# 86Box to the tones: on one CPU its Sound Blaster comes out in pieces).
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type id; printf '%s\n' '/opt/x11/bin/xfocus -w -t 300 86Box &' '/opt/emu/bin/86box-run xi8088 > /tmp/86.log 2>&1; echo demo: 86box do''ne' > pc.sh; printf '%s\n' 'sh ~/pc.sh > /dev/tty1 2>&1 &' 'exec dwm' > ~/.xinitrc; startx
+key ret
+wait 97(input)
+wait xfocus: 86Box
+# keyslint: typed into X (86Box)
+# the Xi 8088 at 10 MHz: the BIOS, then FreeDOS from the floppy
+sleep 60
+# every boot line starts grey at the left edge: once one is there, wait for
+# the scroll to end (a slow one-CPU guest was still starting FreeDOS) and
+# look again at "burrow: dos ready" and the kernel's line
+waitpixel 2 722 #aaaaaa
+sleep 10
+waitpixel 2 722 #aaaaaa
+waitpixel 2 383 #aaaaaa
+sleep 3
+screendump build/screen-emu-demo-pc-dos.ppm
+# echocheck: off (typed into FreeDOS: no echo on the serial line)
+type bars
+key ret
+# echocheck: on
+sleep 8
+screendump build/screen-emu-demo-pc-bars.ppm
+key spc
+sleep 3
+# echocheck: off
+type sb2tone
+key ret
+# echocheck: on
+sleep 6
+key ctrl_r-f11
+sleep 2
+key up
+key up
+sleep 1
+key ret
+wait demo: 86box done
+key alt-shift-q
+wait startx: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

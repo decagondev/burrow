@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -675,7 +675,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke gdb-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke sandbox-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke gdb-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke sandbox-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -1716,7 +1716,11 @@ sdl: | $(BUILD)
 sdl-census:
 	tests/regression/census-sdl.sh $(BUILD)
 EMU_DATA_SIZE ?= 768M # W40-S05: Mesa (libGL with LLVM, 74 MiB), the games; W40-S07: ScummVM's two games (95 MiB); W40-S08: AROS (87 MiB)
-$(BUILD)/emu-data.img: $(BUILD)/emu-root/bin/sdltest $(wildcard $(BUILD)/emu-root/bin/*) $(wildcard $(BUILD)/emu-root/share/dos/*) $(wildcard $(BUILD)/emu-root/share/games/*) $(wildcard $(BUILD)/emu-root/share/amiga/*) $(wildcard $(BUILD)/emu-root/share/pc/*) user/emu/emu.env scripts/mkext2.py
+# W40-S10: padtest on EMUDATA too, a pad through uinput on any root
+$(BUILD)/emu-root/bin/padtest: $(BUILD)/user/padtest
+	cp $< $@
+$(BUILD)/emu-data.img: $(BUILD)/emu-root/bin/sdltest $(wildcard $(BUILD)/emu-root/bin/*) $(wildcard $(BUILD)/emu-root/share/dos/*) $(wildcard $(BUILD)/emu-root/share/games/*) $(wildcard $(BUILD)/emu-root/share/amiga/*) $(wildcard $(BUILD)/emu-root/share/pc/*) user/emu/emu.env scripts/mkext2.py $(BUILD)/emu-root/bin/padtest \
+	$(if $(wildcard $(BUILD)/emu-root/bin/dosbox),$(patsubst tests/emu/dos/%.asm,$(BUILD)/emu-root/share/dos/%.com,$(wildcard tests/emu/dos/*.asm)))
 	cp user/emu/emu.env $(BUILD)/emu-root/emu.env
 	python3 scripts/mkext2.py $(BUILD)/emu-root EMUDATA $@ $(EMU_DATA_SIZE)
 SDL_WAV = $(OUT)/sdl-smoke.wav
@@ -1754,7 +1758,9 @@ mesa-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/emu-data.img
 sdl-games: | $(BUILD)
 	scripts/sdl-games.sh $(BUILD)/emu-root $(BUILD)/doom-root/freedoom1.wad
 GAMES_WAV = $(OUT)/sdl-games.wav
-GAMES_DRIVES = -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk,snapshot=on 	-drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on $(TABLET_DEV) 	-audiodev wav,id=snd0,path=$(GAMES_WAV) -device AC97,audiodev=snd0
+# W40-S10: the clock fixed (FIXED_RTC): in December OpenTyrian asks whether
+# to activate Christmas before its title, and the keys wait for the title
+GAMES_DRIVES = $(FIXED_RTC) -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk,snapshot=on 	-drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on $(TABLET_DEV) 	-audiodev wav,id=snd0,path=$(GAMES_WAV) -device AC97,audiodev=snd0
 sdl-games-smoke:
 	@if [ -x $(BUILD)/emu-root/bin/chocolate-doom ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ]; then 		$(MAKE) --no-print-directory sdl-games-smoke-run; else echo "SDL GAMES SMOKE SKIP (make x11 xorg sdl sdl-games busybox)"; fi
 sdl-games-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/emu-data.img
@@ -1871,6 +1877,51 @@ PC86_DRIVES = -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=
 	rm -f $(PC86_WAV)
 	MEM=1G QEMU="$(QEMU)" QEMU_EXTRA="$(PC86_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/86box.txt 600 tests/smoke/keys/86box.keys
 	python3 tests/smoke/checkwav.py $(PC86_WAV) tone
+# W40-S10: make emu-demo-smoke (in make test), the M40 demo: burrow on
+# go-unix.img (a fresh ext2 root; the X and EMUDATA disks; an AC'97 recorded)
+# is put in video and input by root, then plays from one dwm session:
+# Chocolate Doom's E1M1 with its music, DOSBox Staging with a uinput pad in
+# its game port, bars.com and sbtone.com, Beneath a Steel Sky's first room,
+# AROS's Workbench on Amiberry's JIT, glxgears; then Chocolate Doom by a pad
+# and DOSBox Staging on the console (tests/smoke/keys/emu-demo.keys,
+# expect/emu-demo.txt, emu-demo.screen); checkwav.py hears the tones and the
+# other sounds; e2fsck. With the user's ROMs (86box-smoke's test), a second
+# boot of the same root plays 86Box's Xi 8088 in dwm (emu-demo-pc.keys).
+EMU_DEMO_WAV = $(OUT)/emu-demo.wav
+EMU_DEMO_PC_WAV = $(OUT)/emu-demo-pc.wav
+EMU_DEMO_DRIVES = -drive file=$(OUT)/emu-demo-root.img,format=raw,if=ide,index=1,media=disk \
+	-drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on \
+	-drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=3,media=disk,snapshot=on
+emu-demo-smoke:
+	@if [ -x $(BUILD)/emu-root/bin/chocolate-doom ] && [ -x $(BUILD)/emu-root/bin/dosbox ] && [ -x $(BUILD)/emu-root/bin/scummvm ] && \
+		[ -x $(BUILD)/emu-root/bin/amiberry ] && [ -x $(BUILD)/emu-root/bin/glxgears ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/busybox ]; then \
+		$(MAKE) --no-print-directory emu-demo-smoke-run; else echo "EMU DEMO SMOKE SKIP (make x11 xorg sdl sdl-games mesa dosbox scummvm amiberry busybox)"; fi
+emu-demo-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/x11-data.img $(BUILD)/emu-data.img
+	cp $(BUILD)/root-test.img $(OUT)/emu-demo-root.img
+	rm -f $(EMU_DEMO_WAV) $(EMU_DEMO_PC_WAV)
+	MEM=1G QEMU="$(QEMU)" QEMU_EXTRA="$(EMU_DEMO_DRIVES) -audiodev wav,id=snd0,path=$(EMU_DEMO_WAV) -device AC97,audiodev=snd0" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/emu-demo.txt 900 tests/smoke/keys/emu-demo.keys
+	python3 tests/smoke/checkwav.py $(EMU_DEMO_WAV) tone-among
+	python3 tests/smoke/checkwav.py $(EMU_DEMO_WAV) sounds 3
+	@if [ -x $(BUILD)/emu-root/bin/86Box ] && [ -f $(USER_ROMS)/pc/video/vga/ibm_vga.bin ]; then \
+		$(MAKE) --no-print-directory emu-demo-smoke-pc; else echo "EMU DEMO 86BOX SKIP (make 86box, or the user's ROMs: user/emu/roms/README.txt)"; fi
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/emu-demo-root.img >/dev/null \
+		&& echo "EMU DEMO DISK PASS (e2fsck after the demo)" \
+		|| { echo "EMU DEMO DISK FAIL: e2fsck rejects $(OUT)/emu-demo-root.img"; exit 1; }
+emu-demo-smoke-pc: $(BUILD)/user-roms.img
+	MEM=1G QEMU="$(QEMU)" QEMU_EXTRA="$(EMU_DEMO_DRIVES) -drive file=$(BUILD)/user-roms.img,format=raw,if=virtio,snapshot=on -audiodev wav,id=snd0,path=$(EMU_DEMO_PC_WAV) -device AC97,audiodev=snd0" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/emu-demo-pc.txt 400 tests/smoke/keys/emu-demo-pc.keys
+	@# 86Box's Sound Blaster on one CPU comes out in pieces; 86box-smoke holds it to the tones
+	python3 tests/smoke/checkwav.py $(EMU_DEMO_PC_WAV) sounds 1
+# W40-S10: make emu-bench (not in make test): Chocolate Doom's timedemo,
+# glxgears and DOSBox Staging's spin.com on the host's Xvfb and in dwm on
+# go-dev.img (tests/smoke/emu-bench.sh), against tests/smoke/emu-budgets.py
+# per ACCEL.
+EMU_BENCH_DRIVES = -drive file=$(BUILD)/x11-data.img,format=raw,if=ide,index=1,media=disk,snapshot=on \
+	-drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on \
+	-audiodev none,id=snd0 -device AC97,audiodev=snd0
+emu-bench: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/emu-data.img
+	MEM=1G QEMU="$(QEMU)" QEMU_EXTRA="$(EMU_BENCH_DRIVES)" tests/smoke/emu-bench.sh $(BUILD) $(BUILD)/go-dev.img $(ACCEL)
 # W32-S02: `make gtk` (scripts/gtk.sh, pinned in ~/.cache/burrow-gtk; needs
 # make gcc x11): glib, pango, cairo, gdk-pixbuf, atk and GTK 3.24 with its
 # demos for musl, shared under /opt/gtk, into build/gtk-root; the ext2

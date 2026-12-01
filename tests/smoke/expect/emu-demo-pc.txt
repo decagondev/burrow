@@ -1,0 +1,8 @@
+# Ordered markers for make emu-demo-smoke's second boot (W40-S10, tests/smoke/keys/emu-demo-pc.keys). Append-only.
+[ext2] INFO: vda: ext2 volume "USERROMS" mounted at /opt/roms
+97(input)
+startx: /home/burrow/.xinitrc
+xfocus: 86Box
+demo: 86box done
+startx: done
+burrow> poweroff

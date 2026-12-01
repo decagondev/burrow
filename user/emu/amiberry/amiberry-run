@@ -5,7 +5,8 @@
 # argument names one of /opt/emu/share/amiga's configurations (a1200,
 # a1200-jit: an A1200 booting AROS's Live CD system; since W40-S09
 # a500-kick13, a600-kick205, a1200-kick31, a4000t-kick35 on the user's own
-# Kickstarts from /opt/roms/amiga, the USERROMS disk), started at once
+# Kickstarts from /opt/roms/amiga, the USERROMS disk; since W40-S10 also the
+# user's own, /opt/roms/amiga/<name>.uae, with its disks checked), started at once
 # without the GUI; with none Amiberry opens its GUI. Under X it opens a
 # window, on the console it draws on /dev/fb0 through SDL's burrowfb.
 # Never writes outside $AMIBERRY_HOME.
@@ -16,13 +17,22 @@ mkdir -p "$D/conf" "$D/saves" "$D/amiberry/whdboot" # with no whdboot Amiberry f
 [ -d "$D/amiberry/controllers" ] || cp -R /opt/emu/share/amiberry/controllers "$D/amiberry/"
 export AMIBERRY_HOME_DIR="$D" AMIBERRY_CONFIG_DIR="$D/conf" AMIBERRY_DATA_DIR=/opt/emu/share/amiberry/data
 export HOME="$D" XDG_CONFIG_HOME="$D" XDG_DATA_HOME="$D" XDG_CACHE_HOME="$D"
-if [ -n "$1" ] && [ -f "/opt/emu/share/amiga/$1.uae" ]; then
+# W40-S10: the user's own configurations (a game on their own disk images in
+# /opt/roms/adf) beside Burrow's, on the USERROMS disk
+U=/opt/roms/amiga
+f=
+[ -n "$1" ] && [ -f "/opt/emu/share/amiga/$1.uae" ] && f="/opt/emu/share/amiga/$1.uae"
+[ -z "$f" ] && [ -n "$1" ] && [ -f "$U/$1.uae" ] && f="$U/$1.uae"
+if [ -n "$f" ]; then
   c="$1"
   shift
   # W40-S09: the Kickstart machines want the user's own ROM (never shipped)
-  k=$(sed -n 's/^kickstart_rom_file=//p' "/opt/emu/share/amiga/$c.uae")
+  k=$(sed -n 's/^kickstart_rom_file=//p' "$f")
   [ -f "$k" ] || { echo "amiberry-run: $c needs $k (the USERROMS disk of your own ROMs)"; exit 1; }
-  cp "/opt/emu/share/amiga/$c.uae" "$D/conf/$c.uae"
+  for a in $(sed -n 's/^floppy[0-3]=//p' "$f"); do
+    [ -f "$a" ] || { echo "amiberry-run: $c needs the disk $a"; exit 1; }
+  done
+  cp "$f" "$D/conf/$c.uae"
   # on the console, fullscreen: SDL on /dev/fb0 scales it to the screen, and
   # Amiberry captures the mouse from the start (a window there never would)
   [ -n "$DISPLAY" ] || set -- "$@" -s gfx_fullscreen_amiga=true

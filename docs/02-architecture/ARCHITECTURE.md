@@ -1043,6 +1043,19 @@ Audit records of a jailed process name its jail (`subj.jail`, the group below `/
 
 `make jail-bench` runs `lat` outside and inside a jail in one boot. Under KVM getpid takes 8.7 us outside and 8.3 inside, the ping-pongs differ within noise, and a `jail run` of `true` takes 0.1 s.
 
+### 7.25 Games and emulators (Wave 40)
+
+W40 ran SDL2 programs, two games and four emulators on Burrow (ADR-0018; `docs/06-guides/GAMES.md`). They sit on Linux's interfaces, which the kernel already served or W40 added; the only Burrow-specific piece is one SDL video driver.
+
+- **SDL2** (`scripts/sdl.sh`; EMUDATA at `/opt/emu`): X11 through Xorg, OSS's `/dev/dsp`; on the console `burrowfb` (`user/emu/sdl/SDL_burrowfb.c`) draws into `/dev/fb0` in rows and reads keys and mice from the event devices without udev.
+- **Pads** (`kernel/evdev/pad.go`, `joydev.go`, `uinput.go`; `cmd/kernel/inputs.go`; `kernel/usb/report.go`, `padmap.go`): event devices made and removed at run time, `/dev/input/jsN`, `/dev/uinput`; USB HID pads by their report descriptors; IN_CREATE/IN_DELETE for SDL's hot-plug.
+- **OpenGL** (`scripts/mesa.sh`): Mesa's llvmpipe and softpipe behind GLX over Xlib, LLVM static.
+- **The ports**: Chocolate Doom and OpenTyrian (`sdl-games.sh`), DOSBox Staging (`dosbox.sh`), ScummVM (`scummvm.sh`), Amiberry on AROS (`amiberry.sh`), 86Box (`86box.sh`), each with a launcher that keeps its state under `/tmp`. Their recompilers keep W^X: patched to map code writable, then executable, or exempted one program at a time by `.note.burrow.wxneeded`.
+- **Kernel additions** for them: `mmap`'s address hints, `MAP_FIXED_NOREPLACE` and `MAP_32BIT` (`proc/mmaphint.go`), `sched_setscheduler`/`sched_setparam` (`proc/schedpolicy.go`), and the devices' groups: devfs gives `/dev/fb0` to `video` (44) and `/dev/input/*` and `/dev/uinput` to `input` (97), mode 0660 (`fs/devfs/groups.go`; `mkroot.py`'s `/etc/group`, `--player`).
+- **The user's own firmware** (`USER_ROMS`, `make user-roms`, `make pc-roms`): 86Box's ROM set, IBM's VGA BIOS, Kickstarts and disk images become the USERROMS disk at `/opt/roms` (`cmd/kernel/disks.go`), never shipped; the smokes that need it skip without it.
+
+`make emu-demo-smoke` (M40) logs burrow in on a fresh ext2 root, has root put it in `video` and `input`, and plays from one dwm session: Chocolate Doom's E1M1 with its music, DOSBox Staging with a uinput pad in its game port, Beneath a Steel Sky's first room, AROS's Workbench on Amiberry's JIT, glxgears; then Chocolate Doom by a pad and DOSBox Staging on the console. With the user's ROMs a second boot plays 86Box's Xi 8088 in dwm. `make emu-bench` holds Chocolate Doom's timedemo, glxgears and DOSBox Staging's `spin.com` to a share of the host's (under KVM on four CPUs: the timedemo 303 fps in X and 783 on the console against the host's 1051, glxgears 190 against 670, DOSBox 35% of the host's).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |
