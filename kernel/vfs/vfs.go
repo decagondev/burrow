@@ -49,6 +49,11 @@ type mount struct {
 	flags      MountFlags
 	id, parent int
 	source     string
+	// W41-S04 (propagate.go): the peer group it shares mounts with (0:
+	// none), the group it receives them from as a slave (0: none), and
+	// whether it may be bound elsewhere
+	group, master int
+	unbindable    bool
 }
 
 // MountInfo describes one mount, for `mounts` and /proc/mounts (ReadOnly
@@ -63,6 +68,9 @@ type MountInfo struct {
 	Source     string
 	Flags      MountFlags
 	FSOptions  string // the file system's own options (W41-S03: an overlay's lowerdir=...)
+	// W41-S04: mountinfo's shared:N, master:N and unbindable
+	Group, Master int
+	Unbindable    bool
 }
 
 func New() *VFS { return &VFS{now: time.Now} }
@@ -117,7 +125,8 @@ func (v *VFS) Mounts() []MountInfo {
 	for i, m := range v.mounts {
 		out[len(out)-1-i] = MountInfo{Point: "/" + strings.TrimPrefix(m.point, "."), Kind: m.kind,
 			ReadOnly: readOnly(m.fsys) || m.flags&ReadOnly != 0, ID: m.id, Parent: m.parent,
-			Root: "/" + strings.TrimPrefix(m.base, "."), Source: m.source, Flags: m.flags}
+			Root: "/" + strings.TrimPrefix(m.base, "."), Source: m.source, Flags: m.flags,
+			Group: m.group, Master: m.master, Unbindable: m.unbindable}
 		if o, ok := m.fsys.(interface{ MountOptions() string }); ok { // W41-S03: an overlay's layers
 			out[len(out)-1-i].FSOptions = o.MountOptions()
 		}

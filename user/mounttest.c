@@ -4,7 +4,10 @@
  * a submount, a busy unmount and MNT_DETACH, a proc mount,
  * /proc/self/mountinfo, chroot's "..", absolute links and getcwd, the cwd
  * and fchdir escapes Linux allows (a root that did not chdir in), and the
- * refusals for a user. Each case runs in a child. Usage: mounttest <dir>
+ * refusals for a user; since W41-S04 propagation: shared to shared both
+ * ways, shared to slave and not back, private, unbindable refused and left
+ * out of a recursive bind, a new namespace a peer and then a slave, and
+ * mountinfo's shared:, master: and unbindable. Each case runs in a child. Usage: mounttest <dir>
  * (<dir> an empty directory it may fill, made when missing; on Linux run it as root
  * inside `unshare -m`, so the host's own mounts stay as they were). Prints
  * "mounttest: <case> ok|FAIL", then "mounttest: ok" or "mounttest: FAIL".
@@ -13,6 +16,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -219,6 +223,103 @@ static int c_user(void) {
     return 0;
 }
 
+/* W41-S04: propagation. s is a shared tmpfs with x y z w q n m k, p its
+ * bind (a peer). */
+static int is_mount(const char *path) { /* a marker file the mount brings */
+    char f[600];
+    snprintf(f, sizeof f, "%s/.mark", path);
+    return access(f, F_OK) == 0;
+}
+
+static int mark(const char *path) {
+    char f[600];
+    if (mount("none", path, "tmpfs", 0, 0) != 0) return -1;
+    snprintf(f, sizeof f, "%s/.mark", path);
+    return put(f, "M", 0644);
+}
+
+/* info says whether mountinfo's line for path has field (" shared:" ..). */
+static int info(const char *path, const char *field) {
+    char line[1024], want[600];
+    int found = 0;
+    FILE *f = fopen("/proc/self/mountinfo", "r");
+    if (!f) return 0;
+    snprintf(want, sizeof want, " %s ", path);
+    while (fgets(line, sizeof line, f)) {
+        char *dash = strstr(line, " - ");
+        if (strstr(line, want) && dash && strstr(line, field) && strstr(line, field) < dash) found = 1;
+    }
+    fclose(f);
+    return found;
+}
+
+static int c_shared(void) {
+    const char *dirs[] = {"x", "y", "z", "w", "q", "n", "m", "k"};
+    NEED(mkdir(at("s"), 0755) == 0 && mkdir(at("sp"), 0755) == 0);
+    NEED(mount("none", at("s"), "tmpfs", 0, 0) == 0);
+    for (unsigned i = 0; i < sizeof dirs / sizeof dirs[0]; i++) {
+        char d[600];
+        snprintf(d, sizeof d, "%s/%s", at("s"), dirs[i]);
+        NEED(mkdir(d, 0755) == 0);
+    }
+    NEED(mount(0, at("s"), 0, MS_SHARED, 0) == 0 && info(at("s"), " shared:"));
+    NEED(mount(at("s"), at("sp"), 0, MS_BIND, 0) == 0 && info(at("sp"), " shared:"));
+    NEED(mark(at("s/x")) == 0 && is_mount(at("sp/x"))); /* shared to its peer */
+    NEED(mark(at("sp/y")) == 0 && is_mount(at("s/y"))); /* and back */
+    NEED(umount(at("s/x")) == 0 && !is_mount(at("sp/x"))); /* an unmount too */
+    NEED(mount(0, at("s"), 0, MS_SHARED | MS_SLAVE, 0) != 0 && errno == EINVAL);
+    return 0;
+}
+
+static int c_slave(void) {
+    NEED(mkdir(at("sv"), 0755) == 0);
+    NEED(mount(at("s"), at("sv"), 0, MS_BIND, 0) == 0);
+    NEED(mount(0, at("sv"), 0, MS_SLAVE, 0) == 0 && info(at("sv"), " master:") && !info(at("sv"), " shared:"));
+    NEED(mark(at("s/z")) == 0 && is_mount(at("sv/z"))); /* shared to slave */
+    NEED(mark(at("sv/w")) == 0 && !is_mount(at("s/w")) && !is_mount(at("sp/w"))); /* not back */
+    NEED(mount(0, at("sv"), 0, MS_PRIVATE, 0) == 0 && !info(at("sv"), " master:"));
+    NEED(mark(at("s/q")) == 0 && !is_mount(at("sv/q"))); /* private: nothing */
+    return 0;
+}
+
+static int c_unbindable(void) {
+    NEED(mkdir(at("ub"), 0755) == 0 && mkdir(at("ub2"), 0755) == 0 && mkdir(at("ubr"), 0755) == 0);
+    NEED(mount("none", at("ub"), "tmpfs", 0, 0) == 0 && mkdir(at("ub/in"), 0755) == 0);
+    NEED(mark(at("ub/in")) == 0);
+    NEED(mount(0, at("ub/in"), 0, MS_UNBINDABLE, 0) == 0 && info(at("ub/in"), " unbindable"));
+    NEED(mount(at("ub/in"), at("ub2"), 0, MS_BIND, 0) != 0 && errno == EINVAL);
+    NEED(mount(at("ub"), at("ubr"), 0, MS_BIND | MS_REC, 0) == 0);
+    NEED(access(at("ubr/in"), F_OK) == 0 && !is_mount(at("ubr/in"))); /* left out of a recursive bind */
+    return 0;
+}
+
+/* c_unshare: a child's new namespace is a peer of this one's shared mounts
+ * (its mount comes back here), and after --make-rslave a slave. */
+static int c_unshare(void) {
+    int go[2], done[2];
+    char c;
+    NEED(pipe(go) == 0 && pipe(done) == 0);
+    pid_t pid = fork();
+    if (pid == 0) {
+        if (unshare(CLONE_NEWNS) != 0 || mark(at("s/n")) != 0) _exit(1);
+        if (mount(0, "/", 0, MS_REC | MS_SLAVE, 0) != 0) _exit(2);
+        if (write(done[1], "1", 1) != 1 || read(go[0], &c, 1) != 1) _exit(3);
+        if (!is_mount(at("s/m"))) _exit(4); /* a slave receives */
+        if (mark(at("s/k")) != 0) _exit(5);
+        if (write(done[1], "2", 1) != 1 || read(go[0], &c, 1) != 1) _exit(6);
+        _exit(0);
+    }
+    NEED(read(done[0], &c, 1) == 1);
+    NEED(is_mount(at("s/n")) && is_mount(at("sp/n"))); /* the child's mount reached this namespace */
+    NEED(mark(at("s/m")) == 0 && write(go[1], "1", 1) == 1);
+    NEED(read(done[0], &c, 1) == 1);
+    NEED(!is_mount(at("s/k"))); /* the slave's own mount did not come back */
+    NEED(write(go[1], "2", 1) == 1);
+    int st;
+    NEED(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    return 0;
+}
+
 static void run(const char *name, int (*fn)(void)) {
     fflush(stdout);
     pid_t pid = fork();
@@ -253,6 +354,10 @@ int main(int argc, char **argv) {
     run("proc", c_proc);
     run("chroot", c_chroot);
     run("user", c_user);
+    run("shared", c_shared); /* W41-S04 */
+    run("slave", c_slave);
+    run("unbindable", c_unbindable);
+    run("unshare", c_unshare);
     printf("mounttest: %s\n", failures ? "FAIL" : "ok");
     return failures != 0;
 }

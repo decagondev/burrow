@@ -821,6 +821,10 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
 	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
 	unshare -rm $(BUILD)/user/overlaytest /tmp/overlaytest-linux$(TMP_TAG) > $(OUT)/overlaytest-linux.log  # W41-S03: an unprivileged overlay (userxattr), Linux 5.11+
+	@# W41-S04: mounttest's propagation cases need no real root: in a user namespace on any host (the W39 cases that do are checked above when root)
+	rm -rf /var/tmp/mounttest-userns$(TMP_TAG) && unshare -rm --propagation private $(BUILD)/user/mounttest /var/tmp/mounttest-userns$(TMP_TAG) > $(OUT)/mounttest-userns.log; \
+		for c in shared slave unbindable unshare; do grep -qx "mounttest: $$c ok" $(OUT)/mounttest-userns.log || { echo "MOUNTTEST USERNS FAIL: $$c"; exit 1; }; done; \
+		rm -rf /var/tmp/mounttest-userns$(TMP_TAG)
 	$(BUILD)/user/scload -profile initrd/etc/seccomp/docker-default.json -probe > $(OUT)/scload-linux.log  # W38-S02: the compiler and Linux agree
 	$(BUILD)/user/aslrtest > $(OUT)/aslrtest-linux.log  # W38-S05: Linux randomizes alike
 	$(BUILD)/user/wxtest $(BUILD)/user/wxtest-needed > $(OUT)/wxtest-linux.log  # W38-S05: no W^X there, its cases skipped

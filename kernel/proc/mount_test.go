@@ -18,7 +18,7 @@ const (
 	nrMount, nrUmount2, nrChroot = 165, 166, 161
 	msRdonly, msNoexec           = 1, 8
 	msRemount, msBind, msRec     = 32, 4096, 16384
-	msShared, msPrivate          = 1 << 20, 1 << 18
+	msShared, msPrivate, msSlave = 1 << 20, 1 << 18, 1 << 19
 	mntDetach                    = 2
 )
 
@@ -80,8 +80,14 @@ func TestMountTmpfsAndBind(t *testing.T) {
 	if e := r.mount(p, "/etc/motd", "/tmp/b", "", msBind); e != -int64(syscall.ENOTDIR) {
 		t.Errorf("a file onto a directory = %d", e)
 	}
-	if e := r.mount(p, "", "/tmp/b", "", msShared); e != -int64(syscall.EINVAL) {
-		t.Errorf("MS_SHARED = %d, want EINVAL until the OCI wave", e)
+	if e := r.mount(p, "", "/tmp/b", "", msShared); e != 0 { // W41-S04
+		t.Errorf("MS_SHARED = %d", e)
+	}
+	if e := r.mount(p, "", "/tmp/b", "", msShared|msSlave); e != -int64(syscall.EINVAL) {
+		t.Errorf("two propagation types at once = %d, want EINVAL", e)
+	}
+	if e := r.mount(p, "", "/etc", "", msShared); e != -int64(syscall.EINVAL) {
+		t.Errorf("MS_SHARED on a directory that is no mount point = %d, want EINVAL", e)
 	}
 	if e := r.mount(p, "", "/tmp/b", "", msPrivate|msRec); e != 0 {
 		t.Errorf("MS_PRIVATE = %d", e)

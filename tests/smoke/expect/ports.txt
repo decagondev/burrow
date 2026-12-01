@@ -425,6 +425,10 @@ mounttest: detach ok
 mounttest: proc ok
 mounttest: chroot ok
 mounttest: user ok
+mounttest: shared ok
+mounttest: slave ok
+mounttest: unbindable ok
+mounttest: unshare ok
 mounttest: ok
 burrow> run /bin/nstest /tmp/nstest
 nstest: uts ok

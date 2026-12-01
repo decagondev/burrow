@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S04: mount propagation
+Did:       Shared subtrees in `kernel/vfs` (`propagate.go`, `spread.go`): peer groups, slaves, private and unbindable mounts, mounts and unmounts carried as trees to peers and slaves in every mount namespace, `mountinfo`'s fields, and four new `mounttest` cases that pass on the host's Linux and on Burrow.
+Surprise:  The four cases need no real root on Linux: in `unshare -rm` they pass while W39's older cases (nodev, proc, a set-user-id copy) do not, so ports-smoke now runs them on a host without sudo. A recursive make-rslave of `/` must reach mounts by place too: a mount made before `/` has no parent.
+Learned:   Carrying a recursive bind as one tree, not mount by mount, is what keeps its submounts from being copied back to the source's peers; Linux attaches the whole tree first for the same reason.
+Suite:     `make ACCEL=kvm test-par`: 155 jobs, 3 failed, 93.4 min: `1/emu-demo-smoke` read a go-unix.img another job was rewriting (the loader's kernel CRC mismatch), `1/go-smoke`'s irq selftest took 163 ms for its one-shots on one busy CPU, and `1/dosbox-smoke`'s screen missed a pixel; all three passed alone on one CPU.
+Next:      S05, burrow-oci.
+Links:     W41
+
 ## 2026-12-01 — W41-S03: overlayfs
 Did:       `kernel/fs/overlay` and `mount -t overlay`, device nodes (whiteouts are character devices 0/0) on memfs and ext2 with `mknod`, `user/overlaytest`, and podman on its overlay driver: alpine pulled, a container created and mounted in pod-smoke.
 Surprise:  Linux agreed with the host tests' table on every case overlaytest tried but one: Linux 6.6 lists `user.overlay.*` through a `userxattr` overlay while refusing to read it. podman's own needs were small: `CONTAINERS_POLICY_JSON` and a `/var/tmp`. `ext2.freeData` would have freed a device node's number as a block.

@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"sort"
+	"strings"
 	"unsafe"
 
 	"burrow/kernel/procfs"
@@ -167,7 +168,7 @@ func mountsOf(files fs.FS) []procfs.Mount {
 			opts += "," + m.FSOptions
 		}
 		out = append(out, procfs.Mount{Device: m.Source, Point: m.Point, Kind: m.Kind, ReadOnly: m.ReadOnly,
-			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: opts})
+			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: opts, Optional: optionalFields(m)})
 	}
 	return out
 }
@@ -184,4 +185,20 @@ func (s *System) MayTrace(c vfs.Caller, pid int) bool {
 	fc, tc := from.Cred(), to.Cred()
 	euid := fc.UID[idEff]
 	return fc.capable(capSysPtrace) || euid == tc.UID[idReal] && euid == tc.UID[idEff]
+}
+
+// optionalFields are mountinfo's propagation fields for m (W41-S04), in
+// Linux's order.
+func optionalFields(m vfs.MountInfo) string {
+	var f []string
+	if m.Group != 0 {
+		f = append(f, fmt.Sprintf("shared:%d", m.Group))
+	}
+	if m.Master != 0 {
+		f = append(f, fmt.Sprintf("master:%d", m.Master))
+	}
+	if m.Unbindable {
+		f = append(f, "unbindable")
+	}
+	return strings.Join(f, " ")
 }

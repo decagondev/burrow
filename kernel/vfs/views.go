@@ -23,6 +23,10 @@ type views struct {
 	mu     sync.Mutex
 	lastID int
 	all    []weak.Pointer[VFS]
+	// W41-S04: peer group numbers, and the lock every change that may
+	// propagate holds (taken before any view's own lock)
+	lastGroup int
+	change    sync.Mutex
 }
 
 // tree is v's registry, made on first use.
@@ -57,10 +61,13 @@ func (t *views) live() []*VFS {
 	return out
 }
 
-// NewView is a copy of v's mount table: a new mount namespace.
+// NewView is a copy of v's mount table: a new mount namespace. A shared
+// mount's copy is its peer, a slave's a slave of the same master (W41-S04).
 func (v *VFS) NewView() *VFS {
+	t := v.family()
+	t.change.Lock()
+	defer t.change.Unlock()
 	v.mu.Lock()
-	t := v.tree()
 	n := &VFS{now: v.now, views: t, mounts: append([]mount(nil), v.mounts...)}
 	v.mu.Unlock()
 	t.mu.Lock()
@@ -94,7 +101,8 @@ func (v *VFS) syncers() []Syncer {
 // paths from the old root): mounts below newRoot move up with it, every
 // other mount moves below putOld. With putOld equal to newRoot (crun's
 // pivot_root(".", ".")) the old root lies on top of the new one at "/"
-// until it is unmounted.
+// until it is unmounted. As Linux, EINVAL when newRoot's parent or the
+// mount putOld lies in is shared (W41-S04).
 func (v *VFS) PivotRoot(newRoot, putOld string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -109,6 +117,12 @@ func (v *VFS) PivotRoot(newRoot, putOld string) error {
 	case nr < 0 || newRoot == ".":
 		return &fs.PathError{Op: "pivot_root", Path: newRoot, Err: syscall.EINVAL}
 	case !under(putOld, newRoot):
+		return &fs.PathError{Op: "pivot_root", Path: putOld, Err: syscall.EINVAL}
+	}
+	if pm, ok := v.mountByID(v.mounts[nr].parent); ok && pm.group != 0 {
+		return &fs.PathError{Op: "pivot_root", Path: newRoot, Err: syscall.EINVAL}
+	}
+	if om, _, ok := v.resolveLocked(putOld); ok && om.group != 0 {
 		return &fs.PathError{Op: "pivot_root", Path: putOld, Err: syscall.EINVAL}
 	}
 	newID, oldRoot := v.mounts[nr].id, v.rootIDLocked()

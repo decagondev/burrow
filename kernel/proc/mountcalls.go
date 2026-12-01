@@ -5,10 +5,10 @@ package proc
 // proc, sysfs, the data disks' ext2 and vfat) over an existing directory,
 // a bind mount of a directory or a file (MS_REC with its submounts), a
 // remount that changes a mount's flags (MS_RDONLY, MS_NOSUID, MS_NODEV,
-// MS_NOEXEC; with or without MS_BIND), and the propagation types, which
-// are all private for now (MS_PRIVATE, MS_SLAVE and MS_UNBINDABLE are
-// accepted and change nothing; MS_SHARED is EINVAL until the OCI wave;
-// MS_MOVE is EINVAL). umount2 takes the top mount at a point away: EBUSY
+// MS_NOEXEC; with or without MS_BIND), and the propagation types (since
+// W41-S04 vfs/propagate.go's: MS_SHARED, MS_SLAVE, MS_PRIVATE and
+// MS_UNBINDABLE, one at a time, with MS_REC for the mounts below; MS_MOVE
+// is EINVAL). umount2 takes the top mount at a point away: EBUSY
 // while a process's root, working directory, program or descriptor lies
 // on it, unless MNT_DETACH, which leaves open files working; MNT_FORCE
 // unmounts as plainly, as Linux does for a file system without a forced
@@ -66,6 +66,7 @@ type mounter interface {
 	IsMountPoint(name string) bool
 	Unmount(point string, detach bool) error
 	FlagsOf(name string) vfs.MountFlags
+	SetPropagation(point string, p vfs.Propagation, recursive bool) error
 }
 
 // optString is the string at va, or "" for a null pointer.
@@ -96,10 +97,11 @@ func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
 	flags := a[3]
 	switch {
 	case flags&msPropagation != 0:
-		if flags&msShared != 0 || !m.IsMountPoint(target) {
+		kind, one := propagationOf(flags)
+		if !one || !m.IsMountPoint(target) {
 			return ok(-int64(syscall.EINVAL))
 		}
-		return ok(0) // every mount is private (S01)
+		return ok(errno(m.SetPropagation(target, kind, flags&msRec != 0)))
 	case flags&msMove != 0:
 		return ok(-int64(syscall.EINVAL))
 	case flags&msRemount != 0:
@@ -111,6 +113,21 @@ func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(p.bindMount(m, a[0], target, tinfo, flags&msRec != 0))
 	}
 	return ok(p.newMount(m, a, target, tinfo, vfs.MountFlags(flags&msFlagsMask)))
+}
+
+// propagationOf is the one propagation type flags ask for (W41-S04).
+func propagationOf(flags uint64) (vfs.Propagation, bool) {
+	var kind vfs.Propagation
+	n := 0
+	for _, f := range []struct {
+		flag uint64
+		kind vfs.Propagation
+	}{{msShared, vfs.Shared}, {msSlave, vfs.Slave}, {msPrivate, vfs.Private}, {msUnbindable, vfs.Unbindable}} {
+		if flags&f.flag != 0 {
+			kind, n = f.kind, n+1
+		}
+	}
+	return kind, n == 1
 }
 
 // bindMount mounts what srcVA names again at target (a file onto a file, a

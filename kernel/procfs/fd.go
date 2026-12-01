@@ -40,6 +40,7 @@ type Mount struct {
 	ID, Parent          int
 	Root                string // the mount's root inside its file system
 	Options             string // "rw,nosuid,..." (mounts' options when set)
+	Optional            string // mountinfo's "shared:N master:M" or "unbindable" (W41-S04)
 }
 
 const inoFD = 1 << 61 // fd and fdinfo inodes: pid, number and kind above this
@@ -144,7 +145,7 @@ func (m Mount) options() string {
 }
 
 // mountinfo is /proc/<pid>/mountinfo (W39-S01): "id parent major:minor
-// root point options - kind source super-options", every mount private.
+// root point options [optional fields] - kind source super-options".
 func mountinfo(ms []Mount) string {
 	var b strings.Builder
 	for _, m := range ms {
@@ -152,8 +153,12 @@ func mountinfo(ms []Mount) string {
 		if root == "" {
 			root = "/"
 		}
+		opt := m.options()
+		if m.Optional != "" {
+			opt += " " + m.Optional
+		}
 		fmt.Fprintf(&b, "%d %d 0:%d %s %s %s - %s %s %s\n", m.ID, m.Parent, m.ID, root, m.Point,
-			m.options(), m.Kind, m.Device, strings.SplitN(m.options(), ",", 2)[0])
+			opt, m.Kind, m.Device, strings.SplitN(m.options(), ",", 2)[0])
 	}
 	return b.String()
 }

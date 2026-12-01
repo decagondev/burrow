@@ -55,43 +55,85 @@ func (v *VFS) MountOver(point string, fsys fs.FS, kind, source string, flags Mou
 	if !fsattr.ValidPath(point) {
 		return &fs.PathError{Op: "mount", Path: point, Err: fs.ErrInvalid}
 	}
+	t := v.family()
+	t.change.Lock()
+	defer t.change.Unlock()
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.addLocked(mount{point: point, fsys: fsys, kind: kind, base: ".", source: source, flags: flags})
+	v.attachLocked(t, []mount{{point: point, fsys: fsys, kind: kind, base: ".", source: source, flags: flags}})
 	return nil
 }
 
+// attachLocked adds tree (the root first, each mount after its parent,
+// points in v): below a shared mount every mount of it is shared and the
+// tree is copied to that mount's peers and slaves (W41-S04).
+func (v *VFS) attachLocked(t *views, tree []mount) {
+	for k := range tree {
+		tree[k] = v.addLocked(tree[k])
+	}
+	i := v.byIDLocked(tree[0].parent)
+	if i < 0 || v.mounts[i].group == 0 {
+		return
+	}
+	pm := v.mounts[i]
+	v.spreadAddLocked(t, pm, v.shareLocked(t, tree))
+}
+
 // Bind mounts what src names (a directory or a file, link-free) again at
-// point, with the source mount's flags; recursive takes the mounts below
-// src along, each at its place below point.
+// point, with the source mount's flags and propagation (a shared source's
+// bind is its peer, a slave's a slave of the same master); recursive takes
+// the mounts below src along, each at its place below point, but none that
+// is unbindable. An unbindable source is EINVAL (W41-S04).
 func (v *VFS) Bind(src, point string, recursive bool) error {
 	if !fsattr.ValidPath(src) || !fsattr.ValidPath(point) || point == "." {
 		return &fs.PathError{Op: "mount", Path: point, Err: fs.ErrInvalid}
 	}
+	t := v.family()
+	t.change.Lock()
+	defer t.change.Unlock()
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	m, inner, ok := v.resolveLocked(src)
-	if !ok {
+	switch {
+	case !ok:
 		return &fs.PathError{Op: "mount", Path: src, Err: fs.ErrNotExist}
+	case m.unbindable:
+		return &fs.PathError{Op: "mount", Path: src, Err: syscall.EINVAL}
 	}
-	var below []mount
+	tree := []mount{{point: point, fsys: m.fsys, kind: m.kind, base: inner, source: m.source, flags: m.flags,
+		group: m.group, master: m.master}}
 	if recursive {
-		for _, mm := range v.mounts {
-			if mm.point != src && under(mm.point, src) {
-				below = append(below, mm)
+		tree = append(tree, v.belowLocked(src, point)...)
+	}
+	v.attachLocked(t, tree)
+	return nil
+}
+
+// belowLocked are the mounts below src, the shallowest first, moved to
+// their places below point; an unbindable one and what is below it stay.
+func (v *VFS) belowLocked(src, point string) []mount {
+	skip := map[int]bool{}
+	for _, mm := range v.mounts {
+		if mm.unbindable && mm.point != src && under(mm.point, src) {
+			for id := range v.descendants(mm.id) {
+				skip[id] = true
 			}
 		}
 	}
-	v.addLocked(mount{point: point, fsys: m.fsys, kind: m.kind, base: inner, source: m.source, flags: m.flags})
-	for i := len(below) - 1; i >= 0; i-- { // the shallowest first, so each finds its parent
-		mm := below[i]
-		mm.point = point + strings.TrimPrefix(mm.point, src)
-		if src == "." {
-			mm.point = point + "/" + below[i].point
+	var out []mount
+	for i := len(v.mounts) - 1; i >= 0; i-- {
+		mm := v.mounts[i]
+		if mm.point == src || !under(mm.point, src) || skip[mm.id] {
+			continue
 		}
-		v.addLocked(mm)
+		old := mm.point
+		mm.point = point + strings.TrimPrefix(old, src)
+		if src == "." {
+			mm.point = point + "/" + old
+		}
+		out = append(out, mm)
 	}
-	return nil
+	return out
 }
 
 // under says whether name is dir or below it (io/fs paths).
@@ -136,6 +178,9 @@ func (v *VFS) IsMountPoint(name string) bool {
 // for a mount with mounts on it (detach takes those too: every mount whose
 // parents lead to it).
 func (v *VFS) Unmount(point string, detach bool) error {
+	t := v.family()
+	t.change.Lock()
+	defer t.change.Unlock()
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	top := -1
@@ -155,14 +200,20 @@ func (v *VFS) Unmount(point string, detach bool) error {
 	if len(gone) > 1 && !detach {
 		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
 	}
-	var keep []mount
-	for _, m := range v.mounts {
-		if !gone[m.id] {
-			keep = append(keep, m)
-		}
+	was := v.mounts[top]
+	v.dropLocked(gone)
+	if pm, ok := v.mountByID(was.parent); ok { // W41-S04: its copies below the parent's peers and slaves go too
+		v.spreadRemoveLocked(t, pm, was, detach)
 	}
-	v.mounts = keep
 	return nil
+}
+
+// mountByID is the mount numbered id.
+func (v *VFS) mountByID(id int) (mount, bool) {
+	if i := v.byIDLocked(id); i >= 0 {
+		return v.mounts[i], true
+	}
+	return mount{}, false
 }
 
 // descendants are the mount id and every mount whose parents lead to it.
@@ -181,11 +232,17 @@ func (v *VFS) descendants(id int) map[int]bool {
 
 // addLocked numbers m, finds its parent and puts it first among the mounts
 // at its point, keeping the longest points first.
-func (v *VFS) addLocked(m mount) {
+func (v *VFS) addLocked(m mount) mount {
 	m.id = v.tree().nextID()
 	if p, _, ok := v.resolveLocked(m.point); ok {
 		m.parent = p.id
 	}
+	v.insertLocked(m)
+	return m
+}
+
+// insertLocked puts m, numbered and parented, first at its point.
+func (v *VFS) insertLocked(m mount) {
 	v.mounts = append([]mount{m}, v.mounts...)
 	sort.SliceStable(v.mounts, func(i, j int) bool { return depth(v.mounts[i].point) > depth(v.mounts[j].point) })
 }
