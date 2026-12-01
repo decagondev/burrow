@@ -356,24 +356,24 @@ Why: the real PCs' onboard Ethernet has no cable to plug into, and a Wi-Fi drive
 - Later: iPhone tethering (Apple's own protocol, `ipheth`, needing the phone's trust pairing) · USB Ethernet adapters (Realtek RTL8153) · real Wi-Fi by chip (a TP-Link dongle: AR9271 is the open, easier one; Realtek ones are harder) with WPA2 through `wpa_supplicant`.
 
 ## E40 SDL and emulators
-*Exit: SDL2 in X windows and on the console with sound, gamepads and software OpenGL, and DOSBox Staging, ScummVM, Amiberry and 86Box running free content on it.* [W40, planned (the user, 2026-11-29: a gap wave off the server track; SDL2 on X11 and a Burrow console driver, all four emulators, free content only in the tests, USB gamepads, Mesa's software OpenGL and an SDL game or two); `docs/04-plan/waves/WAVE-40-sdl-emulators.md`]
+*Exit: SDL2 in X windows and on the console with sound, gamepads and software OpenGL, and DOSBox Staging, ScummVM, Amiberry and 86Box running free content on it.* [W40, done 2026-12-01 (the user, 2026-11-29: a gap wave off the server track; SDL2 on X11 and a Burrow console driver, all four emulators, free content only in the tests, USB gamepads, Mesa's software OpenGL and an SDL game or two); `docs/04-plan/waves/WAVE-40-sdl-emulators.md`]
 
 Why: E29's later list named SDL2 and the emulators; they are the programs people run for fun on a small OS, and a hard workload of their own (timing paced by audio, recompilers under W^X, large surfaces drawn every frame).
 
-- [ ] E40.F01 As a porter, I want SDL2 and its satellite libraries in X11 and on the console (`/dev/fb0`, evdev), with OSS sound, so that SDL programs run in dwm and full-screen.
-- [ ] E40.F02 As a player, I want USB gamepads as Linux's evdev and joydev devices, and `/dev/uinput`, so that SDL's controllers and the emulators' joysticks work and tests can make a pad.
-- [ ] E40.F03 As a player, I want OpenGL in software (Mesa's llvmpipe and softpipe over GLX), so that programs and emulator outputs that want GL run.
-- [ ] E40.F04 As a player, I want SDL games (Chocolate Doom with its music, OpenTyrian), so that SDL's first users play on Burrow.
-- [ ] E40.F05 As a player, I want DOSBox Staging, ScummVM, Amiberry with AROS and 86Box with a free BIOS, so that DOS, adventure, Amiga and old-PC software runs on Burrow.
+- [x] E40.F01 As a porter, I want SDL2 and its satellite libraries in X11 and on the console (`/dev/fb0`, evdev), with OSS sound, so that SDL programs run in dwm and full-screen.
+- [x] E40.F02 As a player, I want USB gamepads as Linux's evdev and joydev devices, and `/dev/uinput`, so that SDL's controllers and the emulators' joysticks work and tests can make a pad.
+- [x] E40.F03 As a player, I want OpenGL in software (Mesa's llvmpipe and softpipe over GLX), so that programs and emulator outputs that want GL run.
+- [x] E40.F04 As a player, I want SDL games (Chocolate Doom with its music, OpenTyrian), so that SDL's first users play on Burrow.
+- [x] E40.F05 As a player, I want DOSBox Staging, ScummVM, Amiberry with AROS and 86Box with a free BIOS, so that DOS, adventure, Amiga and old-PC software runs on Burrow.
 - Later: SDL3 · MAME, VICE, RetroArch · FluidSynth and Munt with their sound fonts and ROMs · force feedback · a user's own ROM disk for interactive runs · GPU acceleration (virtio-gpu, virgl).
 
 ## E30 A secure server
-*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
+*Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, netavark over the kernel's iptables, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
 
 - [x] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules). [W37]
 - [x] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, Landlock, ASLR and W^X, and a service supervisor, so that services run with only what they need. [W37 the generator; W38]
 - [x] E30.F03 As an operator, I want jails with namespaces and cgroups, so that services are isolated from each other. [W39]
-- [ ] E30.F04 As an operator, I want OCI images run by podman through a Burrow runtime, so that containers deploy as on Linux.
+- [ ] E30.F04 As an operator, I want OCI images run by podman through a Burrow runtime, so that containers deploy as on Linux. [W41]
 - [ ] E30.F05 As an operator, I want signed boot payloads and a verified root, and the kernel fuzzed, so that "secure" is earned.
 - Later: a hypervisor in the nucleus (VT-x/AMD-V, EPT) serving Linux's `/dev/kvm`, so that QEMU runs guests at full speed and microVMs stand beside jails.
 

@@ -44,7 +44,8 @@
 | M37 | Audit | the Go kernel records what PCI-DSS 10.2.1 and the STIG audit rules list, filtered by `auditctl` rules, in an append-only hash-chained log on the ext2 root, shipped over TLS to the host, which verifies it and names the first bad record of a tampered copy; a random generator fit for cryptography under it (done, E30.F01) | W37 |
 | M38 | Sandboxing | dropbear, busybox `httpd`, `syslogd` and `auditshipd` run under `svc`, each with only its capabilities, a seccomp filter and Landlock paths; a compromised CGI is refused at each step (pledge, unveil, seccomp) and the records reach the host; Docker's default seccomp profile loads; the suite passes with ASLR and W^X on (done, E30.F02) | W38 |
 | M39 | Jails | two jails on one machine, each with its own pid 1, hostname and `/`, reaching each other over a bridge and the host through NAT; one held at its process, memory and CPU limits while the other runs on; busybox `unshare` and `nsenter` work; every escape from inside refused and every record names its jail (done, E30.F03) | W39 |
-| M40 | SDL and emulators | SDL2 programs in dwm windows and full-screen on the console with sound, a gamepad and software OpenGL; Chocolate Doom and OpenTyrian; DOSBox Staging, ScummVM, Amiberry on AROS and 86Box on a free BIOS, each with free content, pixels and sound checked (planned, E40) | W40 |
+| M40 | SDL and emulators | SDL2 programs in dwm windows and full-screen on the console with sound, a gamepad and software OpenGL; Chocolate Doom and OpenTyrian; DOSBox Staging, ScummVM, Amiberry on AROS and 86Box on a free BIOS, each with free content, pixels and sound checked (done 2026-12-01, E40) | W40 |
+| M41 | Containers | `podman run --rm alpine echo hi` on Burrow through its own OCI runtime over W39's jails; an image pulled, a detached server with a published port the host fetches from; rootless as burrow too (planned, E30.F04; `waves/WAVE-41-oci-podman.md`) | W41 |
 
 ```mermaid
 flowchart TB
@@ -62,14 +63,14 @@ flowchart TB
     end
     subgraph desk["Desktop"]
         direction LR
-        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> W37["W37<br/>audit"] --> W38["W38<br/>sandboxing"] --> W39["W39<br/>jails"] --> W40["W40<br/>SDL, emulators"] --> X["later: a secure server, Firefox,<br/>SDL2, QEMU, KVM"]
+        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> W37["W37<br/>audit"] --> W38["W38<br/>sandboxing"] --> W39["W39<br/>jails"] --> W40["W40<br/>SDL, emulators"] --> W41["W41<br/>OCI, podman"] --> X["later: a secure server, Firefox,<br/>SDL2, QEMU, KVM"]
     end
     boot --> core --> unix --> desk
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39 done;
-    class W40 next;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40 done;
+    class W41 next;
     class X later;
 ```
 
