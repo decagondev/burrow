@@ -31,6 +31,13 @@ var fsMagic = map[string]uint64{
 	"fat32": 0x4d44,     // MSDOS_SUPER_MAGIC
 	"ext2":  0xef53,     // EXT2_SUPER_MAGIC
 	"proc":  0x9fa0,     // PROC_SUPER_MAGIC
+	// W41-S01: the kinds W39 mounts; podman wants cgroup2 at /sys/fs/cgroup
+	"tmpfs":   0x01021994, // TMPFS_MAGIC
+	"sysfs":   0x62656572, // SYSFS_MAGIC
+	"cgroup2": 0x63677270, // CGROUP2_SUPER_MAGIC
+	"devpts":  0x1cd1,     // DEVPTS_SUPER_MAGIC
+	"mqueue":  0x19800202, // MQUEUE_MAGIC
+	"vfat":    0x4d44,     // MSDOS_SUPER_MAGIC
 }
 
 type spaceFS interface {

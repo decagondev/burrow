@@ -171,7 +171,13 @@ func (p *Process) statPathless(dirfd, nameVA uint64, follow bool) ([]byte, int64
 	if err != nil {
 		return nil, 0, false
 	}
-	d, e := p.pathlessFD(p.towardProcFD(last))
+	toward := p.towardProcFD(last)
+	d, e := p.pathlessFD(toward)
+	if d == nil && e == 0 { // W41-S01: /proc/<pid>/ns/<kind>, whose inode is the part's number (podman's check of the user namespace)
+		if d, e = p.nsFD(toward); d != nil {
+			defer d.unref()
+		}
+	}
 	switch {
 	case e != 0:
 		return nil, e, true

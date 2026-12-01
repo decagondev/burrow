@@ -1,0 +1,12 @@
+--- a/src/main.rs	2026-12-01 05:56:18.631734600 +0000
++++ b/src/main.rs	2026-12-01 05:56:18.639735191 +0000
+@@ -34,7 +34,8 @@
+ 
+ fn main() {
+     // Close all fds we inherited from our parent process, we only need stdio.
+-    let _ = unsafe { libc::close_range(3, libc::c_uint::MAX, 0) };
++    // Burrow: the libc crate has no close_range for musl; the system call itself
++    let _ = unsafe { libc::syscall(libc::SYS_close_range, 3, libc::c_uint::MAX, 0) };
+ 
+     let formatter = Formatter3164 {
+         facility: Facility::LOG_USER,

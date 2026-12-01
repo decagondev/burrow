@@ -50,8 +50,12 @@ func TestCapget(t *testing.T) {
 	}
 
 	put(0x1234, 0)
-	if e := r.call(p, nrCapget, hdr, 0); e != -int64(syscall.EINVAL) {
+	if e := r.call(p, nrCapget, hdr, data); e != -int64(syscall.EINVAL) {
 		t.Errorf("capget of an unknown version = %d, want EINVAL", e)
+	}
+	put(0x1234, 0) // W41-S01: with no data, Linux answers 0 (the version is written either way)
+	if e := r.call(p, nrCapget, hdr, 0); e != 0 {
+		t.Errorf("capget of an unknown version without data = %d, want 0", e)
 	}
 	b := make([]byte, 4)
 	p.Mem().CopyIn(hdr, b)

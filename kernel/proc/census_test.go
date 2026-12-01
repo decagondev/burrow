@@ -3,6 +3,7 @@ package proc
 import (
 	"bufio"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,6 +29,11 @@ func TestCensusTmux(t *testing.T)    { checkCensus(t, "census-tmux.txt") }    //
 func TestCensusStrace(t *testing.T)  { checkCensus(t, "census-strace.txt") }  // W35-S04
 func TestCensusGdb(t *testing.T)     { checkCensus(t, "census-gdb.txt") }     // W35-S05
 func TestCensusSdl(t *testing.T)     { checkCensus(t, "census-sdl.txt") }     // W40-S01
+func TestCensusPod(t *testing.T)     { checkCensus(t, "census-pod.txt") }     // W41-S01
+
+// laterSlice is a note naming the slice that adds a call ("later W41-S05"); a
+// slice named alone is where the call was first seen.
+var laterSlice = regexp.MustCompile(`later W\d+-S\d+`)
 
 func checkCensus(t *testing.T, file string) {
 	f, err := os.Open("../../tests/regression/" + file)
@@ -54,7 +60,7 @@ func checkCensus(t *testing.T, file string) {
 		_, inTable := table[nr]
 		_, inTTable := ttable[nr]
 		served := inTable || inTTable
-		later := strings.Contains(note, "W1")
+		later := strings.Contains(note, "W1") || laterSlice.MatchString(note) // since W41: "later W41-S05"
 		switch {
 		case !served && !later:
 			t.Errorf("%s (%d): the census saw it and nothing serves it; implement it or name the slice", fields[0], nr)

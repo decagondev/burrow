@@ -59,8 +59,9 @@ SPECIAL = {  # path: (mode, uid, gid)
 # gtk.env and /opt/gtk/bin (gedit, the demos, for dmenu too); W34-S01: the
 # DEVDATA disk's dev.env and /opt/dev/bin (git; first, so a host's git in
 # another disk's bin never wins); W40-S01: the EMUDATA disk's emu.env and
-# /opt/emu/bin (SDL's programs and the emulators).
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env; do
+# /opt/emu/bin (SDL's programs and the emulators); W41-S01: the PODDATA
+# disk's pod.env and /opt/pod/bin (podman, nft).
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -77,6 +78,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/node/bin ] && PATH=$PATH:/opt/node/bin
 [ -d /opt/gtk/bin ] && PATH=$PATH:/opt/gtk/bin
 [ -d /opt/emu/bin ] && PATH=$PATH:/opt/emu/bin
+[ -d /opt/pod/bin ] && PATH=$PATH:/opt/pod/bin
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
 export PATH
 '''

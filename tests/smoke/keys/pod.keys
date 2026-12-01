@@ -1,0 +1,28 @@
+# podman on Burrow (W41-S01, make pod-smoke): go-unix.img on a fresh ext2
+# root with the PODDATA disk at /opt/pod; root logs in, podman reports its
+# version and, with the vfs driver and no runtime yet, its host and store;
+# nft lists an empty ruleset (W41-S06 serves it); each helper answers its
+# version. Later slices add boots of their own.
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type podman version; echo pod: vers''ion done
+key ret
+wait pod: version done
+type podman info --format '{{.Host.Kernel}} {{.Store.GraphDriverName}} {{.Store.GraphRoot}}'; echo pod: in''fo done
+key ret
+wait pod: info done
+type for h in conmon netavark aardvark-dns catatonit; do /opt/pod/libexec/podman/$h --version 2>&1 | head -1; done; echo pod: help''ers done
+key ret
+wait pod: helpers done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

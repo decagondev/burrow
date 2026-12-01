@@ -45,7 +45,7 @@ var nsKinds = []struct {
 	flag  uint64
 	first uint64
 }{{"cgroup", cloneNewCgroup, 4026531835}, {"ipc", cloneNewIPC, 4026531839}, {"mnt", cloneNewNS, 4026531841}, {"net", cloneNewNet, 4026531840}, {"pid", cloneNewPID, 4026531836},
-	{"pid_for_children", cloneNewPID, 4026531836}, {"uts", cloneNewUTS, 4026531838}}
+	{"pid_for_children", cloneNewPID, 4026531836}, {"user", cloneNewUser, 4026531837}, {"uts", cloneNewUTS, 4026531838}}
 
 var lastNS atomic.Uint64 // new parts' numbers, after Linux's initial ones
 
@@ -122,6 +122,8 @@ func (j *Jail) part(kind string, p *Process) uint64 {
 		return j.mnt.id
 	case "uts":
 		return j.uts.id
+	case "user": // W41-S01: the initial one only until S08
+		return nsFirst("user")
 	}
 	return 0
 }

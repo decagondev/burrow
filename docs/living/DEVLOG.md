@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S01: the ports and their census
+Did:       `make podman` (podman 6.2.1, conmon, netavark, aardvark-dns, catatonit, passt and nft, static, on the ext2 PODDATA disk), `burrow-oci`'s first lines, `make pod-images` and the test registry, `make pod-census`, and the kernel calls podman's first boots asked for (`signalfd`, `close_range`, `get_robust_list`, `capget`'s probe, `statfs` magics, `/proc`'s user namespace files and links); `make pod-smoke`.
+Surprise:  netavark 2.0 dropped `iptables` (the user chose podman 6.2 over nftables), and gVisor already has an nftables engine and its netlink handler. The host could not run a container: no passwordless sudo, and WSL gives a user no cgroup, so the census stops at runc and the rest is found on Burrow. podman's `buildInfo` must be a timestamp; podman with no `seccomp` tag refuses every run. aardvark-dns calls `close_range` through a crate binding musl's `libc` lacks.
+Learned:   Burrow's "unimplemented syscall" lines were the second census: each first boot named the next call.
+Suite:     `make ACCEL=kvm test-par`: 155 jobs, 4 failed, 88.5 min: `1/storage-smoke` (a selftest's sleep over its 110 ms), `1/virtio-smoke` (BUG-0120 again: gc_stress at 143 MiB) and `1/cache-demo-smoke` (a hang on one CPU) passed alone; `4/audit-ship-smoke` failed alone three times at one place, BUG-0135, whose cause it found (auditshipd's cursor at the last line written; fixed after this slice).
+Next:      S02, extended attributes.
+Links:     W41, PIT-171, PIT-175
+
 ## 2026-12-01 — W40: the owner's own stick
 Did:       `make usb-mine` (`build/burrow-mine-usb.img`: the all-programs stick with a `--player` root, EMUDATA and the owner's USERROMS with `nvr/` and `whd/` theirs to write), the owner's Amiga games on it: three from ADFs (Chuck Rock II, Gods, Superfrog) and seven WHDLoad installs (Body Blows AGA, Dungeon Master, Elvira I and II, Eye of the Beholder I and II, Waxworks), each a configuration `amiberry-run` finds in `/opt/roms/amiga`, WHDLoad from whdload.de, skick's RTBs and XPK from Aminet; all ten boot. The USERROMS disk is 512 MiB and made again when anything below the folder changes; a failed build no longer leaves its half-written image.
 Surprise:  booted from the stick on q35, which has no sound card, Amiberry aborted: `SDL_AUDIODRIVER=dsp` alone makes `SDL_Init` fail without `/dev/dsp` (now `dsp,dummy`: silent). XPK's catalogs carry Latin-1 file names, which `mkext2.py` could not write (now byte for byte). Chuck Rock II's two disk images were named the other way round (the boot block says which). WHDLoad wants Kickstart 3.1 40.68 exactly: the owner dumped one from a chip.

@@ -23,15 +23,18 @@ var pidFiles = []struct {
 	{"cmdline", fileMode, func(_ *FS, p *Proc) []byte { return nulList(p.Cmdline) }},
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},
+	{"gid_map", fileMode, func(*FS, *Proc) []byte { return []byte(initialIDMap) }},                                 // W41-S01: the initial namespace's (S08: user namespaces)
 	{"loginuid", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.LoginUID), 10)) }}, // W37-S02: written through kernel/proc (loginuid.go)
 	{"maps", fileMode, func(_ *FS, p *Proc) []byte { return []byte(maps(p)) }},
 	{"mem", 0o600, func(*FS, *Proc) []byte { return nil }},                                           // W35-S02: opened by kernel/proc (ptracemem.go)
 	{"mountinfo", fileMode, func(f *FS, p *Proc) []byte { return []byte(mountinfo(f.mountsOf(p))) }}, // W39-S01
 	{"mounts", fileMode, func(f *FS, p *Proc) []byte { return []byte(mounts(f.mountsOf(p))) }},
+	{"setgroups", fileMode, func(*FS, *Proc) []byte { return []byte("allow\n") }}, // W41-S01
 	{"sessionid", fileMode, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.SessionID), 10)) }},
 	{"stat", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statLine(p)) }},
 	{"statm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statm(p)) }},
 	{"status", fileMode, func(f *FS, p *Proc) []byte { return []byte(status(p, f.st.CPUs)) }},
+	{"uid_map", fileMode, func(*FS, *Proc) []byte { return []byte(initialIDMap) }}, // W41-S01
 }
 
 // systemFiles are the files at the root.
@@ -51,6 +54,10 @@ var systemFiles = []struct {
 // Randomizer is a Source that says whether programs get random layouts.
 type Randomizer interface{ Randomizes() bool }
 
+// initialIDMap is uid_map and gid_map in the initial user namespace: every
+// id maps to itself (W41-S01; a namespace's own maps come with S08).
+const initialIDMap = "         0          0 4294967295\n"
+
 // kernelFiles are sys/kernel's, each one line.
 var kernelFiles = []struct {
 	name string
@@ -62,6 +69,7 @@ var kernelFiles = []struct {
 	{"osrelease", func(f *FS) string { return f.src.Uname().Release }},
 	{"version", func(f *FS) string { return f.src.Uname().Version }},
 	{"pid_max", func(*FS) string { return fmt.Sprint(pidMax) }},
+	{"cap_last_cap", func(*FS) string { return "40" }}, // W41-S01: CAP_CHECKPOINT_RESTORE, the last of kernel/proc/capability.go's
 	{"randomize_va_space", func(f *FS) string { // W38-S05
 		if r, ok := f.src.(Randomizer); ok && !r.Randomizes() {
 			return "0"

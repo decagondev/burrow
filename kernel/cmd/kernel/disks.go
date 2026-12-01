@@ -96,6 +96,7 @@ var dataDisks = map[string]struct{ point, env string }{
 	"DEVDATA":  {"opt/dev", "opt/dev/dev.env"},    // W34-S01
 	"EMUDATA":  {"opt/emu", "opt/emu/emu.env"},    // W40-S01
 	"USERROMS": {"opt/roms", "opt/roms/roms.env"}, // W40-S09
+	"PODDATA":  {"opt/pod", "opt/pod/pod.env"},    // W41-S01
 }
 
 // mountData mounts every data disk (hdb, and since W15-S06 the secondary

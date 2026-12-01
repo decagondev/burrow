@@ -102,6 +102,7 @@ func (p *Process) send(sig int, info sigInfo) {
 	}
 	p.pending |= bit(sig)
 	p.info[sig] = info
+	p.sigFdNotifyLocked()
 	tids := make([]int, 0, len(p.threads))
 	for tid := range p.threads {
 		tids = append(tids, tid)
@@ -144,6 +145,7 @@ func (t *Thread) send(sig int, info sigInfo) {
 	}
 	t.pending |= bit(sig)
 	t.info[sig] = info
+	p.sigFdNotifyLocked()
 	deliverable := t.sigMask&bit(sig) == 0 || t.waitSet&bit(sig) != 0 || sig == sigKILL
 	if deliverable {
 		t.wakeLocked()

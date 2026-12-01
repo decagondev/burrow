@@ -77,6 +77,13 @@ static int root_sets(void) {
     NEED(prctl(PR_CAPBSET_READ, CAP_SYS_BOOT) == 1);
     NEED(prctl(PR_CAPBSET_READ, LAST + 1) == -1 && errno == EINVAL);
     NEED(prctl(PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) == 0 && prctl(PR_GET_KEEPCAPS) == 0);
+    /* W41-S01: asking the version alone (no data) answers 0 and writes it, as
+     * podman's capability library asks; with data, an unknown version is EINVAL */
+    struct __user_cap_header_struct h = {0, 0};
+    NEED(syscall(SYS_capget, &h, NULL) == 0 && h.version == _LINUX_CAPABILITY_VERSION_3);
+    struct __user_cap_data_struct d[2];
+    h.version = 0x1234;
+    NEED(syscall(SYS_capget, &h, d) == -1 && errno == EINVAL && h.version == _LINUX_CAPABILITY_VERSION_3);
     return 0;
 }
 

@@ -80,6 +80,9 @@ func (p *Process) capTarget(hdr uint64) (*Process, int, int64) {
 // inheritable sets, one word of each per 32 capabilities.
 func sysCapgetFn(p *Process, a [6]uint64) (int64, bool) {
 	q, words, errno := p.capTarget(a[0])
+	if errno == -int64(syscall.EINVAL) && a[1] == 0 {
+		return ok(0) // W41-S01: asking for the version only (capTarget wrote it), as Linux answers
+	}
 	if errno != 0 {
 		return ok(errno)
 	}

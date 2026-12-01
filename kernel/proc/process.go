@@ -75,10 +75,11 @@ type Process struct {
 
 	// signals (p.mu): actions are shared by the threads; pending here are
 	// process-directed (kill), thread-directed ones are on the Thread
-	actions [nSig + 1]sigaction
-	info    [nSig + 1]sigInfo
-	pending uint64
-	exited  bool
+	actions      [nSig + 1]sigaction
+	info         [nSig + 1]sigInfo
+	pending      uint64
+	sigFdChanged chan struct{} // closed at the next pending signal, for signalfd (signalfd.go, W41-S01)
+	exited       bool
 
 	// a group stop (stop.go, W35-S01): stopped, its signal and the channel
 	// SIGCONT closes are guarded by p.mu; waitNote (cldStopped or
