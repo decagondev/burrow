@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S03: overlayfs
+Did:       `kernel/fs/overlay` and `mount -t overlay`, device nodes (whiteouts are character devices 0/0) on memfs and ext2 with `mknod`, `user/overlaytest`, and podman on its overlay driver: alpine pulled, a container created and mounted in pod-smoke.
+Surprise:  Linux agreed with the host tests' table on every case overlaytest tried but one: Linux 6.6 lists `user.overlay.*` through a `userxattr` overlay while refusing to read it. podman's own needs were small: `CONTAINERS_POLICY_JSON` and a `/var/tmp`. `ext2.freeData` would have freed a device node's number as a block.
+Learned:   Writing the overlay over an interface the VFS already met (`Tree`) let one package run on memfs in the host tests and on the mounter's own view in the kernel; checking each rule on the host's Linux first settled every question of what an overlay should do.
+Suite:     `make ACCEL=kvm test-par`: 155 jobs, 8 failed, 85.7 min: BUG-0120's gc_stress in seven one-CPU jobs (`dev-smoke`, `storage-smoke`, `virtio-smoke`, `usb-smoke`, `cache-demo-smoke`, `amiberry-smoke`, `mesa-smoke`; heaps of 131 to 143 MiB), which then got its fix, and `1/86box-smoke`'s Pentium timed out; all eight passed alone on one CPU with the fix (and S04's first kernel code in the tree).
+Next:      S04, mount propagation.
+Links:     W41, PIT-172
+
 ## 2026-12-01 — W41-S02: extended attributes
 Did:       The twelve xattr calls over `fsattr.Xattrer`: ext2 keeps attributes in the inode's extra space or a refcounted attribute block, memfs per node; Linux's namespace and permission checks; `user/xattrtest` on the host and in ports- and dev-smoke.
 Surprise:  e2fsprogs 1.47 gives even an 8 MiB volume 256-byte inodes, so a "block" test had its attribute in the inode and no block to share. Linux answers `listxattr` with an empty list on a file system without attributes, not EOPNOTSUPP: W29's stub said EOPNOTSUPP. An edit through a heredoc turned xattrtest's `\n` into a line break, and the failed build sank S01's reruns, which build from the same tree.

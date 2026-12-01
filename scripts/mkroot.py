@@ -43,6 +43,7 @@ SPECIAL = {  # path: (mode, uid, gid)
     'etc/shadow': (0o100600, 0, 0),
     'bin/busybox': (0o104755, 0, 0),  # set-uid root: su and passwd need it
     'tmp': (0o041777, 0, 0),
+    'var/tmp': (0o041777, 0, 0),  # W41-S03: podman stages image layers there
     'etc/dropbear': (0o040700, 0, 0),  # W24-S02: dropbear -R makes its host keys here
     'usr/bin/Xfbdev': (0o104755, 0, 0),  # W25-S05: set-uid root, as TinyX needs to start for a user
     'usr/bin/Xorg': (0o104755, 0, 0),  # W32-S01: the same for Xorg 21.1 (/opt/x11/bin/X prefers it)
@@ -144,7 +145,7 @@ def merge(src, root):
 
 def tree(root, busybox, etc_src, xserver, player=False):
     for d in ['bin', 'etc', 'etc/dropbear', 'root', 'home/burrow', 'tmp', 'dev', 'mnt', 'usr/bin',
-              'run', 'var/log', 'var/www', 'var/lib/auditshipd']:  # W38-S06: what svc's services write
+              'run', 'var/log', 'var/www', 'var/lib/auditshipd', 'var/tmp']:  # W38-S06: what svc's services write
         os.makedirs(os.path.join(root, d))
     with open(os.path.join(root, 'var/www/index.html'), 'w') as f:
         f.write('<html><body><p>svc: httpd serves this page</p></body></html>\n')

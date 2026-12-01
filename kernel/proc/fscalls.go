@@ -25,12 +25,13 @@ const (
 
 // fsMagic is f_type for each kind of mount (vfs.VFS.KindOf).
 var fsMagic = map[string]uint64{
-	"tarfs": 0x858458f6, // RAMFS_MAGIC: the initrd lives in memory
-	"ramfs": 0x01021994, // TMPFS_MAGIC
-	"devfs": 0x01021994, // devtmpfs reports TMPFS_MAGIC
-	"fat32": 0x4d44,     // MSDOS_SUPER_MAGIC
-	"ext2":  0xef53,     // EXT2_SUPER_MAGIC
-	"proc":  0x9fa0,     // PROC_SUPER_MAGIC
+	"tarfs":   0x858458f6, // RAMFS_MAGIC: the initrd lives in memory
+	"ramfs":   0x01021994, // TMPFS_MAGIC
+	"devfs":   0x01021994, // devtmpfs reports TMPFS_MAGIC
+	"overlay": 0x794c7630, // OVERLAYFS_SUPER_MAGIC (W41-S03)
+	"fat32":   0x4d44,     // MSDOS_SUPER_MAGIC
+	"ext2":    0xef53,     // EXT2_SUPER_MAGIC
+	"proc":    0x9fa0,     // PROC_SUPER_MAGIC
 	// W41-S01: the kinds W39 mounts; podman wants cgroup2 at /sys/fs/cgroup
 	"tmpfs":   0x01021994, // TMPFS_MAGIC
 	"sysfs":   0x62656572, // SYSFS_MAGIC

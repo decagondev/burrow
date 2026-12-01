@@ -37,7 +37,7 @@ func (n *node) attr() fsattr.Attr {
 	if atime.IsZero() {
 		atime = n.modTime
 	}
-	return fsattr.Attr{UID: n.uid, GID: n.gid, Nlink: links, Ino: n.ino, Atime: atime, Ctime: n.ctime}
+	return fsattr.Attr{UID: n.uid, GID: n.gid, Nlink: links, Ino: n.ino, Atime: atime, Ctime: n.ctime, Rdev: n.rdev}
 }
 
 // WriteFileAs creates name with n's owner and mode, or replaces the data of
@@ -77,7 +77,19 @@ func (f *FS) MakeFifoAs(name string, n fsattr.New) error {
 	return f.add("mknod", name, fs.ModeNamedPipe, n)
 }
 
+// MakeDeviceAs creates a device node with n's owner and mode, a character
+// device when n.Mode has fs.ModeCharDevice (W41-S03: an overlay's
+// whiteout is one numbered 0/0).
+func (f *FS) MakeDeviceAs(name string, n fsattr.New, rdev uint64) error {
+	typ := fs.ModeDevice | n.Mode&fs.ModeCharDevice
+	return f.addWith("mknod", name, typ, n, func(c *node) { c.rdev = rdev })
+}
+
 func (f *FS) add(op, name string, typ fs.FileMode, n fsattr.New) error {
+	return f.addWith(op, name, typ, n, nil)
+}
+
+func (f *FS) addWith(op, name string, typ fs.FileMode, n fsattr.New, fill func(*node)) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	p, base, err := f.parent(op, name)
@@ -90,6 +102,9 @@ func (f *FS) add(op, name string, typ fs.FileMode, n fsattr.New) error {
 	c := f.newNode(base, typ, n)
 	if typ == fs.ModeDir {
 		c.children = map[string]*node{}
+	}
+	if fill != nil {
+		fill(c)
 	}
 	p.children[base] = c
 	return nil

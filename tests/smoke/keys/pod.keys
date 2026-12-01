@@ -1,6 +1,7 @@
 # podman on Burrow (W41-S01, make pod-smoke): go-unix.img on a fresh ext2
 # root with the PODDATA disk at /opt/pod; root logs in, podman reports its
-# version and, with the vfs driver and no runtime yet, its host and store;
+# version and, with no runtime yet, its host and store (vfs until W41-S03,
+# overlay since);
 # nft lists an empty ruleset (W41-S06 serves it); each helper answers its
 # version. Later slices add boots of their own.
 wait login:
@@ -21,6 +22,27 @@ wait pod: info done
 type for h in conmon netavark aardvark-dns catatonit; do /opt/pod/libexec/podman/$h --version 2>&1 | head -1; done; echo pod: help''ers done
 key ret
 wait pod: helpers done
+# W41-S03: the overlay driver: alpine pulled from the host's registry, a
+# container created and its merged tree mounted, read and written; the
+# image's layer below stays as it was
+type R=$(cat /etc/pod-registry); podman pull -q --tls-verify=false $R/alpine:latest >/dev/null && echo pod: pu''lled
+key ret
+wait pod: pulled
+type podman info --format '{{.Store.GraphDriverName}}'; echo pod: dri''ver
+key ret
+wait pod: driver
+type C=$(podman create $R/alpine:latest true); M=$(podman mount $C); head -1 $M/etc/os-release; grep -q "^overlay $M overlay .*lowerdir=" /proc/mounts && echo pod: ov''erlay mounted
+key ret
+wait pod: overlay mounted
+type echo burrow > $M/etc/motd-burrow; cat $M/etc/motd-burrow; rm $M/etc/hostname; ls $M/etc/hostname 2>&1 | grep -c 'No such'; echo pod: wr''itten
+key ret
+wait pod: written
+type podman umount $C >/dev/null; podman rm $C >/dev/null; C2=$(podman create $R/alpine:latest true); M2=$(podman mount $C2); ls $M2/etc/motd-burrow 2>&1 | grep -c 'No such'; test -f $M2/etc/hostname && echo pod: fr''esh layer
+key ret
+wait pod: fresh layer
+type podman umount $C2 >/dev/null; podman rm $C2 >/dev/null; podman images --format '{{.Repository}}'; echo pod: cl''ean
+key ret
+wait pod: clean
 type exit
 key ret
 wait burrow>

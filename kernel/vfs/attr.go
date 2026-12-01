@@ -61,6 +61,22 @@ func (v *VFS) MakeSocketAs(name string, n NewFile) error {
 	return v.MakeSocket(name)
 }
 
+// MakeDeviceAs makes a device node numbered rdev with n's owner and mode
+// (W41-S03), where the file system keeps them (memfs, ext2), else EPERM.
+func (v *VFS) MakeDeviceAs(name string, n NewFile, rdev uint64) error {
+	w, rel, err := v.writable("mknod", name)
+	if err != nil {
+		return err
+	}
+	m, ok := w.(interface {
+		MakeDeviceAs(string, fsattr.New, uint64) error
+	})
+	if !ok {
+		return &fs.PathError{Op: "mknod", Path: name, Err: syscall.EPERM}
+	}
+	return wrap("mknod", name, m.MakeDeviceAs(rel, n, rdev))
+}
+
 // MakeFifoAs makes a named pipe's node with n's owner and mode (W29-S03):
 // on a file system that keeps them (memfs, ext2), else EPERM, as Linux
 // says where a file system cannot hold one.

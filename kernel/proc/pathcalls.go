@@ -149,6 +149,8 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 		}
 	case exists && info.Mode().Type() == fs.ModeSocket:
 		return -int64(syscall.ENXIO) // a socket node is reached with connect, not open
+	case exists && info.Mode()&fs.ModeDevice != 0 && p.kindOf(name) != "devfs":
+		return -int64(syscall.ENXIO) // W41-S03: a device node with no driver behind it, as Linux
 	case flags&oAccMode == oRDONLY && exists && info.Mode().IsRegular() && p.sys.written.has(name):
 		f = &wfile{c: p.sys.written.share(name), w: &p.sys.written} // a writer has it: its contents (BUG-0047)
 	case flags&oAccMode == oRDONLY && exists, exists && info.Mode()&fs.ModeDevice != 0:

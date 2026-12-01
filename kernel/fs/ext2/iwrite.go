@@ -213,7 +213,7 @@ func (f *FS) freeData(in *inode) error {
 	if f.cache != nil {
 		f.cache.Invalidate(f.cacheFile(in))
 	}
-	if !f.fastLink(in) {
+	if f.hasBlocks(in) { // W41-S03: a device's pointers hold its number
 		for i, p := range in.ptr {
 			if p == 0 {
 				continue

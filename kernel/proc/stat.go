@@ -38,6 +38,7 @@ func statBuf(name string, info fs.FileInfo) []byte {
 		nlink = uint64(a.Nlink)
 		atime, ctime = a.Atime, a.Ctime
 		binary.LittleEndian.PutUint32(st[28:], a.UID) // st_uid
+		put(40, a.Rdev)                               // st_rdev (W41-S03: device nodes on ext2 and memfs)
 		binary.LittleEndian.PutUint32(st[32:], a.GID) // st_gid
 	}
 	put(8, ino)

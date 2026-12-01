@@ -62,6 +62,7 @@ type MountInfo struct {
 	Root       string // the mount's root inside its file system ("/", or a bind's source)
 	Source     string
 	Flags      MountFlags
+	FSOptions  string // the file system's own options (W41-S03: an overlay's lowerdir=...)
 }
 
 func New() *VFS { return &VFS{now: time.Now} }
@@ -117,6 +118,9 @@ func (v *VFS) Mounts() []MountInfo {
 		out[len(out)-1-i] = MountInfo{Point: "/" + strings.TrimPrefix(m.point, "."), Kind: m.kind,
 			ReadOnly: readOnly(m.fsys) || m.flags&ReadOnly != 0, ID: m.id, Parent: m.parent,
 			Root: "/" + strings.TrimPrefix(m.base, "."), Source: m.source, Flags: m.flags}
+		if o, ok := m.fsys.(interface{ MountOptions() string }); ok { // W41-S03: an overlay's layers
+			out[len(out)-1-i].FSOptions = o.MountOptions()
+		}
 	} // the shallowest first; at one point, the oldest first
 	return out
 }

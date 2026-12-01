@@ -2,11 +2,22 @@
 [ext2] INFO: vda: ext2 volume "PODDATA" mounted at /opt/pod
 Version:      6.2.1
 pod: version done
-vfs /var/lib/containers/storage
+overlay /var/lib/containers/storage
 pod: info done
 conmon version 2.2.1
 netavark 2.1.0
 aardvark-dns 2.1.0
 tini version 0.2.1_catatonit
 pod: helpers done
+pod: pulled
+overlay
+pod: driver
+NAME="Alpine Linux"
+pod: overlay mounted
+burrow
+1
+pod: written
+1
+pod: fresh layer
+pod: clean
 burrow> poweroff

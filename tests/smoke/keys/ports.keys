@@ -225,5 +225,10 @@ type run /bin/xattrtest /tmp/xattrtest
 key ret
 wait xattrtest: ok
 wait burrow>
+# W41-S03: overlayfs with two lowers and an upper on /tmp (memfs)
+type run /bin/overlaytest /tmp/overlaytest
+key ret
+wait overlaytest: ok
+wait burrow>
 type poweroff
 key ret

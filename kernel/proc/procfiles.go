@@ -162,8 +162,12 @@ func mountsOf(files fs.FS) []procfs.Mount {
 	}
 	var out []procfs.Mount
 	for _, m := range v.Mounts() {
+		opts := m.Flags.Names()
+		if m.FSOptions != "" { // W41-S03: an overlay's layers
+			opts += "," + m.FSOptions
+		}
 		out = append(out, procfs.Mount{Device: m.Source, Point: m.Point, Kind: m.Kind, ReadOnly: m.ReadOnly,
-			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: m.Flags.Names()})
+			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: opts})
 	}
 	return out
 }

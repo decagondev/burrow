@@ -804,7 +804,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -820,6 +820,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
 	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
+	unshare -rm $(BUILD)/user/overlaytest /tmp/overlaytest-linux$(TMP_TAG) > $(OUT)/overlaytest-linux.log  # W41-S03: an unprivileged overlay (userxattr), Linux 5.11+
 	$(BUILD)/user/scload -profile initrd/etc/seccomp/docker-default.json -probe > $(OUT)/scload-linux.log  # W38-S02: the compiler and Linux agree
 	$(BUILD)/user/aslrtest > $(OUT)/aslrtest-linux.log  # W38-S05: Linux randomizes alike
 	$(BUILD)/user/wxtest $(BUILD)/user/wxtest-needed > $(OUT)/wxtest-linux.log  # W38-S05: no W^X there, its cases skipped
@@ -1775,9 +1776,13 @@ POD_DRIVES = -drive file=$(OUT)/pod-root.img,format=raw,if=ide,index=1,media=dis
 pod-smoke:
 	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory pod-smoke-run; \
 		else echo "POD SMOKE SKIP (make busybox podman)"; fi
-pod-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/pod-data.img
+pod-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/pod-data.img pod-images
 	cp $(BUILD)/root-test.img $(OUT)/pod-root.img
-	MEM=1G QEMU="$(QEMU)" QEMU_EXTRA="$(POD_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/pod.txt 300 tests/smoke/keys/pod.keys
+	# W41-S03: the host's test registry (tests/smoke/pod-smoke.sh), alpine pulled onto the overlay driver
+	MEM=1G QEMU="$(QEMU)" SMOKE_OUT=$(OUT) tests/smoke/pod-smoke.sh $(BUILD)/go-unix.img $(OUT)/pod-root.img $(BUILD)/pod-data.img 300
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/pod-root.img >/dev/null \
+		&& echo "POD DISK PASS (e2fsck after podman's overlay layers, attributes and whiteouts)" \
+		|| { echo "POD DISK FAIL: e2fsck rejects $(OUT)/pod-root.img"; exit 1; }
 EMU_DATA_SIZE ?= 768M # W40-S05: Mesa (libGL with LLVM, 74 MiB), the games; W40-S07: ScummVM's two games (95 MiB); W40-S08: AROS (87 MiB)
 # W40-S10: padtest on EMUDATA too, a pad through uinput on any root
 $(BUILD)/emu-root/bin/padtest: $(BUILD)/user/padtest

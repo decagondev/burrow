@@ -110,8 +110,12 @@ func (i fileInfo) ModTime() time.Time { return unix(i.in.mtime) }
 func (i fileInfo) Mode() fs.FileMode  { return fileMode(i.in.mode) }
 
 func (i fileInfo) Sys() any {
-	return fsattr.Attr{UID: i.in.uid, GID: i.in.gid, Nlink: uint32(i.in.links), Ino: uint64(i.in.ino),
+	a := fsattr.Attr{UID: i.in.uid, GID: i.in.gid, Nlink: uint32(i.in.links), Ino: uint64(i.in.ino),
 		Atime: unix(i.in.atime), Ctime: unix(i.in.ctime)}
+	if i.in.isDevice() { // W41-S03 (device.go)
+		a.Rdev = decodeDev(i.in.ptr[0], i.in.ptr[1])
+	}
+	return a
 }
 
 // unix is an inode time: seconds since 1970, signed 32 bits (ext2's 128-byte

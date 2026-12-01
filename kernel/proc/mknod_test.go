@@ -1,7 +1,8 @@
 package proc_test
 
 // mknod_test.go - mknod (W29-S03): a regular file is made with the umask
-// applied and EEXIST the second time; a named pipe or a device is EPERM.
+// applied and EEXIST the second time; a named pipe; a device node is
+// root's (W41-S03), its number in st_rdev, and opens as ENXIO.
 
 import (
 	"syscall"
@@ -30,8 +31,20 @@ func TestMknod(t *testing.T) {
 	if mode := le.Uint32(read(root, scratch+256+24, 4)); mode&syscall.S_IFMT != syscall.S_IFIFO {
 		t.Errorf("the named pipe's mode %#o", mode)
 	}
-	if e := r.call(root, nrMknod, r.str(root, scratch, "/tmp/dev"), syscall.S_IFCHR|0o666, 0x0103); e != -int64(syscall.EPERM) {
-		t.Errorf("mknod S_IFCHR = %d, want EPERM", e)
+	dev := r.str(root, scratch, "/tmp/dev") // W41-S03: root's device node, with no driver behind it
+	if e := r.call(root, nrMknod, dev, syscall.S_IFCHR|0o666, 0x0103); e != 0 {
+		t.Errorf("root's mknod S_IFCHR = %d", e)
+	}
+	r.call(root, nrStat, dev, scratch+256)
+	if mode, rdev := le.Uint32(read(root, scratch+256+24, 4)), le.Uint64(read(root, scratch+256+40, 8)); mode&syscall.S_IFMT != syscall.S_IFCHR || rdev != 0x0103 {
+		t.Errorf("the device node: mode %#o rdev %#x", mode, rdev)
+	}
+	if fd := r.call(root, nrOpen, dev, 0, 0); fd != -int64(syscall.ENXIO) {
+		t.Errorf("open of a device node outside devfs = %d, want ENXIO", fd)
+	}
+	u := r.user(1000)
+	if e := r.call(u, nrMknod, r.str(u, scratch, "/tmp/udev"), syscall.S_IFCHR|0o666, 0x0103); e != -int64(syscall.EPERM) {
+		t.Errorf("a user's mknod S_IFCHR = %d, want EPERM", e)
 	}
 }
 

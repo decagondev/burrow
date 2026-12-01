@@ -41,6 +41,7 @@ type node struct {
 	atime    time.Time         // set only by Chtimes (W29-S02); zero means modTime
 	links    int               // names of a file (hard links, W19-S05); directories count theirs
 	xattrs   map[string][]byte // extended attributes by whole name (W41-S02, xattr.go)
+	rdev     uint64            // a device node's number (W41-S03)
 }
 
 // New returns an empty, writable tree.

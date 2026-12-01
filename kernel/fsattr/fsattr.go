@@ -19,6 +19,7 @@ type Attr struct {
 	Ino      uint64 // unique within the file system
 	Atime    time.Time
 	Ctime    time.Time // the inode's last change, not its creation
+	Rdev     uint64    // a device node's number, Linux's dev_t (W41-S03: 0/0 is an overlay whiteout)
 }
 
 // Of is info's Attr, and whether the file system gave one. Without one the

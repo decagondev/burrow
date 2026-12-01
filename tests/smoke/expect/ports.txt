@@ -492,4 +492,27 @@ xattrtest: by-descriptor ok
 xattrtest: hard-link-shares ok
 xattrtest: rename-keeps ok
 xattrtest: ok
+burrow> run /bin/overlaytest /tmp/overlaytest
+overlaytest: setup ok
+overlaytest: mount ok
+overlaytest: lookup ok
+overlaytest: merged-listing ok
+overlaytest: opaque-dir ok
+overlaytest: copy-up ok
+overlaytest: write-goes-up ok
+overlaytest: unlink-whiteout ok
+overlaytest: rmdir-not-empty ok
+overlaytest: rmdir-whiteout ok
+overlaytest: mkdir-opaque ok
+overlaytest: own-xattrs-hidden ok
+overlaytest: rename-file ok
+overlaytest: rename-lower-dir ok
+overlaytest: rename-merged-dir ok
+overlaytest: new-file ok
+overlaytest: upper-dir-rename ok
+overlaytest: over-lower-whiteout ok
+overlaytest: proc-mounts ok
+overlaytest: read-only ok
+overlaytest: umount ok
+overlaytest: ok
 burrow> poweroff

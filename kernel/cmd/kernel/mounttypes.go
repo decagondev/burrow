@@ -6,7 +6,8 @@ package main
 // tmpfs (a memfs; mode= sets its root's mode, 1777 by default as Linux's;
 // size= is accepted and not enforced), proc (procfs over the processes
 // again), sysfs (the boot's /sys tree again) and ext2 or vfat on a data
-// volume the boot left unmounted, named as /dev/<name> (vdb, sdb1, ...).
+// volume the boot left unmounted, named as /dev/<name> (vdb, sdb1, ...),
+// and overlay (W41-S03, overlaymount.go).
 // Never opens a volume twice: one the boot or an earlier mount(2) holds is
 // EBUSY, since two ext2 or FAT instances on one disk would each overwrite
 // the other's metadata. Docs: docs/04-plan/waves/WAVE-39-jails.md.
@@ -57,6 +58,7 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	for _, kind := range []string{"ext2", "vfat"} {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
 	}
+	k.procs.AddFSType("overlay", makeOverlay) // W41-S03 (overlaymount.go)
 }
 
 // tmpfsMode is the root's mode from mount's options ("mode=755,size=64m").
