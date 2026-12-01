@@ -1247,7 +1247,7 @@ usb-all: $(USB_ALL_IMG)
 # make test): burrow-all-usb.img's partitions, a root made with --player
 # (burrow in video and input, so SDL on the console and pads work for it),
 # the EMUDATA disk when make sdl built it, and the USERROMS disk of the
-# user's own ROMs, games and CMOS (USER_ROMS), where nvr/ and whd/ belong to
+# user's own ROMs, games and CMOS (USER_ROMS), where nvr/, whd/ and hdf/ (hard-disk images: ClassicWB) belong to
 # burrow so 86Box's BIOS setup and the games' saves last. It holds ROMs and
 # games Burrow may not give away: it is the owner's alone.
 USB_MINE_IMG := $(BUILD)/burrow-mine-usb.img
@@ -1256,8 +1256,8 @@ $(BUILD)/usb-mine-root.img: $(BUILD)/usb-all-root.img
 	$(MKROOT) --player --extra $(BUILD)/usb-all-extra --extra $(BUILD)/ports-root $(BUILD)/busybox initrd/etc $@ $(USB_ALL_ROOT_SIZE)
 $(BUILD)/user-roms-mine.img: $(BUILD)/user-roms.img
 	cp $< $@
-	mkdir -p $(USER_ROMS)/nvr $(USER_ROMS)/whd
-	cd $(USER_ROMS) && find nvr whd -print | sed 's|.*|sif "/&" uid 1000\nsif "/&" gid 1000|' > $(abspath $(BUILD))/user-roms-mine.debugfs
+	mkdir -p $(USER_ROMS)/nvr $(USER_ROMS)/whd $(USER_ROMS)/hdf
+	cd $(USER_ROMS) && find nvr whd hdf -print | sed 's|.*|sif "/&" uid 1000\nsif "/&" gid 1000|' > $(abspath $(BUILD))/user-roms-mine.debugfs
 	PATH="$$PATH:/usr/sbin:/sbin" debugfs -w -f $(BUILD)/user-roms-mine.debugfs $@ > /dev/null
 $(USB_MINE_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-mine-root.img $(BUILD)/user-roms-mine.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_MINE_EMU)
 	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat -part "Burrow root=$(BUILD)/usb-mine-root.img" \
@@ -1927,7 +1927,7 @@ amiberry-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/emu-data.
 	$(MAKE) --no-print-directory $(DOS_PROGS)
 	scripts/86box.sh $(BUILD)/emu-root
 USER_ROMS ?= $(HOME)/.cache/burrow-emu/roms
-USER_ROMS_SIZE ?= 512M # 86Box's whole ROM set is 116 MiB; room for the user's own games (adf/, whd/)
+USER_ROMS_SIZE ?= 1G # 86Box's whole ROM set is 116 MiB; room for the user's own games (adf/, whd/) and a hard-disk image (hdf/: ClassicWB is 500 MiB)
 user-roms:
 	mkdir -p $(USER_ROMS)/pc/video/vga $(USER_ROMS)/amiga
 	cp user/emu/roms/README.txt $(USER_ROMS)/README.txt
