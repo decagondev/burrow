@@ -1,0 +1,31 @@
+# Pixels of 86Box in make 86box-smoke (W40-S09, tests/smoke/keys/86box.keys).
+# 86Box runs fullscreen, its 720x400 text and 640x400 mode 13h scaled to
+# 1024x768 (in dwm and on the console alike). The Xi 8088 at FreeDOS's
+# prompt: "burrow: dos ready" and the FreeDOS kernel's line in the VGA's
+# grey; bars.com's eight bars of the default palette, 128 pixels each; the
+# menu (RCtrl+F11) with "exit" highlighted, its red frame and navy face; the
+# Pentium after TREE (the dynamic recompiler) and the 486 on the console at
+# FreeDOS's prompt, the AMI BIOS's box above it. Text is checked at a stroke
+# of a letter at the start of its line.
+size  build/screen-86box-dos.ppm 1024 768
+pixel build/screen-86box-dos.ppm 2 722 #aaaaaa
+pixel build/screen-86box-dos.ppm 2 383 #aaaaaa
+pixel build/screen-86box-dos.ppm 600 650 #000000
+pixel build/screen-86box-bars.ppm 60 400 #ffffff
+pixel build/screen-86box-bars.ppm 192 400 #ffff55
+pixel build/screen-86box-bars.ppm 320 400 #55ffff
+pixel build/screen-86box-bars.ppm 448 400 #55ff55
+pixel build/screen-86box-bars.ppm 576 400 #ff55ff
+pixel build/screen-86box-bars.ppm 704 400 #ff5555
+pixel build/screen-86box-bars.ppm 832 400 #5555ff
+pixel build/screen-86box-bars.ppm 960 400 #000000
+pixel build/screen-86box-menu.ppm 500 535 #ffffff
+pixel build/screen-86box-menu.ppm 500 620 #000080
+pixel build/screen-86box-menu.ppm 128 300 #ff0000
+pixel build/screen-86box-menu.ppm 895 300 #ff0000
+pixel build/screen-86box-pentium.ppm 2 599 #aaaaaa
+pixel build/screen-86box-pentium.ppm 2 537 #aaaaaa
+pixel build/screen-86box-pentium.ppm 600 650 #000000
+pixel build/screen-86box-console.ppm 4 44 #aaaaaa
+pixel build/screen-86box-console.ppm 2 722 #aaaaaa
+pixel build/screen-86box-console.ppm 500 150 #000000

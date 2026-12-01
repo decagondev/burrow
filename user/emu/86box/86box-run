@@ -1,0 +1,58 @@
+#!/bin/busybox sh
+# 86box-run - start 86Box on Burrow (W40-S09) with a machine from
+# /opt/emu/share/pc: 86box-run <machine> [86Box arguments]; with no machine
+# it lists them. xi8088 has a free BIOS; ibmxt (8088), pc1640 (8086), ibmat
+# (286), 386dx, 486 and pentium need 86Box's ROM set, and tinyos boots the
+# user's own Deca-Tiny-OS disk. The machine's directory is
+# $PC_HOME/<machine> (default /tmp/86box/<machine>), made fresh each run with
+# its 86box.cfg, a copy of the FreeDOS floppy it names and of any hard disk
+# image it names (from $PC_DISKS, default /opt/roms/disks): 86Box writes them.
+# Its CMOS (86Box's nvr/) lives in $PC_NVR/<machine> (default
+# /opt/roms/nvr/<machine>, on the user's ROM disk), so BIOS setup is kept
+# like a battery-backed board's; a first run starts it from share/pc/nvr
+# when Burrow has one (the IBM AT's), else the BIOS asks for setup as a new
+# board would. ROMs come from share/pc/roms (the free Xi 8088 BIOS) and
+# $PC_ROMS (default /opt/roms/pc, on the USERROMS disk of the user's own
+# ROMs) in 86Box's layout, which must hold at least the VGA card's BIOS,
+# video/vga/ibm_vga.bin (IBM's, not free, so never shipped). It starts
+# fullscreen, in X (dwm floats 86Box's fixed-size window, which a guest's
+# change of mode then left hanging off the screen) and on the console (SDL
+# on /dev/fb0); RCtrl+F11 opens 86Box's menu, whose "fullscreen" makes it a
+# window and whose "exit" quits. Never writes under /opt/emu, $PC_ROMS or
+# $PC_DISKS.
+# Docs: docs/04-plan/waves/WAVE-40-sdl-emulators.md (S09), PORTING.md.
+S=/opt/emu/share/pc
+R=${PC_ROMS:-/opt/roms/pc}
+K=${PC_DISKS:-/opt/roms/disks}
+if [ -z "$1" ]; then
+  echo "86box-run <machine>: $(cd "$S" && ls *.cfg | sed 's/\.cfg$//' | tr '\n' ' ')"
+  exit 1
+fi
+m=$1
+shift
+[ -f "$S/$m.cfg" ] || { echo "86box-run: no machine $m in $S"; exit 1; }
+[ -f "$R/video/vga/ibm_vga.bin" ] || {
+  echo "86box-run: no VGA BIOS: $R/video/vga/ibm_vga.bin (the USERROMS disk of your own ROMs, or PC_ROMS)"
+  exit 1
+}
+D=${PC_HOME:-/tmp/86box}/$m
+rm -rf "$D" && mkdir -p "$D" || exit 1
+cp "$S/$m.cfg" "$D/86box.cfg" || exit 1
+for f in $(sed -n 's/^fdd_[0-9]*_fn = //p' "$S/$m.cfg"); do
+  cp "$S/$f" "$D/$f" || exit 1
+done
+for h in $(sed -n 's/^hdd_[0-9]*_fn = //p' "$S/$m.cfg"); do
+  [ -f "$K/$h" ] || { echo "86box-run: $m needs the disk $K/$h"; exit 1; }
+  cp "$K/$h" "$D/$h" || exit 1
+done
+# the CMOS: kept on the ROM disk when it can be written, else for this run
+N=${PC_NVR:-/opt/roms/nvr}/$m
+if mkdir -p "$N" 2> /dev/null && [ -w "$N" ]; then
+  [ -n "$(ls "$N")" ] || [ ! -d "$S/nvr/$m" ] || cp "$S/nvr/$m"/* "$N/"
+  ln -s "$N" "$D/nvr"
+else
+  mkdir -p "$D/nvr" && [ ! -d "$S/nvr/$m" ] || cp "$S/nvr/$m"/* "$D/nvr/"
+fi
+export HOME=${HOME:-/tmp} XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-/tmp/.config} XDG_DATA_HOME=${XDG_DATA_HOME:-/tmp/.local/share}
+set -- -F "$@"
+cd "$D" && exec /opt/emu/bin/86Box -P "$D" -R "$S/roms" -R "$R" -N "$@"

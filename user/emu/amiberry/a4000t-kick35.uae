@@ -1,0 +1,37 @@
+; a4000t-kick35.uae - an A4000T with Kickstart "3.5" for Amiberry on
+; Burrow (W40-S09): AGA, a 68040 with its FPU, 2 MiB of chip and 16 MiB of
+; Zorro III memory; the user's own Kickstart from the USERROMS disk
+; (/opt/roms/amiga/kick35.rom: Amiga Technologies' 40.071 of 1996, which
+; has the A4000T's SCSI and draws nothing on an A1200; Burrow never ships
+; one), one empty floppy drive: with no disk in it the Kickstart shows its
+; insert-disk screen. amiberry-run refuses it without the ROM. Docs:
+; docs/04-plan/waves/WAVE-40-sdl-emulators.md (S09).
+config_description=Burrow: A4000T with Kickstart 3.5
+use_gui=no
+amiberry.quit_amiberry=F11
+chipset=aga
+chipset_compatible=A4000T
+cpu_type=68040
+cpu_model=68040
+fpu_model=68040
+cpu_speed=max
+cpu_compatible=false
+cpu_24bit_addressing=false
+chipmem_size=4
+bogomem_size=0
+fastmem_size=0
+z3mem_size=16
+kickstart_rom_file=/opt/roms/amiga/kick35.rom
+nr_floppies=1
+floppy0type=0
+floppy0=
+cachesize=0
+gfx_width=720
+gfx_height=568
+gfx_width_windowed=720
+gfx_height_windowed=568
+gfx_fullscreen_amiga=false
+gfx_linemode=double
+sound_output=exact
+sound_frequency=22050
+sound_channels=stereo

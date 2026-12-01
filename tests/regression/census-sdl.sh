@@ -7,6 +7,8 @@
 # Staging (the dynamic core: sbtone, FreeDOS's TREE and MEM, then its exit),
 # since W40-S07 ScummVM (Beneath a Steel Sky and Flight of the Amazon Queen),
 # since W40-S08 Amiberry (an A1200 booting AROS, interpreted and on the JIT),
+# since W40-S09 86Box (FreeDOS on the Xi 8088, and on the Pentium on its
+# dynamic recompiler; only with the user's own ROMs in $USER_ROMS/pc),
 # on the host's Xvfb under strace -f, through musl's loader with the tree's libraries, as burrow
 # would run them. The host has no OSS device, so SDL's audio runs on its
 # disk driver into a file (its thread and timing calls); /dev/dsp's own
@@ -112,6 +114,20 @@ if [ -x "$E/bin/amiberry" ]; then # W40-S08: Amiberry booting AROS, when make am
     RUN_ENV="AMIBERRY_HOME_DIR=$WORK/amiberry AMIBERRY_CONFIG_DIR=$WORK/amiberry/conf AMIBERRY_DATA_DIR=$E/share/amiberry/data"       WAIT_S=60 run amiberry-$c amiberry "$E/bin/amiberry" -G -f "$WORK/amiberry/conf/$c.uae"
     grep -q "S/Startup-Sequence" "$B/census-sdl-amiberry-$c.strace" || { echo "SDL CENSUS FAIL: Amiberry did not boot AROS ($c):"; tail -20 "$B/census-sdl-amiberry-$c.out"; exit 1; }
   done
+fi
+UR="${USER_ROMS:-$HOME/.cache/burrow-emu/roms}"
+if [ -x "$E/bin/86Box" ] && [ -f "$UR/pc/video/vga/ibm_vga.bin" ]; then # W40-S09: 86Box, with the user's own ROMs
+  for m in xi8088 pentium; do
+    V="$WORK/86box-$m"
+    mkdir -p "$V/nvr"
+    cp "$E/share/pc/$m.cfg" "$V/86box.cfg"
+    for f in $(sed -n 's/^fdd_[0-9]*_fn = //p' "$E/share/pc/$m.cfg"); do cp "$E/share/pc/$f" "$V/"; done
+    [ ! -d "$UR/nvr/$m" ] || cp "$UR/nvr/$m"/* "$V/nvr/"
+    WAIT_S=45 run 86box-$m 86Box "$E/bin/86Box" -P "$V" -R "$E/share/pc/roms" -R "$UR/pc" -N
+    grep -q "freedos" "$B/census-sdl-86box-$m.strace" || { echo "SDL CENSUS FAIL: 86Box did not open its floppy ($m):"; tail -20 "$B/census-sdl-86box-$m.out"; exit 1; }
+  done
+else
+  echo "sdl census: 86Box skipped (make 86box, and ibm_vga.bin in $UR/pc/video/vga)"
 fi
 sort -u "$B/census-sdl.seen.all" > "$B/census-sdl.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-sdl.expected"

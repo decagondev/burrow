@@ -3,7 +3,9 @@
 # with its home, configurations and saves in a writable directory
 # ($AMIBERRY_HOME, else /tmp/amiberry) and its data from /opt/emu. An
 # argument names one of /opt/emu/share/amiga's configurations (a1200,
-# a1200-jit: an A1200 booting AROS's Live CD system), started at once
+# a1200-jit: an A1200 booting AROS's Live CD system; since W40-S09
+# a500-kick13, a600-kick205, a1200-kick31, a4000t-kick35 on the user's own
+# Kickstarts from /opt/roms/amiga, the USERROMS disk), started at once
 # without the GUI; with none Amiberry opens its GUI. Under X it opens a
 # window, on the console it draws on /dev/fb0 through SDL's burrowfb.
 # Never writes outside $AMIBERRY_HOME.
@@ -17,6 +19,9 @@ export HOME="$D" XDG_CONFIG_HOME="$D" XDG_DATA_HOME="$D" XDG_CACHE_HOME="$D"
 if [ -n "$1" ] && [ -f "/opt/emu/share/amiga/$1.uae" ]; then
   c="$1"
   shift
+  # W40-S09: the Kickstart machines want the user's own ROM (never shipped)
+  k=$(sed -n 's/^kickstart_rom_file=//p' "/opt/emu/share/amiga/$c.uae")
+  [ -f "$k" ] || { echo "amiberry-run: $c needs $k (the USERROMS disk of your own ROMs)"; exit 1; }
   cp "/opt/emu/share/amiga/$c.uae" "$D/conf/$c.uae"
   # on the console, fullscreen: SDL on /dev/fb0 scales it to the screen, and
   # Amiberry captures the mouse from the start (a window there never would)

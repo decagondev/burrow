@@ -1,0 +1,86 @@
+# 86Box on Burrow (W40-S09): go-dev.img with the X and EMUDATA disks, the
+# USERROMS disk of the user's own ROMs (86Box's ROM set: make pc-roms) and an
+# AC'97 recorded. In dwm: the Xi 8088 (its BIOS free, the VGA's IBM's) boots
+# FreeDOS from the floppy, bars.com draws mode 13h's bars (pixels), a key
+# leaves them, sb2tone.com plays two tones through the Sound Blaster 2.0
+# (checkwav.py tone), MEM runs; 86Box's menu (RCtrl+F11) quits it. Then the
+# Pentium on the dynamic recompiler boots FreeDOS and runs TREE. Then the 486
+# on the console, fullscreen through burrowfb, to FreeDOS's prompt. Each
+# run's end is echoed to the serial line, which is what the waits read.
+# Expect files: tests/smoke/expect/86box.txt, 86box.screen.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; (for m in xi8088 pentium; do /opt/x11/bin/xfocus -w -t 300 86Box > /dev/tty1 & /opt/emu/bin/86box-run $m > /tmp/86-$m.log 2>&1; echo 86box: $m do''ne; done) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; echo 86box: x11 go''ne
+key ret
+wait xfocus: 86Box
+# keyslint: typed into X (86Box)
+# the Xi 8088 at 10 MHz: the BIOS, then FreeDOS from the floppy
+sleep 60
+# FreeDOS's prompt line, after "burrow: dos ready"
+waitpixel 2 722 #aaaaaa
+sleep 3
+screendump build/screen-86box-dos.ppm
+# echocheck: off (typed into FreeDOS: no echo on the serial line)
+type bars
+key ret
+# echocheck: on
+sleep 8
+screendump build/screen-86box-bars.ppm
+key spc
+sleep 3
+# echocheck: off
+type sb2tone
+key ret
+# echocheck: on
+sleep 6
+# echocheck: off
+type mem
+key ret
+# echocheck: on
+sleep 6
+screendump build/screen-86box-mem.ppm
+key ctrl_r-f11
+sleep 2
+key up
+key up
+sleep 1
+screendump build/screen-86box-menu.ppm
+key ret
+wait 86box: xi8088 done
+wait xfocus: 86Box
+# the Pentium on the dynamic recompiler
+sleep 40
+# echocheck: off
+type tree
+key ret
+# echocheck: on
+sleep 5
+screendump build/screen-86box-pentium.ppm
+key ctrl_r-f11
+sleep 2
+key up
+key up
+key ret
+wait 86box: pentium done
+key alt-shift-q
+wait 86box: x11 gone
+# the console, through burrowfb, fullscreen
+type unset DISPLAY; /opt/emu/bin/86box-run 486 > /tmp/86-console.log 2>&1; tail -5 /tmp/86-console.log; echo 86box: console go''ne
+key ret
+sleep 30
+waitpixel 2 722 #aaaaaa
+sleep 3
+screendump build/screen-86box-console.ppm
+key ctrl_r-f11
+sleep 2
+key up
+key up
+key ret
+wait 86box: console gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

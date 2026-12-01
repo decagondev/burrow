@@ -1,0 +1,34 @@
+; a1200-kick31.uae - A1200 with Kickstart 3.1 for Amiberry on Burrow
+; (W40-S09): an A1200: AGA, a 68020, 2 MiB of chip memory, the user's own
+; Kickstart from the USERROMS disk (/opt/roms/amiga/kick31.rom; Burrow never
+; ships one), one empty floppy drive: with no disk in it the Kickstart shows
+; its insert-disk screen. amiberry-run refuses it without the ROM. Docs:
+; docs/04-plan/waves/WAVE-40-sdl-emulators.md (S09).
+config_description=Burrow: A1200 with Kickstart 3.1
+use_gui=no
+amiberry.quit_amiberry=F11
+chipset=aga
+chipset_compatible=A1200
+cpu_type=68020
+cpu_model=68020
+cpu_speed=max
+cpu_compatible=false
+cpu_24bit_addressing=false
+chipmem_size=4
+bogomem_size=0
+fastmem_size=0
+z3mem_size=0
+kickstart_rom_file=/opt/roms/amiga/kick31.rom
+nr_floppies=1
+floppy0type=0
+floppy0=
+cachesize=0
+gfx_width=720
+gfx_height=568
+gfx_width_windowed=720
+gfx_height_windowed=568
+gfx_fullscreen_amiga=false
+gfx_linemode=double
+sound_output=exact
+sound_frequency=22050
+sound_channels=stereo

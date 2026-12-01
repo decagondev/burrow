@@ -1,0 +1,7 @@
+[ext2] INFO: hdd: ext2 volume "USERROMS" mounted at /opt/roms
+xfocus: 86Box
+86box: xi8088 done
+xfocus: 86Box
+86box: pentium done
+86box: x11 gone
+86box: console gone
