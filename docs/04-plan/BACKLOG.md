@@ -345,7 +345,7 @@ Why: demos and bug reports from a real PC, where QEMU's screendumps do not reach
 - Later: sound in recordings (needs capture on the AC'97 and HD Audio cards, which Burrow only plays on) · GIFs for the docs · streaming over the network.
 
 ## E39 USB phone tethering
-*Exit: a real PC with no network cable gets online through a phone plugged into USB, with DHCP from the phone, as on Windows and Linux.* [later, unscheduled (the user, 2026-11-25: the test PCs have onboard Ethernet but no cables, only Wi-Fi; tethering is the middle ground before real Wi-Fi)]
+*Exit: a real PC with no network cable gets online through a phone plugged into USB, with DHCP from the phone, as on Windows and Linux.* [W42, next after W41 (the user, 2026-12-01); added 2026-11-25 (the user: the test PCs have onboard Ethernet but no cables, only Wi-Fi; tethering is the middle ground before real Wi-Fi)]
 
 Why: the real PCs' onboard Ethernet has no cable to plug into, and a Wi-Fi driver is two waves or more (by chip). A phone sharing its connection over USB looks to Burrow like a USB network card, on the xHCI and USB stack W27 and W28 built (bulk transfers, hubs, hot-plug), with DHCP from W23.
 
@@ -366,6 +366,17 @@ Why: E29's later list named SDL2 and the emulators; they are the programs people
 - [x] E40.F04 As a player, I want SDL games (Chocolate Doom with its music, OpenTyrian), so that SDL's first users play on Burrow.
 - [x] E40.F05 As a player, I want DOSBox Staging, ScummVM, Amiberry with AROS and 86Box with a free BIOS, so that DOS, adventure, Amiga and old-PC software runs on Burrow.
 - Later: SDL3 · MAME, VICE, RetroArch · FluidSynth and Munt with their sound fonts and ROMs · force feedback · a user's own ROM disk for interactive runs · GPU acceleration (virtio-gpu, virgl).
+
+## E41 Intel graphics
+*Exit: OpenGL drawn by the GPU on a real PC: Mesa's own driver for the ThinkCentre E73's Intel graphics running on Burrow over Linux's DRM interface.* [later, unscheduled (the user, 2026-12-01)]
+
+Why: every pixel Burrow draws today is the CPU's (Mesa's llvmpipe since W40), so OpenGL programs, the emulators' GL output and anything composited are slow on a real PC. Of the test PCs' GPUs, the E73's Intel graphics (Haswell, Gen7.5; to be confirmed from its hardware report) is the easiest real driver: Intel publishes its programming manuals, it needs no firmware blobs, and Mesa's `crocus` already drives it from user space, so Burrow writes only the kernel half. The A10 PRO's and Athlon's Radeons (Mesa's `radeonsi`) need signed firmware and a far larger kernel driver; NVIDIA's (none in the test bed) is harder still.
+
+- [ ] E41.F01 As a kernel dev, I want Linux's DRM device and its common ioctls (`/dev/dri/card0` and `renderD128`, version, capabilities, GEM buffer objects, mmap of them, dumb buffers, PRIME descriptors), so that libdrm and Mesa find a GPU the Linux way.
+- [ ] E41.F02 As a kernel dev, I want the i915 kernel half for Gen7.5 (the GTT, buffer placement and caching, the render ring, `execbuffer2` with relocations, fences and waits, context creation), so that Mesa's `crocus` submits work and it runs. (The bulk. QEMU has no Intel GPU model, so it is tested on the E73 itself, with careful logging.)
+- [ ] E41.F03 As a kernel dev, I want kernel mode setting (KMS: connectors, CRTCs, planes, the native mode from the EDID, page flips), so that the screen is driven by the GPU and not by GOP's framebuffer.
+- [ ] E41.F04 As a user, I want glxgears, the emulators' OpenGL and Xorg's modesetting driver with glamor running on the E73's GPU, with numbers against llvmpipe, so that acceleration is measured.
+- Later: the Radeons on the same DRM interface (`amdgpu` with its firmware) · virtio-gpu and virgl under QEMU (E40's later list) · Vulkan.
 
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
@@ -394,7 +405,7 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 
 - [x] E32.F01 As a kernel dev, I want `make test`'s boots run in parallel (independent QEMU instances, each with its own copies of the images it writes, on a host with many threads; the 4-CPU and 1-CPU runs side by side), without the typed smokes losing keys under load (S03's 1-CPU run lost keys beside another QEMU), so that the full suite takes about an hour instead of seven. (1-2 slices; the biggest win here.) Done 2026-11-23: `make ACCEL=kvm test-par`, both counts in about 52 minutes (docs/05-testing/PARALLEL_SUITE.md).
 - [ ] E32.F02 As a user on a real PC, I want scrollback on the screen console (Shift+PageUp/PageDown), so that a boot log that scrolled away can be read. (About 1 slice.)
-- [ ] E32.F03 As a user on a real PC, I want the monitor's native resolution from GOP (the loader picks 1024x768 today) with a font scaled to it, so that the screen is sharp and a photo of it readable. (About 1 slice.)
+- [ ] E32.F03 As a user on a real PC, I want the monitor's native resolution from GOP (the loader picks 1024x768 today) with a font scaled to it, so that the screen is sharp and a photo of it readable. (About 1 slice; kept for later beside E41, the cheap step before any GPU driver: the user, 2026-12-01.)
 - [ ] E32.F04 As a user, I want `TERM=linux` for logins on the screen console (it is `dumb`), so that Python's REPL, `top` and `vi` draw properly there. (Tiny.)
 - [ ] E32.F05 As a user on a real PC, I want each boot's kernel log saved to `/var/log/boot.log` on the root, so that the last boot can be read after a reboot, or from another machine through the stick. (Tiny.)
 - [ ] E32.F06 As a user, I want Doom in X to take the keyboard while it has focus (BUG-0083), so that it neither flickers over st nor leaks keys into it. (Tiny.)
