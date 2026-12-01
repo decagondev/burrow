@@ -220,5 +220,10 @@ type run /bin/padtest
 key ret
 wait padtest: ok
 wait burrow>
+# W41-S02: extended attributes on /tmp (memfs)
+type run /bin/xattrtest /tmp/xattrtest
+key ret
+wait xattrtest: ok
+wait burrow>
 type poweroff
 key ret

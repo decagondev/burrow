@@ -65,7 +65,7 @@ sched_setscheduler 144  # llvmpipe's threads ask for SCHED_IDLE (proc/schedpolic
 statfs 137
 sysinfo 99
 write 1
-fsetxattr 190  # W40-S06: DOSBox keeps DOS attributes in xattrs; -EOPNOTSUPP (proc/flock.go), and it does without
+fsetxattr 190  # W40-S06: DOSBox keeps DOS attributes in xattrs; -EOPNOTSUPP until W41-S02 (proc/xattr.go), and it did without
 getxattr 191  # W40-S06: DOSBox, as fsetxattr
 getcwd 79  # W40-S06: DOSBox
 openat 257  # W40-S06: DOSBox

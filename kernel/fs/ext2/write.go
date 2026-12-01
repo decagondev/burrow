@@ -275,6 +275,9 @@ func (f *FS) unlink(dir *inode, base string, in *inode) error {
 		in.ctime = f.stamp()
 		return f.putInode(in, false)
 	}
+	if err := f.releaseXattrBlock(in); err != nil { // W41-S02
+		return err
+	}
 	if err := f.freeData(in); err != nil {
 		return err
 	}

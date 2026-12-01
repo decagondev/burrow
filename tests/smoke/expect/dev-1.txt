@@ -6,4 +6,10 @@ fib(30) = 832040, computed on Burrow
 bytes written on disk
 // EDITED WITH KILO
 fib(10) = 55, computed on Burrow
+burrow> run /bin/xattrtest /home/xattrtest
+xattrtest: no extended attributes on /home/xattrtest
+xattrtest: ok
+burrow> run /bin/xattrtest -keep /home
+xattrtest: no extended attributes on /home
+xattrtest: ok
 burrow> poweroff

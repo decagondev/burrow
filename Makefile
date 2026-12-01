@@ -804,7 +804,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -819,6 +819,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/proctest a b > $(OUT)/proctest-linux.log  # W23-S01: /proc reads alike
 	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
+	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
 	$(BUILD)/user/scload -profile initrd/etc/seccomp/docker-default.json -probe > $(OUT)/scload-linux.log  # W38-S02: the compiler and Linux agree
 	$(BUILD)/user/aslrtest > $(OUT)/aslrtest-linux.log  # W38-S05: Linux randomizes alike
 	$(BUILD)/user/wxtest $(BUILD)/user/wxtest-needed > $(OUT)/wxtest-linux.log  # W38-S05: no W^X there, its cases skipped
@@ -1386,6 +1387,9 @@ dev-smoke-run: $(BUILD)/go-dev.img $(call xp,tests/smoke/expect/dev-1.txt) $(cal
 	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "stat /hello.c" $(OUT)/home-ext2.img 2>/dev/null | grep -q "mtime:.*2030" \
 		&& echo "EXT2 HOME DATES PASS (hello.c carries the RTC's date)" \
 		|| { echo "EXT2 HOME DATES FAIL: hello.c is not dated 2030"; exit 1; }
+	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "ea_list /xattr-big" $(OUT)/home-ext2.img 2>/dev/null | grep -q 'user.note (3) = "big"' \
+		&& echo "EXT2 HOME XATTRS PASS (debugfs reads the attributes Burrow kept)" \
+		|| { echo "EXT2 HOME XATTRS FAIL: debugfs finds no user.note on /xattr-big"; exit 1; }
 
 # busybox sh typed into the console (W10-S08); skips until `make busybox` ran.
 # W14-S04: a fixed wall clock, so a smoke test can check the date Burrow reads from the RTC.

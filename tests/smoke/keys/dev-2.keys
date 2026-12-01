@@ -14,5 +14,10 @@ wait EDITED WITH KILO
 type exit
 key ret
 wait burrow>
+# W41-S02: the attributes the first boot kept (none on FAT)
+type run /bin/xattrtest -check /home
+key ret
+wait xattrtest: ok
+wait burrow>
 type poweroff
 key ret

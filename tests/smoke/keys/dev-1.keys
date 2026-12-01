@@ -47,5 +47,14 @@ wait fib(10)
 type exit
 key ret
 wait burrow>
+# W41-S02: extended attributes on the home: none on FAT; on ext2 every case, and two files kept
+type run /bin/xattrtest /home/xattrtest
+key ret
+wait xattrtest: ok
+wait burrow>
+type run /bin/xattrtest -keep /home
+key ret
+wait xattrtest: ok
+wait burrow>
 type poweroff
 key ret

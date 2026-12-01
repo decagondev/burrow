@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S02: extended attributes
+Did:       The twelve xattr calls over `fsattr.Xattrer`: ext2 keeps attributes in the inode's extra space or a refcounted attribute block, memfs per node; Linux's namespace and permission checks; `user/xattrtest` on the host and in ports- and dev-smoke.
+Surprise:  e2fsprogs 1.47 gives even an 8 MiB volume 256-byte inodes, so a "block" test had its attribute in the inode and no block to share. Linux answers `listxattr` with an empty list on a file system without attributes, not EOPNOTSUPP: W29's stub said EOPNOTSUPP. An edit through a heredoc turned xattrtest's `\n` into a line break, and the failed build sank S01's reruns, which build from the same tree.
+Learned:   Writing all attributes to one place (the inode when they fit, else a block) keeps the code small and both Linux's ext2 and e2fsck content.
+Suite:     `make ACCEL=kvm test-par` (with S03's overlay kernel code in the tree, not yet in a smoke): 155 jobs, 8 failed, 87.8 min: `go-smoke` on both CPU counts wanted the initrd's old file count (xattrtest and overlaytest: 90 files; passed alone after the line was updated), BUG-0120's gc_stress in `1/x11-smoke`, `1/dev-smoke`, `1/nic-smoke`, `1/sdl-smoke` and `1/virtio-smoke`, and `1/emu-demo-smoke`'s 86Box half timed out; all passed alone (virtio-smoke after a second gc_stress, sdl-smoke after dwm missed its quit chord sent the moment sdltest left).
+Next:      S03, overlayfs.
+Links:     W41
+
 ## 2026-12-01 — W41-S01: the ports and their census
 Did:       `make podman` (podman 6.2.1, conmon, netavark, aardvark-dns, catatonit, passt and nft, static, on the ext2 PODDATA disk), `burrow-oci`'s first lines, `make pod-images` and the test registry, `make pod-census`, and the kernel calls podman's first boots asked for (`signalfd`, `close_range`, `get_robust_list`, `capget`'s probe, `statfs` magics, `/proc`'s user namespace files and links); `make pod-smoke`.
 Surprise:  netavark 2.0 dropped `iptables` (the user chose podman 6.2 over nftables), and gVisor already has an nftables engine and its netlink handler. The host could not run a container: no passwordless sudo, and WSL gives a user no cgroup, so the census stops at runc and the rest is found on Burrow. podman's `buildInfo` must be a timestamp; podman with no `seccomp` tag refuses every run. aardvark-dns calls `close_range` through a crate binding musl's `libc` lacks.

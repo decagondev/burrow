@@ -36,6 +36,7 @@ const (
 	sRevLevel        = 76
 	sFirstIno        = 84
 	sInodeSize       = 88
+	sFeatureCompat   = 92
 	sFeatureIncompat = 96
 	sFeatureROCompat = 100
 	sVolumeName      = 120
@@ -49,6 +50,7 @@ const (
 	roCompatSparseSuper = 0x0001 // superblock copies in some groups only
 	roCompatLargeFile   = 0x0002 // i_size_high holds a file's upper 32 bits
 	knownIncompat       = incompatFiletype
+	compatExtAttr       = 0x0008 // extended attributes in use (W41-S02, xattrfmt.go)
 	knownROCompat       = roCompatSparseSuper | roCompatLargeFile
 
 	// group descriptors

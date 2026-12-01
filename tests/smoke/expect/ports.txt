@@ -466,4 +466,30 @@ padtest: /dev/input/event3 and /dev/input/js0
 padtest: evdev ok
 padtest: js ok (8 axes, 11 buttons)
 padtest: ok
+burrow> run /bin/xattrtest /tmp/xattrtest
+xattrtest: set-get ok
+xattrtest: size-first ok
+xattrtest: too-small ok
+xattrtest: missing ok
+xattrtest: create-over-one ok
+xattrtest: replace-missing ok
+xattrtest: replace ok
+xattrtest: empty-value ok
+xattrtest: list ok
+xattrtest: remove ok
+xattrtest: name-255 ok
+xattrtest: name-256 ok
+xattrtest: value-over-64k ok
+xattrtest: unknown-namespace ok
+xattrtest: bad-flags ok
+xattrtest: trusted ok
+xattrtest: value-600 ok
+xattrtest: directory ok
+xattrtest: symlink ok
+xattrtest: through-a-link ok
+xattrtest: link-itself ok
+xattrtest: by-descriptor ok
+xattrtest: hard-link-shares ok
+xattrtest: rename-keeps ok
+xattrtest: ok
 burrow> poweroff

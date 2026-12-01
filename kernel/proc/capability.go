@@ -37,6 +37,7 @@ const (
 	capMknod          = 27
 	capAuditWrite     = 29
 	capAuditControl   = 30
+	capSetfcap        = 31
 	capMacOverride    = 32
 	capWakeAlarm      = 35
 )

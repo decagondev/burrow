@@ -6,4 +6,33 @@ fib(30) = 832040, computed on Burrow
 bytes written on disk
 // EDITED WITH KILO
 fib(10) = 55, computed on Burrow
+burrow> run /bin/xattrtest /home/xattrtest
+xattrtest: set-get ok
+xattrtest: size-first ok
+xattrtest: too-small ok
+xattrtest: missing ok
+xattrtest: create-over-one ok
+xattrtest: replace-missing ok
+xattrtest: replace ok
+xattrtest: empty-value ok
+xattrtest: list ok
+xattrtest: remove ok
+xattrtest: name-255 ok
+xattrtest: name-256 ok
+xattrtest: value-over-64k ok
+xattrtest: unknown-namespace ok
+xattrtest: bad-flags ok
+xattrtest: trusted ok
+xattrtest: value-600 ok
+xattrtest: directory ok
+xattrtest: symlink ok
+xattrtest: through-a-link ok
+xattrtest: link-itself ok
+xattrtest: by-descriptor ok
+xattrtest: hard-link-shares ok
+xattrtest: rename-keeps ok
+xattrtest: ok
+burrow> run /bin/xattrtest -keep /home
+xattrtest: keep ok
+xattrtest: ok
 burrow> poweroff

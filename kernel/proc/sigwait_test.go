@@ -168,8 +168,8 @@ func TestFlockAndXattrs(t *testing.T) {
 		t.Errorf("flock on a bad fd = %d, want EBADF", e)
 	}
 	r.put(p, scratch, []byte("/bin/prog\x00"))
-	if e := r.call(p, 194, scratch, scratch+64, 64); e != -int64(syscall.EOPNOTSUPP) {
-		t.Errorf("listxattr = %d, want EOPNOTSUPP", e)
+	if e := r.call(p, 194, scratch, scratch+64, 64); e != 0 { // W41-S02: Linux's empty list
+		t.Errorf("listxattr = %d, want 0 where nothing keeps attributes", e)
 	}
 	if e := r.call(p, 196, 99, scratch+64, 64); e != -int64(syscall.EBADF) {
 		t.Errorf("flistxattr on a bad fd = %d, want EBADF", e)
