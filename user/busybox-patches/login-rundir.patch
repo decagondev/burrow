@@ -1,0 +1,79 @@
+# login-rundir.patch - W41-S09: busybox login makes /run/user/<uid> and a delegated
+# cgroup, user.slice/user-<uid>.slice, with the login in a session scope inside it,
+# as systemd-logind and pam_systemd do on Linux; applied after audit.patch.
+--- a/loginutils/login.c	2026-12-02 13:32:21.699745356 +0000
++++ b/loginutils/login.c	2026-12-02 13:32:21.715746809 +0000
+@@ -71,6 +71,65 @@
+ #include <syslog.h>
+ #include "burrow_audit.h"
+ 
++/* Burrow (W41-S09): what systemd-logind and pam_systemd do for a login,
++ * here in login itself. The user's run directory, /run/user/<uid> (0700,
++ * theirs); and a cgroup of their own, user.slice/user-<uid>.slice,
++ * delegated to them (the directory, cgroup.procs, cgroup.threads and
++ * cgroup.subtree_control are theirs) with pids and memory enabled below
++ * it, the login itself moved into session-<pid>.scope inside it: so the
++ * user may make groups beside the session and move their own processes
++ * there (rootless podman's cgroups). Each step does nothing where it
++ * cannot be done (no /run, no cgroup2 mount). */
++static void burrow_write(const char *path, const char *text)
++{
++	int fd = open(path, O_WRONLY | O_CLOEXEC);
++	if (fd >= 0) {
++		if (write(fd, text, strlen(text)) < 0) { /* a controller missing: the rest still works */ }
++		close(fd);
++	}
++}
++
++static void burrow_chown_group(const char *dir, uid_t uid, gid_t gid)
++{
++	static const char *const files[] = { "", "/cgroup.procs", "/cgroup.threads", "/cgroup.subtree_control" };
++	char path[160];
++	unsigned i;
++	for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
++		snprintf(path, sizeof(path), "%s%s", dir, files[i]);
++		if (chown(path, uid, gid) != 0) { /* not a cgroup2 tree */ }
++	}
++}
++
++static void burrow_session(const struct passwd *pw)
++{
++	char path[160], dir[128], pid[24];
++
++	mkdir("/run/user", 0755);
++	snprintf(path, sizeof(path), "/run/user/%u", (unsigned)pw->pw_uid);
++	if (mkdir(path, 0700) == 0 || errno == EEXIST) {
++		if (chown(path, pw->pw_uid, pw->pw_gid) != 0 || chmod(path, 0700) != 0)
++			bb_simple_perror_msg(path);
++	}
++
++	if (access("/sys/fs/cgroup/cgroup.controllers", F_OK) != 0)
++		return;
++	burrow_write("/sys/fs/cgroup/cgroup.subtree_control", "+pids +memory");
++	mkdir("/sys/fs/cgroup/user.slice", 0755);
++	burrow_write("/sys/fs/cgroup/user.slice/cgroup.subtree_control", "+pids +memory");
++	snprintf(dir, sizeof(dir), "/sys/fs/cgroup/user.slice/user-%u.slice", (unsigned)pw->pw_uid);
++	mkdir(dir, 0755);
++	snprintf(path, sizeof(path), "%s/cgroup.subtree_control", dir);
++	burrow_write(path, "+pids +memory");
++	burrow_chown_group(dir, pw->pw_uid, pw->pw_gid);
++	snprintf(path, sizeof(path), "%s/session-%u.scope", dir, (unsigned)getpid());
++	if (mkdir(path, 0755) != 0)
++		return;
++	burrow_chown_group(path, pw->pw_uid, pw->pw_gid);
++	snprintf(path, sizeof(path), "%s/session-%u.scope/cgroup.procs", dir, (unsigned)getpid());
++	snprintf(pid, sizeof(pid), "%u", (unsigned)getpid());
++	burrow_write(path, pid);
++}
++
+ #if ENABLE_SELINUX
+ # include <selinux/selinux.h>  /* for is_selinux_enabled()  */
+ # include <selinux/get_context_list.h> /* for get_default_context() */
+@@ -562,6 +621,7 @@
+ 	fchmod(0, 0600);
+ 
+ 	burrow_loginuid(pw->pw_uid);
++	burrow_session(pw); /* W41-S09 */
+ 	burrow_audit("USER_LOGIN", "op=login id=%u acct=\"%s\" exe=\"/bin/login\" terminal=%s res=success",
+ 				(unsigned)pw->pw_uid, username, short_tty);
+ 

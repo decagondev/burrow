@@ -214,3 +214,18 @@ func (s *System) MaxUserNamespaces() int64 { return maxUserNS.Load() }
 
 // SetMaxUserNamespaces is a write of it (root's: the file is 0644).
 func (s *System) SetMaxUserNamespaces(n int64) { maxUserNS.Store(n) }
+
+// MountOwner is who owns the root of a file system p mounts (W41-S09: a
+// tmpfs, as Linux's shmem_fill_super gives it the mounter's fs ids), and
+// ids named in p's user namespace turned into the kernel's (tmpfs's uid=
+// and gid= options; false for one with no name there).
+func (p *Process) MountOwner() (uid, gid uint32) {
+	c := p.Cred()
+	return c.UID[idFS], c.GID[idFS]
+}
+
+// KernelID is id, named in p's user namespace, as the kernel keeps it.
+func (p *Process) KernelID(id uint32, group bool) (uint32, bool) {
+	c := p.Cred()
+	return c.userNS().toKernel(id, group)
+}

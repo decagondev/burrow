@@ -14,6 +14,7 @@ import (
 	"burrow/kernel/block/gpt"
 	"burrow/kernel/fs/ext2"
 	"burrow/kernel/fs/fat"
+	"burrow/kernel/fs/memfs"
 	"burrow/kernel/klog"
 )
 
@@ -74,7 +75,7 @@ const homeLabel = "BURROWHOME"
 
 // rootLabel marks an ext2 volume that becomes the root file system (W19-S06,
 // make run-unix): its /bin, /etc and /home take the initrd's place; /tmp and
-// /dev stay mounted over it.
+// /dev stay mounted over it, and since W41-S09 a fresh /run.
 const rootLabel = "BURROWROOT"
 
 // dataDisks are the labels of the program disks: where each mounts and the
@@ -190,6 +191,11 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 			return
 		}
 		log.Infof("%s: %s volume %q mounted at / in place of the initrd (%s)", name, v.shown, v.label, v.mode)
+		run := memfs.New() // W41-S09: /run is new at every boot, as Linux's tmpfs (podman's run state, login's /run/user)
+		run.Chmod(".", 0o755)
+		if err := k.fs.Mount("run", run, "tmpfs"); err != nil {
+			log.Errorf("mount /run: %v", err)
+		}
 		return
 	case v.label == homeLabel:
 		point = "home"

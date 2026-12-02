@@ -97,6 +97,9 @@ func (o options) create(args []string) error {
 	if err != nil {
 		return err
 	}
+	if s.Linux.CgroupsPath == "" && rootless() { // W41-S09 (cgroup.go)
+		rel = rootlessCgroup(rel, id)
+	}
 	for _, n := range append(s.Notes(), notes...) {
 		o.logf("warning", "%s: %s", id, n)
 	}

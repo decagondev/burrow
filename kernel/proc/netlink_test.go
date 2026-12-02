@@ -3,7 +3,7 @@ package proc_test
 // netlink_test.go - W29-S04: AF_NETLINK's route dumps as musl's
 // if_nameindex asks them (send, then recv with MSG_DONTWAIT), the
 // interface ioctls if_nametoindex and if_indextoname use, and an
-// unknown request's NLMSG_ERROR.
+// unknown request's NLMSG_ERROR; W41-S09: no ack after a dump.
 
 import (
 	"encoding/binary"
@@ -48,11 +48,12 @@ func TestNetlinkRouteDumps(t *testing.T) {
 	if s < 0 {
 		t.Fatalf("socket(AF_NETLINK) = %d", s)
 	}
+	flags := uint16(0x301) // NLM_F_DUMP|NLM_F_REQUEST
 	dump := func(typ uint16, seq uint32) ([]uint16, [][]byte) {
 		req := make([]byte, 20)
 		binary.LittleEndian.PutUint32(req, 20)
 		binary.LittleEndian.PutUint16(req[4:], typ)
-		binary.LittleEndian.PutUint16(req[6:], 0x301) // NLM_F_DUMP|NLM_F_REQUEST
+		binary.LittleEndian.PutUint16(req[6:], flags)
 		binary.LittleEndian.PutUint32(req[8:], seq)
 		r.put(p, scratch, req)
 		if n := r.call(p, 44, uint64(s), scratch, 20, 0, 0, 0); n != 20 {
@@ -86,6 +87,16 @@ func TestNetlinkRouteDumps(t *testing.T) {
 	if n := r.call(p, 45, uint64(s), scratch+100, 8192, 0x40, 0, 0); n != -int64(syscall.EAGAIN) {
 		t.Errorf("recv with nothing asked = %d, want EAGAIN", n)
 	}
+	// W41-S09: a dump that asks for an ack (pasta's) ends with NLMSG_DONE,
+	// and nothing follows it, as on Linux
+	flags = 0x305 // NLM_F_DUMP|NLM_F_ACK|NLM_F_REQUEST
+	if types, _ = dump(18, 4); types[len(types)-1] != 3 {
+		t.Errorf("RTM_GETLINK with NLM_F_ACK answered %v, want NLMSG_DONE last", types)
+	}
+	if n := r.call(p, 45, uint64(s), scratch+100, 8192, 0x40, 0, 0); n != -int64(syscall.EAGAIN) {
+		t.Errorf("recv after an acked dump = %d, want EAGAIN (no ack after NLMSG_DONE)", n)
+	}
+	flags = 0x301
 	// RTM_NEWLINK with no ifinfomsg: NLMSG_ERROR EINVAL (W39-S06 serves changes, netlinkset.go)
 	types, bodies = dump(16, 3)
 	if len(types) != 1 || types[0] != 2 || int32(binary.LittleEndian.Uint32(bodies[0])) != -int32(syscall.EINVAL) {

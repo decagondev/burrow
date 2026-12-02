@@ -34,6 +34,10 @@ type Mem struct {
 	shmHeld map[*shmObj]bool // the shared objects its areas map, each held once (shmhold.go)
 
 	Layout Layout // where execve put the stack, mmap, PIE and interpreter (W38-S05, layout.go)
+
+	// sharers counts the processes beyond the first that use this address
+	// space (W41-S09: clone's CLONE_VM without CLONE_THREAD, sharevm.go)
+	sharers atomic.Int32
 }
 
 type page struct {
@@ -292,6 +296,10 @@ func (m *Mem) Clone() (*Mem, error) {
 // Close frees every frame and the address space. The process's threads
 // must be gone (the nucleus refuses with EBUSY otherwise).
 func (m *Mem) Close() error {
+	if m.sharers.Add(-1) >= 0 { // W41-S09: another process still runs in it
+		return nil
+	}
+	m.sharers.Store(0)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.nu.DestroySpace(m.as); err != nil {

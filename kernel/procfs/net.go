@@ -25,7 +25,8 @@ const inoNet = inoSys + 100 // sys/net/ and below
 var ifName = regexp.MustCompile(`^[A-Za-z0-9_.@:+-]{1,15}$`)
 
 // netFiles are the files directly under net/ipv4 and their defaults.
-var netFiles = map[string]string{"ip_forward": "0", "ip_unprivileged_port_start": "1024"}
+// W41-S09: ip_local_port_range, Linux's default, which pasta reads
+var netFiles = map[string]string{"ip_forward": "0", "ip_unprivileged_port_start": "1024", "ip_local_port_range": "32768\t60999"}
 
 // confFiles are each family's conf/<interface>/ files and their defaults.
 var confFiles = map[string]map[string]string{

@@ -1,0 +1,55 @@
+# rootless podman (W41-S09, make pod-smoke's fourth boot): burrow logs in
+# (login gives them /run/user/1000 and a delegated cgroup), pulls alpine
+# and busybox into their home, runs a container that is root inside and
+# whose file in a bound home directory is burrow's outside, fetches the
+# host's page through pasta, publishes a port the host fetches through
+# QEMU's forward (tests/smoke/pod-host.py), runs one held to a memory
+# limit in burrow's own cgroup, and `podman system reset` leaves no store.
+# /etc/pod-host is the host's web port, /etc/pod-registry its registry.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type echo pod: run $XDG_RUNTIME_DIR $(stat -c %U /run/user/1000); grep -q '^0::/user.slice/user-1000.slice/session-' /proc/self/cgroup && echo pod: in a dele''gated cgroup
+key ret
+wait pod: in a delegated cgroup
+type R=$(cat /etc/pod-registry); H=10.0.2.2:$(cat /etc/pod-host); A=$R/alpine:latest; B=$R/busybox:latest; podman pull -q --tls-verify=false $A $B >/dev/null && echo pod: pu''lled
+key ret
+wait pod: pulled
+type podman info --format 'pod: {{.Host.Security.Rootless}} {{.Store.GraphRoot}}'; echo pod: in''fo
+key ret
+wait pod: info
+# root inside, burrow outside: a file the container makes in a bound directory
+type mkdir -p ~/box; podman run --rm --network none -v ~/box:/box $A sh -c 'touch /box/made; echo pod: inside uid $(id -u)'; echo pod: outside $(stat -c '%U %u' ~/box/made); echo pod: o''wned
+key ret
+wait pod: owned
+# pasta: the container reaches the host (10.0.2.2) through burrow's own sockets
+type podman run --rm $A wget -q -O - http://$H/; echo pod: out''side
+key ret
+wait pod: outside
+# a published port: pasta forwards the guest's 8080 into the container
+type podman run -d --name pub -p 8080:8000 $B sh -c 'mkdir /w; echo pod published page > /w/index.html; exec httpd -f -p 8000 -h /w' >/dev/null; podman ps --format '{{.Names}} {{.Status}}' | grep -o 'pub Up'; echo pod: publ''ished
+key ret
+wait pod: published
+# the host says it fetched the page through the forward by answering /done
+type until wget -q -O - http://$H/done 2>/dev/null; do sleep 1; done; echo pod: fetc''hed
+key ret
+wait pod: fetched
+# burrow's delegated cgroup holds the container to its limit
+type podman run --rm --network none --memory 64m $A sh -c 'echo pod: memory.max $(cat /sys/fs/cgroup/memory.max)'; echo pod: lim''ited
+key ret
+wait pod: limited
+# podman reopens an empty store after deleting it: no image, container or volume is left
+type podman rm -f -t 0 pub >/dev/null; podman system reset -f >/dev/null; echo pod: left $(podman images -aq | wc -l) $(podman ps -aq | wc -l) $(podman volume ls -q | wc -l); echo pod: re''set
+key ret
+wait pod: reset
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

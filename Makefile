@@ -1811,6 +1811,13 @@ pod-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/pod-data.img
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/pod-net-root.img >/dev/null \
 		&& echo "POD NET DISK PASS (e2fsck after the networks were removed)" \
 		|| { echo "POD DISK FAIL: e2fsck rejects $(OUT)/pod-net-root.img"; exit 1; }
+	# W41-S09: rootless podman as burrow (tests/smoke/keys/pod-rootless.keys: a delegated cgroup, pasta, a published port)
+	cp $(BUILD)/root-test.img $(OUT)/pod-rootless-root.img
+	MEM=1G QEMU="$(QEMU)" SMOKE_OUT=$(OUT) POD_HOST=1 POD_KEYS=tests/smoke/keys/pod-rootless.keys POD_EXPECT=tests/smoke/expect/pod-rootless.txt \
+		tests/smoke/pod-smoke.sh $(BUILD)/go-unix.img $(OUT)/pod-rootless-root.img $(BUILD)/pod-data.img 600
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/pod-rootless-root.img >/dev/null \
+		&& echo "POD ROOTLESS DISK PASS (e2fsck after burrow's containers and the reset)" \
+		|| { echo "POD DISK FAIL: e2fsck rejects $(OUT)/pod-rootless-root.img"; exit 1; }
 # W41-S05: make oci-tests builds the runtime spec's validation programs
 # (opencontainers/runtime-tools, pinned; scripts/oci-tests.sh) into
 # build/oci-tests; make oci-smoke (in make test) runs them as root on

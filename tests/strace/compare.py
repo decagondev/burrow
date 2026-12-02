@@ -60,6 +60,16 @@ def per_process(lines, forked):
     return [(pid, procs[pid]) for pid in order]
 
 
+def rename_pids(line, pids):
+    """Names the pids where PIDARG and PIDRET find them, and only there: a
+    pid that equals a size or a count elsewhere on the line (write's 12 when
+    the program is pid 12) stays a number."""
+    def one(m):
+        return m.group(1) + pids.get(m.group(2), m.group(2))
+    line = re.sub(r"(si_pid=|^kill\(|^wait4\()(\d+)", one, line)
+    return re.sub(r"^((?:set_tid_address|getpid|fork|vfork|clone|wait4)\(.*\) += )(\d+)$", one, line)
+
+
 def normalise(procs):
     pids = {}
 
@@ -84,7 +94,7 @@ def normalise(procs):
             line = re.sub(r"0x[0-9a-f]+", "0xADDR", line)
             line = re.sub(r"si_uid=\d+", "si_uid=U", line)
             line = re.sub(r"si_(u|s)time=\d+", r"si_\1time=T", line)
-            line = re.sub(r"\b\d+\b", lambda m: pids.get(m.group(0), m.group(0)), line)
+            line = rename_pids(line, pids)
             norm.append(line)
         out.append((pids.get(pid, pid), norm))
     return out

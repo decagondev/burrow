@@ -26,7 +26,7 @@ type dir struct {
 func (d *dir) Read([]byte) (int, error) { return 0, syscall.EISDIR }
 func (d *dir) Close() error             { return nil }
 func (d *dir) Stat() (fs.FileInfo, error) {
-	return info{name: d.name, mode: fs.ModeDir | 0o755, a: d.g.id}, nil
+	return info{name: d.name, mode: fs.ModeDir | 0o755, g: d.g}, nil
 }
 
 // ReadDir lists the groups below and the files, n at a time.
@@ -34,10 +34,10 @@ func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
 	if !d.ready {
 		d.ready = true
 		for _, k := range d.g.Kids() {
-			d.ents = append(d.ents, fs.FileInfoToDirEntry(info{name: k.name, mode: fs.ModeDir | 0o755, a: k.id}))
+			d.ents = append(d.ents, fs.FileInfoToDirEntry(info{name: k.name, mode: fs.ModeDir | 0o755, g: k}))
 		}
 		for _, file := range d.g.Files() {
-			d.ents = append(d.ents, fs.FileInfoToDirEntry(info{name: file, mode: fileMode(file), a: d.g.id, file: file}))
+			d.ents = append(d.ents, fs.FileInfoToDirEntry(info{name: file, mode: fileMode(file), g: d.g, file: file}))
 		}
 	}
 	if n <= 0 {
@@ -65,20 +65,20 @@ func fileMode(file string) fs.FileMode {
 
 type content struct {
 	name string
-	id   int
+	g    *Group
 	r    *strings.Reader
 }
 
 func (c *content) Read(b []byte) (int, error) { return c.r.Read(b) }
 func (c *content) Close() error               { return nil }
 func (c *content) Stat() (fs.FileInfo, error) {
-	return info{name: c.name, mode: fileMode(c.name), a: c.id, file: c.name}, nil
+	return info{name: c.name, mode: fileMode(c.name), g: c.g, file: c.name}, nil
 }
 
 type info struct {
 	name string
 	mode fs.FileMode
-	a    int
+	g    *Group
 	file string
 }
 
@@ -87,7 +87,7 @@ func (i info) Size() int64        { return 0 }
 func (i info) Mode() fs.FileMode  { return i.mode }
 func (i info) ModTime() time.Time { return time.Time{} }
 func (i info) IsDir() bool        { return i.mode.IsDir() }
-func (i info) Sys() any           { return attr(i.a, i.file) }
+func (i info) Sys() any           { return attrOf(i.g, i.file) }
 
 func cpuContent(s Stats, file string) string {
 	switch file {

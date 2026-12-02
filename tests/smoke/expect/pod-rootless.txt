@@ -1,0 +1,20 @@
+# Ordered markers for make pod-smoke's rootless boot (W41-S09,
+# tests/smoke/keys/pod-rootless.keys). Append-only.
+pod: run /run/user/1000 burrow
+pod: in a delegated cgroup
+pod: pulled
+pod: true /home/burrow/.local/share/containers/storage
+pod: info
+pod: inside uid 0
+pod: outside burrow 1000
+pod: owned
+pod: outside page
+pod: outside
+pub Up
+pod: published
+pod: fetched
+pod: memory.max 67108864
+pod: limited
+pod: left 0 0 0
+pod: reset
+burrow> poweroff

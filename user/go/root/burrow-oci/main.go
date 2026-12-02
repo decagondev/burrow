@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -72,7 +73,7 @@ func main() {
 // globals takes runc's global flags (--root DIR or --root=DIR, --log,
 // --log-format, --debug, --systemd-cgroup, --rootless) off the front of args.
 func globals(args []string) (options, []string) {
-	o := options{root: "/run/burrow-oci", logFormat: "text"}
+	o := options{root: defaultRoot(), logFormat: "text"}
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") && args[0] != "-v" && args[0] != "--version" {
 		name, value, hasValue := strings.Cut(strings.TrimLeft(args[0], "-"), "=")
 		args = args[1:]
@@ -166,4 +167,35 @@ func fail(o options, format string, a ...any) {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: burrow-oci [--root DIR] [--log FILE] [--log-format text|json] <command> [arguments]")
+}
+
+// defaultRoot is where container state lives without --root: as runc's,
+// $XDG_RUNTIME_DIR/burrow-oci when run rootless (W41-S09: a user, or root
+// in a user namespace that does not map the host's root, as rootless
+// podman runs it), else /run/burrow-oci.
+func defaultRoot() string {
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" && rootless() {
+		return filepath.Join(dir, "burrow-oci")
+	}
+	return "/run/burrow-oci"
+}
+
+// rootless says whether burrow-oci runs without the host's root: as a
+// user, or as root in a user namespace that does not map it (W41-S09).
+func rootless() bool { return os.Geteuid() != 0 || !hostRoot() }
+
+// hostRoot says whether this process's user namespace maps the host's root
+// (the initial namespace's identity map does).
+func hostRoot() bool {
+	b, err := os.ReadFile("/proc/self/uid_map")
+	if err != nil {
+		return true
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 && f[1] == "0" {
+			return true
+		}
+	}
+	return false
 }

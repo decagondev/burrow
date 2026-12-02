@@ -42,9 +42,16 @@ func holdVolume(name string) bool {
 }
 
 func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
-	k.procs.AddFSType("tmpfs", func(_, data string, _ *proc.Process) (fs.FS, error) {
+	k.procs.AddFSType("tmpfs", func(_, data string, by *proc.Process) (fs.FS, error) {
 		m := memfs.New()
-		return m, m.Chmod(".", tmpfsMode(data))
+		if err := m.Chmod(".", tmpfsMode(data)); err != nil {
+			return nil, err
+		}
+		uid, gid, err := tmpfsOwner(data, by)
+		if err != nil {
+			return nil, err
+		}
+		return m, m.Chown(".", uid, gid)
 	})
 	k.procs.AddFSType("proc", func(_, _ string, by *proc.Process) (fs.FS, error) { // W39-S03: by's pid namespace
 		return procfs.New(by.ProcSource(), st), nil
@@ -64,11 +71,42 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	// an empty directory where /dev/pts/N and pts/ptmx open as in devfs;
 	// there are no POSIX message queues, so mqueue is an empty one too.
 	for kind, mode := range map[string]fs.FileMode{"devpts": 0o755, "mqueue": fs.ModeSticky | 0o777} {
-		k.procs.AddFSType(kind, func(string, string, *proc.Process) (fs.FS, error) {
+		k.procs.AddFSType(kind, func(_, _ string, by *proc.Process) (fs.FS, error) {
 			m := memfs.New()
-			return m, m.Chmod(".", mode)
+			if err := m.Chmod(".", mode); err != nil {
+				return nil, err
+			}
+			uid, gid := by.MountOwner() // W41-S09: the mounter's, as tmpfs's
+			return m, m.Chown(".", uid, gid)
 		})
 	}
+}
+
+// tmpfsOwner is the root's owner (W41-S09): the mounter's fs ids, as
+// Linux's, or tmpfs's uid= and gid= options named in the mounter's user
+// namespace (EINVAL for an id with no name there).
+func tmpfsOwner(data string, by *proc.Process) (uid, gid uint32, err error) {
+	uid, gid = by.MountOwner()
+	for _, opt := range strings.Split(data, ",") {
+		k, v, found := strings.Cut(opt, "=")
+		if !found || (k != "uid" && k != "gid") {
+			continue
+		}
+		n, perr := strconv.ParseUint(v, 10, 32)
+		if perr != nil {
+			return 0, 0, syscall.EINVAL
+		}
+		id, ok := by.KernelID(uint32(n), k == "gid")
+		if !ok {
+			return 0, 0, syscall.EINVAL
+		}
+		if k == "uid" {
+			uid = id
+		} else {
+			gid = id
+		}
+	}
+	return uid, gid, nil
 }
 
 // tmpfsMode is the root's mode from mount's options ("mode=755,size=64m").

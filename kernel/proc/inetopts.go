@@ -80,6 +80,9 @@ func (s *inetSock) option(level, name uint64) ([]byte, int64) {
 	if level == solSocket && name == soLinger {
 		return s.lingerOption(), 0
 	}
+	if level == solTCP && name == tcpInfo && s.typ == sockStream { // W41-S09 (tcpinfo.go)
+		return s.tcpInfoOption(), 0
+	}
 	if s.isMulticastOption(level, name) { // inetmcast.go
 		return s.multicast(name), 0
 	}
@@ -159,6 +162,8 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 	case level == solSocket && (name == soRcvtimeo || name == soSndtimeo):
 	case level == solTCP && name == tcpNodelay && s.typ == sockStream:
 		so.SetDelayOption(v == 0)
+	case level == solTCP && name == tcpMaxseg && s.typ == sockStream: // W41-S09: pasta clamps its sockets
+		err = s.ep.SetSockOptInt(tcpip.MaxSegOption, int(int32(v)))
 	case level == solTCP && name == tcpKeepidle && s.typ == sockStream:
 		o := tcpip.KeepaliveIdleOption(time.Duration(v) * time.Second)
 		err = s.ep.SetSockOpt(&o)

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"burrow/kernel/cgroup"
+	"burrow/kernel/fsattr"
 )
 
 // cgFile is an open cgroup2 file.
@@ -29,6 +30,7 @@ type cgFile struct {
 	g    *cgroup.Group
 	name string
 	r    *strings.Reader
+	cred Cred // the opener's: a move's permission is the common ancestor's (W41-S09)
 }
 
 // openCgroup opens name when it is a file of a cgroup2 mount (handled
@@ -50,10 +52,12 @@ func (p *Process) openCgroup(name string, flags int) (int64, bool) {
 		return 0, false
 	}
 	c := p.Cred()
-	if flags&oAccMode != oRDONLY && c.UID[idFS] != 0 && !c.capable(capDACOverride) {
-		return -int64(syscall.EACCES), true
+	if flags&oAccMode != oRDONLY { // W41-S09: the file's owner and mode, as a delegated group's (cgroup/owner.go)
+		if info, err := fs.Stat(cf, inner); err != nil || !c.allows(info, mayWrite) {
+			return -int64(syscall.EACCES), true
+		}
 	}
-	h := &cgFile{p: p, fsys: cf, g: g, name: file, r: strings.NewReader(p.cgText(cf, g, file))}
+	h := &cgFile{p: p, fsys: cf, g: g, name: file, r: strings.NewReader(p.cgText(cf, g, file)), cred: c}
 	d := newFile(h, nil)
 	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
@@ -87,7 +91,7 @@ func (h *cgFile) Write(b []byte) (int, error) {
 	text := strings.TrimSpace(string(b))
 	handled, err := h.fsys.Control(h.g, h.name, text)
 	if !handled {
-		err = h.p.cgControl(h.g, h.name, text)
+		err = h.p.cgControl(&h.cred, h.g, h.name, text)
 	}
 	if err != nil {
 		return 0, err
@@ -96,7 +100,7 @@ func (h *cgFile) Write(b []byte) (int, error) {
 }
 
 // cgControl applies the writes that move or signal processes.
-func (p *Process) cgControl(g *cgroup.Group, file, text string) error {
+func (p *Process) cgControl(c *Cred, g *cgroup.Group, file, text string) error {
 	switch file {
 	case "cgroup.threads":
 		return syscall.EOPNOTSUPP // a domain group: threads move with their process
@@ -113,6 +117,9 @@ func (p *Process) cgControl(g *cgroup.Group, file, text string) error {
 		}
 		if q == nil {
 			return syscall.ESRCH
+		}
+		if !mayMigrate(c, q.cgroupOf(), g) {
+			return syscall.EACCES
 		}
 		return q.joinCgroup(g)
 	case "cgroup.kill":
@@ -161,3 +168,36 @@ func (i cgInfo) IsDir() bool        { return false }
 func (i cgInfo) Sys() any           { return nil }
 
 var _ io.Writer = (*cgFile)(nil)
+
+// mayMigrate is Linux's cgroup_procs_write_permission for cgroup v2: a move
+// from one group to another wants write access to the cgroup.procs of the
+// nearest group above both (W41-S09: a delegated user moves its own
+// processes between its own groups, never into or out of root's).
+func mayMigrate(c *Cred, from, to *cgroup.Group) bool {
+	anc := commonAncestor(from, to)
+	uid, gid := anc.OwnerOf("cgroup.procs")
+	info := cgInfoOwned{cgInfo("cgroup.procs"), uid, gid}
+	return c.allows(info, mayWrite)
+}
+
+// commonAncestor is the nearest group that is a or above a and b both.
+func commonAncestor(a, b *cgroup.Group) *cgroup.Group {
+	above := map[*cgroup.Group]bool{}
+	for g := a; g != nil; g = g.Parent() {
+		above[g] = true
+	}
+	for g := b; g != nil; g = g.Parent() {
+		if above[g] {
+			return g
+		}
+	}
+	return b
+}
+
+// cgInfoOwned is a cgroup file's stat with its owner.
+type cgInfoOwned struct {
+	cgInfo
+	uid, gid uint32
+}
+
+func (i cgInfoOwned) Sys() any { return fsattr.Attr{UID: i.uid, GID: i.gid} }

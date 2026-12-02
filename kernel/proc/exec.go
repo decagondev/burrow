@@ -95,7 +95,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if err := s.nu.Regs(t.nt, &fresh, true); err != nil {
 		s.log.Errorf("pid %d: execve registers: %v", p.PID, err)
 	}
-	s.futexDrop(p.mem)
+	if !p.mem.Shared() { // W41-S09: a vfork child leaves its parent's futexes
+		s.futexDrop(p.mem)
+	}
 	old := p.mem
 	p.mu.Lock()
 	delete(p.threads, t.TID)
@@ -130,8 +132,10 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		}
 	}
 	p.mu.Unlock()
+	p.unshareFiles() // W41-S09: a shared table is the old program's, as Linux's unshare_files
 	p.fds.closeOnExec()
 	old.Close()
+	p.endVfork()        // W41-S09: the parent runs again once the child has its own memory
 	t.execEvent(oldTID) // W35-S02: SIGTRAP; S03: or PTRACE_EVENT_EXEC (ptraceevent.go)
 	return 0            // RAX of the new program's first instruction
 }

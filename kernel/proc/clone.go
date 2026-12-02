@@ -75,7 +75,7 @@ func (t *Thread) clone(flags, stack, parentTID, childTID, tls, pidfdVA uint64, n
 			}
 			j = t.threadJail(j)
 		}
-		pid := t.forkOnto(stack, cloneEvent(flags), nr, j) // on the stack it was given (BUG-0028)
+		pid := t.forkShared(stack, cloneEvent(flags), nr, j, flags&(cloneVM|cloneFiles|cloneVfork)) // on the stack it was given (BUG-0028)
 		if pid > 0 && flags&clonePidfd != 0 {
 			return t.p.outID(t.p.forkPidfd(int(pid), pidfdVA))
 		}
@@ -158,34 +158,47 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 // fork: a copy of p (memory, descriptors, and the calling thread's
 // registers with RAX = 0) as its child, with one thread; event is the
 // ptrace event it is to a tracer (W35-S03, ptraceevent.go).
-func (t *Thread) fork(event int, nr uint64) int64 { return t.forkOnto(0, event, nr, nil) }
+func (t *Thread) fork(event int, nr uint64) int64 { return t.forkShared(0, event, nr, nil, 0) }
 
 // forkOnto is fork whose child starts on stack (0: the caller's). clone's
 // process shape passes one: musl's posix_spawn (and so system()) clones with
 // CLONE_VM|CLONE_VFORK onto a stack holding the function the child runs,
 // and a child on the parent's stack jumped to garbage (BUG-0028).
-func (t *Thread) forkOnto(stack uint64, event int, nr uint64, j *Jail) int64 {
+// share is clone's CLONE_VM, CLONE_FILES and CLONE_VFORK (W41-S09,
+// sharevm.go): the child runs in its parent's memory, with its descriptor
+// table, and the parent waits until the child execs or exits.
+func (t *Thread) forkShared(stack uint64, event int, nr uint64, j *Jail, share uint64) int64 {
 	f := t.followFor(event)
-	pid := t.forkFollowed(stack, f, j)
+	pid, c := t.forkFollowed(stack, f, j, share)
 	if pid > 0 && f != nil {
 		t.forkEvent(f, int(pid), nr)
+	}
+	if pid > 0 && share&cloneVfork != 0 {
+		c.waitVfork()
 	}
 	return pid
 }
 
 // forkFollowed is forkOnto's child, traced as f says (nil: not traced).
 // j is the child's jail (nil: the parent's, W39-S02).
-func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
+func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (int64, *Process) {
 	p, s := t.p, t.p.sys
 	var regs Regs
 	if err := s.nu.Regs(t.nt, &regs, false); err != nil {
-		return errno(err)
+		return errno(err), nil
 	}
-	mem, err := p.mem.Clone()
+	mem, fds, err := p.forkShares(share)
 	if err != nil {
-		return errno(err)
+		return errno(err), nil
 	}
-	c := s.newProcess(p.Path, mem, p.fds.clone())
+	closer := fds.onClose
+	c := s.newProcess(p.Path, mem, fds)
+	if share&cloneFiles != 0 {
+		fds.onClose = closer // the table's locks stay its first owner's
+	}
+	if share&cloneVfork != 0 {
+		c.vforkDone = make(chan struct{})
+	}
 	p.mu.Lock()
 	c.brkStart, c.brk, c.mmapNext, c.cwd, c.umask = p.brkStart, p.brk, p.mmapNext, p.cwd, p.umask
 	c.persona = p.persona             // W35-S05
@@ -242,13 +255,13 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	}
 	if g := p.cgroupOf(); !g.Tree().CanChargePids(g, 1) { // W39-S04: pids.max
 		mem.Close()
-		c.fds.closeAll()
-		return -int64(syscall.EAGAIN)
+		c.fds.release()
+		return -int64(syscall.EAGAIN), nil
 	}
 	if !kids.add(c.PID) { // its init has ended: Linux answers ENOMEM
 		mem.Close()
-		c.fds.closeAll()
-		return -int64(syscall.ENOMEM)
+		c.fds.release()
+		return -int64(syscall.ENOMEM), nil
 	}
 	kids.claimInit(c)
 	s.mu.Lock()
@@ -257,8 +270,8 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	if err != nil {
 		kids.drop(c.PID)
 		mem.Close()
-		c.fds.closeAll()
-		return errno(err)
+		c.fds.release()
+		return errno(err), nil
 	}
 	ct := s.register(c, tid)
 	ct.inheritSec(t) // W38-S02: the forking thread's seccomp chain
@@ -267,5 +280,5 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	if f != nil {
 		f.attachLocked(ct)
 	}
-	return int64(c.PID)
+	return int64(c.PID), c
 }

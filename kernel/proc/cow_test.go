@@ -222,18 +222,19 @@ func TestBUG0027SecondFaultOnAPageAlreadyHandledResumes(t *testing.T) {
 // BUG-0028: clone in the process shape onto a new stack (musl's posix_spawn,
 // so system(): CLONE_VM|CLONE_VFORK|SIGCHLD) starts the child on that
 // stack, where __clone left the function it runs; a plain fork keeps the
-// caller's.
+// caller's. Since W41-S09 the parent waits until the child exits.
 func TestBUG0028VforkCloneStartsOnItsStack(t *testing.T) {
 	r := newRig(t)
 	p := r.spawn()
 	const stack = scratch + 0x800
-	pid := r.call(p, 56, 0x100|0x4000|17, stack, 0, 0, 0) // CLONE_VM|CLONE_VFORK|SIGCHLD
-	if pid <= 0 {
-		t.Fatalf("clone = %d", pid)
-	}
-	kid := r.newestThread(p.TID())
+	r.nu.Inject(proc.Request{TID: p.TID(), Nr: 56, Args: [6]uint64{0x100 | 0x4000 | 17, stack}}) // CLONE_VM|CLONE_VFORK|SIGCHLD
+	kid := r.waitNewThread(p.TID())
 	if got := r.nu.Snapshot(kid).RSP; got != stack {
 		t.Errorf("child starts with RSP %#x, want the given stack %#x", got, uint64(stack))
+	}
+	r.nu.Inject(proc.Request{TID: kid, Nr: 231}) // exit_group: the parent runs again
+	if pid := r.await(p.TID()); pid <= 0 {
+		t.Fatalf("clone = %d", pid)
 	}
 	parentRSP := r.nu.Snapshot(p.TID()).RSP
 	r.call(p, 57)                                                        // fork

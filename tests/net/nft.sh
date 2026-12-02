@@ -40,7 +40,9 @@ inC $BB ip route add default via 10.2.0.1
 echo 1 > /proc/sys/net/ipv4/ip_forward
 say "ip_forward $(cat /proc/sys/net/ipv4/ip_forward)"
 
-inC $BB httpd -f -p 0.0.0.0:80 -h "$W/www" & S1=$!
+# nsenter itself, not the inC function: a function runs in a subshell, and
+# killing that would leave httpd running (one was left after every run)
+$BB nsenter -t $C -n $BB httpd -f -p 0.0.0.0:80 -h "$W/www" & S1=$!
 $BB httpd -f -p 10.1.0.1:8081 -h "$W/www" & S2=$!
 $BB httpd -f -p 10.1.0.1:8082 -h "$W/www" & S3=$!
 $BB sleep 1

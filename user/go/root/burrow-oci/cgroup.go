@@ -106,3 +106,22 @@ func removeCgroup(dir string) error {
 	}
 	return fmt.Errorf("cgroup %s: %v", dir, err)
 }
+
+// rootlessCgroup is where a rootless container with no cgroupsPath goes
+// (W41-S09, as crun's cgroupfs manager): beside the caller's own group, in
+// the group above it, which login delegated to the user (user.slice/
+// user-<uid>.slice: theirs to make groups in, with pids and memory
+// enabled, and to move their processes between). def when the caller is
+// in the root group.
+func rootlessCgroup(def, id string) string {
+	b, err := os.ReadFile("/proc/self/cgroup")
+	if err != nil {
+		return def
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if own, found := strings.CutPrefix(line, "0::"); found && own != "/" && own != "" {
+			return filepath.Join(filepath.Dir(own), "burrow-oci-"+id)
+		}
+	}
+	return def
+}

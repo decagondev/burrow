@@ -86,6 +86,9 @@ func (p *Process) statfs(name string) []byte {
 }
 
 func sysStatfsFn(p *Process, a [6]uint64) (int64, bool) {
+	if r, isNS := p.statfsNS(a[0], a[1]); isNS { // W41-S09
+		return ok(r)
+	}
 	name, err := p.at(atFDCWDArg, a[0])
 	if err != nil {
 		return ok(errno(err))
@@ -101,7 +104,33 @@ func sysFstatfsFn(p *Process, a [6]uint64) (int64, bool) {
 	if f == nil {
 		return ok(-int64(syscall.EBADF))
 	}
+	if _, isNS := f.f.(*nsFile); isNS { // W41-S09: a namespace's descriptor is nsfs's
+		return ok(errno(p.mem.CopyOut(a[1], nsStatfs(p.statfs(f.path)))))
+	}
 	return ok(errno(p.mem.CopyOut(a[1], p.statfs(f.path))))
+}
+
+// statfsNS is statfs of /proc/<pid>[/task/<tid>]/ns/<kind> or a namespace
+// bound onto a path, as stat finds them (W41-S09: podman's netns package
+// statfs's /proc/thread-self/ns/net and wants NSFS_MAGIC); false for any
+// other name.
+func (p *Process) statfsNS(nameVA, bufVA uint64) (int64, bool) {
+	last, err := p.atNoFollow(atFDCWDArg, nameVA)
+	if err != nil {
+		return 0, false
+	}
+	d, _ := p.nsFD(p.towardProcFD(last))
+	if d == nil {
+		return 0, false
+	}
+	d.unref()
+	return errno(p.mem.CopyOut(bufVA, nsStatfs(p.statfs(last)))), true
+}
+
+// nsStatfs is b with nsfs's magic.
+func nsStatfs(b []byte) []byte {
+	binary.LittleEndian.PutUint64(b[0:], fsMagic["nsfs"])
+	return b
 }
 
 // fadvise64(fd, offset, len, advice): nothing to tune; pipes and sockets

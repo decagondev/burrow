@@ -169,6 +169,8 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 		return -int64(syscall.ENXIO) // a socket node is reached with connect, not open
 	case exists && info.Mode()&fs.ModeDevice != 0 && p.kindOf(name) != "devfs":
 		return -int64(syscall.ENXIO) // W41-S03: a device node with no driver behind it, as Linux
+	case exists && name == tunPath && p.kindOf(name) == "devfs":
+		f = p.openTun(net) // W41-S09 (tun.go): a device in the opener's network namespace
 	case flags&oAccMode == oRDONLY && exists && info.Mode().IsRegular() && p.sys.written.has(name):
 		f = &wfile{c: p.sys.written.share(name), w: &p.sys.written} // a writer has it: its contents (BUG-0047)
 	case flags&oAccMode == oRDONLY && exists, exists && info.Mode()&fs.ModeDevice != 0:

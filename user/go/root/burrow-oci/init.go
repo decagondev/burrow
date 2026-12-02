@@ -112,6 +112,7 @@ func build(bundle, stateDir, id, console string) (*spec.Spec, <-chan started, er
 			return nil, nil, err
 		}
 	}
+	openPidsMax(s.Linux.Resources) // pidslimit.go: before the cgroup namespace hides the path
 	if newCg {
 		if err := syscall.Unshare(spec.CloneNewCgroup); err != nil {
 			return nil, nil, fmt.Errorf("unshare the cgroup namespace: %v", err)

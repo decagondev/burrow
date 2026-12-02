@@ -226,7 +226,10 @@ func nlAnswer(req []byte, v nlView, pid uint32, change func(typ, flags uint16, b
 			out = append(out, nlError(req[:l], syscall.EOPNOTSUPP, pid))
 			flags &^= nlmFAck
 		}
-		if flags&nlmFAck != 0 && flags&nlmFRequest != 0 {
+		// a dump ends with its NLMSG_DONE and no ack, as Linux's netlink_dump
+		// (W41-S09: pasta acks every request, and an ack after a dump's
+		// DONE was read as the answer to its next request)
+		if flags&nlmFAck != 0 && flags&nlmFRequest != 0 && flags&nlmFDump != nlmFDump {
 			out = append(out, nlError(req[:l], 0, pid))
 		}
 		req = req[min((l+3)&^3, len(req)):]

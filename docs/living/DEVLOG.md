@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-02 — W41-S09: rootless podman
+Did:       burrow runs podman: login gives them a run directory and a delegated cgroup, their images live in their home, a container is root inside and burrow outside, pasta gives it a network through a new /dev/net/tun, a published port reaches the host, a memory limit holds in burrow's own cgroup, and `podman system reset` cleans up.
+Surprise:  Each step met a missing piece of Linux: shared clone memory and descriptors (pasta's vfork child), a tmpfs root owned by the host's root, an ack after a netlink dump, `statfs` of a namespace file, sysfs asked the wrong thread's network, and `TCP_INFO`, whose failure pasta treats as a reset. podman 6 also reads one `storage.conf` for root and users, so a path in it is everyone's.
+Learned:   pasta is a good census of a kernel's corners: it trusts Linux's exact behaviour (vfork sharing, netlink sequence numbers, TCP_INFO) and fails loudly where it differs, which made each gap quick to find with `--trace`.
+Suite:     make ACCEL=kvm test-par: 159 jobs, 27 failed under the host's load (selftest sleeps over budget, boots past their first prompt's timeout, regress timeouts); alone 21 passed, then usb-smoke, 86box-smoke and dosbox-smoke on a second try. Two were real: strace-smoke's compare.py named every number equal to a pid, so `write(1, .., 12) = 12` became P1 once the traced program was pid 12 (now only where a pid stands); and pod-smoke on one CPU read `pids.max` as `max` inside a container, since burrow-oci's start wrote it after the exec (S05; the init now writes it with a raw write just before `execve`, `burrow-oci/pidslimit.go`). Then pod-smoke and oci-smoke pass on 1 and 4 CPUs.
+Next:      S10, M41.
+Links:     W41
+
 ## 2026-12-02 — W41-S08: user namespaces
 Did:       Anyone may now make a user namespace: root inside, themselves outside. Maps are written once with Linux's rules, ids are translated wherever they cross, capabilities hold only inside, and every namespace part records its owner. `newuidmap` and `newgidmap` are on every ext2 root. `usernstest` passes the same 25 cases on the host's Linux and on Burrow, burrow's `unshare -r` and `-rm` work, and a jail's root gains nothing outside from a user namespace of its own.
 Surprise:  Three escapes, each closed before it shipped: audit's control lines read the cred's effective capabilities, which a user namespace's root fills; `execve` honoured set-user-id bits inside a namespace, so a bind-mounted `/etc/passwd` and `su` would have made the kernel's root; and `setns`'s owner check skipped a part a jail lacks, which is the host's network or cgroup namespace.

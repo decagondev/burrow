@@ -90,7 +90,7 @@ func (f FS) Open(name string) (fs.File, error) {
 	if file == "" {
 		return &dir{f: f, g: g, name: baseName(name)}, nil
 	}
-	return &content{name: file, id: g.id, r: strings.NewReader(f.Content(g, file))}, nil
+	return &content{name: file, g: g, r: strings.NewReader(f.Content(g, file))}, nil
 }
 
 // Mkdir makes a group (W39-S04: the Writable face the VFS asks).

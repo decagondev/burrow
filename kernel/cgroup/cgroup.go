@@ -68,6 +68,10 @@ type Group struct {
 	ev       Events
 	frozen   bool
 	cpu      CPUSettings // S05
+	// W41-S09 (owner.go): the directory's owner (and its delegable files'),
+	// and its maker, who owns the other files
+	uid, gid   uint32
+	fuid, fgid uint32
 }
 
 // Events are memory.events' counts.

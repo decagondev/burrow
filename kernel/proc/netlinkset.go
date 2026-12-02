@@ -20,6 +20,7 @@ import (
 	"burrow/kernel/netstack"
 
 	"gvisor.dev/gvisor/pkg/tcpip"
+	"gvisor.dev/gvisor/pkg/tcpip/header"
 	"gvisor.dev/gvisor/pkg/tcpip/network/ipv4"
 	"gvisor.dev/gvisor/pkg/tcpip/network/ipv6"
 	"gvisor.dev/gvisor/pkg/tcpip/stack"
@@ -140,8 +141,43 @@ func (s *netlinkSock) link(ns *netNS, st *stack.Stack, typ, reqFlags uint16, bod
 	if fd, ok := a[iflaNetNsFd]; ok && len(fd) >= 4 {
 		return s.moveVeth(ns, end, s.nsOfFd(uint64(le.Uint32(fd))))
 	}
+	if e := setLinkAttrs(st, nic, a); e != 0 { // W41-S09: pasta sets its tap's address and MTU
+		return e
+	}
 	if chg&iffUp != 0 || (typ == rtmNewlink && chg == 0 && flags&iffUp != 0) {
 		return setUp(st, nic, flags&iffUp != 0)
+	}
+	return 0
+}
+
+// setLinkAttrs applies IFLA_ADDRESS and IFLA_MTU to nic (W41-S09). An
+// ethernet NIC's link counts its header in its MTU, as gVisor's ethernet
+// endpoint takes it off again.
+func setLinkAttrs(st *stack.Stack, nic tcpip.NICID, a map[uint16][]byte) syscall.Errno {
+	info, found := st.SingleNICInfo(nic)
+	if !found {
+		return syscall.ENODEV
+	}
+	ether := info.ARPHardwareType == header.ARPHardwareEther
+	if mac, ok := a[iflaAddress]; ok {
+		if !ether || len(mac) != 6 || mac[0]&1 != 0 {
+			return syscall.EINVAL
+		}
+		if st.SetNICAddress(nic, tcpip.LinkAddress(mac)) != nil {
+			return syscall.EINVAL
+		}
+	}
+	if m, ok := a[iflaMtu]; ok {
+		if len(m) < 4 {
+			return syscall.EINVAL
+		}
+		mtu := binary.LittleEndian.Uint32(m)
+		if ether {
+			mtu += header.EthernetMinimumSize
+		}
+		if mtu < 68 || st.SetNICMTU(nic, mtu) != nil {
+			return syscall.EINVAL
+		}
 	}
 	return 0
 }

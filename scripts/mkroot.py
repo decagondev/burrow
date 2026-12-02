@@ -67,7 +67,8 @@ SUBIDS = 'burrow:100000:65536\n'
 # DEVDATA disk's dev.env and /opt/dev/bin (git; first, so a host's git in
 # another disk's bin never wins); W40-S01: the EMUDATA disk's emu.env and
 # /opt/emu/bin (SDL's programs and the emulators); W41-S01: the PODDATA
-# disk's pod.env and /opt/pod/bin (podman, nft).
+# disk's pod.env and /opt/pod/bin (podman, nft); W41-S09: XDG_RUNTIME_DIR,
+# the run directory busybox login makes in /run (login-rundir.patch).
 PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
@@ -88,6 +89,9 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/pod/bin ] && PATH=$PATH:/opt/pod/bin
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
 export PATH
+d=/run/user/$(id -u)
+[ -d "$d" ] && [ -O "$d" ] && export XDG_RUNTIME_DIR="$d"
+unset d
 '''
 # /etc/ld-musl-x86_64.path, where musl's loader looks for shared libraries
 # (it replaces the built-in /lib:/usr/local/lib:/usr/lib, so those come

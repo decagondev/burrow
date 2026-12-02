@@ -98,6 +98,9 @@ type Process struct {
 	pdeathSig  int          // PR_SET_PDEATHSIG (W38-S06, pdeath.go): sent when the parent exits
 	oomAdj     atomic.Int32 // /proc/<pid>/oom_score_adj (W41-S05, oomscore.go)
 	subreaper  atomic.Bool  // PR_SET_CHILD_SUBREAPER (W41-S05, subreaper.go): adopts orphaned descendants
+	// W41-S09 (sharevm.go): closed when a CLONE_VFORK child execs or exits
+	vforkDone chan struct{}
+	vforkOnce sync.Once
 }
 
 // Wait blocks until the process has exited and returns a shell's view of
@@ -169,7 +172,9 @@ func (p *Process) exit(code, sig int, reason string) {
 			s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)
 		}
 	}
-	s.futexDrop(p.mem)
+	if !p.mem.Shared() { // W41-S09: the last process in it takes its futexes away
+		s.futexDrop(p.mem)
+	}
 	s.releaseVT(p.PID) // a crashed graphics program gives the console back (W14-S08)
 	p.stopTimers()
 	p.semExit() // SEM_UNDO (W23-S06)
@@ -177,7 +182,8 @@ func (p *Process) exit(code, sig int, reason string) {
 	if err := p.mem.Close(); err != nil {
 		s.log.Errorf("pid %d: free memory: %v", p.PID, err)
 	}
-	p.fds.closeAll()
+	p.fds.release() // W41-S09: closed when no other process shares it
+	p.endVfork()    // W41-S09: a vfork parent waits no more
 	if reason != "" {
 		s.log.Warnf("pid %d (%s) killed: %s", p.PID, path.Base(p.Path), reason)
 	}

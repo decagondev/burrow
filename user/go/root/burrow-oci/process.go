@@ -103,6 +103,7 @@ func finish(p *spec.Process, filter []seccomp.Insn) error {
 	if err != nil {
 		return err
 	}
+	writePidsMax() // pidslimit.go: the limit in place before the program runs
 	return fmt.Errorf("exec %s: %v", p.Args[0], syscall.Exec(prog, p.Args, p.Env))
 }
 

@@ -18,7 +18,7 @@ import (
 var fixedNumbers = map[string][2]uint32{
 	"null": {1, 3}, "zero": {1, 5}, "full": {1, 7}, "random": {1, 8}, "urandom": {1, 9},
 	"tty": {5, 0}, "console": {5, 1}, "ptmx": {5, 2}, "tty0": {4, 0}, "tty1": {4, 1},
-	"fb0": {29, 0}, "dsp": {14, 3}, "dsp1": {14, 19}, "input/mice": {13, 63}, "uinput": {10, 223},
+	"fb0": {29, 0}, "dsp": {14, 3}, "dsp1": {14, 19}, "input/mice": {13, 63}, "uinput": {10, 223}, "net/tun": {10, 200},
 }
 
 // numberOf is the dev_t of the device called name.
