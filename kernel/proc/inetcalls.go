@@ -39,7 +39,7 @@ func (p *Process) inetSocket(ns *netNS, a [6]uint64) int64 {
 	if typ != sockStream && typ != sockDgram && typ != sockRaw {
 		return -int64(syscall.ESOCKTNOSUPPORT)
 	}
-	if c := p.Cred(); typ == sockRaw && !c.capable(capNetRaw) {
+	if c := p.Cred(); typ == sockRaw && !c.nsCapable(ns.owner, capNetRaw) { // W41-S08: in the network namespace's owner
 		return -int64(syscall.EPERM) // W38-S01; ping sockets (SOCK_DGRAM) stay open to everyone
 	}
 	s, e := newInetSock(st, int(a[0]), typ, int(a[2]))
@@ -77,7 +77,7 @@ func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 	case unspec:
 		return -int64(syscall.EAFNOSUPPORT)
 	}
-	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.capable(capNetBindService) {
+	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.nsCapable(p.netNS().owner, capNetBindService) {
 		return -int64(syscall.EACCES) // BUG-0088; CAP_NET_BIND_SERVICE since W38-S01
 	}
 	if s.typ == sockStream && !p.llPort(addr.Port, landlock.BindTCP) { // W38-S03

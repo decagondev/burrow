@@ -42,7 +42,7 @@ func (u *utsNS) host() (node, domain string) {
 
 // setName reads n bytes at va as a new name for *dst.
 func (p *Process) setName(dst *string, va, n uint64) int64 {
-	if c := p.Cred(); !c.capable(capSysAdmin) { // W39-S02: as Linux, CAP_SYS_ADMIN in the UTS namespace
+	if c := p.Cred(); !c.nsCapable(p.jail().uts.owner, capSysAdmin) { // W39-S02: as Linux, CAP_SYS_ADMIN in the UTS namespace (W41-S08: its owner's)
 		return -int64(syscall.EPERM)
 	}
 	if n > hostMax {

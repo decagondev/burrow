@@ -189,7 +189,7 @@ func (s *System) MayTrace(c vfs.Caller, pid int) bool {
 	}
 	fc, tc := from.Cred(), to.Cred()
 	euid := fc.UID[idEff]
-	return fc.capable(capSysPtrace) || euid == tc.UID[idReal] && euid == tc.UID[idEff]
+	return fc.nsCapable(tc.User, capSysPtrace) || euid == tc.UID[idReal] && euid == tc.UID[idEff] // W41-S08: in the target's user namespace
 }
 
 // optionalFields are mountinfo's propagation fields for m (W41-S04), in

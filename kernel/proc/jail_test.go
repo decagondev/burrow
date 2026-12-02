@@ -57,9 +57,6 @@ func TestUnshareRefusals(t *testing.T) {
 	if e := r.call(u, nrUnshare, newUTS); e != -int64(syscall.EPERM) {
 		t.Errorf("a user's unshare = %d", e)
 	}
-	if e := r.call(p, nrUnshare, newUser); e != -int64(syscall.EINVAL) {
-		t.Errorf("CLONE_NEWUSER = %d, want EINVAL", e)
-	}
 	if e := r.call(p, nrUnshare, 0x80); e != -int64(syscall.EINVAL) { // CLONE_NEWTIME: not served
 		t.Errorf("CLONE_NEWTIME = %d", e)
 	}
@@ -69,6 +66,9 @@ func TestUnshareRefusals(t *testing.T) {
 	r.str(u, scratch, "x")
 	if e := r.call(u, nrSethostname, scratch, 1); e != -int64(syscall.EPERM) {
 		t.Errorf("a user's sethostname = %d", e)
+	}
+	if e := r.call(p, nrUnshare, newUser); e != 0 { // W41-S08: user namespaces (userns_test.go)
+		t.Errorf("CLONE_NEWUSER = %d, want 0", e)
 	}
 }
 

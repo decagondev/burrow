@@ -53,7 +53,7 @@ func (p *Process) openSysctl(name string, flags int, ns *netNS) (int64, bool) {
 			return -int64(syscall.ENOENT), true
 		}
 	}
-	if c := p.Cred(); flags&oAccMode != oRDONLY && c.UID[idFS] != 0 && !c.capable(capNetAdmin) {
+	if c := p.Cred(); flags&oAccMode != oRDONLY && c.UID[idFS] != 0 && !c.nsCapable(ns.owner, capNetAdmin) { // W41-S08
 		return -int64(syscall.EACCES), true
 	}
 	h := &sysctlFile{ns: ns, rest: rest, r: strings.NewReader(ns.sysctlGet(rest, def) + "\n")}

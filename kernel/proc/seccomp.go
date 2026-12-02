@@ -114,7 +114,7 @@ func (t *Thread) setFilter(flags, va uint64) int64 {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if c := &p.cred; !c.NoNewPrivs && !c.capable(capSysAdmin) {
+	if c := &p.cred; !c.NoNewPrivs && !c.nsCapable(c.User, capSysAdmin) { // W41-S08: in its user namespace, as Linux
 		return -int64(syscall.EACCES)
 	}
 	old := t.secLoad()

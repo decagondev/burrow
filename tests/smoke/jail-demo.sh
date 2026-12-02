@@ -30,10 +30,15 @@ jail --root /jails/web --hostname web --net 10.99.0.2/24 --mem 64M --pids 32 --p
 restart always
 EOF
 cat > "$D/work.conf" <<'EOF'
-# W39-S08: the demo's work jail
-exec /bin/busybox sleep 999999999
+# W39-S08: the demo's work jail; its pid 1 is a shell that reaps what is
+# orphaned to it (the fork bomb's sleeps), as an init must
+exec /bin/busybox sh /etc/init.sh
 jail --root /jails/work --hostname work --net 10.99.0.3/24 --cpu 25 --pids 32
 restart always
+EOF
+cat > "$D/init.sh" <<'EOF'
+# work's pid 1: ash's waits collect any child, the orphans too
+while :; do sleep 2; done
 EOF
 cat > "$D/audit.rules" <<'EOF'
 ## the M39 demo (W39-S08): what a jail's root is refused
@@ -61,6 +66,7 @@ mkdir /jails/web/www
 write $D/index.html /jails/web/www/index.html
 write $B/user/memtest /jails/web/bin/memtest
 sif /jails/web/bin/memtest mode 0100755
+write $D/init.sh /jails/work/etc/init.sh
 write $B/user/jailescape /jails/work/bin/jailescape
 sif /jails/work/bin/jailescape mode 0100755"
 printf '%s\n' "$cmds" | debugfs -w "$ROOT" >/dev/null 2>&1

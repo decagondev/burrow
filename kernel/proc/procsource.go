@@ -112,6 +112,9 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	for _, k := range nsKinds {
 		out.NS = append(out.NS, procfs.NS{Kind: k.name, ID: j.part(k.name, p)})
 	}
+	if c := p.Cred(); c.User != nil { // W41-S08 (idmap.go)
+		out.UIDMap, out.GIDMap, out.Setgroups = c.User.mapText(false), c.User.mapText(true), c.User.setgroupsText()
+	}
 	out.Mounts = mountsOf(j.mnt.files)
 	out.Cgroup = p.cgroupLine()                                                                                            // W39-S04
 	out.NSpid, out.NSpgid, out.NSsid = p.chain(firstPidNS, p.PID), p.chain(firstPidNS, p.PGID), p.chain(firstPidNS, p.SID) // from the first namespace down (procview.go)

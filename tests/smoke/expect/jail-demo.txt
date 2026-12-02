@@ -18,5 +18,14 @@ jailescape: clock refused
 jailescape: reboot refused
 jailescape: netlink refused
 jailescape: 9 of 9 refused
+jailescape: userns map-root refused
+jailescape: userns map-twice refused
+jailescape: userns made yes
+jailescape: userns disk refused
+jailescape: userns jail-mount refused
+jailescape: userns hostname refused
+jailescape: userns clock refused
+jailescape: userns reboot refused
+jailescape: userns 7 of 7 refused
 web back again
 ns pid 1

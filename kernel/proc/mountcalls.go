@@ -82,7 +82,7 @@ func sysMountFn(t *Thread, a [6]uint64) (int64, bool) {
 	c := p.Cred()
 	m, isM := p.files().(mounter)
 	switch {
-	case !c.capable(capSysAdmin):
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin): // W41-S08: in the mount namespace's owner
 		return ok(-int64(syscall.EPERM))
 	case !isM:
 		return ok(-int64(syscall.ENOSYS))
@@ -114,6 +114,30 @@ func sysMountFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	return ok(p.newMount(m, a, target, tinfo, vfs.MountFlags(flags&msFlagsMask)))
+}
+
+// userMountable are the kinds a user namespace's root may mount (W41-S08,
+// Linux's FS_USERNS_MOUNT): none reads a block device.
+var userMountable = map[string]bool{"tmpfs": true, "proc": true, "sysfs": true, "devpts": true,
+	"mqueue": true, "overlay": true, "cgroup2": true}
+
+// shownOwner is the owner of the namespace a mount of kind shows: proc
+// its pid namespace, sysfs its network one, cgroup2 its cgroup one; the
+// mount namespace's for the rest (W41-S08).
+func (p *Process) shownOwner(kind string) *userNS {
+	j := p.jail()
+	switch kind {
+	case "proc":
+		return p.pidSpace().owner
+	case "sysfs":
+		return p.netNS().owner
+	case "cgroup2":
+		if j.cg == nil {
+			return nil
+		}
+		return j.cg.owner
+	}
+	return j.mnt.owner
 }
 
 // propagationOf is the one propagation type flags ask for (W41-S04).
@@ -172,9 +196,14 @@ func (p *Process) newMount(m mounter, a [6]uint64, target string, tinfo fs.FileI
 	p.sys.mu.Lock()
 	mk := p.sys.fsTypes[kind]
 	p.sys.mu.Unlock()
+	c := p.Cred()
 	switch {
 	case mk == nil:
 		return -int64(syscall.ENODEV)
+	case !c.capable(capSysAdmin) && !userMountable[kind]:
+		return -int64(syscall.EPERM) // W41-S08: a user namespace's root never mounts a disk's file system
+	case !c.capable(capSysAdmin) && !c.nsCapable(p.shownOwner(kind), capSysAdmin):
+		return -int64(syscall.EPERM) // proc, sysfs and cgroup2 show namespaces the mounter's must own
 	case !tinfo.IsDir():
 		return -int64(syscall.ENOTDIR)
 	}
@@ -193,7 +222,7 @@ func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 	m, isM := p.files().(mounter)
 	flags := a[1]
 	switch {
-	case !c.capable(capSysAdmin):
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin): // W41-S08
 		return ok(-int64(syscall.EPERM))
 	case !isM:
 		return ok(-int64(syscall.ENOSYS))

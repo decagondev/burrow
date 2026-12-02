@@ -74,6 +74,11 @@ func (p *Process) withDev(st []byte, name string) []byte {
 		h.Write([]byte(m.MountOf(name)))
 		binary.LittleEndian.PutUint64(st[0:], uint64(h.Sum32()%0xFFFF+1)) // st_dev
 	}
+	if c := p.Cred(); c.User != nil { // W41-S08: the owner as p's user namespace names it (65534 unmapped)
+		le := binary.LittleEndian
+		le.PutUint32(st[28:], c.User.fromKernel(le.Uint32(st[28:]), false))
+		le.PutUint32(st[32:], c.User.fromKernel(le.Uint32(st[32:]), true))
+	}
 	return st
 }
 

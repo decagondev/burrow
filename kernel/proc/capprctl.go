@@ -68,7 +68,7 @@ func (c *Cred) prctl(a [6]uint64) int64 {
 		return b2i(k.bnd()&bit != 0)
 	case prCapbsetDrop:
 		switch {
-		case !c.capable(capSetpcap):
+		case !c.nsCapable(c.User, capSetpcap): // W41-S08: in its user namespace
 			return -int64(syscall.EPERM)
 		case !valid:
 			return -int64(syscall.EINVAL)
@@ -82,7 +82,7 @@ func (c *Cred) prctl(a [6]uint64) int64 {
 		case (old&secAllLocks)>>1&(old^want) != 0, // a locked bit changed
 			old&secAllLocks&^want != 0, // a lock taken away
 			want&^(secAllLocks|secAllBits) != 0,
-			!c.capable(capSetpcap):
+			!c.nsCapable(c.User, capSetpcap):
 			return -int64(syscall.EPERM)
 		}
 		c.Secure = uint32(want)

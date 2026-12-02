@@ -200,7 +200,9 @@ func (f *FS) pidNode(pid int, rest []string) (node, error) {
 func (f *FS) sysNode(rest []string) (node, error) {
 	switch {
 	case len(rest) == 0:
-		return f.dir("sys", fsattr.Attr{Ino: inoSys}, func() []string { return []string{"kernel", "net", "vm"} }), nil
+		return f.dir("sys", fsattr.Attr{Ino: inoSys}, func() []string { return []string{"kernel", "net", "user", "vm"} }), nil
+	case rest[0] == "user": // W41-S08 (user.go)
+		return f.userNode(rest[1:])
 	case rest[0] == "vm":
 		return f.vmNode(rest[1:])
 	case rest[0] == "net": // W41-S06 (net.go)

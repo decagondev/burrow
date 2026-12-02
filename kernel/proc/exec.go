@@ -152,6 +152,9 @@ func execCred(c *Cred, files fs.FS, file string) AuxIDs {
 	if info, err := fs.Stat(files, file); err == nil && !c.NoNewPrivs && !nosuid { // no_new_privs: set-id bits ignored (W38-S01)
 		a, _ := vfs.AttrOf(info)
 		m := info.Mode()
+		if ns := c.userNS(); !ns.mapped(a.UID, false) || !ns.mapped(a.GID, true) {
+			m &^= fs.ModeSetuid | fs.ModeSetgid // W41-S08: an owner with no name in the caller's user namespace gives nothing (bprm_fill_uid)
+		}
 		if m&fs.ModeSetuid != 0 {
 			c.UID[idEff] = a.UID
 		}

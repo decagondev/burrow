@@ -74,11 +74,12 @@ func (k *caps) setPerm(v uint64) { k.offPerm = ^v & capAll }
 func (k *caps) setEff(v uint64)  { k.offEff = ^v & capAll }
 func (k *caps) setBnd(v uint64)  { k.offBnd = ^v & capAll }
 
-// capable says whether c holds cap in its effective set.
-func (c *Cred) capable(cap int) bool { return c.Caps.eff()&(1<<cap) != 0 }
+// capable says whether c holds cap in the initial user namespace (W41-S08:
+// a namespace's own capabilities are nsCapable's, userns.go).
+func (c *Cred) capable(cap int) bool { return c.User == nil && c.Caps.eff()&(1<<cap) != 0 }
 
-// Root says whether c holds every capability: a full effective set.
-func (c *Cred) Root() bool { return c.Caps.eff() == capAll }
+// Root says whether c holds every capability in the initial namespace.
+func (c *Cred) Root() bool { return c.User == nil && c.Caps.eff() == capAll }
 
 // execCaps is cap_bprm_creds_from_file for c after execve, old being the
 // caller's credentials: set-id already applied to c's ids (unless
@@ -88,9 +89,9 @@ func (c *Cred) execCaps(old *Cred) {
 	setid := c.UID[idEff] != old.UID[idReal] || c.GID[idEff] != old.GID[idReal]
 	var perm uint64
 	effective := false
-	if c.Secure&secNoRoot == 0 && (c.UID[idEff] == 0 || c.UID[idReal] == 0) {
+	if c.Secure&secNoRoot == 0 && (c.isRoot(c.UID[idEff]) || c.isRoot(c.UID[idReal])) { // W41-S08: its namespace's root
 		perm = k.inh | k.bnd() // the file's sets are all of them for root
-		effective = c.UID[idEff] == 0
+		effective = c.isRoot(c.UID[idEff])
 	}
 	if c.NoNewPrivs && (setid || perm&^old.Caps.perm() != 0) {
 		perm &= old.Caps.perm()
@@ -115,7 +116,7 @@ func (c *Cred) execSecure() bool {
 	if c.UID[idEff] != c.UID[idReal] || c.GID[idEff] != c.GID[idReal] {
 		return true
 	}
-	return c.UID[idReal] != 0 && c.Caps.perm()&^c.Caps.amb != 0
+	return !c.isRoot(c.UID[idReal]) && c.Caps.perm()&^c.Caps.amb != 0
 }
 
 // fixSetuid is cap_emulate_setxuid after setuid, setreuid or setresuid
@@ -125,8 +126,8 @@ func (c *Cred) fixSetuid(old *Cred) {
 		return
 	}
 	k := &c.Caps
-	wasRoot := old.UID[idReal] == 0 || old.UID[idEff] == 0 || old.UID[idSaved] == 0
-	isRoot := c.UID[idReal] == 0 || c.UID[idEff] == 0 || c.UID[idSaved] == 0
+	wasRoot := old.isRoot(old.UID[idReal]) || old.isRoot(old.UID[idEff]) || old.isRoot(old.UID[idSaved])
+	isRoot := c.isRoot(c.UID[idReal]) || c.isRoot(c.UID[idEff]) || c.isRoot(c.UID[idSaved])
 	if wasRoot && !isRoot {
 		if c.Secure&secKeepCaps == 0 {
 			k.setPerm(0)
@@ -135,9 +136,9 @@ func (c *Cred) fixSetuid(old *Cred) {
 		k.amb = 0
 	}
 	switch {
-	case old.UID[idEff] == 0 && c.UID[idEff] != 0:
+	case old.isRoot(old.UID[idEff]) && !c.isRoot(c.UID[idEff]):
 		k.setEff(0)
-	case old.UID[idEff] != 0 && c.UID[idEff] == 0:
+	case !old.isRoot(old.UID[idEff]) && c.isRoot(c.UID[idEff]):
 		k.setEff(k.perm())
 	}
 }
@@ -151,9 +152,9 @@ func (c *Cred) fixSetfsuid(oldFS uint32) {
 	}
 	k := &c.Caps
 	switch {
-	case oldFS == 0 && c.UID[idFS] != 0:
+	case c.isRoot(oldFS) && !c.isRoot(c.UID[idFS]):
 		k.setEff(k.eff() &^ capFS)
-	case oldFS != 0 && c.UID[idFS] == 0:
+	case !c.isRoot(oldFS) && c.isRoot(c.UID[idFS]):
 		k.setEff(k.eff() | k.perm()&capFS)
 	}
 }
@@ -164,7 +165,7 @@ func (c *Cred) accessCaps() {
 	if c.Secure&secNoSetuidFixup != 0 {
 		return
 	}
-	if c.UID[idReal] == 0 {
+	if c.isRoot(c.UID[idReal]) {
 		c.Caps.setEff(c.Caps.perm())
 	} else {
 		c.Caps.setEff(0)
@@ -179,7 +180,7 @@ func (c *Cred) setCaps(eff, perm, inh uint64) bool {
 	k := &c.Caps
 	eff, perm, inh = eff&capAll, perm&capAll, inh&capAll
 	switch {
-	case !c.capable(capSetpcap) && inh&^(k.inh|k.perm()) != 0,
+	case !c.nsCapable(c.User, capSetpcap) && inh&^(k.inh|k.perm()) != 0, // W41-S08: in its own namespace
 		inh&^(k.inh|k.bnd()) != 0,
 		perm&^k.perm() != 0,
 		eff&^perm != 0:

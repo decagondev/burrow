@@ -41,6 +41,7 @@ type Cred struct {
 	NoNewPrivs bool             // PR_SET_NO_NEW_PRIVS: execve gains nothing
 	Landlock   *landlock.Domain // W38-S03: its layers (immutable, shared); nil: none
 	Unveil     *landlock.Domain // W38-S04: unveil's view, one layer (pledge.go); nil: all; dropped by execve
+	User       *userNS          // W41-S08: its user namespace (userns.go); nil: the initial one
 }
 
 func (c Cred) clone() Cred {
@@ -144,15 +145,15 @@ func (p *Process) peerCred() peerCred {
 	return peerCred{pid: int32(p.PID), uid: p.cred.UID[idEff], gid: p.cred.GID[idEff]}
 }
 
-// mayKill is Linux's check for kill(2): CAP_KILL, or the sender's real or
-// effective uid is the target's real or saved uid; SIGCONT also within
-// a session.
+// mayKill is Linux's check for kill(2): CAP_KILL in the target's user
+// namespace (W41-S08), or the sender's real or effective uid is the
+// target's real or saved uid; SIGCONT also within a session.
 func (p *Process) mayKill(t *Process, sig int) bool {
 	from, to := p.Cred(), t.Cred()
 	switch {
 	case p.llScoped(landlock.ScopeSignal, t): // W38-S03: outside a signal-scoped layer, whatever the ids
 		return false
-	case from.capable(capKill), sig == sigCONT && p.SID == t.SID:
+	case from.nsCapable(to.User, capKill), sig == sigCONT && p.SID == t.SID:
 		return true
 	}
 	for _, a := range []uint32{from.UID[idReal], from.UID[idEff]} {
@@ -165,11 +166,16 @@ func (p *Process) mayKill(t *Process, sig int) bool {
 
 // mayClaim checks the struct ucred a sender put in SCM_CREDENTIALS: its own
 // pid and ids it holds, as Linux asks; CAP_SYS_ADMIN may claim any pid,
-// CAP_SETUID any uid and CAP_SETGID any gid.
+// CAP_SETUID any uid and CAP_SETGID any gid. Since W41-S08 the ids are
+// named in the sender's user namespace, whose capabilities count, and
+// must map there.
 func (p *Process) mayClaim(b []byte) bool {
 	c := p.Cred()
 	le := binary.LittleEndian
-	pid, uid, gid := int32(le.Uint32(b)), le.Uint32(b[4:]), le.Uint32(b[8:])
-	return (p.in(int(pid)) == p.PID || c.capable(capSysAdmin)) && // W39-S03: the claim in the sender's numbers
-		(c.UID.has(uid) || c.capable(capSetuid)) && (c.GID.has(gid) || c.capable(capSetgid))
+	ns := c.userNS()
+	pid := int32(le.Uint32(b))
+	uid, uok := ns.toKernel(le.Uint32(b[4:]), false)
+	gid, gok := ns.toKernel(le.Uint32(b[8:]), true)
+	return uok && gok && (p.in(int(pid)) == p.PID || c.nsCapable(c.User, capSysAdmin)) && // W39-S03: the claim in the sender's numbers
+		(c.UID.has(uid) || c.nsCapable(c.User, capSetuid)) && (c.GID.has(gid) || c.nsCapable(c.User, capSetgid))
 }

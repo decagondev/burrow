@@ -53,7 +53,7 @@ func seenFrom(root, p string) (string, bool) {
 
 func sysChrootFn(p *Process, a [6]uint64) (int64, bool) {
 	c := p.Cred()
-	if !c.capable(capSysChroot) {
+	if !c.nsCapable(c.User, capSysChroot) { // W41-S08: in its user namespace
 		return ok(-int64(syscall.EPERM))
 	}
 	name, err := p.at(uint64(atFDCWD&0xFFFFFFFF), a[0])

@@ -158,7 +158,7 @@ func sysLandlockRestrictFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if c := &p.cred; !c.NoNewPrivs && !c.capable(capSysAdmin) {
+	if c := &p.cred; !c.NoNewPrivs && !c.nsCapable(c.User, capSysAdmin) { // W41-S08: in its user namespace, as Linux
 		return ok(-int64(syscall.EPERM))
 	}
 	d, err := p.cred.Landlock.Restrict(rs)

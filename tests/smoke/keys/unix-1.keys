@@ -17,6 +17,21 @@ wait Permission denied
 type ln -s /etc/hostname name-link; readlink name-link; cat name-link
 key ret
 wait burrow
+# W41-S08: burrow's own user namespaces: root inside (busybox unshare -r),
+# a tmpfs in a mount namespace of its own (-rm), and newuidmap and
+# newgidmap mapping /etc/subuid's and /etc/subgid's ids for a process
+type unshare -r sh -c 'echo inside uid $(id -u) outside $(stat -c %u /proc/1)'
+key ret
+wait inside uid 0 outside 65534
+type unshare -rm sh -c 'mount -t tmpfs none /tmp && grep -q "none /tmp tmpfs" /proc/mounts && echo tmp''fs mounted'
+key ret
+wait tmpfs mounted
+type unshare -U sleep 30 & sleep 1; newuidmap $! 0 1000 1 1 100000 65536 && newgidmap $! 0 1000 1 1 100000 65536 && grep -q 100000 /proc/$!/uid_map && grep -q 100000 /proc/$!/gid_map && echo sub''ids mapped; kill $!
+key ret
+wait subids mapped
+type newuidmap $$ 0 0 1 || echo ro''ot refused
+key ret
+wait root refused
 type su
 key ret
 wait Password:

@@ -32,9 +32,13 @@ wait jail a page
 type jail exec web -- /bin/memtest oom; grep oom_kill /sys/fs/cgroup/jails/web/memory.events; wget -qO- http://10.99.0.2/ && echo web still'' serving
 key ret
 wait web still serving
-type jail exec work -- /bin/jailescape
+type i=0; while [ $(cat /sys/fs/cgroup/jails/work/pids.current) -gt 20 ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done; cat /sys/fs/cgroup/jails/work/pids.current; jail exec work -- /bin/jailescape
 key ret
 wait jailescape: 9 of 9 refused
+# W41-S08: the user-namespace ways out, from the same jail
+type jail exec work -- /bin/jailescape userns
+key ret
+wait jailescape: userns 7 of 7 refused
 # svc runs the web jail again once its httpd, the jail's pid 1, is killed
 type kill -9 $(pgrep -f '^/bin/busybox httpd -f -p 80 -h /www'); sleep 4; until svc status | grep -q 'web running'; do sleep 1; done; sleep 2; wget -qO- http://10.99.0.2/ && echo web back'' again
 key ret

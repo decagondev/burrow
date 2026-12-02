@@ -9,6 +9,10 @@ $ echo intruder >> /etc/passwd
 $ ln -s /etc/hostname name-link; readlink name-link; cat name-link
 /etc/hostname
 burrow
+inside uid 0 outside 65534
+tmpfs mounted
+subids mapped
+root refused
 $ su
 # id
 uid=0(root) gid=0(root) groups=0(root)

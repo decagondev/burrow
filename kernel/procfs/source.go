@@ -71,7 +71,9 @@ type Proc struct {
 	CapEff, CapBnd       uint64
 	CapAmb               uint64
 	NoNewPrivs           bool
-	Seccomp, SeccompN    int // the main thread's seccomp mode and filters (W38-S02)
+	UIDMap, GIDMap       string // W41-S08: its user namespace's maps ("": the initial one's)
+	Setgroups            string // W41-S08: "allow\n" or "deny\n" ("": the initial one's)
+	Seccomp, SeccompN    int    // the main thread's seccomp mode and filters (W38-S02)
 }
 
 // Task is one thread of a process.

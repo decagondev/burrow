@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-02 — W41-S08: user namespaces
+Did:       Anyone may now make a user namespace: root inside, themselves outside. Maps are written once with Linux's rules, ids are translated wherever they cross, capabilities hold only inside, and every namespace part records its owner. `newuidmap` and `newgidmap` are on every ext2 root. `usernstest` passes the same 25 cases on the host's Linux and on Burrow, burrow's `unshare -r` and `-rm` work, and a jail's root gains nothing outside from a user namespace of its own.
+Surprise:  Three escapes, each closed before it shipped: audit's control lines read the cred's effective capabilities, which a user namespace's root fills; `execve` honoured set-user-id bits inside a namespace, so a bind-mounted `/etc/passwd` and `su` would have made the kernel's root; and `setns`'s owner check skipped a part a jail lacks, which is the host's network or cgroup namespace.
+Learned:   Keeping every id as the kernel's and translating only at the crossings (Linux's kuid) kept the change to the crossings: file systems, the page cache and the audit log never learned about namespaces.
+Suite:     `make ACCEL=kvm test-par`: 159 jobs, 9 failed on a loaded host (120.5 min); go-smoke wanted the initrd's new file counted, and jail-demo-smoke was the demo's own flaw: work's pid 1 was a `sleep` that never reaped the fork bomb's orphans, so `jailescape` met `pids.max` (now a shell that reaps, from `/etc/init.sh`, and a bounded wait for room); both pass alone on 1 and 4 CPUs, as do the other seven (dosbox on 1 and 4, virtio, reboot, 86box, emu-demo).
+Next:      S09, rootless podman.
+Links:     W41
+
 ## 2026-12-01 — W41-S07: podman's networks
 Did:       podman's bridge networks work with netavark's nftables driver and aardvark-dns, unchanged: containers on the default network and a second one reach each other by name and the host through the masquerade, a published port is fetched by the host through QEMU's forward, host and none networks, an internal network cut off from outside, and nothing left behind by `podman network rm`. `make pod-smoke` has a third boot for it.
 Surprise:  Linux keeps a network namespace per thread and podman depends on it: it unshares on a locked thread that then dies, so Burrow's per-process namespaces moved all of podman into the container's network (`proc/threadnet.go` gives a thread its own). gVisor's nftables lacked plain sets, marks and `ct mark`, kept `__set%d` as a name and looked a batch's set ids up as handles (patched in `kernel/vendor-patches`). And glibc in a container found two old gaps: its loader through `/lib64` at "/" (BUG-0140) and overlay files with no `ReadAt` (BUG-0141).

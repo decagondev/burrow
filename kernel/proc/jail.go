@@ -8,10 +8,12 @@ package proc
 // or joins another's (setns), as Linux's nsproxy: every combination Linux
 // allows is a Jail with some parts new and the rest shared, and a Burrow
 // jail is one whose every part is new. Each part has the inode number its
-// /proc/<pid>/ns link names. Only CAP_SYS_ADMIN makes or joins one;
-// CLONE_NEWUSER is EINVAL, as on a kernel without user namespaces, and the
-// pid, network, cgroup and time namespaces are EINVAL until their slices.
-// Docs: docs/04-plan/waves/WAVE-39-jails.md.
+// /proc/<pid>/ns link names. Only CAP_SYS_ADMIN makes or joins one; since
+// W41-S08 that is CAP_SYS_ADMIN in the caller's user namespace (anyone may
+// make a user namespace, which is the cred's, not the jail's: userns.go),
+// and every part records the user namespace that owns it, whose
+// capabilities act on it. The time namespace is EINVAL.
+// Docs: docs/04-plan/waves/WAVE-39-jails.md, WAVE-41-oci-podman.md (S08).
 
 import (
 	"io/fs"
@@ -53,17 +55,20 @@ func init() { lastNS.Store(4026532159) }
 
 type mntNS struct {
 	id    uint64
-	files fs.FS // a *vfs.VFS view, or a plain tree in tests
+	files fs.FS   // a *vfs.VFS view, or a plain tree in tests
+	owner *userNS // W41-S08: nil is the initial user namespace
 }
 
 type utsNS struct {
 	id                   uint64
+	owner                *userNS // W41-S08
 	mu                   sync.Mutex
 	hostname, domainname string // uname's names (hostname.go; "" until set)
 }
 
 type ipcNS struct {
 	id       uint64
+	owner    *userNS // W41-S08
 	shmNames shmTab  // /dev/shm (shm.go, W18-S03)
 	sysv     sysvTab // SysV shared memory segments (sysv.go, W18-S04)
 	sems     semTab  // SysV semaphores (sem.go, W23-S06)
@@ -78,12 +83,16 @@ type Jail struct {
 	pid *pidNS // pid_for_children (W39-S03): where its children are made; nil is the maker's own
 	cg  *cgNS  // the cgroup namespace (W39-S04): its root group; nil is the tree's root
 	net *netNS // the network namespace (W39-S06, netns.go); nil is the first
+	// user is the user namespace a clone's child enters (W41-S08): the
+	// cred's, not the jail's, so forkFollowed moves it there and drops it
+	user *userNS
 }
 
 // cgNS is a cgroup namespace: the group its processes see as "/".
 type cgNS struct {
-	id   uint64
-	root *cgroup.Group
+	id    uint64
+	root  *cgroup.Group
+	owner *userNS // W41-S08
 }
 
 // newRootJail is the first jail, over the system's tree.
@@ -122,29 +131,30 @@ func (j *Jail) part(kind string, p *Process) uint64 {
 		return j.mnt.id
 	case "uts":
 		return j.uts.id
-	case "user": // W41-S01: the initial one only until S08
-		return nsFirst("user")
+	case "user": // W41-S08: the cred's (userns.go)
+		c := p.Cred()
+		return c.userNS().id
 	}
 	return 0
 }
 
-// with is j with a new part for each CLONE_NEW* in flags.
-func (j *Jail) with(flags uint64) (*Jail, error) {
+// with is j with a new part for each CLONE_NEW* in flags, owned by owner.
+func (j *Jail) with(flags uint64, owner *userNS) (*Jail, error) {
 	n := *j
 	if flags&cloneNewNS != 0 {
 		v, isV := j.mnt.files.(interface{ NewView() *vfs.VFS })
 		if !isV {
 			return nil, syscall.EINVAL
 		}
-		n.mnt = &mntNS{id: lastNS.Add(1), files: v.NewView()}
+		n.mnt = &mntNS{id: lastNS.Add(1), files: v.NewView(), owner: owner}
 	}
 	if flags&cloneNewUTS != 0 {
 		j.uts.mu.Lock()
-		n.uts = &utsNS{id: lastNS.Add(1), hostname: j.uts.hostname, domainname: j.uts.domainname}
+		n.uts = &utsNS{id: lastNS.Add(1), hostname: j.uts.hostname, domainname: j.uts.domainname, owner: owner}
 		j.uts.mu.Unlock()
 	}
 	if flags&cloneNewIPC != 0 {
-		n.ipc = &ipcNS{id: lastNS.Add(1)}
+		n.ipc = &ipcNS{id: lastNS.Add(1), owner: owner}
 	}
 	return &n, nil
 }
@@ -173,6 +183,44 @@ func (j *Jail) joined(from *Jail, flags uint64) *Jail {
 	return &n
 }
 
+// owners are the user namespaces owning j's parts of the kinds flags names
+// (W41-S08). A part j lacks is the initial one (net, cgroup) or the
+// maker's own (pid), owned by the initial user namespace: never skipped.
+func (j *Jail) owners(flags uint64) []*userNS {
+	var out []*userNS
+	add := func(want uint64, o *userNS) {
+		if flags&want != 0 {
+			out = append(out, ownerOf(o))
+		}
+	}
+	var mnt, uts, ipc, pid, cg, net *userNS
+	if j.mnt != nil {
+		mnt = j.mnt.owner
+	}
+	if j.uts != nil {
+		uts = j.uts.owner
+	}
+	if j.ipc != nil {
+		ipc = j.ipc.owner
+	}
+	if j.pid != nil {
+		pid = j.pid.owner
+	}
+	if j.cg != nil {
+		cg = j.cg.owner
+	}
+	if j.net != nil {
+		net = j.net.owner
+	}
+	add(cloneNewNS, mnt)
+	add(cloneNewUTS, uts)
+	add(cloneNewIPC, ipc)
+	add(cloneNewPID, pid)
+	add(cloneNewCgroup, cg)
+	add(cloneNewNet, net)
+	return out
+}
+
 // jail is the process's jail.
 func (p *Process) jail() *Jail {
 	if j := p.jailPtr.Load(); j != nil {
@@ -184,14 +232,14 @@ func (p *Process) jail() *Jail {
 // files is the process's file tree: its mount namespace's view.
 func (p *Process) files() fs.FS { return p.jail().mnt.files }
 
-// mayNamespace says whether c may make or join namespaces of flags.
+// mayNamespace says whether c may make namespaces of flags: CAP_SYS_ADMIN
+// in c's user namespace (W41-S08: c already in a new one flags asks for)
+// for all but the user namespace, which needs none.
 func mayNamespace(c *Cred, flags uint64) int64 {
 	switch {
-	case flags&cloneNewUser != 0:
-		return -int64(syscall.EINVAL) // no user namespaces (the OCI wave)
-	case flags&cloneNewAll&^cloneNewServed != 0:
-		return -int64(syscall.EINVAL) // pid, net, cgroup and time: later slices
-	case flags&cloneNewAll != 0 && !c.capable(capSysAdmin):
+	case flags&cloneNewAll&^(cloneNewServed|cloneNewUser) != 0:
+		return -int64(syscall.EINVAL) // the time namespace
+	case flags&cloneNewAll&^cloneNewUser != 0 && !c.nsCapable(c.User, capSysAdmin):
 		return -int64(syscall.EPERM)
 	}
 	return 0

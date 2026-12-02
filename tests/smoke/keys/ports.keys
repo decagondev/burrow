@@ -230,5 +230,10 @@ type run /bin/overlaytest /tmp/overlaytest
 key ret
 wait overlaytest: ok
 wait burrow>
+# W41-S08: user namespaces (usernstest becomes uid 1000 first)
+type run /bin/usernstest /tmp/usernstest
+key ret
+wait usernstest: ok
+wait burrow>
 type poweroff
 key ret

@@ -23,6 +23,7 @@ type netNS struct {
 	own   *netstack.Stack // nil for the first namespace: the kernel's stack
 	mu    sync.Mutex
 	refs  int
+	owner *userNS                      // W41-S08: nil is the initial user namespace
 	veths map[string]*netstack.VethEnd // ends attached here, by name
 	// W39-S07: its bridges by name, and its NAT (natcall.go)
 	bridges map[string]*netstack.Bridge

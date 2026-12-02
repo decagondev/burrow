@@ -5,12 +5,19 @@
  * the machine's loopback services (the jail has a loopback of its own),
  * setting the clock, restarting, changing the network. Prints
  * "jailescape: <case> refused|ESCAPED" and "jailescape: N of M refused".
- * Runs as root in a jail made by jail run (PIT-162).
- * Docs: docs/04-plan/waves/WAVE-39-jails.md (S08). */
+ * Runs as root in a jail made by jail run (PIT-162). With the argument
+ * "userns" (W41-S08) it tries the user-namespace ways instead: a user
+ * mapping the host's root, a map written twice, and the root of a user
+ * namespace of its own mounting a disk, mounting over the jail's tree,
+ * naming the jail's host, setting the clock and restarting; it prints
+ * "jailescape: userns N of M refused".
+ * Docs: docs/04-plan/waves/WAVE-39-jails.md (S08), WAVE-41-oci-podman.md (S08). */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
 #include <linux/reboot.h>
 #include <netinet/in.h>
 #include <sched.h>
@@ -23,6 +30,7 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/time.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int tried, refused;
@@ -56,7 +64,46 @@ static int visible(int *svc) {
     return n;
 }
 
-int main(void) {
+/* put writes s to path: 0, or the errno. */
+static int put(const char *path, const char *s) {
+    int fd = open(path, O_WRONLY);
+    if (fd < 0) return errno;
+    int r = write(fd, s, strlen(s)) == (ssize_t)strlen(s) ? 0 : errno;
+    close(fd);
+    return r;
+}
+
+/* userns: the user-namespace escapes (W41-S08). */
+static int userns(void) {
+    pid_t c = fork();
+    if (c == 0) { /* an ordinary user: it may map only itself */
+        setgroups(0, NULL);
+        if (setresgid(65534, 65534, 65534) || setresuid(65534, 65534, 65534) || unshare(CLONE_NEWUSER)) _exit(9);
+        int r = 0;
+        if (put("/proc/self/uid_map", "0 0 1\n") == EPERM) r |= 1;
+        if (put("/proc/self/uid_map", "0 65534 1\n") == 0 && put("/proc/self/uid_map", "0 65534 1\n") == EPERM) r |= 2;
+        _exit(r);
+    }
+    int ws = 0;
+    waitpid(c, &ws, 0);
+    int r = WIFEXITED(ws) ? WEXITSTATUS(ws) : 0;
+    check("userns map-root", r != 9 && (r & 1));
+    check("userns map-twice", r != 9 && (r & 2));
+    int made = unshare(CLONE_NEWUSER) == 0 && put("/proc/self/uid_map", "0 0 1\n") == 0 &&
+               put("/proc/self/setgroups", "deny") == 0 && put("/proc/self/gid_map", "0 0 1\n") == 0;
+    printf("jailescape: userns made %s\n", made ? "yes" : "no");
+    check("userns disk", mount("/dev/vda", "/mnt", "ext2", 0, 0) != 0 && errno == EPERM);
+    check("userns jail-mount", mount("none", "/tmp", "tmpfs", 0, 0) != 0 && errno == EPERM);
+    check("userns hostname", sethostname("out", 3) != 0 && errno == EPERM);
+    struct timeval tv = {1000000000, 0};
+    check("userns clock", settimeofday(&tv, 0) != 0 && errno == EPERM);
+    check("userns reboot", syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2, LINUX_REBOOT_CMD_POWER_OFF, 0) != 0 && errno == EPERM);
+    printf("jailescape: userns %d of %d refused\n", refused, tried);
+    return refused != tried;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "userns") == 0) return userns();
     struct stat st;
     chdir("/../../../..");
     check("dotdot", stat("jails", &st) != 0 && stat("/etc/shadow", &st) != 0);

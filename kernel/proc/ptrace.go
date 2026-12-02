@@ -267,7 +267,7 @@ func (s *System) threadOf(tid int) *Thread {
 // or from holds CAP_SYS_PTRACE.
 func (s *System) mayPtrace(from, to *Process) bool {
 	fc, tc := from.Cred(), to.Cred()
-	if fc.capable(capSysPtrace) {
+	if fc.nsCapable(tc.User, capSysPtrace) { // W41-S08: in the target's user namespace
 		return true
 	}
 	to.mu.Lock()

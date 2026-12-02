@@ -109,6 +109,9 @@ func (p *Process) droppedOnArrival(sig int, t *Thread) bool {
 // ring 3, it stops at its next tick (Interrupt).
 func (p *Process) send(sig int, info sigInfo) {
 	p.mu.Lock()
+	if p.cred.User != nil { // W41-S08: si_uid as the receiver names it
+		info.uid = p.cred.User.fromKernel(info.uid, false)
+	}
 	if p.exited || sig < 1 || sig > nSig || len(p.threads) == 0 {
 		p.mu.Unlock() // init (no threads) takes no signals
 		return
@@ -152,6 +155,9 @@ func (p *Process) send(sig int, info sigInfo) {
 func (t *Thread) send(sig int, info sigInfo) {
 	p := t.p
 	p.mu.Lock()
+	if p.cred.User != nil { // W41-S08: si_uid as the receiver names it
+		info.uid = p.cred.User.fromKernel(info.uid, false)
+	}
 	if p.exited || t.exited || sig < 1 || sig > nSig {
 		p.mu.Unlock()
 		return

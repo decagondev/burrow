@@ -124,7 +124,13 @@ func (p *Process) subjectAs(tid int, comm string) *audit.Subject {
 	s := &audit.Subject{PID: p.PID, TID: tid, PPID: p.PPID, Exe: p.Path, Comm: comm,
 		UID: c.UID[idReal], EUID: c.UID[idEff], SUID: c.UID[idSaved], FSUID: c.UID[idFS],
 		GID: c.GID[idReal], EGID: c.GID[idEff], SGID: c.GID[idSaved], FSGID: c.GID[idFS],
-		AUID: p.auid, SES: p.ses, CapEff: c.Caps.eff()}
+		AUID: p.auid, SES: p.ses}
+	if c.User == nil { // W41-S08: a user namespace's capabilities never reach /dev/audit
+		s.CapEff = c.Caps.eff()
+	} else {
+		id := c.User.fromKernel(c.UID[idReal], false) // and its records name its uid there too
+		s.NSUID = &id
+	}
 	p.mu.Unlock()
 	s.TTY = p.sys.ttyName(ctty, none)
 	s.Jail = p.jailName() // W39-S08

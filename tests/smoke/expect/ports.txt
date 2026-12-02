@@ -519,4 +519,30 @@ overlaytest: proc-mounts ok
 overlaytest: read-only ok
 overlaytest: umount ok
 overlaytest: ok
+usernstest: unshare ok
+usernstest: unmapped-is-nobody ok
+usernstest: map-root-refused ok
+usernstest: gid-map-needs-deny ok
+usernstest: uid-map ok
+usernstest: uid-map-once ok
+usernstest: setgroups-deny ok
+usernstest: gid-map ok
+usernstest: root-inside ok
+usernstest: uid-map-read ok
+usernstest: file-root-inside ok
+usernstest: root-file-is-nobody ok
+usernstest: chown-unmapped ok
+usernstest: setgroups-denied ok
+usernstest: host-name-refused ok
+usernstest: host-mount-refused ok
+usernstest: root-file-refused ok
+usernstest: root-process-refused ok
+usernstest: own-namespaces ok
+usernstest: own-host-name ok
+usernstest: own-tmpfs ok
+usernstest: disk-refused ok
+usernstest: nested ok
+usernstest: setuid-ignored ok
+usernstest: file-user-outside ok
+usernstest: ok
 burrow> poweroff

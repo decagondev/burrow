@@ -33,6 +33,7 @@ type pidNS struct {
 	toGlobal map[int]int // this namespace's numbers to the global ones
 	toLocal  map[int]int // and back
 	init     *Process    // its pid 1 (nil until made, and for the first one)
+	owner    *userNS     // W41-S08: the user namespace that owns it; nil: the initial one
 	dying    bool        // its init ended: no process may join it
 }
 
@@ -172,13 +173,15 @@ func (ns *pidNS) claimInit(c *Process) {
 
 // newJail is p's jail with new parts for flags (W39-S02's with, and a pid
 // namespace below p's for CLONE_NEWPID: its first child is its init).
-func (p *Process) newJail(flags uint64) (*Jail, error) {
-	j, err := p.jail().with(flags)
+func (p *Process) newJail(flags uint64, owner *userNS) (*Jail, error) {
+	j, err := p.jail().with(flags, owner)
 	if err == nil && flags&cloneNewNet != 0 { // W39-S06: a stack of its own, lo alone
-		j.net, err = p.sys.newNetNS()
+		if j.net, err = p.sys.newNetNS(); err == nil {
+			j.net.owner = owner // W41-S08
+		}
 	}
 	if err == nil && flags&cloneNewCgroup != 0 { // W39-S04: rooted at the caller's group
-		j.cg = &cgNS{id: lastNS.Add(1), root: p.cgroupOf()}
+		j.cg = &cgNS{id: lastNS.Add(1), root: p.cgroupOf(), owner: owner}
 	}
 	if err != nil || flags&cloneNewPID == 0 {
 		return j, err
@@ -187,6 +190,7 @@ func (p *Process) newJail(flags uint64) (*Jail, error) {
 		return nil, syscall.ENOSPC
 	}
 	j.pid = newPidNS(p.pidSpace())
+	j.pid.owner = owner // W41-S08
 	return j, nil
 }
 
@@ -253,9 +257,15 @@ func (p *Process) endNamespace() {
 	}
 }
 
-// outPid rewrites a struct ucred's pid (its first word) as p names it.
+// outPid rewrites a struct ucred's pid (its first word) as p names it,
+// and since W41-S08 its uid and gid as p's user namespace names them.
 func (p *Process) outPid(b []byte) []byte {
-	pid := int(int32(binary.LittleEndian.Uint32(b)))
-	binary.LittleEndian.PutUint32(b, uint32(p.out(pid)))
+	le := binary.LittleEndian
+	pid := int(int32(le.Uint32(b)))
+	le.PutUint32(b, uint32(p.out(pid)))
+	if c := p.Cred(); c.User != nil && len(b) >= ucredBytes {
+		le.PutUint32(b[4:], c.User.fromKernel(le.Uint32(b[4:]), false))
+		le.PutUint32(b[8:], c.User.fromKernel(le.Uint32(b[8:]), true))
+	}
 	return b
 }

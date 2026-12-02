@@ -804,7 +804,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -821,6 +821,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
 	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
 	unshare -rm $(BUILD)/user/overlaytest /tmp/overlaytest-linux$(TMP_TAG) > $(OUT)/overlaytest-linux.log  # W41-S03: an unprivileged overlay (userxattr), Linux 5.11+
+	rm -rf /tmp/usernstest-linux$(TMP_TAG) && $(BUILD)/user/usernstest /tmp/usernstest-linux$(TMP_TAG) > $(OUT)/usernstest-linux.log  # W41-S08: the same cases as a user on Linux (as root it becomes uid 1000 first)
 	@# W41-S04: mounttest's propagation cases need no real root: in a user namespace on any host (the W39 cases that do are checked above when root)
 	rm -rf /var/tmp/mounttest-userns$(TMP_TAG) && unshare -rm --propagation private $(BUILD)/user/mounttest /var/tmp/mounttest-userns$(TMP_TAG) > $(OUT)/mounttest-userns.log; \
 		for c in shared slave unbindable unshare; do grep -qx "mounttest: $$c ok" $(OUT)/mounttest-userns.log || { echo "MOUNTTEST USERNS FAIL: $$c"; exit 1; }; done; \
@@ -1063,7 +1064,14 @@ $(ROOT_JAIL): $(wildcard user/go/root/jail/*.go) user/go/go.mod
 ROOT_BURROWOCI := $(BUILD)/root-lib/bin/burrow-oci
 $(ROOT_BURROWOCI): $(wildcard user/go/root/burrow-oci/*.go user/go/root/burrow-oci/spec/*.go user/go/seccomp/*.go) user/go/go.mod
 	mkdir -p $(dir $@) && cd user/go && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GO) build -trimpath -ldflags=-s -o $(abspath $@) ./root/burrow-oci
-ROOT_SRC := $(BUILD)/busybox scripts/mkroot.py $(wildcard initrd/etc/*) $(wildcard initrd/etc/audit/*) $(ROOT_LIB) $(ROOT_AUDITCTL) $(ROOT_AUDITSHIPD) $(ROOT_SVC) $(ROOT_SVC_CONFS) $(ROOT_JAIL) $(ROOT_BURROWOCI)
+# W41-S08: newuidmap and newgidmap (shadow-utils 4.16, scripts/shadow.sh) on every ext2 root, set-user-id root
+ROOT_NEWIDMAP := $(BUILD)/root-lib/bin/newuidmap $(BUILD)/root-lib/bin/newgidmap
+$(BUILD)/shadow/newuidmap: scripts/shadow.sh
+	bash scripts/shadow.sh $(BUILD)/shadow
+$(BUILD)/shadow/newgidmap: $(BUILD)/shadow/newuidmap
+$(BUILD)/root-lib/bin/new%map: $(BUILD)/shadow/new%map
+	mkdir -p $(dir $@) && cp $< $@
+ROOT_SRC := $(BUILD)/busybox scripts/mkroot.py $(wildcard initrd/etc/*) $(wildcard initrd/etc/audit/*) $(ROOT_LIB) $(ROOT_AUDITCTL) $(ROOT_AUDITSHIPD) $(ROOT_SVC) $(ROOT_SVC_CONFS) $(ROOT_JAIL) $(ROOT_BURROWOCI) $(ROOT_NEWIDMAP)
 # W25-S05: the set-user-id X server when the X disk is built
 ROOT_XSERVER := $(wildcard $(BUILD)/x11-root/bin/Xorg)
 MKROOT = python3 scripts/mkroot.py $(if $(ROOT_XSERVER),--xserver $(ROOT_XSERVER)) --extra $(BUILD)/root-lib

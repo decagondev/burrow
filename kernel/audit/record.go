@@ -44,6 +44,9 @@ type Subject struct {
 	TID   int    `json:"tid"`
 	TTY   string `json:"tty"`
 	UID   uint32 `json:"uid"`
+	// NSUID is the real uid as the process's user namespace names it,
+	// absent in the initial one (W41-S08; the ids above are the kernel's)
+	NSUID *uint32 `json:"ns_uid,omitempty"`
 	// CapEff is the writer's effective capabilities, never recorded:
 	// /dev/audit's control lines need CAP_AUDIT_CONTROL and its user
 	// records CAP_AUDIT_WRITE (W38-S01). A nil Subject is the kernel's.

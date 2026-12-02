@@ -35,8 +35,12 @@ func (f *FS) vmNode(rest []string) (node, error) {
 }
 
 // WriteFile takes "1", "2" or "3" for sys/vm/drop_caches (the VFS writes a
-// file whole); nothing else in /proc is written.
+// file whole) and, since W41-S08, sys/user/max_user_namespaces (user.go);
+// nothing else in /proc is written through it.
 func (f *FS) WriteFile(name string, data []byte, _ fs.FileMode, _ time.Time) error {
+	if name == maxUserNSPath {
+		return f.writeMaxUserNS(data)
+	}
 	if name != dropCachesPath {
 		return &fs.PathError{Op: "write", Path: name, Err: fs.ErrPermission}
 	}

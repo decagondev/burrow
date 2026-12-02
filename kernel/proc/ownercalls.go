@@ -63,7 +63,7 @@ func (p *Process) chmodAt(name string, bits uint32) int64 {
 		return -int64(syscall.EPERM)
 	}
 	mode := unixToMode(bits)
-	if a, _ := vfs.AttrOf(info); !c.capable(capFsetid) && !c.inGroup(a.GID) {
+	if a, _ := vfs.AttrOf(info); !c.capableOn(info, capFsetid) && !c.inGroup(a.GID) { // W41-S08: in its user namespace
 		mode &^= fs.ModeSetgid
 	}
 	if ptyNumber(name) >= 0 { // a pseudo-terminal's slave (W24-S03, ptyowner.go)
@@ -81,12 +81,23 @@ func (p *Process) chownAt(name string, uid, gid uint32, follow bool) int64 {
 		return 0
 	}
 	c := p.Cred()
+	var mapped bool
+	if uid != fsattr.Keep { // W41-S08: the ids are named in the caller's user namespace
+		if uid, mapped = c.userNS().toKernel(uid, false); !mapped {
+			return -int64(syscall.EINVAL)
+		}
+	}
+	if gid != fsattr.Keep {
+		if gid, mapped = c.userNS().toKernel(gid, true); !mapped {
+			return -int64(syscall.EINVAL)
+		}
+	}
 	info, err := p.statPath(name, follow)
 	if err != nil {
 		return errno(err)
 	}
 	a, _ := vfs.AttrOf(info)
-	if !c.capable(capChown) && (!c.isOwner(info) || uid != fsattr.Keep && uid != a.UID || gid != fsattr.Keep && gid != a.GID && !c.inGroup(gid)) {
+	if !c.capableOn(info, capChown) && (!c.isOwner(info) || uid != fsattr.Keep && uid != a.UID || gid != fsattr.Keep && gid != a.GID && !c.inGroup(gid)) {
 		return -int64(syscall.EPERM)
 	}
 	if ptyNumber(name) >= 0 { // a pseudo-terminal's slave (W24-S03, ptyowner.go)

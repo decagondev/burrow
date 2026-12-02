@@ -23,19 +23,19 @@ var pidFiles = []struct {
 	{"cmdline", fileMode, func(_ *FS, p *Proc) []byte { return nulList(p.Cmdline) }},
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},
-	{"gid_map", fileMode, func(*FS, *Proc) []byte { return []byte(initialIDMap) }},                                 // W41-S01: the initial namespace's (S08: user namespaces)
+	{"gid_map", 0o644, func(_ *FS, p *Proc) []byte { return []byte(orDefault(p.GIDMap, initialIDMap)) }},           // W41-S08: written through kernel/proc (idmap.go)
 	{"loginuid", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.LoginUID), 10)) }}, // W37-S02: written through kernel/proc (loginuid.go)
 	{"maps", fileMode, func(_ *FS, p *Proc) []byte { return []byte(maps(p)) }},
 	{"mem", 0o600, func(*FS, *Proc) []byte { return nil }},                                           // W35-S02: opened by kernel/proc (ptracemem.go)
 	{"mountinfo", fileMode, func(f *FS, p *Proc) []byte { return []byte(mountinfo(f.mountsOf(p))) }}, // W39-S01
 	{"mounts", fileMode, func(f *FS, p *Proc) []byte { return []byte(mounts(f.mountsOf(p))) }},
 	{"oom_score_adj", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.Itoa(p.OOMScoreAdj) + "\n") }}, // W41-S05: written through kernel/proc (oomscore.go)
-	{"setgroups", fileMode, func(*FS, *Proc) []byte { return []byte("allow\n") }},                               // W41-S01
+	{"setgroups", 0o644, func(_ *FS, p *Proc) []byte { return []byte(orDefault(p.Setgroups, "allow\n")) }},      // W41-S01
 	{"sessionid", fileMode, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.SessionID), 10)) }},
 	{"stat", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statLine(p)) }},
 	{"statm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statm(p)) }},
 	{"status", fileMode, func(f *FS, p *Proc) []byte { return []byte(status(p, f.st.CPUs)) }},
-	{"uid_map", fileMode, func(*FS, *Proc) []byte { return []byte(initialIDMap) }}, // W41-S01
+	{"uid_map", 0o644, func(_ *FS, p *Proc) []byte { return []byte(orDefault(p.UIDMap, initialIDMap)) }}, // W41-S01
 }
 
 // systemFiles are the files at the root.
@@ -56,8 +56,16 @@ var systemFiles = []struct {
 type Randomizer interface{ Randomizes() bool }
 
 // initialIDMap is uid_map and gid_map in the initial user namespace: every
-// id maps to itself (W41-S01; a namespace's own maps come with S08).
+// id maps to itself (W41-S01; a namespace's own maps since S08).
 const initialIDMap = "         0          0 4294967295\n"
+
+// orDefault is s, or def when s is empty.
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
 
 // kernelFiles are sys/kernel's, each one line.
 var kernelFiles = []struct {

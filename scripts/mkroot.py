@@ -47,7 +47,13 @@ SPECIAL = {  # path: (mode, uid, gid)
     'etc/dropbear': (0o040700, 0, 0),  # W24-S02: dropbear -R makes its host keys here
     'usr/bin/Xfbdev': (0o104755, 0, 0),  # W25-S05: set-uid root, as TinyX needs to start for a user
     'usr/bin/Xorg': (0o104755, 0, 0),  # W32-S01: the same for Xorg 21.1 (/opt/x11/bin/X prefers it)
+    'bin/newuidmap': (0o104755, 0, 0),  # W41-S08: set-uid root, as shadow-utils' helpers are (in /bin: login's PATH)
+    'bin/newgidmap': (0o104755, 0, 0),
 }
+# W41-S08: the ids a user may map into its user namespaces through
+# newuidmap and newgidmap (rootless podman's), as distributions give them
+SUBIDS = 'burrow:100000:65536\n'
+
 # /etc/profile, read by every login shell (the console's login, dropbear's
 # sessions): /opt/net holds the NETDATA disk's programs (W24); W25-S05: the
 # variables of the data disks' .env files (which the kernel gives programs
@@ -113,6 +119,9 @@ def etc_files(etc_src, etc, player=False):
             f.write('%s:x:%d:%d:%s:%s:/bin/sh\n' % (name, uid, gid, name, home))
         for name, uid, home in SYSTEM_USERS:
             f.write('%s:x:%d:%d:%s:%s:/bin/false\n' % (name, uid, uid, name, home))
+    for name in ('subuid', 'subgid'):  # W41-S08
+        with open(os.path.join(etc, name), 'w') as f:
+            f.write(SUBIDS)
     with open(os.path.join(etc, 'group'), 'w') as f:
         for name, _, gid, _, _ in USERS:
             f.write('%s:x:%d:\n' % (name, gid))

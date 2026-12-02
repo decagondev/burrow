@@ -86,6 +86,9 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 		if !isComm {
 			cf, e, isComm = p.openOOM(name) // W41-S05 (oomscore.go)
 		}
+		if !isComm {
+			cf, e, isComm = p.openIDMap(name) // W41-S08 (idmap.go)
+		}
 		if isComm {
 			if e < 0 {
 				return e

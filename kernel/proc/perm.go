@@ -48,8 +48,9 @@ func (c *Cred) isOwner(info fs.FileInfo) bool {
 }
 
 // owns says whether c owns the file or holds CAP_FOWNER (chmod, utimes,
-// sticky directories).
-func (c *Cred) owns(info fs.FileInfo) bool { return c.isOwner(info) || c.capable(capFowner) }
+// sticky directories); since W41-S08 in its user namespace, over a file
+// whose owner and group have names there (capableOn, userns.go).
+func (c *Cred) owns(info fs.FileInfo) bool { return c.isOwner(info) || c.capableOn(info, capFowner) }
 
 // allows says whether c may do want (mayRead|mayWrite|mayExec) to the
 // file: its class's bits, else generic_permission's capabilities.
@@ -67,11 +68,11 @@ func (c *Cred) allows(info fs.FileInfo, want uint32) bool {
 	case bits&want == want:
 		return true
 	case info.IsDir():
-		return c.capable(capDACOverride) || want&mayWrite == 0 && c.capable(capDACReadSearch)
-	case c.capable(capDACOverride) && (want&mayExec == 0 || perm&0o111 != 0):
+		return c.capableOn(info, capDACOverride) || want&mayWrite == 0 && c.capableOn(info, capDACReadSearch)
+	case c.capableOn(info, capDACOverride) && (want&mayExec == 0 || perm&0o111 != 0):
 		return true
 	}
-	return want&^mayRead == 0 && c.capable(capDACReadSearch)
+	return want&^mayRead == 0 && c.capableOn(info, capDACReadSearch)
 }
 
 // passesAll says whether c may search and read any directory (the walk's

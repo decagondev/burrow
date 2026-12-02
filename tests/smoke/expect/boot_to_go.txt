@@ -16,7 +16,7 @@ BURROW:NUCLEUS:OK
 # W35-S01: /bin/stoptest one more; W35-S02: /bin/ptracetest
 # W37-S01: /bin/randtest one more; W37-S02: /bin/audittest
 # W37-S03: /bin/auditctl, and /etc/audit with stig.rules and pci.rules
-[initrd] INFO: tarfs: 90 files, 7 directories
+[initrd] INFO: tarfs: 91 files, 7 directories
 BURROW:GO:OK goroutine says 42
 [go-selftest] sleep ok
 [go-selftest] language ok

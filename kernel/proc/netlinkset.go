@@ -74,7 +74,7 @@ func nicNamed(st *stack.Stack, name string, index int32) (tcpip.NICID, bool) {
 
 // change applies one rtnetlink request of type typ; its errno (0: done).
 func (s *netlinkSock) change(typ, flags uint16, body []byte) syscall.Errno {
-	if c := s.p.Cred(); !c.capable(capNetAdmin) {
+	if c := s.p.Cred(); !c.nsCapable(s.ns.owner, capNetAdmin) { // W41-S08: in the namespace's owner
 		return syscall.EPERM
 	}
 	ns := s.ns // W41-S07: the socket's namespace, not its maker's now
@@ -337,7 +337,7 @@ func (p *Process) flagsIoctlNIC(st *stack.Stack, req uint64, name string, arg ui
 		binary.LittleEndian.PutUint16(b[:], f)
 		return errno(p.mem.CopyOut(arg+ifNameBytes, b[:]))
 	}
-	if c := p.Cred(); !c.capable(capNetAdmin) {
+	if c := p.Cred(); !c.nsCapable(p.netNS().owner, capNetAdmin) { // W41-S08
 		return -int64(syscall.EPERM)
 	}
 	var b [2]byte

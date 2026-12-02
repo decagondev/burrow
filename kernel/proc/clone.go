@@ -47,12 +47,26 @@ func (t *Thread) clone(flags, stack, parentTID, childTID, tls, pidfdVA uint64, n
 		var j *Jail
 		if flags&cloneNewAll != 0 { // W39-S02: the child's own namespaces
 			c := t.p.Cred()
+			if flags&cloneNewUser != 0 { // W41-S08: the child's, owning its other new parts
+				if flags&cloneFS != 0 {
+					return -int64(syscall.EINVAL)
+				}
+				ns, err := newUserNS(&c, t.p.root() != "/")
+				if err != nil {
+					return errno(err)
+				}
+				c.enterUserNS(ns)
+			}
 			if e := mayNamespace(&c, flags); e != 0 {
 				return e
 			}
 			var err error
-			if j, err = t.p.newJail(flags); err != nil {
+			if j, err = t.p.newJail(flags, c.User); err != nil {
 				return errno(err)
+			}
+			j.user = c.User
+			if flags&cloneNewUser == 0 {
+				j.user = nil
 			}
 		}
 		if flags&cloneNewNet == 0 && t.net.Load() != nil { // W41-S07: in the forking thread's network namespace
@@ -190,7 +204,14 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 		c.pidns = kids
 	}
 	c.cg.Store(p.cg.Load()) // W39-S04: the parent's cgroup
-	c.jailPtr.Store(j)      // W39-S02
+	var newUser *userNS     // W41-S08: a new user namespace is the child's cred's
+	if j != nil && j.user != nil {
+		newUser = j.user
+		cj := *j
+		cj.user = nil
+		j = &cj
+	}
+	c.jailPtr.Store(j) // W39-S02
 	c.nice = p.nice
 	for r, l := range p.rlims {
 		if c.rlims == nil {
@@ -201,6 +222,9 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail) int64 {
 	c.ctty, c.noCtty = p.ctty, p.noCtty
 	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
 	c.cred = p.cred.clone()
+	if newUser != nil {
+		c.cred.enterUserNS(newUser)
+	}
 	c.auid, c.ses = p.auid, p.ses // W37-S02: a login session's children stay in it
 	c.actions = p.actions         // pending signals are not inherited
 	c.undumpable = p.undumpable   // the mm's flag, as Linux copies it (W35-S02)

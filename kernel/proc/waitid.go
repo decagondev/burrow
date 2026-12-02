@@ -228,8 +228,9 @@ func siginfo(w waited, p *Process) []byte {
 		status = uint32(w.note>>8) & 0xFF
 	}
 	le.PutUint32(b[8:], code)
-	le.PutUint32(b[16:], uint32(w.seen))       // si_pid, as the waiter names it (W39-S03)
-	le.PutUint32(b[20:], c.Cred().UID[idReal]) // si_uid (W19-S03)
+	le.PutUint32(b[16:], uint32(w.seen)) // si_pid, as the waiter names it (W39-S03)
+	wc := p.Cred()
+	le.PutUint32(b[20:], wc.userNS().fromKernel(c.Cred().UID[idReal], false)) // si_uid (W19-S03), as the waiter names it (W41-S08)
 	le.PutUint32(b[24:], status)
 	return b
 }

@@ -8,7 +8,11 @@ package proc
 // names; joining a mount namespace moves the root and cwd to its "/"),
 // pivot_root(2), and the descriptor /proc/<pid>/ns/<kind> opens (fstat's
 // inode is the part's number; NS_GET_NSTYPE). Never lets a process without
-// CAP_SYS_ADMIN make or join a part. Docs: docs/04-plan/waves/WAVE-39-jails.md.
+// CAP_SYS_ADMIN make or join a part: since W41-S08 in its own user
+// namespace to make one, and in the part's owner too to join it; a user
+// namespace is made by anyone and joined with CAP_SYS_ADMIN in it, by a
+// process of one thread (userns.go). Docs: docs/04-plan/waves/WAVE-39-jails.md,
+// WAVE-41-oci-podman.md (S08).
 
 import (
 	"io/fs"
@@ -32,29 +36,65 @@ func sysUnshareFn(t *Thread, a [6]uint64) (int64, bool) {
 	switch {
 	case flags&^uint64(cloneNewAll|unshareNoops) != 0:
 		return ok(-int64(syscall.EINVAL))
-	case mayNamespace(&c, flags) != 0:
-		return ok(mayNamespace(&c, flags))
 	case flags&cloneNewAll == 0:
 		return ok(0)
-	case t.ownNet(flags): // W41-S07 (threadnet.go)
+	}
+	if flags&cloneNewUser != 0 { // W41-S08: first, so it owns the other new parts
+		if p.threadCount() > 1 {
+			return ok(-int64(syscall.EINVAL)) // as Linux: a process of one thread
+		}
+		ns, err := newUserNS(&c, p.root() != "/")
+		if err != nil {
+			return ok(errno(err))
+		}
+		c.enterUserNS(ns)
+	}
+	if e := mayNamespace(&c, flags); e != 0 {
+		return ok(e)
+	}
+	owner := c.User
+	if t.ownNet(flags) { // W41-S07 (threadnet.go)
 		ns, err := p.sys.newNetNS()
 		if err != nil {
 			return ok(errno(err))
 		}
+		ns.owner = owner
 		t.setNet(ns)
+		return ok(0)
+	}
+	if flags&cloneNewAll&^cloneNewUser == 0 {
+		p.setUser(&c)
 		return ok(0)
 	}
 	if flags&cloneNewNet != 0 { // the process's new namespace is the thread's too
 		t.setNet(nil)
 	}
-	j, err := p.newJail(flags)
+	j, err := p.newJail(flags, owner)
 	if err != nil {
 		return ok(errno(err))
+	}
+	if flags&cloneNewUser != 0 {
+		p.setUser(&c)
 	}
 	old := p.netNS()
 	p.jailPtr.Store(j)
 	p.moveNet(old)
 	return ok(0)
+}
+
+// setUser gives p c's user namespace and the capabilities that came with
+// it (W41-S08).
+func (p *Process) setUser(c *Cred) {
+	p.mu.Lock()
+	p.cred.User, p.cred.Caps, p.cred.Secure = c.User, c.Caps, c.Secure
+	p.mu.Unlock()
+}
+
+// threadCount is how many threads p has.
+func (p *Process) threadCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.threads)
 }
 
 // nsFile is what /proc/<pid>/ns/<kind> opens: a part of that process's jail.
@@ -63,8 +103,9 @@ type nsFile struct {
 	kind string
 	flag uint64
 	id   uint64
-	pid  *pidNS // a pid or pid_for_children link's space (W39-S03)
-	net  *netNS // a net link's namespace (W39-S06)
+	pid  *pidNS  // a pid or pid_for_children link's space (W39-S03)
+	net  *netNS  // a net link's namespace (W39-S06)
+	user *userNS // a user link's namespace (W41-S08)
 }
 
 func (f *nsFile) Read([]byte) (int, error) { return 0, syscall.EINVAL }
@@ -145,6 +186,9 @@ func (p *Process) nsFD(name string) (*file, int64) {
 			if j.net != nil {
 				nf.net, nf.id = j.net, j.net.id
 			}
+		case "user": // W41-S08
+			qc := q.Cred()
+			nf.user = qc.userNS()
 		}
 		d := newFile(nf, nil)
 		return d, 0
@@ -162,12 +206,13 @@ func sysSetnsFn(t *Thread, a [6]uint64) (int64, bool) {
 	c := p.Cred()
 	var from *Jail
 	var flags uint64
+	var user *userNS // W41-S08
 	switch f := d.f.(type) {
 	case *nsFile:
 		if nstype != 0 && nstype != f.flag {
 			return ok(-int64(syscall.EINVAL))
 		}
-		from, flags = f.jail, f.flag
+		from, flags, user = f.jail, f.flag, f.user
 		if f.pid != nil { // W39-S03: the children's namespace, one at or below the caller's
 			from = &Jail{pid: f.pid}
 		}
@@ -176,6 +221,8 @@ func sysSetnsFn(t *Thread, a [6]uint64) (int64, bool) {
 			return ok(-int64(syscall.EINVAL))
 		}
 		from, flags = f.target.jail(), nstype
+		tc := f.target.Cred()
+		user = tc.userNS()
 		if nstype&cloneNewPID != 0 {
 			fj := *from
 			fj.pid = f.target.pidSpace()
@@ -184,14 +231,37 @@ func sysSetnsFn(t *Thread, a [6]uint64) (int64, bool) {
 	default:
 		return ok(-int64(syscall.EINVAL))
 	}
-	if e := mayNamespace(&c, flags); e != 0 || !c.capable(capSysAdmin) {
-		if e == 0 {
-			e = -int64(syscall.EPERM)
+	if flags&cloneNewAll&^(cloneNewServed|cloneNewUser) != 0 {
+		return ok(-int64(syscall.EINVAL)) // the time namespace
+	}
+	if flags&cloneNewUser != 0 { // W41-S08: Linux's userns_install, before the others
+		switch {
+		case user == c.userNS(), p.threadCount() > 1:
+			return ok(-int64(syscall.EINVAL))
+		case !c.nsCapable(user, capSysAdmin):
+			return ok(-int64(syscall.EPERM))
 		}
-		return ok(e)
+		c.enterUserNS(user)
+	}
+	if others := flags &^ cloneNewUser; others != 0 {
+		if !c.nsCapable(c.User, capSysAdmin) {
+			return ok(-int64(syscall.EPERM))
+		}
+		for _, o := range from.owners(others) {
+			if !c.nsCapable(o, capSysAdmin) {
+				return ok(-int64(syscall.EPERM))
+			}
+		}
 	}
 	if flags&cloneNewPID != 0 && (from.pid == nil || !from.pid.under(p.pidSpace())) {
 		return ok(-int64(syscall.EINVAL)) // a pid namespace not below the caller's
+	}
+	if flags&cloneNewUser != 0 {
+		p.setUser(&c)
+		if flags == cloneNewUser {
+			return ok(0)
+		}
+		flags &^= cloneNewUser
 	}
 	if t.ownNet(flags) { // W41-S07 (threadnet.go)
 		n := from.net
@@ -225,7 +295,7 @@ func sysPivotRootFn(p *Process, a [6]uint64) (int64, bool) {
 	c := p.Cred()
 	v, isV := p.files().(pivoter)
 	switch {
-	case !c.capable(capSysAdmin):
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin): // W41-S08: in the mount namespace's owner
 		return ok(-int64(syscall.EPERM))
 	case !isV:
 		return ok(-int64(syscall.EINVAL))
