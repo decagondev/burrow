@@ -226,7 +226,8 @@ func (p *Process) exit(code, sig int, reason string) {
 	g := p.cgroupOf()              // W39-S04: its task leaves the group's count
 	g.Tree().UnchargePids(g, 1)
 	g.Tree().Leave(p.PID, g)
-	p.netNS().leave() // W39-S06: the last one out ends a namespace of its own
+	dropThreadNets(threads) // W41-S07 (threadnet.go); p.threads was emptied above
+	p.netNS().leave()       // W39-S06: the last one out ends a namespace of its own
 	close(p.done)
 	how, status := int32(cldExited), int32(p.exitCode)
 	if p.termSig != 0 {

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S07: podman's networks
+Did:       podman's bridge networks work with netavark's nftables driver and aardvark-dns, unchanged: containers on the default network and a second one reach each other by name and the host through the masquerade, a published port is fetched by the host through QEMU's forward, host and none networks, an internal network cut off from outside, and nothing left behind by `podman network rm`. `make pod-smoke` has a third boot for it.
+Surprise:  Linux keeps a network namespace per thread and podman depends on it: it unshares on a locked thread that then dies, so Burrow's per-process namespaces moved all of podman into the container's network (`proc/threadnet.go` gives a thread its own). gVisor's nftables lacked plain sets, marks and `ct mark`, kept `__set%d` as a name and looked a batch's set ids up as handles (patched in `kernel/vendor-patches`). And glibc in a container found two old gaps: its loader through `/lib64` at "/" (BUG-0140) and overlay files with no `ReadAt` (BUG-0141).
+Learned:   Logging gVisor's refusals (`[nft]` lines) turned "Not supported" from nft into the exact expression each time; the thread-level namespace was only visible by logging which tid bound which namespace.
+Suite:     make ACCEL=kvm test-par: 159 jobs, 24 failed on a loaded host (131 min); 21 passed alone, and the other three found two faults in this slice's thread namespaces, fixed before the commit: /proc/<pid>/ns shows the leader thread's (oci-smoke's linux_ns_path), and a process's exit and execve give up its threads' own namespaces (jail-demo-smoke: a jail exec's join kept web's namespace and its veth alive); then jail-demo and oci-smoke on 1 and 4 CPUs, jail-, pod- and svc-smoke pass.
+Next:      S08, user namespaces.
+Links:     W41, BUG-0140, BUG-0141
+
 ## 2026-12-01 — W41-S06: nftables
 Did:       `nft` works on Burrow: `NETLINK_NETFILTER` sockets answered by gVisor's own nftables on every network namespace's stack, the message handling adapted from gVisor's sentry, `/proc/sys/net` per namespace. `make nft-smoke` runs one script on the host and on Burrow: three namespaces on veth, a ruleset with a verdict map, DNAT, masquerade and conntrack, its JSON round trip, a refused batch; Burrow's 37 lines are the host's.
 Surprise:  Most of the work was found by comparing with Linux, not written: gVisor's nftables dumps tables and chains in map order, sends GETGEN's numbers in host order and cannot dump its nat expression at all (so `nft -j -f` refused its own listing); its safecopy, under `syserr`, panics at start unless `rt_sigaction` returns the runtime's handler (BUG-0138); and every veth had read as up since W39, so busybox `ip link set up` was a no-op (BUG-0139).

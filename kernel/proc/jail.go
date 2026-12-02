@@ -111,7 +111,7 @@ func (j *Jail) part(kind string, p *Process) uint64 {
 		}
 		return nsFirst("cgroup")
 	case "net":
-		return p.netNS().id
+		return p.leaderNet().id // W41-S07: the leader thread's, as Linux's /proc/<pid>/ns
 	case "pid":
 		return p.pidSpace().id
 	case "pid_for_children":

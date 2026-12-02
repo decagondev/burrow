@@ -25,7 +25,7 @@ func (s *netlinkSock) nfAnswer(b []byte) ([][]byte, error) {
 		comm = s.p.main.nameLocked()
 	}
 	s.p.mu.Unlock()
-	answers, e := nfnl.Handle(nfnl.Request{Stack: s.p.network(), Port: s.pid, PID: uint32(s.p.out(s.p.PID)),
+	answers, e := nfnl.Handle(nfnl.Request{Stack: s.ns.stack(), Port: s.pid, PID: uint32(s.p.out(s.p.PID)),
 		Comm: comm, Admin: c.capable(capNetAdmin)}, b)
 	if e != 0 {
 		return nil, syscall.Errno(e)

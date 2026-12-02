@@ -1025,6 +1025,9 @@ type NftSetBackend interface {
 type nftSet struct {
 	// name represents the unique name for this set.
 	name string
+	// txID is the NFTA_SET_ID its batch gave it (Burrow, W41-S07,
+	// kernel/vendor-patches): later messages of the batch name it by this.
+	txID uint32
 	// keyType represents the type of key; i.e. IPv4, IPv6, port, etc.
 	keyType uint32
 	// dataType represents the type of data; i.e. VERDICT or DATA.

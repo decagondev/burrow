@@ -4,8 +4,10 @@ package netstack
 // a stack (bridge0, with the jails' gateway address), and veth ends
 // enslaved to it are its ports: a frame from a port or from the bridge's
 // own NIC goes to the port its destination MAC was last seen on, else to
-// every other port and the NIC. An enslaved end leaves its stack (Linux:
-// a bridge port has no addresses of its own). Docs: WAVE-39-jails.md (S07).
+// every other port and the NIC. An enslaved end stays a NIC of its stack,
+// as a Linux port is a link (W41-S07: netavark brings it up by index), but
+// its stack's frames go nowhere and its peer's go to the bridge. Docs:
+// WAVE-39-jails.md (S07).
 
 import (
 	"context"
@@ -49,15 +51,26 @@ func NewBridge(st *stack.Stack, name string) (*Bridge, error) {
 // NIC is where the bridge's own interface is.
 func (b *Bridge) NIC() (*stack.Stack, tcpip.NICID) { return b.st, b.nic }
 
-// Enslave makes e a port: out of its stack, its peer's frames to the bridge.
+// Enslave makes e a port: its peer's frames go to the bridge.
 func (b *Bridge) Enslave(e *VethEnd) {
-	e.Detach()
 	b.mu.Lock()
 	b.ports[e] = true
 	b.mu.Unlock()
 	e.mu.Lock()
 	e.master = func(frame []byte) { b.forward(frame, e) }
+	e.bridge = b
 	e.mu.Unlock()
+}
+
+// Ports are the ends enslaved to b.
+func (b *Bridge) Ports() []*VethEnd {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]*VethEnd, 0, len(b.ports))
+	for e := range b.ports {
+		out = append(out, e)
+	}
+	return out
 }
 
 // Release takes e off the bridge (it is then attached nowhere).
@@ -71,7 +84,7 @@ func (b *Bridge) Release(e *VethEnd) {
 	}
 	b.mu.Unlock()
 	e.mu.Lock()
-	e.master = nil
+	e.master, e.bridge = nil, nil
 	e.mu.Unlock()
 }
 

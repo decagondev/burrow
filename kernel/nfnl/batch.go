@@ -75,7 +75,7 @@ func (p *handler) receiveBatchMessage(ms *nlmsg.MessageSet, buf []byte) *syserr.
 	// We ensure that it is in host byte order before passing it for processing.
 	resID := nlmsg.NetToHostU16(nfGenMsg.ResourceID)
 	if err := p.processBatchMessage(buf, ms, hdr, resID); err != nil {
-		log.Debugf("Failed to process batch message: %v", err)
+		log.Warningf("refused a batch: %v", err)
 		dumpError(hdr, ms, err.GetError())
 	}
 
@@ -249,7 +249,7 @@ func (p *handler) processBatchMessage(buf []byte, ms *nlmsg.MessageSet, batchHdr
 		}
 
 		if subErr != nil {
-			log.Debugf("%s error: %s", hdr.NetFilterMsgType(), subErr)
+			log.Warningf("refused %s: %s", hdr.NetFilterMsgType(), subErr)
 			dumpError(hdr, ms, subErr.GetError())
 		} else if hdr.Flags&linux.NLM_F_ACK > 0 {
 			dumpAck(hdr, ms)

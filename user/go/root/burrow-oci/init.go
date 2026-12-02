@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,6 +26,15 @@ import (
 )
 
 const sysSetns = 308
+
+// init keeps the init's and exec's main goroutine on the leader thread
+// (W41-S07): their joins are that thread's, and /proc/<pid>/ns shows the
+// leader's, which runtime-tools reads between create and start.
+func init() {
+	if len(os.Args) > 1 && (os.Args[1] == "-init" || os.Args[1] == "-exec") {
+		runtime.LockOSThread()
+	}
+}
 
 func setns(path string, flag uintptr) error {
 	f, err := os.Open(path)
@@ -43,6 +53,9 @@ func initMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "burrow-oci -init: bad arguments")
 		return 70
 	}
+	// W41-S07: setns joins this thread alone, as Linux's, and the program is
+	// executed from it, so the whole of the init stays on one thread
+	runtime.LockOSThread()
 	bundle, stateDir, id, console := args[0], args[1], args[2], args[3]
 	n, _ := strconv.Atoi(args[4])
 	goF, ready := os.NewFile(uintptr(3+n), "go"), os.NewFile(uintptr(4+n), "ready")

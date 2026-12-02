@@ -77,7 +77,8 @@ func (p *Process) optString(va uint64) (string, error) {
 	return p.mem.CString(va, 4096)
 }
 
-func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
+func sysMountFn(t *Thread, a [6]uint64) (int64, bool) {
+	p := t.p
 	c := p.Cred()
 	m, isM := p.files().(mounter)
 	switch {
@@ -86,7 +87,7 @@ func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
 	case !isM:
 		return ok(-int64(syscall.ENOSYS))
 	}
-	target, err := p.at(uint64(atFDCWD&0xFFFFFFFF), a[1])
+	target, err := p.atBy(uint64(atFDCWD&0xFFFFFFFF), a[1], true, t.caller())
 	if err != nil {
 		return ok(errno(err))
 	}
@@ -95,7 +96,14 @@ func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(errno(err))
 	}
 	flags := a[3]
-	switch {
+	switch { // Linux's order (W41-S07: podman binds with MS_BIND|MS_SHARED|MS_REC)
+	case flags&msRemount != 0:
+		if !m.IsMountPoint(target) {
+			return ok(-int64(syscall.EINVAL))
+		}
+		return ok(errno(m.SetMountFlags(target, vfs.MountFlags(flags&msFlagsMask))))
+	case flags&msBind != 0:
+		return ok(t.bindMount(m, a[0], target, tinfo, flags&msRec != 0))
 	case flags&msPropagation != 0:
 		kind, one := propagationOf(flags)
 		if !one || !m.IsMountPoint(target) {
@@ -104,13 +112,6 @@ func sysMountFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(errno(m.SetPropagation(target, kind, flags&msRec != 0)))
 	case flags&msMove != 0:
 		return ok(-int64(syscall.EINVAL))
-	case flags&msRemount != 0:
-		if !m.IsMountPoint(target) {
-			return ok(-int64(syscall.EINVAL))
-		}
-		return ok(errno(m.SetMountFlags(target, vfs.MountFlags(flags&msFlagsMask))))
-	case flags&msBind != 0:
-		return ok(p.bindMount(m, a[0], target, tinfo, flags&msRec != 0))
 	}
 	return ok(p.newMount(m, a, target, tinfo, vfs.MountFlags(flags&msFlagsMask)))
 }
@@ -132,8 +133,15 @@ func propagationOf(flags uint64) (vfs.Propagation, bool) {
 
 // bindMount mounts what srcVA names again at target (a file onto a file, a
 // directory onto a directory).
-func (p *Process) bindMount(m mounter, srcVA uint64, target string, tinfo fs.FileInfo, rec bool) int64 {
-	src, err := p.at(uint64(atFDCWD&0xFFFFFFFF), srcVA)
+func (t *Thread) bindMount(m mounter, srcVA uint64, target string, tinfo fs.FileInfo, rec bool) int64 {
+	p := t.p
+	// W41-S07 (nsbind.go): a namespace's link is bound itself, never followed
+	if ns, err := p.atBy(uint64(atFDCWD&0xFFFFFFFF), srcVA, false, t.caller()); err == nil {
+		if done, e := p.bindNS(m, ns, target, tinfo); done {
+			return e
+		}
+	}
+	src, err := p.atBy(uint64(atFDCWD&0xFFFFFFFF), srcVA, true, t.caller())
 	if err != nil {
 		return errno(err)
 	}
@@ -203,7 +211,14 @@ func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 	case flags&mntDetach == 0 && p.sys.mountBusy(target, p.jail().mnt):
 		return ok(-int64(syscall.EBUSY))
 	}
-	return ok(errno(m.Unmount(target, flags&mntDetach != 0)))
+	bound := p.nsBindAt(target)
+	if err := m.Unmount(target, flags&mntDetach != 0); err != nil {
+		return ok(errno(err))
+	}
+	if bound != nil {
+		bound.release()
+	}
+	return ok(0)
 }
 
 // mountBusy says whether a process of the mount namespace ns (W39-S02: the
@@ -272,6 +287,6 @@ func (p *Process) mayOpenMount(name string, info fs.FileInfo, exists bool, flags
 }
 
 func init() {
-	table[165] = sysMountFn
+	ttable[165] = sysMountFn // W41-S07: a thread's /proc/thread-self
 	table[166] = sysUmount2Fn
 }

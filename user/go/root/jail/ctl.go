@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -55,6 +56,9 @@ func execIn(args []string) int {
 		return fail(errors.New("usage: jail exec NAME -- COMMAND..."))
 	}
 	name, cmd := args[0], args[2:]
+	// W41-S07: a network namespace joined alone is this thread's, as
+	// Linux's, so the command is forked from the thread that joined it
+	runtime.LockOSThread()
 	pid, err := firstPid(name)
 	if err != nil {
 		return fail(err)

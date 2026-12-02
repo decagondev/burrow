@@ -1,0 +1,245 @@
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_ct.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_ct.go
+index a793c24..837c97b 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_ct.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_ct.go
+@@ -19,7 +19,6 @@ import (
+ 	"fmt"
+ 
+ 	"gvisor.dev/gvisor/pkg/abi/linux"
+-	"gvisor.dev/gvisor/pkg/log"
+ 	"gvisor.dev/gvisor/pkg/sentry/socket/netlink/nlmsg"
+ 	"gvisor.dev/gvisor/pkg/syserr"
+ 	"gvisor.dev/gvisor/pkg/tcpip"
+@@ -174,6 +173,9 @@ func (op *ctGet) evaluate(regs *registerSet, evalCtx opEvalCtx) {
+ 	clear(regs.data[start:end])
+ 
+ 	switch op.key {
++	case linux.NFT_CT_MARK: // Burrow (W41-S07, kernel/vendor-patches)
++		m, _ := pkt.ConnMark()
++		binary.NativeEndian.PutUint32(regs.data[start:end], m)
+ 	case linux.NFT_CT_STATE:
+ 		state := ctStateToNFTState(ctInfo.State)
+ 		binary.NativeEndian.PutUint32(regs.data[start:end], state)
+@@ -263,9 +265,8 @@ func (op *ctGet) Dump() ([]byte, *syserr.AnnotatedError) {
+ 
+ // Matches Linux net/netfilter/nft_ct.c:nft_ct_set_eval()
+ func (op *ctSet) evaluate(regs *registerSet, evalCtx opEvalCtx) {
+-	// TODO: b/531808852 - Implement ct set operation.
+-	log.Warningf("ctSet.evaluate is not implemented")
+-	regs.verdict = Verdict{Code: VC(linux.NFT_BREAK)}
++	// Burrow (W41-S07, kernel/vendor-patches): ct mark set, the one key initCTSet takes
++	evalCtx.pkt.SetConnMark(binary.NativeEndian.Uint32(regs.data[op.sregIdx : op.sregIdx+4]))
+ }
+ 
+ // GetExprName implements operation's ExprName interface.
+@@ -307,7 +308,19 @@ func (op *ctSet) destroy() {}
+ 
+ // initCTSet initializes a ct set operation.
+ func initCTSet(tab *Table, sreg uint8, attrs map[uint16]nlmsg.BytesView) (*ctSet, *syserr.AnnotatedError) {
+-	return nil, syserr.NewAnnotatedError(syserr.ErrNotSupported, "ct set operation is not supported")
++	// Burrow (W41-S07, kernel/vendor-patches): ct mark set, as netavark's DNAT asks
++	key, ok := AttrNetToHost[uint32](linux.NFTA_CT_KEY, attrs)
++	if !ok || key != linux.NFT_CT_MARK {
++		return nil, syserr.NewAnnotatedError(syserr.ErrNotSupported, "ct set operation is supported for the mark only")
++	}
++	if _, hasDir := attrs[linux.NFTA_CT_DIRECTION]; hasDir {
++		return nil, syserr.NewAnnotatedError(syserr.ErrInvalidArgument, "direction is not allowed for the mark")
++	}
++	sregIdx, err := regNumToIdx(sreg, 4)
++	if err != nil {
++		return nil, err
++	}
++	return &ctSet{key: key, sregIdx: sregIdx, dir: linux.IP_CT_DIR_MAX, len: 4}, nil
+ }
+ 
+ func ctKeyToLen(tab *Table, key uint32) (int, *syserr.AnnotatedError) {
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_lookup.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_lookup.go
+index 3274d7f..3c3ad27 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_lookup.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_lookup.go
+@@ -173,8 +173,8 @@ func initLookup(tab *Table, exprInfo ExprInfo) (*lookupOp, *syserr.AnnotatedErro
+ 		if !ok {
+ 			return nil, syserr.NewAnnotatedError(syserr.ErrNoFileOrDir, "NFTA_LOOKUP_SET_ID attribute not found")
+ 		}
+-		set, ok = tab.setHandles[uint64(setID)]
+-		if !ok {
++		set = tab.setByTxID(lookupAttrs, linux.NFTA_LOOKUP_SET_ID) // Burrow (W41-S07): the batch's id, not a handle
++		if ok = set != nil; !ok {
+ 			return nil, syserr.NewAnnotatedError(syserr.ErrNoFileOrDir, fmt.Sprintf("set with id %d not found", setID))
+ 		}
+ 	}
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_metaset.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_metaset.go
+index a645cb1..3c7ac6e 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_metaset.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nft_metaset.go
+@@ -15,6 +15,7 @@
+ package nftables
+ 
+ import (
++	"encoding/binary"
+ 	"fmt"
+ 
+ 	"gvisor.dev/gvisor/pkg/abi/linux"
+@@ -36,10 +37,10 @@ type metaSet struct {
+ func checkMetaKeySetCompatible(key metaKey) *syserr.AnnotatedError {
+ 	switch key {
+ 	// Supported meta keys.
+-	case linux.NFT_META_PKTTYPE:
++	case linux.NFT_META_PKTTYPE, linux.NFT_META_MARK: // Burrow (W41-S07): the mark too
+ 		return nil
+ 	// Should be supported but not yet implemented.
+-	case linux.NFT_META_MARK, linux.NFT_META_PRIORITY,
++	case linux.NFT_META_PRIORITY,
+ 		linux.NFT_META_NFTRACE, linux.NFT_META_SECMARK:
+ 
+ 		return syserr.NewAnnotatedError(syserr.ErrNotSupported, fmt.Sprintf("meta key %v is not supported", key))
+@@ -71,6 +72,9 @@ func (op metaSet) evaluate(regs *registerSet, evalCtx opEvalCtx) {
+ 	case linux.NFT_META_PKTTYPE:
+ 		evalCtx.pkt.PktType = tcpip.PacketType(src[0])
+ 		return
++	case linux.NFT_META_MARK: // Burrow (W41-S07, kernel/vendor-patches)
++		evalCtx.pkt.Mark = binary.NativeEndian.Uint32(src)
++		return
+ 	}
+ }
+ 
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_set.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_set.go
+index 9114085..38c8de9 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_set.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_set.go
+@@ -19,6 +19,8 @@ import (
+ 	"fmt"
+ 	"math"
+ 	"slices"
++	"strconv"
++	"strings"
+ 
+ 	"gvisor.dev/gvisor/pkg/abi/linux"
+ 	"gvisor.dev/gvisor/pkg/log"
+@@ -424,6 +426,26 @@ func (nf *NFTables) NewSet(attrs map[uint16]nlmsg.BytesView, family stack.Addres
+ 	}
+ 
+ 	setName := setNameBytes.String()
++	if id, ok := AttrNetToHost[uint32](linux.NFTA_SET_ID, attrs); ok { // Burrow (W41-S07): the batch's name for it
++		defer func() {
++			if s := tab.sets[setName]; s != nil {
++				for _, o := range tab.sets {
++					if o.txID == id {
++						o.txID = 0
++					}
++				}
++				s.txID = id
++			}
++		}()
++	}
++	if strings.Contains(setName, "%d") { // Burrow (W41-S07, kernel/vendor-patches): Linux's nf_tables_set_alloc_name
++		for i := 0; ; i++ {
++			if n := strings.Replace(setName, "%d", strconv.Itoa(i), 1); tab.sets[n] == nil {
++				setName = n
++				break
++			}
++		}
++	}
+ 	newSet := &nftSet{
+ 		name:       setName,
+ 		keyType:    keyType,
+@@ -463,11 +485,8 @@ func (nf *NFTables) NewSet(attrs map[uint16]nlmsg.BytesView, family stack.Addres
+ 		return syserr.NewAnnotatedError(syserr.ErrNotSupported, "NLM_F_CREATE is required for set creation")
+ 	}
+ 
+-	// TODO: b/505409691 - Support non-map sets.
+-	if setFlags&linux.NFT_SET_MAP == 0 {
+-		return syserr.NewAnnotatedError(syserr.ErrNotSupported, "only map sets are supported yet")
+-	}
+-
++	// Burrow (W41-S07, kernel/vendor-patches): a set that is no map is a
++	// map backend with no data; lookup without a dreg tests membership.
+ 	newSet.backend = nf.newSetMapBackend(int(keyLen), int(dataLen))
+ 	return nf.addSetToTable(tab, newSet)
+ }
+@@ -1008,6 +1027,9 @@ func (nf *NFTables) NewSetElements(atr nlmsg.AttrsView, family stack.AddressFami
+ 	setName := setNameBytes.String()
+ 	var set *nftSet
+ 	if set, ok = tab.sets[setName]; !ok {
++		set = tab.setByTxID(attrs, linux.NFTA_SET_ELEM_LIST_SET_ID) // Burrow (W41-S07): a set this batch made
++	}
++	if set == nil {
+ 		return syserr.NewAnnotatedError(syserr.ErrInvalidArgument, "set does not exist")
+ 	}
+ 
+@@ -1565,3 +1587,18 @@ func (nf *NFTables) newSetMapBackend(keyLen int, dataLen int) *setMapBackend {
+ 		m:       make(map[string]int),
+ 	}
+ }
++
++// setByTxID is the set the batch named by the NFTA_SET_ID in attrs[attr]
++// (Burrow, W41-S07, kernel/vendor-patches), nil for none.
++func (tab *Table) setByTxID(attrs map[uint16]nlmsg.BytesView, attr uint16) *nftSet {
++	id, ok := AttrNetToHost[uint32](attr, attrs)
++	if !ok || id == 0 {
++		return nil
++	}
++	for _, s := range tab.sets {
++		if s.txID == id {
++			return s
++		}
++	}
++	return nil
++}
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_types.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_types.go
+index 1ba75f0..0e529df 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_types.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/nftables/nftables_types.go
+@@ -1025,6 +1025,9 @@ type NftSetBackend interface {
+ type nftSet struct {
+ 	// name represents the unique name for this set.
+ 	name string
++	// txID is the NFTA_SET_ID its batch gave it (Burrow, W41-S07,
++	// kernel/vendor-patches): later messages of the batch name it by this.
++	txID uint32
+ 	// keyType represents the type of key; i.e. IPv4, IPv6, port, etc.
+ 	keyType uint32
+ 	// dataType represents the type of data; i.e. VERDICT or DATA.
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/conntrack.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/conntrack.go
+index 8d22c3f..b2eb35c 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/conntrack.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/conntrack.go
+@@ -160,6 +160,10 @@ type conn struct {
+ 	// reply is the tuple in reply direction.
+ 	reply tuple
+ 
++	// mark is the connection's mark, nftables' ct mark (Burrow, W41-S07,
++	// kernel/vendor-patches), as Linux's nf_conn.mark.
++	mark atomicbitops.Uint32
++
+ 	// TODO(b/341946753): Restore when netstack is savable.
+ 	finalizeOnce sync.Once `state:"nosave"`
+ 	// Holds a finalizeResult.
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packet_buffer.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packet_buffer.go
+index 092e1f0..b62bb8b 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packet_buffer.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packet_buffer.go
+@@ -501,6 +501,23 @@ func (pk *PacketBuffer) FillConnTrackInfo(opts ConnTrackInfoOpts, info *ConnTrac
+ 	return t.conn.FillConnTrackInfo(opts, info)
+ }
+ 
++// ConnMark is the mark of the packet's connection (Burrow, W41-S07); false
++// when the packet has none.
++func (pk *PacketBuffer) ConnMark() (uint32, bool) {
++	t := pk.tuple
++	if t == nil || t.conn == nil {
++		return 0, false
++	}
++	return t.conn.mark.Load(), true
++}
++
++// SetConnMark sets the mark of the packet's connection (Burrow, W41-S07).
++func (pk *PacketBuffer) SetConnMark(m uint32) {
++	if t := pk.tuple; t != nil && t.conn != nil {
++		t.conn.mark.Store(m)
++	}
++}
++
+ // IsReplyPacket returns whether the packet is a reply packet.
+ func (pk *PacketBuffer) IsReplyPacket() bool {
+ 	t := pk.tuple

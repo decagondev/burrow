@@ -501,6 +501,23 @@ func (pk *PacketBuffer) FillConnTrackInfo(opts ConnTrackInfoOpts, info *ConnTrac
 	return t.conn.FillConnTrackInfo(opts, info)
 }
 
+// ConnMark is the mark of the packet's connection (Burrow, W41-S07); false
+// when the packet has none.
+func (pk *PacketBuffer) ConnMark() (uint32, bool) {
+	t := pk.tuple
+	if t == nil || t.conn == nil {
+		return 0, false
+	}
+	return t.conn.mark.Load(), true
+}
+
+// SetConnMark sets the mark of the packet's connection (Burrow, W41-S07).
+func (pk *PacketBuffer) SetConnMark(m uint32) {
+	if t := pk.tuple; t != nil && t.conn != nil {
+		t.conn.mark.Store(m)
+	}
+}
+
 // IsReplyPacket returns whether the packet is a reply packet.
 func (pk *PacketBuffer) IsReplyPacket() bool {
 	t := pk.tuple

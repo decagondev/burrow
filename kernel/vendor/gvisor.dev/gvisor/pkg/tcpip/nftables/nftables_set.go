@@ -19,6 +19,8 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"gvisor.dev/gvisor/pkg/abi/linux"
 	"gvisor.dev/gvisor/pkg/log"
@@ -424,6 +426,26 @@ func (nf *NFTables) NewSet(attrs map[uint16]nlmsg.BytesView, family stack.Addres
 	}
 
 	setName := setNameBytes.String()
+	if id, ok := AttrNetToHost[uint32](linux.NFTA_SET_ID, attrs); ok { // Burrow (W41-S07): the batch's name for it
+		defer func() {
+			if s := tab.sets[setName]; s != nil {
+				for _, o := range tab.sets {
+					if o.txID == id {
+						o.txID = 0
+					}
+				}
+				s.txID = id
+			}
+		}()
+	}
+	if strings.Contains(setName, "%d") { // Burrow (W41-S07, kernel/vendor-patches): Linux's nf_tables_set_alloc_name
+		for i := 0; ; i++ {
+			if n := strings.Replace(setName, "%d", strconv.Itoa(i), 1); tab.sets[n] == nil {
+				setName = n
+				break
+			}
+		}
+	}
 	newSet := &nftSet{
 		name:       setName,
 		keyType:    keyType,
@@ -463,11 +485,8 @@ func (nf *NFTables) NewSet(attrs map[uint16]nlmsg.BytesView, family stack.Addres
 		return syserr.NewAnnotatedError(syserr.ErrNotSupported, "NLM_F_CREATE is required for set creation")
 	}
 
-	// TODO: b/505409691 - Support non-map sets.
-	if setFlags&linux.NFT_SET_MAP == 0 {
-		return syserr.NewAnnotatedError(syserr.ErrNotSupported, "only map sets are supported yet")
-	}
-
+	// Burrow (W41-S07, kernel/vendor-patches): a set that is no map is a
+	// map backend with no data; lookup without a dreg tests membership.
 	newSet.backend = nf.newSetMapBackend(int(keyLen), int(dataLen))
 	return nf.addSetToTable(tab, newSet)
 }
@@ -1008,6 +1027,9 @@ func (nf *NFTables) NewSetElements(atr nlmsg.AttrsView, family stack.AddressFami
 	setName := setNameBytes.String()
 	var set *nftSet
 	if set, ok = tab.sets[setName]; !ok {
+		set = tab.setByTxID(attrs, linux.NFTA_SET_ELEM_LIST_SET_ID) // Burrow (W41-S07): a set this batch made
+	}
+	if set == nil {
 		return syserr.NewAnnotatedError(syserr.ErrInvalidArgument, "set does not exist")
 	}
 
@@ -1564,4 +1586,19 @@ func (nf *NFTables) newSetMapBackend(keyLen int, dataLen int) *setMapBackend {
 		dataLen: dataLen,
 		m:       make(map[string]int),
 	}
+}
+
+// setByTxID is the set the batch named by the NFTA_SET_ID in attrs[attr]
+// (Burrow, W41-S07, kernel/vendor-patches), nil for none.
+func (tab *Table) setByTxID(attrs map[uint16]nlmsg.BytesView, attr uint16) *nftSet {
+	id, ok := AttrNetToHost[uint32](attr, attrs)
+	if !ok || id == 0 {
+		return nil
+	}
+	for _, s := range tab.sets {
+		if s.txID == id {
+			return s
+		}
+	}
+	return nil
 }

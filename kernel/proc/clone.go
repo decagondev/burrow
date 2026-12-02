@@ -55,6 +55,12 @@ func (t *Thread) clone(flags, stack, parentTID, childTID, tls, pidfdVA uint64, n
 				return errno(err)
 			}
 		}
+		if flags&cloneNewNet == 0 && t.net.Load() != nil { // W41-S07: in the forking thread's network namespace
+			if j == nil {
+				j = t.p.jail()
+			}
+			j = t.threadJail(j)
+		}
 		pid := t.forkOnto(stack, cloneEvent(flags), nr, j) // on the stack it was given (BUG-0028)
 		if pid > 0 && flags&clonePidfd != 0 {
 			return t.p.outID(t.p.forkPidfd(int(pid), pidfdVA))

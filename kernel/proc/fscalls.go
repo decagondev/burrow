@@ -39,6 +39,7 @@ var fsMagic = map[string]uint64{
 	"devpts":  0x1cd1,     // DEVPTS_SUPER_MAGIC
 	"mqueue":  0x19800202, // MQUEUE_MAGIC
 	"vfat":    0x4d44,     // MSDOS_SUPER_MAGIC
+	"nsfs":    0x6e736673, // NSFS_MAGIC (W41-S07: a namespace bound onto a path)
 }
 
 type spaceFS interface {

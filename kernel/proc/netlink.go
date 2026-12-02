@@ -8,7 +8,9 @@ package proc
 // MSG_DONTWAIT right after finds the answer, as on Linux; each answer is
 // one datagram. No multicast groups and no changes: everything else is
 // NLMSG_ERROR EOPNOTSUPP. Also SIOCGIFINDEX and SIOCGIFNAME on any socket
-// (if_nametoindex and if_indextoname). Docs: POSIX_COVERAGE.md.
+// (if_nametoindex and if_indextoname). Since W41-S07 a socket reads and
+// changes the network namespace it was made in, and rtnlview.go answers
+// more of rtnetlink. Docs: POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -31,7 +33,8 @@ const (
 
 type netlinkSock struct {
 	sys   *System
-	p     *Process // its maker: whose namespace it reads and changes (W39-S06)
+	p     *Process // its maker (W39-S06)
+	ns    *netNS   // W41-S07: the namespace it was made in, which it reads and changes, as Linux's
 	mu    sync.Mutex
 	queue [][]byte
 	more  chan struct{} // closed when an answer is queued
@@ -40,7 +43,7 @@ type netlinkSock struct {
 }
 
 // netlinkSocket is socket(AF_NETLINK, SOCK_RAW or SOCK_DGRAM, NETLINK_ROUTE).
-func (p *Process) netlinkSocket(a [6]uint64) int64 {
+func (p *Process) netlinkSocket(ns *netNS, a [6]uint64) int64 {
 	typ := int(a[1]) &^ (sockNonblock | sockCloexec)
 	if typ != sockRaw && typ != sockDgram {
 		return -int64(syscall.ESOCKTNOSUPPORT)
@@ -48,7 +51,8 @@ func (p *Process) netlinkSocket(a [6]uint64) int64 {
 	if a[2] != netlinkRoute && a[2] != netlinkNetfilter {
 		return -int64(syscall.EPROTONOSUPPORT)
 	}
-	s := &netlinkSock{sys: p.sys, p: p, more: make(chan struct{}), pid: uint32(p.PID), proto: int(a[2])}
+	s := &netlinkSock{sys: p.sys, p: p, ns: ns, more: make(chan struct{}), pid: uint32(p.PID), proto: int(a[2])}
+	s.ns.enter() // the socket keeps its namespace, as Linux's
 	f := newFile(s, nil)
 	f.flags = oRDWR
 	if a[1]&sockNonblock != 0 {
@@ -77,7 +81,7 @@ func (p *Process) netlinkFD(fd uint64) (*netlinkSock, *file) {
 
 // nics is every interface of the network stack, in index order.
 func (s *netlinkSock) nics() []nicView {
-	st := s.p.network() // W39-S06: its maker's network namespace
+	st := s.ns.stack() // W41-S07: the socket's own namespace
 	if st == nil {
 		return nil
 	}
@@ -85,6 +89,7 @@ func (s *netlinkSock) nics() []nicView {
 	for id, info := range st.NICInfo() {
 		n := nicView{index: int32(id), name: info.Name, mac: []byte(info.LinkAddress), mtu: info.MTU,
 			up: info.Flags.Running, loopback: info.Flags.Loopback} // BUG-0139: not Flags.Up, always true
+		s.ns.describe(&n) // W41-S07: kind, peer and master (rtnlview.go)
 		for _, pa := range info.ProtocolAddresses {
 			fam := afInet
 			if pa.AddressWithPrefix.Address.Len() == 16 {
@@ -108,7 +113,7 @@ func (s *netlinkSock) WriteCancel(b []byte, _ <-chan struct{}) (int, error) {
 			return 0, err
 		}
 	} else {
-		answers = nlAnswer(b, s.nics(), s.pid, s.change)
+		answers = nlAnswer(b, nlView{nics: s.nics(), routes: s.routes()}, s.pid, s.change)
 	}
 	s.mu.Lock()
 	s.queue = append(s.queue, answers...)
@@ -154,7 +159,7 @@ func (s *netlinkSock) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) 
 func (s *netlinkSock) Read(b []byte) (int, error)  { return s.ReadCancel(b, nil) }
 func (s *netlinkSock) Write(b []byte) (int, error) { return s.WriteCancel(b, nil) }
 func (s *netlinkSock) Stat() (fs.FileInfo, error)  { return sockInfo{}, nil }
-func (s *netlinkSock) Close() error                { return nil }
+func (s *netlinkSock) Close() error                { s.ns.leave(); return nil }
 
 // Poll: readable with an answer queued, always writable.
 func (s *netlinkSock) Poll() (int16, <-chan struct{}) {

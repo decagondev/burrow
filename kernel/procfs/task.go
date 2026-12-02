@@ -67,13 +67,16 @@ func (f *FS) taskNode(p *Proc, a fsattr.Attr, rest []string) (node, error) {
 			task = &p.Tasks[i]
 		}
 	}
+	if task != nil && len(rest) >= 2 && rest[1] == "ns" { // W41-S07: a thread's namespaces are its process's
+		return f.nsNode(p, a, rest[2:])
+	}
 	if task == nil || len(rest) > 2 {
 		return node{}, fs.ErrNotExist
 	}
 	tp := threadView(p, task)
 	a.Ino = inoTask | uint64(p.PID)<<24 | uint64(tid)<<4
 	if len(rest) == 1 {
-		return f.dir(rest[0], a, func() []string { return taskFiles }), nil
+		return f.dir(rest[0], a, func() []string { return append(taskFiles[:len(taskFiles):len(taskFiles)], "ns") }), nil
 	}
 	for i, name := range taskFiles {
 		if name != rest[1] {

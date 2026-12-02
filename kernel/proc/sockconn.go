@@ -17,6 +17,9 @@ func sysConnectFn(t *Thread, a [6]uint64) (int64, bool) {
 	if is, f := p.inetFD(a[0]); is != nil {
 		return ok(t.inetConnect(is, f, a[1], a[2]))
 	}
+	if ns, _ := p.netlinkFD(a[0]); ns != nil { // W41-S07: netavark's netlink-sys
+		return ok(p.netlinkConnect(a[1], a[2]))
+	}
 	s, f, e := p.socket(a[0])
 	if e < 0 {
 		return ok(e)

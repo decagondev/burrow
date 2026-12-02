@@ -26,8 +26,8 @@ const (
 	unshareNoops = cloneFS | cloneFiles | cloneSysvsem | cloneThread | cloneSighand | cloneVM
 )
 
-func sysUnshareFn(p *Process, a [6]uint64) (int64, bool) {
-	flags := a[0]
+func sysUnshareFn(t *Thread, a [6]uint64) (int64, bool) {
+	p, flags := t.p, a[0]
 	c := p.Cred()
 	switch {
 	case flags&^uint64(cloneNewAll|unshareNoops) != 0:
@@ -36,6 +36,16 @@ func sysUnshareFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(mayNamespace(&c, flags))
 	case flags&cloneNewAll == 0:
 		return ok(0)
+	case t.ownNet(flags): // W41-S07 (threadnet.go)
+		ns, err := p.sys.newNetNS()
+		if err != nil {
+			return ok(errno(err))
+		}
+		t.setNet(ns)
+		return ok(0)
+	}
+	if flags&cloneNewNet != 0 { // the process's new namespace is the thread's too
+		t.setNet(nil)
 	}
 	j, err := p.newJail(flags)
 	if err != nil {
@@ -89,7 +99,15 @@ func nsLink(kind string, id uint64) string { return kind + ":[" + strconv.Format
 // nsFD is the description /proc/<pid>/ns/<kind> (a link-free io/fs path)
 // opens, nil for any other name; -EACCES when the caller may not trace pid.
 func (p *Process) nsFD(name string) (*file, int64) {
+	if d := p.boundNS(name); d != nil { // W41-S07: a namespace bound onto a path
+		return d, 0
+	}
 	parts := strings.Split(name, "/")
+	tid := 0
+	if len(parts) == 6 && parts[2] == "task" { // W41-S07: a thread's are its process's, but its own network
+		tid, _ = strconv.Atoi(parts[3])
+		parts = []string{parts[0], parts[1], parts[4], parts[5]}
+	}
 	if len(parts) != 4 || parts[2] != "ns" || p.kindOf(name) != "proc" {
 		return nil, 0
 	}
@@ -109,6 +127,13 @@ func (p *Process) nsFD(name string) (*file, int64) {
 			return nil, -int64(syscall.EACCES)
 		}
 		j := q.jail()
+		who := q.PID // W41-S07: /proc/<pid>/ns is the leader thread's, as Linux's
+		if tid != 0 {
+			who = p.procPID(name, tid)
+		}
+		if t := q.threadOf(who); t != nil {
+			j = t.threadJail(j)
+		}
 		nf := &nsFile{jail: j, kind: k.name, flag: k.flag, id: j.part(k.name, q)}
 		switch k.name {
 		case "pid":
@@ -117,6 +142,9 @@ func (p *Process) nsFD(name string) (*file, int64) {
 			nf.pid = j.kids(q)
 		case "net":
 			nf.net = q.netNS()
+			if j.net != nil {
+				nf.net, nf.id = j.net, j.net.id
+			}
 		}
 		d := newFile(nf, nil)
 		return d, 0
@@ -124,7 +152,8 @@ func (p *Process) nsFD(name string) (*file, int64) {
 	return nil, 0
 }
 
-func sysSetnsFn(p *Process, a [6]uint64) (int64, bool) {
+func sysSetnsFn(t *Thread, a [6]uint64) (int64, bool) {
+	p := t.p
 	d := p.fds.get(a[0])
 	nstype := a[1]
 	if d == nil {
@@ -163,6 +192,17 @@ func sysSetnsFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	if flags&cloneNewPID != 0 && (from.pid == nil || !from.pid.under(p.pidSpace())) {
 		return ok(-int64(syscall.EINVAL)) // a pid namespace not below the caller's
+	}
+	if t.ownNet(flags) { // W41-S07 (threadnet.go)
+		n := from.net
+		if n == nil {
+			n = p.sys.rootNet()
+		}
+		t.setNet(n)
+		return ok(0)
+	}
+	if flags&cloneNewNet != 0 {
+		t.setNet(nil)
 	}
 	old := p.netNS()
 	p.jailPtr.Store(p.jail().joined(from, flags))
@@ -228,7 +268,7 @@ func (p *Process) moveNet(old *netNS) {
 }
 
 func init() {
-	table[272] = sysUnshareFn
-	table[308] = sysSetnsFn
+	ttable[272] = sysUnshareFn // W41-S07: a thread's own network namespace
+	ttable[308] = sysSetnsFn
 	table[155] = sysPivotRootFn
 }

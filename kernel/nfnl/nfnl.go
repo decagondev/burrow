@@ -13,6 +13,7 @@
 package nfnl
 
 import (
+	"strings"
 	"syscall"
 	"time"
 
@@ -135,7 +136,12 @@ func dumpAck(hdr linux.NetlinkMessageHeader, ms *nlmsg.MessageSet) {
 // to the serial line around the console's queue and splits its lines.
 type logTo func(format string, args ...any)
 
-func (f logTo) Emit(_ int, _ log.Level, _ time.Time, format string, args ...any) { f(format, args...) }
+func (f logTo) Emit(_ int, _ log.Level, _ time.Time, format string, args ...any) {
+	if strings.Contains(format, "Dump() is not implemented") { // exprkeep.go dumps those (W41-S07)
+		return
+	}
+	f(format, args...)
+}
 
 // SetLog routes gVisor's warnings to f (the kernel's log, as "nft").
 func SetLog(f func(format string, args ...any)) {

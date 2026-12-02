@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0141: an overlay's files had no ReadAt, so glibc could not map its libraries
+- Found: 2026-12-01, W41-S07's pod-smoke network boot: busybox's own image (glibc, dynamic) in a container stopped at "error while loading shared libraries: libm.so.6: failed to map segment from shared object".
+- Severity: major (no program could `mmap` or `pread` a file of an overlay mount: every glibc container, and any program reading at an offset).
+- Root cause: `fs/overlay`'s `Open` wrapped the layer's file in `statAs` (for the overlay's own `Stat`), which hides every method but `fs.File`'s; `mmapFile` wants an `io.ReaderAt` and answers `ENODEV` without one. musl's alpine programs never met it: their loader is libc itself, and the kernel maps the program.
+- Fix: a layer file that reads at an offset is wrapped in `statAtAs`, which passes `ReadAt` and `Seek` through (`kernel/fs/overlay/write.go`).
+- Regression: `TestBug0141FilesReadAt` (`kernel/fs/overlay`); `make pod-smoke`'s network boot runs busybox's glibc image.
+
+### BUG-0140: a dynamic program's interpreter was not found through a link at "/"
+- Found: 2026-12-01, W41-S07: the same image's `/bin/sh` failed with "elf: interpreter /lib64/ld-linux-x86-64.so.2: not a directory" (its `/lib64` is a link to `lib`).
+- Severity: major (every program whose interpreter path crosses a link, at the root a container's `pivot_root` leaves: glibc's `/lib64`).
+- Root cause: `loadInterp` walked the interpreter's path with links only for a process under `chroot` (W39-S01); at "/" it opened the path as it was, and io/fs does not follow links on the way.
+- Fix: the path is always resolved by the walker (`kernel/proc/system.go`).
+- Regression: `make pod-smoke`'s network boot (busybox's image under `pivot_root`).
+
 ### BUG-0139: every veth read as up, so busybox `ip link set ... up` changed nothing
 - Found: 2026-12-01, W41-S06's nft-smoke: in namespaces wired by busybox `ip`, every fetch and ping was "Network unreachable", though `ip addr` showed the links `UP` with their addresses.
 - Severity: major (a link brought up by busybox `ip`, or by any tool that reads the flags before setting them, stayed disabled: no route through it was ever used).

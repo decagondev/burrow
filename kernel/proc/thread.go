@@ -16,10 +16,11 @@ import (
 
 // Thread is one thread of a process.
 type Thread struct {
-	name string // its comm (comm.go); "" is the program's base name
-	p    *Process
-	nt   uint64 // the nucleus thread
-	TID  int    // the Linux thread id
+	name      string // its comm (comm.go); "" is the program's base name
+	p         *Process
+	nt        uint64 // the nucleus thread
+	TID       int    // the Linux thread id
+	threadNet        // W41-S07: its own network namespace (threadnet.go)
 
 	// guarded by p.mu
 	sigMask     uint64 // blocked signals
@@ -176,6 +177,7 @@ func (t *Thread) exitThread(code int) {
 		return
 	}
 	t.threadGone(code) // W35-S03: its tracer hears (ptraceevent.go)
+	t.setNet(nil)      // W41-S07: its own network namespace, if any
 	if clear != 0 {    // CLONE_CHILD_CLEARTID: pthread_join waits on this word
 		if p.mem.CopyOut(clear, []byte{0, 0, 0, 0}) == nil {
 			s.futexWake(p.mem, clear, 1, ^uint32(0), false) // a shared futex, as Linux wakes clear_child_tid

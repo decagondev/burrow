@@ -11,6 +11,7 @@ package overlay
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"path"
 	"syscall"
@@ -62,6 +63,9 @@ func (o *FS) Open(name string) (fs.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	if ra, isRA := file.(io.ReaderAt); isRA { // BUG-0141: mmap and pread need ReadAt
+		return statAtAs{statAs{file, info}, ra}, nil
+	}
 	return statAs{file, info}, nil
 }
 
@@ -80,6 +84,23 @@ type statAs struct {
 }
 
 func (s statAs) Stat() (fs.FileInfo, error) { return s.info, nil }
+
+// statAtAs is statAs of a file that reads at an offset (BUG-0141: glibc's
+// loader maps its libraries, which an overlay file without ReadAt refused).
+type statAtAs struct {
+	statAs
+	ra io.ReaderAt
+}
+
+func (s statAtAs) ReadAt(b []byte, off int64) (int, error) { return s.ra.ReadAt(b, off) }
+
+// Seek passes through when the layer's file seeks.
+func (s statAtAs) Seek(off int64, whence int) (int64, error) {
+	if sk, isSk := s.statAs.File.(io.Seeker); isSk {
+		return sk.Seek(off, whence)
+	}
+	return 0, syscall.ESPIPE
+}
 
 // change runs op under the lock, with name's errors as a PathError.
 func (o *FS) change(op, name string, fn func() error) error {

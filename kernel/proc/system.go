@@ -378,8 +378,8 @@ func (s *System) loadInterp(mem *Mem, img *Image, root string, files fs.FS) erro
 		return fmt.Errorf("elf: interpreter %q is not an absolute path", img.Interp)
 	}
 	name := img.Interp[1:]
-	if r, isR := files.(resolver); isR && root != "/" {
-		res, err := r.ResolveAs(root+img.Interp, true, vfs.Caller{Root: vfs.Clean(root)}, nil)
+	if r, isR := files.(resolver); isR { // BUG-0140: links on the way (glibc's /lib64 -> lib) at "/" too
+		res, err := r.ResolveAs(path.Join(root, img.Interp), true, vfs.Caller{Root: vfs.Clean(root)}, nil)
 		if err != nil {
 			return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
 		}

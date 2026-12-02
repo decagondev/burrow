@@ -10,6 +10,7 @@ package overlay_test
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"sort"
 	"strings"
@@ -237,5 +238,26 @@ func TestReadOnlyOverlay(t *testing.T) {
 		if !errors.Is(err, syscall.EROFS) {
 			t.Errorf("a change: %v, want EROFS", err)
 		}
+	}
+}
+
+// BUG-0141: a file of the overlay reads at an offset, as glibc's loader
+// maps its libraries and pread reads, from the lower layer and the upper.
+func TestBug0141FilesReadAt(t *testing.T) {
+	o := mount(t, layers(t), true)
+	for _, name := range []string{"a", "f1", "d/x", "d/y"} {
+		f, err := o.Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ra, isRA := f.(io.ReaderAt)
+		if !isRA {
+			t.Fatalf("%s: no ReadAt", name)
+		}
+		b := make([]byte, 1)
+		if n, err := ra.ReadAt(b, 1); n != 1 || err != nil {
+			t.Errorf("%s: ReadAt(1) = %d, %v", name, n, err)
+		}
+		f.Close()
 	}
 }

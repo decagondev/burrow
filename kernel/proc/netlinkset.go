@@ -13,7 +13,6 @@ package proc
 
 import (
 	"encoding/binary"
-	"fmt"
 	"net/netip"
 	"slices"
 	"syscall"
@@ -74,11 +73,11 @@ func nicNamed(st *stack.Stack, name string, index int32) (tcpip.NICID, bool) {
 }
 
 // change applies one rtnetlink request of type typ; its errno (0: done).
-func (s *netlinkSock) change(typ uint16, body []byte) syscall.Errno {
+func (s *netlinkSock) change(typ, flags uint16, body []byte) syscall.Errno {
 	if c := s.p.Cred(); !c.capable(capNetAdmin) {
 		return syscall.EPERM
 	}
-	ns := s.p.netNS()
+	ns := s.ns // W41-S07: the socket's namespace, not its maker's now
 	st := ns.stack()
 	if st == nil {
 		return syscall.ENODEV
@@ -88,7 +87,7 @@ func (s *netlinkSock) change(typ uint16, body []byte) syscall.Errno {
 		if len(body) < ifinfoBytes {
 			return syscall.EINVAL
 		}
-		return s.link(ns, st, typ, body)
+		return s.link(ns, st, typ, flags, body)
 	case rtmNewaddr, rtmDeladdr:
 		return s.addr(st, typ, body)
 	case rtmNewroute, rtmDelroute:
@@ -97,25 +96,17 @@ func (s *netlinkSock) change(typ uint16, body []byte) syscall.Errno {
 	return syscall.EOPNOTSUPP
 }
 
-func (s *netlinkSock) link(ns *netNS, st *stack.Stack, typ uint16, body []byte) syscall.Errno {
+func (s *netlinkSock) link(ns *netNS, st *stack.Stack, typ, reqFlags uint16, body []byte) syscall.Errno {
 	le := binary.LittleEndian
 	index, flags, chg := int32(le.Uint32(body[4:])), le.Uint32(body[8:]), le.Uint32(body[12:])
 	a := attrs(body[ifinfoBytes:])
 	name := cstr(a[iflaIfname])
 	nic, found := nicNamed(st, name, index)
-	if typ == rtmNewlink && !found {
-		info := attrs(a[iflaLinkinfo])
-		if cstr(info[iflaInfoKind]) == "bridge" { // W39-S07
-			return s.makeBridge(ns, st, name)
-		}
-		if cstr(info[iflaInfoKind]) != "veth" {
-			return syscall.EOPNOTSUPP
-		}
-		peer := ""
-		if d := attrs(info[iflaInfoData])[vethInfoPeer]; len(d) >= ifinfoBytes {
-			peer = cstr(attrs(d[ifinfoBytes:])[iflaIfname])
-		}
-		return s.makeVeth(ns, st, name, peer)
+	switch {
+	case typ == rtmNewlink && found && reqFlags&nlmFExcl != 0: // W41-S07
+		return syscall.EEXIST
+	case typ == rtmNewlink && !found:
+		return s.newLink(ns, st, name, a)
 	}
 	if !found {
 		return syscall.ENODEV
@@ -165,34 +156,6 @@ func setUp(st *stack.Stack, nic tcpip.NICID, up bool) syscall.Errno {
 	if err != nil {
 		return syscall.EINVAL
 	}
-	return 0
-}
-
-func (s *netlinkSock) makeVeth(ns *netNS, st *stack.Stack, name, peer string) syscall.Errno {
-	free := func(skip string) string {
-		for i := 0; ; i++ {
-			n := fmt.Sprintf("veth%d", i)
-			if _, used := nicNamed(st, n, 0); !used && n != skip {
-				return n
-			}
-		}
-	}
-	if name == "" {
-		name = free("")
-	}
-	if peer == "" {
-		peer = free(name)
-	}
-	if _, used := nicNamed(st, peer, 0); used || peer == name {
-		return syscall.EEXIST
-	}
-	x, y := netstack.NewVeth(name, peer)
-	if x.Attach(st) != nil || y.Attach(st) != nil {
-		x.Delete()
-		return syscall.EINVAL
-	}
-	s.sys.keepVeth(ns, x)
-	s.sys.keepVeth(ns, y)
 	return 0
 }
 

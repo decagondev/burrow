@@ -32,11 +32,11 @@ const (
 // at and atNoFollow (lookup.go, W19-S05) resolve the names of these calls.
 
 func sysOpenFn(t *Thread, a [6]uint64) (int64, bool) {
-	return ok(t.p.openAtCancel(uint64(atFDCWD&0xFFFFFFFF), a[0], int(a[1]), uint32(a[2]), t.cancel()))
+	return ok(t.p.openAtNet(uint64(atFDCWD&0xFFFFFFFF), a[0], int(a[1]), uint32(a[2]), t.cancel(), t.netNS(), t.caller()))
 }
 
 func sysOpenatFn(t *Thread, a [6]uint64) (int64, bool) {
-	return ok(t.p.openAtCancel(a[0], a[1], int(a[2]), uint32(a[3]), t.cancel()))
+	return ok(t.p.openAtNet(a[0], a[1], int(a[2]), uint32(a[3]), t.cancel(), t.netNS(), t.caller()))
 }
 
 // openAt opens or creates (with mode, less the umask) a file; since W19-S04
@@ -49,12 +49,18 @@ func (p *Process) openAt(dirfd, nameVA uint64, flags int, mode uint32) int64 {
 // openAtCancel is openAt whose wait for a named pipe's other side a
 // signal (cancel) ends.
 func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, cancel <-chan struct{}) int64 {
+	return p.openAtNet(dirfd, nameVA, flags, mode, cancel, p.netNS(), p.caller())
+}
+
+// openAtNet is openAtCancel by the thread who, whose network namespace is
+// net (W41-S07: /proc/sys/net is that namespace's, /proc/thread-self who's).
+func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel <-chan struct{}, net *netNS, who vfs.Caller) int64 {
 	follow := flags&oNofollow == 0 && flags&(oCreat|oExcl) != oCreat|oExcl // O_EXCL creates the link's own name
 	// /proc/<pid>/fd/N of a pipe, socket or the like: the same description (W23-S03)
-	if res, done := p.openProcFD(dirfd, nameVA, flags); done {
+	if res, done := p.openProcFD(dirfd, nameVA, flags, who); done {
 		return res
 	}
-	name, err := p.atFollow(dirfd, nameVA, follow)
+	name, err := p.atBy(dirfd, nameVA, follow, who)
 	if err != nil {
 		return errno(err)
 	}
@@ -97,7 +103,7 @@ func (p *Process) openAtCancel(dirfd, nameVA uint64, flags int, mode uint32, can
 	if res, isCg := p.openCgroup(name, flags); isCg { // a cgroup2 file (W39-S04, cgfiles.go)
 		return res
 	}
-	if res, isNet := p.openSysctl(name, flags); isNet { // /proc/sys/net (W41-S06, sysctlnet.go)
+	if res, isNet := p.openSysctl(name, flags, net); isNet { // /proc/sys/net (W41-S06, sysctlnet.go)
 		return res
 	}
 	if isShmPath(name) { // POSIX shared memory (W18-S03)

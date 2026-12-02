@@ -1776,7 +1776,8 @@ pod-census: pod-images
 	tests/regression/census-pod.sh $(BUILD)
 # W41-S01: make pod-smoke (in make test): podman on go-unix.img, a fresh
 # ext2 root and the PODDATA disk on virtio-blk (tests/smoke/keys/pod.keys);
-# W41-S05 a second boot runs containers through burrow-oci (pod-run.keys).
+# W41-S05 a second boot runs containers through burrow-oci (pod-run.keys),
+# and since W41-S07 a third their networks (pod-net.keys).
 POD_DRIVES = -drive file=$(OUT)/pod-root.img,format=raw,if=ide,index=1,media=disk $(call virtio_drive,$(BUILD)/pod-data.img)
 pod-smoke:
 	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory pod-smoke-run; \
@@ -1795,6 +1796,13 @@ pod-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/pod-data.img
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/pod-run-root.img >/dev/null \
 		&& echo "POD RUN DISK PASS (e2fsck after containers ran)" \
 		|| { echo "POD DISK FAIL: e2fsck rejects $(OUT)/pod-run-root.img"; exit 1; }
+	# W41-S07: podman's networks (tests/smoke/keys/pod-net.keys; the host fetches a published port, tests/smoke/pod-host.py)
+	cp $(BUILD)/root-test.img $(OUT)/pod-net-root.img
+	MEM=1G QEMU="$(QEMU)" SMOKE_OUT=$(OUT) POD_HOST=1 POD_KEYS=tests/smoke/keys/pod-net.keys POD_EXPECT=tests/smoke/expect/pod-net.txt \
+		tests/smoke/pod-smoke.sh $(BUILD)/go-unix.img $(OUT)/pod-net-root.img $(BUILD)/pod-data.img 700
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/pod-net-root.img >/dev/null \
+		&& echo "POD NET DISK PASS (e2fsck after the networks were removed)" \
+		|| { echo "POD DISK FAIL: e2fsck rejects $(OUT)/pod-net-root.img"; exit 1; }
 # W41-S05: make oci-tests builds the runtime spec's validation programs
 # (opencontainers/runtime-tools, pinned; scripts/oci-tests.sh) into
 # build/oci-tests; make oci-smoke (in make test) runs them as root on

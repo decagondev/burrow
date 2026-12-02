@@ -173,8 +173,8 @@ func initLookup(tab *Table, exprInfo ExprInfo) (*lookupOp, *syserr.AnnotatedErro
 		if !ok {
 			return nil, syserr.NewAnnotatedError(syserr.ErrNoFileOrDir, "NFTA_LOOKUP_SET_ID attribute not found")
 		}
-		set, ok = tab.setHandles[uint64(setID)]
-		if !ok {
+		set = tab.setByTxID(lookupAttrs, linux.NFTA_LOOKUP_SET_ID) // Burrow (W41-S07): the batch's id, not a handle
+		if ok = set != nil; !ok {
 			return nil, syserr.NewAnnotatedError(syserr.ErrNoFileOrDir, fmt.Sprintf("set with id %d not found", setID))
 		}
 	}

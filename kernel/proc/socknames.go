@@ -138,12 +138,13 @@ func (p *Process) putSockaddr(name string, va, lenVA uint64) int64 {
 }
 
 // socket(domain, type, protocol); AF_INET and AF_INET6 are inetcalls.go's.
-func sysSocketFn(p *Process, a [6]uint64) (int64, bool) {
+func sysSocketFn(t *Thread, a [6]uint64) (int64, bool) {
+	p := t.p
 	if a[0] == afInet || a[0] == afInet6 {
-		return ok(p.inetSocket(a))
+		return ok(p.inetSocket(t.netNS(), a)) // W41-S07: the thread's namespace
 	}
 	if a[0] == afNetlink { // W29-S04
-		return ok(p.netlinkSocket(a))
+		return ok(p.netlinkSocket(t.netNS(), a))
 	}
 	typ, e := sockType(a[0], a[1], a[2])
 	if e < 0 {
@@ -260,11 +261,11 @@ func (e *sockEnd) unlisten() {
 
 func init() {
 	for nr, h := range map[uint64]handler{
-		41: sysSocketFn, 49: sysBindFn, 50: sysListenFn, 51: sysGetsocknameFn, 52: sysGetpeernameFn,
+		49: sysBindFn, 50: sysListenFn, 51: sysGetsocknameFn, 52: sysGetpeernameFn,
 	} {
 		table[nr] = h
 	}
-	for nr, h := range map[uint64]thandler{42: sysConnectFn, 43: sysAcceptFn, 288: sysAccept4Fn} {
+	for nr, h := range map[uint64]thandler{41: sysSocketFn, 42: sysConnectFn, 43: sysAcceptFn, 288: sysAccept4Fn} {
 		ttable[nr] = h
 	}
 }

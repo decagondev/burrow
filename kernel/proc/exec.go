@@ -86,6 +86,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		return execErrno(err)
 	}
 	t.endOthers()
+	t.netToProcess() // W41-S07 (threadnet.go)
 	if err := s.nu.SetSpace(t.nt, im.mem.Space()); err != nil {
 		im.mem.Close()
 		return errno(err)
@@ -183,7 +184,8 @@ func (t *Thread) endOthers() {
 		}
 	}
 	p.mu.Unlock()
-	p.endThreads(others) // their CPU time stays the process's (W23-S02)
+	p.endThreads(others)   // their CPU time stays the process's (W23-S02)
+	dropThreadNets(others) // W41-S07 (threadnet.go)
 	s.mu.Lock()
 	for _, o := range others {
 		delete(s.byTID, o.nt)

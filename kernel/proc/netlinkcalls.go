@@ -72,6 +72,25 @@ func (t *Thread) netlinkRecvmsg(s *netlinkSock, f *file, a [6]uint64, h msghdr, 
 
 // bind(fd, sockaddr_nl, len): the port id must be 0 or the process's;
 // groups are not kept (no events are ever sent).
+// netlinkConnect takes a peer that is the kernel (port 0), the only one a
+// netlink socket here talks to (W41-S07: netavark connects before it sends).
+func (p *Process) netlinkConnect(va, n uint64) int64 {
+	if n < 12 {
+		return -int64(syscall.EINVAL)
+	}
+	var b [12]byte
+	if err := p.mem.CopyIn(va, b[:]); err != nil {
+		return errno(err)
+	}
+	switch {
+	case binary.LittleEndian.Uint16(b[:]) != afNetlink:
+		return -int64(syscall.EINVAL)
+	case binary.LittleEndian.Uint32(b[4:]) != 0:
+		return -int64(syscall.ECONNREFUSED)
+	}
+	return 0
+}
+
 func (p *Process) netlinkBind(s *netlinkSock, va, n uint64) int64 {
 	if n < 12 {
 		return -int64(syscall.EINVAL)

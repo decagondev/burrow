@@ -32,6 +32,13 @@ func (p *Process) caller() vfs.Caller {
 	return vfs.Caller{PID: p.PID, TID: p.PID, Root: vfs.Clean(p.root())} // W39-S01: chroot
 }
 
+// caller is the walker's caller for t (W41-S07: /proc/thread-self is t's).
+func (t *Thread) caller() vfs.Caller {
+	c := t.p.caller()
+	c.TID = t.TID
+	return c
+}
+
 // rawPath is name as the walker takes it: from the root for an absolute
 // name, else after the cwd (AT_FDCWD) or the directory open at dirfd.
 func (p *Process) rawPath(dirfd uint64, name string) (string, error) {
@@ -55,6 +62,12 @@ func (p *Process) rawPath(dirfd uint64, name string) (string, error) {
 // lookupAs resolves raw as c may (search permission on every directory),
 // following a final link when follow is set.
 func (p *Process) lookupAs(c *Cred, raw string, follow bool) (string, error) {
+	return p.lookupBy(c, raw, follow, p.caller())
+}
+
+// lookupBy is lookupAs for the caller who (W41-S07: a thread, whose
+// /proc/thread-self is its own).
+func (p *Process) lookupBy(c *Cred, raw string, follow bool, who vfs.Caller) (string, error) {
 	if seen, in := seenFrom(p.root(), "/"+cleanPath(raw)); in { // W39-S01: as the root sees it
 		if name := cleanPath(seen); isShmPath(name) || isPTYPath(name) {
 			return name, nil // /dev/shm and /dev/pts are tables, not directories of the tree
@@ -65,7 +78,7 @@ func (p *Process) lookupAs(c *Cred, raw string, follow bool) (string, error) {
 		name := cleanPath(raw)
 		return name, p.search(c, name)
 	}
-	return r.ResolveAs(raw, follow, p.caller(), func(_ string, info fs.FileInfo) error {
+	return r.ResolveAs(raw, follow, who, func(_ string, info fs.FileInfo) error {
 		if !c.allows(info, mayExec) {
 			return syscall.EACCES
 		}
@@ -75,6 +88,11 @@ func (p *Process) lookupAs(c *Cred, raw string, follow bool) (string, error) {
 
 // atFollow resolves the name at nameVA for an *at call.
 func (p *Process) atFollow(dirfd, nameVA uint64, follow bool) (string, error) {
+	return p.atBy(dirfd, nameVA, follow, p.caller())
+}
+
+// atBy is atFollow for the caller who (W41-S07).
+func (p *Process) atBy(dirfd, nameVA uint64, follow bool, who vfs.Caller) (string, error) {
 	name, err := p.mem.CString(nameVA, 4096)
 	if err != nil {
 		return "", err
@@ -84,7 +102,7 @@ func (p *Process) atFollow(dirfd, nameVA uint64, follow bool) (string, error) {
 		return "", err
 	}
 	c := p.Cred()
-	return p.lookupAs(&c, raw, follow)
+	return p.lookupBy(&c, raw, follow, who)
 }
 
 // at resolves a name, following a final link (open, stat, chdir, ...).

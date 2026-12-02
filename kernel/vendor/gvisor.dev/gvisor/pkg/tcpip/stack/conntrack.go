@@ -160,6 +160,10 @@ type conn struct {
 	// reply is the tuple in reply direction.
 	reply tuple
 
+	// mark is the connection's mark, nftables' ct mark (Burrow, W41-S07,
+	// kernel/vendor-patches), as Linux's nf_conn.mark.
+	mark atomicbitops.Uint32
+
 	// TODO(b/341946753): Restore when netstack is savable.
 	finalizeOnce sync.Once `state:"nosave"`
 	// Holds a finalizeResult.

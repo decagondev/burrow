@@ -1,0 +1,33 @@
+# Ordered markers for make pod-smoke's network boot (W41-S07,
+# tests/smoke/keys/pod-net.keys). Append-only.
+pod: pulled
+inet 10.88.0.2/16
+default via 10.88.0.1
+pod: default
+pod: outside page
+pod: outside
+inner bridge true
+net2 bridge false
+podman bridge false
+pod: created
+pod: web by name
+pod: dns
+pod: web resolved
+pod: lookup
+8000/tcp -> 0.0.0.0:8080
+pod: published
+pod: the host fetched it
+pod: fetched
+table inet netavark
+pod: dnat rule
+pod: rules
+inet 10.0.2.15
+pod: links 1
+pod: host none
+pod: inner page
+pod: inner cut off
+pod: internal
+pod: networks podman
+pod: rules left 0
+pod: netns left 0
+pod: removed

@@ -24,8 +24,8 @@ import (
 // openProcFD opens /proc/<pid>/fd/N when N has no path, also through the
 // links that lead there (/dev/stdin, BUG-0086); done is false for every
 // other name (the usual open follows a path's link).
-func (p *Process) openProcFD(dirfd, nameVA uint64, flags int) (res int64, done bool) {
-	name, err := p.atNoFollow(dirfd, nameVA)
+func (p *Process) openProcFD(dirfd, nameVA uint64, flags int, who vfs.Caller) (res int64, done bool) {
+	name, err := p.atBy(dirfd, nameVA, false, who)
 	if err == nil && flags&oNofollow == 0 {
 		name = p.towardProcFD(name)
 	}

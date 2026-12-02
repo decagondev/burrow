@@ -19,7 +19,6 @@ import (
 	"fmt"
 
 	"gvisor.dev/gvisor/pkg/abi/linux"
-	"gvisor.dev/gvisor/pkg/log"
 	"gvisor.dev/gvisor/pkg/sentry/socket/netlink/nlmsg"
 	"gvisor.dev/gvisor/pkg/syserr"
 	"gvisor.dev/gvisor/pkg/tcpip"
@@ -174,6 +173,9 @@ func (op *ctGet) evaluate(regs *registerSet, evalCtx opEvalCtx) {
 	clear(regs.data[start:end])
 
 	switch op.key {
+	case linux.NFT_CT_MARK: // Burrow (W41-S07, kernel/vendor-patches)
+		m, _ := pkt.ConnMark()
+		binary.NativeEndian.PutUint32(regs.data[start:end], m)
 	case linux.NFT_CT_STATE:
 		state := ctStateToNFTState(ctInfo.State)
 		binary.NativeEndian.PutUint32(regs.data[start:end], state)
@@ -263,9 +265,8 @@ func (op *ctGet) Dump() ([]byte, *syserr.AnnotatedError) {
 
 // Matches Linux net/netfilter/nft_ct.c:nft_ct_set_eval()
 func (op *ctSet) evaluate(regs *registerSet, evalCtx opEvalCtx) {
-	// TODO: b/531808852 - Implement ct set operation.
-	log.Warningf("ctSet.evaluate is not implemented")
-	regs.verdict = Verdict{Code: VC(linux.NFT_BREAK)}
+	// Burrow (W41-S07, kernel/vendor-patches): ct mark set, the one key initCTSet takes
+	evalCtx.pkt.SetConnMark(binary.NativeEndian.Uint32(regs.data[op.sregIdx : op.sregIdx+4]))
 }
 
 // GetExprName implements operation's ExprName interface.
@@ -307,7 +308,19 @@ func (op *ctSet) destroy() {}
 
 // initCTSet initializes a ct set operation.
 func initCTSet(tab *Table, sreg uint8, attrs map[uint16]nlmsg.BytesView) (*ctSet, *syserr.AnnotatedError) {
-	return nil, syserr.NewAnnotatedError(syserr.ErrNotSupported, "ct set operation is not supported")
+	// Burrow (W41-S07, kernel/vendor-patches): ct mark set, as netavark's DNAT asks
+	key, ok := AttrNetToHost[uint32](linux.NFTA_CT_KEY, attrs)
+	if !ok || key != linux.NFT_CT_MARK {
+		return nil, syserr.NewAnnotatedError(syserr.ErrNotSupported, "ct set operation is supported for the mark only")
+	}
+	if _, hasDir := attrs[linux.NFTA_CT_DIRECTION]; hasDir {
+		return nil, syserr.NewAnnotatedError(syserr.ErrInvalidArgument, "direction is not allowed for the mark")
+	}
+	sregIdx, err := regNumToIdx(sreg, 4)
+	if err != nil {
+		return nil, err
+	}
+	return &ctSet{key: key, sregIdx: sregIdx, dir: linux.IP_CT_DIR_MAX, len: 4}, nil
 }
 
 func ctKeyToLen(tab *Table, key uint32) (int, *syserr.AnnotatedError) {

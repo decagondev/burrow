@@ -56,6 +56,9 @@ type nicView struct {
 	up       bool
 	loopback bool
 	addrs    []addrView
+	kind     string // W41-S07: "veth", "bridge", else ""
+	link     int32  // a veth's peer's index (in the peer's namespace)
+	master   int32  // the bridge a port belongs to
 }
 
 // addrView is one of its addresses: family AF_INET or AF_INET6.
@@ -105,10 +108,21 @@ func linkFlags(n nicView) uint32 {
 	return f | iffBroadcast | iffMulticast
 }
 
-// linkDump is the answer to RTM_GETLINK with NLM_F_DUMP.
-func linkDump(nics []nicView, seq, pid uint32) []byte {
+// linkDump is the answer to RTM_GETLINK with NLM_F_DUMP: the links whose
+// master is master (W41-S07; 0: every link).
+func linkDump(nics []nicView, master int32, seq, pid uint32) []byte {
 	var out []byte
 	for _, n := range nics {
+		if master == 0 || n.master == master {
+			out = append(out, linkMsg(n, nlmFMulti, seq, pid)...)
+		}
+	}
+	return append(out, nlMsg(nlmsgDone, nlmFMulti, seq, pid, make([]byte, 4))...)
+}
+
+// linkMsg is RTM_NEWLINK describing n.
+func linkMsg(n nicView, flags uint16, seq, pid uint32) []byte {
+	{
 		body := make([]byte, 16) // struct ifinfomsg
 		typ := uint16(arphrdEther)
 		if n.loopback {
@@ -124,9 +138,8 @@ func linkDump(nics []nicView, seq, pid uint32) []byte {
 		}
 		body = rtAttr(body, iflaAddress, mac)
 		body = rtAttr(body, iflaMtu, binary.LittleEndian.AppendUint32(nil, n.mtu))
-		out = append(out, nlMsg(rtmNewlink, nlmFMulti, seq, pid, body)...)
+		return nlMsg(rtmNewlink, flags, seq, pid, linkExtra(body, n))
 	}
-	return append(out, nlMsg(nlmsgDone, nlmFMulti, seq, pid, make([]byte, 4))...)
 }
 
 func addrScope(a addrView) uint8 {
@@ -141,9 +154,12 @@ func addrScope(a addrView) uint8 {
 
 // addrDump is the answer to RTM_GETADDR with NLM_F_DUMP for family
 // (AF_UNSPEC: every address).
-func addrDump(nics []nicView, family int, seq, pid uint32) []byte {
+func addrDump(nics []nicView, family int, index int32, seq, pid uint32) []byte {
 	var out []byte
 	for _, n := range nics {
+		if index > 0 && n.index != index { // W41-S07: ifa_index filters, as Linux's strict dumps
+			continue
+		}
 		for _, a := range n.addrs {
 			if family != 0 && family != a.family {
 				continue
@@ -172,7 +188,7 @@ func nlError(req []byte, errno syscall.Errno, pid uint32) []byte {
 // nlAnswer is what the kernel says to one datagram of requests: a dump
 // for RTM_GETLINK or RTM_GETADDR, a change through change (W39-S06:
 // netlinkset.go; nil refuses them), else EOPNOTSUPP; an ack where asked.
-func nlAnswer(req []byte, nics []nicView, pid uint32, change func(typ uint16, body []byte) syscall.Errno) [][]byte {
+func nlAnswer(req []byte, v nlView, pid uint32, change func(typ, flags uint16, body []byte) syscall.Errno) [][]byte {
 	var out [][]byte
 	le := binary.LittleEndian
 	for len(req) >= nlmsgHdrBytes {
@@ -188,11 +204,21 @@ func nlAnswer(req []byte, nics []nicView, pid uint32, change func(typ uint16, bo
 		switch {
 		case flags&nlmFRequest == 0: // not a request: nothing to answer
 		case typ == rtmGetlink && flags&nlmFDump == nlmFDump:
-			out = append(out, linkDump(nics, seq, pid))
+			out = append(out, linkDump(v.nics, masterOf(req[nlmsgHdrBytes:l]), seq, pid))
+		case typ == rtmGetlink: // W41-S07: one link, by index or name
+			m, e := linkGet(v.nics, req[nlmsgHdrBytes:l], seq, pid)
+			if e != 0 {
+				out = append(out, nlError(req[:l], e, pid))
+				flags &^= nlmFAck
+			} else {
+				out = append(out, m)
+			}
 		case typ == rtmGetaddr && flags&nlmFDump == nlmFDump:
-			out = append(out, addrDump(nics, family, seq, pid))
+			out = append(out, addrDump(v.nics, family, indexOf(req[nlmsgHdrBytes:l]), seq, pid))
+		case typ == rtmGetroute && flags&nlmFDump == nlmFDump: // W41-S07
+			out = append(out, routeDump(v.routes, family, seq, pid))
 		case change != nil && isChange(typ):
-			if e := change(typ, req[nlmsgHdrBytes:l]); e != 0 {
+			if e := change(typ, flags, req[nlmsgHdrBytes:l]); e != 0 {
 				out = append(out, nlError(req[:l], e, pid))
 				flags &^= nlmFAck
 			}

@@ -30,7 +30,7 @@ type sysctlFile struct {
 }
 
 // openSysctl opens name when it is one of /proc/sys/net's files.
-func (p *Process) openSysctl(name string, flags int) (int64, bool) {
+func (p *Process) openSysctl(name string, flags int, ns *netNS) (int64, bool) {
 	v, isV := p.files().(interface {
 		FSPath(string) (fs.FS, string)
 	})
@@ -47,7 +47,6 @@ func (p *Process) openSysctl(name string, flags int) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	ns := p.netNS()
 	st := ns.stack()
 	if iface != "" && iface != "all" && iface != "default" {
 		if _, ok := nicNamed(st, iface, 0); !ok {

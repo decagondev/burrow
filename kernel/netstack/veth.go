@@ -35,6 +35,14 @@ type VethEnd struct {
 	// master is the bridge this end is a port of (W39-S07, bridge.go): its
 	// peer's frames go there instead of to a stack
 	master func(frame []byte)
+	bridge *Bridge // W41-S07: the bridge master is, released when the pair ends
+}
+
+// Master is the bridge e is a port of, nil for none (W41-S07).
+func (e *VethEnd) Master() *Bridge {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.bridge
 }
 
 // NewVeth is a pair named a and b, attached to nothing yet.
@@ -104,9 +112,12 @@ func (e *VethEnd) Detach() {
 	}
 }
 
-// Delete ends the pair: both ends leave their stacks.
+// Delete ends the pair: both ends leave their stacks and bridges.
 func (e *VethEnd) Delete() {
 	for _, x := range []*VethEnd{e, e.peer} {
+		if b := x.Master(); b != nil {
+			b.Release(x)
+		}
 		x.mu.Lock()
 		x.dead = true
 		x.mu.Unlock()
@@ -125,7 +136,10 @@ func (e *VethEnd) pump(ctx context.Context, link *channel.Endpoint) {
 		pkt.DecRef()
 		frame := append([]byte(nil), view.AsSlice()...)
 		view.Release()
-		e.Send(frame) // to the peer's stack, or the bridge it is a port of
+		if e.Master() != nil { // a port's own stack sends nothing through it (W41-S07)
+			continue
+		}
+		e.Send(frame) // to the peer's stack, or the bridge its peer is a port of
 	}
 }
 

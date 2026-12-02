@@ -1,0 +1,65 @@
+# podman's networks on Burrow (W41-S07, make pod-smoke's third boot): root
+# runs containers on netavark's bridges with its nftables driver: the
+# default podman network, a second network whose containers find each other
+# by name through aardvark-dns, a port published to the host through QEMU's
+# hostfwd (tests/smoke/pod-host.py fetches it), host and none networks, an
+# --internal network that cannot reach out, and no rule left behind once
+# the networks are removed. /etc/pod-host is the host's web port; the
+# servers are busybox's httpd (alpine's busybox has none).
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type R=$(cat /etc/pod-registry); H=10.0.2.2:$(cat /etc/pod-host); A=$R/alpine:latest; B=$R/busybox:latest; podman pull -q --tls-verify=false $A $B >/dev/null && echo pod: pu''lled
+key ret
+wait pod: pulled
+# the default network: 10.88.0.0/16 behind podman0, the gateway its route out
+type podman run --rm $A sh -c 'ip -4 addr show eth0 | grep -o "inet [0-9./]*"; ip route | grep -o "default via [0-9.]*"'; echo pod: def''ault
+key ret
+wait pod: default
+type podman run --rm $A wget -q -O - http://$H/; echo pod: out''side
+key ret
+wait pod: outside
+type podman network create --subnet 10.89.1.0/24 net2 >/dev/null; podman network create --internal --subnet 10.89.2.0/24 inner >/dev/null; podman network ls --format '{{.Name}} {{.Driver}} {{.Internal}}' | sort; echo pod: cre''ated
+key ret
+wait pod: created
+# by name through aardvark-dns, which netavark started on net2's gateway
+# (its first start is not waited for: a fetch is tried again)
+type podman run -d --name web --network net2 $B sh -c 'mkdir /w; echo pod: web by na""me > /w/index.html; exec httpd -f -p 80 -h /w' >/dev/null; podman run --rm --network net2 $A sh -c 'for i in 1 2 3 4 5; do wget -q -O - http://web/ 2>/dev/null && break; sleep 1; done'; echo pod: dn''s
+key ret
+wait pod: dns
+type podman run --rm --network net2 $A sh -c 'nslookup web 2>/dev/null | grep -q "Address: 10.89.1." && echo pod: web reso''lved'; echo pod: look''up
+key ret
+wait pod: lookup
+# a published port: the host fetches it through the forward to 8080
+type podman run -d --name pub -p 8080:8000 $B sh -c 'mkdir /w; echo pod published page > /w/index.html; exec httpd -f -p 8000 -h /w' >/dev/null; podman port pub; echo pod: publ''ished
+key ret
+wait pod: published
+# the host says it fetched the page through the forward by answering /done
+type until wget -q -O - http://$H/done 2>/dev/null; do sleep 1; done; echo pod: fetc''hed
+key ret
+wait pod: fetched
+type nft list tables; nft list chain inet netavark NETAVARK-HOSTPORT-DNAT | grep -q 'dport 8080' && echo pod: dnat ru''le; echo pod: ru''les
+key ret
+wait pod: rules
+# the host's network and none
+type podman run --rm --network host $A ip -4 addr show eth0 | grep -o 'inet 10.0.2.15'; podman run --rm --network none $A sh -c 'echo pod: links $(ip -o link | wc -l)'; echo pod: host n''one
+key ret
+wait pod: host none
+# an internal network: its containers reach each other, not the outside
+type podman run -d --name in1 --network inner $B sh -c 'mkdir /w; echo pod: in''ner page > /w/index.html; exec httpd -f -p 80 -h /w' >/dev/null; podman run --rm --network inner $A sh -c 'wget -q -O - http://in1/; wget -q -T 3 -O - http://$0/ 2>/dev/null || echo pod: inner cut off' $H; echo pod: inte''rnal
+key ret
+wait pod: internal
+type podman rm -f -t 0 web pub in1 >/dev/null; podman network rm net2 inner >/dev/null; echo pod: networks $(podman network ls -q); echo pod: rules left $(nft list ruleset | grep -c 'podman[12]'); echo pod: netns left $(ls /run/netns | wc -l); echo pod: rem''oved
+key ret
+wait pod: removed
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

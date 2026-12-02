@@ -60,6 +60,13 @@ func (f *FS) lookup(name string) (node, error) {
 		}
 		parts[0], _ = f.self().link(vfs.Caller{})
 	}
+	if parts[0] == "thread-self" { // W41-S07: podman binds thread-self/ns/net
+		if len(parts) == 1 {
+			return f.threadSelf(), nil
+		}
+		t, _ := f.threadSelf().link(vfs.Caller{})
+		parts = append(strings.Split(t, "/"), parts[1:]...)
+	}
 	if parts[0] == "sys" {
 		return f.sysNode(parts[1:])
 	}
@@ -92,7 +99,7 @@ func (f *FS) dir(name string, a fsattr.Attr, list func() []string) node {
 
 func (f *FS) root() node {
 	return f.dir(".", fsattr.Attr{Ino: inoRoot}, func() []string {
-		names := []string{"mounts", "self", "sys"}
+		names := []string{"mounts", "self", "sys", "thread-self"}
 		for _, sf := range systemFiles {
 			names = append(names, sf.name)
 		}
@@ -101,6 +108,25 @@ func (f *FS) root() node {
 		}
 		return names
 	})
+}
+
+// threadSelf is the calling thread's directory, <pid>/task/<tid> (W41-S07).
+func (f *FS) threadSelf() node {
+	return node{name: "thread-self", mode: linkMode, attr: fsattr.Attr{Ino: inoRoot + 1002, Nlink: 1},
+		link: func(c vfs.Caller) (string, error) {
+			pid, err := f.self().link(c)
+			if err != nil {
+				return "", err
+			}
+			if c.PID == 0 { // the kernel has no thread: init's directory
+				return pid, nil
+			}
+			tid := c.TID
+			if l, isL := f.src.(Local); isL {
+				tid = l.Local(vfs.Caller{PID: c.TID, TID: c.TID})
+			}
+			return pid + "/task/" + strconv.Itoa(tid), nil
+		}}
 }
 
 // self is the caller's own directory; the kernel itself reads as init.
