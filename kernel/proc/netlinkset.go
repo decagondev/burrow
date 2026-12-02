@@ -367,7 +367,7 @@ func (p *Process) flagsIoctlNIC(st *stack.Stack, req uint64, name string, arg ui
 		if info.Flags.Loopback {
 			f = iffLoopback
 		}
-		if info.Flags.Up {
+		if info.Flags.Running { // BUG-0139: gVisor's Up is always true; Running is enabled
 			f |= iffUp | iffRunning
 		}
 		var b [2]byte

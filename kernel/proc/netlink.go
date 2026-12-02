@@ -1,6 +1,7 @@
 package proc
 
-// netlink.go - AF_NETLINK sockets of protocol NETLINK_ROUTE (W29-S04): what
+// netlink.go - AF_NETLINK sockets of protocol NETLINK_ROUTE (W29-S04;
+// NETLINK_NETFILTER's are nfsock.go's since W41-S06): what
 // musl's if_nameindex and getifaddrs ask (an RTM_GETLINK dump, then an
 // RTM_GETADDR dump; netlinkmsg.go writes them from the network stack's
 // interfaces). A request is answered while it is sent, so a recv with
@@ -35,6 +36,7 @@ type netlinkSock struct {
 	queue [][]byte
 	more  chan struct{} // closed when an answer is queued
 	pid   uint32        // its port id: the process's pid
+	proto int           // netlinkRoute, or netlinkNetfilter (nfsock.go, W41-S06)
 }
 
 // netlinkSocket is socket(AF_NETLINK, SOCK_RAW or SOCK_DGRAM, NETLINK_ROUTE).
@@ -43,10 +45,10 @@ func (p *Process) netlinkSocket(a [6]uint64) int64 {
 	if typ != sockRaw && typ != sockDgram {
 		return -int64(syscall.ESOCKTNOSUPPORT)
 	}
-	if a[2] != netlinkRoute {
+	if a[2] != netlinkRoute && a[2] != netlinkNetfilter {
 		return -int64(syscall.EPROTONOSUPPORT)
 	}
-	s := &netlinkSock{sys: p.sys, p: p, more: make(chan struct{}), pid: uint32(p.PID)}
+	s := &netlinkSock{sys: p.sys, p: p, more: make(chan struct{}), pid: uint32(p.PID), proto: int(a[2])}
 	f := newFile(s, nil)
 	f.flags = oRDWR
 	if a[1]&sockNonblock != 0 {
@@ -82,7 +84,7 @@ func (s *netlinkSock) nics() []nicView {
 	var out []nicView
 	for id, info := range st.NICInfo() {
 		n := nicView{index: int32(id), name: info.Name, mac: []byte(info.LinkAddress), mtu: info.MTU,
-			up: info.Flags.Up, loopback: info.Flags.Loopback}
+			up: info.Flags.Running, loopback: info.Flags.Loopback} // BUG-0139: not Flags.Up, always true
 		for _, pa := range info.ProtocolAddresses {
 			fam := afInet
 			if pa.AddressWithPrefix.Address.Len() == 16 {
@@ -99,7 +101,15 @@ func (s *netlinkSock) nics() []nicView {
 
 // WriteCancel takes one datagram of requests and queues the answers.
 func (s *netlinkSock) WriteCancel(b []byte, _ <-chan struct{}) (int, error) {
-	answers := nlAnswer(b, s.nics(), s.pid, s.change)
+	var answers [][]byte
+	if s.proto == netlinkNetfilter {
+		var err error
+		if answers, err = s.nfAnswer(b); err != nil {
+			return 0, err
+		}
+	} else {
+		answers = nlAnswer(b, s.nics(), s.pid, s.change)
+	}
 	s.mu.Lock()
 	s.queue = append(s.queue, answers...)
 	if len(answers) > 0 {
@@ -173,7 +183,7 @@ func (s *netlinkSock) option(level, name uint64) ([]byte, int64) {
 	case level == solSocket && name == soDomain:
 		v = afNetlink
 	case level == solSocket && name == soProtocol:
-		v = netlinkRoute
+		v = s.proto
 	case level == solSocket && (name == soSndbuf || name == soRcvbuf):
 		v = 212992
 	case level == solSocket && name == soError:

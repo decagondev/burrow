@@ -30,6 +30,7 @@ import (
 	"gvisor.dev/gvisor/pkg/tcpip/transport/udp"
 
 	"burrow/kernel/netdev"
+	"burrow/kernel/nfnl"
 )
 
 const (
@@ -61,6 +62,7 @@ func New(dev netdev.Device, cfg Config) (*Stack, error) {
 		HandleLocal:        true,
 		RawFactory:         raw.EndpointFactory{}, // raw ICMP sockets: busybox ping (W17-S04)
 	})
+	nfnl.Attach(s.Stack) // an empty nftables, filled over NETLINK_NETFILTER (W41-S06)
 	if err := s.loopback(); err != nil {
 		return nil, err
 	}
@@ -163,12 +165,13 @@ func (s *Stack) outbound(ctx context.Context) {
 	}
 }
 
-// Close stops the pumps (host tests).
+// Close stops the pumps (host tests; a network namespace's end).
 func (s *Stack) Close() {
 	if s.stop != nil {
 		s.dev.SetReceiver(nil)
 		s.stop()
 	}
+	nfnl.Forget(s.Stack) // W41-S06: its rules' kept expressions
 	s.Stack.Close()
 }
 

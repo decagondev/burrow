@@ -11,4 +11,5 @@
 [ktest] madvise_returns_frames ok
 [ktest] nu_mem_info ok
 [ktest] nu_set_realtime ok
+[ktest] shim_sigaction_kept ok
 BURROW:KTEST:OK

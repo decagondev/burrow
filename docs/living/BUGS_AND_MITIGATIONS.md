@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0139: every veth read as up, so busybox `ip link set ... up` changed nothing
+- Found: 2026-12-01, W41-S06's nft-smoke: in namespaces wired by busybox `ip`, every fetch and ping was "Network unreachable", though `ip addr` showed the links `UP` with their addresses.
+- Severity: major (a link brought up by busybox `ip`, or by any tool that reads the flags before setting them, stayed disabled: no route through it was ever used).
+- Root cause: `SIOCGIFFLAGS` and the `RTM_GETLINK` dump reported `IFF_UP` from gVisor's `NICInfo.Flags.Up`, which gVisor sets for every NIC ("Netstack interfaces are always up"); whether the NIC is enabled is `Flags.Running`. busybox's `do_chflags` reads the flags first and sends no `SIOCSIFFLAGS` when `IFF_UP` is already there. W39's jail tool and `netnstest` set the flag without reading it, so they never saw it.
+- Fix: both report `IFF_UP` from `Flags.Running` (`kernel/proc/netlinkset.go`'s `flagsIoctlNIC`, `netlink.go`'s `nics`).
+- Regression: `user/netnstest` (in `make ports-smoke`, and on Linux in `unshare -rn`) wants a new veth down and up only once brought up; `make nft-smoke` wires its namespaces with busybox `ip`.
+
+### BUG-0138: the Go kernel panicked at start once gVisor's safecopy was linked in
+- Found: 2026-12-01, W41-S06's first boot with `kernel/nfnl`: "panic: Unable to set handler for SIGSEGV: previous handler ... isn't set" from `gvisor.dev/gvisor/pkg/safecopy`'s `init`, which `syserr` (and so gVisor's nftables) imports.
+- Severity: major (the kernel never started).
+- Root cause: the nucleus's `rt_sigaction` kept nothing and always answered "default" as the old action; safecopy installs its SIGSEGV and SIGBUS handlers over the Go runtime's and refuses to when the old one reads as unset.
+- Fix: `nucleus/shim_proc.c` keeps each signal's 32-byte action and hands it back as the old one, as Linux does; still no signal is ever delivered in ring 0.
+- Regression: ktest `shim_sigaction_kept` (suite `syscall`); every Go boot.
+
 ### BUG-0137: a blocked SIGCHLD at SIG_DFL was dropped, and conmon never saw its container end
 - Found: 2026-12-01, W41-S05's first `podman run` on Burrow: the container's init ended, a zombie under conmon, and conmon sat in `ppoll` for ever; podman waited on it.
 - Severity: major (any program that blocks a default-ignored signal to take it from a signalfd or `sigwait` never got it: conmon's SIGCHLD, GLib's and catatonit's signalfds).

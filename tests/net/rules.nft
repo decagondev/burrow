@@ -1,0 +1,28 @@
+# rules.nft - the ruleset tests/net/nft.sh loads (W41-S06): the shapes
+# netavark writes. In namespace A, the router between B (10.1.0.0/24, on
+# a0) and C (10.2.0.0/24, on a1): a verdict map of ports for B's
+# connections to A, DNAT of B's port 8080 to C's web server, masquerade out
+# to C, and only established connections back in from C.
+table ip t {
+	map ports {
+		type inet_service : verdict
+		elements = { 8081 : accept, 8082 : drop }
+	}
+
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname "a0" tcp dport vmap @ports
+		iifname "a1" ct state established,related accept
+		iifname "a1" counter drop
+	}
+
+	chain pre {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname "a0" tcp dport 8080 counter dnat to 10.2.0.2:80
+	}
+
+	chain post {
+		type nat hook postrouting priority srcnat; policy accept;
+		oifname "a1" masquerade
+	}
+}

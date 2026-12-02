@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-01 — W41-S06: nftables
+Did:       `nft` works on Burrow: `NETLINK_NETFILTER` sockets answered by gVisor's own nftables on every network namespace's stack, the message handling adapted from gVisor's sentry, `/proc/sys/net` per namespace. `make nft-smoke` runs one script on the host and on Burrow: three namespaces on veth, a ruleset with a verdict map, DNAT, masquerade and conntrack, its JSON round trip, a refused batch; Burrow's 37 lines are the host's.
+Surprise:  Most of the work was found by comparing with Linux, not written: gVisor's nftables dumps tables and chains in map order, sends GETGEN's numbers in host order and cannot dump its nat expression at all (so `nft -j -f` refused its own listing); its safecopy, under `syserr`, panics at start unless `rt_sigaction` returns the runtime's handler (BUG-0138); and every veth had read as up since W39, so busybox `ip link set up` was a no-op (BUG-0139).
+Learned:   Running the same script on the host first turns every difference into a named line; the namespaces' own plumbing (BUG-0139) failed before any rule was loaded, which a pre-rule fetch showed at once.
+Suite:     `make ACCEL=kvm test-par`: 159 jobs, 3 failed (115.6 min): `4/virtio-smoke` (busybox httpd slow to restart under load in net-serve), `1/86box-smoke` (checkwav) and `4/gcc-smoke` (the sleep selftest overslept on a busy host); all three passed alone.
+Next:      S07, podman's networks.
+Links:     W41, BUG-0138, BUG-0139
+
 ## 2026-12-01 — W41-S05: burrow-oci
 Did:       Burrow's own OCI runtime, `burrow-oci`, and podman running containers through it: removed and detached runs, a terminal, exec, logs, stop, capabilities dropped, a seccomp profile, memory and pids limits. runtime-tools' validation programs run on Burrow in `make oci-smoke`: 3187 of 3259 cases pass, the rest named.
 Surprise:  The kernel, not the runtime, was most of the work: conmon needed a subreaper and SIGCHLD from a signalfd (BUG-0137: Burrow dropped a blocked, default-ignored signal), podman `O_PATH`, every container 1048576 descriptors where Burrow had a fixed 256. Go restores its own start-up `RLIMIT_NOFILE` in `syscall.Exec` unless the limit is set through `syscall.Setrlimit`. A static glibc refuses to start on a kernel whose release reads `0.41`.

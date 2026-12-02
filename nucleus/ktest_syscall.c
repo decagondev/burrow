@@ -46,6 +46,18 @@ static long sys6(long nr, long a0, long a1, long a2, long a3, long a4, long a5) 
     return ret;
 }
 
+/* BUG-0138: an action set is the old action of the next call. */
+int kt_shim_sigaction_kept(void) {
+    uint64_t act[4] = { 0x1234, 0x4000000, 0x5678, 0x10 }, old[4] = { 9, 9, 9, 9 };
+    KT_CHECK(sys6(13, 31, (long)act, 0, 8, 0, 0) == 0);       /* SIGSYS: unused by the runtime */
+    KT_CHECK(sys6(13, 31, 0, (long)old, 8, 0, 0) == 0);
+    KT_CHECK(old[0] == 0x1234 && old[1] == 0x4000000 && old[2] == 0x5678 && old[3] == 0x10);
+    uint64_t dfl[4] = { 0, 0, 0, 0 };
+    KT_CHECK(sys6(13, 31, (long)dfl, 0, 8, 0, 0) == 0);       /* back to SIG_DFL */
+    KT_CHECK(sys6(13, 0, 0, (long)old, 8, 0, 0) == -EINVAL);
+    return 0;
+}
+
 /* BUG-0009: after madvise(MADV_DONTNEED) anonymous memory must read as zeros
  * (Go 1.27 hands out scavenged spans without clearing them). */
 int kt_madvise_dontneed_zeroes(void) {

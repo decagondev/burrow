@@ -1,0 +1,7 @@
+# bad.nft - a batch tests/net/nft.sh expects refused whole (W41-S06): a new
+# table, a chain in it, and a rule jumping to a chain that does not exist.
+table ip bad {
+	chain c {
+		jump nowhere
+	}
+}

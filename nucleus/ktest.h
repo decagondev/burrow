@@ -63,6 +63,7 @@ int kt_bug0053_kprint_guard_waits(void);
 int kt_syscall_getpid(void);
 int kt_syscall_write(void);
 int kt_shim_unknown_once(void);
+int kt_shim_sigaction_kept(void);
 int kt_madvise_dontneed_zeroes(void);
 int kt_madvise_returns_frames(void);
 int kt_bug0061_reserve_scales(void);

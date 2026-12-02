@@ -1,0 +1,25 @@
+# nftables on Burrow (W41-S06, make nft-smoke): root logs in on go-unix.img
+# (a fresh ext2 root; PODDATA at /opt/pod with nft; NFTTESTS of tests/net at
+# /mnt) and runs tests/net/nft.sh in a new network namespace, as the host
+# ran it in `unshare -rn`; tests/net/compare.py then wants its "nft:" lines
+# as the host's. Expect file: tests/smoke/expect/nft.txt.
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type /opt/pod/bin/nft --version; echo nft-smo''ke: $(id -u)
+key ret
+wait nft-smoke: 0
+type unshare -n sh /mnt/nft.sh /bin/busybox /opt/pod/bin/nft /mnt /tmp/nftw; echo nft-smoke: f''inished
+key ret
+wait nft-smoke: finished
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -45,9 +45,24 @@ long sys_read(struct syscall_frame *f) {
 long sys_pread64(struct syscall_frame *f) { (void)f; return -EBADF; }
 long sys_close(struct syscall_frame *f) { return SYSARG0(f) > 2 ? poll_close((int)SYSARG0(f)) : 0; }
 
-/* Old action: "default, no flags" (32 bytes: handler, flags, restorer, mask). */
+/* rt_sigaction(sig, act, oldact, setsize): each signal's action is kept
+ * and handed back as the old one (BUG-0138: gVisor's safecopy, under the
+ * nftables code since W41-S06, wants the Go runtime's SIGSEGV handler
+ * there to chain to). Still never delivered: no signals in ring 0.
+ * 32 bytes each: handler, flags, restorer, mask. */
+#define SIG_COUNT        65
+#define SIGACTION_BYTES  32
+static uint8_t g_sigactions[SIG_COUNT][SIGACTION_BYTES];
+static struct spinlock g_sigaction_lock = SPINLOCK_INIT("sigaction");
 long sys_rt_sigaction(struct syscall_frame *f) {
-    if (SYSARG2(f)) memset((void *)SYSARG2(f), 0, 32);
+    uint64_t sig = SYSARG0(f);
+    if (sig == 0 || sig >= SIG_COUNT) return -EINVAL;
+    uint8_t old[SIGACTION_BYTES];
+    uint64_t flags = spin_lock_irqsave(&g_sigaction_lock);
+    memcpy(old, g_sigactions[sig], SIGACTION_BYTES);
+    if (SYSARG1(f)) memcpy(g_sigactions[sig], (const void *)SYSARG1(f), SIGACTION_BYTES);
+    spin_unlock_irqrestore(&g_sigaction_lock, flags);
+    if (SYSARG2(f)) memcpy((void *)SYSARG2(f), old, SIGACTION_BYTES);
     return 0;
 }
 long sys_rt_sigprocmask(struct syscall_frame *f) {

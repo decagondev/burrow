@@ -1,0 +1,22 @@
+# Ordered markers for nftables on Burrow (W41-S06, make nft-smoke,
+# tests/smoke/keys/nft.keys): a root login, nft's version, then
+# tests/net/nft.sh's lines (tests/net/compare.py wants all of them as the
+# host's). Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "PODDATA" mounted at /opt/pod
+burrow login: root
+nftables v1.1.7
+nft-smoke: 0
+nft: ip_forward 1
+nft: loaded
+nft: json round trip unchanged
+nft: dnat and masquerade: from 10.2.0.1
+nft: vmap 8081: hello
+nft: vmap 8082: dropped
+nft: A to C, established back: hello
+nft: C to A: dropped
+nft: dnat counter: packets 1
+nft: drop counter: counted
+nft: bad batch: nothing applied
+nft: done
+nft-smoke: finished

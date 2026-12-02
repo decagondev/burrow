@@ -11,3 +11,5 @@ madvise_returns_frames
 nu_mem_info
 # W14-S04: wall time
 nu_set_realtime
+# BUG-0138: the shim keeps each signal's action (gVisor's safecopy chains to the runtime's)
+shim_sigaction_kept

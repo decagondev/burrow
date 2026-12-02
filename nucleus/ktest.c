@@ -49,6 +49,7 @@ static const struct ktest g_tests[] = {
     { "syscall_getpid",     kt_syscall_getpid },
     { "syscall_write",      kt_syscall_write },
     { "shim_unknown_once",  kt_shim_unknown_once },
+    { "shim_sigaction_kept", kt_shim_sigaction_kept },
     { "madvise_dontneed_zeroes", kt_madvise_dontneed_zeroes },
     { "madvise_returns_frames", kt_madvise_returns_frames },
     { "bug0061_reserve_scales", kt_bug0061_reserve_scales },

@@ -22,6 +22,7 @@ import (
 	"burrow/kernel/klog"
 	"burrow/kernel/netdev"
 	"burrow/kernel/netstack"
+	"burrow/kernel/nfnl"
 	"burrow/kernel/random"
 )
 
@@ -62,6 +63,7 @@ func (k *kernel) startNetwork(log *klog.Logger) {
 	if ok {
 		checkLink(log.With(driverOf(nic)), nic, cfg)
 	}
+	nfnl.SetLog(log.With("nft").Warnf) // W41-S06: gVisor's nftables warnings
 	s, err := netstack.New(nic, cfg)
 	if err != nil {
 		log.With("net").Errorf("%v", err)

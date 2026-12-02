@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -180,10 +181,23 @@ static int child(int ready, int go) {
     return 0;
 }
 
+/* BUG-0139: a new link is down until it is brought up, as SIOCGIFFLAGS says
+ * (busybox ip asks first and changes nothing when IFF_UP is already set) */
+static int is_up(const char *name) {
+    struct ifreq ifr;
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    memset(&ifr, 0, sizeof ifr);
+    strncpy(ifr.ifr_name, name, IFNAMSIZ - 1);
+    int r = ioctl(s, SIOCGIFFLAGS, &ifr);
+    close(s);
+    return r == 0 ? (ifr.ifr_flags & IFF_UP) != 0 : -1;
+}
+
 static int c_veth(void) {
     int ready[2], go[2];
     NEED(pipe(ready) == 0 && pipe(go) == 0);
     NEED(make_veth("nt0", "nt1") == 0);
+    NEED(is_up("nt0") == 0); /* BUG-0139 */
     NEED(if_nametoindex("nt0") > 0 && if_nametoindex("nt1") > 0);
     int held = tcp_socket("127.0.0.1", 7001, 1);
     NEED(held >= 0);
@@ -194,6 +208,7 @@ static int c_veth(void) {
     NEED(move_to("nt1", kid) == 0);
     NEED(if_nametoindex("nt1") == 0); /* gone from here */
     NEED(address("nt0", "10.77.0.1") == 0 && up("nt0") == 0);
+    NEED(is_up("nt0") == 1); /* BUG-0139 */
     write(go[1], "g", 1);
     NEED(read(ready[0], &c, 1) == 1 && c == 'l');
     int s = tcp_socket("10.77.0.2", 7000, 0);
