@@ -1,0 +1,22 @@
+# Ordered markers for two cards at once (W42-S02, tests/smoke/keys/net-two.keys,
+# run by tests/smoke/net-smoke.sh). Append-only.
+[e1000] INFO: eth0: 82574L, 52:54:00:12:34:57, link up
+[xhci] INFO: eth1: cdc-ecm, MAC 52:54:00:12:34:56, MTU 1500
+[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+[net] INFO: default route through eth0 via 10.0.2.2
+[net] INFO: eth1 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+burrow> run /bin/busybox sh
+first:default via 10.0.2.2 dev eth0
+[net] INFO: default route through eth1 via 10.0.2.2
+first:default via 10.0.2.2 dev eth1
+burrow fetched this from the host
+[net] INFO: default route through eth0 via 10.0.2.2
+first:default via 10.0.2.2 dev eth0
+BURROW FETCHED THIS FROM THE HOST
+mon:link eth0 down
+mon:route del 10.0.2.0/24 dev eth0 metric 100
+mon:route del default via 10.0.2.2 dev eth0 metric 100
+mon:link eth0 up
+mon:route add 10.0.2.0/24 dev eth0 metric 100
+mon:route add default via 10.0.2.2 dev eth0 metric 100
+burrow> poweroff

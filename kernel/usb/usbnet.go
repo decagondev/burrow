@@ -17,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"burrow/kernel/driver"
 	"burrow/kernel/netdev"
 )
 
@@ -105,6 +106,23 @@ func (c *Card) LinkUp() bool    { return c.link.Load() }
 
 // Gone is closed when the device has gone.
 func (c *Card) Gone() <-chan struct{} { return c.gone }
+
+// Bus says the card is on USB: the stack routes through it only when no
+// wired card has a link (W42-S02).
+func (c *Card) Bus() string { return "usb" }
+
+// register makes c the next ethN and forgets it when it is gone, so the
+// stack lets it go (W42-S02).
+func register(env *driver.Env, c *Card) string {
+	name := netdev.RegisterNext(c)
+	go func() {
+		<-c.Gone()
+		if netdev.Unregister(name, c) {
+			env.Log.Infof("%s: gone", name)
+		}
+	}()
+	return name
+}
 
 func (c *Card) Send(frame []byte) error {
 	select {

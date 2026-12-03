@@ -1,0 +1,40 @@
+# Two cards at once (W42-S02), run by tests/smoke/net-smoke.sh with
+# @PORT@ its HTTP server on the host: an e1000e (QEMU's netdev "wired",
+# eth0) and QEMU's usb-net (eth1), each on a QEMU user network of its
+# own and each given 10.0.2.15 by its DHCP server. The default route is
+# the wired card's; with its link cut (the monitor's set_link) it moves
+# to eth1 and wget still reaches the host, and it comes back with the
+# link. netmon hears every change in the background.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /bin/netmon > /tmp/mon.txt &
+key ret
+type sleep 1; ip route | grep -m1 default | sed s/^/first:/
+key ret
+wait first:default via 10.0.2.2 dev eth0
+monitor set_link wired off
+wait default route through eth1
+type ip route | grep -m1 default | sed s/^/first:/
+key ret
+wait first:default via 10.0.2.2 dev eth1
+type wget -q -O - http://host:@PORT@/hello.txt
+key ret
+wait burrow fetched this from the host
+monitor set_link wired on
+wait default route through eth0 via
+type ip route | grep -m1 default | sed s/^/first:/
+key ret
+wait first:default via 10.0.2.2 dev eth0
+type wget -q -O - http://host:@PORT@/hello.txt | tr a-z A-Z
+key ret
+wait BURROW FETCHED THIS FROM THE HOST
+type kill %1; sed s/^/mon:/ /tmp/mon.txt
+key ret
+wait mon:route add default via 10.0.2.2 dev eth0 metric 100
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

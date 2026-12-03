@@ -45,6 +45,7 @@ type routeView struct {
 	dst    []byte
 	gw     []byte // nil: on link
 	oif    int32
+	metric int // W42-S02: a card's route's (RTA_PRIORITY); 0: none
 }
 
 // describe fills in n's kind, peer and master from ns's veths and bridges.
@@ -83,6 +84,9 @@ func (s *netlinkSock) routes() []routeView {
 		if r.Gateway.Len() > 0 && r.Gateway != (tcpip.Address{}) {
 			v.gw = r.Gateway.AsSlice()
 		}
+		if s.ns == s.sys.rootNet() && s.sys.cards != nil {
+			v.metric = s.sys.cards.RouteMetric(r)
+		}
 		out = append(out, v)
 	}
 	return out
@@ -92,7 +96,7 @@ func (s *netlinkSock) routes() []routeView {
 func linkExtra(body []byte, n nicView) []byte {
 	le := binary.LittleEndian
 	oper := byte(ifOperDown)
-	if n.up {
+	if n.up && n.carrier {
 		oper = ifOperUp
 	}
 	body = rtAttr(body, iflaOperstate, []byte{oper})
@@ -146,28 +150,36 @@ func linkGet(nics []nicView, body []byte, seq, pid uint32) ([]byte, syscall.Errn
 // routeDump is the answer to RTM_GETROUTE with NLM_F_DUMP for family
 // (AF_UNSPEC: every route): the main table, as Linux's RTM_NEWROUTEs.
 func routeDump(routes []routeView, family int, seq, pid uint32) []byte {
-	le := binary.LittleEndian
 	var out []byte
 	for _, r := range routes {
 		if family != 0 && family != r.family {
 			continue
 		}
-		proto, scope := byte(rtProtoKernel), byte(rtScopeLink)
-		if r.gw != nil {
-			proto, scope = rtProtoStatic, rtScopeUniverse
-		}
-		body := []byte{byte(r.family), byte(r.bits), 0, 0, rtTableMain, proto, scope, rtnUnicast, 0, 0, 0, 0}
-		body = rtAttr(body, rtaTable, le.AppendUint32(nil, rtTableMain))
-		if r.bits > 0 {
-			body = rtAttr(body, rtaDst, r.dst)
-		}
-		if r.gw != nil {
-			body = rtAttr(body, rtaGateway, r.gw)
-		}
-		if r.oif > 0 {
-			body = rtAttr(body, rtaOif, le.AppendUint32(nil, uint32(r.oif)))
-		}
-		out = append(out, nlMsg(rtmNewroute, nlmFMulti, seq, pid, body)...)
+		out = append(out, routeMsg(rtmNewroute, r, nlmFMulti, seq, pid)...)
 	}
 	return append(out, nlMsg(nlmsgDone, nlmFMulti, seq, pid, make([]byte, 4))...)
+}
+
+// routeMsg is RTM_NEWROUTE or RTM_DELROUTE (typ) for r.
+func routeMsg(typ uint16, r routeView, flags uint16, seq, pid uint32) []byte {
+	le := binary.LittleEndian
+	proto, scope := byte(rtProtoKernel), byte(rtScopeLink)
+	if r.gw != nil {
+		proto, scope = rtProtoStatic, rtScopeUniverse
+	}
+	body := []byte{byte(r.family), byte(r.bits), 0, 0, rtTableMain, proto, scope, rtnUnicast, 0, 0, 0, 0}
+	body = rtAttr(body, rtaTable, le.AppendUint32(nil, rtTableMain))
+	if r.bits > 0 {
+		body = rtAttr(body, rtaDst, r.dst)
+	}
+	if r.gw != nil {
+		body = rtAttr(body, rtaGateway, r.gw)
+	}
+	if r.oif > 0 {
+		body = rtAttr(body, rtaOif, le.AppendUint32(nil, uint32(r.oif)))
+	}
+	if r.metric > 0 {
+		body = rtAttr(body, rtaPriority, le.AppendUint32(nil, uint32(r.metric)))
+	}
+	return nlMsg(typ, flags, seq, pid, body)
 }

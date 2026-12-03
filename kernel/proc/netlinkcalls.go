@@ -71,7 +71,7 @@ func (t *Thread) netlinkRecvmsg(s *netlinkSock, f *file, a [6]uint64, h msghdr, 
 }
 
 // bind(fd, sockaddr_nl, len): the port id must be 0 or the process's;
-// groups are not kept (no events are ever sent).
+// nl_groups are the groups it hears (W42-S02).
 // netlinkConnect takes a peer that is the kernel (port 0), the only one a
 // netlink socket here talks to (W41-S07: netavark connects before it sends).
 func (p *Process) netlinkConnect(va, n uint64) int64 {
@@ -105,5 +105,6 @@ func (p *Process) netlinkBind(s *netlinkSock, va, n uint64) int64 {
 	if pid := binary.LittleEndian.Uint32(b[4:]); pid != 0 && pid != s.pid {
 		return -int64(syscall.EADDRINUSE)
 	}
+	s.listen(binary.LittleEndian.Uint32(b[8:])) // W42-S02: nl_groups, rtnlnotify.go
 	return 0
 }

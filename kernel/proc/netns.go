@@ -28,7 +28,8 @@ type netNS struct {
 	// W39-S07: its bridges by name, and its NAT (natcall.go)
 	bridges map[string]*netstack.Bridge
 	nat     netstack.NAT
-	sysctl  map[string]string // W41-S06: /proc/sys/net's kept values (sysctlnet.go)
+	sysctl  map[string]string     // W41-S06: /proc/sys/net's kept values (sysctlnet.go)
+	subs    map[*netlinkSock]bool // W42-S02: rtnetlink sockets in a group (rtnlnotify.go)
 }
 
 // stack is ns's network stack (nil before the kernel's started).

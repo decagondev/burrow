@@ -18,7 +18,7 @@ import (
 
 const retryRenew = time.Minute
 
-// leaseState is the lease the stack holds, for Show.
+// leaseState is the lease a card holds, for Show.
 type leaseState struct {
 	mu    sync.Mutex
 	lease *Lease
@@ -51,32 +51,46 @@ func (u udpLink) Recv(deadline time.Time) ([]byte, error) {
 	return b[:n], err
 }
 
-// KeepLease records l and renews it at its renewal times, forever; report
-// hears each renewal's outcome.
-func (s *Stack) KeepLease(l Lease, xid uint32, report func(Lease, error)) {
-	s.lease.set(l)
+// KeepLease records l as the card name's and renews it at its renewal
+// times until the card leaves; report hears each renewal's outcome
+// (W42-S02: a lease per card).
+func (s *Stack) KeepLease(name string, l Lease, xid uint32, report func(Lease, error)) {
+	s.mu.Lock()
+	c := s.cards[name]
+	s.mu.Unlock()
+	if c == nil {
+		return
+	}
+	c.lease.set(l)
 	go func() {
 		for {
-			time.Sleep(max(l.Renew, retryRenew))
+			select {
+			case <-time.After(max(l.Renew, retryRenew)):
+			case <-c.ctx.Done():
+				return
+			}
 			xid++
-			next, err := s.renew(l, xid)
+			next, err := c.renew(s, l, xid)
+			if c.ctx.Err() != nil {
+				return
+			}
 			if report != nil {
 				report(next, err)
 			}
 			if err == nil {
 				l = next
-				s.lease.set(l)
+				c.lease.set(l)
 			}
 		}
 	}()
 }
 
-func (s *Stack) renew(l Lease, xid uint32) (Lease, error) {
-	c, err := gonet.DialUDP(s.Stack, &tcpip.FullAddress{NIC: EthNIC, Addr: Addr(l.Addr.Addr()), Port: 68},
-		&tcpip.FullAddress{NIC: EthNIC, Addr: Addr(l.Server), Port: 67}, ipv4.ProtocolNumber)
+func (c *card) renew(s *Stack, l Lease, xid uint32) (Lease, error) {
+	conn, err := gonet.DialUDP(s.Stack, &tcpip.FullAddress{NIC: c.nic, Addr: Addr(l.Addr.Addr()), Port: 68},
+		&tcpip.FullAddress{NIC: c.nic, Addr: Addr(l.Server), Port: 67}, ipv4.ProtocolNumber)
 	if err != nil {
 		return Lease{}, err
 	}
-	defer c.Close()
-	return Renew(udpLink{c}, s.dev.MAC(), xid, l)
+	defer conn.Close()
+	return Renew(udpLink{conn}, c.dev.MAC(), xid, l)
 }

@@ -1,6 +1,7 @@
 // Package netdev is where network cards meet what uses them (W17-S01): a
 // driver registers its card as a Device under a name (eth0, ...), and the
-// network stack (W17-S02) or a boot check finds it there. Frames are whole
+// network stack (W17-S02) or a boot check finds it there; since W42-S02 a
+// card may go (Unregister) and the stack watches (Watch). Frames are whole
 // Ethernet frames without the CRC, which the card adds and strips. Never
 // imports a driver: drivers import it. Docs:
 // docs/04-plan/waves/WAVE-17-networking.md.
@@ -49,11 +50,13 @@ var (
 // driver bug.
 func Register(name string, d Device) {
 	mu.Lock()
-	defer mu.Unlock()
 	if _, dup := devices[name]; dup {
+		mu.Unlock()
 		panic("netdev: " + name + " registered twice")
 	}
 	devices[name] = d
+	mu.Unlock()
+	tell(Event{Name: name, Dev: d})
 }
 
 // RegisterNext registers d as the lowest ethN no card has and returns the
@@ -61,14 +64,16 @@ func Register(name string, d Device) {
 // so a second card never renames the first (W28-S01, PIT-110).
 func RegisterNext(d Device) string {
 	mu.Lock()
-	defer mu.Unlock()
-	for i := 0; ; i++ {
-		name := "eth" + strconv.Itoa(i)
-		if _, taken := devices[name]; !taken {
-			devices[name] = d
-			return name
+	name := ""
+	for i := 0; name == ""; i++ {
+		if n := "eth" + strconv.Itoa(i); devices[n] == nil {
+			name = n
 		}
 	}
+	devices[name] = d
+	mu.Unlock()
+	tell(Event{Name: name, Dev: d})
+	return name
 }
 
 // Get returns the card registered as name.
@@ -89,4 +94,55 @@ func Names() []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// Event is a card registered or gone (W42-S02).
+type Event struct {
+	Name string
+	Dev  Device
+	Gone bool
+}
+
+var watchers []func(Event)
+
+// Watch adds f to what hears every later Register, RegisterNext and
+// Unregister, called on the caller's goroutine after the change: f must
+// not block.
+func Watch(f func(Event)) {
+	mu.Lock()
+	watchers = append(watchers, f)
+	mu.Unlock()
+}
+
+func tell(e Event) {
+	mu.Lock()
+	ws := watchers
+	mu.Unlock()
+	for _, f := range ws {
+		f(e)
+	}
+}
+
+// Unregister forgets the card d registered as name (false: name is not
+// d's); its driver calls it when the card is gone (a USB card pulled out).
+func Unregister(name string, d Device) bool {
+	mu.Lock()
+	if devices[name] != d {
+		mu.Unlock()
+		return false
+	}
+	delete(devices, name)
+	mu.Unlock()
+	tell(Event{Name: name, Dev: d, Gone: true})
+	return true
+}
+
+// BusOf is the bus a card says it is on ("usb"), or "" when it does not
+// say (a PCI card). The stack routes through a card on USB only when no
+// other has a link (W42-S02).
+func BusOf(d Device) string {
+	if b, ok := d.(interface{ Bus() string }); ok {
+		return b.Bus()
+	}
+	return ""
 }

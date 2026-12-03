@@ -72,6 +72,7 @@ type kernel struct {
 	env     []string  // added to every program's environment (a Qt disk's qt.env)
 	con     *console.Console
 	net     *netstack.Stack  // TCP/IP (W17-S02); nil if it did not start
+	cards   *netCards        // the cards joined to it (W42-S02)
 	lines   *driver.Lines    // the PCI drivers' interrupt lines (`irqs`, W27-S01)
 	cache   *pagecache.Cache // file pages of every ext2 and FAT volume (W33-S01)
 	audit   *audit.Log       // the security record, /dev/audit (W37-S02)
@@ -191,6 +192,7 @@ func main() {
 	k.procs.SetVT(keys.vt)
 	if k.net != nil {
 		k.procs.SetNetwork(k.net.Stack) // AF_INET sockets (W17-S03)
+		k.procs.SetCards(k.net)         // W42-S02: rtnetlink hears the cards come and go
 	}
 	keys.term.Store(k.tty)
 	dump := func() { k.procs.Dump(out) } // SysRq (W20-S01): every process and thread, for a hang

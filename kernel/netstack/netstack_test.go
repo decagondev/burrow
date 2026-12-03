@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ type wire struct {
 	peer *wire
 	recv func([]byte)
 	sent int
+	down atomic.Bool // W42-S02: the cable out
 }
 
 func cable() (*wire, *wire) {
@@ -35,7 +37,7 @@ func cable() (*wire, *wire) {
 
 func (w *wire) MAC() netdev.MAC     { return w.mac }
 func (w *wire) MTU() int            { return 1500 }
-func (w *wire) LinkUp() bool        { return true }
+func (w *wire) LinkUp() bool        { return !w.down.Load() }
 func (w *wire) Stats() netdev.Stats { return netdev.Stats{TxFrames: uint64(w.sent)} }
 func (w *wire) SetReceiver(f func([]byte)) {
 	w.mu.Lock()
@@ -44,6 +46,9 @@ func (w *wire) SetReceiver(f func([]byte)) {
 }
 
 func (w *wire) Send(frame []byte) error {
+	if w.down.Load() {
+		return nil // lost on a cable that is out
+	}
 	w.mu.Lock()
 	w.sent++
 	w.mu.Unlock()

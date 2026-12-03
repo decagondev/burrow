@@ -7,7 +7,8 @@ package proc
 // interfaces). A request is answered while it is sent, so a recv with
 // MSG_DONTWAIT right after finds the answer, as on Linux; each answer is
 // one datagram. No multicast groups and no changes: everything else is
-// NLMSG_ERROR EOPNOTSUPP. Also SIOCGIFINDEX and SIOCGIFNAME on any socket
+// NLMSG_ERROR EOPNOTSUPP (since W42-S02 a socket may join rtnetlink's
+// link, address and route groups, rtnlnotify.go). Also SIOCGIFINDEX and SIOCGIFNAME on any socket
 // (if_nametoindex and if_indextoname). Since W41-S07 a socket reads and
 // changes the network namespace it was made in, and rtnlview.go answers
 // more of rtnetlink. Docs: POSIX_COVERAGE.md.
@@ -17,6 +18,7 @@ import (
 	"io/fs"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"syscall"
 
 	"gvisor.dev/gvisor/pkg/tcpip"
@@ -32,14 +34,15 @@ const (
 )
 
 type netlinkSock struct {
-	sys   *System
-	p     *Process // its maker (W39-S06)
-	ns    *netNS   // W41-S07: the namespace it was made in, which it reads and changes, as Linux's
-	mu    sync.Mutex
-	queue [][]byte
-	more  chan struct{} // closed when an answer is queued
-	pid   uint32        // its port id: the process's pid
-	proto int           // netlinkRoute, or netlinkNetfilter (nfsock.go, W41-S06)
+	sys    *System
+	p      *Process // its maker (W39-S06)
+	ns     *netNS   // W41-S07: the namespace it was made in, which it reads and changes, as Linux's
+	mu     sync.Mutex
+	queue  [][]byte
+	more   chan struct{} // closed when an answer is queued
+	pid    uint32        // its port id: the process's pid
+	proto  int           // netlinkRoute, or netlinkNetfilter (nfsock.go, W41-S06)
+	groups atomic.Uint32 // W42-S02: the multicast groups it hears (rtnlnotify.go)
 }
 
 // netlinkSocket is socket(AF_NETLINK, SOCK_RAW or SOCK_DGRAM, NETLINK_ROUTE).
@@ -88,7 +91,12 @@ func (s *netlinkSock) nics() []nicView {
 	var out []nicView
 	for id, info := range st.NICInfo() {
 		n := nicView{index: int32(id), name: info.Name, mac: []byte(info.LinkAddress), mtu: info.MTU,
-			up: info.Flags.Running, loopback: info.Flags.Loopback} // BUG-0139: not Flags.Up, always true
+			up: info.Flags.Running, loopback: info.Flags.Loopback, carrier: true} // BUG-0139: not Flags.Up, always true
+		if s.ns == s.sys.rootNet() && s.sys.cards != nil {
+			if up, ok := s.sys.cards.CardLink(info.Name); ok {
+				n.carrier = up // W42-S02: a card without a link is up but not running
+			}
+		}
 		s.ns.describe(&n) // W41-S07: kind, peer and master (rtnlview.go)
 		for _, pa := range info.ProtocolAddresses {
 			fam := afInet
@@ -159,7 +167,7 @@ func (s *netlinkSock) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) 
 func (s *netlinkSock) Read(b []byte) (int, error)  { return s.ReadCancel(b, nil) }
 func (s *netlinkSock) Write(b []byte) (int, error) { return s.WriteCancel(b, nil) }
 func (s *netlinkSock) Stat() (fs.FileInfo, error)  { return sockInfo{}, nil }
-func (s *netlinkSock) Close() error                { s.ns.leave(); return nil }
+func (s *netlinkSock) Close() error                { s.listen(0); s.ns.leave(); return nil }
 
 // Poll: readable with an answer queued, always writable.
 func (s *netlinkSock) Poll() (int16, <-chan struct{}) {
@@ -198,8 +206,22 @@ func (s *netlinkSock) option(level, name uint64) ([]byte, int64) {
 	return binary.LittleEndian.AppendUint32(nil, uint32(v)), 0
 }
 
-// setOption: buffer sizes and netlink's own options are accepted, not kept.
-func (s *netlinkSock) setOption(level, name uint64, _ uint32) int64 {
+// setOption: buffer sizes and netlink's other options are accepted, not
+// kept; NETLINK_ADD_MEMBERSHIP and NETLINK_DROP_MEMBERSHIP join and leave
+// a group (W42-S02).
+func (s *netlinkSock) setOption(level, name uint64, v uint32) int64 {
+	if level == solNetlink && (name == netlinkAddMembership || name == netlinkDropMembership) {
+		if v == 0 || v > 32 {
+			return -int64(syscall.EINVAL)
+		}
+		g := s.groups.Load()
+		if name == netlinkAddMembership {
+			s.listen(g | 1<<(v-1))
+		} else {
+			s.listen(g &^ (1 << (v - 1)))
+		}
+		return 0
+	}
 	if level == solSocket || level == solNetlink {
 		return 0
 	}

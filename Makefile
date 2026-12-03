@@ -2755,6 +2755,9 @@ nic-smoke-run: $(BUILD)/go-dev-dhcp.img
 # only card: usb.Choose sets its CDC-ECM configuration (it offers RNDIS
 # too), and the card is eth0, cdc-ecm, by DHCP.
 USB_NET_XHCI = -device qemu-xhci,id=netxhci
+# W42-S02: the second boot's wired card, a user network of its own named
+# "wired" for the keys' set_link, beside usb-net's
+NET_TWO_WIRED = -netdev user,id=wired -device e1000e,netdev=wired,mac=52:54:00:12:34:57
 usb-net-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ]; then $(MAKE) --no-print-directory usb-net-smoke-run; \
 	else echo "USB NET SMOKE SKIP (make busybox ports builds what it needs)"; fi
@@ -2768,6 +2771,9 @@ usb-net-smoke-run: $(BUILD)/go-dev-dhcp.img
 	rm -f $(OUT)/home-net.img
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-dhcp.img $(OUT)/home-net.img 240
+	SMOKE_NAME=net-two MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI) $(NET_TWO_WIRED)" NIC_MODEL=usb-net \
+		tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-dhcp.img net-two 120
+	@echo "USB NET TWO PASS (eth0 the e1000e, eth1 usb-net; the route moved to eth1 with eth0's link cut and back; netmon heard it)"
 
 # The disks' speed (W23-S04, not in make test): the kernel writes and reads
 # 64 MiB of a scratch disk at boot (kargs diskbench=), on IDE then virtio,

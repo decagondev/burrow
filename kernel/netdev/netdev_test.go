@@ -117,3 +117,41 @@ func TestRegisterNextTakesTheLowestFreeName(t *testing.T) {
 		t.Error("eth0 is not the first card")
 	}
 }
+
+// TestWatchAndUnregister (W42-S02): watchers hear a card registered and
+// gone; Unregister forgets only the card it names, so a new card under a
+// name stays when the old one's driver lets go late.
+func TestWatchAndUnregister(t *testing.T) {
+	var mu sync.Mutex
+	var heard []string
+	Watch(func(e Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		if e.Gone {
+			heard = append(heard, "-"+e.Name)
+		} else {
+			heard = append(heard, e.Name)
+		}
+	})
+	a, b := &loopCard{}, &loopCard{}
+	name := RegisterNext(a)
+	if !Unregister(name, a) || Unregister(name, a) {
+		t.Fatal("Unregister: want true once")
+	}
+	if again := RegisterNext(b); again != name || Unregister(name, a) {
+		t.Fatalf("%s reused as %s; the old card's Unregister must not take it", name, again)
+	}
+	if d, ok := Get(name); !ok || d != b {
+		t.Fatal("the new card was taken")
+	}
+	Unregister(name, b)
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{name, "-" + name, name, "-" + name}
+	if !slices.Equal(heard, want) {
+		t.Fatalf("heard %v, want %v", heard, want)
+	}
+	if BusOf(a) != "" {
+		t.Fatal("a card that does not say has a bus")
+	}
+}

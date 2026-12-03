@@ -66,6 +66,17 @@ func (k *kernel) hwReport() string {
 	for _, n := range notes {
 		fmt.Fprintf(&b, "  %s\n", n)
 	}
+	b.WriteString("network:\n") // W42-S02: every card joined to the stack
+	var cards []string
+	if k.net != nil {
+		cards = cardLines(k.net)
+	}
+	if len(cards) == 0 {
+		b.WriteString("  no card\n")
+	}
+	for _, c := range cards {
+		fmt.Fprintf(&b, "  %s\n", c)
+	}
 	b.WriteString("disks:\n")
 	listDisks(indent{&b})
 	b.WriteString("mounts:\n")

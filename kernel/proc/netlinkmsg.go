@@ -39,6 +39,7 @@ const (
 	iffLoopback  = 0x8
 	iffRunning   = 0x40
 	iffMulticast = 0x1000
+	iffLowerUp   = 0x10000
 
 	arphrdEther     = 1
 	arphrdLoopback  = 772
@@ -55,6 +56,7 @@ type nicView struct {
 	mtu      uint32
 	up       bool
 	loopback bool
+	carrier  bool // W42-S02: a card's link (IFF_RUNNING, IFF_LOWER_UP); up alone for others
 	addrs    []addrView
 	kind     string // W41-S07: "veth", "bridge", else ""
 	link     int32  // a veth's peer's index (in the peer's namespace)
@@ -100,7 +102,10 @@ func cString(s string) []byte { return append([]byte(s), 0) }
 func linkFlags(n nicView) uint32 {
 	f := uint32(0)
 	if n.up {
-		f |= iffUp | iffRunning
+		f |= iffUp
+	}
+	if n.up && n.carrier {
+		f |= iffRunning | iffLowerUp
 	}
 	if n.loopback {
 		return f | iffLoopback
@@ -164,17 +169,22 @@ func addrDump(nics []nicView, family int, index int32, seq, pid uint32) []byte {
 			if family != 0 && family != a.family {
 				continue
 			}
-			body := []byte{byte(a.family), byte(a.prefix), 0, addrScope(a)} // struct ifaddrmsg
-			body = binary.LittleEndian.AppendUint32(body, uint32(n.index))
-			body = rtAttr(body, ifaAddress, a.ip)
-			body = rtAttr(body, ifaLocal, a.ip)
-			if a.family == afInet {
-				body = rtAttr(body, ifaLabel, cString(n.name))
-			}
-			out = append(out, nlMsg(rtmNewaddr, nlmFMulti, seq, pid, body)...)
+			out = append(out, addrMsg(rtmNewaddr, n, a, nlmFMulti, seq, pid)...)
 		}
 	}
 	return append(out, nlMsg(nlmsgDone, nlmFMulti, seq, pid, make([]byte, 4))...)
+}
+
+// addrMsg is RTM_NEWADDR or RTM_DELADDR (typ) for n's address a.
+func addrMsg(typ uint16, n nicView, a addrView, flags uint16, seq, pid uint32) []byte {
+	body := []byte{byte(a.family), byte(a.prefix), 0, addrScope(a)} // struct ifaddrmsg
+	body = binary.LittleEndian.AppendUint32(body, uint32(n.index))
+	body = rtAttr(body, ifaAddress, a.ip)
+	body = rtAttr(body, ifaLocal, a.ip)
+	if a.family == afInet {
+		body = rtAttr(body, ifaLabel, cString(n.name))
+	}
+	return nlMsg(typ, flags, seq, pid, body)
 }
 
 // nlError is NLMSG_ERROR for the request req (its header): errno 0 is an ack.

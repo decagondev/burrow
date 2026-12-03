@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S02: several cards, taken while running
+Did:       cards join and leave the running stack with routes chosen per card (no link, no routes; wired 100 before USB 200), a DHCP lease and net.conf lines per card, rtnetlink's link, address and route notifications, `user/netmon`; usb-net-smoke's third boot moves the route from an e1000e to usb-net and back with `set_link`.
+Surprise:  re-adding the cards' routes one by one left a moment with no default route, and a ping under traffic found it; one `SetRouteTable` closes it. And busybox has no `ip monitor`, hence netmon.
+Learned:   two QEMU user networks can both hand out 10.0.2.15: the same address on two cards is fine for gVisor, and wget to the host works whichever card routes.
+Suite:     `make ACCEL=kvm test-par`: 163 jobs, 162 passed; 86box-smoke on 4 CPUs heard its tone split by a stall under load and passed alone.
+Next:      W42-S03, RNDIS.
+Links:     W42, E39
+
 ## 2026-12-03 — W42-S01: configurations and CDC-ECM
 Did:       every USB configuration read and chosen as Linux does (kargs `usbnet=rndis`), a USB network card over a framing (`kernel/usb/usbnet.go`), CDC-ECM, `make usb-net-smoke` with QEMU's `usb-net` as eth0.
 Surprise:  QEMU's `-nic` cannot make a `usb-net` (it warns and makes nothing), so the first boot had no card at all; and xHCI's bulk transfers give up after 10 s, which a network card's quiet line would hit, hence `usb.Patient`.

@@ -14,7 +14,6 @@ import (
 	"fmt"
 
 	"burrow/kernel/driver"
-	"burrow/kernel/netdev"
 )
 
 // Functional descriptor subtypes and requests (CDC 1.2 §5.2.3, ECM 1.2 §6.2).
@@ -115,7 +114,7 @@ func startECM(env *driver.Env, d Device, cfg Config, ctl Interface) (string, err
 	if err != nil {
 		return "", err
 	}
-	name := netdev.RegisterNext(c)
+	name := register(env, c)
 	env.Log.Infof("%s: cdc-ecm, MAC %v, MTU %d", name, c.MAC(), c.MTU())
 	return " " + name, nil
 }

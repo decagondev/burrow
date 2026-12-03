@@ -65,6 +65,7 @@ type System struct {
 	slots     cpuSlots  // the cpu groups\' nucleus slots (W39-S05, cgcpu.go)
 	netOnce   sync.Once // W39-S06 (netns.go): the first network namespace
 	firstNet  *netNS
+	cards     *netstack.Stack // W42-S02: the kernel's cards (rtnlnotify.go); nil in host tests
 	vethHome  sync.Mutex
 	vethHomes map[*netstack.VethEnd]*netNS // where each veth end is attached
 
