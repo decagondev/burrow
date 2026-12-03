@@ -1,0 +1,27 @@
+# Ordered markers for a USB network card pulled and plugged in again
+# (W42-S05, tests/smoke/keys/net-hotplug.keys, run by
+# tests/smoke/net-smoke.sh for usb-net's CDC-ECM and RNDIS configurations
+# behind a hub). Append-only.
+[net] INFO: default route through eth0 via 10.0.2.2
+burrow> run /bin/busybox sh
+first:default via 10.0.2.2 dev eth0
+loop:burrow fetched this from the host
+[xhci] INFO: eth0: gone
+[net] INFO: no default route
+[net] INFO: eth0 left
+loop:wget: can't connect to remote host (10.0.2.2): Network unreachable
+[xhci] INFO: port 5.2: full-speed 0525:a4a2
+[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+[net] INFO: default route through eth0 via 10.0.2.2
+loop:burrow fetched this from the host
+loop-stopped
+dl-running
+[xhci] INFO: eth0: gone
+[net] INFO: eth0 left
+dl-end rc=1
+[net] INFO: default route through eth0 via 10.0.2.2
+BURROW FETCHED THIS FROM THE HOST
+burrow> dmesg
+[xhci] INFO: port 5.1: disconnected
+[xhci] INFO: port 5.2: disconnected
+burrow> poweroff

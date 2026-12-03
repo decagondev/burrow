@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0147: a process's threads stayed counted in its cgroup after it ended
+- Found: 2026-12-03, W42-S03..S05's suites: `jail-demo-smoke` on four CPUs timed out three times in a row, `jail: fork/exec /bin/jailescape: resource temporarily unavailable`, with `work`'s pids.current at 25 of 32 and twelve processes in the whole system; the runs that passed had 20 there, so every boot leaked and load only decided whether it reached the limit.
+- Severity: major (a cgroup with pids.max, every jail and container, lost a pid for each thread of every multi-threaded process that ended in it, until forks there failed for good; the threads' numbers also stayed taken in the pid namespace).
+- Root cause: since W39-S04 a fork and a thread each charge one pid, a thread's own `exit` gives its back, but a process's `exit` (`exit_group`, a signal) gave back one for the process and none for the other threads it still had; each `jail exec`, a Go program with several threads, left them counted.
+- Fix: `kernel/proc/process.go`'s `exit` drops every other thread's number and charge; `thread.go`'s lone exit does so only if the thread was still the process's, so a race with `exit` or `execve` cannot give one back twice.
+- Regression: `TestBug0147ExitUnchargesEveryThread` (`kernel/proc`); `jail-demo-smoke` on one CPU and four.
+
 ### BUG-0146: a container's file was written through the kernel's memory
 - Found: 2026-12-03, W41-S10's pod-bench: a container writing 64 MiB twice in a 512 MiB guest ended in "[nucleus] PANIC: out of memory: no frame for the page" at a Go kernel address.
 - Severity: major (any write to a file on an overlay, every container's files, held the whole file in the kernel's memory until its last close; a big enough file ran the kernel out of frames, which the nucleus does not survive).

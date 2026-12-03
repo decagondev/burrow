@@ -285,17 +285,19 @@ func (c *Card) send() {
 
 // notifications follows the link from CDC's NETWORK_CONNECTION (CDC 1.2
 // §6.3.1); SPEED_CHANGE and others are read and passed over. A framing
-// with notifications of its own (RNDIS) gets each through onNote.
+// with notifications of its own (RNDIS) gets each through onNote. A stall
+// ends only the notifications; any other error means the device is gone
+// and ends the card, which says so once (W42-S05).
 func (c *Card) notifications() {
 	buf := make([]byte, notifyBytes)
 	for {
 		n, err := c.notify.Transfer(buf)
 		if err != nil {
-			select {
-			case <-c.gone:
-			default:
+			if errors.Is(err, ErrStall) {
 				c.warn("%s: notifications: %v", c.Kind, err)
+				return
 			}
+			c.lost(err)
 			return
 		}
 		if c.onNote != nil {

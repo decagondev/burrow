@@ -221,3 +221,19 @@ func TestECMStallClearedThenGone(t *testing.T) {
 		t.Fatal("a gone card still up or sending")
 	}
 }
+
+// TestECMNotificationsGoneEndsCard: the notification pipe failing (the
+// device pulled, W42-S05) ends the card as the data pipes' would, once.
+func TestECMNotificationsGoneEndsCard(t *testing.T) {
+	f, c := openFake(t)
+	close(f.notes)
+	select {
+	case <-c.Gone():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the card did not stop")
+	}
+	if c.LinkUp() {
+		t.Fatal("a gone card still up")
+	}
+	f.rx <- transfer{err: errors.New("device gone")} // the receiver's error after it: no second end
+}

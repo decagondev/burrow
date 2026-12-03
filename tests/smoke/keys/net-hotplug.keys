@@ -1,0 +1,57 @@
+# A USB network card pulled and plugged in again while it is used
+# (W42-S05), run by tests/smoke/net-smoke.sh with @PORT@ its HTTP server
+# on the host: QEMU's usb-net (eth0, the only card) on port 1.1 of a hub
+# behind the xHCI. A loop fetches a file every second; the card is pulled
+# (the loop's connections are refused: no route), plugged into port 1.2
+# (eth0 again, a new lease, the route taken, the loop fetches again); then
+# it is pulled while a long download runs, which times out as on Linux,
+# and plugged into port 1.1, where a fetch works. the console's dmesg names each step
+# (the port's "disconnected" may come before or after the card has left).
+# The loop's lines come between typed ones: echocheck is off around them.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type sleep 1; ip route | grep -m1 default | sed s/^/first:/
+key ret
+wait first:default via 10.0.2.2 dev eth0
+# echocheck: off
+type while :; do wget -q -T 3 -O - http://host:@PORT@/hello.txt 2>&1 | sed s/^/loop:/; sleep 1; done &
+key ret
+wait loop:burrow fetched this from the host
+monitor device_del usbnic
+wait [net] INFO: eth0 left
+wait loop:wget: can't connect to remote host
+monitor device_add usb-net,netdev=usbnet0,bus=netxhci.0,port=1.2,id=usbnic2
+wait port 5.2: full-speed 0525:a4a2
+wait [net] INFO: default route through eth0 via 10.0.2.2
+wait loop:burrow fetched this from the host
+type kill %1
+key ret
+type sleep 3; echo loop-stop''ped
+key ret
+wait loop-stopped
+# echocheck: on
+type (wget -q -T 5 -O /dev/null http://host:@PORT@/huge.bin; echo dl-end rc=$?) &
+key ret
+type sleep 2; echo dl-run''ning
+key ret
+wait dl-running
+monitor device_del usbnic2
+wait [net] INFO: no default route
+wait dl-end rc=1
+monitor device_add usb-net,netdev=usbnet0,bus=netxhci.0,port=1.1,id=usbnic3
+wait [net] INFO: default route through eth0 via 10.0.2.2
+type wget -q -O - http://host:@PORT@/hello.txt | tr a-z A-Z
+key ret
+wait BURROW FETCHED THIS FROM THE HOST
+type exit
+key ret
+wait burrow>
+type dmesg
+key ret
+wait port 5.1: disconnected
+wait port 5.2: disconnected
+wait burrow>
+type poweroff
+key ret

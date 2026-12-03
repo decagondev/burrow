@@ -144,3 +144,27 @@ func TestCgroupNamespace(t *testing.T) {
 		t.Errorf("a is the root, not below it: stat = %d", e)
 	}
 }
+
+// BUG-0147: a process that ends with threads still running gives back
+// every thread's pid, not one: each `jail exec` (a Go program) used to
+// leave its threads counted in the jail's pids.current until forks failed.
+func TestBug0147ExitUnchargesEveryThread(t *testing.T) {
+	r, p := cgRig(t)
+	const cg = "/sys/fs/cgroup"
+	r.call(p, nrMkdir, r.str(p, scratch, cg+"/a"), 0o755)
+	r.echo(p, cg+"/cgroup.subtree_control", "+pids")
+	if n := r.echo(p, cg+"/a/cgroup.procs", "0"); n < 0 {
+		t.Fatalf("cgroup.procs = %d", n)
+	}
+	r.spawnThread(p, scratch+0x800, 0, 0, 0)
+	r.spawnThread(p, scratch+0xc00, 0, 0, 0)
+	o := r.spawn()
+	if got := r.cat(o, cg+"/a/pids.current"); got != "3\n" {
+		t.Fatalf("pids.current with two threads = %q, want 3", got)
+	}
+	r.nu.Inject(proc.Request{TID: p.TID(), Nr: 231, Args: [6]uint64{0}}) // exit_group
+	p.Wait()
+	if got := r.cat(o, cg+"/a/pids.current"); got != "0\n" {
+		t.Errorf("pids.current after exit_group = %q, want 0", got)
+	}
+}

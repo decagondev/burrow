@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S05: hot-plug
+Did:       `usb-net-smoke`'s hot-plug boots for CDC-ECM and RNDIS: `usb-net` behind a hub, a `wget` loop, the card pulled and plugged into another port, then pulled during a download and plugged in again; a failed notification pipe now ends the card, so a pull warns once.
+Surprise:  `jail-demo-smoke` on four CPUs failed for a third suite running, and it was not load: BUG-0147, a process's other threads stayed counted in its cgroup's pids after it ended (each `jail exec` leaked a few), fixed here. Otherwise nothing in the stack needed changing: S01's `lost`, S02's `RemoveCard` and the hub driver's detach already did it; the only surprises were the test's: the port's "disconnected" line races the card's leaving, musl says "Network unreachable", and busybox here has no `dmesg` (the console's does).
+Learned:   as on Linux, pulling the card resets nothing: a new connection is refused at once, one in flight waits for its own timeout.
+Suite:     `make ACCEL=kvm test-par`: 163 jobs, 162 passed; jail-demo-smoke on 4 CPUs failed (BUG-0147), and with the fix passed alone on one CPU and four (pids.current 8-9 where it had been 20-25).
+Next:      W42-S06, `/sys/block` and `lsblk`.
+Links:     W42, E39
+
 ## 2026-12-03 — W42-S04: CDC-NCM
 Did:       `kernel/usb/ncm` (NTB parameters, NTH16 and NDP16 built at the device's divisor, remainder and alignment, received blocks split with every index checked), the NCM card on the usbnet core in NCM 1.0's set-up order, a `gatherer` that sends whatever is queued in one block; host tests against Linux's f_ncm descriptors.
 Surprise:  `functional` hands back a descriptor without its length byte, so the capabilities byte was read one late and the filter and the 8-byte input size were never asked; the fake's order check caught it.

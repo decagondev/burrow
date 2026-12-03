@@ -2759,6 +2759,14 @@ USB_NET_XHCI = -device qemu-xhci,id=netxhci
 # W42-S02: the second boot's wired card, a user network of its own named
 # "wired" for the keys' set_link, beside usb-net's
 NET_TWO_WIRED = -netdev user,id=wired -device e1000e,netdev=wired,mac=52:54:00:12:34:57
+# W42-S05: the hot-plug boots' hub on the xHCI's first port, usb-net on its
+# port 1 with an id for the keys' device_del, and a 256 MiB sparse file to
+# be downloaded while the card is pulled
+USB_NET_HUB = $(USB_NET_XHCI) -device usb-hub,bus=netxhci.0,port=1,id=nethub
+usb-net-hotplug-%: $(BUILD)/go-dev-%.img
+	rm -rf $(OUT)/net-huge && mkdir -p $(OUT)/net-huge && truncate -s 256M $(OUT)/net-huge/huge.bin
+	SMOKE_NAME=net-hotplug-$* MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_HUB)" NIC_MODEL=usb-net 		NIC_USB_DEV=",bus=netxhci.0,port=1.1,id=usbnic" NET_WWW_MORE=$(OUT)/net-huge 		tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-$*.img net-hotplug 240
+	@echo "USB NET HOTPLUG PASS ($*: usb-net pulled twice and plugged in again; the route, the lease and the fetches followed it)"
 # W42-S03: usb-net's RNDIS configuration, chosen by kargs usbnet=rndis
 $(BUILD)/go-dev-rndis.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-dev.tar
 	echo net=dhcp usbnet=rndis > $(BUILD)/kargs-rndis.txt
@@ -2789,6 +2797,7 @@ usb-net-smoke-run: $(BUILD)/go-dev-dhcp.img $(BUILD)/go-dev-rndis.img
 	rm -f $(OUT)/home-net.img
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-rndis.img $(OUT)/home-net.img 240
+	$(MAKE) --no-print-directory usb-net-hotplug-dhcp usb-net-hotplug-rndis
 
 # The disks' speed (W23-S04, not in make test): the kernel writes and reads
 # 64 MiB of a scratch disk at boot (kargs diskbench=), on IDE then virtio,

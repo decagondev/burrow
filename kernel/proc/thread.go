@@ -190,9 +190,10 @@ func (t *Thread) exitThread(code int) {
 	s.mu.Unlock()
 	p.endThreads([]*Thread{t}) // its CPU time stays the process's (W23-S02)
 	p.mu.Lock()
+	_, held := p.threads[t.TID] // BUG-0147: exit or execve may have taken it, and its pid with it
 	delete(p.threads, t.TID)
 	p.mu.Unlock()
-	if t.TID != p.PID {
+	if held && t.TID != p.PID {
 		p.pidSpace().drop(t.TID)                          // W39-S03
 		p.cgroupOf().Tree().UnchargePids(p.cgroupOf(), 1) // W39-S04
 	}

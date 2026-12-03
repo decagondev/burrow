@@ -234,6 +234,12 @@ func (p *Process) exit(code, sig int, reason string) {
 	p.endNamespace()               // W39-S03: an init takes its namespace with it
 	g := p.cgroupOf()              // W39-S04: its task leaves the group's count
 	g.Tree().UnchargePids(g, 1)
+	for _, t := range threads { // BUG-0147: and every other thread it still had
+		if t.TID != p.PID {
+			p.pidSpace().drop(t.TID)
+			g.Tree().UnchargePids(g, 1)
+		}
+	}
 	g.Tree().Leave(p.PID, g)
 	dropThreadNets(threads) // W41-S07 (threadnet.go); p.threads was emptied above
 	p.netNS().leave()       // W39-S06: the last one out ends a namespace of its own
