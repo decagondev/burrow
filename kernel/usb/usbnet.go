@@ -3,8 +3,10 @@
 // notifications, served as a netdev.Device under the next free ethN. How
 // frames are packed into transfers is a framing's (CDC-ECM's one frame
 // per transfer; RNDIS's headers, several frames to a transfer, since
-// W42-S03; NCM later). Frames to send are copied into
-// a queue a goroutine of the card's own sends from, so Send never blocks;
+// W42-S03; NCM's blocks of several frames since S04, gathered from what
+// is queued when the sender wakes, never held back for a timer). Frames
+// to send are copied into a queue a goroutine of the card's own sends
+// from, so Send never blocks;
 // a goroutine reads the IN pipe with no time limit (Patient) and hands
 // each frame to the receiver. A stalled endpoint is cleared and the card
 // goes on; any other error means the device is gone: the card's link goes
@@ -32,6 +34,16 @@ type framing interface {
 	wrap(frame []byte) []byte
 }
 
+// gatherer is a framing that packs several frames into one OUT transfer
+// (NCM): gather takes frames from the front of q and returns the
+// transfer and how many it took, at least one (nil: the first never fits
+// and is dropped).
+type gatherer interface {
+	gather(q [][]byte) (block []byte, took int)
+}
+
+const gatherFrames = 32 // frames taken from the queue for one gather
+
 const (
 	txQueueFrames  = 64 // frames waiting to be sent
 	ethHeaderBytes = 14
@@ -46,7 +58,7 @@ const (
 
 // Card is one USB network card.
 type Card struct {
-	Kind   string // "cdc-ecm", "rndis"
+	Kind   string // "cdc-ecm", "rndis", "cdc-ncm"
 	d      Device
 	f      framing
 	in     Pipe
@@ -225,6 +237,7 @@ func (c *Card) deliver(frame []byte) {
 
 func (c *Card) send() {
 	stalls := 0
+	g, gathers := c.f.(gatherer)
 	for {
 		var frame []byte
 		select {
@@ -232,15 +245,41 @@ func (c *Card) send() {
 		case <-c.gone:
 			return
 		}
-		if _, err := c.out.Transfer(c.f.wrap(frame)); err != nil {
-			if !c.retry(err, c.outEP, &stalls) {
-				return
+		q := [][]byte{frame}
+		if gathers { // whatever else is queued goes with it; no frame waits for another
+		more:
+			for len(q) < gatherFrames {
+				select {
+				case f := <-c.tx:
+					q = append(q, f)
+				default:
+					break more
+				}
 			}
-			continue // the frame is dropped, as a card's would be
 		}
-		stalls = 0
-		c.txFrames.Add(1)
-		c.txBytesN.Add(uint64(len(frame)))
+		for len(q) > 0 {
+			block, took := c.f.wrap(q[0]), 1
+			if gathers {
+				block, took = g.gather(q)
+			}
+			sent := q[:took]
+			q = q[took:]
+			if block == nil {
+				c.txBusy.Add(1)
+				continue
+			}
+			if _, err := c.out.Transfer(block); err != nil {
+				if !c.retry(err, c.outEP, &stalls) {
+					return
+				}
+				continue // the frames are dropped, as a card's would be
+			}
+			stalls = 0
+			for _, f := range sent {
+				c.txFrames.Add(1)
+				c.txBytesN.Add(uint64(len(f)))
+			}
+		}
 	}
 }
 

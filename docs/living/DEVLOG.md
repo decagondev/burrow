@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S04: CDC-NCM
+Did:       `kernel/usb/ncm` (NTB parameters, NTH16 and NDP16 built at the device's divisor, remainder and alignment, received blocks split with every index checked), the NCM card on the usbnet core in NCM 1.0's set-up order, a `gatherer` that sends whatever is queued in one block; host tests against Linux's f_ncm descriptors.
+Surprise:  `functional` hands back a descriptor without its length byte, so the capabilities byte was read one late and the filter and the 8-byte input size were never asked; the fake's order check caught it.
+Learned:   gathering what is queued when the sender wakes batches under load and adds no latency when idle; Linux's 400 us timer is not needed for that.
+Suite:     `make ACCEL=kvm test-par`: 163 jobs, 162 passed; jail-demo-smoke on 4 CPUs timed out under load and passed alone.
+Next:      W42-S05, hot-plug.
+Links:     W42, E39
+
 ## 2026-12-03 — W42-S03: RNDIS
 Did:       `kernel/usb/rndis` (messages, the control channel, packet headers), the RNDIS card on the usbnet core for Linux's three class triples, a fake Android device in the host tests, `usb-net-smoke`'s RNDIS boots (kargs `usbnet=rndis`), `net-bench` on usb-net with budgets of its own.
 Surprise:  the padding byte that ECM puts after a frame filling its last packet broke RNDIS on QEMU: QEMU read it as the start of the next message and lost the next frame, so TLS timed out and every fetch took a second; padding inside the message fixed it. And then fetches still took half a second: QEMU's user network, not the driver, answers a new connection only when its main loop wakes, which ECM's busy interrupt endpoint hid.
