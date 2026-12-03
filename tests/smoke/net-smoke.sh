@@ -34,7 +34,7 @@ done
 cp "$W/net-tls.pem" "$WWW/ca.pem" # W24-S01: the test CA, for curl's --cacert on Burrow
 # W31-S06: NET_SED, more sed commands for the keys file (node-demo.sh's @NPMPORT@)
 sed "s/@PORT@/$PORT/g; s/@TLSPORT@/$TLSPORT/g; s/@SUM@/$(md5sum < "$WWW/big.bin" | cut -d' ' -f1)/g; ${NET_SED:-}" "tests/smoke/keys/$NAME.keys" > "$W/$NAME.keys"
-# W23-S05: the card is NIC_MODEL's (QEMU's default e1000 unless set);
+# W23-S05: the card is NIC_MODEL's (QEMU's default e1000 unless set; usb-net by nic_args, W42-S01);
 # W29-S04: NIC_FWD adds options such as ,hostfwd=... (python-net.sh)
-QEMU_EXTRA="${QEMU_EXTRA:-} -nic user,model=${NIC_MODEL:-e1000}${NIC_FWD:-}" \
+QEMU_EXTRA="${QEMU_EXTRA:-} $(nic_args "${NIC_FWD:-}")" \
   tests/smoke/smoke.sh "$IMG" "tests/smoke/expect/$NAME.txt" "$TIMEOUT" "$W/$NAME.keys"

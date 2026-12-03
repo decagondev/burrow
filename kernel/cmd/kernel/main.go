@@ -124,6 +124,7 @@ func main() {
 	keys := &vtKeys{vt: vt.New(), evdev: hooks.scancodes} // the console's modes (W14-S08)
 	lines := driver.NewLines(func(line int) hal.IRQLine { return amd64.NewIRQ(line) }, log.With("driver"))
 	k.lines = lines
+	usbNetKargs()
 	driver.StartAll(&driver.Env{
 		Ports:       amd64.Ports{},
 		Ports16:     amd64.Ports{},

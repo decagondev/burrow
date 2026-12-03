@@ -6,7 +6,8 @@
 // block device named uba, ubb, ... (W27-S04, storage.go), a hub runs the
 // hub driver, which enumerates and binds what is behind it (W28-S02,
 // hub.go), and since W40-S03 another HID interface whose report descriptor
-// is a gamepad's or a joystick's is an event device (pad.go). Each
+// is a gamepad's or a joystick's is an event device (pad.go), and since
+// W42-S01 a CDC-ECM function is a network card, ethN (cdcecm.go). Each
 // interface's reports are read
 // by a goroutine of its own that ends when its pipe fails (the device is
 // gone). Never blocks the caller on a report.
@@ -44,7 +45,7 @@ func Bind(env *driver.Env, d Device, cfg Config) ([]Bound, error) {
 	}
 	var out []Bound
 	for _, ifc := range cfg.Interfaces {
-		what, err := bindInterface(env, d, ifc)
+		what, err := bindInterface(env, d, cfg, ifc)
 		if err != nil {
 			what = fmt.Sprintf("%s failed: %v", what, err)
 		}
@@ -53,8 +54,13 @@ func Bind(env *driver.Env, d Device, cfg Config) ([]Bound, error) {
 	return out, nil
 }
 
-func bindInterface(env *driver.Env, d Device, ifc Interface) (string, error) {
+func bindInterface(env *driver.Env, d Device, cfg Config, ifc Interface) (string, error) {
 	switch {
+	case ifc.Class == ClassComm && ifc.SubClass == subclassECM:
+		what, err := startECM(env, d, cfg, ifc)
+		return "cdc-ecm" + what, err
+	case ifc.Class == ClassCDCData:
+		return "cdc data", nil // its communications interface's driver opens it
 	case ifc.Class == ClassHID && ifc.SubClass == subclassBoot && ifc.Protocol == protocolKbd:
 		return "keyboard", startHID(env, d, ifc, keyboardLoop(env))
 	case ifc.Class == ClassHID && ifc.SubClass == subclassBoot && ifc.Protocol == protocolMouse:

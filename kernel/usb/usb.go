@@ -45,12 +45,14 @@ const (
 	ReqSetConfiguration = 0x09
 	ReqSetIdle          = 0x0A
 	ReqSetProtocol      = 0x0B
+	ReqSetInterface     = 0x0B // standard, to an interface (W42-S01)
 
-	DescDevice    = 1
-	DescConfig    = 2
-	DescString    = 3
-	DescInterface = 4
-	DescEndpoint  = 5
+	DescDevice      = 1
+	DescConfig      = 2
+	DescString      = 3
+	DescInterface   = 4
+	DescEndpoint    = 5
+	DescCSInterface = 0x24 // a class-specific interface descriptor (CDC 1.2 §5.2.3)
 
 	langEnglishUS = 0x0409
 )
@@ -109,6 +111,20 @@ func GetDescriptor(d Device, typ, index uint8, lang uint16, buf []byte) (int, er
 func SetConfiguration(d Device, value uint8) error {
 	_, err := d.Control(Setup{Request: ReqSetConfiguration, Value: uint16(value)}, nil)
 	return err
+}
+
+// SetInterface selects an interface's alternate setting.
+func SetInterface(d Device, ifc, alt uint8) error {
+	_, err := d.Control(Setup{RequestType: RecipInterface, Request: ReqSetInterface, Value: uint16(alt), Index: uint16(ifc)}, nil)
+	return err
+}
+
+// Patient is a Pipe whose IN transfers can wait for the device with no
+// time limit (W42-S01): a network card's bulk IN waits for the next frame
+// for as long as the line is quiet, as an interrupt IN waits for a report.
+type Patient interface {
+	Pipe
+	WaitForever()
 }
 
 // ReadString is string descriptor idx in US English, "" when there is

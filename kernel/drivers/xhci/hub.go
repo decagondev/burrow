@@ -26,7 +26,7 @@ func (d *Device) slotInfo() slotInfo {
 
 // attached is d as usb.Connect takes it.
 func (d *Device) attached() usb.Attached {
-	return usb.Attached{Dev: d, Path: d.place.path, Speed: d.Speed, Desc: d.Desc, Config: d.Config, Product: d.Product}
+	return usb.Attached{Dev: d, Path: d.place.path, Speed: d.Speed, Desc: d.Desc, Config: d.Config, Configs: d.Configs, Product: d.Product}
 }
 
 func (d *Device) Path() string         { return d.place.path }

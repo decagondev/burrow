@@ -1,0 +1,257 @@
+// usbnet.go is a USB network card (W42-S01): a data interface's bulk IN
+// and OUT pipes and, when the device has one, its interrupt endpoint's
+// notifications, served as a netdev.Device under the next free ethN. How
+// frames are packed into transfers is a framing's (CDC-ECM's one frame
+// per transfer here; RNDIS and NCM later). Frames to send are copied into
+// a queue a goroutine of the card's own sends from, so Send never blocks;
+// a goroutine reads the IN pipe with no time limit (Patient) and hands
+// each frame to the receiver. A stalled endpoint is cleared and the card
+// goes on; any other error means the device is gone: the card's link goes
+// down and its goroutines end, never a panic. Never touches a controller.
+// Docs: docs/04-plan/waves/WAVE-42-usb-tethering.md (S01).
+package usb
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+	"sync/atomic"
+
+	"burrow/kernel/netdev"
+)
+
+// framing packs frames into transfers and unpacks them.
+type framing interface {
+	// rxBytes is the size of one IN transfer.
+	rxBytes() int
+	// unwrap calls each with every frame one IN transfer carries.
+	unwrap(b []byte, each func(frame []byte)) error
+	// wrap is the OUT transfer that carries frame.
+	wrap(frame []byte) []byte
+}
+
+const (
+	txQueueFrames  = 64 // frames waiting to be sent
+	ethHeaderBytes = 14
+	ethMTU         = 1500
+	maxStalls      = 16 // stalls in a row before the card gives up
+	notifyBytes    = 16
+
+	cdcNotifyType       = 0xA1 // class, interface, device to host
+	cdcNetworkConnected = 0x00
+	cdcSpeedChange      = 0x2A
+)
+
+// Card is one USB network card.
+type Card struct {
+	Kind   string // "cdc-ecm"
+	d      Device
+	f      framing
+	in     Pipe
+	out    Pipe
+	inEP   Endpoint
+	outEP  Endpoint
+	notify Pipe // nil when the device has no notifications
+	mac    netdev.MAC
+	mtu    int
+	warn   func(string, ...any)
+
+	link atomic.Bool
+	recv atomic.Pointer[func([]byte)]
+	tx   chan []byte
+	gone chan struct{}
+	once sync.Once
+
+	rxFrames, rxBytesN, rxDropped atomic.Uint64
+	txFrames, txBytesN, txBusy    atomic.Uint64
+}
+
+// errCardGone is Send's answer once the device has gone.
+var errCardGone = errors.New("usb net: device gone")
+
+// newCard opens the data pipes (and the notification pipe, if any) and
+// starts the card's goroutines.
+func newCard(kind string, d Device, f framing, in, out Endpoint, notify *Endpoint,
+	mac netdev.MAC, mtu int, warn func(string, ...any)) (*Card, error) {
+	c := &Card{Kind: kind, d: d, f: f, inEP: in, outEP: out, mac: mac, mtu: mtu, warn: warn,
+		tx: make(chan []byte, txQueueFrames), gone: make(chan struct{})}
+	var err error
+	if c.in, err = d.Open(in); err != nil {
+		return nil, fmt.Errorf("bulk in: %w", err)
+	}
+	if c.out, err = d.Open(out); err != nil {
+		return nil, fmt.Errorf("bulk out: %w", err)
+	}
+	if p, ok := c.in.(Patient); ok {
+		p.WaitForever()
+	}
+	if notify != nil {
+		if c.notify, err = d.Open(*notify); err != nil {
+			return nil, fmt.Errorf("notifications: %w", err)
+		}
+	}
+	c.link.Store(true) // until a notification says otherwise
+	go c.receive()
+	go c.send()
+	if c.notify != nil {
+		go c.notifications()
+	}
+	return c, nil
+}
+
+func (c *Card) MAC() netdev.MAC { return c.mac }
+func (c *Card) MTU() int        { return c.mtu }
+func (c *Card) LinkUp() bool    { return c.link.Load() }
+
+// Gone is closed when the device has gone.
+func (c *Card) Gone() <-chan struct{} { return c.gone }
+
+func (c *Card) Send(frame []byte) error {
+	select {
+	case <-c.gone:
+		return errCardGone
+	default:
+	}
+	select {
+	case c.tx <- append([]byte(nil), frame...):
+		return nil
+	default:
+		c.txBusy.Add(1)
+		return netdev.ErrBusy
+	}
+}
+
+func (c *Card) SetReceiver(f func([]byte)) {
+	if f == nil {
+		c.recv.Store(nil)
+		return
+	}
+	c.recv.Store(&f)
+}
+
+func (c *Card) Stats() netdev.Stats {
+	return netdev.Stats{RxFrames: c.rxFrames.Load(), RxBytes: c.rxBytesN.Load(), RxDropped: c.rxDropped.Load(),
+		TxFrames: c.txFrames.Load(), TxBytes: c.txBytesN.Load(), TxBusy: c.txBusy.Load()}
+}
+
+// lost ends the card: the link goes down and every goroutine stops.
+func (c *Card) lost(why error) {
+	c.once.Do(func() {
+		c.link.Store(false)
+		close(c.gone)
+		c.warn("%s: %v; the card stops", c.Kind, why)
+	})
+}
+
+// retry says whether to go on after err: a stall is cleared (up to
+// maxStalls in a row), anything else ends the card.
+func (c *Card) retry(err error, ep Endpoint, stalls *int) bool {
+	if errors.Is(err, ErrStall) && *stalls < maxStalls {
+		*stalls++
+		c.d.Control(Setup{RequestType: recipEndpoint, Request: reqClearFeat, Value: featureHalt, Index: uint16(ep.Address)}, nil)
+		return true
+	}
+	c.lost(err)
+	return false
+}
+
+func (c *Card) receive() {
+	buf := make([]byte, c.f.rxBytes())
+	stalls := 0
+	for {
+		n, err := c.in.Transfer(buf)
+		if err != nil {
+			if c.retry(err, c.inEP, &stalls) {
+				continue
+			}
+			return
+		}
+		stalls = 0
+		if err := c.f.unwrap(buf[:n], c.deliver); err != nil {
+			c.rxDropped.Add(1)
+		}
+	}
+}
+
+// deliver hands one frame to the receiver, which keeps it.
+func (c *Card) deliver(frame []byte) {
+	if len(frame) < ethHeaderBytes {
+		c.rxDropped.Add(1)
+		return
+	}
+	f := c.recv.Load()
+	if f == nil {
+		c.rxDropped.Add(1)
+		return
+	}
+	c.rxFrames.Add(1)
+	c.rxBytesN.Add(uint64(len(frame)))
+	(*f)(append([]byte(nil), frame...))
+}
+
+func (c *Card) send() {
+	stalls := 0
+	for {
+		var frame []byte
+		select {
+		case frame = <-c.tx:
+		case <-c.gone:
+			return
+		}
+		if _, err := c.out.Transfer(c.f.wrap(frame)); err != nil {
+			if !c.retry(err, c.outEP, &stalls) {
+				return
+			}
+			continue // the frame is dropped, as a card's would be
+		}
+		stalls = 0
+		c.txFrames.Add(1)
+		c.txBytesN.Add(uint64(len(frame)))
+	}
+}
+
+// notifications follows the link from CDC's NETWORK_CONNECTION (CDC 1.2
+// §6.3.1); SPEED_CHANGE and others are read and passed over.
+func (c *Card) notifications() {
+	buf := make([]byte, notifyBytes)
+	for {
+		n, err := c.notify.Transfer(buf)
+		if err != nil {
+			select {
+			case <-c.gone:
+			default:
+				c.warn("%s: notifications: %v", c.Kind, err)
+			}
+			return
+		}
+		if n >= 8 && buf[0] == cdcNotifyType && buf[1] == cdcNetworkConnected {
+			c.link.Store(buf[2] != 0 || buf[3] != 0)
+		}
+	}
+}
+
+// parseMAC reads a MAC written as 12 hex digits (CDC's iMACAddress).
+func parseMAC(s string) (netdev.MAC, bool) {
+	var m netdev.MAC
+	if len(s) != 12 {
+		return m, false
+	}
+	for i := 0; i < 6; i++ {
+		var b byte
+		for _, ch := range s[2*i : 2*i+2] {
+			b <<= 4
+			switch {
+			case ch >= '0' && ch <= '9':
+				b |= byte(ch - '0')
+			case ch >= 'a' && ch <= 'f':
+				b |= byte(ch - 'a' + 10)
+			case ch >= 'A' && ch <= 'F':
+				b |= byte(ch - 'A' + 10)
+			default:
+				return m, false
+			}
+		}
+		m[i] = b
+	}
+	return m, true
+}

@@ -17,3 +17,15 @@ free_port() {
   echo $(( (n + 1) % 100 )) > "$f"
   echo $(( PORT_BASE + n % 100 ))
 }
+
+# nic_args <options> prints QEMU's options for one user-network card of
+# NIC_MODEL (QEMU's e1000 unless set) with <options> (",hostfwd=..."):
+# -nic for a PCI card, -netdev and -device for usb-net, which -nic cannot
+# make (W42-S01; the xHCI it plugs into comes from QEMU_EXTRA, before it).
+nic_args() {
+  if [ "${NIC_MODEL:-e1000}" = usb-net ]; then
+    echo "-netdev user,id=usbnet0$1 -device usb-net,netdev=usbnet0"
+  else
+    echo "-nic user,model=${NIC_MODEL:-e1000}$1"
+  fi
+}

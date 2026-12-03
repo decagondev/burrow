@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S01: configurations and CDC-ECM
+Did:       every USB configuration read and chosen as Linux does (kargs `usbnet=rndis`), a USB network card over a framing (`kernel/usb/usbnet.go`), CDC-ECM, `make usb-net-smoke` with QEMU's `usb-net` as eth0.
+Surprise:  QEMU's `-nic` cannot make a `usb-net` (it warns and makes nothing), so the first boot had no card at all; and xHCI's bulk transfers give up after 10 s, which a network card's quiet line would hit, hence `usb.Patient`.
+Learned:   the rest of the stack needed nothing: a card that registers as eth0 before the network starts gets net-smoke's lease, fetches and served pages unchanged.
+Suite:     test-par under KVM, 163 jobs on 4 and 1 CPUs: 162 passed; emu-demo-smoke on 1 CPU timed out in its 86Box boot under load and passed alone.
+Next:      W42-S02, cards taken while running.
+Links:     W42, E39
+
 ## 2026-12-03 — W41 done: M41, OCI containers and podman
 Did:       the wave: podman 6.2 and its helpers on PODDATA (S01), extended attributes (S02), overlayfs and device nodes (S03), mount propagation (S04), Burrow's own OCI runtime `burrow-oci` (S05), nftables over gVisor's engine (S06), podman's networks (S07), user namespaces (S08), rootless podman (S09), and the M41 demo and bench (S10).
 Surprise:  how much of Linux's container ABI real podman, conmon, netavark and pasta lean on, and how exactly: each slice met a handful of corners (netlink acks, vfork sharing, `TCP_INFO`, robust mutexes, `tcsetpgrp` without a terminal), each a one-line error in their logs and a Linux rule in the kernel.

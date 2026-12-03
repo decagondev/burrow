@@ -21,7 +21,8 @@ type Attached struct {
 	Path    string // "5", "5.2": the root-hub port, then each hub's port
 	Speed   Speed
 	Desc    DeviceDescriptor
-	Config  Config
+	Config  Config   // the one set: Choose's pick of Configs
+	Configs []Config // every configuration offered (W42-S01)
 	Product string
 }
 
@@ -56,6 +57,14 @@ func Connect(env *driver.Env, a Attached) {
 	}
 	if err != nil {
 		what = "; " + err.Error()
+	}
+	if len(a.Configs) > 1 { // name the ones passed over (W42-S01)
+		for _, c := range a.Configs {
+			if c.Value != a.Config.Value {
+				what += "; passed over " + ConfigSummary(c)
+			}
+		}
+		what = fmt.Sprintf("; config %d of %d", a.Config.Value, len(a.Configs)) + what
 	}
 	line := fmt.Sprintf("port %s: %v %04x:%04x %q%s", a.Path, a.Speed, a.Desc.Vendor, a.Desc.Product, a.Product, what)
 	env.Log.Infof("%s", line)

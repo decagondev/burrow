@@ -138,9 +138,10 @@ func (d *Device) describe() error {
 	if d.Desc, err = usb.ParseDevice(full[:n]); err != nil {
 		return err
 	}
-	if d.Config, err = usb.ReadConfig(d); err != nil {
+	if d.Configs, err = usb.ReadConfigs(d, int(d.Desc.NumConfigs)); err != nil {
 		return fmt.Errorf("configuration: %w", err)
 	}
+	d.Config = d.Configs[usb.Choose(d.Configs)]
 	d.Product = usb.ReadString(d, d.Desc.IProduct)
 	return nil
 }

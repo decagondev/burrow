@@ -26,6 +26,7 @@ type Device struct {
 	Speed   usb.Speed
 	Desc    usb.DeviceDescriptor
 	Config  usb.Config
+	Configs []usb.Config // every one offered; Config is usb.Choose's pick (W42-S01)
 	Product string
 
 	place place         // where it is: root port, route, TT (W28-S02)
@@ -281,4 +282,13 @@ func (p *pipe) Transfer(b []byte) (int, error) {
 		copy(b, p.buf[:n])
 	}
 	return n, nil
+}
+
+// WaitForever makes the pipe's transfers wait for the device with no time
+// limit, as an interrupt IN's do (usb.Patient; W42-S01: a network card's
+// bulk IN waits for the next frame).
+func (p *pipe) WaitForever() {
+	p.mu.Lock()
+	p.wait = false
+	p.mu.Unlock()
 }

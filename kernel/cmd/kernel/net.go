@@ -24,6 +24,7 @@ import (
 	"burrow/kernel/netstack"
 	"burrow/kernel/nfnl"
 	"burrow/kernel/random"
+	"burrow/kernel/usb"
 )
 
 // QEMU's user network (slirp), when /etc/net.conf is missing: Burrow is
@@ -109,6 +110,17 @@ func (k *kernel) netConfig(l *klog.Logger) netstack.Config {
 		}
 	}
 	return cfg
+}
+
+// usbNetKargs applies kargs usbnet=rndis before USB devices are
+// enumerated: a device offering RNDIS and a standard configuration is set
+// to RNDIS (W42-S01; a test's way to reach both on QEMU's usb-net).
+func usbNetKargs() {
+	for _, a := range os.Args[1:] {
+		if a == "usbnet=rndis" {
+			usb.SetPreferRNDIS(true)
+		}
+	}
 }
 
 // dhcp asks for a lease on raw frames (the stack does not exist yet); with
