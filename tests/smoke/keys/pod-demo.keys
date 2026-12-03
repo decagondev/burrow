@@ -1,0 +1,93 @@
+# The M41 demo (W41-S10, make pod-demo-smoke): go-svc.img (kargs svc login)
+# on a fresh root. root pulls alpine, busybox and Python's image from the
+# host's registry, runs hello, a Python web server (web) on its own network
+# published as 8080, a client that fetches it by name through aardvark-dns,
+# ps, logs, stop, rm; the host fetches web through QEMU's forward
+# (tests/smoke/pod-demo-host.py answers /done/<name>). svc's podweb service
+# runs `podman run --name svcweb` published as 8082; svc stops it. root
+# becomes burrow through login, which gives them a run directory and a
+# delegated cgroup, and burrow does the same rootless (rhello, rweb on
+# 8081, rclient). Every container's page says "pod demo $(hostname)":
+# podman names the hostname after the container (containers.conf), which
+# audit's subj.jail reports (tests/smoke/pod-demo-check.py).
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type R=$(cat /etc/pod-registry); H=10.0.2.2:$(cat /etc/pod-host); A=$R/alpine:latest; B=$R/busybox:latest; P=$R/python:latest; t=$(cut -d' ' -f1 /proc/uptime); podman pull -q --tls-verify=false $A $B $P >/dev/null && echo pod: pu''lled in $t $(cut -d' ' -f1 /proc/uptime)
+key ret
+wait pod: pulled
+type podman run --rm --name hello $A sh -c 'echo pod: $(hostname) says hi'; echo pod: hel''lo
+key ret
+wait pod: hello
+# web: Python's http.server on a network of its own, published to the host
+type podman network create demo >/dev/null; podman run -d --name web --network demo -p 8080:8000 $P sh -c 'mkdir /w; echo pod demo $(hostname) > /w/index.html; cd /w; exec python3 -m http.server 8000' >/dev/null; echo pod: st''arted
+key ret
+wait pod: started
+type podman ps --filter name=^web$ --format '{{.Names}} {{.Status}}'; podman port web | grep -q 8080 && echo pod: web publi''shed; echo pod: p''s
+key ret
+wait pod: ps
+type for i in $(seq 300); do wget -q -O - http://$H/done/web 2>/dev/null && break; sleep 1; done; echo pod: fetched w''eb
+key ret
+wait pod: fetched web
+# client finds web by name through aardvark-dns, once the host has fetched it
+type podman run --rm --name client --network demo $A sh -c 'for i in $(seq 30); do wget -q -O - http://web:8000/ 2>/dev/null && break; sleep 1; done'; echo pod: cl''ient
+key ret
+wait pod: client
+type podman logs web 2>&1 | grep -q '"GET / HTTP/1.1" 200' && echo pod: web lo''gged; echo pod: lo''gs
+key ret
+wait pod: logs
+type podman stop -t 2 web >/dev/null; podman ps -a --filter name=^web$ --format '{{.Names}} {{.State}}'; podman rm web >/dev/null; podman network rm demo >/dev/null; echo pod: left $(podman ps -a --format '{{.Names}}' | grep -cv svcweb); echo pod: rem''oved
+key ret
+wait pod: removed
+# a container as a service: svc's podweb runs podman run --name svcweb
+type for i in $(seq 90); do podman ps --format '{{.Names}}' | grep -q svcweb && break; sleep 2; done; svc status podweb; podman ps --format '{{.Names}}' | grep -q svcweb || logread | grep -i 'podweb\|podman' | tail -15; echo pod: serv''ice
+key ret
+wait pod: service
+type for i in $(seq 300); do wget -q -O - http://$H/done/svcweb 2>/dev/null && break; sleep 1; done; echo pod: fetched svc''web
+key ret
+wait pod: fetched svcweb
+type svc stop podweb; for i in 1 2 3 4 5 6 7 8 9 10; do podman ps -aq | grep -q . || break; sleep 1; done; echo pod: after stop $(podman ps -aq | wc -l); echo pod: st''opped
+key ret
+wait pod: stopped
+# burrow, through login (its run directory and delegated cgroup)
+type exec login -f burrow
+key ret
+wait $
+type grep -q '^0::/user.slice/user-1000.slice/session-' /proc/self/cgroup && echo pod: burrow in a dele''gated cgroup
+key ret
+wait pod: burrow in a delegated cgroup
+type R=$(cat /etc/pod-registry); H=10.0.2.2:$(cat /etc/pod-host); A=$R/alpine:latest; P=$R/python:latest; t=$(cut -d' ' -f1 /proc/uptime); podman pull -q --tls-verify=false $A $P >/dev/null && echo pod: rootless pu''lled in $t $(cut -d' ' -f1 /proc/uptime)
+key ret
+wait pod: rootless pulled
+type podman run --rm --name rhello $A sh -c 'echo pod: $(hostname) says hi as $(id -u)'; echo pod: rh''ello
+key ret
+wait pod: rhello
+type podman network create rdemo >/dev/null; podman run -d --name rweb --network rdemo -p 8081:8000 $P sh -c 'mkdir /w; echo pod demo $(hostname) > /w/index.html; cd /w; exec python3 -m http.server 8000' >/dev/null; echo pod: rootless st''arted
+key ret
+wait pod: rootless started
+type podman ps --format '{{.Names}} {{.Status}}'; podman port rweb | grep -q 8081 && echo pod: rweb publi''shed; echo pod: rootless p''s
+key ret
+wait pod: rootless ps
+type for i in $(seq 300); do wget -q -O - http://$H/done/rweb 2>/dev/null && break; sleep 1; done; echo pod: fetched r''web
+key ret
+wait pod: fetched rweb
+type podman run --rm --name rclient --network rdemo $A sh -c 'for i in $(seq 30); do wget -q -O - http://rweb:8000/ 2>/dev/null && break; sleep 1; done'; echo pod: rcl''ient
+key ret
+wait pod: rclient
+type podman logs rweb 2>&1 | grep -q '"GET / HTTP/1.1" 200' && echo pod: rweb lo''gged; echo pod: rootless lo''gs
+key ret
+wait pod: rootless logs
+type podman stop -t 2 rweb >/dev/null; podman rm rweb >/dev/null; podman network rm rdemo >/dev/null; echo pod: rootless left $(podman ps -aq | wc -l); echo pod: rootless rem''oved
+key ret
+wait pod: rootless removed
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

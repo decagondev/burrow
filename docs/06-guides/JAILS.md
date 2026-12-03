@@ -2,7 +2,7 @@
 
 A jail gives a process tree its own `/`, its own pids starting at 1, its own hostname and SysV objects, its own network stack behind a bridge, and a cgroup that holds it to a number of processes, an amount of memory and a share of a CPU. Burrow serves Linux's interfaces for all of it (`unshare`, `setns`, `clone`'s and `clone3`'s `CLONE_NEW*`, `mount`, `pivot_root`, `chroot`, `cgroup2`, rtnetlink), so busybox `unshare`, `nsenter`, `ip` and `mount` work unchanged. The `jail` tool gathers them into one command, and `svc` runs a service in a jail. This guide is for whoever runs a jail or writes one into a service's file. The design is in [ADR-0017](../03-decisions/ADR-0017-jails.md) and ARCHITECTURE.md §7.24, and the wave in [WAVE-39](../04-plan/waves/WAVE-39-jails.md). Sandboxing inside a jail is [SANDBOXING.md](SANDBOXING.md).
 
-Only root makes jails: every `CLONE_NEW*`, `mount` and `pivot_root` wants `CAP_SYS_ADMIN`, and `chroot` `CAP_SYS_CHROOT`. There are no user namespaces (`CLONE_NEWUSER` is `EINVAL`).
+Only root makes jails: every `CLONE_NEW*`, `mount` and `pivot_root` wants `CAP_SYS_ADMIN`, and `chroot` `CAP_SYS_CHROOT`. User namespaces came later (W41-S08): a jail is still root's, and [CONTAINERS.md](CONTAINERS.md) is how a user runs one.
 
 ## 1. The jail tool
 

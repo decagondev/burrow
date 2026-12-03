@@ -95,7 +95,8 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if err := s.nu.Regs(t.nt, &fresh, true); err != nil {
 		s.log.Errorf("pid %d: execve registers: %v", p.PID, err)
 	}
-	if !p.mem.Shared() { // W41-S09: a vfork child leaves its parent's futexes
+	t.exitRobust(p.mem, p.out(t.TID)) // W41-S10: as Linux's exec_mm_release, then the list is gone
+	if !p.mem.Shared() {              // W41-S09: a vfork child leaves its parent's futexes
 		s.futexDrop(p.mem)
 	}
 	old := p.mem
@@ -107,6 +108,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	}
 	oldTID := t.TID
 	t.TID, t.fs, t.altSP, t.altSize, t.clearTID, t.name = p.PID, 0, 0, 0, 0, ""
+	t.robustList = 0
 	if name != "" { // W41-S05: the name it was run by, as Linux's comm (a link's own: alpine's sleep, not busybox)
 		t.name = comm(name)
 	}

@@ -161,7 +161,11 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		if err := p.mem.CopyIn(a[2], b); err != nil {
 			return ok(errno(err))
 		}
-		t.SetForeground(p.in(int(int32(le.Uint32(b))))) // W39-S03: the caller's number
+		pg := p.in(int(int32(le.Uint32(b)))) // W39-S03: the caller's number
+		if e := p.mayForeground(t, pg); e != 0 {
+			return ok(e)
+		}
+		t.SetForeground(pg)
 		return ok(0)
 	case fionread:
 		b := make([]byte, 4)

@@ -39,6 +39,41 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0146: a container's file was written through the kernel's memory
+- Found: 2026-12-03, W41-S10's pod-bench: a container writing 64 MiB twice in a 512 MiB guest ended in "[nucleus] PANIC: out of memory: no frame for the page" at a Go kernel address.
+- Severity: major (any write to a file on an overlay, every container's files, held the whole file in the kernel's memory until its last close; a big enough file ran the kernel out of frames, which the nucleus does not survive).
+- Root cause: since W33-S03 ext2 files are written in place (`fsattr.BlockOpener`), but `fs/overlay` did not offer `OpenBlocks`, so the open path fell back to the whole-file write `wfile` keeps for FAT and memfs.
+- Fix: `kernel/fs/overlay/blocks.go`: `OpenBlocks` copies the file up and opens the upper copy's blocks through the tree (the VFS over ext2), `ErrUnsupported` when the tree cannot. Still open: a Go kernel that runs out of frames panics the machine rather than failing a call (FAT files still go through memory).
+- Regression: `TestBug0146OverlayOpensUpperBlocks` (`kernel/fs/overlay`); `make pod-bench` writes 64 MiB twice in a container in 512 MiB.
+
+### BUG-0145: a reused block kept its old bytes past a file's end
+- Found: 2026-12-03, W41-S10's pod-demo-smoke: e2fsck called two of podman's `overlay/l` links invalid ("incorrect filetype"); their blocks held the 72-byte target and then a deleted layer's bytes.
+- Severity: major (a slow symbolic link on a reused block is corrupt to e2fsck and to Linux, which reads the target up to the first NUL; a whole file's last block kept a deleted file's bytes past its end, where a mapping of its last page could read them).
+- Root cause: `setData` (ext2's whole-file and slow-link write) wrote exactly the data's bytes, leaving the rest of the last block as the freed block had it; `blockfile.go`'s block writes zeroed new blocks already.
+- Fix: the last block is padded with zeros (`kernel/fs/ext2/iwrite.go`).
+- Regression: `TestBug0145ReusedBlockTailIsZero` (`kernel/fs/ext2`: links on freed blocks, e2fsck); `make pod-demo-smoke`'s e2fsck.
+
+### BUG-0144: a process with no terminal took over the console
+- Found: 2026-12-03, W41-S10's pod-demo-smoke: once the root disk was fast, root's login shell on the console ended while its first line was typed, just as svc's podweb container started.
+- Severity: major (any process with no controlling terminal could make any terminal's foreground group its own: a container's `--init`, a daemon, a program in another session; the console's shell then read in the background and ended).
+- Root cause: `/dev/tty` opened the console for a process that had none (after `setsid`, BUG-0117), and `TIOCSPGRP` set the foreground of whatever terminal the descriptor named. catatonit, podman's `--init`, opens `/dev/tty` and calls `tcsetpgrp`; on Linux both fail (`ENXIO`, `ENOTTY`) and it carries on.
+- Fix: `/dev/tty` is `ENXIO` with no controlling terminal; `TIOCSPGRP` is `ENOTTY` unless the terminal is the caller's own, and `EPERM` for a group not in the caller's session (`kernel/proc/ttyfg.go`), as Linux's `tiocspgrp`.
+- Regression: `TestBug0144NoTerminalNoForeground` (`kernel/proc`); `make pod-demo-smoke` types at the console while svc starts a container with `--init`.
+
+### BUG-0143: a sleep of a few microseconds took a millisecond or more
+- Found: 2026-12-02, W41-S10, tracing why podman pulled a 3.7 MB image from the host's registry in 125 s: `strace -c` counted 89,651 `nanosleep` calls in one pull of Python's image, nearly all of 20 us. (The pulls themselves were slow for another reason: the root disk was IDE, at milliseconds a command under nested KVM, BUG-0066; on virtio-blk the same traced pull took 17 s, not 171 s. pod-demo-smoke's root is on virtio-blk.)
+- Severity: minor (a Go program's short sleeps, in its scheduler and locks, took a tick; the traced pull's `nanosleep` fell from 8 ms to 0.7 ms a call, a small part of its time).
+- Root cause: `nanosleep` and `clock_nanosleep` waited on a Go timer in the kernel, which wakes on the nucleus's 1 kHz tick, so a 20 us sleep took a millisecond or more; Linux returns it within its 50 us timer slack.
+- Fix: a relative or absolute sleep of at most 100 us is served by waiting for its deadline with the handler goroutine yielding (`kernel/proc/shortsleep.go`); signals still interrupt it, and it never returns early. Longer sleeps keep the timer.
+- Regression: `TestBug0143ShortSleepIsShort` (`kernel/proc`).
+
+### BUG-0142: a dead thread's robust mutexes stayed locked
+- Found: 2026-12-02, W41-S10's pod-demo-smoke: after `svc stop podweb` (SIGTERM, then SIGKILL after 5 s) every podman command hung, the cleanup podman conmon starts among them, waiting on a futex for good.
+- Severity: major (any program sharing a robust mutex with one that dies holding it waits for ever: podman's container locks, `pthread_mutexattr_setrobust` across processes).
+- Root cause: `set_robust_list` recorded the head (W24-S02) but the list was never walked when a thread died, so a lock word the dead thread owned kept its tid and no waiter learned of `EOWNERDEAD`.
+- Fix: `kernel/proc/robustexit.go` walks the list as Linux's `exit_robust_list` at thread exit, process exit and `execve` (which then clears it): each word the thread owns becomes `FUTEX_OWNER_DIED` with `FUTEX_WAITERS` kept, by an atomic compare-and-swap through the frame, and one waiter is woken; the op-pending entry too; at most 2048 entries.
+- Regression: `TestBug0142ExitRobustMarksOwnerDied` (`kernel/proc`); `make pod-demo-smoke` stops a podman service with svc and runs podman after it.
+
 ### BUG-0141: an overlay's files had no ReadAt, so glibc could not map its libraries
 - Found: 2026-12-01, W41-S07's pod-smoke network boot: busybox's own image (glibc, dynamic) in a container stopped at "error while loading shared libraries: libm.so.6: failed to map segment from shared object".
 - Severity: major (no program could `mmap` or `pread` a file of an overlay mount: every glibc container, and any program reading at an offset).

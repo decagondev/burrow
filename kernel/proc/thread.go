@@ -176,9 +176,10 @@ func (t *Thread) exitThread(code int) {
 		p.exit(code, 0, "")
 		return
 	}
-	t.threadGone(code) // W35-S03: its tracer hears (ptraceevent.go)
-	t.setNet(nil)      // W41-S07: its own network namespace, if any
-	if clear != 0 {    // CLONE_CHILD_CLEARTID: pthread_join waits on this word
+	t.threadGone(code)                // W35-S03: its tracer hears (ptraceevent.go)
+	t.exitRobust(p.mem, p.out(t.TID)) // W41-S10: robust mutexes it held (robustexit.go)
+	t.setNet(nil)                     // W41-S07: its own network namespace, if any
+	if clear != 0 {                   // CLONE_CHILD_CLEARTID: pthread_join waits on this word
 		if p.mem.CopyOut(clear, []byte{0, 0, 0, 0}) == nil {
 			s.futexWake(p.mem, clear, 1, ^uint32(0), false) // a shared futex, as Linux wakes clear_child_tid
 		}

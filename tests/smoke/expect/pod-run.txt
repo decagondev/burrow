@@ -10,7 +10,7 @@ pod: back
 web Up
 pod: listed
 pod: started
-pod: exec in 13 sleep
+pod: exec in 4 sleep
 pod: execed
 web Exited (143)
 0

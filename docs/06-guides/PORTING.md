@@ -203,6 +203,16 @@ SDL2 and everything built on it go on the ext2 `EMUDATA` disk at `/opt/emu` (`bu
 
 **A player's devices (W40-S10).** `/dev/fb0` belongs to group `video` (44) and `/dev/input/*` and `/dev/uinput` to `input` (97), mode 0660, as on Linux (`devfs.Group`). A program that runs SDL on the console, or makes a pad, as a user needs the user in both: `addgroup <user> video; addgroup <user> input` as root, then a new login (`scripts/mkroot.py --player` makes a root with burrow in them). Under X it needs neither, since the set-user-id server opens the devices. `docs/06-guides/GAMES.md` is the player's guide.
 
+## podman (W41)
+
+podman and its helpers go on the ext2 `PODDATA` disk at `/opt/pod` (`build/pod-root`, `user/pod/pod.env`, `user/pod/etc/containers`), every program static: Go's with cgo over W30's musl cross GCC (podman 6.2.1 wants Go 1.26.8; `GOTOOLCHAIN` fetches it, pinned by its checksum), conmon over a static GLib, netavark and aardvark-dns by rustup's stable Rust for `x86_64-unknown-linux-musl` (with protoc), catatonit, passt/pasta and `nft` by their own builds. `scripts/podman.sh` and `podman-build.sh` (`make podman`) pin everything in `~/.cache/burrow-pod`.
+
+**The census runs rootless on the host** (`make pod-census`): the host has no passwordless sudo, so podman runs in a user and mount namespace of its own with runc (built for the census only) and the rootful calls are found on Burrow; WSL delegates no cgroup to a user, so a container never starts there, and the census counts podman's and conmon's calls up to the runtime. `make pod-bench` starts the host's containers with cgroups disabled instead.
+
+**Images come from a registry on the host** (`scripts/pod-images.py`, `make pod-images`: alpine, busybox, python and nginx by pinned digest; `tests/smoke/oci-registry.py` serves them over plain HTTP, `--tls-verify=false`); the tests never pull from the internet.
+
+**The runtime is Burrow's** (`user/go/root/burrow-oci`, ADR-0019): runc's commands and flags over Linux's calls only, so podman needs no patch for it; `make oci-smoke` runs the runtime spec's validation programs against it. Things podman looked for and the kernel added rather than patching podman: overlayfs and extended attributes (S02, S03), mount propagation (S04), nftables (S06), a namespace bound onto a path and `/proc/thread-self` (S07), user namespaces with `newuidmap` (S08), `/dev/net/tun`, delegated cgroups and `clone`'s sharing flags for pasta (S09). Configuration, not code, covers the rest: cgroupfs (no systemd), no store paths in `storage.conf` (podman 6 reads one file for root and users), `container_name_as_hostname` (audit's names).
+
 ## Developer tools (W34)
 
 Everything here lands on the ext2 `DEVDATA` disk at `/opt/dev` (`build/dev-root`, `scripts/mkext2.py`); `scripts/git.sh` empties its `bin/`, `libexec/` and `share/` first, so `make git` comes before `make nvim tmux fzf rust-tools`. [DEVELOPING.md](DEVELOPING.md) is how to use them.

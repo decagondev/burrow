@@ -172,6 +172,9 @@ func (p *Process) exit(code, sig int, reason string) {
 			s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)
 		}
 	}
+	for _, t := range threads { // W41-S10: robust mutexes they held, once none runs (robustexit.go)
+		t.exitRobust(p.mem, p.out(t.TID))
+	}
 	if !p.mem.Shared() { // W41-S09: the last process in it takes its futexes away
 		s.futexDrop(p.mem)
 	}

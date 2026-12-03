@@ -171,6 +171,10 @@ func (f *FS) setData(in *inode, data []byte) error {
 	}
 	bs := f.sb.blockSize
 	n := (int64(len(data)) + bs - 1) / bs
+	size := int64(len(data))
+	if tail := size % bs; tail != 0 { // BUG-0145: the last block's rest is zeros, never a freed block's old bytes
+		data = append(data[:size:size], make([]byte, bs-tail)...)
+	}
 	t := newTree(f, in, f.goal(in))
 	start, prev := int64(0), uint32(0) // the run of blocks in a row being collected
 	for i := int64(0); i <= n; i++ {
@@ -184,7 +188,7 @@ func (f *FS) setData(in *inode, data []byte) error {
 		}
 		if i > start && (i == n || blk != prev+1) { // write the run [start, i)
 			first := prev - uint32(i-1-start)
-			if _, err := f.disk.WriteAt(data[start*bs:min(i*bs, int64(len(data)))], int64(first)*bs); err != nil {
+			if _, err := f.disk.WriteAt(data[start*bs:i*bs], int64(first)*bs); err != nil {
 				t.undo()
 				return err
 			}
@@ -196,7 +200,7 @@ func (f *FS) setData(in *inode, data []byte) error {
 		t.undo()
 		return err
 	}
-	in.size = int64(len(data))
+	in.size = size
 	in.blocks512 = uint32(n+int64(t.nTable))*uint32(bs/512) + f.aclSectors(in)
 	return nil
 }

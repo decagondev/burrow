@@ -138,18 +138,22 @@ func (p *Process) subjectAs(tid int, comm string) *audit.Subject {
 }
 
 // jailName is the jail p runs in: its cgroup's name below /jails (jail
-// run's), "" outside one.
+// run's), else, in a container (a UTS and a cgroup namespace of its own:
+// podman's, W41-S10, ADR-0019), its hostname, which podman sets to the
+// container's name (containers.conf's container_name_as_hostname); "" outside one.
 func (p *Process) jailName() string {
-	g := p.cg.Load()
-	if g == nil {
-		return ""
-	}
-	for x := g; x.Parent() != nil; x = x.Parent() {
+	for x := p.cg.Load(); x != nil && x.Parent() != nil; x = x.Parent() {
 		if par := x.Parent(); par.Parent() != nil && par.Parent().Parent() == nil && par.Name() == "jails" {
 			return x.Name()
 		}
 	}
-	return ""
+	j := p.jail()
+	if j.cg == nil || j.uts == p.sys.rootJail.uts {
+		return ""
+	}
+	j.uts.mu.Lock()
+	defer j.uts.mu.Unlock()
+	return j.uts.hostname
 }
 
 // subjectIDs are a subject's ids as one comparable value (cred_before, cred_after).

@@ -1,0 +1,36 @@
+pod: pulled
+pod: hello says hi
+pod: hello
+pod: started
+web Up
+pod: web published
+pod: ps
+pod: fetched web
+pod demo web
+pod: client
+pod: web logged
+pod: logs
+web exited
+pod: left 0
+pod: removed
+podweb running
+pod: service
+pod: fetched svcweb
+pod: after stop 0
+pod: stopped
+pod: burrow in a delegated cgroup
+pod: rootless pulled
+pod: rhello says hi as 0
+pod: rhello
+pod: rootless started
+rweb Up
+pod: rweb published
+pod: rootless ps
+pod: fetched rweb
+pod demo rweb
+pod: rclient
+pod: rweb logged
+pod: rootless logs
+pod: rootless left 0
+pod: rootless removed
+burrow>

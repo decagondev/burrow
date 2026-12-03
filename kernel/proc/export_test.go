@@ -26,3 +26,11 @@ func PickAddr(m *Mem, addr, n, flags uint64) (uint64, int64) {
 	p := &Process{mem: m, mmapNext: mmapBase}
 	return p.pickAddrFlags(addr, n, flags)
 }
+
+// ExitRobust walks a robust list at head in m as a dying thread tid's
+// (W41-S10, robustexit.go).
+func ExitRobust(m *Mem, head uint64, tid int) {
+	p := &Process{sys: &System{}, mem: m}
+	t := &Thread{p: p, robustList: head}
+	t.exitRobust(m, tid)
+}

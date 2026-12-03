@@ -1,0 +1,47 @@
+# make pod-bench (W41-S10): root on go-unix.img with PODDATA: user/lat
+# outside a container and inside one (bound in from /root), five runs of
+# `podman run --rm alpine true` timed by /proc/uptime, 64 MiB written and
+# read back on a container's overlay and on the ext2 root, then a busybox
+# httpd outside (8090) and one published from a container (8080) for the
+# host's round trips (tests/smoke/pod-bench-host.py answers /done);
+# tests/smoke/pod-budgets.py reads the numbers.
+wait login:
+type root
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait #
+type R=$(cat /etc/pod-registry); H=10.0.2.2:$(cat /etc/pod-host); A=$R/alpine:latest; B=$R/busybox:latest; podman pull -q --tls-verify=false $A $B >/dev/null && podman run --rm --network none $A true && echo pod: pu''lled
+key ret
+wait pod: pulled
+type /root/lat
+key ret
+wait lat: ok
+type podman run --rm --network none -v /root/lat:/lat:ro $A /lat
+key ret
+wait lat: ok
+type a=$(cut -d' ' -f1 /proc/uptime); for i in 1 2 3 4 5; do podman run --rm --network none $A true; done; b=$(cut -d' ' -f1 /proc/uptime); echo pod five ru''ns $a $b se''conds
+key ret
+wait seconds
+# 64 MiB through the overlay (the container's upper layer is on ext2) and on
+# ext2 itself, twice each in turn: pod-budgets.py compares the best of each
+type for r in 1 2; do podman run --rm --network none $A sh -c 'a=$(cut -d" " -f1 /proc/uptime); dd if=/dev/zero of=/f bs=1M count=64 conv=fsync 2>/dev/null; b=$(cut -d" " -f1 /proc/uptime); cat /f >/dev/null; c=$(cut -d" " -f1 /proc/uptime); echo pod over""lay $a $b $c se""conds'; a=$(cut -d' ' -f1 /proc/uptime); dd if=/dev/zero of=/root/f bs=1M count=64 conv=fsync 2>/dev/null; b=$(cut -d' ' -f1 /proc/uptime); cat /root/f >/dev/null; c=$(cut -d' ' -f1 /proc/uptime); rm /root/f; echo pod ex''t2 $a $b $c se''conds; done; echo pod: di''sks
+key ret
+wait pod: disks
+type mkdir -p /root/w; echo pod bench page > /root/w/index.html; busybox httpd -p 8090 -h /root/w; podman run -d --name pub -p 8080:8000 -v /root/w:/w:ro $B httpd -f -p 8000 -h /w >/dev/null; echo pod: ser''ving
+key ret
+wait pod: serving
+type until wget -q -O - http://$H/done 2>/dev/null; do sleep 1; done; echo pod: tim''ed
+key ret
+wait pod: timed
+type podman rm -f -t 0 pub >/dev/null; echo pod: be''nch done
+key ret
+wait pod: bench done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

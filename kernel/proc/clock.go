@@ -137,7 +137,12 @@ func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
 		d -= clockNow(clock)
 	}
 	start := nanotime()
-	r := t.sleep(max(d, 0))
+	var r int64
+	if d > 0 && d <= shortSleep { // W41-S10, BUG-0143: no 1 ms tick for a few microseconds
+		r = t.shortSleepFor(d)
+	} else {
+		r = t.sleep(max(d, 0))
+	}
 	if r == -int64(syscall.EINTR) && !abs && remVA != 0 {
 		left := max(d-time.Duration(nanotime()-start), 0)
 		if e := p.putTime(remVA, left, time.Nanosecond); e < 0 {

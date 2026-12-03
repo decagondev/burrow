@@ -67,6 +67,9 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 	if flags&oPath != 0 { // W41-S05 (opath.go): a name, not an open file
 		return p.openPath(name, follow, flags)
 	}
+	if name == "dev/tty" && p.cttyNone() { // BUG-0144: no controlling terminal, as Linux's ENXIO
+		return -int64(syscall.ENXIO)
+	}
 	tf, isTTY := p.ttyByPath(name) // the console terminal (W14-S08) or the controlling one
 	if isPTYPath(name) {           // a pseudo-terminal (W16-S03)
 		c := p.Cred()

@@ -2,9 +2,9 @@ package proc
 
 // robust.go - set_robust_list(2) (W24-S02: musl's fork calls it in the
 // child, so every forked C program does; dropbear's census showed it). The
-// head is recorded per thread and its length checked as Linux does; the
-// list is not yet walked when a thread dies, so a robust mutex its owner
-// held at its death is not marked FUTEX_OWNER_DIED. W41-S01:
+// head is recorded per thread and its length checked as Linux does; since
+// W41-S10 the list is walked when the thread dies (robustexit.go), so a
+// robust mutex its owner held at its death is marked FUTEX_OWNER_DIED. W41-S01:
 // get_robust_list too (musl asks it whether robust mutexes are supported
 // before making one: podman's shared lock manager); another thread's head
 // only for a caller that may trace it.

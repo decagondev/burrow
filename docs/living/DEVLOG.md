@@ -14,6 +14,21 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W41 done: M41, OCI containers and podman
+Did:       the wave: podman 6.2 and its helpers on PODDATA (S01), extended attributes (S02), overlayfs and device nodes (S03), mount propagation (S04), Burrow's own OCI runtime `burrow-oci` (S05), nftables over gVisor's engine (S06), podman's networks (S07), user namespaces (S08), rootless podman (S09), and the M41 demo and bench (S10).
+Surprise:  how much of Linux's container ABI real podman, conmon, netavark and pasta lean on, and how exactly: each slice met a handful of corners (netlink acks, vfork sharing, `TCP_INFO`, robust mutexes, `tcsetpgrp` without a terminal), each a one-line error in their logs and a Linux rule in the kernel.
+Learned:   a runtime of our own over Linux's calls was the right size: podman needed no patch, and every gap was the kernel's to close. The slowest part of a container on Burrow is not Burrow but an emulated IDE disk under nested virtualisation.
+Next:      W42, USB tethering, to be drafted with the user; lsblk on the radar for it.
+Links:     M41, ADR-0019, BUG-0137..0146, R-20
+
+## 2026-12-03 — W41-S10: M41
+Did:       `make pod-demo-smoke`: root's, svc's and burrow's containers, published ports the host fetches, a client by name, every container's execs under its name in the verified audit log; `make pod-bench` against the host's podman; ADR-0019, CONTAINERS.md, ARCHITECTURE §7.26, R-20.
+Surprise:  the demo was a census of its own: a dead podman's robust lock (BUG-0142), sleeps that took a tick (BUG-0143), catatonit taking the console's foreground and ending root's shell (BUG-0144), symlinks on reused ext2 blocks (BUG-0145), a container's file held in the kernel's memory (BUG-0146), and `splice`. And the slow pulls were the IDE disk, not the network: 171 s against 17 on virtio-blk.
+Learned:   trace before fixing: `strace -c` pointed at 89,651 sleeps, but `strace -f -tt` showed the time went into the disk; the sleep fix was right and small, the disk was the cause.
+Suite:     `make ACCEL=kvm test-par` on 4 and 1 CPUs: 157 of 161 jobs passed in 135 min (every job-control and terminal smoke on both); 86box-smoke (both), dosbox-smoke (1) and cache-demo-smoke (4, gedit warm slower than cold) failed under the host's load and passed alone.
+Next:      W42 with the user.
+Links:     W41, M41
+
 ## 2026-12-02 — W41-S09: rootless podman
 Did:       burrow runs podman: login gives them a run directory and a delegated cgroup, their images live in their home, a container is root inside and burrow outside, pasta gives it a network through a new /dev/net/tun, a published port reaches the host, a memory limit holds in burrow's own cgroup, and `podman system reset` cleans up.
 Surprise:  Each step met a missing piece of Linux: shared clone memory and descriptors (pasta's vfork child), a tmpfs root owned by the host's root, an ack after a netlink dump, `statfs` of a namespace file, sysfs asked the wrong thread's network, and `TCP_INFO`, whose failure pasta treats as a reset. podman 6 also reads one `storage.conf` for root and users, so a path in it is everyone's.
