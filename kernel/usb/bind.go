@@ -7,7 +7,8 @@
 // hub driver, which enumerates and binds what is behind it (W28-S02,
 // hub.go), and since W40-S03 another HID interface whose report descriptor
 // is a gamepad's or a joystick's is an event device (pad.go), and since
-// W42-S01 a CDC-ECM function is a network card, ethN (cdcecm.go). Each
+// W42-S01 a CDC-ECM function is a network card, ethN (cdcecm.go), and
+// since W42-S03 an RNDIS function too (usbrndis.go). Each
 // interface's reports are read
 // by a goroutine of its own that ends when its pipe fails (the device is
 // gone). Never blocks the caller on a report.
@@ -59,6 +60,9 @@ func bindInterface(env *driver.Env, d Device, cfg Config, ifc Interface) (string
 	case ifc.Class == ClassComm && ifc.SubClass == subclassECM:
 		what, err := startECM(env, d, cfg, ifc)
 		return "cdc-ecm" + what, err
+	case IsRNDIS(ifc):
+		what, err := startRNDIS(env, d, cfg, ifc)
+		return "rndis" + what, err
 	case ifc.Class == ClassCDCData:
 		return "cdc data", nil // its communications interface's driver opens it
 	case ifc.Class == ClassHID && ifc.SubClass == subclassBoot && ifc.Protocol == protocolKbd:

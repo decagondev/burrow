@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S03: RNDIS
+Did:       `kernel/usb/rndis` (messages, the control channel, packet headers), the RNDIS card on the usbnet core for Linux's three class triples, a fake Android device in the host tests, `usb-net-smoke`'s RNDIS boots (kargs `usbnet=rndis`), `net-bench` on usb-net with budgets of its own.
+Surprise:  the padding byte that ECM puts after a frame filling its last packet broke RNDIS on QEMU: QEMU read it as the start of the next message and lost the next frame, so TLS timed out and every fetch took a second; padding inside the message fixed it. And then fetches still took half a second: QEMU's user network, not the driver, answers a new connection only when its main loop wakes, which ECM's busy interrupt endpoint hid.
+Learned:   trace before theorising: `-trace usb_xhci_xfer*` with `-msg timestamp=on` beside a `filter-dump` pcap showed the frames read at once and the host's answers late; a reader I wrote for a "QEMU sends no zero-length packet" theory made it slower and went.
+Suite:     `make ACCEL=kvm test-par`: 163 jobs, 159 passed; mem-smoke, 86box-smoke and dosbox-smoke on 1 CPU and jail-demo-smoke on 4 failed under load (a sleep selftest overslept, a tone split, a screen, a timeout) and each passed alone.
+Next:      W42-S04, CDC-NCM.
+Links:     W42, E39
+
 ## 2026-12-03 — W42-S02: several cards, taken while running
 Did:       cards join and leave the running stack with routes chosen per card (no link, no routes; wired 100 before USB 200), a DHCP lease and net.conf lines per card, rtnetlink's link, address and route notifications, `user/netmon`; usb-net-smoke's third boot moves the route from an e1000e to usb-net and back with `set_link`.
 Surprise:  re-adding the cards' routes one by one left a moment with no default route, and a ping under traffic found it; one `SetRouteTable` closes it. And busybox has no `ip monitor`, hence netmon.

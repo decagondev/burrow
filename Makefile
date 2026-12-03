@@ -1353,10 +1353,11 @@ smp-bench: $(BUILD)/go.img
 # from the host with gofetch and short connections to busybox httpd,
 # against the budgets in tests/smoke/net-budgets.py; on the e1000, virtio-net
 # and (W28-S05) the e1000e.
-net-bench: $(BUILD)/go-dev.img
+net-bench: $(BUILD)/go-dev.img $(BUILD)/go-dev-rndis.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=e1000 tests/smoke/net-bench.sh $(BUILD) $(BUILD)/go-dev.img 240
 	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=virtio-net-pci tests/smoke/net-bench.sh $(BUILD) $(BUILD)/go-dev.img 240
 	MEM=$(GO_MEM) QEMU="$(QEMU)" NIC_MODEL=e1000e tests/smoke/net-bench.sh $(BUILD) $(BUILD)/go-dev.img 240
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-bench.sh $(BUILD) $(BUILD)/go-dev-rndis.img 240
 # The workbench on the network (W17-S06): run-dev's image and home disk,
 # QEMU's user network (the host is 10.0.2.2, DNS 10.0.2.3, the internet
 # beyond if the host has it) and the host's port 8080 forwarded to 8080 in
@@ -2758,10 +2759,15 @@ USB_NET_XHCI = -device qemu-xhci,id=netxhci
 # W42-S02: the second boot's wired card, a user network of its own named
 # "wired" for the keys' set_link, beside usb-net's
 NET_TWO_WIRED = -netdev user,id=wired -device e1000e,netdev=wired,mac=52:54:00:12:34:57
+# W42-S03: usb-net's RNDIS configuration, chosen by kargs usbnet=rndis
+$(BUILD)/go-dev-rndis.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-dev.tar
+	echo net=dhcp usbnet=rndis > $(BUILD)/kargs-rndis.txt
+	$(MKIMAGE_GO) -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd-dev.tar \
+		-payload kargs=$(BUILD)/kargs-rndis.txt >/dev/null
 usb-net-smoke:
 	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/ports-root/bin/lua ]; then $(MAKE) --no-print-directory usb-net-smoke-run; \
 	else echo "USB NET SMOKE SKIP (make busybox ports builds what it needs)"; fi
-usb-net-smoke-run: $(BUILD)/go-dev-dhcp.img
+usb-net-smoke-run: $(BUILD)/go-dev-dhcp.img $(BUILD)/go-dev-rndis.img
 	SMOKE_NAME=net-usb-ecm MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-dhcp.img net 120
 	@grep -aq '\[xhci\] INFO: eth0: cdc-ecm, MAC 52:54:00:12:34:56, MTU 1500' $(OUT)/smoke-net-usb-ecm.log \
 		&& grep -aq 'interface 0: cdc-ecm eth0; interface 1: cdc data' $(OUT)/smoke-net-usb-ecm.log \
@@ -2774,6 +2780,15 @@ usb-net-smoke-run: $(BUILD)/go-dev-dhcp.img
 	SMOKE_NAME=net-two MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI) $(NET_TWO_WIRED)" NIC_MODEL=usb-net \
 		tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-dhcp.img net-two 120
 	@echo "USB NET TWO PASS (eth0 the e1000e, eth1 usb-net; the route moved to eth1 with eth0's link cut and back; netmon heard it)"
+	SMOKE_NAME=net-usb-rndis MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-rndis.img net 120
+	@grep -aq '\[xhci\] INFO: eth0: rndis, MAC 52:54:00:12:34:56, MTU 1500' $(OUT)/smoke-net-usb-rndis.log \
+		&& grep -aq 'interface 0: rndis eth0; interface 1: cdc data' $(OUT)/smoke-net-usb-rndis.log \
+		&& grep -aq '\[net\] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease' $(OUT)/smoke-net-usb-rndis.log \
+		&& echo "USB NET RNDIS PASS (usbnet=rndis: usb-net's RNDIS configuration is eth0, 10.0.2.15/24 from DHCP)" \
+		|| { echo "USB NET RNDIS FAIL: no rndis card or lease in $(OUT)/smoke-net-usb-rndis.log"; exit 1; }
+	rm -f $(OUT)/home-net.img
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-rndis.img $(OUT)/home-net.img 240
 
 # The disks' speed (W23-S04, not in make test): the kernel writes and reads
 # 64 MiB of a scratch disk at boot (kargs diskbench=), on IDE then virtio,

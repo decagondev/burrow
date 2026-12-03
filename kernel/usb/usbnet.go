@@ -2,7 +2,8 @@
 // and OUT pipes and, when the device has one, its interrupt endpoint's
 // notifications, served as a netdev.Device under the next free ethN. How
 // frames are packed into transfers is a framing's (CDC-ECM's one frame
-// per transfer here; RNDIS and NCM later). Frames to send are copied into
+// per transfer; RNDIS's headers, several frames to a transfer, since
+// W42-S03; NCM later). Frames to send are copied into
 // a queue a goroutine of the card's own sends from, so Send never blocks;
 // a goroutine reads the IN pipe with no time limit (Patient) and hands
 // each frame to the receiver. A stalled endpoint is cleared and the card
@@ -45,7 +46,7 @@ const (
 
 // Card is one USB network card.
 type Card struct {
-	Kind   string // "cdc-ecm"
+	Kind   string // "cdc-ecm", "rndis"
 	d      Device
 	f      framing
 	in     Pipe
@@ -56,6 +57,7 @@ type Card struct {
 	mac    netdev.MAC
 	mtu    int
 	warn   func(string, ...any)
+	onNote func([]byte) // a framing's own notifications (RNDIS); nil: CDC's
 
 	link atomic.Bool
 	recv atomic.Pointer[func([]byte)]
@@ -73,6 +75,17 @@ var errCardGone = errors.New("usb net: device gone")
 // newCard opens the data pipes (and the notification pipe, if any) and
 // starts the card's goroutines.
 func newCard(kind string, d Device, f framing, in, out Endpoint, notify *Endpoint,
+	mac netdev.MAC, mtu int, warn func(string, ...any)) (*Card, error) {
+	c, err := openCard(kind, d, f, in, out, notify, mac, mtu, warn)
+	if err != nil {
+		return nil, err
+	}
+	c.start()
+	return c, nil
+}
+
+// openCard opens the card's pipes; start starts its goroutines.
+func openCard(kind string, d Device, f framing, in, out Endpoint, notify *Endpoint,
 	mac netdev.MAC, mtu int, warn func(string, ...any)) (*Card, error) {
 	c := &Card{Kind: kind, d: d, f: f, inEP: in, outEP: out, mac: mac, mtu: mtu, warn: warn,
 		tx: make(chan []byte, txQueueFrames), gone: make(chan struct{})}
@@ -92,12 +105,15 @@ func newCard(kind string, d Device, f framing, in, out Endpoint, notify *Endpoin
 		}
 	}
 	c.link.Store(true) // until a notification says otherwise
+	return c, nil
+}
+
+func (c *Card) start() {
 	go c.receive()
 	go c.send()
 	if c.notify != nil {
 		go c.notifications()
 	}
-	return c, nil
 }
 
 func (c *Card) MAC() netdev.MAC { return c.mac }
@@ -156,8 +172,8 @@ func (c *Card) Stats() netdev.Stats {
 func (c *Card) lost(why error) {
 	c.once.Do(func() {
 		c.link.Store(false)
-		close(c.gone)
 		c.warn("%s: %v; the card stops", c.Kind, why)
+		close(c.gone)
 	})
 }
 
@@ -229,7 +245,8 @@ func (c *Card) send() {
 }
 
 // notifications follows the link from CDC's NETWORK_CONNECTION (CDC 1.2
-// §6.3.1); SPEED_CHANGE and others are read and passed over.
+// §6.3.1); SPEED_CHANGE and others are read and passed over. A framing
+// with notifications of its own (RNDIS) gets each through onNote.
 func (c *Card) notifications() {
 	buf := make([]byte, notifyBytes)
 	for {
@@ -241,6 +258,10 @@ func (c *Card) notifications() {
 				c.warn("%s: notifications: %v", c.Kind, err)
 			}
 			return
+		}
+		if c.onNote != nil {
+			c.onNote(buf[:n])
+			continue
 		}
 		if n >= 8 && buf[0] == cdcNotifyType && buf[1] == cdcNetworkConnected {
 			c.link.Store(buf[2] != 0 || buf[3] != 0)
