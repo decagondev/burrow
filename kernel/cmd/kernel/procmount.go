@@ -17,7 +17,8 @@ import (
 )
 
 func (k *kernel) mountProc(log *klog.Logger) {
-	st := procfs.Static{CPU: procfs.DecodeCPU(amd64.CPUID), CPUs: runtime.NumCPU(), Boot: time.Now()}
+	st := procfs.Static{CPU: procfs.DecodeCPU(amd64.CPUID), CPUs: runtime.NumCPU(), Boot: time.Now(),
+		Partitions: blockTree.Partitions} // W42-S06
 	if err := k.fs.Mount("proc", procfs.New(k.procs, st), "proc"); err != nil {
 		log.Errorf("/proc: %v", err)
 		return

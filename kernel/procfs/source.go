@@ -105,6 +105,9 @@ type Static struct {
 	CPU  CPU
 	CPUs int
 	Boot time.Time // the modification time of every file
+	// Partitions is /proc/partitions (W42-S06: kernel/sysblock's); nil
+	// shows the header alone.
+	Partitions func() []byte
 }
 
 const (

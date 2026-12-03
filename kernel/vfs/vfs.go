@@ -54,6 +54,7 @@ type mount struct {
 	// whether it may be bound elsewhere
 	group, master int
 	unbindable    bool
+	dev           uint64 // W42-S06: the disk's number (SetSource), 0 for none
 }
 
 // MountInfo describes one mount, for `mounts` and /proc/mounts (ReadOnly
@@ -71,6 +72,7 @@ type MountInfo struct {
 	// W41-S04: mountinfo's shared:N, master:N and unbindable
 	Group, Master int
 	Unbindable    bool
+	Dev           uint64 // W42-S06: the disk it is on (mountinfo's major:minor), 0 for none
 }
 
 func New() *VFS { return &VFS{now: time.Now} }
@@ -126,7 +128,7 @@ func (v *VFS) Mounts() []MountInfo {
 		out[len(out)-1-i] = MountInfo{Point: "/" + strings.TrimPrefix(m.point, "."), Kind: m.kind,
 			ReadOnly: readOnly(m.fsys) || m.flags&ReadOnly != 0, ID: m.id, Parent: m.parent,
 			Root: "/" + strings.TrimPrefix(m.base, "."), Source: m.source, Flags: m.flags,
-			Group: m.group, Master: m.master, Unbindable: m.unbindable}
+			Group: m.group, Master: m.master, Unbindable: m.unbindable, Dev: m.dev}
 		if o, ok := m.fsys.(interface{ MountOptions() string }); ok { // W41-S03: an overlay's layers
 			out[len(out)-1-i].FSOptions = o.MountOptions()
 		}
@@ -336,8 +338,24 @@ func (v *VFS) Remount(point string, fsys fs.FS, kind string) error {
 	for i, m := range v.mounts {
 		if m.point == point {
 			v.mounts[i].fsys, v.mounts[i].kind, v.mounts[i].base, v.mounts[i].source = fsys, kind, ".", kind
+			v.mounts[i].dev = 0
 			return nil
 		}
 	}
 	return &fs.PathError{Op: "remount", Path: point, Err: fs.ErrNotExist}
+}
+
+// SetSource names the disk behind the newest mount at point ("/dev/sda1")
+// and its number, as Linux's mount table shows them (W42-S06: lsblk and
+// findmnt match a mount to its disk by the number; stat's st_dev is it).
+func (v *VFS) SetSource(point, source string, dev uint64) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for i := len(v.mounts) - 1; i >= 0; i-- {
+		if v.mounts[i].point == point {
+			v.mounts[i].source, v.mounts[i].dev = source, dev
+			return nil
+		}
+	}
+	return &fs.PathError{Op: "mount", Path: point, Err: fs.ErrNotExist}
 }

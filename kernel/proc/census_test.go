@@ -14,22 +14,23 @@ import (
 // x11-linux.sh) has a handler, unless its line names the slice that will
 // add one ("# W15-S02 ...", "# W16-S02 ..."). A named call that already has
 // a handler is an error too: the note is stale and should go.
-func TestCensusQt(t *testing.T)      { checkCensus(t, "census-qt.txt") }
-func TestCensusX11(t *testing.T)     { checkCensus(t, "census-x11.txt") }
-func TestCensusNet(t *testing.T)     { checkCensus(t, "census-net.txt") }     // W24-S01
-func TestCensusSsh(t *testing.T)     { checkCensus(t, "census-ssh.txt") }     // W24-S02
-func TestCensusBrowser(t *testing.T) { checkCensus(t, "census-browser.txt") } // W24-S04
-func TestCensusPython(t *testing.T)  { checkCensus(t, "census-python.txt") }  // W29-S01
-func TestCensusGcc(t *testing.T)     { checkCensus(t, "census-gcc.txt") }     // W30-S01
-func TestCensusNode(t *testing.T)    { checkCensus(t, "census-node.txt") }    // W31-S01
-func TestCensusGtk(t *testing.T)     { checkCensus(t, "census-gtk.txt") }     // W32-S02
-func TestCensusGit(t *testing.T)     { checkCensus(t, "census-git.txt") }     // W34-S01
-func TestCensusNvim(t *testing.T)    { checkCensus(t, "census-nvim.txt") }    // W34-S03
-func TestCensusTmux(t *testing.T)    { checkCensus(t, "census-tmux.txt") }    // W34-S06
-func TestCensusStrace(t *testing.T)  { checkCensus(t, "census-strace.txt") }  // W35-S04
-func TestCensusGdb(t *testing.T)     { checkCensus(t, "census-gdb.txt") }     // W35-S05
-func TestCensusSdl(t *testing.T)     { checkCensus(t, "census-sdl.txt") }     // W40-S01
-func TestCensusPod(t *testing.T)     { checkCensus(t, "census-pod.txt") }     // W41-S01
+func TestCensusQt(t *testing.T)        { checkCensus(t, "census-qt.txt") }
+func TestCensusX11(t *testing.T)       { checkCensus(t, "census-x11.txt") }
+func TestCensusNet(t *testing.T)       { checkCensus(t, "census-net.txt") }       // W24-S01
+func TestCensusSsh(t *testing.T)       { checkCensus(t, "census-ssh.txt") }       // W24-S02
+func TestCensusBrowser(t *testing.T)   { checkCensus(t, "census-browser.txt") }   // W24-S04
+func TestCensusPython(t *testing.T)    { checkCensus(t, "census-python.txt") }    // W29-S01
+func TestCensusGcc(t *testing.T)       { checkCensus(t, "census-gcc.txt") }       // W30-S01
+func TestCensusNode(t *testing.T)      { checkCensus(t, "census-node.txt") }      // W31-S01
+func TestCensusGtk(t *testing.T)       { checkCensus(t, "census-gtk.txt") }       // W32-S02
+func TestCensusGit(t *testing.T)       { checkCensus(t, "census-git.txt") }       // W34-S01
+func TestCensusNvim(t *testing.T)      { checkCensus(t, "census-nvim.txt") }      // W34-S03
+func TestCensusTmux(t *testing.T)      { checkCensus(t, "census-tmux.txt") }      // W34-S06
+func TestCensusStrace(t *testing.T)    { checkCensus(t, "census-strace.txt") }    // W35-S04
+func TestCensusGdb(t *testing.T)       { checkCensus(t, "census-gdb.txt") }       // W35-S05
+func TestCensusSdl(t *testing.T)       { checkCensus(t, "census-sdl.txt") }       // W40-S01
+func TestCensusPod(t *testing.T)       { checkCensus(t, "census-pod.txt") }       // W41-S01
+func TestCensusUtilLinux(t *testing.T) { checkCensus(t, "census-utillinux.txt") } // W42-S06
 
 // laterSlice is a note naming the slice that adds a call ("later W41-S05"); a
 // slice named alone is where the call was first seen.

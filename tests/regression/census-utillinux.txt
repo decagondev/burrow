@@ -1,0 +1,37 @@
+# System calls of lsblk, blkid and findmnt from util-linux 2.41.6 (W42-S06),
+# static for musl: lsblk plain, -f, -o, -J; blkid of every device and of a
+# FAT image probed; findmnt plain, of one point and as a list, under strace
+# on the host (tests/regression/census-utillinux.sh, make util-linux-census).
+# Name and Linux x86-64 number; kernel/proc TestCensusUtilLinux fails if a
+# listed call has no handler, unless its line names the slice that adds it.
+access 21
+arch_prctl 158
+brk 12
+close 3
+dup 32
+exit_group 231
+faccessat 269
+fadvise64 221
+fcntl 72
+fstat 5
+getdents64 217
+getegid 108
+geteuid 107
+getgid 104
+getuid 102
+ioctl 16
+lseek 8
+mkdir 83
+mmap 9
+mprotect 10
+munmap 11
+open 2
+openat 257
+prctl 157
+read 0
+readlink 89
+set_tid_address 218
+stat 4
+statfs 137
+uname 63
+writev 20

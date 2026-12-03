@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S06: `/sys/block` and `lsblk`
+Did:       `/sys/block` and its links from a snapshot of the disks rebuilt when one comes or goes, `/dev` block nodes with Linux's numbers, `/proc/partitions`, mounts named by their disk; util-linux 2.41.6's lsblk, blkid and findmnt on DEVDATA with a census; `make util-linux-smoke` compares them with the images read on the host.
+Surprise:  a stick pulled from a root port was never released (only a hub's ports were), so it would have stayed in `/sys/block`; xhci's root-port watcher now releases it. Burrow's blkid finds a partition's place in its disk through `/sys` and prints `PART_ENTRY_*`, which the host's probe of an image at an offset cannot: the comparison takes them from sfdisk's table. The host has no passwordless root for loop devices, and findmnt says `fat32` for FAT.
+Learned:   lsblk matches a mount point to its disk by mountinfo's major:minor, so naming the source is not enough; findmnt has no configure switch and comes only with every program configured.
+Suite:     `make ACCEL=kvm test-par`: 165 jobs, 162 passed; dosbox-smoke, 86box-smoke and scummvm-smoke on one CPU failed under load (a screen, a tone, a timeout) and passed alone.
+Next:      W42-S07, M42: a phone's tethering.
+Links:     W42, E39
+
 ## 2026-12-03 — W42-S05: hot-plug
 Did:       `usb-net-smoke`'s hot-plug boots for CDC-ECM and RNDIS: `usb-net` behind a hub, a `wget` loop, the card pulled and plugged into another port, then pulled during a download and plugged in again; a failed notification pipe now ends the card, so a pull warns once.
 Surprise:  `jail-demo-smoke` on four CPUs failed for a third suite running, and it was not load: BUG-0147, a process's other threads stayed counted in its cgroup's pids after it ended (each `jail exec` leaked a few), fixed here. Otherwise nothing in the stack needed changing: S01's `lost`, S02's `RemoveCard` and the hub driver's detach already did it; the only surprises were the test's: the port's "disconnected" line races the card's leaving, musl says "Network unreachable", and busybox here has no `dmesg` (the console's does).

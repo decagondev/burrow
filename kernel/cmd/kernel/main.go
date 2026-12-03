@@ -174,6 +174,7 @@ func main() {
 		}
 	}
 	k.mountSys(withFB, log.With("sysfs")) // W32-S01: fb0 on the platform bus, for Xorg's fbdevhw
+	watchDisks(dev, log.With("block"))    // W42-S06: /sys/block, /dev's disks, /proc/partitions
 	k.writeHWReport(log.With("hw"), out)  // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
 	k.procs = proc.NewSystem(reclaimNucleus{cache: k.cache}, k.fs, out, log.With("proc"))
 	k.procs.SetPageCache(k.cache)                // /proc/meminfo, drop_caches

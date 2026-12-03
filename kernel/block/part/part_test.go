@@ -72,7 +72,7 @@ func TestFindGPT(t *testing.T) {
 		t.Fatalf("layout = %+v", l)
 	}
 	v := l.Volumes[0]
-	if v.Name != "sda2" || v.Number != 2 || v.Dev.Sectors() != 1000 {
+	if v.Name != "sda2" || v.Number != 2 || v.Dev.Sectors() != 1000 || v.Start != 3000 {
 		t.Errorf("volume = %+v (%d sectors)", v, v.Dev.Sectors())
 	}
 	blocktest.Run(t, v.Dev, img[3000*ss:4000*ss])
@@ -93,6 +93,9 @@ func TestFindMBR(t *testing.T) {
 	}
 	if l.Volumes[0].Name != "nvme0n1p1" || l.Volumes[1].Name != "nvme0n1p3" {
 		t.Errorf("names %q, %q", l.Volumes[0].Name, l.Volumes[1].Name)
+	}
+	if l.Volumes[0].Start != 2048 || l.Volumes[1].Start != 3584 {
+		t.Errorf("starts %d, %d", l.Volumes[0].Start, l.Volumes[1].Start)
 	}
 	buf := make([]byte, ss)
 	if err := l.Volumes[1].Dev.ReadSectors(0, buf); err != nil || !bytes.HasPrefix(buf, []byte("linux")) {

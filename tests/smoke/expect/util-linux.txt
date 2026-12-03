@@ -1,0 +1,10 @@
+# Ordered markers for util-linux's disk tools on Burrow (W42-S06,
+# tests/smoke/keys/util-linux.keys; tests/utillinux/compare.py checks what
+# they found). Append-only.
+[ext2] INFO: vda: ext2 volume "BURROWROOT" mounted at / in place of the initrd
+[ext2] INFO: vdb: ext2 volume "DEVDATA" mounted at /opt/dev
+[fat] INFO: vdc1: FAT32 volume "ULTESTS" mounted at /mnt
+lsblk from util-linux 2.41.6
+ul-start
+ul-checks:
+burrow> poweroff

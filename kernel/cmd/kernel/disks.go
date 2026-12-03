@@ -190,6 +190,7 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 			log.Errorf("%s: mount /: %v", name, err)
 			return
 		}
+		k.nameSource(".", name) // W42-S06: the root disk in mountinfo
 		log.Infof("%s: %s volume %q mounted at / in place of the initrd (%s)", name, v.shown, v.label, v.mode)
 		run := memfs.New() // W41-S09: /run is new at every boot, as Linux's tmpfs (podman's run state, login's /run/user)
 		run.Chmod(".", 0o755)
@@ -206,6 +207,7 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 		log.Errorf("%s: mount /%s: %v", name, point, err)
 		return
 	}
+	k.nameSource(point, name) // W42-S06
 	log.Infof("%s: %s volume %q mounted at /%s (%s)", name, v.shown, v.label, point, v.mode)
 	if isData {
 		env := readEnv(k.fs, disk.env)

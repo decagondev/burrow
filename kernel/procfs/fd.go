@@ -41,6 +41,15 @@ type Mount struct {
 	Root                string // the mount's root inside its file system
 	Options             string // "rw,nosuid,..." (mounts' options when set)
 	Optional            string // mountinfo's "shared:N master:M" or "unbindable" (W41-S04)
+	Dev                 uint64 // the disk it is on, as a dev_t (W42-S06); 0: an anonymous 0:ID
+}
+
+// number is mountinfo's major:minor: the disk's, else an anonymous device.
+func (m Mount) number() string {
+	if m.Dev == 0 {
+		return fmt.Sprintf("0:%d", m.ID)
+	}
+	return fmt.Sprintf("%d:%d", m.Dev>>8&0xfff|m.Dev>>32&^0xfff, m.Dev&0xff|m.Dev>>12&^0xff)
 }
 
 const inoFD = 1 << 61 // fd and fdinfo inodes: pid, number and kind above this
@@ -157,7 +166,7 @@ func mountinfo(ms []Mount) string {
 		if m.Optional != "" {
 			opt += " " + m.Optional
 		}
-		fmt.Fprintf(&b, "%d %d 0:%d %s %s %s - %s %s %s\n", m.ID, m.Parent, m.ID, root, m.Point,
+		fmt.Fprintf(&b, "%d %d %s %s %s %s - %s %s %s\n", m.ID, m.Parent, m.number(), root, m.Point,
 			opt, m.Kind, m.Device, strings.SplitN(m.options(), ",", 2)[0])
 	}
 	return b.String()

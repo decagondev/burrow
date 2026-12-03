@@ -131,15 +131,50 @@ func (wa writerAt) WriteAt(p []byte, off int64) (int, error) {
 }
 
 var (
-	mu    sync.Mutex
-	disks = map[string]Device{}
+	mu       sync.Mutex
+	disks    = map[string]Device{}
+	watchers []func()
 )
+
+// Removable is a disk that can be pulled out (a USB stick): /sys/block's
+// removable file says 1 for it (W42-S06).
+type Removable interface{ Removable() bool }
+
+// Modeled is a disk that knows its model ("QEMU HARDDISK").
+type Modeled interface{ ModelName() string }
 
 // Register names a disk ("hda"); drivers call it.
 func Register(name string, d Device) {
 	mu.Lock()
-	defer mu.Unlock()
 	disks[name] = d
+	ws := watchers
+	mu.Unlock()
+	for _, w := range ws {
+		w()
+	}
+}
+
+// Unregister forgets a disk that has gone (a stick pulled out, W42-S06);
+// files already open on it fail as the device does.
+func Unregister(name string) {
+	mu.Lock()
+	_, had := disks[name]
+	delete(disks, name)
+	ws := watchers
+	mu.Unlock()
+	if had {
+		for _, w := range ws {
+			w()
+		}
+	}
+}
+
+// Watch calls f after every Register and Unregister from now on, on the
+// caller's goroutine; f must not block (W42-S06: /sys/block, /dev).
+func Watch(f func()) {
+	mu.Lock()
+	defer mu.Unlock()
+	watchers = append(watchers, f)
 }
 
 // Get returns a registered disk.

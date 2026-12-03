@@ -42,6 +42,7 @@ type Volume struct {
 	Name   string // "sda1", "nvme0n1p2", or the disk's own name
 	Number int    // the partition's number, 0 for a whole disk
 	Dev    block.Device
+	Start  uint64 // its first sector on the disk (W42-S06: /sys/block's start)
 }
 
 // Layout is a disk's volumes and, on a GPT disk, its EFI system partition.
@@ -74,7 +75,7 @@ func Find(disk string, d block.Device, hasFS func(block.Device) bool) (Layout, e
 				l.ESP = &esp
 				continue
 			}
-			l.Volumes = append(l.Volumes, Volume{Name(disk, p.Number), p.Number, p.Device(d)})
+			l.Volumes = append(l.Volumes, Volume{Name(disk, p.Number), p.Number, p.Device(d), p.First})
 		}
 		return l, nil
 	case !errors.Is(err, gpt.ErrNotGPT):
@@ -121,7 +122,7 @@ func readMBR(disk string, d block.Device) ([]Volume, bool) {
 			continue
 		}
 		p := gpt.Partition{Number: i + 1, First: first, Last: first + count - 1}
-		vols = append(vols, Volume{Name(disk, i+1), i + 1, p.Device(d)})
+		vols = append(vols, Volume{Name(disk, i+1), i + 1, p.Device(d), first})
 	}
 	return vols, len(vols) > 0
 }

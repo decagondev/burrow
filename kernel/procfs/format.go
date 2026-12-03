@@ -47,6 +47,12 @@ var systemFiles = []struct {
 	{"filesystems", func(*FS) []byte { return []byte(filesystems) }},
 	{"loadavg", func(f *FS) []byte { return []byte(loadavg(f.src.Load())) }},
 	{"meminfo", func(f *FS) []byte { return []byte(meminfo(f.src.Memory())) }},
+	{"partitions", func(f *FS) []byte { // W42-S06
+		if f.st.Partitions == nil {
+			return []byte("major minor  #blocks  name\n\n")
+		}
+		return f.st.Partitions()
+	}},
 	{"stat", func(f *FS) []byte { return []byte(statFile(f)) }},
 	{"uptime", func(f *FS) []byte { return []byte(uptime(f.src.Uptime(), idle(f))) }},
 	{"version", func(f *FS) []byte { return []byte(version(f.src.Uname())) }},

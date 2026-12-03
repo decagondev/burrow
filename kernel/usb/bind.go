@@ -168,5 +168,15 @@ func startStorage(env *driver.Env, d Device, ifc Interface) (string, error) {
 	block.Register(name, k)
 	mib := k.Sectors() * uint64(k.SectorSize()) >> 20
 	env.Log.Infof("%s: %d MiB in %d-byte blocks, %q", name, mib, k.SectorSize(), k.Model)
+	if g, ok := d.(Detacher); ok { // W42-S06: a pulled stick leaves /sys/block and /dev
+		go func() {
+			<-g.Gone()
+			block.Unregister(name)
+			env.Log.Infof("%s: gone", name)
+		}()
+	}
 	return " " + name, nil
 }
+
+// Detacher is a Device that says when it has been pulled out (xhci's).
+type Detacher interface{ Gone() <-chan struct{} }

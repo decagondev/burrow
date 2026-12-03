@@ -101,7 +101,7 @@ func (v *VFS) Bind(src, point string, recursive bool) error {
 		return &fs.PathError{Op: "mount", Path: src, Err: syscall.EINVAL}
 	}
 	tree := []mount{{point: point, fsys: m.fsys, kind: m.kind, base: inner, source: m.source, flags: m.flags,
-		group: m.group, master: m.master}}
+		group: m.group, master: m.master, dev: m.dev}}
 	if recursive {
 		tree = append(tree, v.belowLocked(src, point)...)
 	}

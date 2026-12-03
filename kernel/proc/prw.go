@@ -3,8 +3,8 @@ package proc
 // prw.go - pread64 and pwrite64 (W18-S03; memfd users want them): read or
 // write at an offset without moving the description's own, for any file
 // whose file system can (io.ReaderAt, io.WriterAt: tarfs, memfs, FAT,
-// /tmp and FAT writes, shared objects). Pipes, sockets and terminals are
-// ESPIPE, as Linux says. Docs: POSIX_COVERAGE.md.
+// /tmp and FAT writes, shared objects; since W42-S06 disk nodes). Pipes,
+// sockets and terminals are ESPIPE, as Linux says. Docs: POSIX_COVERAGE.md.
 
 import (
 	"io"
@@ -21,6 +21,9 @@ func sysPreadFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	r, isR := f.f.(io.ReaderAt)
+	if !isR {
+		r, isR = device(f).(io.ReaderAt) // W42-S06: a disk node (devfs's BlockHandle)
+	}
 	if !isR {
 		return ok(-int64(syscall.ESPIPE))
 	}
@@ -97,6 +100,9 @@ func sysPreadvFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	r, isR := f.f.(io.ReaderAt)
+	if !isR {
+		r, isR = device(f).(io.ReaderAt) // W42-S06: a disk node (devfs's BlockHandle)
+	}
 	if !isR {
 		return ok(-int64(syscall.ESPIPE))
 	}

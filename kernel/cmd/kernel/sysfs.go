@@ -6,9 +6,10 @@ package main
 // tree at /sys whose one fact so far is the framebuffer's bus. Xorg's
 // fbdevhw opens /dev/fb0 only when /sys/class/graphics/fb0/device/
 // subsystem is a link that does not name PCI; on Linux a firmware
-// framebuffer's names the platform bus, and so does Burrow's. Never a
-// sysfs: no attributes, no uevents, nothing written after boot.
-// Docs: docs/04-plan/waves/WAVE-32-gtk.md.
+// framebuffer's names the platform bus, and so does Burrow's. Since W42-S06
+// the disks too: block, class/block, dev/block and devices/virtual/block
+// are kernel/sysblock's tree (sysblock.go). Never a sysfs: no uevents,
+// nothing written. Docs: docs/04-plan/waves/WAVE-32-gtk.md, WAVE-42-usb-tethering.md.
 
 import (
 	"io/fs"
@@ -17,6 +18,7 @@ import (
 	"burrow/kernel/fs/memfs"
 	"burrow/kernel/fsattr"
 	"burrow/kernel/klog"
+	"burrow/kernel/sysblock"
 )
 
 // mountSys mounts /sys; withFB adds fb0 on the platform bus.
@@ -24,7 +26,8 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	m := memfs.New()
 	now := time.Now()
 	root := fsattr.New{Mode: 0o755, Mtime: now}
-	for _, dir := range []string{"bus/platform/devices", "class/graphics", "devices/platform", "fs/cgroup"} { // fs/cgroup: a container mounts cgroup2 on it (W41-S05)
+	dirs := append([]string{"bus/platform/devices", "class/graphics", "devices/platform", "fs/cgroup"}, sysblock.Prefixes...)
+	for _, dir := range dirs { // fs/cgroup: a container mounts cgroup2 on it (W41-S05)
 		if err := m.MkdirAll(dir, 0o755, now); err != nil {
 			log.Errorf("/sys/%s: %v", dir, err)
 			return
@@ -38,19 +41,40 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 			}
 		}
 	}
-	if err := k.fs.Mount("sys", sysTree{m}, "sysfs"); err != nil {
+	if err := k.fs.Mount("sys", sysTree{m, blockTree}, "sysfs"); err != nil {
 		log.Errorf("/sys: %v", err)
 		return
 	}
-	sysFS = sysTree{m} // mount(2)'s sysfs (W39-S01, mounttypes.go)
+	sysFS = sysTree{m, blockTree} // mount(2)'s sysfs (W39-S01, mounttypes.go)
 }
 
 // sysFS is /sys's tree once mounted.
 var sysFS fs.FS
 
-// sysTree passes on reading and links only: /sys is read-only.
-type sysTree struct{ m *memfs.FS }
+// sysTree passes on reading and links only: /sys is read-only. The disks'
+// directories are blocks' (W42-S06).
+type sysTree struct {
+	m      *memfs.FS
+	blocks *sysblock.FS
+}
 
-func (s sysTree) Open(name string) (fs.File, error)      { return s.m.Open(name) }
-func (s sysTree) ReadLink(name string) (string, error)   { return s.m.ReadLink(name) }
-func (s sysTree) Lstat(name string) (fs.FileInfo, error) { return s.m.Lstat(name) }
+func (s sysTree) Open(name string) (fs.File, error) {
+	if sysblock.Owns(name) {
+		return s.blocks.Open(name)
+	}
+	return s.m.Open(name)
+}
+
+func (s sysTree) ReadLink(name string) (string, error) {
+	if sysblock.Owns(name) {
+		return s.blocks.ReadLink(name)
+	}
+	return s.m.ReadLink(name)
+}
+
+func (s sysTree) Lstat(name string) (fs.FileInfo, error) {
+	if sysblock.Owns(name) {
+		return s.blocks.Lstat(name)
+	}
+	return s.m.Lstat(name)
+}

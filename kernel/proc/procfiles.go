@@ -169,7 +169,7 @@ func mountsOf(files fs.FS) []procfs.Mount {
 			opts += "," + m.FSOptions
 		}
 		out = append(out, procfs.Mount{Device: m.Source, Point: m.Point, Kind: m.Kind, ReadOnly: m.ReadOnly,
-			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: opts, Optional: optionalFields(m)})
+			ID: m.ID, Parent: m.Parent, Root: m.Root, Options: opts, Optional: optionalFields(m), Dev: m.Dev})
 	}
 	// W41-S05: in the order they were made, as Linux lists them (the
 	// runtime spec's validation wants a container's mounts in its config's

@@ -69,7 +69,9 @@ func inoOf(name string, info fs.FileInfo) uint64 {
 // programs tell file systems apart (df, find -xdev; W23-S03): an anonymous
 // device, major 0, as Linux gives tmpfs and procfs.
 func (p *Process) withDev(st []byte, name string) []byte {
-	if m, ok := p.files().(interface{ MountOf(string) string }); ok {
+	if d, ok := p.files().(interface{ DevOf(string) uint64 }); ok && d.DevOf(name) != 0 {
+		binary.LittleEndian.PutUint64(st[0:], d.DevOf(name)) // W42-S06: the disk's own number
+	} else if m, ok := p.files().(interface{ MountOf(string) string }); ok {
 		h := fnv.New32a()
 		h.Write([]byte(m.MountOf(name)))
 		binary.LittleEndian.PutUint64(st[0:], uint64(h.Sum32()%0xFFFF+1)) // st_dev

@@ -72,6 +72,12 @@ type Disk struct {
 	Model     string // INQUIRY's vendor and product
 }
 
+// Removable says a stick can be pulled out (W42-S06: /sys/block's removable).
+func (k *Disk) Removable() bool { return true }
+
+// ModelName is INQUIRY's vendor and product (/sys/block's device/model).
+func (k *Disk) ModelName() string { return k.Model }
+
 // errCommand is a command the device answered with "failed".
 var errCommand = errors.New("usb storage: command failed")
 

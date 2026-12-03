@@ -290,4 +290,12 @@ func TestDescriptorsAndLinks(t *testing.T) {
 		Root: "/srv", Options: "rw,nosuid,noexec", ReadOnly: true}}); got != "9 1 0:9 /srv /mnt ro,nosuid,noexec - ext2 /dev/vdb ro\n" {
 		t.Errorf("a bind's mountinfo = %q", got)
 	}
+	disk := Mount{Device: "/dev/sdb1", Point: "/opt/dev", Kind: "ext2", ID: 5, Parent: 1, Dev: fsattr.Mkdev(8, 17)}
+	if got := mountinfo([]Mount{disk}); got != "5 1 8:17 / /opt/dev rw - ext2 /dev/sdb1 rw\n" { // W42-S06
+		t.Errorf("a disk's mountinfo = %q", got)
+	}
+	big := Mount{Device: "/dev/nvme1n1", Point: "/x", Kind: "ext2", ID: 6, Parent: 1, Dev: fsattr.Mkdev(259, 256)}
+	if got := mountinfo([]Mount{big}); !strings.HasPrefix(got, "6 1 259:256 ") {
+		t.Errorf("a big minor's mountinfo = %q", got)
+	}
 }

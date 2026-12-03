@@ -50,6 +50,32 @@ func TestConformance(t *testing.T) {
 	}
 }
 
+// W42-S06: a disk's mount names it and its number; a bind keeps them.
+func TestSetSource(t *testing.T) {
+	v := tree(t)
+	if err := v.SetSource("tmp", "/dev/sda1", 0x801); err != nil {
+		t.Fatal(err)
+	}
+	if v.DevOf("tmp/x") != 0x801 || v.DevOf("etc") != 0 {
+		t.Errorf("DevOf = %#x, %#x", v.DevOf("tmp/x"), v.DevOf("etc"))
+	}
+	if err := v.Bind("tmp", "etc", false); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range v.Mounts() {
+		if m.Point == "/etc" {
+			found = m.Source == "/dev/sda1" && m.Dev == 0x801
+		}
+	}
+	if !found {
+		t.Errorf("the bind lost the disk: %+v", v.Mounts())
+	}
+	if err := v.SetSource("nowhere", "x", 1); err == nil {
+		t.Error("SetSource on no mount")
+	}
+}
+
 func TestMountsShadowAndList(t *testing.T) {
 	v := tree(t)
 	if _, err := fs.Stat(v, "etc/conf.d/hidden"); !errors.Is(err, fs.ErrNotExist) {

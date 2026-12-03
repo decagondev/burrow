@@ -1,0 +1,25 @@
+# W42-S06: root logs in on go-unix.img (a fresh ext2 root on vda, DEVDATA
+# with util-linux's lsblk, blkid and findmnt on vdb, the ULTESTS disk on
+# vdc: an MBR with a FAT32 partition holding tests/utillinux/check.sh and
+# an empty one) and runs check.sh, which writes its findings to
+# /root/ul.out for tests/utillinux/compare.py and shows lsblk, lsblk -f and
+# findmnt on the console. Root: the disk nodes are root's and group disk's,
+# as on Linux, and blkid reads them.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type lsblk --version; echo ul-sta''rt
+key ret
+wait ul-start
+type sh /mnt/check.sh /root/ul.out
+key ret
+wait ul-checks:
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

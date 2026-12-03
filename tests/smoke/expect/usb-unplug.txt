@@ -2,7 +2,9 @@
 # usb-smoke, W27-S04; tests/smoke/keys/usb-unplug.keys): go.img with its
 # data disk on usb-storage behind QEMU's xHCI. The stick is read, removed
 # with device_del, and the next read fails with an error, not a panic or a
-# hang; the kernel goes on. Append-only.
+# hang; the kernel goes on. Since W42-S06 the stick is in /sys/block and
+# /proc/partitions while it is in, and leaves them and /dev when pulled.
+# Append-only.
 [xhci] INFO: uba: 34 MiB in 512-byte blocks, "QEMU QEMU HARDDISK"
 [xhci] INFO: port 1: super-speed 46f4:0001 "QEMU USB HARDDRIVE"; interface 0: storage uba
 [fat] INFO: uba: FAT32 volume "BURROWDATA" mounted at /mnt (read-write)
@@ -10,8 +12,15 @@ burrow> disks
 uba    69632 sectors of 512 bytes
 burrow> cat /mnt/hello.txt
 Hello from the FAT32 data disk
+burrow> cat /sys/block/uba/removable
+1
+burrow> cat /proc/partitions
+34816 uba
+[xhci] INFO: uba: gone
 burrow> ls /mnt/docs
 ls: open mnt/docs: usb storage: block
 burrow> run /bin/hello
 hello from ring 3
+ls: open sys/block/uba: file does not exist
+ls: open dev/uba: file does not exist
 burrow> poweroff

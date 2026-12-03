@@ -57,6 +57,10 @@ type Device struct {
 // too. The endpoint was reset by result, so the retry starts clean.
 var controlRetries = []time.Duration{10 * time.Millisecond, 50 * time.Millisecond, 100 * time.Millisecond}
 
+// Gone is closed when the device is detached (W42-S06: a USB disk leaves
+// the block layer then; usb.Detacher).
+func (d *Device) Gone() <-chan struct{} { return d.gone }
+
 // Control runs a control transfer (spec §4.11.2.2), retrying one the bus
 // lost (BUG-0081); a stall is the device's answer and is never retried.
 func (d *Device) Control(s usb.Setup, data []byte) (int, error) {

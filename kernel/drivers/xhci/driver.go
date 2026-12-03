@@ -9,6 +9,7 @@ package xhci
 import (
 	"fmt"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"unsafe"
 
@@ -125,9 +126,28 @@ func start(env *driver.Env, dev pci.Device, index int) error {
 	// BUG-0078: power the ports (an Intel controller leaves them off), let
 	// the devices connect, attach them now (the boot stick before the disks
 	// are mounted), then watch for the ones that come later.
+	// W42-S06: a device pulled from a root port is released as a hub's
+	// is (its pipes fail, Gone closes, a USB disk leaves the block layer)
+	var mu sync.Mutex
+	devs := map[int]*Device{}
 	roots := &rootPorts{h: h, attached: map[int]bool{},
-		attach:   func(port int) { attach(env, h, port) },
-		detached: func(port int) { env.Log.Infof("port %d: disconnected", port) }}
+		attach: func(port int) {
+			if d := attach(env, h, port); d != nil {
+				mu.Lock()
+				devs[port] = d
+				mu.Unlock()
+			}
+		},
+		detached: func(port int) {
+			env.Log.Infof("port %d: disconnected", port)
+			mu.Lock()
+			d := devs[port]
+			delete(devs, port)
+			mu.Unlock()
+			if d != nil {
+				d.release()
+			}
+		}}
 	if n := h.powerPorts(); n > 0 {
 		env.Log.Infof("controller %d: powered %d ports", index, n)
 		h.settle(n)
@@ -138,12 +158,14 @@ func start(env *driver.Env, dev pci.Device, index int) error {
 }
 
 // attach enumerates the device on a root-hub port and binds its
-// interfaces (a hub's binds what is behind it, W28-S02).
-func attach(env *driver.Env, h *Controller, port int) {
+// interfaces (a hub's binds what is behind it, W28-S02); nil when none
+// could be enumerated.
+func attach(env *driver.Env, h *Controller, port int) *Device {
 	d, err := h.Enumerate(port)
 	if err != nil {
 		usb.NotConnected(env, strconv.Itoa(port), err)
-		return
+		return nil
 	}
 	usb.Connect(env, d.attached())
+	return d
 }

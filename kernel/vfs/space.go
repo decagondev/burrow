@@ -30,6 +30,16 @@ func (v *VFS) MountOf(name string) string {
 	return m.point
 }
 
+// DevOf is the number of the disk behind the mount holding name, 0 when
+// none was named (W42-S06, SetSource).
+func (v *VFS) DevOf(name string) uint64 {
+	m, _, ok := v.resolve(name)
+	if !ok {
+		return 0
+	}
+	return m.dev
+}
+
 // Stat describes name as opening it would; what cannot be opened (a socket
 // node in devfs, W23-S06) is described by its file system's own Stat.
 func (v *VFS) Stat(name string) (fs.FileInfo, error) {
