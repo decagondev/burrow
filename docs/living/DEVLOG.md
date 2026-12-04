@@ -14,12 +14,19 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W42 done: M42 in QEMU, USB tethering
+Did:       the wave: every configuration read and chosen as Linux does, with CDC-ECM on a usbnet card (S01), cards joining and leaving the running stack with a lease each and routes by link (S02), RNDIS (S03), CDC-NCM against a fake device (S04), hot-plug (S05), `/sys/block` and util-linux's lsblk, blkid and findmnt (S06), and the M42 demo and bench in QEMU (S07).
+Surprise:  how little the stack needed for hot-plug once cards could come and go (S05 changed only tests), and how much the xHCI's one-transfer-at-a-time pipe cost once a network card used it for minutes (BUG-0148). The phone itself had to wait: no cable to hand on the day.
+Learned:   QEMU's usb-net, with set_link on a second card and device_del/device_add behind a hub, models a tethered phone well enough to find real bugs (BUG-0148, BUG-0149) before the phone is plugged in; the parts it cannot model (NCM, high speed, a phone's own subnet) are named in R-21.
+Next:      the E73 with the user's Android phone when a cable turns up (REAL_HARDWARE.md); the next wave to be chosen with the user.
+Links:     M42, E39, BUG-0147..0149, R-21
+
 ## 2026-12-03 — W42-S07: M42 in QEMU
 Did:       `make tether-demo-smoke`: the all-programs stick on q35 from usb-storage with its e1000e's link cut and usb-net in RNDIS mode behind a hub, the phone: HTTPS, git clone, pip, npm and dbclient through it, the card pulled and plugged in again and git fetch, the cable back taking the route; e2fsck of the stick's root. `make tether-bench`: down and up through each card in one QEMU, budgets per ACCEL. ARCHITECTURE.md §7.27, NETWORKING.md's tethering section, REAL_HARDWARE.md's instructions for the phone, RISKS R-21.
 Surprise:  usb-net moved 1.4 MB/s where S03 had measured 3.5 the same morning, and S03's own kernel, rebuilt, did the same: the code had not changed, the host's wake-up time had, because the xHCI ran one transfer at a time and every frame waited for the kernel's round trip (BUG-0148). With 8 queued each way: 7.2 MB/s down and 7.0 up. The first try stalled: the waiter for a TRB was set after the TRB, and a running endpoint finished it first. And a stick's root comes after the card, so the lease's DNS servers never reached /etc/resolv.conf (BUG-0149); the demo had passed only because QEMU's DNS server is the initrd's.
 Learned:   a driver that waits for each transfer is as fast as the host wakes it; keep the device fed. A test passing on QEMU's defaults can hide a value that never got written: check the file, not the effect.
 Suite:     `make ACCEL=kvm test-par`: 167 jobs, 135 passed; 32 failed while the host was busy (163 min wall: the sleep, irq and tick-rate selftests overslept, boots timed out, screens and a tone missed) and every one passed alone.
-Next:      M42's real proof: the E73 with the user's Android phone (REAL_HARDWARE.md), then W42's exit.
+Next:      W42's exit; M42's real proof on the E73 with the user's Android phone (REAL_HARDWARE.md) is left open.
 Links:     W42, E39, BUG-0148, BUG-0149
 
 ## 2026-12-03 — W42-S06: `/sys/block` and `lsblk`
