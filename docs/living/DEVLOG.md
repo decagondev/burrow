@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43-S04: the kernel built on Burrow
+Did:       `scripts/kernel-build-flags.sh` for the Makefile, the census and `tests/go/kernel-build.sh`; the KERNELSRC disk; `make self-build-smoke` (in `make test`): Burrow builds the kernel and nine Go user programs, every sha256 the host's, the kernel `build/kernel.elf` byte for byte and booted.
+Surprise:  the Makefile's kernel carried git stamps (`vcs.revision`, `vcs.modified`), so no build from a copy without `.git` could have matched it; `-buildvcs=false` in the shared flags. Burrow passed on the first boot: 79 s cold against the host's 68.
+Learned:   the host's `GOTOOLCHAIN=auto` download of 1.27.3 and the release tarball on GODATA build the same bytes; `user/go` asks for 1.26, so its programs are compared with the host's run of the same toolchain, not with `build/user`.
+Suite:     test-par under KVM, 171 jobs, 0 failed (126 min wall).
+Next:      S05: the kernel's tests on Burrow.
+Links:     W43, E36.F04
+
 ## 2026-12-04 — W43-S03: go on Burrow
 Did:       `make go-modules` (a pinned module proxy tree), `tests/smoke/go-proxy.py`, `tests/go/mod`, `tests/go/list.sh`'s two builds at once and the module half, `make golang-smoke` (in `make test`) with `tests/go/compare.py`; the census runs the module half.
 Surprise:  nothing in the kernel: the list printed the host's 30 lines on the first boot that got that far. The three failed runs before it were the smoke's own: FAT32's 34 MiB minimum for the test disk, busybox's `time` not taking `NAME=value`, and its `command -v` naming only the first program.

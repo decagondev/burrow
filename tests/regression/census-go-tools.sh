@@ -39,11 +39,10 @@ grep -q '^go: list done$' "$B/census-go-tools.out" || { echo "GO TOOLS CENSUS FA
 mkdir -p "$WORK/src"
 git archive HEAD kernel | tar -x -C "$WORK/src"
 ver=$(cat "$B/kernel-version.txt")
-(cd "$WORK/src/kernel" && PATH="$G/bin:$PATH" HOME="$WORK/home" GOCACHE="$WORK/cache" GOENV=off \
-  GOTOOLCHAIN=local GOFLAGS=-buildvcs=false CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  strace -f -qq -o "$B/census-go-kernel.strace" go build -tags burrow -trimpath -o "$WORK/kernel.elf" \
-  -ldflags="-T 0x7e0000000000 -s -X burrow/kernel/proc.unameRelease=census -X 'burrow/kernel/proc.unameVersion=$ver'" \
-  ./cmd/kernel) > "$B/census-go-kernel.out" 2>&1 \
+. scripts/kernel-build-flags.sh   # W43-S04: the Makefile's flags
+(export PATH="$G/bin:$PATH" HOME="$WORK/home" GOCACHE="$WORK/cache" GOENV=off GOTOOLCHAIN=local
+  GO="strace -f -qq -o $B/census-go-kernel.strace go" kb_kernel "$WORK/src/kernel" "$WORK/kernel.elf" census "$ver") \
+  > "$B/census-go-kernel.out" 2>&1 \
   || { echo "GO TOOLS CENSUS FAIL: the kernel did not build:"; tail -20 "$B/census-go-kernel.out"; exit 1; }
 echo "go: kernel built, $(du -k "$WORK/kernel.elf" | cut -f1) KiB, cache $(du -sm "$WORK/cache" | cut -f1) MiB"
 

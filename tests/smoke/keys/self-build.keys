@@ -1,0 +1,26 @@
+# The kernel built on Burrow (W43-S04, make self-build-smoke): burrow logs
+# in on go-unix.img (a fresh ext2 root; GODATA at /opt/go, go in PATH from
+# /etc/profile; the KERNELSRC disk at /mnt: kernel/, user/go/,
+# scripts/kernel-build-flags.sh, kernel-version.txt) and runs
+# tests/go/kernel-build.sh into ~/kb: the kernel and every Go user program
+# with a cold cache, a sha256 each. tests/go/compare.py wants the host's
+# sums; the Makefile copies ~/kb/out/kernel.elf out with debugfs and boots it.
+# Expect file: tests/smoke/expect/self-build.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type set -o pipefail; time sh /mnt/kernel-build.sh /mnt $HOME/kb 2>&1 | tee $HOME/kb.out; echo self-bui''ld: exit $? lines $(grep -c . $HOME/kb.out)
+key ret
+wait self-build: exit
+type du -sk $HOME/kb/cache $HOME/kb/out | sed 's/^/self-bui''ld: KiB /'; echo self-bui''ld: do''ne
+key ret
+wait self-build: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

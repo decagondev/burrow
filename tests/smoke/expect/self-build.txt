@@ -1,0 +1,17 @@
+# Ordered markers for the kernel built on Burrow (W43-S04, make
+# self-build-smoke, tests/smoke/keys/self-build.keys): burrow logs in on an
+# ext2 root and tests/go/kernel-build.sh builds the kernel and every Go user
+# program from the KERNELSRC disk with the GODATA toolchain;
+# tests/go/compare.py then wants each "go: built" sum to be the host's.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GODATA" mounted at /opt/go
+FAT32 volume "KERNELSRC" mounted at /mnt
+burrow login: burrow
+go: go1.27.3 linux/amd64
+go: built kernel.elf
+go: built gohello
+go: kernel-build done
+self-build: exit 0
+self-build: done
+burrow> poweroff
