@@ -545,4 +545,13 @@ usernstest: nested ok
 usernstest: setuid-ignored ok
 usernstest: file-user-outside ok
 usernstest: ok
+burrow> run /bin/flocktest /tmp
+flocktest: shared-exclusive ok
+flocktest: woken ok
+flocktest: fork-dup ok
+flocktest: same-file ok
+flocktest: apart-from-fcntl ok
+flocktest: eintr ok
+flocktest: restart ok
+flocktest: ok
 burrow> poweroff

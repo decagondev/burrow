@@ -51,6 +51,11 @@ wait BURROW
 type hostname | tr a-z A-Z; echo host''name kept
 key ret
 wait hostname kept
+# W43-S02: busybox flock: while a background flock holds the file, flock -n
+# is refused (status 1), and a waiting flock runs once the holder is done
+type flock /tmp/bb.lock sleep 2 & sleep 1; flock -n /tmp/bb.lock true; echo lock refu''sed $?; flock /tmp/bb.lock echo lock wai''ted
+key ret
+wait lock waited
 type exit
 key ret
 wait burrow>

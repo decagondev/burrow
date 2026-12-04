@@ -235,5 +235,10 @@ type run /bin/usernstest /tmp/usernstest
 key ret
 wait usernstest: ok
 wait burrow>
+# W43-S02: flock locks kept (passed on the host's Linux first)
+type run /bin/flocktest /tmp
+key ret
+wait flocktest: ok
+wait burrow>
 type poweroff
 key ret

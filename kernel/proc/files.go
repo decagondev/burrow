@@ -26,7 +26,8 @@ type file struct {
 	dirPos    int           // the next entry getdents64 returns (lseek sets it: BUG-0045)
 	dirListed bool          // the handle has listed its entries (a rewind lists by path again)
 
-	locked atomic.Pointer[lockTable] // set once it takes an OFD lock: its last close drops them (locks.go)
+	locked  atomic.Pointer[lockTable]  // set once it takes an OFD lock: its last close drops them (locks.go)
+	flocked atomic.Pointer[flockTable] // set once it takes a flock lock: its last close drops it (flock.go, W43-S02)
 
 	notes   *System // set for a file opened by path: its last close is IN_CLOSE_* (inotifywatch.go)
 	noteDir bool    // ...and whether it is a directory
@@ -48,6 +49,9 @@ func (d *file) unref() error {
 	}
 	if lt := d.locked.Load(); lt != nil {
 		lt.drop(d, "")
+	}
+	if ft := d.flocked.Load(); ft != nil {
+		ft.release(d)
 	}
 	if d.notes != nil {
 		d.notes.noteClosed(d)

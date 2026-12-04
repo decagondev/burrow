@@ -26,6 +26,8 @@ in2
 BURROW
 BURROW
 hostname kept
+lock refused 1
+lock waited
 # exit
 burrow> run /bin/busybox vi /tmp/v.txt
 '/tmp/v.txt' 2L, 26C

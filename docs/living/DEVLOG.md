@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43-S02: flock kept
+Did:       `kernel/proc/flock.go` keeps whole-file locks with Linux's rules (owned by the description, keyed by device and inode, conversion not atomic, `EWOULDBLOCK`, `EINTR` restarted by `SA_RESTART`, apart from record locks); `flock_test.go`, `user/flocktest` on the host and in ports-smoke, busybox `flock` in busybox-smoke.
+Surprise:  flocktest's first run failed on Linux, not on Burrow: a forked waiter inherits the holder's descriptor, so the parent's close was not the last one. Burrow's host test had no fork there and could not have shown it.
+Learned:   run a new user test on the host's Linux before Burrow; Linux is the oracle for the test as much as for the kernel.
+Suite:     test-par under KVM, 167 jobs: 165 passed; go-smoke failed on 1 and 4 CPUs because /bin/flocktest made the initrd 93 files and boot_to_go.txt still said 92; with the count bumped it passes alone.
+Next:      S03: `go` on Burrow (the list in a smoke, two `go build`s on one cache).
+Links:     W43, E36.F04
+
 ## 2026-12-04 — W43-S01: the Go toolchain and its census
 Did:       `make go-toolchain` (the official go1.27.3, pinned, static, `build/go-root`, the GODATA ext2 disk at `/opt/go` with Burrow's `go.env` as the release's own), `/etc/profile`'s `/opt/go/bin`, `tests/go/list.sh`, `make go-census` with a cold kernel build (`TestCensusGoTools`: 54 calls, all served).
 Surprise:  the census found nothing missing, and the first `go run` on Burrow failed at every link: the linker writes its output through a writable shared mapping, which Burrow had refused since W14 and put off in W33 (BUG-0150). With shared file mappings the list printed the host's lines at once; `go run hello.go` took 19.4 s cold and 1.9 warm under KVM on four CPUs, where the host takes 12.3 and 2.8.

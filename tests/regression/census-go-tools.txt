@@ -8,8 +8,8 @@
 # go, compile, link, asm, vet; tests/regression/census-own.py): the host's
 # shell and the programs go run and go test build are not. Name and Linux
 # x86-64 number; kernel/proc TestCensusGoTools fails if a listed call has
-# no handler, unless its line names the slice that adds it. flock is
-# granted and not kept until S02; the linker's mmap is MAP_SHARED and
+# no handler, unless its line names the slice that adds it. flock was
+# granted and not kept until S02 kept it; the linker's mmap is MAP_SHARED and
 # writable on its output file (BUG-0150).
 arch_prctl 158
 chdir 80
@@ -26,7 +26,7 @@ faccessat2 439
 fallocate 285
 fchmodat 268
 fcntl 72
-flock 73 # granted, not kept, until W43-S02
+flock 73 # kept since W43-S02
 fstat 5
 ftruncate 77
 futex 202

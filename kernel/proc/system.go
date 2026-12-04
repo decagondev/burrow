@@ -38,6 +38,7 @@ type System struct {
 	names     sockNames  // bound Unix socket names (socknames.go)
 	written   written    // regular files' contents while open for writing (wshare.go)
 	locks     lockTable  // record locks (locks.go)
+	flocks    flockTable // whole-file locks (flock.go, W43-S02)
 	fifos     fifoTable  // open named pipes (fifo.go)
 	watches   watchTable // inotify watches (inotifywatch.go)
 
