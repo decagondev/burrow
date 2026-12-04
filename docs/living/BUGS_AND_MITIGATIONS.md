@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0151: ScummVM's Ctrl-Q dropped, so emu-demo-smoke and scummvm-smoke waited out their time (not a kernel bug)
+- Found: 2026-12-04, W43-S05's suite: emu-demo-smoke (four CPUs) and scummvm-smoke (one CPU) timed out; emu-demo-smoke timed out again alone. The screen dump showed Beneath a Steel Sky in its first room, the mouse moved: the game ran and took the earlier keys, but never quit.
+- Severity: minor (a test flake under load; nothing wrong in Burrow).
+- Root cause: the keys files sent ScummVM's quit, `key ctrl-q`, once and waited for the script's marker. ScummVM drops a key that arrives while it is busy loading a room or a sound, as W40-S05 found for the games (the reason for `keyuntil`); on a loaded host that happened at the quit too.
+- Fix: every ScummVM quit is `keyuntil ctrl-q text <marker>` (`tests/smoke/keys/emu-demo.keys`, `scummvm.keys`): pressed again every 4 s until the marker shows. A Ctrl-Q that reaches the shell after the game has gone is XON, which does nothing.
+- Regression: scummvm-smoke and emu-demo-smoke pass with it.
+
 ### BUG-0150: Go's linker could not write its output: no writable shared file mappings
 - Found: 2026-12-04, W43-S01's first `go run hello.go` on Burrow: `/opt/go/pkg/tool/linux_amd64/link: mapping output file failed: no such device`, for every link, so no Go program could be built.
 - Severity: blocker for W43 (every `go build`, `go run` and `go test` links); any program writing a file through `mmap(PROT_WRITE, MAP_SHARED)` failed the same way.

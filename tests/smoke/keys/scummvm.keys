@@ -37,8 +37,8 @@ abs 330 370
 click left
 sleep 12
 screendump build/screen-scummvm-sky-walk.ppm
-key ctrl-q
-wait scummvm: sky done
+# BUG-0151: ScummVM drops a key sent while it is busy
+keyuntil ctrl-q text scummvm: sky done
 wait xfocus: scummvm
 waitpixel 250 200 #cd6500
 sleep 2
@@ -55,8 +55,7 @@ abs 650 420
 click left
 sleep 8
 screendump build/screen-scummvm-queen-walk.ppm
-key ctrl-q
-wait scummvm: queen done
+keyuntil ctrl-q text scummvm: queen done
 key alt-shift-q
 wait scummvm: x11 gone
 # the console, through burrowfb: the game at the top-left corner (one
@@ -73,8 +72,7 @@ abs 140 186
 click left
 sleep 12
 screendump build/screen-scummvm-console-walk.ppm
-key ctrl-q
-wait scummvm: console gone
+keyuntil ctrl-q text scummvm: console gone
 type exit
 key ret
 wait burrow>

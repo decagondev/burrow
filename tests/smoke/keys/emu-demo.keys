@@ -77,8 +77,8 @@ keyuntil esc 290 440 #c5cee6
 mouse 450 350
 sleep 2
 screendump build/screen-emu-demo-scummvm.ppm
-key ctrl-q
-wait demo: scummvm done
+# BUG-0151: ScummVM drops a key sent while it is busy
+keyuntil ctrl-q text demo: scummvm done
 # Amiberry: AROS's Workbench on the JIT, a Shell from Wanderer's menu
 waitpixel 325 210 #6688bb
 sleep 2
