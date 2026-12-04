@@ -6,9 +6,10 @@ output file) and on Burrow (the smoke's serial log, where the typed command
 lines start with the shell's prompt and are not results), and fails (exit
 1) unless Burrow printed the same lines in the same order, the host's last
 ending with " done". The same release builds the same programs on both, so
-any difference is the kernel under the toolchain.
+any difference is the kernel under the toolchain. W43-S06: -prefix cgo
+compares tests/go/cgo/cgo.sh's "cgo: " lines the same way.
 
-Usage: tests/go/compare.py <host-output> <burrow-serial-log>
+Usage: tests/go/compare.py [-prefix <word>] <host-output> <burrow-serial-log>
 Docs: docs/04-plan/waves/WAVE-43-go-toolchain.md.
 """
 import re
@@ -27,7 +28,12 @@ def results(path):
 
 
 def main():
-    host, burrow = results(sys.argv[1]), results(sys.argv[2])
+    global RESULT
+    args = sys.argv[1:]
+    if args[:1] == ["-prefix"]:
+        RESULT = re.compile(r"^%s: .*$" % re.escape(args[1]))
+        args = args[2:]
+    host, burrow = results(args[0]), results(args[1])
     if not host or not host[-1].endswith(" done"):
         print("GO COMPARE FAIL: the host's run did not finish (%d lines)" % len(host))
         return 1

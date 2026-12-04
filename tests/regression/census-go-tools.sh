@@ -8,7 +8,10 @@
 # then compares the names of the toolchain's own calls (every program under
 # build/go-root: go, compile, link, asm, vet..., and the programs go run
 # and go test build in its temporary directory are not; census-own.py
-# leaves the host's shell out) with tests/regression/census-go-tools.txt:
+# leaves the host's shell out; W43-S06: tests/go/cgo/cgo.sh's cgo builds
+# with W30's cross GCC are traced too, and the cgo programs they build are
+# counted as the toolchain's own, runtime/cgo and musl's pthreads in them)
+# with tests/regression/census-go-tools.txt:
 #
 #   new name   -> FAIL: add it to census-go-tools.txt with its Linux number,
 #                 and either implement it in kernel/proc or name the slice
@@ -46,8 +49,23 @@ ver=$(cat "$B/kernel-version.txt")
   || { echo "GO TOOLS CENSUS FAIL: the kernel did not build:"; tail -20 "$B/census-go-kernel.out"; exit 1; }
 echo "go: kernel built, $(du -k "$WORK/kernel.elf" | cut -f1) KiB, cache $(du -sm "$WORK/cache" | cut -f1) MiB"
 
+# W43-S06: cgo, built three ways and run (skipped without make gcc's cross GCC).
+CROSS="${GCC_CROSS:-$HOME/.cache/burrow-gcc/build/cross/bin/x86_64-linux-musl-gcc}"
+if [ -x "$CROSS" ]; then
+  PATH="$G/bin:$PATH" CC="$CROSS" AR="${CROSS%-gcc}-ar" strace -f -qq -o "$B/census-go-cgo.strace" \
+    sh tests/go/cgo/cgo.sh tests/go/cgo "$WORK/cgo" > "$B/census-go-cgo.out" 2>&1 \
+    || { echo "GO TOOLS CENSUS FAIL: cgo.sh failed on the host:"; tail -20 "$B/census-go-cgo.out"; exit 1; }
+  grep -q '^cgo: done$' "$B/census-go-cgo.out" || { echo "GO TOOLS CENSUS FAIL: cgo.sh did not finish"; exit 1; }
+  echo "go: cgo built and run three ways"
+else
+  echo "go tools census: no cgo run (make gcc builds the cross GCC)"
+  : > "$B/census-go-cgo.strace"
+fi
+
 { python3 tests/regression/census-own.py "$B/census-go-tools.strace" "$G/"
-  python3 tests/regression/census-own.py "$B/census-go-kernel.strace" "$G/"; } | sort -u > "$B/census-go-tools.seen"
+  python3 tests/regression/census-own.py "$B/census-go-kernel.strace" "$G/"
+  python3 tests/regression/census-own.py "$B/census-go-cgo.strace" "$G/"
+  python3 tests/regression/census-own.py "$B/census-go-cgo.strace" "$WORK/cgo/"; } | sort -u > "$B/census-go-tools.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-go-tools.expected"
 new=$(comm -23 "$B/census-go-tools.seen" "$B/census-go-tools.expected")
 gone=$(comm -13 "$B/census-go-tools.seen" "$B/census-go-tools.expected")

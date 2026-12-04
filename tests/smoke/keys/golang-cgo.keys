@@ -1,0 +1,29 @@
+# cgo on Burrow (W43-S06, make golang-smoke's second boot, golang-smoke-cgo):
+# burrow logs in on go-unix.img (the first boot's ext2 root; GODATA at
+# /opt/go, GCCDATA at /opt/gcc, both in PATH from /etc/profile; the GOTESTS
+# disk of tests/go at /mnt) and runs tests/go/cgo/cgo.sh with Burrow's gcc:
+# the cgo program built by go's default linker, -linkmode=external and
+# -extldflags=-static, each run. Its "cgo: " lines are compared with the
+# host's run by W30's cross GCC (tests/go/compare.py -prefix cgo).
+# Expect file: tests/smoke/expect/golang-cgo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type for p in go gcc ar; do command -v $p; done; echo golang-c''go: CC $(gcc -dumpversion)
+key ret
+wait golang-cgo: CC
+type set -o pipefail; CC=gcc AR=ar time sh /mnt/cgo/cgo.sh /mnt/cgo $HOME/cgo 2>&1 | tee $HOME/cgo.out; echo golang-c''go: exit $? lines $(grep -c . $HOME/cgo.out)
+key ret
+wait golang-cgo: exit
+type echo golang-c''go: do''ne
+key ret
+wait golang-cgo: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

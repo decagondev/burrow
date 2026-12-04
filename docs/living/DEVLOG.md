@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43-S06: cgo with Burrow's GCC
+Did:       `tests/go/cgo` (callbacks both ways, a static C library, C strings, a pthread, 64 goroutines in C) built three ways by `tests/go/cgo/cgo.sh` (go's linker and external, dynamic on musl's loader; static); `golang-smoke`'s second boot runs it with Burrow's gcc and `tests/go/compare.py -prefix cgo` wants the host's lines (W30's cross GCC); the census's cgo run.
+Surprise:  it all worked on the first boot; the only fix was the keys file's: busybox `time` is a program, so `time CC=gcc ...` ran a command named `CC=gcc`.
+Learned:   the cgo programs add `membarrier` to the toolchain's census; Burrow's QUERY-only answer is enough, musl falls back.
+Suite:     test-par under KVM, 173 jobs: 169 passed; pod-smoke (1 CPU, the sleep selftest overslept), self-build-smoke (1, its last boot timed out at 60 s), 86box-smoke and dosbox-smoke (1, screens) pass alone (153.5 min wall).
+Next:      S07: M43.
+Links:     W43, E36.F04
+
 ## 2026-12-04 — W43-S05: the kernel's tests on Burrow
 Did:       `tests/go/run-kernel-tests.sh` (`go test -json -p 4` over `kernel/...`), `tests/go/test-compare.py` and `tests/go/skips.txt`; `make go-kernel-host-tests`, `make go-kernel-tests` (in `make test`): every one of the host's 822 passes passes on Burrow but `fs/ext2`'s 33, which need e2fsprogs.
 Surprise:  nothing failed on Burrow; the only failures were the host's own at first, from tests reading files outside `kernel/` (the census lists, the audit rules, the C font), now on the KERNELSRC disk too.

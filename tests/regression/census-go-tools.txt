@@ -11,7 +11,12 @@
 # no handler, unless its line names the slice that adds it. flock was
 # granted and not kept until S02 kept it; the linker's mmap is MAP_SHARED and
 # writable on its output file (BUG-0150).
+# W43-S06: tests/go/cgo/cgo.sh's builds with W30's cross GCC and the cgo
+# programs they build (runtime/cgo over musl) add brk, exit, mprotect,
+# set_tid_address and membarrier (musl's barrier; QUERY-only on Burrow,
+# startcalls.go, and musl falls back).
 arch_prctl 158
+brk 12
 chdir 80
 clone 56
 close 3
@@ -21,6 +26,7 @@ epoll_create1 291
 epoll_ctl 233
 epoll_pwait 281
 eventfd2 290
+exit 60
 exit_group 231
 faccessat2 439
 fallocate 285
@@ -35,8 +41,10 @@ getpid 39
 gettid 186
 lseek 8
 madvise 28
+membarrier 324
 mkdirat 258
 mmap 9
+mprotect 10
 munmap 11
 nanosleep 35
 newfstatat 262
@@ -57,6 +65,7 @@ rt_sigprocmask 14
 rt_sigreturn 15
 sched_getaffinity 204
 sched_yield 24
+set_tid_address 218
 setsid 112
 sigaltstack 131
 tgkill 234

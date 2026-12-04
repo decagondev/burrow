@@ -1,0 +1,21 @@
+# Ordered markers for cgo on Burrow (W43-S06, make golang-smoke's second
+# boot, tests/smoke/keys/golang-cgo.keys): burrow builds tests/go/cgo with
+# GODATA's go and GCCDATA's gcc three ways and runs each;
+# tests/go/compare.py -prefix cgo then wants the host's lines.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GODATA" mounted at /opt/go
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+/opt/go/bin/go
+/opt/gcc/bin/gcc
+golang-cgo: CC 14.3.0
+cgo: 1 go1.27.3 linux/amd64
+cgo: default linked dynamic
+cgo: external linked dynamic
+cgo: static linked static
+cgo: static goroutines 8736000
+cgo: done
+golang-cgo: exit 0
+golang-cgo: done
+burrow> poweroff
