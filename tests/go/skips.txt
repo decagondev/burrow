@@ -1,0 +1,5 @@
+# The kernel's Go tests that pass on the host and not on Burrow (W43-S05),
+# one per line as `package Test` (or a whole `package`) with the reason after
+# a '#': a BUG-NNNN, or a limit Burrow names. tests/go/test-compare.py fails
+# on any other difference and reports a test listed here that passes again.
+burrow/kernel/fs/ext2  # its tests make volumes with mke2fs and read them with debugfs (e2fsprogs), which Burrow has no port of; the package builds and its other tests pass

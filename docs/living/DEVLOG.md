@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43-S05: the kernel's tests on Burrow
+Did:       `tests/go/run-kernel-tests.sh` (`go test -json -p 4` over `kernel/...`), `tests/go/test-compare.py` and `tests/go/skips.txt`; `make go-kernel-host-tests`, `make go-kernel-tests` (in `make test`): every one of the host's 822 passes passes on Burrow but `fs/ext2`'s 33, which need e2fsprogs.
+Surprise:  nothing failed on Burrow; the only failures were the host's own at first, from tests reading files outside `kernel/` (the census lists, the audit rules, the C font), now on the KERNELSRC disk too.
+Learned:   the whole run is 2 min 44 s on Burrow under KVM (a 230 MiB cache), quick enough for `make test` instead of a short list.
+Suite:     test-par under KVM, 173 jobs: 168 passed; usb-smoke (4 CPUs), gcc-smoke (1, the irq selftest's timing) and scummvm-smoke (1) pass alone; 86box-smoke (1) failed its screen, then its tone alone, and passes on a third run; emu-demo-smoke (4) timed out twice on ScummVM's dropped Ctrl-Q, BUG-0151, and passes with its fix (142.5 min wall).
+Next:      S06: cgo with Burrow's GCC.
+Links:     W43, E36.F04
+
 ## 2026-12-04 — W43-S04: the kernel built on Burrow
 Did:       `scripts/kernel-build-flags.sh` for the Makefile, the census and `tests/go/kernel-build.sh`; the KERNELSRC disk; `make self-build-smoke` (in `make test`): Burrow builds the kernel and nine Go user programs, every sha256 the host's, the kernel `build/kernel.elf` byte for byte and booted.
 Surprise:  the Makefile's kernel carried git stamps (`vcs.revision`, `vcs.modified`), so no build from a copy without `.git` could have matched it; `-buildvcs=false` in the shared flags. Burrow passed on the first boot: 79 s cold against the host's 68.

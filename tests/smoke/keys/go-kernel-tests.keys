@@ -1,0 +1,23 @@
+# The kernel's own Go tests on Burrow (W43-S05, make go-kernel-tests): burrow
+# logs in on go-unix.img (a fresh ext2 root; GODATA at /opt/go; the KERNELSRC
+# disk at /mnt) and runs tests/go/run-kernel-tests.sh into ~/kt; the Makefile
+# reads ~/kt/kernel-tests.json back with debugfs and tests/go/test-compare.py
+# wants the host's passes. Expect file: tests/smoke/expect/go-kernel-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type time sh /mnt/run-kernel-tests.sh /mnt $HOME/kt; du -sk $HOME/kt/cache | sed 's/^/go-ktes''ts: KiB /'
+key ret
+wait kt: done
+type echo go-ktes''ts: do''ne
+key ret
+wait go-ktests: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

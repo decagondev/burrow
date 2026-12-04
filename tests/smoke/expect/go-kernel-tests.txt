@@ -1,0 +1,14 @@
+# Ordered markers for the kernel's Go tests on Burrow (W43-S05, make
+# go-kernel-tests, tests/smoke/keys/go-kernel-tests.keys): burrow logs in on
+# an ext2 root and tests/go/run-kernel-tests.sh runs go test -json over the
+# KERNELSRC disk's kernel/ with the GODATA toolchain; tests/go/test-compare.py
+# then compares the results read back from the root with the host's.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GODATA" mounted at /opt/go
+FAT32 volume "KERNELSRC" mounted at /mnt
+burrow login: burrow
+kt: go1.27.3 linux/amd64
+kt: done
+go-ktests: done
+burrow> poweroff
