@@ -101,6 +101,11 @@ func NewRing(mem []byte, pa uint64, noop int) *Ring {
 // DequeuePA is where the controller starts: the ring's base, cycle 1.
 func (r *Ring) DequeuePA() uint64 { return r.pa | 1 }
 
+// NextPA is where a one-TRB Push will write (one TRB never needs padding:
+// enq is at most two below the Link TRB). W42-S07: a running endpoint may
+// finish the TRB before Push returns, so its event's waiter is set first.
+func (r *Ring) NextPA() uint64 { return r.pa + uint64(r.enq*trbBytes) }
+
 // EnqueuePA is the next TRB to be written, with the producer's cycle: Set
 // TR Dequeue Pointer's argument after a stall.
 func (r *Ring) EnqueuePA() uint64 { return r.pa + uint64(r.enq*trbBytes) | uint64(r.cycle) }

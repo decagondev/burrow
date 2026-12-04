@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0149: a lease taken before the root was mounted never reached /etc/resolv.conf
+- Found: 2026-12-03, W42-S07's `tether-demo-smoke`: `[net] INFO: resolv.conf kept (write etc/resolv.conf: permission denied)` on the all-programs stick; the demo passed only because QEMU's DNS server is the initrd's own.
+- Severity: major (on a real PC booted from a stick, a phone's or a router's DNS server never reached programs: names such as github.com would not resolve).
+- Root cause: the stick's USB disk is found after the network card, so DHCP's lease came while `/` was still the read-only initrd; the write failed, and the DNS list was recorded as written all the same, so no later change tried again.
+- Fix: `cmd/kernel/netcards.go` records the list only when the file was written, and `rootMounted` writes it again when the ext2 root is mounted (`disks.go`); a write logs `resolv.conf from <card>: [...]`.
+- Regression: `tether-demo-smoke` wants that line after the root's mount and `/etc/resolv.conf` naming eth1's lease.
+
+### BUG-0148: a USB network card moved one frame per round trip through the kernel
+- Found: 2026-12-03, W42-S07's `make tether-bench`: QEMU's usb-net in RNDIS mode moved 1.4 MB/s down and 1.3 up under KVM where the e1000e beside it moved 19 and 6.5, and `net-bench`'s usb-net download fell under its 2 MB/s budget. S03 had measured 3.5 MB/s on the same day; S03's own kernel, rebuilt, measured 1.4 too, so nothing in the code had changed: the host's wake-up time had.
+- Severity: major (every USB network card, a phone's included, ran at a fraction of its link; the rate followed how fast the host woke the kernel's goroutines).
+- Root cause: an xHCI pipe ran one transfer at a time (`pipe.Transfer` queues one TRB and waits for its event), so between two frames the device had nothing queued: each frame waited for the interrupt, the card's goroutine to wake, a new TRB and the doorbell. Linux's usbnet keeps a queue of receive URBs for this reason.
+- Fix: `kernel/drivers/xhci/readahead.go` keeps 8 IN transfers queued (`usb.ReadAhead`), `writebehind.go` lets 8 OUT transfers be in flight (`usb.WriteBehind`), each slot with a DMA page of its own; an error drops every queued slot, stopping the endpoint unless the error's reset already moved its dequeue pointer. The card (`kernel/usb/usbnet.go`) asks for both. The first try stalled: the waiter for a TRB's event was registered after the TRB was written, and a running endpoint finished it first, so the event found no one (`Ring.NextPA` gives the address before the push). 7.2 MB/s down and 7.0 up under KVM.
+- Regression: `TestCardAsksReadAheadAndWriteBehind` (`kernel/usb`), `TestRingWrapsThroughLink` checks `NextPA` (`kernel/drivers/xhci`); `make tether-bench`'s budgets; `usb-net-smoke`'s hot-plug boots pull a card with transfers queued.
+
 ### BUG-0147: a process's threads stayed counted in its cgroup after it ended
 - Found: 2026-12-03, W42-S03..S05's suites: `jail-demo-smoke` on four CPUs timed out three times in a row, `jail: fork/exec /bin/jailescape: resource temporarily unavailable`, with `work`'s pids.current at 25 of 32 and twelve processes in the whole system; the runs that passed had 20 there, so every boot leaked and load only decided whether it reached the limit.
 - Severity: major (a cgroup with pids.max, every jail and container, lost a pid for each thread of every multi-threaded process that ended in it, until forks there failed for good; the threads' numbers also stayed taken in the pid namespace).

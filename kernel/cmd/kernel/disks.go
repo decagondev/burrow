@@ -192,6 +192,9 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 		}
 		k.nameSource(".", name) // W42-S06: the root disk in mountinfo
 		log.Infof("%s: %s volume %q mounted at / in place of the initrd (%s)", name, v.shown, v.label, v.mode)
+		if k.cards != nil { // W42-S07: a lease taken before the root writes its resolv.conf now
+			k.cards.rootMounted()
+		}
 		run := memfs.New() // W41-S09: /run is new at every boot, as Linux's tmpfs (podman's run state, login's /run/user)
 		run.Chmod(".", 0o755)
 		if err := k.fs.Mount("run", run, "tmpfs"); err != nil {

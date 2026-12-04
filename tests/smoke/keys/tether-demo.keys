@@ -1,0 +1,73 @@
+# The M42 demo (W42-S07, make tether-demo-smoke; tests/smoke/tether-demo.sh
+# fills in the @...@ values): the all-programs stick on q35 with an e1000e
+# whose link is cut before the firmware starts (QEMU's netdev "wired") and
+# QEMU's usb-net in RNDIS mode behind a hub, the phone (id "phone"). burrow
+# logs in; the lease and the default route are the USB card's (eth1); wget
+# and git fetch over HTTPS from the host's TLS server with the test CA, pip
+# installs the host's wheel into a venv, npm installs from the host's
+# registry, dbclient runs a command on the host's dropbear; the phone is
+# pulled (no route) and plugged in again (eth1, a new lease) and git fetches
+# a branch over it; then the wired card's link comes and takes the route.
+# Expect file: tests/smoke/expect/tether-demo.txt.
+monitor set_link wired off
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type ip route | grep -m1 default | sed s/^/route:/
+key ret
+wait route:default via 10.0.2.2 dev eth1
+# the lease came before the stick's root was mounted: its DNS servers are written once it is
+type grep -c "from eth1's DHCP lease" /etc/resolv.conf | sed s/^/dnsfile:/
+key ret
+wait dnsfile:1
+type wget -q -O ~/ca.pem http://host:@PORT@/ca.pem && wget -q -O ~/id http://host:@PORT@/client.key && chmod 600 ~/id && echo teth''er: ready
+key ret
+wait tether: ready
+type wget -q -O - https://host:@TLSPORT@/big.bin | md5sum | sed s/^/https:/
+key ret
+wait https:@SUM@
+type export GIT_SSL_CAINFO=~/ca.pem; git clone -q --single-branch -b main https://host:@TLSPORT@/tether.git && cd tether && git log --format=%s && cd && echo teth''er: cloned
+key ret
+wait tether: main
+wait tether: cloned
+type python3 -m venv pyenv && pyenv/bin/pip install -q --no-index --disable-pip-version-check --trusted-host host --find-links http://host:@PORT@/wheels/ burrowhello && pyenv/bin/burrow-hello
+key ret
+wait burrowhello 1.0 from
+type export npm_config_registry=http://host:@NPMPORT@/ npm_config_cache=/tmp/npm-cache npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
+key ret
+type mkdir app && cd app && npm init -y > /dev/null && npm install semver@7.6.3 debug@4.3.7 chalk@4.1.2 > /tmp/npm.log 2>&1; echo teth''er: npm exit $?; cd
+key ret
+wait tether: npm exit 0
+type node -e 'console.log("tether: semver", require("./app/node_modules/semver").inc("1.2.3", "minor"))'
+key ret
+wait tether: semver 1.3.0
+type dbclient -y -y -q -i ~/id -l @SSHUSER@ -p @SSHPORT@ host echo tether-ssh-$((6*7))
+key ret
+wait tether-ssh-42
+monitor device_del phone
+wait [net] INFO: eth1 left
+type ip route | grep -c default | sed s/^/routes:/
+key ret
+wait routes:0
+monitor device_add usb-net,netdev=usbnet0,bus=netxhci.0,port=1.1,id=phone2
+wait [net] INFO: default route through eth1 via 10.0.2.2
+type cd tether && git fetch -q origin later && git show FETCH_HEAD:later.txt; cd
+key ret
+wait fetched after the phone came back
+monitor set_link wired on
+wait [net] INFO: default route through eth0 via 10.0.2.2
+type ip route | grep -m1 default | sed s/^/route:/
+key ret
+wait route:default via 10.0.2.2 dev eth0
+type wget -q -O - https://host:@TLSPORT@/big.bin | md5sum | sed s/^/wired:/
+key ret
+wait wired:@SUM@
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

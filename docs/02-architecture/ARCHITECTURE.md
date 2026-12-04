@@ -1069,6 +1069,17 @@ W41 runs real podman on Burrow (ADR-0019; `docs/06-guides/CONTAINERS.md`): image
 
 `make pod-demo-smoke` (M41) boots go-svc.img on a fresh ext2 root with PODDATA: root pulls alpine, busybox and Python's image, runs a Python web server on a network of its own that the host fetches through a published port and a client finds by name, then `ps`, `logs`, `stop`, `rm`; svc runs a container as a service, fetched by the host and stopped; burrow logs in and does the same rootless through pasta and rootlessport; `pod-demo-check.py` wants every container's processes recorded under its name in the verified audit log, root's as uid 0 and burrow's as uid 1000. `make pod-bench` compares a run of `podman run --rm alpine true` with the host's podman (runc, rootless, cgroups disabled), a call inside a container with one outside, the overlay with ext2 and a published port's round trip with a plain one (under KVM on four CPUs: a run 1.45 s against the host's 1.72 s, getpid 16.3 us in a container against 13.4 outside, the ping-pongs within their noise, 64 MiB written through the overlay in 0.94 s against ext2's 1.01 since BUG-0146 writes a container's files in place, a published round trip 11.4 ms against 8.8). The slowest part is the disk: on IDE a pull of alpine took 171 s, on virtio-blk 17 s (BUG-0066).
 
+### 7.27 USB tethering (Wave 42)
+
+W42 puts a PC with no network cable online through a phone on USB, and lists its disks as Linux does.
+
+- **Cards** (`kernel/usb`): `usb.Choose` reads every configuration and picks one as Linux does; `usbnet.go`'s `Card` is a `netdev.Device` over a framing: CDC-ECM (`cdcecm.go`), RNDIS (`kernel/usb/rndis`, pure; `usbrndis.go`), CDC-NCM (`kernel/usb/ncm`, pure; `usbncm.go`). A goroutine reads the IN pipe and one sends from a queue; the xHCI keeps 8 receive transfers queued and 8 sends in flight (`drivers/xhci/readahead.go`, `writebehind.go`, `usb.ReadAhead`/`WriteBehind`; BUG-0148).
+- **The stack while running** (`kernel/netstack/cards.go`, `routes.go`; `cmd/kernel/netcards.go`): cards join and leave the live gVisor stack, each with its own lease; a card with no link has no routes; metrics 100 wired, 200 USB; `/etc/resolv.conf` follows the routing card (again once the root is mounted, BUG-0149); rtnetlink's groups tell `netmon` and others.
+- **Hot-plug**: a pulled card's pipes fail, it ends once and unregisters; a re-plugged one is a new card with the lowest free name.
+- **Disks as Linux lists them** (`kernel/sysblock`, pure; `cmd/kernel/sysblock.go`): `/sys/block` from a snapshot rebuilt on `block.Watch`, read-only block nodes in `/dev` with Linux's numbers (`block/numbers.go`), `/proc/partitions`, mounts named by their disk; util-linux's lsblk, blkid and findmnt on DEVDATA.
+
+`make tether-demo-smoke` (M42 in QEMU) boots the all-programs stick on q35 from usb-storage with the e1000e's link cut and usb-net in RNDIS mode behind a hub: HTTPS, `git clone`, `pip`, `npm`, `dbclient`, the card pulled and plugged in again and `git fetch`, the cable back taking the route. `make tether-bench`: usb-net 7.2 MB/s down and 7.0 up under KVM, the e1000e 20 and 6.5. The real proof is an E73 with an Android phone (REAL_HARDWARE.md).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

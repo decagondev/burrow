@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-03 — W42-S07: M42 in QEMU
+Did:       `make tether-demo-smoke`: the all-programs stick on q35 from usb-storage with its e1000e's link cut and usb-net in RNDIS mode behind a hub, the phone: HTTPS, git clone, pip, npm and dbclient through it, the card pulled and plugged in again and git fetch, the cable back taking the route; e2fsck of the stick's root. `make tether-bench`: down and up through each card in one QEMU, budgets per ACCEL. ARCHITECTURE.md §7.27, NETWORKING.md's tethering section, REAL_HARDWARE.md's instructions for the phone, RISKS R-21.
+Surprise:  usb-net moved 1.4 MB/s where S03 had measured 3.5 the same morning, and S03's own kernel, rebuilt, did the same: the code had not changed, the host's wake-up time had, because the xHCI ran one transfer at a time and every frame waited for the kernel's round trip (BUG-0148). With 8 queued each way: 7.2 MB/s down and 7.0 up. The first try stalled: the waiter for a TRB was set after the TRB, and a running endpoint finished it first. And a stick's root comes after the card, so the lease's DNS servers never reached /etc/resolv.conf (BUG-0149); the demo had passed only because QEMU's DNS server is the initrd's.
+Learned:   a driver that waits for each transfer is as fast as the host wakes it; keep the device fed. A test passing on QEMU's defaults can hide a value that never got written: check the file, not the effect.
+Suite:     `make ACCEL=kvm test-par`: 167 jobs, 135 passed; 32 failed while the host was busy (163 min wall: the sleep, irq and tick-rate selftests overslept, boots timed out, screens and a tone missed) and every one passed alone.
+Next:      M42's real proof: the E73 with the user's Android phone (REAL_HARDWARE.md), then W42's exit.
+Links:     W42, E39, BUG-0148, BUG-0149
+
 ## 2026-12-03 — W42-S06: `/sys/block` and `lsblk`
 Did:       `/sys/block` and its links from a snapshot of the disks rebuilt when one comes or goes, `/dev` block nodes with Linux's numbers, `/proc/partitions`, mounts named by their disk; util-linux 2.41.6's lsblk, blkid and findmnt on DEVDATA with a census; `make util-linux-smoke` compares them with the images read on the host.
 Surprise:  a stick pulled from a root port was never released (only a hub's ports were), so it would have stayed in `/sys/block`; xhci's root-port watcher now releases it. Burrow's blkid finds a partition's place in its disk through `/sys` and prints `PART_ENTRY_*`, which the host's probe of an image at an offset cannot: the comparison takes them from sfdisk's table. The host has no passwordless root for loop devices, and findmnt says `fat32` for FAT.

@@ -1,0 +1,32 @@
+# make tether-bench (W42-S07), run by tests/smoke/tether-bench.sh: the
+# e1000e (QEMU's netdev "wired", eth0) and usb-net in RNDIS mode (eth1) in
+# one QEMU. Through each card in turn, the wired one first and then the USB
+# one with the wired link cut: gofetch downloads 10 MB from the host
+# (@PORT@), and dd sends 10 MB through busybox nc to tests/smoke/tether-sink.py
+# (@SINK@), which times it. "bench:" lines name the card before each run.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type sleep 1; ip route | grep -m1 default | sed s/^/route:/
+key ret
+wait route:default via 10.0.2.2 dev eth0
+type echo bench: wire''d; /bin/gofetch -stats -o /dev/null http://host:@PORT@/ten.bin
+key ret
+wait MB/s)
+type dd if=/dev/zero bs=65536 count=160 2>/dev/null | nc host @SINK@; echo bench: up''load done
+key ret
+wait bench: upload done
+monitor set_link wired off
+wait default route through eth1
+type echo bench: u''sb; /bin/gofetch -stats -o /dev/null http://host:@PORT@/ten.bin
+key ret
+wait MB/s)
+type dd if=/dev/zero bs=65536 count=160 2>/dev/null | nc host @SINK@; echo bench: up''load done
+key ret
+wait bench: upload done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

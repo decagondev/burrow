@@ -127,6 +127,28 @@ type Patient interface {
 	WaitForever()
 }
 
+// ReadAhead is a Pipe that can keep several IN transfers queued (W42-S07):
+// the device fills the next while the driver takes the last, as Linux's
+// usbnet keeps its receive queue full, so a frame never waits for the
+// driver's round trip. After ReadAhead(n, size), each Transfer returns the
+// oldest finished transfer of up to size bytes, waiting with no time
+// limit; an error drops what was queued, and the next Transfer queues
+// them again.
+type ReadAhead interface {
+	Pipe
+	ReadAhead(n, size int) error
+}
+
+// WriteBehind is a Pipe that can keep several OUT transfers in flight
+// (W42-S07): after WriteBehind(n), Transfer queues its bytes and returns,
+// waiting only while n are still in flight. A transfer's error comes back
+// from a later Transfer; what was in flight then is dropped, as frames a
+// card loses are.
+type WriteBehind interface {
+	Pipe
+	WriteBehind(n int) error
+}
+
 // ReadString is string descriptor idx in US English, "" when there is
 // none or it cannot be read.
 func ReadString(d Device, idx uint8) string {

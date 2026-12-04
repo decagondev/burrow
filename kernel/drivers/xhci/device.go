@@ -236,14 +236,16 @@ func (d *Device) Open(ep usb.Endpoint) (usb.Pipe, error) {
 
 // pipe is an open interrupt or bulk endpoint.
 type pipe struct {
-	mu    sync.Mutex
-	d     *Device
-	dci   int
-	in    bool
-	ring  *Ring
-	buf   []byte
-	bufPA uint64
-	wait  bool // bounded waits (bulk); an interrupt IN waits for the device
+	mu     sync.Mutex
+	d      *Device
+	dci    int
+	in     bool
+	ring   *Ring
+	buf    []byte
+	bufPA  uint64
+	wait   bool    // bounded waits (bulk); an interrupt IN waits for the device
+	ahead  *ahead  // W42-S07: several IN transfers queued (readahead.go)
+	behind *behind // W42-S07: several OUT transfers in flight (writebehind.go)
 }
 
 // Transfer moves up to one page (spec §4.11.2.1: one Normal TRB).
@@ -253,6 +255,12 @@ func (p *pipe) Transfer(b []byte) (int, error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.ahead != nil {
+		return p.transferAhead(b)
+	}
+	if p.behind != nil {
+		return p.transferBehind(b)
+	}
 	if !p.in {
 		copy(p.buf, b)
 	}

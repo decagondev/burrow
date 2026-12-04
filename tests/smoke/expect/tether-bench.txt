@@ -1,0 +1,12 @@
+# Ordered markers for make tether-bench (W42-S07, tests/smoke/keys/tether-bench.keys).
+# Append-only.
+[xhci] INFO: eth1: rndis, MAC 52:54:00:12:34:56, MTU 1500
+route:default via 10.0.2.2 dev eth0
+bench: wired
+gofetch: 200 OK, 10485760 bytes in
+bench: upload done
+[net] INFO: default route through eth1 via 10.0.2.2
+bench: usb
+gofetch: 200 OK, 10485760 bytes in
+bench: upload done
+burrow> poweroff

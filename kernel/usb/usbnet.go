@@ -44,6 +44,15 @@ type gatherer interface {
 
 const gatherFrames = 32 // frames taken from the queue for one gather
 
+// rxQueue is how many IN transfers a pipe that can keep several queued
+// (ReadAhead) keeps waiting for the device (W42-S07; Linux's usbnet keeps
+// up to 60 on a high-speed device).
+const rxQueue = 8
+
+// txInFlight is how many OUT transfers a pipe that can keep several in
+// flight (WriteBehind) is given (W42-S07).
+const txInFlight = 8
+
 const (
 	txQueueFrames  = 64 // frames waiting to be sent
 	ethHeaderBytes = 14
@@ -110,6 +119,16 @@ func openCard(kind string, d Device, f framing, in, out Endpoint, notify *Endpoi
 	}
 	if p, ok := c.in.(Patient); ok {
 		p.WaitForever()
+	}
+	if r, ok := c.in.(ReadAhead); ok { // W42-S07: never a frame waiting for the driver's round trip
+		if err := r.ReadAhead(rxQueue, f.rxBytes()); err != nil {
+			warn("%s: bulk in: one transfer at a time: %v", kind, err)
+		}
+	}
+	if w, ok := c.out.(WriteBehind); ok { // and never a frame waiting for the last one's
+		if err := w.WriteBehind(txInFlight); err != nil {
+			warn("%s: bulk out: one transfer at a time: %v", kind, err)
+		}
 	}
 	if notify != nil {
 		if c.notify, err = d.Open(*notify); err != nil {

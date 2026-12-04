@@ -1,0 +1,22 @@
+# Ordered markers for the M42 demo (W42-S07, tests/smoke/keys/tether-demo.keys,
+# run by tests/smoke/tether-demo.sh). Append-only.
+[xhci] INFO: eth1: rndis, MAC 52:54:00:12:34:56, MTU 1500
+[net] INFO: eth1 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+[net] INFO: default route through eth1 via 10.0.2.2
+[ext2] INFO: uba2: ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+[net] INFO: resolv.conf from eth1: [10.0.2.3]
+route:default via 10.0.2.2 dev eth1
+dnsfile:1
+tether: ready
+tether: main
+tether: cloned
+burrowhello 1.0 from
+tether: npm exit 0
+tether: semver 1.3.0
+tether-ssh-42
+[net] INFO: eth1 left
+routes:0
+[net] INFO: default route through eth1 via 10.0.2.2
+fetched after the phone came back
+[net] INFO: default route through eth0 via 10.0.2.2
+route:default via 10.0.2.2 dev eth0

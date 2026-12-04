@@ -237,3 +237,62 @@ func TestECMNotificationsGoneEndsCard(t *testing.T) {
 	}
 	f.rx <- transfer{err: errors.New("device gone")} // the receiver's error after it: no second end
 }
+
+// aheadPipe is a bulk IN that can keep transfers queued (W42-S07).
+type aheadPipe struct {
+	Pipe
+	n, size int
+}
+
+func (p *aheadPipe) ReadAhead(n, size int) error { p.n, p.size = n, size; return nil }
+
+// behindPipe is a bulk OUT that can keep transfers in flight.
+type behindPipe struct {
+	Pipe
+	n int
+}
+
+func (p *behindPipe) WriteBehind(n int) error { p.n = n; return nil }
+
+// aheadECM is fakeECM whose bulk IN offers ReadAhead.
+type aheadECM struct {
+	*fakeECM
+	in  *aheadPipe
+	out *behindPipe
+}
+
+func (f *aheadECM) Open(ep Endpoint) (Pipe, error) {
+	p, err := f.fakeECM.Open(ep)
+	if err == nil && ep.In() && ep.Type() == XferBulk {
+		f.in = &aheadPipe{Pipe: p}
+		return f.in, nil
+	}
+	if err == nil && !ep.In() && ep.Type() == XferBulk {
+		f.out = &behindPipe{Pipe: p}
+		return f.out, nil
+	}
+	return p, err
+}
+
+func TestCardAsksReadAheadAndWriteBehind(t *testing.T) {
+	cfg, _ := ParseConfig(ecmConfig)
+	f := &aheadECM{fakeECM: newFakeECM()}
+	c, err := openECM(f, cfg, cfg.Interfaces[0], t.Logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.in == nil || f.in.n != rxQueue || f.in.size != ecmRxBytes {
+		t.Fatalf("read-ahead %+v", f.in)
+	}
+	if f.out == nil || f.out.n != txInFlight {
+		t.Fatalf("write-behind %+v", f.out)
+	}
+	got := make(chan []byte, 1)
+	c.SetReceiver(func(b []byte) { got <- b })
+	f.rx <- transfer{b: make([]byte, 60)}
+	select {
+	case <-got:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no frame through the read-ahead pipe")
+	}
+}

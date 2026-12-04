@@ -152,14 +152,17 @@ func dhcp(l *klog.Logger, name string, nic netdev.Device, cfg netstack.Config) (
 
 // writeResolv puts the routing card's lease's DNS servers in
 // /etc/resolv.conf when /etc can be written (an ext2 root); the initrd's
-// stays otherwise.
-func (k *kernel) writeResolv(l *klog.Logger, name string, dns []netip.Addr) {
+// stays otherwise. It reports whether the file was written.
+func (k *kernel) writeResolv(l *klog.Logger, name string, dns []netip.Addr) bool {
 	if len(dns) == 0 {
-		return
+		return false
 	}
 	if err := k.fs.WriteFile("etc/resolv.conf", []byte(dnsLines(name, dns))); err != nil {
 		l.Infof("resolv.conf kept (%v)", err)
+		return false
 	}
+	l.Infof("resolv.conf from %s: %v", name, dns)
+	return true
 }
 
 // randomXID is a DHCP transaction id.

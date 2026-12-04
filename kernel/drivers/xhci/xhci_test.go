@@ -20,8 +20,9 @@ func TestRingWrapsThroughLink(t *testing.T) {
 		t.Fatalf("link points at %#x", link.Param)
 	}
 	for i := range ringTRBs - 1 {
+		next := r.NextPA() // W42-S07: read-ahead registers the event's waiter here first
 		pa := r.Push(TRB{Param: uint64(i), Control: trbNormal << ctlTypeSh})[0]
-		if pa != ringPA+uint64(i*trbBytes) {
+		if pa != ringPA+uint64(i*trbBytes) || pa != next {
 			t.Fatalf("TRB %d at %#x", i, pa)
 		}
 	}

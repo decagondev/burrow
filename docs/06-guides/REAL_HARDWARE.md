@@ -108,6 +108,17 @@ With BUG-0127 fixed (2026-11-28) the Athlon prints `smp: 2 threads a core`
 at start-up and `primes` on four threads is 2x again: its two busy threads
 now run on different cores.
 
+### A phone's tethering (W42-S07)
+
+M42's real proof: the E73 with no network cable, online through an Android phone on USB. `burrow-all-usb.img` asks for its address by DHCP on every card; a phone's tethering is a USB network card in RNDIS (most Android phones), CDC-NCM (some newer ones) or CDC-ECM, and Burrow drives all three. Boot the stick with no cable in the Realtek port, plug the phone into a USB port (if one port shows nothing, try one of the other colour), and turn on *USB tethering* in the phone's settings (Network, Hotspot and tethering). Expect:
+
+- `[xhci] INFO: eth1: rndis, MAC ..., MTU 1500` (or `cdc-ncm`, `cdc-ecm`) and a `port ...:` line naming the phone and the configuration chosen; the Realtek card is eth0 with no link.
+- `[net] INFO: eth1 dhcp 192.168.x.y/24 via 192.168.x.z, lease ...`, `default route through eth1` and `resolv.conf from eth1: [...]` (the phone's own DNS server).
+
+Then, logged in as burrow: `ip route` and `cat /etc/resolv.conf`; `wget -O /dev/null https://github.com/`; `git clone https://github.com/<a small repository>`; `python3 -m venv v && v/bin/pip install requests`; `mkdir a && cd a && npm init -y && npm install semver`; `dbclient user@<another machine on the home network>`; a long download timed (`time wget -O /dev/null <a big file>`); then pull the phone out (`no default route`), plug it in again and turn tethering on again (eth1, perhaps a new subnet), and `git -C <the clone> fetch`; finally plug the cable in (`default route through eth0`).
+
+Send back: the phone's make, model and Android version; photos of the `[xhci]` and `[net]` lines (`dmesg` shows them again) and of each command's end; the long download's speed. A phone that shows no `eth1` line: a photo of `hw`'s USB part, which names the phone's interfaces (`02.06.00`, `e0.01.03` and so on).
+
 ## What to send back
 
 1. **A photo of the screen** where it stopped, or of the hardware report (the initrd stick prints it before `burrow>`; type `hw` to see it again, and scroll with the photo in parts if it is long).

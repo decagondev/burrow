@@ -154,9 +154,23 @@ func (n *netCards) routing() {
 	case moved:
 		l.Infof("no default route")
 	}
-	if write {
-		n.k.writeResolv(l, name, cfg.DNS)
+	if write && !n.k.writeResolv(l, name, cfg.DNS) {
+		n.mu.Lock()
+		if n.dnsSet == dns {
+			n.dnsSet = "" // not written: tried again at the next change, or when the root comes
+		}
+		n.mu.Unlock()
 	}
+}
+
+// rootMounted writes the routing card's DNS servers again (W42-S07): a
+// lease that came before the ext2 root (a USB stick is found after the
+// card that DHCP ran on) met only the initrd's read-only /etc.
+func (n *netCards) rootMounted() {
+	n.mu.Lock()
+	n.dnsSet = ""
+	n.mu.Unlock()
+	n.routing()
 }
 
 // cardLines are the hardware report's and `net`'s list of cards.

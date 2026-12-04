@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -675,7 +675,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke util-linux-smoke gdb-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke pod-smoke pod-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke util-linux-smoke gdb-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke pod-smoke pod-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -1242,13 +1242,16 @@ $(BUILD)/kargs-all.txt: | $(BUILD)
 	echo login net=dhcp > $@
 $(BUILD)/go-all-uefi.img: $(UEFI_PARTS) $(BUILD)/initrd.tar $(BUILD)/kargs-all.txt
 	$(call uefi_go_image,go-all-uefi,-payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-all.txt)
+# W42-S07: the stick's partitions after its boot partition, also the tether
+# demo's (the same stick with a boot partition asking for RNDIS)
+USB_ALL_PARTS = -part "Burrow root=$(BUILD)/usb-all-root.img" \
+	-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
+	-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
+	$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
+	$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") \
+	$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)")
 $(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV)
-	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat -part "Burrow root=$(BUILD)/usb-all-root.img" \
-		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
-		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
-		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
-		$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") \
-		$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)") -o $@ >/dev/null
+	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat $(USB_ALL_PARTS) -o $@ >/dev/null
 	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)$(if $(USB_ALL_DEV), DEVDATA)"
 usb-all: $(USB_ALL_IMG)
 # W40-S10: the owner's own stick (make usb-mine; never published, never in
@@ -2801,7 +2804,9 @@ NET_TWO_WIRED = -netdev user,id=wired -device e1000e,netdev=wired,mac=52:54:00:1
 USB_NET_HUB = $(USB_NET_XHCI) -device usb-hub,bus=netxhci.0,port=1,id=nethub
 usb-net-hotplug-%: $(BUILD)/go-dev-%.img
 	rm -rf $(OUT)/net-huge && mkdir -p $(OUT)/net-huge && truncate -s 256M $(OUT)/net-huge/huge.bin
-	SMOKE_NAME=net-hotplug-$* MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_HUB)" NIC_MODEL=usb-net 		NIC_USB_DEV=",bus=netxhci.0,port=1.1,id=usbnic" NET_WWW_MORE=$(OUT)/net-huge 		tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-$*.img net-hotplug 240
+	SMOKE_NAME=net-hotplug-$* MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_HUB)" NIC_MODEL=usb-net \
+		NIC_USB_DEV=",bus=netxhci.0,port=1.1,id=usbnic" NET_WWW_MORE=$(OUT)/net-huge \
+		tests/smoke/net-smoke.sh $(BUILD) $(BUILD)/go-dev-$*.img net-hotplug 240
 	@echo "USB NET HOTPLUG PASS ($*: usb-net pulled twice and plugged in again; the route, the lease and the fetches followed it)"
 # W42-S03: usb-net's RNDIS configuration, chosen by kargs usbnet=rndis
 $(BUILD)/go-dev-rndis.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd-dev.tar
@@ -2834,6 +2839,43 @@ usb-net-smoke-run: $(BUILD)/go-dev-dhcp.img $(BUILD)/go-dev-rndis.img
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$(OUT)/home-net.img -label burrowhome -size 64 ../workbench
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI)" NIC_MODEL=usb-net tests/smoke/net-serve.sh $(BUILD) $(BUILD)/go-dev-rndis.img $(OUT)/home-net.img 240
 	$(MAKE) --no-print-directory usb-net-hotplug-dhcp usb-net-hotplug-rndis
+# W42-S07, the M42 demo: online through a phone, as QEMU shows it. The
+# all-programs stick (its partitions, a boot partition whose kargs ask for
+# usbnet=rndis) boots on q35 under OVMF from usb-storage alone with a USB
+# keyboard, an e1000e whose link is cut before the firmware starts (the
+# E73's port with no cable) and usb-net in RNDIS mode behind a hub, the
+# phone. tests/smoke/tether-demo.sh: burrow fetches over HTTPS, clones with
+# git, pip- and npm-installs from the host, runs a command over ssh; the
+# phone is pulled and plugged in again and git fetches; the wired link
+# comes back and takes the route. e2fsck of the stick's root afterwards
+# (skips without ovmf, make busybox git node python net-ports npm-packages).
+$(BUILD)/kargs-tether.txt: | $(BUILD)
+	echo login net=dhcp usbnet=rndis > $@
+$(BUILD)/go-tether-uefi.img: $(UEFI_PARTS) $(BUILD)/initrd.tar $(BUILD)/kargs-tether.txt
+	$(call uefi_go_image,go-tether-uefi,-payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-tether.txt)
+TETHER_QEMU = $(USB_HID) $(USB_NET_HUB) -netdev user,id=wired -device e1000e,netdev=wired,mac=52:54:00:12:34:57
+tether-demo-smoke:
+	@if [ ! -f "$(OVMF_CODE)" ] || [ ! -f "$(OVMF_VARS)" ]; then echo "TETHER DEMO SMOKE SKIP (no $(OVMF_CODE): apt install ovmf)"; \
+	elif [ -f $(BUILD)/busybox ] && [ -x $(BUILD)/dev-root/bin/git ] && [ -x $(BUILD)/node-root/bin/node ] && \
+	   [ -f $(BUILD)/python-root/bin/python3 ] && [ -x $(BUILD)/net-root/bin/dbclient ] && \
+	   ls $(HOME)/.cache/burrow-node/npm/semver-*.tgz >/dev/null 2>&1; then $(MAKE) --no-print-directory tether-demo-smoke-run; \
+	else echo "TETHER DEMO SMOKE SKIP (make busybox git node python net-ports npm-packages builds what it needs)"; fi
+tether-demo-smoke-run: $(BUILD)/go-tether-uefi.img $(USB_ALL_IMG)
+	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-tether-uefi.fat $(USB_ALL_PARTS) -o $(OUT)/tether-test.img >/dev/null
+	MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(TETHER_QEMU)" \
+		tests/smoke/tether-demo.sh $(BUILD) $(OUT)/tether-test.img 900
+	python3 tests/smoke/gptpart.py $(OUT)/tether-test.img "Burrow root" $(OUT)/tether-root.img
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/tether-root.img >/dev/null \
+		&& echo "TETHER DISK PASS (e2fsck of the stick's root after the demo)" \
+		|| { echo "TETHER DEMO FAIL: e2fsck rejects the stick's root ($(OUT)/tether-root.img)"; exit 1; }
+	rm -f $(OUT)/tether-test.img $(OUT)/tether-root.img
+# make tether-bench (W42-S07, not in make test): 10 MB down with gofetch and
+# 10 MB up through busybox nc to tests/smoke/tether-sink.py, over an e1000e
+# and then over usb-net in RNDIS mode in one QEMU (tests/smoke/tether-bench.sh);
+# tests/smoke/tether-budgets.py wants each rate over its budget for ACCEL.
+tether-bench: $(BUILD)/go-dev-rndis.img
+	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(USB_NET_XHCI) -netdev user,id=wired -device e1000e,netdev=wired,mac=52:54:00:12:34:57" \
+		tests/smoke/tether-bench.sh $(BUILD) $(BUILD)/go-dev-rndis.img 300
 
 # The disks' speed (W23-S04, not in make test): the kernel writes and reads
 # 64 MiB of a scratch disk at boot (kargs diskbench=), on IDE then virtio,
