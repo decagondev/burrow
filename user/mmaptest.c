@@ -5,8 +5,9 @@
  * writes to a writable private mapping and checks the file did not change,
  * forks (the child sees the write and changes its own copy only), and
  * unmaps. Prints "mmaptest: <path> ok" per file, then "mmaptest: ok"; a
- * failed check prints FAIL and exits 1. Never maps a file writable-shared:
- * Burrow refuses that (ENODEV), which it checks too.
+ * failed check prints FAIL and exits 1. Its descriptors are read-only, so a
+ * writable MAP_SHARED is refused with EACCES, as on Linux (W43-S01: Burrow
+ * said ENODEV before it had shared file mappings, BUG-0150).
  * Docs: docs/04-plan/waves/WAVE-14-desktop-groundwork.md. */
 #include <errno.h>
 #include <fcntl.h>
@@ -77,8 +78,8 @@ static void check(const char *path) {
     char *w = mmap(0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
     if (w == MAP_FAILED) fail(path, "writable private mmap");
     memcpy(w, "MAPPED", 6);
-    if (mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) != MAP_FAILED || errno != ENODEV)
-        fail(path, "writable MAP_SHARED was not ENODEV");
+    if (mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) != MAP_FAILED || errno != EACCES)
+        fail(path, "writable MAP_SHARED of a read-only descriptor was not EACCES");
     close(fd); /* the mappings outlive the descriptor */
     child_sees(path, w);
     free(want);

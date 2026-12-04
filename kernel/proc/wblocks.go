@@ -45,6 +45,9 @@ func newBlockState(f fsattr.BlockFile) (*blockState, error) {
 
 // sizeLocked is the file's size now.
 func (c *contents) sizeLocked() int64 {
+	if c.sh != nil { // W43-S01
+		return c.shSize()
+	}
 	if c.blk != nil {
 		return c.blk.size
 	}
@@ -53,6 +56,9 @@ func (c *contents) sizeLocked() int64 {
 
 // readAtLocked reads b at off: short, with io.EOF, at the end.
 func (c *contents) readAtLocked(b []byte, off int64) (int, error) {
+	if c.sh != nil { // W43-S01
+		return c.shRead(b, off)
+	}
 	size := c.sizeLocked()
 	if off >= size {
 		return 0, io.EOF

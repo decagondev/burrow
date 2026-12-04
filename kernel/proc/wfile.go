@@ -89,6 +89,9 @@ func (w *wfile) WriteAt(b []byte, off int64) (int, error) {
 }
 
 func (c *contents) writeAtLocked(b []byte, off int64) (int, error) {
+	if c.sh != nil { // mapped shared (W43-S01): the mappings see it at once
+		return c.sh.rw(b, off, true)
+	}
 	if c.blk != nil { // in place (W33-S03): no cap but the file system's
 		return c.writeBlocksLocked(b, off)
 	}
@@ -138,22 +141,34 @@ func (w *wfile) Seek(offset int64, whence int) (int64, error) {
 func (w *wfile) Truncate(n int64) error {
 	w.c.mu.Lock()
 	defer w.c.mu.Unlock()
-	if n < 0 {
+	if err := w.c.truncLocked(n); err != nil || w.c.blk != nil || w.c.sh != nil {
+		return err
+	}
+	return w.c.flushLocked()
+}
+
+// truncLocked makes the contents n bytes long (cut, or zero-filled): in the
+// shared object while mapped (W43-S01), in place (W33-S03), or in memory,
+// where the caller writes them back (c.mu held).
+func (c *contents) truncLocked(n int64) error {
+	switch {
+	case n < 0:
 		return fs.ErrInvalid
-	}
-	if w.c.blk != nil { // in place (W33-S03)
-		return w.c.truncateBlocksLocked(n)
-	}
-	if !fits(n) {
+	case c.sh != nil:
+		c.sh.truncate(n)
+		return nil
+	case c.blk != nil:
+		return c.truncateBlocksLocked(n)
+	case !fits(n):
 		return syscall.EFBIG
 	}
-	if n <= int64(len(w.c.data)) {
-		w.c.data = w.c.data[:n]
+	if n <= int64(len(c.data)) {
+		c.data = c.data[:n]
 	} else {
-		w.c.data = append(w.c.data, make([]byte, n-int64(len(w.c.data)))...)
+		c.data = append(c.data, make([]byte, n-int64(len(c.data)))...)
 	}
-	w.c.dirty = true
-	return w.c.flushLocked()
+	c.dirty = true
+	return nil
 }
 
 // ReadAt serves pread and mmap (W14-S05): a mapped page fills from the

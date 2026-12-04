@@ -86,8 +86,10 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 
 // mmapFile maps n bytes of a regular file from offset off, privately:
 // pages fill from the file at first touch, writes stay in the process.
-// A read-only MAP_SHARED mapping is the same thing; a writable one would
-// need writes to reach the file, so it is -ENODEV.
+// A read-only MAP_SHARED mapping of a file no one writes is the same
+// thing; one of a file open for writing, and a writable one of a
+// descriptor open read-write, share its bytes (W43-S01, mapshared.go); a
+// writable one of a read-only descriptor is EACCES, as on Linux.
 func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr uint64) int64 {
 	r, isR := f.f.(io.ReaderAt)
 	if _, isDev := f.f.(interface{ Device() devfs.Device }); !isR || isDev {
@@ -101,8 +103,14 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 		return -int64(syscall.EINVAL)
 	case f.flags&oAccMode == oWRONLY:
 		return -int64(syscall.EACCES)
-	case flags&mapShared != 0 && prot&protWrite != 0:
-		return -int64(syscall.ENODEV)
+	case flags&mapShared != 0 && prot&protWrite != 0 && f.flags&oAccMode != oRDWR:
+		return -int64(syscall.EACCES)
+	}
+	if wf, isW := f.f.(*wfile); isW && flags&mapShared != 0 {
+		return p.mmapSharedFile(wf, off, n, flags, pr, prot&7 == 0, addr)
+	}
+	if flags&mapShared != 0 && prot&protWrite != 0 {
+		return -int64(syscall.ENODEV) // a regular file Burrow cannot write in place
 	}
 	addr, e := p.pickAddrFlags(addr, n, flags)
 	if e != 0 {
@@ -182,9 +190,9 @@ func sysMunmapFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(errno(p.mem.Unmap(a[0], pageUp(a[1]))))
 }
 
-// msync(addr, len, flags) (W29-S03): Burrow has no shared file mappings
-// (a file's MAP_SHARED is ENODEV), so there is nothing to write back; the
-// arguments are checked as Linux checks them: addr page-aligned, flags
+// msync(addr, len, flags) (W29-S03): since W43-S01 the files mapped
+// shared in the range are written back (mapshared.go); the arguments are
+// checked as Linux checks them: addr page-aligned, flags
 // MS_ASYNC (1), MS_INVALIDATE (2), MS_SYNC (4) but not both ASYNC and
 // SYNC, and the range mapped (ENOMEM).
 func sysMsyncFn(p *Process, a [6]uint64) (int64, bool) {
@@ -197,6 +205,9 @@ func sysMsyncFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	if !p.mem.Covered(a[0], pageUp(a[1])) {
 		return ok(-int64(syscall.ENOMEM))
+	}
+	if err := p.mem.msyncFiles(a[0], pageUp(a[1])); err != nil { // W43-S01: shared file mappings
+		return ok(errno(err))
 	}
 	return ok(0)
 }

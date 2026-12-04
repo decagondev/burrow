@@ -1,0 +1,67 @@
+# System calls of the official Go 1.27.3 toolchain for linux/amd64 (W43-S01,
+# scripts/go-toolchain.sh), static: go run, build, test with a benchmark,
+# vet passing and refusing, a module with a vendored dependency and go
+# version -m (tests/go/list.sh), then the kernel built cold as the Makefile
+# builds build/kernel.elf, under strace -f on the host
+# (tests/regression/census-go-tools.sh, make go-census). Only the
+# toolchain's own processes are counted (every program under build/go-root:
+# go, compile, link, asm, vet; tests/regression/census-own.py): the host's
+# shell and the programs go run and go test build are not. Name and Linux
+# x86-64 number; kernel/proc TestCensusGoTools fails if a listed call has
+# no handler, unless its line names the slice that adds it. flock is
+# granted and not kept until S02; the linker's mmap is MAP_SHARED and
+# writable on its output file (BUG-0150).
+arch_prctl 158
+chdir 80
+clone 56
+close 3
+copy_file_range 326
+dup3 292
+epoll_create1 291
+epoll_ctl 233
+epoll_pwait 281
+eventfd2 290
+exit_group 231
+faccessat2 439
+fallocate 285
+fchmodat 268
+fcntl 72
+flock 73 # granted, not kept, until W43-S02
+fstat 5
+ftruncate 77
+futex 202
+getdents64 217
+getpid 39
+gettid 186
+lseek 8
+madvise 28
+mkdirat 258
+mmap 9
+munmap 11
+nanosleep 35
+newfstatat 262
+openat 257
+pidfd_open 434
+pidfd_send_signal 424
+pipe2 293
+prctl 157
+pread64 17
+prlimit64 302
+pwrite64 18
+read 0
+readlinkat 267
+renameat 264
+restart_syscall 219
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+sched_getaffinity 204
+sched_yield 24
+setsid 112
+sigaltstack 131
+tgkill 234
+uname 63
+unlinkat 263
+utimensat 280
+waitid 247
+write 1

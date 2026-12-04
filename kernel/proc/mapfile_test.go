@@ -114,8 +114,8 @@ func TestMmapFileRefusals(t *testing.T) {
 	if va := r.call(p, 9, 0, 4096, protR, mapSharedF, fd, 0); va < 0 || read(p, uint64(va), 1)[0] != 'A' {
 		t.Errorf("read-only MAP_SHARED = %d", va)
 	}
-	if e := r.call(p, 9, 0, 4096, protRW, mapSharedF, fd, 0); e != -int64(syscall.ENODEV) {
-		t.Errorf("writable MAP_SHARED = %d, want ENODEV", e)
+	if e := r.call(p, 9, 0, 4096, protRW, mapSharedF, fd, 0); e != -int64(syscall.EACCES) { // W43-S01: as Linux
+		t.Errorf("writable MAP_SHARED of a read-only descriptor = %d, want EACCES", e)
 	}
 	if e := r.call(p, 9, 0, 4096, protR, 0, fd, 0); e != -int64(syscall.EINVAL) {
 		t.Errorf("neither shared nor private = %d", e)

@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0150: Go's linker could not write its output: no writable shared file mappings
+- Found: 2026-12-04, W43-S01's first `go run hello.go` on Burrow: `/opt/go/pkg/tool/linux_amd64/link: mapping output file failed: no such device`, for every link, so no Go program could be built.
+- Severity: blocker for W43 (every `go build`, `go run` and `go test` links); any program writing a file through `mmap(PROT_WRITE, MAP_SHARED)` failed the same way.
+- Root cause: Burrow mapped regular files only privately (W14-S05); a writable `MAP_SHARED` of one was `ENODEV`, left for later in W33. Go's linker (`cmd/link/internal/ld/outbuf_mmap.go`) truncates its output to its size, maps it read-write and shared, and writes it through the mapping; on Linux it has no other path.
+- Fix: `kernel/proc/mapshared.go`: a shared mapping of a file open for writing gives its shared contents (`wshare.go`) a shared object (`shm.go`) filled with the file; while it is there the file's reads, writes, truncates and size go to it (`wfile.go`, `wblocks.go`), so descriptors and mappings see each other at once; the bytes go back at `msync`, `fsync`, the last close, the syncer, and when the last mapping goes (`shmObj.unref` calls `unmapped` when only the contents hold it), and the mapping holds the contents open. A writable shared mapping of a read-only descriptor is `EACCES`, as on Linux.
+- Regression: `TestBUG0150MapSharedFile`, `TestBUG0150MapSharedTwice` (`kernel/proc`); `tests/go/list.sh` on Burrow prints the host's lines (W43-S03's `golang-smoke` runs it in `make test`).
+
 ### BUG-0149: a lease taken before the root was mounted never reached /etc/resolv.conf
 - Found: 2026-12-03, W42-S07's `tether-demo-smoke`: `[net] INFO: resolv.conf kept (write etc/resolv.conf: permission denied)` on the all-programs stick; the demo passed only because QEMU's DNS server is the initrd's own.
 - Severity: major (on a real PC booted from a stick, a phone's or a router's DNS server never reached programs: names such as github.com would not resolve).

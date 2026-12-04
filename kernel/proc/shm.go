@@ -28,8 +28,9 @@ type shmObj struct {
 	name   string
 	frames map[int64]uint64 // page index -> frame
 	size   int64
-	refs   int // open handles, the name, mapped pages
-	names  int // its names in /dev/shm (more than one after link, W29-S02)
+	refs   int      // open handles, the name, mapped pages
+	names  int      // its names in /dev/shm (more than one after link, W29-S02)
+	fm     *fileMap // W43-S01: the file whose contents it holds while mapped (mapshared.go)
 }
 
 func newShmObj(nu Nucleus, name string, size int64) *shmObj {
@@ -45,8 +46,14 @@ func (o *shmObj) ref() {
 // unref drops a holder; the last one frees the frames.
 func (o *shmObj) unref() {
 	o.mu.Lock()
+	if o.refs--; o.refs == 1 && o.fm != nil { // a file's object no longer mapped (W43-S01)
+		fm := o.fm
+		o.mu.Unlock()
+		fm.unmapped(o)
+		return
+	}
 	defer o.mu.Unlock()
-	if o.refs--; o.refs > 0 || o.names > 0 {
+	if o.refs > 0 || o.names > 0 {
 		return
 	}
 	for i, pa := range o.frames {

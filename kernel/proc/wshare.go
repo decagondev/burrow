@@ -33,6 +33,7 @@ type contents struct {
 	flushed int64       // the size at the last write-back
 	opens   int         // descriptions sharing them (System.wmu)
 	werr    error       // BUG-0128: the last write-back failed (ENOSPC): writes fail until one works
+	sh      *shmObj     // W43-S01: the bytes while the file is mapped shared (mapshared.go), or nil
 }
 
 // written is the System's table of open contents by name.
@@ -43,6 +44,11 @@ type written struct {
 
 // flushLocked writes the contents back if they changed (c.mu held).
 func (c *contents) flushLocked() error {
+	if c.sh != nil && c.name != "" { // mapped writes are not seen: copy them (W43-S01)
+		if err := c.syncShLocked(); err != nil {
+			return err
+		}
+	}
 	if !c.dirty || c.name == "" {
 		return nil
 	}
@@ -66,11 +72,8 @@ func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]
 		c.opens++
 		if trunc {
 			c.mu.Lock()
-			var err error
-			if c.blk != nil {
-				err = c.truncateBlocksLocked(0)
-			} else {
-				c.data, c.dirty = c.data[:0], true
+			err := c.truncLocked(0)
+			if err == nil && c.blk == nil && c.sh == nil {
 				err = c.flushLocked()
 			}
 			c.mu.Unlock()

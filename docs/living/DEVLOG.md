@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43-S01: the Go toolchain and its census
+Did:       `make go-toolchain` (the official go1.27.3, pinned, static, `build/go-root`, the GODATA ext2 disk at `/opt/go` with Burrow's `go.env` as the release's own), `/etc/profile`'s `/opt/go/bin`, `tests/go/list.sh`, `make go-census` with a cold kernel build (`TestCensusGoTools`: 54 calls, all served).
+Surprise:  the census found nothing missing, and the first `go run` on Burrow failed at every link: the linker writes its output through a writable shared mapping, which Burrow had refused since W14 and put off in W33 (BUG-0150). With shared file mappings the list printed the host's lines at once; `go run hello.go` took 19.4 s cold and 1.9 warm under KVM on four CPUs, where the host takes 12.3 and 2.8.
+Learned:   a census of calls cannot see a missing kind of an existing call (mmap's flags); one boot of the real workload finds it in a minute.
+Suite:     test-par under KVM, 167 jobs: 163 passed; ports-smoke and desk-smoke failed on 1 and 4 CPUs because user/mmaptest still wanted ENODEV for a writable MAP_SHARED of a read-only descriptor; it now wants EACCES, as Linux, and both pass alone on 1 and 4.
+Next:      S02: `flock` kept with Linux's rules.
+Links:     W43, E36.F04, BUG-0150
+
 ## 2026-12-04 — W42 done: M42 in QEMU, USB tethering
 Did:       the wave: every configuration read and chosen as Linux does, with CDC-ECM on a usbnet card (S01), cards joining and leaving the running stack with a lease each and routes by link (S02), RNDIS (S03), CDC-NCM against a fake device (S04), hot-plug (S05), `/sys/block` and util-linux's lsblk, blkid and findmnt (S06), and the M42 demo and bench in QEMU (S07).
 Surprise:  how little the stack needed for hot-plug once cards could come and go (S05 changed only tests), and how much the xHCI's one-transfer-at-a-time pipe cost once a network card used it for minutes (BUG-0148). The phone itself had to wait: no cable to hand on the day.
