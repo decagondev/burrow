@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43-S03: go on Burrow
+Did:       `make go-modules` (a pinned module proxy tree), `tests/smoke/go-proxy.py`, `tests/go/mod`, `tests/go/list.sh`'s two builds at once and the module half, `make golang-smoke` (in `make test`) with `tests/go/compare.py`; the census runs the module half.
+Surprise:  nothing in the kernel: the list printed the host's 30 lines on the first boot that got that far. The three failed runs before it were the smoke's own: FAT32's 34 MiB minimum for the test disk, busybox's `time` not taking `NAME=value`, and its `command -v` naming only the first program.
+Learned:   the go command's lock files make a concurrent download a real flock test with no extra code; the module cache is read-only, so cleanups need `chmod -R u+w` first.
+Suite:     test-par under KVM, 169 jobs: 168 passed; emu-demo-smoke on 4 CPUs failed at boot on the sleep selftest (a 100 ms sleep took 320 ms on the loaded host) and passes alone.
+Next:      S04: the kernel built on Burrow, byte for byte.
+Links:     W43, E36.F04
+
 ## 2026-12-04 — W43-S02: flock kept
 Did:       `kernel/proc/flock.go` keeps whole-file locks with Linux's rules (owned by the description, keyed by device and inode, conversion not atomic, `EWOULDBLOCK`, `EINTR` restarted by `SA_RESTART`, apart from record locks); `flock_test.go`, `user/flocktest` on the host and in ports-smoke, busybox `flock` in busybox-smoke.
 Surprise:  flocktest's first run failed on Linux, not on Burrow: a forked waiter inherits the holder's descriptor, so the parent's close was not the last one. Burrow's host test had no fork there and could not have shown it.

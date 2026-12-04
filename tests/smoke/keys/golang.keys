@@ -1,0 +1,30 @@
+# Go on Burrow (W43-S03, make golang-smoke), run by tests/smoke/golang.sh
+# (@PORT@ is the host's module proxy, tests/smoke/go-proxy.py): burrow logs
+# in on go-unix.img (a fresh ext2 root; GODATA at /opt/go, go in PATH from
+# /etc/profile; the GOTESTS disk of tests/go at /mnt) and runs
+# tests/go/list.sh in the home with the proxy named: a program run and
+# built, tests, vet, a vendored module, two builds at once on one cache,
+# and tests/go/mod built twice at once from the proxy. Its "go: " lines are
+# compared with the host's run (tests/go/compare.py).
+# Expect file: tests/smoke/expect/golang.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type for p in go gofmt; do command -v $p; done; echo golang-smo''ke: GOROOT $(go env GOROOT)
+key ret
+wait golang-smoke: GOROOT
+type export GOTEST_PROXY=http://host:@PORT@; set -o pipefail; time sh /mnt/list.sh $HOME/list 2>&1 | tee $HOME/list.out; echo golang-smo''ke: exit $? lines $(grep -c . $HOME/list.out)
+key ret
+wait golang-smoke: exit
+type du -sk $HOME/list/cache $HOME/list/cache2 $HOME/list/modcache | sed 's/^/golang-smo''ke: KiB /'; echo golang-smo''ke: do''ne
+key ret
+wait golang-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

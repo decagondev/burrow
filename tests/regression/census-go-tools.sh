@@ -25,7 +25,10 @@ command -v strace >/dev/null || { echo "GO TOOLS CENSUS FAIL: strace is not inst
 [ -x "$G/bin/go" ] || { echo "GO TOOLS CENSUS SKIP (make go-toolchain fetches it)"; exit 0; }
 [ -f "$B/kernel-version.txt" ] || { echo "GO TOOLS CENSUS FAIL: no $B/kernel-version.txt (make builds it)"; exit 1; }
 WORK="$(mktemp -d /tmp/burrow-go-census.XXXXXX)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT   # the module cache is read-only
+# W43-S03: the list's module half, from the proxy tree make go-modules made.
+PROXY_TREE="${GO_PROXY_TREE:-$HOME/.cache/burrow-go/proxy}"
+[ -d "$PROXY_TREE/golang.org" ] && export GOTEST_PROXY="file://$PROXY_TREE"
 
 PATH="$G/bin:$PATH" strace -f -qq -o "$B/census-go-tools.strace" sh tests/go/list.sh "$WORK/list" \
   > "$B/census-go-tools.out" 2>&1 || { echo "GO TOOLS CENSUS FAIL: list.sh failed on the host:"; cat "$B/census-go-tools.out"; exit 1; }

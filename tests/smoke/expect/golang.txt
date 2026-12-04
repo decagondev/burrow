@@ -1,0 +1,21 @@
+# Ordered markers for Go on Burrow (W43-S03, make golang-smoke,
+# tests/smoke/keys/golang.keys): burrow logs in on an ext2 root, finds the
+# toolchain on the GODATA disk, and tests/go/list.sh builds, tests and vets
+# in place, two builds at once share one cache, and a module builds from the
+# host's proxy; tests/go/compare.py then compares the "go: " lines with the
+# host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GODATA" mounted at /opt/go
+burrow login: burrow
+/opt/go/bin/go
+/opt/go/bin/gofmt
+golang-smoke: GOROOT /opt/go
+go: go version go1.27.3 linux/amd64
+go: test --- PASS: TestDiv
+go: two builds at once agree: hello: from hello the toolchain on linux/amd64
+go: two module builds at once agree
+go: mod all modules verified
+go: list done
+golang-smoke: exit 0
+golang-smoke: done
+burrow> poweroff

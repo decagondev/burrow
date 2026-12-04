@@ -7,13 +7,17 @@
 # check: the version, GOROOT found from the go command's own path, a
 # program run and built, a package's tests, vet passing and refusing, a
 # module whose dependency is vendored, and the build information `go
-# version -m` reads back. Nothing here reads the network. Never writes
-# outside <work-dir>.
+# version -m` reads back; since W43-S03 two builds at once on one empty
+# cache, and, when GOTEST_PROXY names a module proxy (go-proxy.py's URL on
+# Burrow, file://<tree> on the host), tests/go/mod built from it twice at
+# once into an empty module cache, its downloads locked with flock (W43-S02).
+# Nothing else reads the network. Never writes outside <work-dir>.
 #
-# Usage: tests/go/list.sh <work-dir>
+# Usage: [GOTEST_PROXY=<url>] tests/go/list.sh <work-dir>
 # Docs: docs/04-plan/waves/WAVE-43-go-toolchain.md.
 set -e
 W="${1:?usage: list.sh <work-dir>}"
+here="$(cd "$(dirname "$0")" && pwd)"
 rm -rf "$W" && mkdir -p "$W" && cd "$W"
 W="$(pwd)"
 export HOME="$W/home" GOPATH="$W/home/go" GOCACHE="$W/cache" GOENV=off
@@ -149,5 +153,29 @@ echo "go: app says $(./app)"
 go version -m app | awk '$1 == "path" || $1 == "mod" || $1 == "dep" {print "go: info " $1, $2, $3}
 	$1 == "build" && ($2 ~ /^(-compiler|CGO_ENABLED|GOARCH|GOOS|GOAMD64)=/) {print "go: info build " $2}'
 cd "$W"
+
+# Two builds at once on one empty cache: both binaries the same bytes.
+mkdir twin && cp hello/hello.go twin/ && cd twin
+GOCACHE="$W/cache2" go build -o one hello.go 2> one.err & a=$!
+GOCACHE="$W/cache2" go build -o two hello.go 2> two.err & b=$!
+wait $a || { cat one.err; exit 1; }
+wait $b || { cat two.err; exit 1; }
+cmp -s one two && echo "go: two builds at once agree: $(./one)"
+cd "$W"
+
+# A module from a proxy, built twice at once into an empty module cache.
+if [ -n "${GOTEST_PROXY:-}" ]; then
+  cp -R "$here/mod" mod && cd mod
+  export GOPROXY="$GOTEST_PROXY" GOSUMDB=off GOMODCACHE="$W/modcache"
+  go build -o m1 . 2> m1.err & a=$!
+  go build -o m2 . 2> m2.err & b=$!
+  wait $a || { cat m1.err; exit 1; }
+  wait $b || { cat m2.err; exit 1; }
+  cmp -s m1 m2 && echo "go: two module builds at once agree"
+  ./m1 | sed 's/^/go: mod says /'
+  go mod verify | sed 's/^/go: mod /'
+  go list -m all | sed 's/^/go: mod list /'
+  cd "$W"
+fi
 
 echo "go: list done"
