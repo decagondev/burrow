@@ -306,7 +306,10 @@ func (s *System) handle(r Request) {
 	case r.IsFault() && r.Vector() == 14 && (r.Args[2]&pfPresent == 0 || r.Args[2]&pfWrite != 0):
 		// not present: a first touch; present and written: maybe a
 		// copy-on-write page (W18-S01). FaultIn tells which.
+		bus := false
 		switch t.p.mem.FaultIn(r.Args[0], r.Args[2]&pfWrite != 0) {
+		case FaultBus:
+			bus = true
 		case FaultResume:
 			s.nu.Reply(t.nt, 0) // a first touch of demand-zero memory: resume
 			return
@@ -314,17 +317,12 @@ func (s *System) handle(r Request) {
 			t.p.exit(0, sigKILL, fmt.Sprintf("out of memory at %#x (rip %#x)", r.Args[0], r.Args[1]))
 			return
 		}
-		sig, what := faultSignal(r.Vector())
-		t.stopped(true, sig, sigInfo{signo: int32(sig), code: siKernel, addr: r.Args[0], what: what}, r.Args[1])
+		sig, info := t.faultReport(r, bus)
+		t.stopped(true, sig, info, r.Args[1])
 		return
 	case r.IsFault():
-		sig, what := faultSignal(r.Vector())
-		code := int32(siKernel)
-		addr := r.Args[0]
-		if r.Vector() == 1 { // a #DB: its DR6 in the address's place (W35-S06), si_addr the RIP
-			code, addr = t.debugTrap(r.Args[0]), r.Args[1] // TRAP_HWBKPT or TRAP_TRACE (W35-S03)
-		}
-		t.stopped(true, sig, sigInfo{signo: int32(sig), code: code, addr: addr, what: what}, r.Args[1])
+		sig, info := t.faultReport(r, false)
+		t.stopped(true, sig, info, r.Args[1])
 		return
 	}
 	if t.p.isTraced() { // W35-S03: syscall stops and single steps (ptracesys.go)
@@ -344,23 +342,6 @@ const (
 	pfPresent = 1 << 0 // the page was there: a protection fault
 	pfWrite   = 1 << 1
 )
-
-// faultSignal maps an exception vector to the signal Linux would deliver.
-func faultSignal(vector uint64) (int, string) {
-	switch vector {
-	case 0:
-		return sigFPE, "divide error"
-	case 1, 3: // W35-S02: a single step (#DB) and int3 (#BP)
-		return sigTRAP, "trace trap"
-	case 6:
-		return sigILL, "invalid opcode"
-	case 14:
-		return sigSEGV, "page fault"
-	case 13:
-		return sigSEGV, "general protection fault"
-	}
-	return sigSEGV, fmt.Sprintf("exception %d", vector)
-}
 
 // unknown logs a syscall number once per boot.
 func (s *System) unknown(p *Process, nr uint64) {

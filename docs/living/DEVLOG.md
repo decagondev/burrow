@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-05 — W44-S01: faults as Linux reports them
+Did:       `kernel/proc/faultinfo.go`: each fault's signal, `si_code` and `si_addr` as Linux gives them (`SEGV_MAPERR`/`SEGV_ACCERR` by whether an area is there, `SI_KERNEL` for #GP, `ILL_ILLOPN`, `FPE_INTDIV`, SIGBUS for #NP/#SS/#AC), the frame's `err`, `trapno` and `cr2`, and SIGBUS for a file page past the end; `user/rtpatterns.c` on the host and in `make ports-smoke`; `fault_test.go`.
+Surprise:  most of it was there: since W10 a fault reached its handler with `si_addr`, and `rt_sigreturn` took any register the handler set, RIP among them. Only the report was wrong: `si_code` always `SI_KERNEL`, `trapno` holding the code, `err` empty, and a page past a file's end read as zeros.
+Learned:   Linux's `cr2` after a fault that is not a page fault is the thread's last page fault's address, so tests must not check it there.
+Suite:     test-par under KVM, 175 jobs: 161 passed; two failures were the slice's own: go-smoke (1 and 4 CPUs) wanted 93 initrd files, now 94 with rtpatterns, and go-demo-smoke (4) had W43 in go-demo-boot.txt, which WAVE-44's file changed (the expect file keeps the prefix, the Makefile checks `uname -r` exactly beside `uname -v`); both pass alone after the fix, as do go-kernel-tests, usb-smoke, pod-smoke, storage-smoke, self-build-smoke, audit-smoke (1), pod-demo-smoke and self-build-smoke (4) and devices-smoke (1 and 4), which failed on the selftests' timing and timeouts under load (157.3 min wall).
+Next:      W44-S02, the censuses.
+Links:     E43, PIT-187
+
 ## 2026-12-04 — W43 done: M43, Burrow builds Burrow
 Did:       the wave: the official Go 1.27.3 on GODATA with its census (S01), `flock` kept (S02), go building, testing and fetching modules from a proxy on Burrow (S03), the kernel built on Burrow byte for byte and booted (S04), the kernel's own tests on Burrow (S05), cgo with Burrow's GCC (S06), and the M43 demo and bench (S07).
 Surprise:  how little the kernel needed: one bug (BUG-0150, writable shared maps of files for Go's linker) and `flock`; once the host and Burrow shared one set of flags (`-buildvcs=false`: the Makefile's kernel had carried git stamps), every sum matched on Burrow's first boot, so no short read or listing order ever reached a build's output.

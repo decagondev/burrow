@@ -240,5 +240,10 @@ type run /bin/flocktest /tmp
 key ret
 wait flocktest: ok
 wait burrow>
+# W44-S01: faults reported as Linux reports them (passed on the host's Linux first)
+type run /bin/rtpatterns /tmp
+key ret
+wait rtpatterns: ok
+wait burrow>
 type poweroff
 key ret

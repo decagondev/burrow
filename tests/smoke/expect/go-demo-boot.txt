@@ -1,13 +1,15 @@
 # Ordered markers for the M43 demo's second boot (W43-S07, make
 # go-demo-smoke, tests/smoke/keys/go-demo-boot.keys): the kernel Burrow
 # built boots to a login on the same root, names its version (the Makefile
-# wants build/kernel-version.txt's) and runs go. Append-only.
+# wants build/kernel-version.txt's) and runs go. Append-only. The version's
+# wave and commit are left to the Makefile's exact checks, since each new
+# wave file changes them (W44-S01).
 BURROW:GO:OK
 ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
 ext2 volume "GODATA" mounted at /opt/go
 burrow login: burrow
-go-demo-boot: uname #1 W43
-go-demo-boot: release 0.43
+go-demo-boot: uname #1 W
+go-demo-boot: release 0.
 go-demo-boot: hello from the kernel Burrow built
 go-demo-boot: done
 burrow> poweroff

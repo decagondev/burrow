@@ -46,6 +46,9 @@ type sigInfo struct {
 	uid         uint32 // kill: the sender's real uid (W19-S03)
 	addr        uint64 // faults: the address; SIGSYS: si_call_addr
 	what        string // faults: for the log ("page fault")
+	trapno      uint64 // faults: the vector, the frame's trapno (W44-S01)
+	faultErr    uint64 // faults: the error code, the frame's err
+	cr2         uint64 // page faults: the address, the frame's cr2
 	sysNr       int32  // SIGSYS from seccomp (W38-S02): si_syscall, si_arch, si_errno
 	sysArch     uint32
 	errno       int32
@@ -110,9 +113,10 @@ func (p *Process) pushFrame(r Regs, sig int, act sigaction, oldMask uint64, info
 	}
 	le.PutUint64(mc[scEflags:], r.RFLAGS)
 	le.PutUint64(mc[scCSGSFSSS:], 0x2B|0x23<<48) // cs, gs, fs, ss
-	le.PutUint64(mc[scTrapno:], uint64(info.code))
+	le.PutUint64(mc[scErr:], info.faultErr)
+	le.PutUint64(mc[scTrapno:], info.trapno)
 	le.PutUint64(mc[scOldmask:], oldMask)
-	le.PutUint64(mc[scCR2:], info.addr)
+	le.PutUint64(mc[scCR2:], info.cr2)
 	le.PutUint64(mc[scFPState:], fx)
 	le.PutUint64(f[ucOffset+ucSigmask:], oldMask)
 	putSiginfo(f[infoOffset:], info)

@@ -155,7 +155,11 @@ func (m *Mem) fillLocked(p uint64, a area) (page, error) {
 		return page{}, err
 	}
 	if a.file != nil {
-		_, err := a.file.ReadAt(m.nu.Frame(pa), a.off+int64(p-a.start)) // short at the end: the rest stays zero
+		// short at the end: the rest stays zero; the whole page past it: SIGBUS (W44-S01)
+		n, err := a.file.ReadAt(m.nu.Frame(pa), a.off+int64(p-a.start))
+		if n == 0 && err == io.EOF {
+			err = errPastEnd
+		}
 		if err != nil && err != io.EOF {
 			m.nu.PageFree(pa)
 			return page{}, &fileError{err}
@@ -225,11 +229,14 @@ const (
 	FaultResume Fault = iota // the page now has a frame: the thread may resume
 	FaultSignal              // a real fault: SIGSEGV
 	FaultNoMem               // the page is allowed but no frame is left: kill (W14-S01)
+	FaultBus                 // a file page past its end or unreadable: SIGBUS (W44-S01)
 )
 
 // FaultIn answers a ring-3 page fault at va: FaultResume if va is in an
 // area that allows the access and its page now has a frame, FaultNoMem if
-// it would but the nucleus has no frame to give, FaultSignal otherwise.
+// it would but the nucleus has no frame to give, FaultBus if va is in a file
+// mapping past the file's last page or the file could not be read, FaultSignal
+// otherwise.
 func (m *Mem) FaultIn(va uint64, write bool) Fault {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -263,7 +270,7 @@ func (m *Mem) FaultIn(va uint64, write bool) Fault {
 	}
 	if err := fill(); err != nil {
 		if _, isFile := err.(*fileError); isFile {
-			return FaultSignal // the file could not be read (Linux: SIGBUS)
+			return FaultBus // past the end or unreadable: SIGBUS, as Linux
 		}
 		return FaultNoMem
 	}
@@ -323,6 +330,9 @@ func (m *Mem) Protect(va, n uint64, prot Prot, none bool) error {
 }
 
 var errNotMapped = errors.New("proc: range not mapped")
+
+// errPastEnd is a page of a file mapping that starts at or past the file's end.
+var errPastEnd = errors.New("past the end of the file")
 
 // fileError is a mapped file's read failing while a page fills.
 type fileError struct{ err error }

@@ -554,4 +554,21 @@ flocktest: apart-from-fcntl ok
 flocktest: eintr ok
 flocktest: restart ok
 flocktest: ok
+burrow> run /bin/rtpatterns /tmp
+rtpatterns: nullcheck ok
+rtpatterns: null-store ok
+rtpatterns: readonly-store ok
+rtpatterns: prot-none ok
+rtpatterns: no-exec ok
+rtpatterns: non-canonical ok
+rtpatterns: ud2 ok
+rtpatterns: divide ok
+rtpatterns: handler-registers ok
+rtpatterns: past-eof ok
+rtpatterns: blocked-fault ok
+rtpatterns: ignored-fault ok
+rtpatterns: nested-fault ok
+rtpatterns: thread-overflow ok
+rtpatterns: main-overflow ok
+rtpatterns: ok
 burrow> poweroff

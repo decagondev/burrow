@@ -34,3 +34,24 @@ func ExitRobust(m *Mem, head uint64, tid int) {
 	t := &Thread{p: p, robustList: head}
 	t.exitRobust(m, tid)
 }
+
+// FaultFrame reports fault request r for a thread of a process on m and
+// writes its signal frame below sp (W44-S01): the signal, the siginfo and
+// the sigcontext a handler reads.
+func FaultFrame(m *Mem, r Request, bus bool, sp uint64) (sig int, si, sc []byte, err error) {
+	p := &Process{mem: m}
+	t := &Thread{p: p}
+	sig, info := t.faultReport(r, bus)
+	h, err := p.pushFrame(Regs{RSP: sp}, sig, sigaction{handler: 0x1000, flags: saSiginfo}, 0, info, altStack{})
+	if err != nil {
+		return sig, nil, nil, err
+	}
+	si, sc = make([]byte, 128), make([]byte, 256)
+	if err := m.CopyIn(h.RSI, si); err != nil {
+		return sig, nil, nil, err
+	}
+	return sig, si, sc, m.CopyIn(h.RDX+ucMcontext, sc)
+}
+
+// SegvCode is SIGSEGV's si_code for a page fault at va (W44-S01).
+func SegvCode(m *Mem, va uint64) int32 { return m.segvCode(va) }

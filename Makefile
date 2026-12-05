@@ -806,7 +806,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest $(BUILD)/user/flocktest
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest $(BUILD)/user/flocktest $(BUILD)/user/rtpatterns
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -822,6 +822,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/vdsotest > $(OUT)/vdsotest-linux.log  # W25-S02: the host's vDSO passes too
 	$(BUILD)/user/randtest > $(OUT)/randtest-linux.log  # W37-S01
 	$(BUILD)/user/flocktest /tmp > $(OUT)/flocktest-linux.log  # W43-S02: Linux keeps flock locks alike
+	$(BUILD)/user/rtpatterns /tmp > $(OUT)/rtpatterns-linux.log  # W44-S01: Linux reports the faults alike
 	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
 	unshare -rm $(BUILD)/user/overlaytest /tmp/overlaytest-linux$(TMP_TAG) > $(OUT)/overlaytest-linux.log  # W41-S03: an unprivileged overlay (userxattr), Linux 5.11+
 	rm -rf /tmp/usernstest-linux$(TMP_TAG) && $(BUILD)/user/usernstest /tmp/usernstest-linux$(TMP_TAG) > $(OUT)/usernstest-linux.log  # W41-S08: the same cases as a user on Linux (as root it becomes uid 1000 first)
@@ -1715,6 +1716,9 @@ go-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/go-
 	@v=$$(cut -d' ' -f2- $(BUILD)/kernel-version.txt); tr -d '\r' < $(OUT)/smoke-go-demo-boot.log | grep -aqx "go-demo-boot: uname $$v" \
 		&& echo "GO DEMO UNAME PASS (the kernel Burrow built says $$v)" \
 		|| { echo "GO DEMO FAIL: the second boot's uname -v is not '$$v'"; exit 1; }
+	@r=$$(cut -d' ' -f1 $(BUILD)/kernel-version.txt); tr -d '\r' < $(OUT)/smoke-go-demo-boot.log | grep -aqx "go-demo-boot: release $$r" \
+		&& echo "GO DEMO RELEASE PASS (uname -r says $$r)" \
+		|| { echo "GO DEMO FAIL: the second boot's uname -r is not '$$r'"; exit 1; }
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/go-demo-root.img >/dev/null \
 		&& echo "GO DEMO DISK PASS (e2fsck after the demo on the root)" \
 		|| { echo "GO DEMO FAIL: e2fsck rejects $(OUT)/go-demo-root.img"; exit 1; }
