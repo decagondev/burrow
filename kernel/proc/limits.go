@@ -1,6 +1,7 @@
 package proc
 
-// limits.go - madvise, prlimit64, getrlimit and setrlimit (W12-S02): what
+// limits.go - prlimit64, getrlimit and setrlimit (W12-S02; madvise is
+// madvise.go's since W44-S03): what
 // the Go runtime and libc ask at start-up. RLIMIT_NOFILE and RLIMIT_STACK
 // are bounded by the kernel (since W41-S05 fs.nr_open for descriptors,
 // Linux's 1024 and 4096 by default; the 8 MiB stack): above that their
@@ -20,23 +21,11 @@ import (
 )
 
 const (
-	madvDontneed = 4
 	rlimInfinity = ^uint64(0)
 	rlimitStack  = 3
 	rlimitNofile = 7
 	rlimitNlimit = 16
 )
-
-// madvise: MADV_DONTNEED zero-fills; every other advice is accepted.
-func sysMadviseFn(p *Process, a [6]uint64) (int64, bool) {
-	if a[0]%PageSize != 0 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	if a[2] == madvDontneed {
-		p.mem.Zero(a[0], pageUp(a[1]))
-	}
-	return ok(0)
-}
 
 // limit is the kernel's (soft, hard) pair of resource r.
 func limit(r uint64) (uint64, uint64) {

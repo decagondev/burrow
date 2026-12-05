@@ -571,4 +571,10 @@ rtpatterns: nested-fault ok
 rtpatterns: thread-overflow ok
 rtpatterns: main-overflow ok
 rtpatterns: ok
+burrow> run /bin/rtmemory
+rtmemory: reserve ok
+rtmemory: doublemap ok
+rtmemory: barrier ok
+rtmemory: safepoint ok
+rtmemory: ok
 burrow> poweroff

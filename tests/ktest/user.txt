@@ -24,3 +24,5 @@ uthread_xstate
 uthread_int3
 uthread_start_held
 uthread_debugregs
+# W44-S03: membarrier's barrier
+uspace_barrier

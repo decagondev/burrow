@@ -38,6 +38,10 @@ type Mem struct {
 	// sharers counts the processes beyond the first that use this address
 	// space (W41-S09: clone's CLONE_VM without CLONE_THREAD, sharevm.go)
 	sharers atomic.Int32
+
+	// barriers holds membarrier's registrations for this address space
+	// (W44-S03, membarrier.go): fork and execve start a new Mem without.
+	barriers atomic.Uint32
 }
 
 type page struct {
@@ -143,7 +147,7 @@ func (m *Mem) unmapPageLocked(va uint64, pg page) error {
 
 func (m *Mem) unmapLocked(va, n uint64) error {
 	m.cutAreas(pageDown(va), pageUp(va+n))
-	for p := pageDown(va); p < va+n && p < UserTop; p += PageSize {
+	for _, p := range m.pagesIn(va, va+n) {
 		pg, ok := m.pages[p]
 		if !ok {
 			continue
@@ -161,14 +165,7 @@ func (m *Mem) unmapLocked(va, n uint64) error {
 func (m *Mem) Mapped(va, n uint64) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for p := pageDown(va); p < va+n; p += PageSize {
-		if _, ok := m.pages[p]; !ok {
-			if _, inArea := m.areaAt(p); !inArea {
-				return false
-			}
-		}
-	}
-	return true
+	return m.coveredLocked(va, va+n)
 }
 
 // access walks [va, va+len(buf)) page by page; each needs `need` in its
@@ -268,9 +265,10 @@ func (m *Mem) Clone() (*Mem, error) {
 	c.cg.Store(m.cg.Load())             // W39-S04: and the cgroup its frames are charged to
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c.areas = append([]area(nil), m.areas...)
-	c.holdAreasLocked()         // the child's areas hold their objects too (BUG-0039)
-	for at, g := range m.sysv { // the child is attached too (shm_nattch counts it)
+	var skip func(va uint64) bool
+	c.areas, skip = m.forkAreasLocked() // W44-S03: MADV_DONTFORK and WIPEONFORK left out
+	c.holdAreasLocked()                 // the child's areas hold their objects too (BUG-0039)
+	for at, g := range m.sysv {         // the child is attached too (shm_nattch counts it)
 		if c.sysv == nil {
 			c.sysv = map[uint64]*sysvSeg{}
 		}
@@ -278,13 +276,16 @@ func (m *Mem) Clone() (*Mem, error) {
 		g.attach(0)
 	}
 	if bm, ok := m.nu.(BatchMapper); ok {
-		if err := m.cloneBatchedLocked(c, bm); err != nil {
+		if err := m.cloneBatchedLocked(c, bm, skip); err != nil {
 			c.Close()
 			return nil, err
 		}
 		return c, nil
 	}
 	for va, pg := range m.pages {
+		if skip != nil && skip(va) {
+			continue
+		}
 		if err := m.shareInto(c, va, pg); err != nil {
 			c.Close()
 			return nil, err

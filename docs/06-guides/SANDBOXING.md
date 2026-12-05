@@ -65,6 +65,8 @@ Every `execve` draws a new layout: the stack and vDSO, the mmap base, a PIE's an
 
 W^X refuses a mapping that is writable and executable at once, whether `mmap` or `mprotect` asks for it (`EACCES`). kargs `wx=off|log|enforce` choose the policy (enforce by default), and each refusal or logged request is a `wx` record. JITs that need such memory carry a `.note.burrow.wxneeded` section: `make` adds it to Node (V8) with the Makefile's `wx_exempt`. Qt's static programs ask once, are refused, and go on without the mapping.
 
+W^X judges each mapping alone. One object mapped writable at one address and executable at another is allowed: this is .NET's double mapping (a `memfd` written through one view and run through the other, W44-S03, `user/rtmemory`'s `doublemap`). It is the way a JIT keeps every address either writable or executable without an exemption. PaX's MPROTECT judges the same way. Code changed through the writable view needs `membarrier(MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE)` before another thread runs it.
+
 The Go kernel and the nucleus keep their fixed addresses; their ASLR belongs to the trusted-boot wave.
 
 ## 6. svc

@@ -32,6 +32,8 @@ type area struct {
 	program    bool        // a program's segment (execve): faults read around (W18-S02)
 	shm        *shmObj     // MAP_SHARED of a shared object: its frames, from off (W18-S03)
 	name       string      // a file mapping's path, for /proc/<pid>/maps (BUG-0115)
+	fork       forkAdvice  // MADV_DONTFORK, WIPEONFORK (W44-S03, madvise.go)
+	noDump     bool        // MADV_DONTDUMP: core dumps leave it out (W44-S03)
 }
 
 // slice is the part [lo, hi) of a (inside it), its file offset moved along.
@@ -298,15 +300,11 @@ func (m *Mem) Protect(va, n uint64, prot Prot, none bool) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for p := va; p < va+n; p += PageSize {
-		if _, ok := m.pages[p]; !ok {
-			if _, inArea := m.areaAt(p); !inArea {
-				return errNotMapped
-			}
-		}
+	if !m.coveredLocked(va, va+n) { // W44-S03: by area and page, not by address (rangewalk.go)
+		return errNotMapped
 	}
 	m.reprotect(va, va+n, prot, none)
-	for p := va; p < va+n; p += PageSize {
+	for _, p := range m.pagesIn(va, va+n) {
 		pg, ok := m.pages[p]
 		want := prot | pg.prot&ProtWC // a page's cache type is the device's, not mprotect's
 		if !ok || pg.prot == want && pg.none == none {
@@ -345,7 +343,7 @@ func (e *fileError) Error() string { return "proc: mapped file: " + e.err.Error(
 func (m *Mem) Zero(va, n uint64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for p := pageDown(va); p < va+n && p < UserTop; p += PageSize {
+	for _, p := range m.pagesIn(va, va+n) {
 		pg, ok := m.pages[p]
 		if !ok || pg.device {
 			continue

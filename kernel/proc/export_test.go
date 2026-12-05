@@ -55,3 +55,10 @@ func FaultFrame(m *Mem, r Request, bus bool, sp uint64) (sig int, si, sc []byte,
 
 // SegvCode is SIGSEGV's si_code for a page fault at va (W44-S01).
 func SegvCode(m *Mem, va uint64) int32 { return m.segvCode(va) }
+
+// ProcessOf is the live process with global pid (W44-S03: a fork's child).
+func ProcessOf(s *System, pid int) *Process {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.byPID[pid]
+}

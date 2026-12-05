@@ -5,6 +5,7 @@
 #include "vmm.h"
 #include "frames.h"
 #include "spinlock.h"
+#include "tlb.h"
 #include "errno.h"
 
 struct uspace {
@@ -114,6 +115,22 @@ long uspace_map_batch(uint64_t h, const struct uspace_map_entry *e, uint64_t n) 
         enum pt_status st = vm_map(&u->as, e[i].va, e[i].pa, 4096, pte_flags(e[i].prot));
         if (st != PT_OK) return status(st);
     }
+    return 0;
+}
+
+/* A shootdown of nothing: tlb.c interrupts the CPUs whose CR3 is the
+ * space's (every other one for an upper-half address) and waits for each
+ * to answer; taking the interrupt and IRETQ serialise, so each such CPU's
+ * later user accesses see every store made before the call. A CPU that
+ * loads the space after the targets are read passes its mov to CR3 first. */
+long uspace_barrier(uint64_t h) {
+    if (h == 0) {
+        tlb_shootdown(0, ~0ull << 47, 0);
+        return 0;
+    }
+    struct uspace *u = get(h);
+    if (!u) return -EBADF;
+    tlb_shootdown(u->as.pt.root, 0, 0);
     return 0;
 }
 

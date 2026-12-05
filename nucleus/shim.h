@@ -32,7 +32,8 @@ enum { NU_BASE = 0x1000, NU_irq_wait = 0x1000, NU_irq_ack = 0x1001,
        NU_syscall_reply_wait = 0x102D, NU_irq_alloc_msi = 0x102E, NU_irq_route = 0x102F,
        NU_reset = 0x1030, NU_uthread_xstate = 0x1031,
        NU_uthread_debugregs = 0x1032,
-       NU_cgroup_set = 0x1033, NU_cgroup_move = 0x1034, NU_cgroup_destroy = 0x1035, NU_cgroup_stat = 0x1036 };
+       NU_cgroup_set = 0x1033, NU_cgroup_move = 0x1034, NU_cgroup_destroy = 0x1035, NU_cgroup_stat = 0x1036,
+       NU_as_barrier = 0x1037 };
 
 typedef long (*sys_fn)(struct syscall_frame *f);
 

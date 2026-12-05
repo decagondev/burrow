@@ -245,5 +245,10 @@ type run /bin/rtpatterns /tmp
 key ret
 wait rtpatterns: ok
 wait burrow>
+# W44-S03: the runtimes' memory tricks (passed on the host's Linux first)
+type run /bin/rtmemory
+key ret
+wait rtmemory: ok
+wait burrow>
 type poweroff
 key ret

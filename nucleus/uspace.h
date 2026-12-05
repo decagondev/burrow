@@ -34,6 +34,9 @@ struct uspace_map_entry { uint64_t va, pa, prot; };
 #define USPACE_BATCH_MAX 4096u
 long uspace_map_batch(uint64_t h, const struct uspace_map_entry *e, uint64_t n);
 long uspace_translate(uint64_t h, uint64_t va);   /* pa, or -EFAULT */
+/* W44-S03, for membarrier: returns once every CPU running space h (h 0:
+ * every other online CPU) has taken an interrupt, a full barrier. */
+long uspace_barrier(uint64_t h);
 long uspace_destroy(uint64_t h);                  /* -EBUSY while threads use it */
 long uspace_page_alloc(uint64_t count);           /* count must be 1 */
 long uspace_page_free(uint64_t pa, uint64_t count);

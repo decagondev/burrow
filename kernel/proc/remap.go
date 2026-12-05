@@ -19,31 +19,14 @@ const (
 )
 
 // covered: every page of [va, va+n) is backed or in an area (m.mu held).
-func (m *Mem) covered(va, n uint64) bool {
-	for p := va; p < va+n; p += PageSize {
-		if _, ok := m.pages[p]; !ok {
-			if _, inArea := m.areaAt(p); !inArea {
-				return false
-			}
-		}
-	}
-	return true
-}
+func (m *Mem) covered(va, n uint64) bool { return m.coveredLocked(va, va+n) }
 
 // free: nothing at all in [va, va+n) (m.mu held).
 func (m *Mem) free(va, n uint64) bool {
 	if va >= UserTop || n > UserTop-va {
 		return false
 	}
-	for p := va; p < va+n; p += PageSize {
-		if _, ok := m.pages[p]; ok {
-			return false
-		}
-		if _, inArea := m.areaAt(p); inArea {
-			return false
-		}
-	}
-	return true
+	return m.emptyLocked(va, va+n)
 }
 
 // extend grows the mapping ending at end by n bytes, as the area holding

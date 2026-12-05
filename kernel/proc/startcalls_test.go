@@ -140,12 +140,7 @@ func TestSchedAndMembarrier(t *testing.T) {
 	if e := r.call(p, 204, 0, 8, scratch); e != 8 || le.Uint64(read(p, scratch, 8)) != 0xF {
 		t.Errorf("sched_getaffinity of every CPU on four = %d, mask %#x, want the online 0xF", e, le.Uint64(read(p, scratch, 8)))
 	}
-	if n := r.call(p, 324, 0, 0); n != 0 {
-		t.Errorf("membarrier QUERY = %d, want 0 (no commands)", n)
-	}
-	if e := r.call(p, 324, 1, 0); e != -int64(syscall.EINVAL) {
-		t.Errorf("membarrier GLOBAL = %d, want EINVAL", e)
-	}
+	// membarrier has commands since W44-S03: membarrier_test.go
 }
 
 // W40-S05: sched_setscheduler and sched_setparam (llvmpipe's SCHED_IDLE).

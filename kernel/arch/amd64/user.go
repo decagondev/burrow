@@ -23,6 +23,7 @@ const (
 	nrASDestroy     = 0x1016
 	nrASProtect     = 0x1017
 	nrASMapBatch    = 0x1018
+	nrASBarrier     = 0x1037 // W44-S03
 	nrUThreadCreate = 0x1020
 	nrSyscallWait   = 0x1021
 	nrSyscallReply  = 0x1022
@@ -85,6 +86,13 @@ func (Nucleus) Map(as, va, pa, n uint64, prot proc.Prot) error {
 
 func (Nucleus) Unmap(as, va, n uint64) error {
 	_, err := raw(nrASUnmap, uintptr(as), uintptr(va), uintptr(n))
+	return err
+}
+
+// Barrier returns once every CPU running space as (0: every CPU) has
+// taken an interrupt, a full barrier (W44-S03, nu_as_barrier; membarrier).
+func (Nucleus) Barrier(as uint64) error {
+	_, err := raw(nrASBarrier, uintptr(as))
 	return err
 }
 

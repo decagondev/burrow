@@ -194,8 +194,9 @@ func (m *Mem) shareInto(c *Mem, va uint64, pg page) error {
 // two kinds of nucleus call instead of three calls a page: the parent's
 // newly shared writable pages are write-protected in runs first (so no
 // parent thread can still write a page the child already maps), then the
-// child's pages are mapped MapBatchMax at a time. m.mu held.
-func (m *Mem) cloneBatchedLocked(c *Mem, bm BatchMapper) error {
+// child's pages are mapped MapBatchMax at a time; skip's are left out
+// (nil: none). m.mu held.
+func (m *Mem) cloneBatchedLocked(c *Mem, bm BatchMapper, skip func(va uint64) bool) error {
 	type ro struct {
 		va   uint64
 		prot Prot
@@ -205,6 +206,9 @@ func (m *Mem) cloneBatchedLocked(c *Mem, bm BatchMapper) error {
 	shared := make([]uint64, 0, len(m.pages))
 	c.pages = make(map[uint64]page, len(m.pages)) // grown once, not rehashed 16 times
 	for va, pg := range m.pages {
+		if skip != nil && skip(va) { // W44-S03: MADV_DONTFORK and WIPEONFORK
+			continue
+		}
 		switch {
 		case pg.shm != nil:
 			pg.shm.ref()

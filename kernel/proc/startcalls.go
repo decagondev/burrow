@@ -1,8 +1,8 @@
 package proc
 
 // startcalls.go - the small calls that start-up code makes (W14-S03):
-// getrandom, sysinfo, umask, the scheduler queries and
-// membarrier. Each answers what Linux answers on a one-CPU machine where
+// getrandom, sysinfo, umask and the scheduler queries (membarrier is
+// membarrier.go's since W44-S03). Each answers what Linux answers on a one-CPU machine where
 // everyone is root. getrandom reads kernel/random, which must never be
 // taken for a cryptographic source. Docs: POSIX_COVERAGE.md.
 
@@ -27,8 +27,6 @@ const (
 	rusageSelf   = 0
 	rusageThread = 1
 	rusageKids   = -1
-
-	membarrierQuery = 0
 )
 
 // getrandom(buf, count, flags): never blocks (the generator is seeded
@@ -126,14 +124,6 @@ func onlineMask() uint64 {
 		return ^uint64(0)
 	}
 	return 1<<uint(n) - 1
-}
-
-// membarrier(cmd, flags, cpu): no barrier commands; QUERY says so.
-func sysMembarrierFn(p *Process, a [6]uint64) (int64, bool) {
-	if a[0] == membarrierQuery && a[1] == 0 {
-		return ok(0)
-	}
-	return ok(-int64(syscall.EINVAL))
 }
 
 func init() {

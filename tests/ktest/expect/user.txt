@@ -20,4 +20,5 @@
 [ktest] uthread_int3 ok
 [ktest] uthread_start_held ok
 [ktest] uthread_debugregs ok
+[ktest] uspace_barrier ok
 BURROW:KTEST:OK

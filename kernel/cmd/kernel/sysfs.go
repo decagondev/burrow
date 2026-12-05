@@ -8,7 +8,8 @@ package main
 // subsystem is a link that does not name PCI; on Linux a firmware
 // framebuffer's names the platform bus, and so does Burrow's. Since W42-S06
 // the disks too: block, class/block, dev/block and devices/virtual/block
-// are kernel/sysblock's tree (sysblock.go). Never a sysfs: no uevents,
+// are kernel/sysblock's tree (sysblock.go), and since W44-S03 kernel/mm's
+// page-size files (sysmm.go). Never a sysfs: no uevents,
 // nothing written. Docs: docs/04-plan/waves/WAVE-32-gtk.md, WAVE-42-usb-tethering.md.
 
 import (
@@ -32,6 +33,9 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 			log.Errorf("/sys/%s: %v", dir, err)
 			return
 		}
+	}
+	if err := addSysMM(m, now); err != nil { // W44-S03: THP and huge page sizes (sysmm.go)
+		log.Errorf("/sys/kernel/mm: %v", err)
 	}
 	if withFB {
 		if err := m.MkdirAll("class/graphics/fb0/device", 0o755, now); err == nil {

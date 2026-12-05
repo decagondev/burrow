@@ -145,6 +145,7 @@ static long nu_as_map(struct syscall_frame *f) {
 static long nu_as_unmap(struct syscall_frame *f)     { return uspace_unmap(SYSARG0(f), SYSARG1(f), SYSARG2(f)); }
 static long nu_as_translate(struct syscall_frame *f) { return uspace_translate(SYSARG0(f), SYSARG1(f)); }
 static long nu_as_destroy(struct syscall_frame *f)   { return uspace_destroy(SYSARG0(f)); }
+static long nu_as_barrier(struct syscall_frame *f)   { return uspace_barrier(SYSARG0(f)); }   /* W44-S03 */
 static long nu_as_protect(struct syscall_frame *f) {
     return uspace_protect(SYSARG0(f), SYSARG1(f), SYSARG2(f), SYSARG3(f));
 }
@@ -224,6 +225,7 @@ static const sys_fn g_nu_table[] = {
     [NU_cgroup_move - NU_BASE] = nu_cgroup_move,
     [NU_cgroup_destroy - NU_BASE] = nu_cgroup_destroy,
     [NU_cgroup_stat - NU_BASE] = nu_cgroup_stat,
+    [NU_as_barrier - NU_BASE] = nu_as_barrier,
     [NU_bootinfo - NU_BASE] = nu_bootinfo,
     [NU_mmio_map - NU_BASE] = nu_mmio_map,
     [NU_mem_info - NU_BASE] = nu_mem_info,

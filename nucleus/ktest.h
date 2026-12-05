@@ -82,6 +82,7 @@ int kt_nu_set_realtime(void);
 int kt_uspace_map_translate(void);
 int kt_uspace_protect_batch(void);
 int kt_uspace_kernel_half_shared(void);
+int kt_uspace_barrier(void);
 
 /* ktest_uthread.c */
 int kt_uthread_syscalls(void);

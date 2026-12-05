@@ -81,3 +81,17 @@ int kt_uspace_kernel_half_shared(void) {
     KT_CHECK(nu(0x1016, as, 0, 0, 0, 0) == 0);
     return 0;
 }
+
+/* W44-S03: nu_as_barrier returns for a space no CPU runs, for every CPU
+ * (0) and refuses a handle that names nothing. Whether it is a barrier is
+ * proved from ring 3 by user/rtpatterns' doublemap on four CPUs. */
+int kt_uspace_barrier(void) {
+    long as = nu(0x1010, 0, 0, 0, 0, 0);
+    KT_CHECK(as >= 1);
+    KT_CHECK(nu(0x1037, as, 0, 0, 0, 0) == 0);
+    KT_CHECK(nu(0x1037, 0, 0, 0, 0, 0) == 0);
+    KT_CHECK(nu(0x1016, as, 0, 0, 0, 0) == 0);
+    KT_CHECK(nu(0x1037, as, 0, 0, 0, 0) == -EBADF);
+    KT_CHECK(nu(0x1037, 999, 0, 0, 0, 0) == -EBADF);
+    return 0;
+}

@@ -26,6 +26,7 @@ type Fake struct {
 	batchCalls int                         // Protect and MapBatch calls (W18-S06)
 	killCalls  map[uint64]int              // Kill calls per thread, ESRCH ones too (BUG-0023)
 	times      map[uint64][2]time.Duration // SetTimes: user and system per thread (W23-S02)
+	barriers   []uint64                    // Barrier calls' spaces (W44-S03, barrier.go)
 }
 
 type mapping struct {

@@ -41,7 +41,7 @@ getdents64 217
 getegid 108
 geteuid 107
 getgid 104
-get_mempolicy 239 # later W44-S03: CoreCLR probes NUMA with get_mempolicy(NULL..); Linux without NUMA says MPOL_DEFAULT
+get_mempolicy 239 # CoreCLR probes NUMA with get_mempolicy(NULL..); served since W44-S03 as one node, MPOL_DEFAULT
 getpeername 52
 getpid 39
 getrandom 318
