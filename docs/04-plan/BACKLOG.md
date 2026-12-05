@@ -378,6 +378,19 @@ Why: every pixel Burrow draws today is the CPU's (Mesa's llvmpipe since W40), so
 - [ ] E41.F04 As a user, I want glxgears, the emulators' OpenGL and Xorg's modesetting driver with glamor running on the E73's GPU, with numbers against llvmpipe, so that acceleration is measured.
 - Later: the Radeons on the same DRM interface (`amdgpu` with its firmware) · virtio-gpu and virgl under QEMU (E40's later list) · Vulkan.
 
+## E42 Rust on Burrow
+*Exit: `rustc` and `cargo` run on Burrow, build real crates offline on every CPU, and run their tests against the host's results.* [later, unscheduled (the user, 2026-12-05: on the radar, not necessarily right after E36)]
+
+Why: Rust is how much of today's command-line and systems software is written, and so far Burrow only runs Rust programs the host cross-built (ripgrep and fd in W34, netavark and aardvark-dns in W41). Building them on Burrow follows W43's shape for Go: an official release on its own disk, a pinned offline source of packages, and the host's results as the reference. It is a heavy workload too: `rustc` is a small program over a large shared driver library and LLVM, with many threads and much memory. About 6 slices:
+
+- [ ] E42.F01 As a developer, I want the official Rust release for `x86_64-unknown-linux-musl` (`rustc`, `cargo`, the standard library; pinned) on an ext2 `RUSTDATA` disk at `/opt/rust`, linking through GCCDATA's gcc, with its census under strace on the host, so that the toolchain starts on Burrow and every call it makes is served.
+- [ ] E42.F02 As a developer, I want `cargo new`, `build`, `run` and `test` working offline (`CARGO_HOME` in the home, `--offline`, `-j` on every CPU), so that small programs and their tests build on Burrow.
+- [ ] E42.F03 As a developer, I want crates from a pinned local registry the host serves (a sparse-index mirror, as W43's module proxy and W31's npm registry are) and from `cargo vendor`, so that projects with dependencies build without the internet.
+- [ ] E42.F04 As a developer, I want a real project (ripgrep or fd) built from source on Burrow, byte for byte the host's where `--remap-path-prefix` and the same flags allow, so that a large build proves the file system and the scheduler as W43's did.
+- [ ] E42.F05 As a developer, I want that project's own test suite run on Burrow against the host's results (a compare script and a skips file), so that differences are named, not guessed.
+- [ ] E42.F06 As a developer, I want a demo (the project built cold and warm, its tests, a crate from the registry, a program with a C dependency through `cc`) and a bench against the host's build times, so that the milestone is shown and held to a budget.
+- Later: rust-analyzer in Neovim · building binwalk 3 and the server track's Rust tools on Burrow · building Rust itself from source on Burrow. Note: Rust programs report a stack overflow from their own SIGSEGV handler on the guard page, which E36.F01's fault delivery makes work; without it they still run, but an overflow is killed without the message.
+
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
 
