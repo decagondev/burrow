@@ -62,3 +62,37 @@ func ProcessOf(s *System, pid int) *Process {
 	defer s.mu.Unlock()
 	return s.byPID[pid]
 }
+
+// CoreImage is the core file coredump.go writes for a process on m with a
+// thread of each tid stopped at rip, ended by SIGSEGV, cut at limit
+// (W44-S05).
+func CoreImage(m *Mem, filter uint32, tids []int, rips []uint64, limit uint64) []byte {
+	var buf memWriterAt
+	cp := coreProc{pid: tids[0], ppid: 1, pgrp: tids[0], sid: tids[0], comm: "coretest", args: "coretest segv",
+		sig: sigSEGV, info: sigInfo{signo: sigSEGV, code: 1, addr: 0x10}, auxv: []uint64{6, PageSize, 0, 0}}
+	var threads []coreThread
+	for i, tid := range tids {
+		threads = append(threads, coreThread{tid: tid, orig: -1, regs: Regs{RIP: rips[i], RSP: 0x7000}})
+	}
+	w := coreWriter{f: &buf, limit: limit}
+	total := assembleCore(&w, m, &cp, threads, filter, "/bin/coretest", 0)
+	if n := int(min(total, limit)); len(buf.b) < n {
+		buf.b = append(buf.b, make([]byte, n-len(buf.b))...)
+	}
+	return buf.b
+}
+
+// ExpandCore is core_pattern's expansion (W44-S05, corepattern.go).
+func ExpandCore(pattern string, vals map[byte]string) string { return expandCore(pattern, vals) }
+
+// SetNoDump marks [va, va+n) MADV_DONTDUMP (W44-S05).
+func SetNoDump(m *Mem, va, n uint64) { m.adviseAreas(va, va+n, func(a *area) { a.noDump = true }) }
+
+type memWriterAt struct{ b []byte }
+
+func (w *memWriterAt) WriteAt(p []byte, off int64) (int, error) {
+	if end := int(off) + len(p); end > len(w.b) {
+		w.b = append(w.b, make([]byte, end-len(w.b))...)
+	}
+	return copy(w.b[off:], p), nil
+}

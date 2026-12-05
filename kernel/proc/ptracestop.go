@@ -69,7 +69,7 @@ func (t *Thread) traced() bool {
 func (p *Process) holdsThreads() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.stopped || p.traced > 0
+	return p.stopped || p.traced > 0 || p.dumping.Load() // W44-S05: a core is being written (coredump.go)
 }
 
 // stopForTracer holds t with registers r (updated with the tracer's

@@ -238,10 +238,11 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (i
 	if newUser != nil {
 		c.cred.enterUserNS(newUser)
 	}
-	c.auid, c.ses = p.auid, p.ses // W37-S02: a login session's children stay in it
-	c.actions = p.actions         // pending signals are not inherited
-	c.undumpable = p.undumpable   // the mm's flag, as Linux copies it (W35-S02)
-	p.inheritPledgeLocked(c)      // W38-S04
+	c.auid, c.ses = p.auid, p.ses           // W37-S02: a login session's children stay in it
+	c.actions = p.actions                   // pending signals are not inherited
+	c.undumpable = p.undumpable             // the mm's flag, as Linux copies it (W35-S02)
+	c.coreFilter.Store(p.coreFilter.Load()) // W44-S05: coredump_filter, as Linux copies it
+	p.inheritPledgeLocked(c)                // W38-S04
 	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
 	p.mu.Unlock()
 	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID

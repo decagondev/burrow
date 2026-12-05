@@ -22,6 +22,7 @@ var pidFiles = []struct {
 	{"cgroup", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Cgroup) }}, // W39-S04
 	{"cmdline", fileMode, func(_ *FS, p *Proc) []byte { return nulList(p.Cmdline) }},
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
+	{"coredump_filter", 0o644, func(_ *FS, p *Proc) []byte { return []byte(fmt.Sprintf("%08x\n", p.CoredumpFilter)) }}, // W44-S05: written through kernel/proc (corepattern.go)
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},
 	{"gid_map", 0o644, func(_ *FS, p *Proc) []byte { return []byte(orDefault(p.GIDMap, initialIDMap)) }},           // W41-S08: written through kernel/proc (idmap.go)
 	{"loginuid", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.LoginUID), 10)) }}, // W37-S02: written through kernel/proc (loginuid.go)

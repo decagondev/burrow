@@ -76,6 +76,7 @@ func BuildStack(m *Mem, img Image, argv, envp []string, random [16]byte, id AuxI
 		aux = append(aux, atSysinfoEhdr, id.Sysinfo)
 	}
 	aux = append(aux, atNull, 0)
+	m.auxv = aux // W44-S05: a core's NT_AUXV
 	words := []uint64{uint64(len(av))}
 	words = append(append(words, av...), 0)
 	words = append(append(words, ev...), 0)

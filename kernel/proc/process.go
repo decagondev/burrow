@@ -97,7 +97,16 @@ type Process struct {
 	undumpable bool         // PR_SET_DUMPABLE 0, a set-id execve, or changed ids
 	pdeathSig  int          // PR_SET_PDEATHSIG (W38-S06, pdeath.go): sent when the parent exits
 	oomAdj     atomic.Int32 // /proc/<pid>/oom_score_adj (W41-S05, oomscore.go)
-	subreaper  atomic.Bool  // PR_SET_CHILD_SUBREAPER (W41-S05, subreaper.go): adopts orphaned descendants
+	// W44-S05 (coredump.go): coredump_filter as its difference from the
+	// default (so the zero value is Linux's 0x33); a dump in progress, its
+	// end (p.mu), the thread and siginfo that ended the process (p.mu), and
+	// whether a core was written (fixed before done is closed)
+	coreFilter atomic.Uint32
+	dumping    atomic.Bool
+	dumpDone   chan struct{}
+	dying      dyingThread
+	cored      bool
+	subreaper  atomic.Bool // PR_SET_CHILD_SUBREAPER (W41-S05, subreaper.go): adopts orphaned descendants
 	// W41-S09 (sharevm.go): closed when a CLONE_VFORK child execs or exits
 	vforkDone chan struct{}
 	vforkOnce sync.Once
@@ -119,6 +128,9 @@ func (p *Process) TermSig() int { <-p.done; return p.termSig }
 
 // waitStatus is Linux's wait4 status word.
 func (p *Process) waitStatus() uint64 {
+	if p.termSig != 0 && p.cored { // WCOREDUMP (W44-S05)
+		return uint64(p.termSig&0x7F) | 0x80
+	}
 	if p.termSig != 0 {
 		return uint64(p.termSig & 0x7F)
 	}
@@ -142,6 +154,7 @@ func (p *Process) TID() uint64 {
 // zombie until its parent reaps it (init reaps at once); its children go
 // to init.
 func (p *Process) exit(code, sig int, reason string) {
+	p.dumpFirst(sig) // W44-S05: a core signal writes a core; any other end waits for one
 	s := p.sys
 	p.mu.Lock()
 	if p.exited { // two threads ending the process at once: the first wins
@@ -246,7 +259,7 @@ func (p *Process) exit(code, sig int, reason string) {
 	close(p.done)
 	how, status := int32(cldExited), int32(p.exitCode)
 	if p.termSig != 0 {
-		how, status = cldKilled, int32(p.termSig)
+		how, status = int32(p.killedCode()), int32(p.termSig)
 	}
 	if parent != nil {
 		parent.send(sigCHLD, chldInfo(p, int32(parent.out(p.PID)), how, status))

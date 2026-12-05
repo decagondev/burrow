@@ -43,7 +43,7 @@ func (p *Process) traceeReadyLocked(match func(c *Process, id int) bool, keep bo
 					w.note = tr.traceExit &^ exitedAlone
 				}
 			case tr.p.termSig != 0:
-				w.code, w.sig = cldKilled, tr.p.termSig
+				w.code, w.sig = tr.p.killedCode(), tr.p.termSig
 			}
 			if !keep {
 				delete(p.tracees, tid)

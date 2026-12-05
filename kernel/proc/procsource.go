@@ -127,7 +127,8 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	}
 	out.TTY, out.TPGID = s.ttyOf(ctty)
 	out.LoginUID, out.SessionID = p.Login()
-	out.OOMScoreAdj = p.OOMScoreAdj() // W41-S05
+	out.OOMScoreAdj = p.OOMScoreAdj()   // W41-S05
+	out.CoredumpFilter = p.CoreFilter() // W44-S05
 	own := p.cpu()
 	kids, _ := p.childTimes()
 	out.User, out.Sys, out.ChildUser, out.ChildSys = own.user, own.sys, kids.user, kids.sys

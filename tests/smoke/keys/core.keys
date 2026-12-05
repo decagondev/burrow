@@ -1,0 +1,23 @@
+# Core dumps on Burrow (W44-S05, make core-smoke): burrow logs in on the
+# screen console of go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev with
+# gdb; CORETESTS of tests/core at /mnt). check.sh prints a "cx:" line per
+# check and leaves core.segv in ~/core-work for the host's gdb. Expect file:
+# tests/smoke/expect/core.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo core-smo''ke: $(id -un)
+key ret
+wait core-smoke: burrow
+type sh /mnt/check.sh /mnt/coretest /opt/dev/bin/gdb $HOME/core-work
+key ret
+wait cx: checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

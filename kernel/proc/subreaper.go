@@ -58,7 +58,7 @@ func notifyAdopted(reaper *Process, zombies []*Process) {
 	for _, c := range zombies {
 		how, status := int32(cldExited), int32(c.exitCode)
 		if c.termSig != 0 {
-			how, status = cldKilled, int32(c.termSig)
+			how, status = int32(c.killedCode()), int32(c.termSig)
 		}
 		reaper.send(sigCHLD, chldInfo(c, int32(reaper.out(c.PID)), how, status))
 	}

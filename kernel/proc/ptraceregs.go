@@ -91,14 +91,11 @@ func (tr *Thread) withStop(f func(st *traceStop) int64) int64 {
 
 // userRegs is st's registers as struct user_regs_struct.
 func (st *traceStop) userRegs() [27]uint64 {
-	r := &st.regs
-	flags := r.RFLAGS
-	if st.forcedTF { // W35-S03: the tracer's single step is not the program's
-		flags &^= rflagsTF
+	v := userRegsOf(&st.regs, st.orig) // corefile.go
+	if st.forcedTF {                   // W35-S03: the tracer's single step is not the program's
+		v[18] &^= rflagsTF
 	}
-	return [27]uint64{r.R15, r.R14, r.R13, r.R12, r.RBP, r.RBX, r.R11, r.R10, r.R9, r.R8,
-		r.RAX, r.RCX, r.RDX, r.RSI, r.RDI, uint64(st.orig), r.RIP, userCS, flags, r.RSP, userSS,
-		r.FSBase, 0, 0, 0, 0, 0}
+	return v
 }
 
 // setUserRegs takes v (user_regs_struct) into st; the segments and the GS

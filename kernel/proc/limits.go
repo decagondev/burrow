@@ -10,7 +10,8 @@ package proc
 // test_resource sets RLIMIT_FSIZE and reads it back): soft above hard is
 // EINVAL, raising a hard limit needs root. NOFILE and STACK are enforced,
 // and since W31-S03 FSIZE on writes to regular files (fsize.go, BUG-0091);
-// the others are kept and reported, never applied. prlimit on
+// since W44-S05 CORE starts at Linux's 0 soft and bounds a core dump
+// (coredump.go); the others are kept and reported, never applied. prlimit on
 // another process needs root or the same real and effective user; a pid
 // that is not there (or a negative one) is ESRCH. Never sleeps. Docs:
 // docs/02-architecture/POSIX_COVERAGE.md.
@@ -34,6 +35,8 @@ func limit(r uint64) (uint64, uint64) {
 		return defaultNofile, defaultNofileHard
 	case rlimitStack:
 		return StackSize, StackSize
+	case rlimitCore: // W44-S05: no core unless asked for, as Linux's default
+		return 0, rlimInfinity
 	}
 	return rlimInfinity, rlimInfinity
 }

@@ -45,6 +45,9 @@ func (f *FS) WriteFile(name string, data []byte, _ fs.FileMode, _ time.Time) err
 	if name == maxUserNSPath {
 		return f.writeMaxUserNS(data)
 	}
+	if name == corePatternPath { // W44-S05 (core.go)
+		return f.writeCorePattern(data)
+	}
 	if name != dropCachesPath {
 		return &fs.PathError{Op: "write", Path: name, Err: fs.ErrPermission}
 	}

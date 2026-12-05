@@ -1,0 +1,18 @@
+# Ordered markers for core dumps on Burrow (W44-S05, make core-smoke,
+# tests/smoke/keys/core.keys): a login, then tests/core/check.sh's checks:
+# the defaults, no core at RLIMIT_CORE 0, a SIGSEGV core of three threads,
+# gdb on it, an abort() core, a core cut at RLIMIT_CORE, coredump_filter.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+burrow login: burrow
+core-smoke: burrow
+cx: defaults ok
+cx: nolimit ok
+cx: segv ok
+cx: gdb ok
+cx: abort ok
+cx: limit ok
+cx: filter ok
+cx: checks done
+burrow> poweroff

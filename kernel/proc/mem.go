@@ -42,6 +42,10 @@ type Mem struct {
 	// barriers holds membarrier's registrations for this address space
 	// (W44-S03, membarrier.go): fork and execve start a new Mem without.
 	barriers atomic.Uint32
+
+	// auxv is the auxiliary vector execve gave the program, AT_NULL last
+	// (W44-S05: a core's NT_AUXV, coredump.go)
+	auxv []uint64
 }
 
 type page struct {

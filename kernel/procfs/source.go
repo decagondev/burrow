@@ -66,6 +66,7 @@ type Proc struct {
 	Tasks                []Task        // its threads (task/)
 	TGID                 int           // in a task's view, the process's pid (0: PID)
 	OOMScoreAdj          int           // W41-S05: kept, chooses nothing (kernel/proc/oomscore.go)
+	CoredumpFilter       uint32        // W44-S05: which mappings a core holds (kernel/proc/corememory.go)
 	LoginUID, SessionID  uint32        // audit's login uid and session (W37-S02; 4294967295: unset)
 	CapInh, CapPrm       uint64        // capability sets (W38-S01)
 	CapEff, CapBnd       uint64

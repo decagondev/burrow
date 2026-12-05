@@ -27,6 +27,7 @@ const (
 
 	cldExited   = 1
 	cldKilled   = 2
+	cldDumped   = 3 // killed, and a core was written (W44-S05)
 	siginfoSize = 128
 )
 
@@ -145,7 +146,7 @@ func (c *Process) readyFor(want uint64) (waited, bool) {
 			return waited{}, false
 		}
 		if c.termSig != 0 {
-			return waited{c: c, code: cldKilled, sig: c.termSig}, true
+			return waited{c: c, code: c.killedCode(), sig: c.termSig}, true
 		}
 		return waited{c: c, code: cldExited}, true
 	case c.waitNote == cldStopped && want&wStopped != 0, c.waitNote == cldContinued && want&wContinued != 0:

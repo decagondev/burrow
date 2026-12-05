@@ -24,7 +24,7 @@ func (s *System) quickFault(r Request, owed *reply) bool {
 	s.mu.Lock()
 	t := s.byTID[r.TID]
 	s.mu.Unlock()
-	if t == nil || !t.p.mem.quickFill(r.Args[0], r.Args[2]&pfWrite != 0) {
+	if t == nil || t.p.dumping.Load() || !t.p.mem.quickFill(r.Args[0], r.Args[2]&pfWrite != 0) {
 		return false
 	}
 	if owed.tid != 0 {

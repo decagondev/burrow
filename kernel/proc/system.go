@@ -29,9 +29,10 @@ import (
 // goroutine (a slow read or a wait4 never holds up another process).
 type System struct {
 	nu        Nucleus
-	randomize atomic.Bool  // W38-S05: random layouts at execve (layout.go)
-	wx        atomic.Int32 // W38-S05: W^X's mode (wx.go)
-	vdso      Vdso         // the vDSO's frames (W25-S02)
+	randomize atomic.Bool            // W38-S05: random layouts at execve (layout.go)
+	wx        atomic.Int32           // W38-S05: W^X's mode (wx.go)
+	corePat   atomic.Pointer[string] // W44-S05: core_pattern (coredump.go); nil is "core"
+	vdso      Vdso                   // the vDSO's frames (W25-S02)
 	files     fs.FS
 	console   io.Writer
 	log       *klog.Logger
@@ -297,6 +298,9 @@ func (s *System) handle(r Request) {
 	if t == nil {
 		s.log.Errorf("request from unknown thread %d (nr %#x)", r.TID, r.Nr)
 		s.nu.Kill(r.TID)
+		return
+	}
+	if t.p.dumping.Load() { // W44-S05: held, unanswered, while its core is written (coredump.go)
 		return
 	}
 	switch {
