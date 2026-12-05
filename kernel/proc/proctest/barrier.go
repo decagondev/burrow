@@ -23,3 +23,21 @@ func (f *Fake) Barriers() []uint64 {
 	defer f.mu.Unlock()
 	return append([]uint64(nil), f.barriers...)
 }
+
+// CPUOf implements proc.CPUer (W44-S04, nu_uthread_cpu): every thread last
+// ran on the CPU SetCPU named (0 at first); a thread that is gone is ESRCH.
+func (f *Fake) CPUOf(tid uint64) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.threads[tid]; !ok {
+		return 0, syscall.ESRCH
+	}
+	return f.cpu, nil
+}
+
+// SetCPU makes CPUOf answer cpu.
+func (f *Fake) SetCPU(cpu int) {
+	f.mu.Lock()
+	f.cpu = cpu
+	f.mu.Unlock()
+}

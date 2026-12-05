@@ -26,3 +26,5 @@ uthread_start_held
 uthread_debugregs
 # W44-S03: membarrier's barrier
 uspace_barrier
+# W44-S04: getcpu's CPU
+uthread_cpu

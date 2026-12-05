@@ -67,6 +67,7 @@ static const struct ktest g_tests[] = {
     { "uspace_protect_batch", kt_uspace_protect_batch },
     { "uspace_kernel_half_shared", kt_uspace_kernel_half_shared },
     { "uspace_barrier",     kt_uspace_barrier },
+    { "uthread_cpu",        kt_uthread_cpu },
     { "uthread_syscalls",   kt_uthread_syscalls },
     { "uthread_faults",     kt_uthread_faults },
     { "uthread_preempt_kill", kt_uthread_preempt_kill },

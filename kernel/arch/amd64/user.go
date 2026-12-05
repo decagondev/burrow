@@ -24,6 +24,7 @@ const (
 	nrASProtect     = 0x1017
 	nrASMapBatch    = 0x1018
 	nrASBarrier     = 0x1037 // W44-S03
+	nrUthreadCPU    = 0x1038 // W44-S04
 	nrUThreadCreate = 0x1020
 	nrSyscallWait   = 0x1021
 	nrSyscallReply  = 0x1022
@@ -94,6 +95,13 @@ func (Nucleus) Unmap(as, va, n uint64) error {
 func (Nucleus) Barrier(as uint64) error {
 	_, err := raw(nrASBarrier, uintptr(as))
 	return err
+}
+
+// CPUOf is the CPU thread tid last ran on: for a thread waiting on Go, the
+// one whose gate it entered (W44-S04, nu_uthread_cpu; getcpu).
+func (Nucleus) CPUOf(tid uint64) (int, error) {
+	r, err := raw(nrUthreadCPU, uintptr(tid))
+	return int(r), err
 }
 
 // Protect maps every mapped page of [va, va+n) again with prot (W18-S06).

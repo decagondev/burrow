@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-05 — W44-S04: threads and the system
+Did:       the `getcpu` system call (`kernel/proc/getcpu.go`, `nu_uthread_cpu` 0x1038, ktest `uthread_cpu`); `/sys/devices/system/cpu` and `node` from `kernel/syscpu` (the CPUs online, their caches from CPUID, one node); `/proc/net/if_inet6` through the caller's network namespace (`procfs/procnet.go`, `proc/procnet.go`); `user/rtsystem` reads the CPUs, caches, getcpu, sysconf, `/proc`, cgroup and if_inet6 files the runtimes read, and stops a spinning thread with tgkill 100 times, on the host and in `make ports-smoke`.
+Surprise:  the AMD host under KVM gives the guest no 0x8000001D caches, so the first boot had no `cache/` at all; Linux falls back to AMD's older 0x80000005/6 leaves, and now so does Burrow. The host's `/proc/self/statm` said 0 resident pages (Linux's per-thread RSS counters lag), so the check could not ask for more. A thread often wakes on another CPU after a system call, so getcpu is judged only where the vDSO's readings either side agree.
+Learned:   the cgroup files, `/proc`'s formats and thread-directed signals were already what the runtimes read; the gaps were whole files nobody had asked for. Look at the real CPU's leaves before trusting a decoder written from the manual's.
+Suite:     make ACCEL=kvm test-par, 175 jobs: 171 passed; the four failures were load, all on 1 CPU (ports-smoke, proctest's CPU times; cache-demo-smoke, a selftest one-shot at 164 ms; self-build-smoke, a boot past 60 s; go-demo-smoke past the runner's 20 min) and each passed alone (157.3 min wall). ktest user on 1 and 4 CPUs, ports-smoke on 4 and 1 and go-smoke passed before it.
+Next:      W44-S05, core dumps.
+Links:     E43, PIT-188
+
 ## 2026-12-05 — W44-S03: memory the runtimes ask for
 Did:       real `membarrier` (`kernel/proc/membarrier.go`; the barrier is `nu_as_barrier` 0x1037, a TLB shootdown of an empty range, ktest `uspace_barrier`), `get_mempolicy` as one node, Linux's `madvise` (`madvise.go`: unknown advice `EINVAL`, holes `ENOMEM`, `POPULATE_*`, `DONTFORK`/`WIPEONFORK` honoured by fork, `DONTDUMP` kept for S05), range walks by area and page (`rangewalk.go`), `/sys/kernel/mm` with THP `never`, `/proc/sys/vm/mmap_min_addr`; `user/rtmemory` (reserve, doublemap, barrier, safepoint) on the host and in `make ports-smoke`.
 Surprise:  a reservation was already only an area, but six range walks visited every page address: `MADV_DONTNEED` or `munmap` of .NET's 256 GiB would have been 64 million map lookups. The first barrier test could not fail: with the main thread both starting the round and storing, the two sides never overlapped (0 misses in 200000 rounds without the call); two workers released together miss up to 12% of rounds on the host.

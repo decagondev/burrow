@@ -70,6 +70,9 @@ func (f *FS) lookup(name string) (node, error) {
 	if parts[0] == "sys" {
 		return f.sysNode(parts[1:])
 	}
+	if parts[0] == "net" { // W44-S04 (procnet.go)
+		return f.procNetNode(parts[1:])
+	}
 	if pid, err := strconv.Atoi(parts[0]); err == nil && pid > 0 && parts[0] == strconv.Itoa(pid) {
 		return f.pidNode(pid, parts[1:])
 	}
@@ -99,7 +102,7 @@ func (f *FS) dir(name string, a fsattr.Attr, list func() []string) node {
 
 func (f *FS) root() node {
 	return f.dir(".", fsattr.Attr{Ino: inoRoot}, func() []string {
-		names := []string{"mounts", "self", "sys", "thread-self"}
+		names := []string{"mounts", "net", "self", "sys", "thread-self"} // net: W44-S04 (procnet.go)
 		for _, sf := range systemFiles {
 			names = append(names, sf.name)
 		}

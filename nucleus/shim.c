@@ -146,6 +146,16 @@ static long nu_as_unmap(struct syscall_frame *f)     { return uspace_unmap(SYSAR
 static long nu_as_translate(struct syscall_frame *f) { return uspace_translate(SYSARG0(f), SYSARG1(f)); }
 static long nu_as_destroy(struct syscall_frame *f)   { return uspace_destroy(SYSARG0(f)); }
 static long nu_as_barrier(struct syscall_frame *f)   { return uspace_barrier(SYSARG0(f)); }   /* W44-S03 */
+
+/* W44-S04: the CPU thread tid last ran on (getcpu): for a thread waiting on
+ * Go, the one whose gate it entered. -ESRCH for no thread. */
+static long nu_uthread_cpu(struct syscall_frame *f) {
+    uint64_t fl = irq_save();
+    struct thread *t = thread_find((uint32_t)SYSARG0(f));
+    long cpu = t ? (long)t->cpu : -ESRCH;
+    irq_restore(fl);
+    return cpu;
+}
 static long nu_as_protect(struct syscall_frame *f) {
     return uspace_protect(SYSARG0(f), SYSARG1(f), SYSARG2(f), SYSARG3(f));
 }
@@ -226,6 +236,7 @@ static const sys_fn g_nu_table[] = {
     [NU_cgroup_destroy - NU_BASE] = nu_cgroup_destroy,
     [NU_cgroup_stat - NU_BASE] = nu_cgroup_stat,
     [NU_as_barrier - NU_BASE] = nu_as_barrier,
+    [NU_uthread_cpu - NU_BASE] = nu_uthread_cpu,
     [NU_bootinfo - NU_BASE] = nu_bootinfo,
     [NU_mmio_map - NU_BASE] = nu_mmio_map,
     [NU_mem_info - NU_BASE] = nu_mem_info,

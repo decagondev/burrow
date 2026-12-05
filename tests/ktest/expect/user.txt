@@ -21,4 +21,5 @@
 [ktest] uthread_start_held ok
 [ktest] uthread_debugregs ok
 [ktest] uspace_barrier ok
+[ktest] uthread_cpu ok
 BURROW:KTEST:OK

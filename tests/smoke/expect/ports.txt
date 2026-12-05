@@ -577,4 +577,14 @@ rtmemory: doublemap ok
 rtmemory: barrier ok
 rtmemory: safepoint ok
 rtmemory: ok
+burrow> run /bin/rtsystem
+rtsystem: cpus ok
+rtsystem: caches ok
+rtsystem: getcpu ok
+rtsystem: sysconf ok
+rtsystem: proc ok
+rtsystem: cgroup ok
+rtsystem: inet6 ok
+rtsystem: signals ok
+rtsystem: ok
 burrow> poweroff

@@ -250,5 +250,10 @@ type run /bin/rtmemory
 key ret
 wait rtmemory: ok
 wait burrow>
+# W44-S04: the system facts the runtimes read (passed on the host's Linux first)
+type run /bin/rtsystem
+key ret
+wait rtsystem: ok
+wait burrow>
 type poweroff
 key ret

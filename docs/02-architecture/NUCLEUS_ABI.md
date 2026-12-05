@@ -44,6 +44,7 @@ Linux numbers stop well below 0x1000, so nucleus-private calls live at `0x1000-0
 | 0x1035 | `nu_cgroup_destroy` | id | 0; ends group id, its threads in none | W39 |
 | 0x1036 | `nu_cgroup_stat` | id, buf | 0; four words: usage, periods, throttled periods, throttled time, all ns but the counts (cpu.stat) | W39 |
 | 0x1037 | `nu_as_barrier` | as | 0 once every other CPU whose CR3 is space as's (as 0: every other online CPU) has taken an interrupt and answered it, a full barrier that also serialises the core (`tlb_shootdown` of an empty range, `uspace.c`); `-EBADF` for no such space. For membarrier's `PRIVATE_EXPEDITED`, `_SYNC_CORE` and `GLOBAL` (`kernel/proc/membarrier.go`); ktest `uspace_barrier` | W44 |
+| 0x1038 | `nu_uthread_cpu` | tid | the CPU index the thread last ran on (for a thread waiting on Go, the CPU whose gate it entered), or -ESRCH for no thread; `getcpu` | W44 |
 | 0x102D | `nu_syscall_reply_wait` | tid, result, buf, max | as `nu_syscall_reply` then `nu_syscall_wait` in one crossing (a reply to a thread killed meanwhile is dropped); for the dispatcher after it answered a request itself | W25 |
 
 Rules: every new call gets a row here **before** code, a Go wrapper in `kernel/arch/amd64/nucleus.go`, and a nucleus self-test. Numbers are never reused.

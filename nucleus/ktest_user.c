@@ -7,6 +7,8 @@
 #include "boot.h"
 #include "errno.h"
 #include "ktest_nu.h"
+#include "sched.h"
+#include "smp.h"
 
 #define CODE_VA 0x400000ull
 
@@ -93,5 +95,16 @@ int kt_uspace_barrier(void) {
     KT_CHECK(nu(0x1016, as, 0, 0, 0, 0) == 0);
     KT_CHECK(nu(0x1037, as, 0, 0, 0, 0) == -EBADF);
     KT_CHECK(nu(0x1037, 999, 0, 0, 0, 0) == -EBADF);
+    return 0;
+}
+
+/* W44-S04: nu_uthread_cpu answers the CPU a thread last ran on (getcpu):
+ * for the calling thread an online CPU, and -ESRCH for a thread that does
+ * not exist. That it names the right CPU is proved from ring 3 by
+ * user/rtsystem pinning a thread to each CPU in turn. */
+int kt_uthread_cpu(void) {
+    long cpu = nu(0x1038, thread_current()->id, 0, 0, 0, 0);
+    KT_CHECK(cpu >= 0 && (uint32_t)cpu < smp_cpu_count());
+    KT_CHECK(nu(0x1038, 0xFFFFFF, 0, 0, 0, 0) == -ESRCH);
     return 0;
 }

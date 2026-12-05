@@ -141,3 +141,26 @@ func TestHugeReservation(t *testing.T) {
 		t.Errorf("reserving, committing, advising and unmapping 256 GiB took %v: a walk by address", d)
 	}
 }
+
+// getcpu (W44-S04) answers the nucleus's CPU of the calling thread, node 0,
+// and EFAULT for a bad pointer; a CPU past the ones online is never told.
+func TestGetcpu(t *testing.T) {
+	defer proc.SetNumCPU(4)()
+	r := newRig(t)
+	p := r.spawn()
+	r.nu.SetCPU(3)
+	r.put(p, scratch, []byte{9, 9, 9, 9, 9, 9, 9, 9})
+	if e := r.call(p, 309, scratch, scratch+4, 0); e != 0 || le.Uint32(read(p, scratch, 4)) != 3 || le.Uint32(read(p, scratch+4, 4)) != 0 {
+		t.Errorf("getcpu = %d, cpu %d node %d, want cpu 3 node 0", e, le.Uint32(read(p, scratch, 4)), le.Uint32(read(p, scratch+4, 4)))
+	}
+	if e := r.call(p, 309, 0, 0, 0); e != 0 {
+		t.Errorf("getcpu(NULL, NULL) = %d, want 0", e)
+	}
+	if e := r.call(p, 309, 0x10, 0, 0); e != -int64(syscall.EFAULT) {
+		t.Errorf("getcpu(unmapped) = %d, want EFAULT", e)
+	}
+	r.nu.SetCPU(7)
+	if e := r.call(p, 309, scratch, 0, 0); e != 0 || le.Uint32(read(p, scratch, 4)) != 0 {
+		t.Errorf("getcpu with the nucleus past the CPUs online = cpu %d, want 0", le.Uint32(read(p, scratch, 4)))
+	}
+}

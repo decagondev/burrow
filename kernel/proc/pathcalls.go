@@ -109,6 +109,9 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 	if res, isCg := p.openCgroup(name, flags); isCg { // a cgroup2 file (W39-S04, cgfiles.go)
 		return res
 	}
+	if res, isNet := p.openProcNet(name, flags, net); isNet { // /proc/net (W44-S04, procnet.go)
+		return res
+	}
 	if res, isNet := p.openSysctl(name, flags, net); isNet { // /proc/sys/net (W41-S06, sysctlnet.go)
 		return res
 	}
