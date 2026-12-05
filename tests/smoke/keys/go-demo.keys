@@ -1,0 +1,30 @@
+# The M43 demo's first boot (W43-S07, make go-demo-smoke, through
+# tests/smoke/go-demo.sh, which writes the proxy's port for @PORT@): burrow
+# logs in on go-unix.img (a fresh ext2 root; GODATA at /opt/go and GCCDATA
+# at /opt/gcc, both in PATH from /etc/profile; the GODEMO disk at /mnt) and
+# runs tests/go/demo.sh into ~/demo: the kernel and the Go user programs,
+# the kernel's short test list, the proxy's module and cgo with Burrow's
+# gcc. tests/go/compare.py -prefix demo wants the host's lines; the Makefile
+# copies ~/demo/kb/out/kernel.elf out with debugfs and boots it
+# (go-demo-boot.keys). Expect file: tests/smoke/expect/go-demo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type for p in go gcc ar; do command -v $p; done; echo go-de''mo: CC $(gcc -dumpversion)
+key ret
+wait go-demo: CC
+type export GOTEST_PROXY=http://host:@PORT@; set -o pipefail; CC=gcc AR=ar time sh /mnt/demo.sh /mnt $HOME/demo 2>&1 | tee $HOME/demo.out; echo go-de''mo: exit $? lines $(grep -c . $HOME/demo.out)
+key ret
+wait go-demo: exit
+type du -sk $HOME/demo | sed 's/^/go-de''mo: KiB /'; echo go-de''mo: do''ne
+key ret
+wait go-demo: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

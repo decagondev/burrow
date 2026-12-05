@@ -1,0 +1,19 @@
+# Go build and test times on Burrow (W43-S07, make go-bench): burrow logs
+# in on go-unix.img (a fresh ext2 root, GODATA, the GODEMO disk at /mnt)
+# and runs tests/go/bench.sh; tests/smoke/go-budgets.py compares its
+# "bench:" lines with the host's. Expect file: tests/smoke/expect/go-bench.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/bench.sh /mnt $HOME/bench; echo go-ben''ch: exit $?
+key ret
+wait go-bench: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

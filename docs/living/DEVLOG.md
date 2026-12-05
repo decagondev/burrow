@@ -14,6 +14,21 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-04 — W43 done: M43, Burrow builds Burrow
+Did:       the wave: the official Go 1.27.3 on GODATA with its census (S01), `flock` kept (S02), go building, testing and fetching modules from a proxy on Burrow (S03), the kernel built on Burrow byte for byte and booted (S04), the kernel's own tests on Burrow (S05), cgo with Burrow's GCC (S06), and the M43 demo and bench (S07).
+Surprise:  how little the kernel needed: one bug (BUG-0150, writable shared maps of files for Go's linker) and `flock`; once the host and Burrow shared one set of flags (`-buildvcs=false`: the Makefile's kernel had carried git stamps), every sum matched on Burrow's first boot, so no short read or listing order ever reached a build's output.
+Learned:   a reproducible build is the strictest file system test there is: thousands of files read, written, mapped and renamed, and one wrong byte anywhere shows as a different sum.
+Next:      the next wave to be chosen with the user.
+Links:     M43, E36.F04, BUG-0150, R-22
+
+## 2026-12-04 — W43-S07: M43
+Did:       `make go-demo-smoke`: `tests/go/demo.sh` on the host and on Burrow (the GODEMO disk; `tests/smoke/go-demo.sh` serves the proxy) builds the kernel and nine Go user programs, runs ten packages' tests, a module from the proxy and the cgo program; `compare.py -prefix demo` wants the host's 49 lines; the kernel Burrow built is copied out, boots and says `#1 W43 <commit>`. `make go-bench` (`tests/go/bench.sh`, `tests/smoke/go-budgets.py`) with KVM budgets. ARCHITECTURE.md §7.28, PORTING.md's "Go on Burrow", RISKS R-22.
+Surprise:  the only failure was the test's: the serial log ends its lines with a carriage return, so the second boot's `uname -v` did not match a whole line until the check dropped it.
+Learned:   under KVM with four CPUs Burrow builds the kernel cold in 62 s (2.1 times the host's on 16) and warm in 9 s; the whole demo is 3 min 34 s.
+Suite:     test-par under KVM, 175 jobs: 170 passed; go-kernel-tests (1 CPU, TestRunOnHost's timing), reboot-smoke (1, the irq selftest took 134 ms), emu-demo-smoke and 86box-smoke (1, checkwav), self-build-smoke (4, its last boot timed out at 60 s) pass alone (158.4 min wall).
+Next:      W43's exit.
+Links:     M43, E36.F04, R-22
+
 ## 2026-12-04 — W43-S06: cgo with Burrow's GCC
 Did:       `tests/go/cgo` (callbacks both ways, a static C library, C strings, a pthread, 64 goroutines in C) built three ways by `tests/go/cgo/cgo.sh` (go's linker and external, dynamic on musl's loader; static); `golang-smoke`'s second boot runs it with Burrow's gcc and `tests/go/compare.py -prefix cgo` wants the host's lines (W30's cross GCC); the census's cgo run.
 Surprise:  it all worked on the first boot; the only fix was the keys file's: busybox `time` is a program, so `time CC=gcc ...` ran a command named `CC=gcc`.

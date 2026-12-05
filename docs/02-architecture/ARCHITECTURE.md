@@ -1080,6 +1080,18 @@ W42 puts a PC with no network cable online through a phone on USB, and lists its
 
 `make tether-demo-smoke` (M42 in QEMU) boots the all-programs stick on q35 from usb-storage with the e1000e's link cut and usb-net in RNDIS mode behind a hub: HTTPS, `git clone`, `pip`, `npm`, `dbclient`, the card pulled and plugged in again and `git fetch`, the cable back taking the route. `make tether-bench`: usb-net 7.2 MB/s down and 7.0 up under KVM, the e1000e 20 and 6.5. The real proof is an E73 with an Android phone (REAL_HARDWARE.md).
 
+### 7.28 Go on Burrow (Wave 43)
+
+W43 puts the official Go 1.27.3 release on Burrow and has Burrow build itself.
+
+- **The toolchain** (`scripts/go-toolchain.sh`): the release's tarball, pinned, unpacked onto the ext2 `GODATA` disk at `/opt/go`; every tool is static. `user/go-env/go.env` is `$GOROOT/go.env`: `GOTOOLCHAIN=local`, no telemetry, `GOPROXY=off` unless a test names one, caches under the home.
+- **`flock` kept** (`kernel/proc/flock.go`): Linux's rules, by open file description, keyed by device and inode, apart from record locks; Go's build and module caches lock with it, and two builds share one cache.
+- **Byte for byte** (`scripts/kernel-build-flags.sh`, sourced by the Makefile and the tests): the same flags on the host and on Burrow, with `-trimpath` and `-buildvcs=false`, so the kernel and every Go user program Burrow builds have the host's sha256. Any difference would be Burrow's bug: a short read, a listing out of order, a time or random number reaching the output.
+- **Tests and modules**: the kernel's own `go test` runs on Burrow against the host's results (`tests/go/test-compare.py`, `skips.txt`: only `fs/ext2`, which needs e2fsprogs); modules come from a pinned proxy tree on the host (`scripts/go-modules.sh`, `tests/smoke/go-proxy.py`).
+- **cgo** with Burrow's gcc (W30's GCCDATA): go's linker, external, static; output compared with the host's cross GCC.
+
+`make go-demo-smoke` (M43) builds the kernel and the Go user programs on Burrow, runs ten packages' tests, a module from the proxy and the cgo program, copies the kernel out, and boots it: its `uname -v` names the same commit. `make go-bench`: under KVM the kernel builds in 62 s cold (2.1 times the host's on 16 CPUs) and 9 s warm.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

@@ -1,0 +1,26 @@
+# The M43 demo's second boot (W43-S07, make go-demo-smoke): the kernel
+# Burrow built in the first boot, on the same ext2 root with GODATA.
+# burrow logs in, uname -v names the kernel's version (the Makefile wants
+# build/kernel-version.txt's: the same wave and commit), and go runs a
+# program on it. Expect file: tests/smoke/expect/go-demo-boot.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type uname -v | sed 's/^/go-demo-bo''ot: uname /'; uname -r | sed 's/^/go-demo-bo''ot: release /'
+key ret
+wait go-demo-boot: release
+type cd /tmp && echo 'package main; import "fmt"; func main() { fmt.Println("go-demo-boot: hello from the kernel Burrow bu" + "ilt") }' > h.go && go run h.go
+key ret
+wait go-demo-boot: hello from the kernel Burrow built
+type echo go-demo-bo''ot: do''ne
+key ret
+wait go-demo-boot: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

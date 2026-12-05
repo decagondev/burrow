@@ -1,0 +1,22 @@
+# Ordered markers for the M43 demo's first boot (W43-S07, make
+# go-demo-smoke, tests/smoke/keys/go-demo.keys): burrow runs tests/go/demo.sh
+# with GODATA's go and GCCDATA's gcc; tests/go/compare.py -prefix demo then
+# wants the host's lines. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GODATA" mounted at /opt/go
+ext2 volume "GCCDATA" mounted at /opt/gcc
+FAT32 volume "GODEMO" mounted at /mnt
+burrow login: burrow
+/opt/go/bin/go
+/opt/gcc/bin/gcc
+go-demo: CC 14.3.0
+demo: go1.27.3 linux/amd64
+demo: built kernel.elf
+demo: test pass burrow/kernel/vfs
+demo: tests exit 0,
+demo: mod says
+demo: cgo static goroutines 8736000
+demo: done
+go-demo: exit 0
+go-demo: done
+burrow> poweroff

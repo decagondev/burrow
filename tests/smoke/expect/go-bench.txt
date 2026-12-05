@@ -1,0 +1,16 @@
+# Ordered markers for make go-bench's boot (W43-S07,
+# tests/smoke/keys/go-bench.keys): tests/go/bench.sh's lines, which
+# tests/smoke/go-budgets.py reads. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GODATA" mounted at /opt/go
+FAT32 volume "GODEMO" mounted at /mnt
+burrow login: burrow
+bench: go go1.27.3
+bench: hello-cold
+bench: hello-warm
+bench: kernel-cold
+bench: kernel-warm
+bench: test-vfs
+bench: done
+go-bench: exit 0
+burrow> poweroff
