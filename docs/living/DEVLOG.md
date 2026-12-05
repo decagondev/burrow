@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-05 — W44-S02: the censuses
+Did:       `scripts/runtimes.sh` pins Temurin JDK 25.0.5.1+2 (Alpine), the .NET SDK 10.0.404 (`linux-musl-x64`) and Rust 1.100.1's musl host tools, and builds OpenSSL 3.5.9 shared; `tests/runtimes/` runs javac and a Java program with the JIT and `-Xint`, `dotnet new`/`build`/`run`, and cargo's new, build, run and test, each fetching from a local server; `make runtimes-census` counts 64, 100 and 65 calls; `TestCensusJava`, `Dotnet`, `Rust`; the gaps by argument and by file written into the wave file for S03-S05.
+Surprise:  only one call had no handler (`get_mempolicy`, .NET's NUMA probe). The real gaps are in arguments and files: `membarrier`'s expedited commands, `madvise` advice accepted and ignored (`POPULATE_WRITE`, `DONTFORK`, `DONTDUMP`), and `/sys/devices/system/cpu/possible`, which .NET opened 215 times. The .NET SDK aborts at start without `libssl.so.3`, even for an offline `dotnet --version`, so `make runtimes` builds one.
+Learned:   a census of names is the cheap half; reading the strace for arguments and paths is what tells a slice its work. musl programs run on the glibc host through `/lib/ld-musl-x86_64.so.1` with `LD_LIBRARY_PATH` naming W30's musl libraries. A heredoc halves `\b` into a backspace byte, as it does other escapes: one turned `checkCensus`'s new regex into a pattern that never matched.
+Suite:     test-par under KVM, 175 jobs: 170 passed; the five failures were load (golang-smoke (4) and go-demo-smoke (1) a selftest sleep overslept, self-build-smoke (4) its boot timed out, 86box-smoke (1) its tone, dosbox-smoke (1) a pixel), and each passes alone; make runtimes-census found tkill on one .NET run (restart_syscall on another), both served, tkill added to census-dotnet.txt; it passes alone after (152.6 min wall).
+Next:      W44-S03, memory the runtimes ask for.
+
 ## 2026-12-05 — W44-S01: faults as Linux reports them
 Did:       `kernel/proc/faultinfo.go`: each fault's signal, `si_code` and `si_addr` as Linux gives them (`SEGV_MAPERR`/`SEGV_ACCERR` by whether an area is there, `SI_KERNEL` for #GP, `ILL_ILLOPN`, `FPE_INTDIV`, SIGBUS for #NP/#SS/#AC), the frame's `err`, `trapno` and `cr2`, and SIGBUS for a file page past the end; `user/rtpatterns.c` on the host and in `make ports-smoke`; `fault_test.go`.
 Surprise:  most of it was there: since W10 a fault reached its handler with `si_addr`, and `rt_sigreturn` took any register the handler set, RIP among them. Only the report was wrong: `si_code` always `SI_KERNEL`, `trapno` holding the code, `err` empty, and a page past a file's end read as zeros.

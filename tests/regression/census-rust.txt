@@ -1,0 +1,79 @@
+# System calls of Rust 1.100.1's x86_64-unknown-linux-musl host tools
+# (W44-S02, scripts/runtimes.sh): cargo new and run, then the census crate
+# of tests/runtimes/rust (a vendored path dependency) built --release,
+# run (threads, a channel, a file, an HTTP GET over std::net) and tested,
+# all --offline, linked by W30's cross GCC (not counted)
+# (tests/runtimes/rust.sh).
+# Name and Linux x86-64 number, from tests/regression/census-runtimes.sh
+# (make runtimes-census: strace -f on the host, the musl build through
+# /lib/ld-musl-x86_64.so.1; only the runtime's own processes and the
+# programs it built, census-own.py). kernel/proc's TestCensusRust fails if a
+# listed call has no handler, unless its line names the slice or wave
+# that adds it ("later W44-S03", "later W46"). A handler is not a
+# whole answer: what Burrow serves differently is listed in
+# docs/04-plan/waves/WAVE-44-runtime-groundwork.md (S02's gaps).
+access 21
+arch_prctl 158
+brk 12
+chdir 80
+clone 56
+close 3
+connect 42
+dup2 33
+exit 60
+exit_group 231
+fcntl 72
+flock 73
+fork 57
+fstat 5
+fsync 74
+ftruncate 77
+futex 202
+getcwd 79
+getdents64 217
+getegid 108
+geteuid 107
+getgid 104
+getpid 39
+getrandom 318
+gettid 186
+getuid 102
+ioctl 16
+linkat 265
+lseek 8
+lstat 6
+membarrier 324
+mkdir 83
+mmap 9
+mprotect 10
+mremap 25
+munmap 11
+open 2
+openat 257
+pipe2 293
+poll 7
+prctl 157
+pread64 17
+pwrite64 18
+read 0
+readlink 89
+recvfrom 45
+rename 82
+restart_syscall 219
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+sched_getaffinity 204
+sched_yield 24
+sendto 44
+set_tid_address 218
+sigaltstack 131
+socket 41
+socketpair 53
+stat 4
+tkill 200
+unlink 87
+unlinkat 263
+utimensat 280
+wait4 61
+write 1

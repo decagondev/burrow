@@ -1,0 +1,10 @@
+# W44-S02's Rust census program: threads, a file, an HTTP GET over
+# std::net, and a test; its one dependency is vendored as a path crate so
+# cargo needs no network. Docs: docs/04-plan/waves/WAVE-44-runtime-groundwork.md.
+[package]
+name = "census"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+mixer = { path = "vendor/mixer" }

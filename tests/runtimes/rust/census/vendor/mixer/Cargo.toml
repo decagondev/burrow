@@ -1,0 +1,5 @@
+# The census program's vendored dependency (W44-S02).
+[package]
+name = "mixer"
+version = "0.1.0"
+edition = "2024"

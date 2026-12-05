@@ -32,10 +32,14 @@ func TestCensusSdl(t *testing.T)       { checkCensus(t, "census-sdl.txt") }     
 func TestCensusPod(t *testing.T)       { checkCensus(t, "census-pod.txt") }       // W41-S01
 func TestCensusUtilLinux(t *testing.T) { checkCensus(t, "census-utillinux.txt") } // W42-S06
 func TestCensusGoTools(t *testing.T)   { checkCensus(t, "census-go-tools.txt") }  // W43-S01
+func TestCensusJava(t *testing.T)      { checkCensus(t, "census-java.txt") }      // W44-S02
+func TestCensusDotnet(t *testing.T)    { checkCensus(t, "census-dotnet.txt") }    // W44-S02
+func TestCensusRust(t *testing.T)      { checkCensus(t, "census-rust.txt") }      // W44-S02
 
-// laterSlice is a note naming the slice that adds a call ("later W41-S05"); a
-// slice named alone is where the call was first seen.
-var laterSlice = regexp.MustCompile(`later W\d+-S\d+`)
+// laterSlice is a note naming the slice that adds a call ("later W41-S05"),
+// or since W44-S02 the wave ("later W46": the runtimes' ports); a slice
+// named alone is where the call was first seen.
+var laterSlice = regexp.MustCompile(`later W\d+(-S\d+)?`)
 
 func checkCensus(t *testing.T, file string) {
 	f, err := os.Open("../../tests/regression/" + file)
