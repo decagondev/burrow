@@ -39,6 +39,14 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0152: a mapped file closed and unlinked on ext2 read freed blocks: SIGBUS at its first page
+- Found: 2026-12-05, W44-S06's first `runtime-groundwork-smoke`: `rtpatterns` run on the ext2 root stopped at its past-eof case with "FAIL zero after the end in the last page"; in `/tmp` (memfs), as `make ports-smoke` runs it, it passed. A probe that wrote 10 bytes, mapped the file, closed it and unlinked it died at its first read of the mapping on ext2 only.
+- Severity: major (any program that maps a file it wrote and then closes and removes it, a common temporary-file pattern, lost the mapping's bytes on an ext2 disk).
+- Root cause: a file open for writing keeps its bytes in shared contents (`wshare.go`) that the descriptions count; the mapping held the description, not the contents, so the close let the contents go. The unlink then found no open contents to read into memory and freed the file's ext2 blocks, and the mapping's first touch read through a block map that no longer had them: an error, so SIGBUS. On memfs the contents were the bytes themselves, so nothing was lost. Linux's mapping holds the inode.
+- Fix: `kernel/proc/shmhold.go`: an address space holds the contents of every written file its areas map, as one more opener (`written.hold`, released when no area maps it), beside the shared objects BUG-0039 made it hold; an unlink then detaches the contents into memory as for an open descriptor.
+- Regression: `TestBUG0152MappingHoldsAWrittenFile` (`kernel/proc`; it fails without the hold); `runtime-groundwork-smoke` runs rtpatterns on the ext2 root.
+- Lesson: a pattern test passed on one file system proves the pattern on that one: run it where the programs will keep their files.
+
 ### BUG-0151: ScummVM's Ctrl-Q dropped, so emu-demo-smoke and scummvm-smoke waited out their time (not a kernel bug)
 - Found: 2026-12-04, W43-S05's suite: emu-demo-smoke (four CPUs) and scummvm-smoke (one CPU) timed out; emu-demo-smoke timed out again alone. The screen dump showed Beneath a Steel Sky in its first room, the mouse moved: the game ran and took the earlier keys, but never quit.
 - Severity: minor (a test flake under load; nothing wrong in Burrow).

@@ -9,16 +9,26 @@ package proc
 // Now an address space holds one reference on every object its areas map,
 // whether or not a page is there yet, as a file mapping holds its file;
 // holdAreasLocked recomputes the set after any change to the areas.
+// BUG-0152: a file mapped from a description open for writing holds that
+// file's shared contents (wshare.go) the same way, as one more opener: a
+// file closed and then unlinked before its pages were touched had its
+// contents let go at the close, so the unlink freed the ext2 blocks under
+// the mapping and its first touch was SIGBUS. Held, the unlink reads them
+// into memory first, as for an open descriptor.
 // Never frees a frame itself: unref does, when nothing holds the object.
-// Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0039), WAVE-29-python.md.
+// Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0039, BUG-0152), WAVE-29-python.md.
 
-// holdAreasLocked makes m hold exactly the shared objects its areas map
-// (m.mu held, or m not yet shared).
+// holdAreasLocked makes m hold exactly the shared objects and the written
+// files its areas map (m.mu held, or m not yet shared).
 func (m *Mem) holdAreasLocked() {
 	now := map[*shmObj]bool{}
+	files := map[*wfile]bool{}
 	for _, a := range m.areas {
 		if a.shm != nil {
 			now[a.shm] = true
+		}
+		if w, ok := a.file.(*wfile); ok && w.w != nil {
+			files[w] = true
 		}
 	}
 	for o := range now {
@@ -26,10 +36,27 @@ func (m *Mem) holdAreasLocked() {
 			o.ref()
 		}
 	}
+	for w := range files {
+		if !m.filesHeld[w] {
+			w.w.hold(w.c)
+		}
+	}
 	for o := range m.shmHeld {
 		if !now[o] {
 			o.unref()
 		}
 	}
-	m.shmHeld = now
+	for w := range m.filesHeld {
+		if !files[w] {
+			w.w.release(w.c)
+		}
+	}
+	m.shmHeld, m.filesHeld = now, files
+}
+
+// hold makes a mapping one more sharer of c (BUG-0152); release ends it.
+func (w *written) hold(c *contents) {
+	w.wmu.Lock()
+	c.opens++
+	w.wmu.Unlock()
 }

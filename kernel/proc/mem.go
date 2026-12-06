@@ -31,7 +31,8 @@ type Mem struct {
 	refs  *frameRefs          // owners of shared frames, one table per family
 	sysv  map[uint64]*sysvSeg // SysV segments attached here, by address (W18-S04)
 
-	shmHeld map[*shmObj]bool // the shared objects its areas map, each held once (shmhold.go)
+	shmHeld   map[*shmObj]bool // the shared objects its areas map, each held once (shmhold.go)
+	filesHeld map[*wfile]bool  // the written files they map (BUG-0152)
 
 	Layout Layout // where execve put the stack, mmap, PIE and interpreter (W38-S05, layout.go)
 

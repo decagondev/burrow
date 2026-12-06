@@ -1092,6 +1092,18 @@ W43 puts the official Go 1.27.3 release on Burrow and has Burrow build itself.
 
 `make go-demo-smoke` (M43) builds the kernel and the Go user programs on Burrow, runs ten packages' tests, a module from the proxy and the cgo program, copies the kernel out, and boots it: its `uname -v` names the same commit. `make go-bench`: under KVM the kernel builds in 62 s cold (2.1 times the host's on 16 CPUs) and 9 s warm.
 
+### 7.29 Runtime groundwork (Wave 44)
+
+W44 does the kernel work the managed runtimes and Rust need before any of them is ported (Java W45, .NET W46, Rust W47, pencilled in), and proves each piece with a small C program that runs on the host's Linux first.
+
+- **Faults as Linux reports them** (`kernel/proc/faultinfo.go`): each vector's signal, `si_code` and `si_addr`, and the frame's `err`, `trapno` and `cr2`; a handler moves RIP and changes registers and `rt_sigreturn` takes them; SIGBUS past a file mapping's end. HotSpot's implicit null checks and safepoint polls and CoreCLR's managed exceptions are built on this.
+- **Censuses** (`scripts/runtimes.sh`, `make runtimes-census`): Temurin JDK 25, the .NET 10 SDK and Rust stable, all for musl, under the host's strace; every call is served or named with the wave that serves it.
+- **Memory** (`membarrier.go` over the nucleus's empty shootdown `nu_as_barrier`, `madvise.go`, `rangewalk.go`): a real process-wide barrier, Linux's `madvise`, reservations of hundreds of GiB that cost what is mapped.
+- **The system** (`getcpu.go`, `kernel/syscpu`, `/proc/net/if_inet6`): the CPUs, caches and nodes in `/sys/devices/system` as runtimes size their heaps and pools from them.
+- **Core dumps** (`coredump.go`, `corefile.go`, `corememory.go`, `corepattern.go`): an ELF core with Linux's notes while the other threads are held unanswered, `core_pattern`, `coredump_filter`, `RLIMIT_CORE` at Linux's 0.
+
+`user/rtpatterns`, `rtmemory` and `rtsystem` print the host's lines in `make ports-smoke`. `make runtime-groundwork-smoke` (M44) runs the first two on the ext2 root (where BUG-0152 showed: a mapping now holds a written file's contents), then a JDK trimmed to `java.base` by its own jlink (`scripts/javamin.sh`, the ext2 `JAVAMIN` disk at `/opt/java`, bin/java exempt from W^X for the code cache) says its version with class-data sharing and runs Hello with the JIT and `-Xint` with the host's output; `Hoard` runs out of heap under `-XX:+CrashOnOutOfMemoryError`, HotSpot writes `hs_err` and aborts, and gdb on Burrow opens the JVM's core.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

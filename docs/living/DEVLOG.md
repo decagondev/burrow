@@ -14,6 +14,21 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-05 — W44 done: M44, ready for the runtimes
+Did:       the wave: faults reported as Linux reports them (S01), the censuses of Temurin JDK 25, the .NET 10 SDK and Rust stable (S02), the memory calls they make (S03), the CPUs, caches and signals as they read them (S04), core dumps (S05), and the M44 demo, a trimmed JDK on Burrow (S06).
+Surprise:  that HotSpot ran on Burrow at its first boot: the version with class-data sharing, a JIT-compiled loop, a GC and a deliberate crash with hs_err and a core, with no change for Java itself; the one bug the demo found was in a C pattern program run where it had never run before (BUG-0152).
+Learned:   proving the groundwork with small C programs on the host's Linux first made each slice's failures plain; the runtimes then had little left to find. Their own test suites in W45-W47 are the real census.
+Next:      the next wave to be chosen with the user (W45 Java, W46 .NET, W47 Rust pencilled in).
+Links:     M44, E43, BUG-0152, R-23
+
+## 2026-12-05 — W44-S06: M44
+Did:       `make runtime-groundwork-smoke`: burrow on go-unix.img (a fresh 512 MiB ext2 root, DEVDATA, the JAVAMIN and JAVATESTS disks) runs `tests/javamin/check.sh`: `rtpatterns` and `rtmemory` print the host's lines on the ext2 root; S02's JDK 25 trimmed to `java.base` with its CDS archives by `scripts/javamin.sh` (`make javamin`, 69 MB, `bin/java` exempt from W^X) says its version with `sharing` and runs `Hello` with the JIT and `-Xint` as on the host; `Hoard`'s `-XX:+CrashOnOutOfMemoryError` leaves hs_err and a core gdb on Burrow opens (13 threads); `JAVAMIN` mounts at `/opt/java` (`disks.go`). ARCHITECTURE.md §7.29, RISKS R-23.
+Surprise:  rtpatterns failed on the ext2 root (BUG-0152): a file written, mapped, closed and unlinked lost its blocks under the mapping, since only descriptions held a written file's contents; `/tmp` had hidden it. And the JVM's core (about 100 MB) filled the 64 MiB test root.
+Learned:   Java needed nothing from this slice: the groundwork was enough for HotSpot to start, share its archive, compile, collect and crash as on the host.
+Suite:     make ACCEL=kvm test-par: 179 jobs, 171 passed; self-build-smoke, mem-smoke, 86box-smoke, cache-demo-smoke, dosbox-smoke and go-demo-smoke (1 CPU; slow timers, a 60 s boot, a screen check, over 20 min), pod-demo-smoke (4, a rootless netns removal refused) and gdb-smoke (4, the pre-existing "free memory: device or resource busy" line printed into a compared line) were load or races and pass alone; make test-go, docs-check and keys-lint pass.
+Next:      W44's exit.
+Links:     M44, E43, BUG-0152
+
 ## 2026-12-05 — W44-S05: core dumps
 Did:       core dumps as Linux's `do_coredump` (`kernel/proc/coredump.go`): a process ended by a signal whose default action dumps core writes an ELF core first, when `RLIMIT_CORE` (now Linux's default, 0 soft) allows a page, it is dumpable and `/proc/sys/kernel/core_pattern` (`procfs/core.go`, "core" at boot, Linux's specifiers in `corepattern.go`, no pipes) names a file; the other threads are interrupted and held unanswered while it is written (the dispatcher drops a dumping process's requests, the quick paths decline), so each thread's registers are read once it stops; `corefile.go` builds the header, the PT_LOADs and the notes in Linux's order (NT_PRSTATUS and NT_FPREGSET per thread, NT_PRPSINFO, NT_SIGINFO, NT_AUXV kept by `BuildStack`, NT_FILE); `corememory.go` picks the bytes as `/proc/<pid>/coredump_filter` (0x33, kept by fork and execve) and `MADV_DONTDUMP` say, never filling a page (holes for untouched ones); the file is 0600 as the process, never through a link or over another's file, cut at the limit; `WCOREDUMP` and `CLD_DUMPED` after. `make core-smoke` (`tests/core/coretest.c`, `check.sh`): gdb on Burrow reads a three-thread SIGSEGV core, and the host's gdb reads the copy debugfs takes out, with the same frames as Linux's core of the same program.
 Surprise:  the first smoke found the MADV_DONTDUMP page's text in the core: sprintf had left a copy on the stack, which Linux's core of the same program holds too when nothing overwrites it; the test now writes the secret a byte at a time. And `rm -f core*` takes `coretest` with it.

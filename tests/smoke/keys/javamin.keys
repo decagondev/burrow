@@ -1,0 +1,22 @@
+# The M44 demo (W44-S06, make runtime-groundwork-smoke): burrow logs in on
+# the screen console of go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev
+# with gdb; JAVAMIN at /opt/java; JAVATESTS at /mnt). check.sh prints a
+# "jx:" line per check. Expect file: tests/smoke/expect/javamin.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo java-smo''ke: $(id -un)
+key ret
+wait java-smoke: burrow
+type sh /mnt/check.sh /mnt /opt/java/jdk /opt/dev/bin/gdb $HOME/java-work
+key ret
+wait jx: checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

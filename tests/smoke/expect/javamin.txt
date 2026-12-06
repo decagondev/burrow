@@ -1,0 +1,21 @@
+# Ordered markers for the M44 demo (W44-S06, make runtime-groundwork-smoke,
+# tests/smoke/keys/javamin.keys): a login, then tests/javamin/check.sh's
+# checks: rtpatterns and rtmemory as on the host, the trimmed JDK's version
+# and Hello with the JIT and with -Xint as on the host, Hoard's crash with
+# hs_err and a core, gdb on the core. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+ext2 volume "JAVAMIN" mounted at /opt/java
+burrow login: burrow
+java-smoke: burrow
+jx: rtpatterns ok
+jx: rtmemory ok
+jx: version ok
+jx: sharing ok
+hello from java 25.0.5.1
+jx: hello ok
+jx: hello-xint ok
+jx: crash ok
+jx: gdb (threads
+jx: checks done
+burrow> poweroff
