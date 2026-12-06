@@ -218,7 +218,11 @@ static void release_stack(struct thread *t) {
  * any other, and one that comes after the slot was freed or reused, just
  * waits for the id to leave the slot (BUG-0023: two kills of one thread at
  * once used to wait for ever on a slot the other had already freed). */
-void thread_join_id(struct thread *t, uint32_t id) {
+void thread_join_id(struct thread *t, uint32_t id) { thread_join_id_then(t, id, 0, 0); }
+
+/* The reaper calls before_free(arg) after the stack and before the slot is
+ * free, so every other joiner returns only after it (BUG-0153). */
+void thread_join_id_then(struct thread *t, uint32_t id, void (*before_free)(uint64_t), uint64_t arg) {
     for (;;) {
         uint64_t f = irq_save();
         spin_lock(&g_sched_lock);
@@ -228,6 +232,7 @@ void thread_join_id(struct thread *t, uint32_t id) {
         spin_unlock(&g_sched_lock);
         if (mine) {
             release_stack(t);
+            if (before_free) before_free(arg);
             spin_lock(&g_sched_lock);
             t->state = T_FREE;
             spin_unlock(&g_sched_lock);

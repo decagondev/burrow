@@ -39,6 +39,14 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0153: two kills of one thread: an exit freed its space while the thread still counted, leaking the process's memory
+- Found: 2026-12-06, W44-S06's suite: gdb-smoke's compared output had the kernel's `[proc] ERROR: pid 32: free memory: device or resource busy` printed into gdb's line; the same line was in a git-tests log of 2026-11-26.
+- Severity: major (rare, but each time a whole process's frames and page tables were never freed; seen under ptrace, where a tracer and the exit kill one thread at once).
+- Root cause: `uthread_kill` (`nucleus/uthread.c`) joined the thread and only then dropped its address space's thread count. A second kill of the same thread (BUG-0023) joined too and returned as soon as the slot was free, before the first kill's drop; when that second caller was the exit, `Mem.Close` freed the space at once and the nucleus refused it with `-EBUSY` (`uspace_destroy`), and the Go kernel kept every page.
+- Fix: `thread_join_id_then` (`nucleus/thread.c`) runs a step after the stack is released and before the slot is free; both kills join with `space_unref`, so whichever reaps the thread drops the count and every joiner returns after it.
+- Regression: ktest `bug0153_second_kill_waits_for_the_count` (`nucleus/ktest_killrace.c`, suite `user`): a kernel thread kills a ring-3 spinner, the test kills it second and frees the space at once, 100 times; it failed on one CPU and on four without the fix.
+- Lesson: a count dropped after a wait is not part of the wait: every other waiter can see the end before it.
+
 ### BUG-0152: a mapped file closed and unlinked on ext2 read freed blocks: SIGBUS at its first page
 - Found: 2026-12-05, W44-S06's first `runtime-groundwork-smoke`: `rtpatterns` run on the ext2 root stopped at its past-eof case with "FAIL zero after the end in the last page"; in `/tmp` (memfs), as `make ports-smoke` runs it, it passed. A probe that wrote 10 bytes, mapped the file, closed it and unlinked it died at its first read of the mapping on ext2 only.
 - Severity: major (any program that maps a file it wrote and then closes and removes it, a common temporary-file pattern, lost the mapping's bytes on an ext2 disk).

@@ -216,29 +216,26 @@ long uthread_reply(uint64_t tid, long result) {
     spin_unlock_irqrestore(&g_lock, fl);
     return rc;
 }
+static void space_unref(uint64_t as) { uspace_thread_ref(as, -1); }
 
 /* Kills a user thread and returns once it is gone. Two kills of one thread
- * at once (BUG-0023): the first joins it and drops its address space's
- * thread count; the second only waits for the join to finish, so neither
- * happens twice and neither caller returns while the thread still runs. */
+ * at once (BUG-0023) both join it; the one that reaps drops its address
+ * space's thread count before the slot is free, so neither returns while the
+ * thread still counts in its space (BUG-0153). */
 long uthread_kill(uint64_t tid) {
     uint64_t fl = spin_lock_irqsave(&g_lock);
     struct thread *t = find_user(tid);
     if (!t) { spin_unlock_irqrestore(&g_lock, fl); return -ESRCH; }
     uint32_t id = thread_id(t);
-    if (t->killed) {                                    /* another kill owns the join */
-        spin_unlock_irqrestore(&g_lock, fl);
-        thread_join_id(t, id);                          /* returns when that join freed it */
-        return 0;
-    }
-    t->killed = 1;
-    if (t->req_state == REQ_QUEUED) unlink_req(t);      /* Go must not take it any more */
-    thread_wake(t);                                     /* if it waits for an answer */
-    thread_poke(t);                                     /* if it runs on another CPU */
     uint64_t as = t->uspace;
+    if (!t->killed) {                                   /* else another kill began first */
+        t->killed = 1;
+        if (t->req_state == REQ_QUEUED) unlink_req(t);  /* Go must not take it any more */
+        thread_wake(t);                                 /* if it waits for an answer */
+        thread_poke(t);                                 /* if it runs on another CPU */
+    }
     spin_unlock_irqrestore(&g_lock, fl);
-    thread_join_id(t, id);              /* it leaves at its next pass through the kernel */
-    uspace_thread_ref(as, -1);
+    thread_join_id_then(t, id, space_unref, as);        /* whichever join reaps it unrefs */
     return 0;
 }
 

@@ -98,6 +98,7 @@ int kt_uthread_fault_resumes(void);
 int kt_uthread_interrupt(void);
 int kt_uthread_fork_exec(void);
 int kt_bug0060_regs_of_a_killed_thread(void);
+int kt_bug0153_second_kill_waits_for_the_count(void);
 int kt_uthread_xstate(void);   /* W35-S02: ktest_xstate.c */
 int kt_uthread_int3(void);
 int kt_uthread_start_held(void);

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-06 — BUG-0153: two kills of one thread leaked a process's memory
+Did:       found why "free memory: device or resource busy" broke gdb-smoke's compare: the second of two kills of one thread returned before the first had dropped the address space's thread count, so the exit's free of the space was refused and its memory kept. The reaper now drops the count before the slot is free (`thread_join_id_then`), whichever kill reaps; ktest `bug0153_second_kill_waits_for_the_count`.
+Surprise:  my first fix left the plain join on the second kill: when that one reaped, the count was never dropped at all; the ktest caught it.
+Learned:   a ktest that races two real kills 100 times fails reliably even on one CPU.
+Suite:     make ACCEL=kvm test-par: 179 jobs, 171 passed, and no "free memory" line in any log; oci-smoke, storage-smoke (the timing selftests), amiberry-smoke, dosbox-smoke and pod-smoke (1 CPU), pod-smoke and doom-smoke (4; pod-smoke's first boot ran out of time while podman was still working) were load and pass alone; debug-demo-smoke passed on the suite's own second try. test-go, docs-check and keys-lint pass.
+Next:      the next wave, to be chosen with the user.
+Links:     BUG-0153, BUG-0023
+
 ## 2026-12-05 — W44 done: M44, ready for the runtimes
 Did:       the wave: faults reported as Linux reports them (S01), the censuses of Temurin JDK 25, the .NET 10 SDK and Rust stable (S02), the memory calls they make (S03), the CPUs, caches and signals as they read them (S04), core dumps (S05), and the M44 demo, a trimmed JDK on Burrow (S06).
 Surprise:  that HotSpot ran on Burrow at its first boot: the version with class-data sharing, a JIT-compiled loop, a GC and a deliberate crash with hs_err and a core, with no change for Java itself; the one bug the demo found was in a C pattern program run where it had never run before (BUG-0152).

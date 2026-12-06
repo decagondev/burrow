@@ -92,6 +92,7 @@ void thread_join(struct thread *t);            /* waits for T_DEAD, then frees i
 /* The same for thread id, which slot t held when the caller found it; a
  * slot already freed or reused means another joiner was first (BUG-0023). */
 void thread_join_id(struct thread *t, uint32_t id);
+void thread_join_id_then(struct thread *t, uint32_t id, void (*before_free)(uint64_t), uint64_t arg);
 void thread_set_fs_base(struct thread *t, uint64_t fs);
 
 /* For blocking primitives (futex.c). Call with interrupts OFF. */
