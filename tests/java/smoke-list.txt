@@ -1,0 +1,16 @@
+# smoke-list.txt - a few of OpenJDK's tests that make java-smoke runs through
+# jtreg on Burrow (W45-S02): quick ones that passed on the host, one or two
+# per part of the kernel the full list reaches (processes, a pipeline,
+# zombies, locks parked, a selector, file appends from many threads, a
+# mapping of a truncated file, inotify, a signal). Format as jtreg-list.txt.
+# Docs: docs/04-plan/waves/WAVE-45-java.md (S02).
+jdk/java/lang/ProcessBuilder/PipelineTest.java
+jdk/java/lang/ProcessBuilder/Zombies.java
+jdk/java/util/concurrent/locks/LockSupport/ParkLoops.java
+jdk/java/nio/channels/Selector/SelectAfterRead.java
+jdk/java/nio/channels/FileChannel/AtomicAppend.java
+jdk/java/nio/MappedByteBuffer/Truncate.java
+jdk/java/nio/file/WatchService/SensitivityModifier.java
+jdk/java/net/ServerSocket/ImplAccept.java
+hotspot/jtreg/runtime/signal/TestSigstop.java
+hotspot/jtreg/gc/TestFillerObjectInstantiation.java

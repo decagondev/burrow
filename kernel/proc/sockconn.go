@@ -46,6 +46,7 @@ func sysConnectFn(t *Thread, a [6]uint64) (int64, bool) {
 		if e := p.socketNode(key); e != 0 {
 			return ok(e)
 		}
+		key = p.nodeKey(key) // BUG-0155
 	}
 	l := p.sys.names.lookup(key)
 	if l == nil {

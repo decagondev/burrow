@@ -1,0 +1,28 @@
+# Ordered markers for Java on Burrow (W45-S02, make java-smoke,
+# tests/smoke/keys/java.keys): a login with JAVA_HOME from the JAVADATA
+# disk, then tests/java/check.sh's checks, each as on the host: javac,
+# Census with the JIT, C1 and -Xint, Gc under five collectors, a jar,
+# jshell, jps, jcmd, a SIGQUIT thread dump, jtreg's smoke list. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "JAVADATA" mounted at /opt/java
+ext2 volume "JAVASUITE" mounted at /opt/jtreg
+burrow login: burrow
+java-smoke: burrow /opt/java/jdk
+jv: javac ok
+jv: census ok
+jv: census-c1 ok
+jv: census-xint ok
+jv: gc-Serial ok
+jv: gc-Parallel ok
+jv: gc-G1 ok
+jv: gc-Z ok
+jv: gc-Shenandoah ok
+jv: jar ok
+jv: jshell ok
+jv: jps ok
+jv: jcmd ok
+jv: jcmd-threads ok
+jv: sigquit ok
+jv: jtreg ok
+jv: checks done
+burrow> poweroff

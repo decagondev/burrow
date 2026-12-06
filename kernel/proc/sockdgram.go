@@ -51,6 +51,7 @@ func (p *Process) dgramTarget(s *sockEnd, toVA, toLen uint64) (*sockEnd, int64) 
 			if e := p.socketNode(k); e != 0 {
 				return nil, e
 			}
+			k = p.nodeKey(k) // BUG-0155
 		}
 		key = k
 	} else {
@@ -144,6 +145,7 @@ func (p *Process) connectDgram(s *sockEnd, name, key string) int64 {
 		if e := p.socketNode(key); e != 0 {
 			return e
 		}
+		key = p.nodeKey(key) // BUG-0155
 	}
 	if name != "" {
 		dst := p.sys.names.lookup(key)

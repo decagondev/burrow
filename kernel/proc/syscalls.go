@@ -191,7 +191,8 @@ func sysReadFn(t *Thread, a [6]uint64) (int64, bool) {
 	if err := p.mem.CopyOut(a[1], b); err != nil {
 		return ok(errno(err))
 	}
-	return ok(int64(len(b)))
+	n := t.readRest(a[0], a[1], a[2], uint64(len(b))) // BUG-0154: a regular file reads to the count
+	return ok(int64(n))
 }
 
 // readv: one read of the iovecs' total length, scattered over them (W11:

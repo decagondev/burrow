@@ -1,0 +1,22 @@
+# Java on Burrow (W45-S02, make java-smoke): burrow logs in on the screen
+# console of go-unix.img (a fresh ext2 root; JAVADATA at /opt/java;
+# JAVASUITE at /opt/jtreg; JAVATESTS at /mnt). check.sh prints a "jv:"
+# line per check. Expect file: tests/smoke/expect/java.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo java-smo''ke: $(id -un) $JAVA_HOME
+key ret
+wait java-smoke: burrow /opt/java/jdk
+type sh /mnt/check.sh /mnt /opt/jtreg $HOME/java-work
+key ret
+wait jv: checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

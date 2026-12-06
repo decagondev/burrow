@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-06 — W45-S01, S02: the JDK disk, jtreg, Java on Burrow
+Did:       S01: `make java` (the JAVADATA disk: the whole pinned Temurin JDK 25 for musl, 29 launchers marked wxneeded, `/opt/java/jdk/bin` in PATH), `make jtreg` (Adoptium's test image and the JDK's test sources for the same release, jtreg 8.3 built from its pinned tag, W30's musl libstdc++ beside them for the C++ natives), `tests/java/jtreg-list.txt` (4,150 test files chosen for reach: processes, threads, locks, nio, net, io, zip, HotSpot's runtime and gc, attach and dcmd), `tests/java/run-jtreg.sh` and `make java-host-tests`: 3,861 of 3,871 pass on the host (the first run, 8 at a time in 105 min, then its 193 failures again once the natives found libstdc++; the 10 left are WSL's: ulimit -c, direct I/O, a timeout). The census grew a ZGC run, a jar, jshell and jcmd: 22 calls more, all served. S02: `make java-smoke` (JAVADATA, the 1 GiB ext2 JAVASUITE disk at /opt/jtreg, JAVATESTS): javac, Census with the JIT, C1 and -Xint, Gc under Serial, Parallel, G1, ZGC and Shenandoah, a jar, jshell, jps, jcmd, a SIGQUIT thread dump and ten of OpenJDK's tests through jtreg, each as on the host; 3.5 min on one CPU. One commit for both slices: their Makefile and disks.go changes are one block.
+Surprise:  Java needed three kernel changes and found two bugs at its first full boot: ZGC commits its heap by fallocate on a memfd (ENODEV until now: `shmalloc.go` commits the frames and zeroes punched holes), Serial and Parallel lost their archived heap to a read cut at 1 MiB (BUG-0154), and jcmd was refused because HotSpot renames its attach socket into place (BUG-0155).
+Learned:   the host's own run is the reference only once its environment is right: 184 of its 193 failures were the test image's C++ natives not finding libstdc++, which would have hidden the same tests on Burrow.
+Suite:     make ACCEL=kvm test-par: 181 jobs (java-smoke on 4 CPUs and on 1 among them, both passed), 176 passed; virtio-smoke (4; kilo waited for keys lost under load), self-build-smoke (4), 86box-smoke, dosbox-smoke and go-demo-smoke (1, a hang) were load and pass alone. test-go, docs-check and keys-lint pass.
+Next:      W45-S03, OpenJDK's tests on Burrow: lang, concurrency and HotSpot.
+Links:     BUG-0154, BUG-0155, PIT-193, PIT-196
+
 ## 2026-12-06 — BUG-0153: two kills of one thread leaked a process's memory
 Did:       found why "free memory: device or resource busy" broke gdb-smoke's compare: the second of two kills of one thread returned before the first had dropped the address space's thread count, so the exit's free of the space was refused and its memory kept. The reaper now drops the count before the slot is free (`thread_join_id_then`), whichever kill reaps; ktest `bug0153_second_kill_waits_for_the_count`.
 Surprise:  my first fix left the plain join on the second kill: when that one reaped, the count was never dropped at all; the ktest caught it.

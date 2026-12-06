@@ -27,15 +27,7 @@ func sysPreadFn(p *Process, a [6]uint64) (int64, bool) {
 	if !isR {
 		return ok(-int64(syscall.ESPIPE))
 	}
-	b := make([]byte, min(a[2], maxIO))
-	n, err := r.ReadAt(b, int64(a[3]))
-	if err != nil && err != io.EOF {
-		return ok(errno(err))
-	}
-	if err := p.mem.CopyOut(a[1], b[:n]); err != nil {
-		return ok(errno(err))
-	}
-	return ok(int64(n))
+	return ok(p.preadAll(r, a[1], a[2], int64(a[3]))) // BUG-0154: past maxIO in pieces (readfull.go)
 }
 
 // pwrite64(fd, buf, count, offset).
@@ -166,7 +158,9 @@ func sysPwritevFn(p *Process, a [6]uint64) (int64, bool) {
 // fallocate(fd, mode, offset, len) (W29-S03; posix_fallocate): mode 0
 // makes a regular file at least offset+len long, FALLOC_FL_KEEP_SIZE (1)
 // has nothing to reserve; punching or collapsing is EOPNOTSUPP. A pipe is
-// ESPIPE, another file that is not regular ENODEV, as Linux says.
+// ESPIPE, another file that is not regular ENODEV, as Linux says. A memfd
+// or /dev/shm object commits its frames and punches holes (W45-S02,
+// shmalloc.go).
 func sysFallocateFn(p *Process, a [6]uint64) (int64, bool) {
 	const keepSize = 1
 	f := p.fds.get(a[0])
@@ -176,7 +170,11 @@ func sysFallocateFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EBADF))
 	case off < 0 || n <= 0:
 		return ok(-int64(syscall.EINVAL))
-	case a[1]&^keepSize != 0:
+	}
+	if s, isShm := f.f.(*shmFile); isShm { // W45-S02: tmpfs's modes (shmalloc.go)
+		return ok(fallocateShm(s.o, a[1], off, n))
+	}
+	if a[1]&^keepSize != 0 {
 		return ok(-int64(syscall.EOPNOTSUPP))
 	}
 	switch w := f.f.(type) {

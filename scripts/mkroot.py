@@ -69,8 +69,9 @@ SUBIDS = 'burrow:100000:65536\n'
 # /opt/emu/bin (SDL's programs and the emulators); W41-S01: the PODDATA
 # disk's pod.env and /opt/pod/bin (podman, nft); W41-S09: XDG_RUNTIME_DIR,
 # the run directory busybox login makes in /run (login-rundir.patch);
-# W43-S01: the GODATA disk's go.env and /opt/go/bin (the go command).
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env; do
+# W43-S01: the GODATA disk's go.env and /opt/go/bin (the go command);
+# W45-S01: the JAVADATA (or JAVAMIN) disk's java.env and /opt/java/jdk/bin.
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -89,6 +90,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/emu/bin ] && PATH=$PATH:/opt/emu/bin
 [ -d /opt/pod/bin ] && PATH=$PATH:/opt/pod/bin
 [ -d /opt/go/bin ] && PATH=$PATH:/opt/go/bin
+[ -d /opt/java/jdk/bin ] && PATH=$PATH:/opt/java/jdk/bin
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
 export PATH
 d=/run/user/$(id -u)

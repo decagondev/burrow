@@ -84,22 +84,25 @@ const rootLabel = "BURROWROOT"
 // ports' disk, W24-S01; Python's, W29-S01; the toolchain's, ext2, W30-S01;
 // GTK's, ext2, W32-S02; the developer tools', ext2, W34-S01; SDL's and the
 // emulators', ext2, W40-S01; the user's own ROMs, which Burrow never
-// ships: 86Box's VGA BIOS, Kickstarts, W40-S09; the Go toolchain's, ext2, W43-S01; the trimmed JDK's, ext2, W44-S06).
+// ships: 86Box's VGA BIOS, Kickstarts, W40-S09; the Go toolchain's, ext2, W43-S01; the trimmed JDK's, ext2, W44-S06; the whole JDK's and
+// OpenJDK's tests with jtreg, ext2, W45).
 var dataDisks = map[string]struct{ point, env string }{
-	"QTDATA":   {"opt/qt", "opt/qt/qt.env"},
-	"X11DATA":  {"opt/x11", "opt/x11/x11.env"},
-	"NETDATA":  {"opt/net", "opt/net/net.env"},
-	"PYDATA":   {"opt/python", "opt/python/python.env"},
-	"GCCDATA":  {"opt/gcc", "opt/gcc/gcc.env"},
-	"PYDYN":    {"opt/pydyn", "opt/pydyn/pydyn.env"},
-	"NODEDATA": {"opt/node", "opt/node/node.env"},
-	"GTKDATA":  {"opt/gtk", "opt/gtk/gtk.env"},    // W32-S02
-	"DEVDATA":  {"opt/dev", "opt/dev/dev.env"},    // W34-S01
-	"EMUDATA":  {"opt/emu", "opt/emu/emu.env"},    // W40-S01
-	"USERROMS": {"opt/roms", "opt/roms/roms.env"}, // W40-S09
-	"PODDATA":  {"opt/pod", "opt/pod/pod.env"},    // W41-S01
-	"GODATA":   {"opt/go", "opt/go/go.env"},       // W43-S01
-	"JAVAMIN":  {"opt/java", "opt/java/java.env"}, // W44-S06
+	"QTDATA":    {"opt/qt", "opt/qt/qt.env"},
+	"X11DATA":   {"opt/x11", "opt/x11/x11.env"},
+	"NETDATA":   {"opt/net", "opt/net/net.env"},
+	"PYDATA":    {"opt/python", "opt/python/python.env"},
+	"GCCDATA":   {"opt/gcc", "opt/gcc/gcc.env"},
+	"PYDYN":     {"opt/pydyn", "opt/pydyn/pydyn.env"},
+	"NODEDATA":  {"opt/node", "opt/node/node.env"},
+	"GTKDATA":   {"opt/gtk", "opt/gtk/gtk.env"},       // W32-S02
+	"DEVDATA":   {"opt/dev", "opt/dev/dev.env"},       // W34-S01
+	"EMUDATA":   {"opt/emu", "opt/emu/emu.env"},       // W40-S01
+	"USERROMS":  {"opt/roms", "opt/roms/roms.env"},    // W40-S09
+	"PODDATA":   {"opt/pod", "opt/pod/pod.env"},       // W41-S01
+	"GODATA":    {"opt/go", "opt/go/go.env"},          // W43-S01
+	"JAVAMIN":   {"opt/java", "opt/java/java.env"},    // W44-S06
+	"JAVADATA":  {"opt/java", "opt/java/java.env"},    // W45-S01
+	"JAVASUITE": {"opt/jtreg", "opt/jtreg/jtreg.env"}, // W45-S02: OpenJDK's tests, no variables
 }
 
 // mountData mounts every data disk (hdb, and since W15-S06 the secondary

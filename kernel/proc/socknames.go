@@ -196,6 +196,9 @@ func sysBindFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(e)
 	}
 	s.name = name
+	if name[0] != 0 {
+		key = p.nodeKey(key) // BUG-0155: the node, not the path (socknode.go)
+	}
 	p.sys.names.set(key, s)
 	return ok(0)
 }

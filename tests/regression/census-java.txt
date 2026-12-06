@@ -2,7 +2,8 @@
 # scripts/runtimes.sh): javac compiling tests/runtimes/java/Census.java, then
 # java running it with the JIT and with -Xint (four threads, a virtual
 # thread, a hot loop, a file, an HTTP GET over java.net.http), and java
-# -version (tests/runtimes/java.sh).
+# -version (tests/runtimes/java.sh); since W45-S01 also java with ZGC, a
+# jar, jshell, and jcmd attached to a waiting JVM (tests/runtimes/java/Idle.java).
 # Name and Linux x86-64 number, from tests/regression/census-runtimes.sh
 # (make runtimes-census: strace -f on the host, the musl build through
 # /lib/ld-musl-x86_64.so.1; only the runtime's own processes and the
@@ -11,45 +12,61 @@
 # that adds it ("later W44-S03", "later W46"). A handler is not a
 # whole answer: what Burrow serves differently is listed in
 # docs/04-plan/waves/WAVE-44-runtime-groundwork.md (S02's gaps).
+accept 43
 access 21
 arch_prctl 158
+bind 49
 brk 12
+chmod 90
+chown 92
 clock_gettime 228
 clone 56
 close 3
 connect 42
+dup2 33
 epoll_create1 291
 epoll_ctl 233
 epoll_pwait 281
 eventfd2 290
 exit 60
 exit_group 231
+fallocate 285
 fchdir 81
+fchmod 91
 fcntl 72
 flock 73
 fstat 5
+fstatfs 138
 ftruncate 77
 futex 202
+get_mempolicy 239
 getcwd 79
 getdents64 217
+getegid 108
 geteuid 107
 getpid 39
+getppid 110
 getrusage 98
 getsockname 51
 getsockopt 55
 gettid 186
 getuid 102
 ioctl 16
+kill 62
+listen 50
 lseek 8
 lstat 6
 madvise 28
 membarrier 324
+memfd_create 319
 mkdir 83
 mmap 9
 mprotect 10
 munmap 11
 nanosleep 35
 open 2
+pipe 22
+pipe2 293
 poll 7
 prctl 157
 pread64 17
@@ -57,13 +74,17 @@ prlimit64 302
 read 0
 readlink 89
 readv 19
+recvfrom 45
+rename 82
+restart_syscall 219
 rt_sigaction 13
 rt_sigprocmask 14
 rt_sigreturn 15
 sched_getaffinity 204
 sched_yield 24
-setsockopt 54
+sendto 44
 set_tid_address 218
+setsockopt 54
 shutdown 48
 socket 41
 socketpair 53
@@ -73,5 +94,7 @@ statx 332
 sysinfo 99
 uname 63
 unlink 87
+utimensat 280
+wait4 61
 write 1
 writev 20
