@@ -309,12 +309,12 @@ Why: a port that fails on Burrow is debugged today by reproducing it on the host
 
 
 ## E36 Managed runtimes: Java and .NET
-*Exit: a JVM and .NET run, compile and serve on Burrow, from the official musl builds.* [pencilled in (the user, 2026-12-05): F01 in W44's groundwork, Java (F02) as W45, .NET (F03) as W46; F04 done as W43]
+*Exit: a JVM and .NET run, compile and serve on Burrow, from the official musl builds.* [pencilled in (the user, 2026-12-05): F01 in W44's groundwork (done), Java (F02) as W45 (planned 2026-12-06: `docs/04-plan/waves/WAVE-45-java.md`), .NET (F03) as W46; F04 done as W43]
 
 Why: two more languages people use, and both shapes are known: OpenJDK has supported musl since JDK 16 (Alpine; Adoptium ships musl builds), .NET is MIT-licensed with an official `linux-musl-x64` target, and Burrow runs dynamic musl programs (W18) with a JIT, many threads and big reservations proved by Node (W31). The prebuilt tarballs on a disk of their own, not built from source.
 
 - [ ] E36.F01 As a kernel dev, I want a page fault delivered to a program's SIGSEGV handler with the fault address and registers it may change before resuming, so that runtimes that use faults (HotSpot's null checks and safepoint polls, CoreCLR's NullReferenceException) work. (The shared hard part: whichever runtime comes first does it.) [moved into E43, W44]
-- [ ] E36.F02 As a developer, I want a JDK (jlink-trimmed) running, `javac` compiling on Burrow, its census and part of its own tests, so that Java programs run. (Watch: class-space address hints below 32 GiB; `-XX:-UsePerfData`, as writable shared file mappings are later.) [W45, pencilled in]
+- [ ] E36.F02 As a developer, I want the full JDK 25 (Temurin for musl) running, `javac`, `jshell` and Maven building offline on Burrow, every collector, HTTPS out and a server the host fetches from, a Swing program in dwm, and OpenJDK's own jtreg tests from a list chosen for kernel reach compared case by case with the host, so that Java programs run and the JVM tests the kernel. (Decided 2026-12-06: Temurin binaries with Adoptium's test image, not an OpenJDK build; Maven, not Gradle; Swing in the wave's last slices.) [W45]
 - [ ] E36.F03 As a developer, I want the .NET SDK running `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, and a Kestrel server the host fetches from, so that C# programs run. (Needs a shared OpenSSL 3 for HTTPS, ICU or invariant globalization, telemetry off; W^X double mapping over memfd, or `DOTNET_EnableWriteXorExecute=0`.) [W46, pencilled in]
 - [x] E36.F04 As a developer, I want the Go toolchain on Burrow (the official linux-amd64 release, static Go binaries, on a `GODATA` disk at `/opt/go`, `CGO_ENABLED=0`), its census, and `go build`, `go test` and `go vet` on a small module compared with the host's, so that Go programs are built on Burrow; then Burrow's own Go kernel (`kernel/cmd/kernel`, vendored) built on Burrow and matching the host's build byte for byte. About one to three slices, the cheapest language here: nothing to build, no C toolchain. (Watch: `flock` is granted, not kept, so two `go` commands sharing the build cache may need real locks; modules offline with `-mod=vendor` or from a local proxy on the host, like W31's npm registry; BUG-0104's fault cost slows builds. Added 2026-11-26.) [W43]
 - Later: Maven or Gradle offline · building either runtime from source.
@@ -379,15 +379,15 @@ Why: every pixel Burrow draws today is the CPU's (Mesa's llvmpipe since W40), so
 - Later: the Radeons on the same DRM interface (`amdgpu` with its firmware) · virtio-gpu and virgl under QEMU (E40's later list) · Vulkan.
 
 ## E43 Runtime groundwork
-*Exit: the kernel work Java, .NET and Rust need, done once before any is ported: faults reported to handlers as Linux reports them, the three runtimes' census calls served or named, core dumps, and C programs doing each runtime's tricks passing on Burrow as on Linux.* [W44, next (the user, 2026-12-05: groundwork first, then W45 Java, W46 .NET, W47 Rust, pencilled in); `waves/WAVE-44-runtime-groundwork.md`]
+*Exit: the kernel work Java, .NET and Rust need, done once before any is ported: faults reported to handlers as Linux reports them, the three runtimes' census calls served or named, core dumps, and C programs doing each runtime's tricks passing on Burrow as on Linux.* [W44, done 2026-12-06 (the user, 2026-12-05: groundwork first, then W45 Java, W46 .NET, W47 Rust, pencilled in); `waves/WAVE-44-runtime-groundwork.md`]
 
 Why: each big port so far found its kernel gaps one at a time in the middle of the port (Python 13 bugs, Node about 10). Finding the three runtimes' gaps together, from censuses on the host and small programs that copy their tricks, does the risky kernel work once and tested alone, and leaves the port waves shorter.
 
-- [ ] E43.F01 As a kernel dev, I want faults reported to a program's handler with Linux's `si_code`, `sigcontext` and the registers it changes taken on resuming (E36.F01), stack overflow onto `sigaltstack`, so that HotSpot, CoreCLR and Rust's runtime handle their own faults. [W44-S01]
-- [ ] E43.F02 As a kernel dev, I want the JDK, the .NET SDK and `rustc`/`cargo` censused on the host, so that every call they make is served or named with its wave before they arrive. [W44-S02]
-- [ ] E43.F03 As a kernel dev, I want what they ask of memory and threads (`membarrier`, huge `PROT_NONE` reservations, `madvise`, W^X double mappings, `getcpu`, cgroup limits read their way), so that they start and run. [W44-S03, S04]
-- [ ] E43.F04 As a kernel dev, I want core dumps gdb reads (E37.F07's cores, brought forward), so that a crashed runtime is examined afterwards, not rerun. [W44-S05]
-- [ ] E43.F05 As a kernel dev, I want `user/rtpatterns` and a trimmed JDK's `java -version` and Hello on Burrow, so that the groundwork is shown before W45. [W44-S06]
+- [x] E43.F01 As a kernel dev, I want faults reported to a program's handler with Linux's `si_code`, `sigcontext` and the registers it changes taken on resuming (E36.F01), stack overflow onto `sigaltstack`, so that HotSpot, CoreCLR and Rust's runtime handle their own faults. [W44-S01]
+- [x] E43.F02 As a kernel dev, I want the JDK, the .NET SDK and `rustc`/`cargo` censused on the host, so that every call they make is served or named with its wave before they arrive. [W44-S02]
+- [x] E43.F03 As a kernel dev, I want what they ask of memory and threads (`membarrier`, huge `PROT_NONE` reservations, `madvise`, W^X double mappings, `getcpu`, cgroup limits read their way), so that they start and run. [W44-S03, S04]
+- [x] E43.F04 As a kernel dev, I want core dumps gdb reads (E37.F07's cores, brought forward), so that a crashed runtime is examined afterwards, not rerun. [W44-S05]
+- [x] E43.F05 As a kernel dev, I want `user/rtpatterns` and a trimmed JDK's `java -version` and Hello on Burrow, so that the groundwork is shown before W45. [W44-S06]
 
 ## E42 Rust on Burrow
 *Exit: `rustc` and `cargo` run on Burrow, build real crates offline on every CPU, and run their tests against the host's results.* [W47, pencilled in (the user, 2026-12-05): after W44 groundwork, W45 Java and W46 .NET]
