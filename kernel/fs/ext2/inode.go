@@ -24,8 +24,9 @@ type inode struct {
 	fileACL      uint32 // an extended attribute block, counted in blocks512
 	ptr          [nPointers]uint32
 	raw          [nPointers * 4]byte // the pointers as stored: a fast link's target
-	atime, ctime uint32
-	mtime, dtime uint32
+	atime, ctime etime               // with their nanoseconds where the inode keeps them (etime.go, BUG-0157)
+	mtime        etime
+	dtime        uint32
 	flags        uint32
 }
 
@@ -38,7 +39,7 @@ func (f *FS) inode(ino uint32) (*inode, error) {
 	if ino == 0 || ino > f.sb.inodes {
 		return nil, fmt.Errorf("inode %d out of range", ino)
 	}
-	b := make([]byte, oldInodeSize)
+	b := make([]byte, f.sb.inodeSize) // the extra fields too (BUG-0157)
 	if _, err := f.r.ReadAt(b, f.inodeOffset(ino)); err != nil {
 		return nil, fmt.Errorf("inode %d: %w", ino, err)
 	}
@@ -48,12 +49,13 @@ func (f *FS) inode(ino uint32) (*inode, error) {
 		gid:  uint32(le.Uint16(b[iGID:])) | uint32(le.Uint16(b[iGIDHigh:]))<<16,
 		size: int64(le.Uint32(b[iSize:])), links: le.Uint16(b[iLinks:]),
 		blocks512: le.Uint32(b[iBlocks:]), fileACL: le.Uint32(b[iFileACL:]),
-		atime: le.Uint32(b[iAtime:]), ctime: le.Uint32(b[iCtime:]), mtime: le.Uint32(b[iMtime:]),
+		atime: etime{s: le.Uint32(b[iAtime:])}, ctime: etime{s: le.Uint32(b[iCtime:])}, mtime: etime{s: le.Uint32(b[iMtime:])},
 		dtime: le.Uint32(b[iDtime:]), flags: le.Uint32(b[iFlags:]),
 	}
 	if in.isReg() && f.sb.roCompat&roCompatLargeFile != 0 { // directories keep i_dir_acl there
 		in.size |= int64(le.Uint32(b[iSizeHigh:])) << 32
 	}
+	readExtraTimes(in, b)
 	copy(in.raw[:], b[iBlock:iBlock+len(in.raw)])
 	for i := range in.ptr {
 		in.ptr[i] = le.Uint32(in.raw[4*i:])
@@ -120,8 +122,6 @@ func (i fileInfo) Sys() any {
 
 // unix is an inode time: seconds since 1970, signed 32 bits (ext2's 128-byte
 // inode has nothing finer).
-func unix(t uint32) time.Time { return time.Unix(int64(int32(t)), 0).UTC() }
-
 // fileMode is i_mode as an fs.FileMode.
 func fileMode(m uint16) fs.FileMode {
 	mode := fs.FileMode(m & 0o777)

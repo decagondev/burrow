@@ -209,6 +209,7 @@ func TestDecodeCPU(t *testing.T) {
 
 func TestStatAndTasks(t *testing.T) {
 	f := testFS()
+	setNow(t, time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC).Add(125*time.Second+340*time.Millisecond))
 	want := "cpu  300 0 150 3000 0 0 0 0 0 0\ncpu0 200 0 100 1000 0 0 0 0 0 0\ncpu1 100 0 50 2000 0 0 0 0 0 0\n" +
 		"intr 0\nctxt 42\nbtime 1893553445\nprocesses 7\nprocs_running 1\nprocs_blocked 0\nsoftirq 0\n"
 	if got := read(t, f, "stat"); got != want {
@@ -275,6 +276,13 @@ func TestDescriptorsAndLinks(t *testing.T) {
 	m := read(t, f, "7/maps")
 	if !strings.HasPrefix(m, "00400000-00401000 r-xp 00000000 00:00 0 ") || !strings.HasSuffix(m, " [stack]\n") {
 		t.Errorf("maps =\n%s", m)
+	}
+	sm := read(t, f, "7/smaps") // W45-S03: each mapping's header line, then its sizes, as HotSpot parses them
+	for _, want := range []string{"00400000-00401000 r-xp 00000000 00:00 0 ", "/bin/sh\nSize:                  4 kB\n",
+		"KernelPageSize:        4 kB\n", "Swap:                  0 kB\n", "VmFlags: rd ex mr mw me\n", "VmFlags: rd wr mr mw me\n"} {
+		if !strings.Contains(sm, want) {
+			t.Errorf("smaps lacks %q:\n%s", want, sm)
+		}
 	}
 	if got, _ := f.ReadLink("mounts"); got != "self/mounts" {
 		t.Errorf("mounts -> %q", got)

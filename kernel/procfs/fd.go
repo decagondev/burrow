@@ -31,6 +31,7 @@ type Map struct {
 	Start, End, Offset uint64
 	Perms              string // "r-xp"
 	Name               string // a path, [heap], [stack], or ""
+	Rss                uint64 // bytes of it in memory (smaps.go, W45-S03)
 }
 
 // Mount is one line of mounts (and, since W39-S01, of mountinfo).
@@ -124,13 +125,18 @@ func (f *FS) fdNode(p *Proc, a fsattr.Attr, kind string, rest []string) (node, e
 func maps(p *Proc) string {
 	var b strings.Builder
 	for _, m := range p.Maps {
-		line := fmt.Sprintf("%08x-%08x %s %08x 00:00 0", m.Start, m.End, m.Perms, m.Offset)
-		if m.Name != "" {
-			line = fmt.Sprintf("%-72s %s", line, m.Name)
-		}
-		b.WriteString(line + "\n")
+		b.WriteString(mapLine(m) + "\n")
 	}
 	return b.String()
+}
+
+// mapLine is one mapping as maps (and each smaps header) shows it.
+func mapLine(m Map) string {
+	line := fmt.Sprintf("%08x-%08x %s %08x 00:00 0", m.Start, m.End, m.Perms, m.Offset)
+	if m.Name != "" {
+		line = fmt.Sprintf("%-72s %s", line, m.Name)
+	}
+	return line
 }
 
 // mounts is /proc/<pid>/mounts: "device point kind options 0 0".

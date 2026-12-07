@@ -6,6 +6,10 @@
 # the suite's lib (C++ runtime for the natives) in every test's
 # LD_LIBRARY_PATH, and its results summed into <work>/results.txt: one
 # "<test> <status>" line per test, which tests/java/compare.py reads.
+# Burrow's uname names the system Burrow, so Java's os.name is "Burrow":
+# jtreg and every test VM get -Dos.name=Linux, so `@requires os.family ==
+# "linux"` selects the tests it selects on Linux and tests take their Linux
+# paths (on the host it changes nothing).
 # busybox ash on Burrow, so plain sh. Never writes outside <work>.
 # Docs: docs/04-plan/waves/WAVE-45-java.md.
 #
@@ -25,10 +29,11 @@ run_root() {
   excl=$SRC/$root/ProblemList.txt
   echo "jtreg: $name: $(echo "$paths" | wc -l) entries, -conc:$CONC"
   # jtreg's exit status is non-zero whenever a test fails; the results decide.
-  "$JDK/bin/java" -Xmx512m -jar "$JTREG/lib/jtreg.jar" -jdk:"$JDK" \
+  "$JDK/bin/java" -Xmx512m -Dos.name=Linux -jar "$JTREG/lib/jtreg.jar" -jdk:"$JDK" \
     -w:"$WORK/$name/work" -r:"$WORK/$name/report" -a -ignore:quiet -agentvm \
     -conc:"$CONC" -timeoutFactor:"$TF" -retain:fail,error -report:executed \
     -nativepath:"$IMG/$native" -exclude:"$excl" -e:LD_LIBRARY_PATH="$IMG/../lib" \
+    -vmoption:-Dos.name=Linux \
     $paths > "$WORK/$name.log" 2>&1 || true
   tail -3 "$WORK/$name.log"
   sed -n 's/^\([^ ]*\) *\(Passed\|Failed\|Error\)\..*/\1 \2/p' \

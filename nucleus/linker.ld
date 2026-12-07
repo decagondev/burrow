@@ -5,6 +5,7 @@
 OUTPUT_FORMAT(elf64-x86-64)
 ENTRY(nucleus_entry)
 KERNEL_VMA = 0xFFFFFFFF80000000;
+g_threads = 0xFFFFFFFFD0000000;   /* BUG-0156: the thread table, mapped at boot (thread.c; sched_priv.h's THREAD_TABLE_VA) */
 
 PHDRS
 {

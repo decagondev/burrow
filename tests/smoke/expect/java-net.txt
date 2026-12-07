@@ -1,0 +1,26 @@
+# Ordered markers for Java on the network (make java-net-smoke, W45-S05;
+# keys tests/smoke/keys/java-net.keys). Append-only. go-busybox-dhcp.img
+# takes its address by DHCP and mounts JAVADATA and JAVANET; keytool adds
+# the test CA; NetCheck.java's checks pass in order; Serve.java in Burrow
+# serves the host through hostfwd.
+[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+ext2 volume "JAVADATA" mounted at /opt/java
+FAT32 volume "JAVANET" mounted at /mnt
+burrow> run /bin/busybox sh
+Certificate was added to keystore
+javanet: http ok
+javanet: http big file ok
+javanet: https ok
+javanet: https big file ok
+javanet: another name refused ok
+javanet: unknown ca refused ok
+javanet: tcp 64 clients ok
+javanet: unix 64 clients ok
+javanet: lookup hosts ok
+javanet: lookup localhost ok
+javanet: lookup dns ok
+javanet: all ok
+javanet: serving /mnt on 8000
+javanet: GET /NetCheck.java 200
+javanet: GET /javanet-done 404
+java-net: served

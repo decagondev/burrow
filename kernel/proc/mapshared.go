@@ -30,7 +30,9 @@ type fileMap struct {
 }
 
 // mmapSharedFile maps n bytes of wf's contents from off, shared.
-func (p *Process) mmapSharedFile(wf *wfile, off, n, flags uint64, pr Prot, none bool, addr uint64) int64 {
+// name is the file's path for /proc/<pid>/maps (W45-S03: HotSpot's
+// System.map looks for its hsperfdata file there).
+func (p *Process) mmapSharedFile(wf *wfile, off, n, flags uint64, pr Prot, none bool, addr uint64, name string) int64 {
 	if off%PageSize != 0 || int64(off) < 0 {
 		return -int64(syscall.EINVAL)
 	}
@@ -43,7 +45,8 @@ func (p *Process) mmapSharedFile(wf *wfile, off, n, flags uint64, pr Prot, none 
 	if e != 0 {
 		return e
 	}
-	if err := p.mem.ReserveShared(addr, n, pr, none, o, int64(off)); err != nil {
+	a := area{start: addr, end: addr + n, prot: pr, none: none, shm: o, off: int64(off), name: name}
+	if err := p.mem.reserve(a); err != nil {
 		return -int64(syscall.ENOMEM)
 	}
 	return int64(addr)

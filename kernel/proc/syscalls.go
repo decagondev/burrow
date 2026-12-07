@@ -305,8 +305,13 @@ func sysGetppidFn(p *Process, _ [6]uint64) (int64, bool) {
 func sysForkFn(t *Thread, _ [6]uint64) (int64, bool) {
 	return ok(t.p.outID(t.fork(eventFork, sysFork)))
 }
+
+// sysVforkFn is vfork(2) as Linux's: CLONE_VM|CLONE_VFORK on the caller's
+// stack, the parent held until the child execs or exits (BUG-0162: a copy
+// kept the locks other threads held, which musl's vfork, unlike its fork,
+// does not take first: a JVM's child hung in malloc).
 func sysVforkFn(t *Thread, _ [6]uint64) (int64, bool) {
-	return ok(t.p.outID(t.fork(eventVfork, sysVfork)))
+	return ok(t.p.outID(t.forkShared(0, eventVfork, sysVfork, nil, cloneVM|cloneVfork)))
 }
 
 func sysExecveFn(t *Thread, a [6]uint64) (int64, bool) { return ok(t.execve(a[0], a[1], a[2])) }

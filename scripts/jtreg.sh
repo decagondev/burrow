@@ -10,6 +10,10 @@
 # links to; tests/java/run-jtreg.sh runs from it on the host and on Burrow.
 # lib holds W30's musl libstdc++.so.6 and libgcc_s.so.1 (make gcc): many
 # of the test image's natives are C++ and Alpine's loader finds its own.
+# The image's native programs (sigtest, FPRegs, ...: launchers that start a
+# JVM inside themselves) get Burrow's .note.burrow.wxneeded as the JDK's own
+# launchers do (scripts/java.sh; kernel/proc/wx.go): HotSpot's code cache is
+# writable and executable at once.
 # Never writes outside $JAVA_CACHE and <out>.
 # Docs: docs/04-plan/waves/WAVE-45-java.md (S01).
 #
@@ -55,8 +59,8 @@ fi
 if [ ! -d "$SUITE/test" ]; then
   rm -rf "$SUITE/test.part" && mkdir -p "$SUITE/test.part"
   tar -C "$SUITE/test.part" -xzf "$CACHE/dl/$src" --strip-components=2 --wildcards "$TAG-src/test/*"
-  # Only the jdk and hotspot suites and what their TEST.ROOT files name.
-  (cd "$SUITE/test.part" && rm -rf docs failure_handler jaxp langtools make micro setup_aot jtreg_test_thread_factory)
+  # Only the jdk and hotspot suites and what they name (setup_aot: the AOT tests).
+  (cd "$SUITE/test.part" && rm -rf docs failure_handler jaxp langtools make micro jtreg_test_thread_factory)
   mv "$SUITE/test.part" "$SUITE/test"
 fi
 if [ ! -f "$SUITE/jtreg/lib/jtreg.jar" ]; then
@@ -72,5 +76,14 @@ GCC_ROOT="${GCC_ROOT:-$HOME/.cache/burrow-gcc/root}"
 [ -f "$GCC_ROOT/lib64/libstdc++.so.6" ] || { echo "jtreg: no musl libstdc++ in $GCC_ROOT (make gcc)"; exit 1; }
 mkdir -p "$SUITE/lib"
 cp -L "$GCC_ROOT/lib64/libstdc++.so.6" "$GCC_ROOT/lib64/libgcc_s.so.1" "$SUITE/lib/"
+OBJCOPY="${OBJCOPY:-objcopy}"
+printf 'Burrow\0\0' > "$CACHE/wxnote"
+find "$SUITE/image" -type f ! -name '*.so' ! -name '*.jar' | while read -r f; do
+  [ "$(head -c 4 "$f")" = "$(printf '\177ELF')" ] || continue
+  readelf -W -S "$f" | grep -q burrow.wxneeded && continue
+  "$OBJCOPY" --add-section .note.burrow.wxneeded="$CACHE/wxnote" \
+    --set-section-flags .note.burrow.wxneeded=noload,readonly "$f"
+done
+rm -f "$CACHE/wxnote"
 ln -sfn "$SUITE" "$OUT"
 du -sh "$SUITE/image" "$SUITE/test" "$SUITE/jtreg"

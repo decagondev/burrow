@@ -37,9 +37,10 @@ func (f *FS) putInode(in *inode, fresh bool) error {
 	le.PutUint32(b[iBlocks:], in.blocks512)
 	le.PutUint32(b[iFlags:], in.flags)
 	le.PutUint32(b[iFileACL:], in.fileACL) // W41-S02: the attribute block
-	for o, v := range map[int]uint32{iAtime: in.atime, iCtime: in.ctime, iMtime: in.mtime, iDtime: in.dtime} {
+	for o, v := range map[int]uint32{iAtime: in.atime.s, iCtime: in.ctime.s, iMtime: in.mtime.s, iDtime: in.dtime} {
 		le.PutUint32(b[o:], v)
 	}
+	putExtraTimes(in, b) // BUG-0157
 	if !f.fastLink(in) {
 		for i, p := range in.ptr {
 			le.PutUint32(in.raw[4*i:], p)

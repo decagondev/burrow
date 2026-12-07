@@ -7,7 +7,9 @@ package proc
 // NULL times or UTIME_NOW for both need the owner, root or write
 // permission (EACCES); any other time needs the owner or root (EPERM);
 // UTIME_OMIT for both is a success that checks nothing; a NULL path is the
-// descriptor itself (futimens). AT_SYMLINK_NOFOLLOW names a link, whose
+// descriptor itself (futimens). BUG-0161: a file a writer has open is
+// written back first, so its later write-back cannot stamp over the times.
+// AT_SYMLINK_NOFOLLOW names a link, whose
 // own times are set (memfs and ext2 keep them; W29-S03: a dangling link's
 // had been ENOENT, as its target's were asked for).
 // Docs: POSIX_COVERAGE.md (Files), WAVE-29-python.md.
@@ -73,6 +75,9 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 	t, isT := p.files().(timer)
 	if !isT {
 		return ok(-int64(syscall.EROFS))
+	}
+	if err := p.sys.written.flushName(name); err != nil { // BUG-0161: its writes first, as Linux's came at write()
+		return ok(errno(err))
 	}
 	return ok(p.sys.onOK(errno(t.Chtimes(name, atime, mtime)), func() { p.sys.note(name, inAttrib, false) }))
 }

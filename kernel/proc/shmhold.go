@@ -34,6 +34,7 @@ func (m *Mem) holdAreasLocked() {
 	for o := range now {
 		if !m.shmHeld[o] {
 			o.ref()
+			o.addMapper(m) // BUG-0159 (shmtrunc.go)
 		}
 	}
 	for w := range files {
@@ -43,6 +44,7 @@ func (m *Mem) holdAreasLocked() {
 	}
 	for o := range m.shmHeld {
 		if !now[o] {
+			o.dropMapper(m)
 			o.unref()
 		}
 	}

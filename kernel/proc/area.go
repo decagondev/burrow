@@ -135,6 +135,9 @@ func (m *Mem) fillLocked(p uint64, a area) (page, error) {
 		return m.fillAroundLocked(p, a)
 	}
 	if a.shm != nil {
+		if a.shm.pastEnd((a.off + int64(p-a.start)) / PageSize) { // BUG-0159: SIGBUS, as Linux
+			return page{}, &fileError{io.EOF}
+		}
 		pa, err := a.shm.frame((a.off + int64(p-a.start)) / PageSize)
 		if err != nil {
 			return page{}, err

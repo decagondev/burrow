@@ -32,9 +32,8 @@
 
 extern void switch_to(struct thread *prev, struct thread *next);   /* switch.asm */
 
-struct thread g_threads[THREADS_MAX];
 struct spinlock g_sched_lock = SPINLOCK_INIT("sched");
-uint32_t g_next_id;
+uint64_t g_slot_busy[SLOT_WORDS], g_slot_runnable[SLOT_WORDS], g_slot_timed[SLOT_WORDS];   /* BUG-0156 */
 static uint64_t g_switches;
 
 struct thread *thread_current(void) { return (struct thread *)(uintptr_t)read_gs_qword(16); }   /* one load: percpu.current */
@@ -52,13 +51,13 @@ static void schedule_locked(void) {
     if (!prev->is_idle) sched_left(prev, now);   /* its virtual run time (sched_pick.c) */
     if (next == prev) {                 /* also: woken again before it could switch out */
         if (prev->state != T_RUNNING) sched_picked(prev, now);
-        prev->state = T_RUNNING;
+        thread_set_state(prev, T_RUNNING);
         return;
     }
     sched_picked(next, now);
     if (prev->state == T_RUNNING && !prev->is_idle) sched_preempted(prev, now);
-    else if (prev->state == T_RUNNING) prev->state = T_RUNNABLE;
-    next->state = T_RUNNING;
+    else if (prev->state == T_RUNNING) thread_set_state(prev, T_RUNNABLE);
+    thread_set_state(next, T_RUNNING);
     next->cpu = c->index;
     c->current = next;
     c->kstack_top = next->kstack_top;
@@ -149,13 +148,14 @@ static void idle_wait(struct percpu *c) {
     cpu_sti();
 }
 
+/* Only the threads waiting with a timeout (g_slot_timed, BUG-0156). */
 static void wake_sleepers(void) {
     uint64_t now = time_monotonic_ns();
-    for (uint32_t i = 0; i < THREADS_MAX; i++) {
+    for (int32_t i = slotbits_next(g_slot_timed, SLOT_WORDS, -1); i >= 0; i = slotbits_next(g_slot_timed, SLOT_WORDS, i)) {
         struct thread *t = &g_threads[i];
         if ((t->state == T_SLEEPING || t->state == T_BLOCKED) && t->wake_ns && now >= t->wake_ns) {
             if (t->state == T_BLOCKED) t->timed_out = 1;
-            t->wake_ns = 0;
+            thread_set_wake(t, 0);
             sched_make_woken(t);
             sched_kick(t);
         }
@@ -206,8 +206,8 @@ void thread_yield(void) {
 static void mark_blocked(uint64_t timeout_ns) {
     struct thread *t = this_cpu()->current;
     t->timed_out = 0;
-    t->wake_ns = timeout_ns ? time_monotonic_ns() + timeout_ns : 0;
-    t->state = T_BLOCKED;
+    thread_set_wake(t, timeout_ns ? time_monotonic_ns() + timeout_ns : 0);
+    thread_set_state(t, T_BLOCKED);
 }
 
 void thread_block(uint64_t timeout_ns) {
@@ -230,7 +230,7 @@ void thread_block_unlock(uint64_t timeout_ns, struct spinlock *lock) {
 void thread_wake(struct thread *t) {
     uint64_t f = spin_lock_irqsave(&g_sched_lock);
     if (t->state == T_BLOCKED) {
-        t->wake_ns = 0;
+        thread_set_wake(t, 0);
         sched_make_woken(t);
         sched_kick(t);
     }
@@ -248,8 +248,8 @@ void thread_sleep_ns(uint64_t ns) {
     uint64_t f = irq_save();
     spin_lock(&g_sched_lock);
     struct thread *t = this_cpu()->current;
-    t->wake_ns = time_monotonic_ns() + (ns ? ns : 1);
-    t->state = T_SLEEPING;
+    thread_set_wake(t, time_monotonic_ns() + (ns ? ns : 1));
+    thread_set_state(t, T_SLEEPING);
     schedule_locked();
     spin_unlock(&g_sched_lock);
     irq_restore(f);
@@ -258,7 +258,7 @@ void thread_sleep_ns(uint64_t ns) {
 void thread_exit(void) {
     cpu_cli();
     spin_lock(&g_sched_lock);
-    this_cpu()->current->state = T_DEAD;   /* thread_join frees the slot under the lock */
+    thread_set_state(this_cpu()->current, T_DEAD);   /* thread_join frees the slot under the lock */
     schedule_locked();
     panic("dead thread was scheduled");
 }

@@ -85,19 +85,26 @@ func (f *follow) attachLocked(c *Thread) {
 	c.p.mu.Unlock()
 }
 
-// forkEvent stops t, which made child or thread id, for f's event (and
-// PTRACE_EVENT_VFORK_DONE after a vfork: Burrow's parent does not wait).
+// forkEvent stops t, which made child or thread id, for f's event.
 func (t *Thread) forkEvent(f *follow, id int, nr uint64) {
 	msg, rax := uint64(id), uint64(t.p.out(id)) // W39-S03: the answer as the caller names the child
 	if tr := t.tracer; tr != nil {
 		msg = uint64(tr.out(id)) // and the message as the tracer does
 	}
-	if !t.ptraceEvent(f.event, msg, int64(nr), rax) {
+	t.ptraceEvent(f.event, msg, int64(nr), rax)
+}
+
+// vforkDoneEvent is PTRACE_EVENT_VFORK_DONE after a vfork, once the child
+// has execed or exited and its parent runs again (BUG-0162), when asked.
+func (t *Thread) vforkDoneEvent(f *follow, id int, nr uint64) {
+	if f.event != eventVfork || f.options&(1<<eventVforkDone) == 0 || t.tracer == nil {
 		return
 	}
-	if f.event == eventVfork && f.options&(1<<eventVforkDone) != 0 {
-		t.ptraceEvent(eventVforkDone, msg, int64(nr), rax)
+	msg, rax := uint64(id), uint64(t.p.out(id))
+	if tr := t.tracer; tr != nil {
+		msg = uint64(tr.out(id))
 	}
+	t.ptraceEvent(eventVforkDone, msg, int64(nr), rax)
 }
 
 // ptraceEvent is a PTRACE_EVENT stop of t in call nr with message msg and

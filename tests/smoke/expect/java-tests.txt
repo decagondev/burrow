@@ -1,0 +1,9 @@
+# Ordered markers for OpenJDK's own tests on Burrow (W45-S03, S04, make
+# java-tests, tests/smoke/keys/java-tests.keys): a login, then the run's end;
+# the results are compared by tests/java/compare.py, not here. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "JAVADATA" mounted at /opt/java
+ext2 volume "JAVASUITE" mounted at /opt/jtreg
+burrow login: burrow
+java-tests: done
+burrow> poweroff

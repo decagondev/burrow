@@ -1,0 +1,26 @@
+# Java on the network (W45-S05, make java-net-smoke), run by
+# tests/smoke/java-net.sh through net-smoke.sh (@PORT@ is the host's
+# http.server, @TLSPORT@ its TLS server, @SUM@ big.bin's md5): root on
+# go-busybox-dhcp.img fetches the test CA with busybox wget, keytool puts
+# it in a PKCS12 truststore, tests/java/NetCheck.java's checks run, then
+# tests/java/Serve.java serves the JAVANET disk on 8000 until the host,
+# through hostfwd, has fetched NetCheck.java and asked for /javanet-done.
+# Expect file: tests/smoke/expect/java-net.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type wget -q -O /tmp/ca.pem http://host:@PORT@/ca.pem; /opt/java/jdk/bin/keytool -importcert -noprompt -alias host -file /tmp/ca.pem -keystore /tmp/ts.p12 -storetype PKCS12 -storepass burrow
+key ret
+wait Certificate was added to keystore
+type /opt/java/jdk/bin/java -cp /mnt NetCheck @PORT@ @TLSPORT@ @SUM@ /tmp/ts.p12
+key ret
+wait javanet: all ok
+type /opt/java/jdk/bin/java -cp /mnt Serve 8000 /mnt; echo java-net: serve''d
+key ret
+wait java-net: served
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

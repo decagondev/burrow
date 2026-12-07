@@ -51,6 +51,7 @@ type epoll struct {
 	mu      sync.Mutex
 	items   map[int]*epollItem // by fd
 	changed chan struct{}      // closed (and replaced) by ADD and MOD
+	watch   epollWatch         // BUG-0158: the merged change channel of an epoll in another (epollnest.go)
 }
 
 func newEpoll() *epoll {
@@ -64,7 +65,6 @@ func (ep *epoll) touched() {
 }
 
 func (*epoll) Read([]byte) (int, error)   { return 0, syscall.EINVAL }
-func (*epoll) Close() error               { return nil }
 func (*epoll) Stat() (fs.FileInfo, error) { return anonInfo("eventpoll"), nil }
 
 func sysEpollCreate1Fn(p *Process, a [6]uint64) (int64, bool) {
@@ -105,6 +105,11 @@ func sysEpollCtlFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	if _, pollable := device(f).(Poller); !pollable {
 		return ok(-int64(syscall.EPERM)) // regular files and directories, as Linux
+	}
+	if a[1] == epollCtlAdd {
+		if e := ep.nestCheck(f); e != 0 { // BUG-0158: an epoll in an epoll (epollnest.go)
+			return ok(e)
+		}
 	}
 	var ev [epollEventSize]byte
 	if a[1] != epollCtlDel {

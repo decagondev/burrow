@@ -1,0 +1,13 @@
+# Ordered markers for Maven offline on Burrow (make java-maven-smoke,
+# W45-S06; keys tests/smoke/keys/java-maven.keys). Append-only. A login,
+# Maven's build and test of tests/java/demo from the host's pinned
+# repository (six JUnit 5 tests), its jar's line, then a second build
+# offline.
+ext2 volume "JAVADATA" mounted at /opt/java
+burrow login: burrow
+mvn: ready
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+demo: primes below 100000: 9592 (pool agrees)
+offline: [INFO] BUILD SUCCESS
+burrow> poweroff

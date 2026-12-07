@@ -44,6 +44,7 @@ func (p *Process) openShm(path string, flags int) (*file, error) {
 	t.mu.Unlock()
 	if flags&oTrunc != 0 && flags&oAccMode != oRDONLY {
 		o.truncate(0)
+		o.zapPastEnd() // BUG-0159
 	}
 	f := newFile(openShm(o), nil)
 	f.path, f.flags = path, flags&(oAccMode|oNonblock)

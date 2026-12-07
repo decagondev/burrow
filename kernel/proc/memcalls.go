@@ -106,8 +106,12 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 	case flags&mapShared != 0 && prot&protWrite != 0 && f.flags&oAccMode != oRDWR:
 		return -int64(syscall.EACCES)
 	}
+	name := "" // BUG-0115: maps names the file
+	if f.path != "" {
+		name = "/" + f.path
+	}
 	if wf, isW := f.f.(*wfile); isW && flags&mapShared != 0 {
-		return p.mmapSharedFile(wf, off, n, flags, pr, prot&7 == 0, addr)
+		return p.mmapSharedFile(wf, off, n, flags, pr, prot&7 == 0, addr, name)
 	}
 	if flags&mapShared != 0 && prot&protWrite != 0 {
 		return -int64(syscall.ENODEV) // a regular file Burrow cannot write in place
@@ -115,10 +119,6 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 	addr, e := p.pickAddrFlags(addr, n, flags)
 	if e != 0 {
 		return e
-	}
-	name := "" // BUG-0115: maps names the file
-	if f.path != "" {
-		name = "/" + f.path
 	}
 	a := area{start: addr, end: addr + n, prot: pr, none: prot&7 == 0, file: r, off: int64(off), name: name}
 	if err := p.mem.reserve(a); err != nil {

@@ -92,20 +92,21 @@ func perms(prot Prot, none, shared bool) string {
 
 // maps is the address space as /proc/<pid>/maps lists it: the areas (the
 // program's segments named after it, the heap, shared objects), the stack
-// and device memory.
+// and device memory; each with the bytes it has in memory (smaps, W45-S03).
 func (m *Mem) maps(exe string, brkStart, brk uint64) []procfs.Map {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []procfs.Map
 	for _, a := range m.areas {
-		e := procfs.Map{Start: a.start, End: a.end, Perms: perms(a.prot, a.none, a.shm != nil)}
+		e := procfs.Map{Start: a.start, End: a.end, Perms: perms(a.prot, a.none, a.shm != nil),
+			Rss: uint64(len(m.pagesIn(a.start, a.end))) * PageSize} // W45-S03: smaps
 		switch {
 		case a.program:
 			e.Name, e.Offset = exe, uint64(a.off)
+		case a.name != "": // BUG-0115: a file mapping, shared ones too (W45-S03)
+			e.Name, e.Offset = a.name, uint64(a.off)
 		case a.shm != nil:
 			e.Name, e.Offset = "/"+a.shm.name, uint64(a.off)
-		case a.name != "": // BUG-0115: a file mapping
-			e.Name, e.Offset = a.name, uint64(a.off)
 		case a.start >= brkStart && a.end <= pageUp(brk):
 			e.Name = "[heap]"
 		case a.start >= m.Layout.StackTop-StackSize && a.end <= m.Layout.StackTop: // a demand-zero area since BUG-0043
@@ -135,7 +136,8 @@ func (m *Mem) pageRuns(exe string, brkStart uint64) []procfs.Map {
 		for j+1 < len(vas) && vas[j+1] == vas[j]+PageSize && m.pages[vas[j+1]].device == pg.device && vas[j+1] != m.Layout.VdsoBase() {
 			j++
 		}
-		e := procfs.Map{Start: vas[i], End: vas[j] + PageSize, Perms: perms(pg.prot, false, pg.device)}
+		e := procfs.Map{Start: vas[i], End: vas[j] + PageSize, Perms: perms(pg.prot, false, pg.device),
+			Rss: vas[j] + PageSize - vas[i]}
 		switch {
 		case pg.device && m.Layout.vdsoName(vas[i]) != "": // W25-S02: private, as Linux shows them
 			e.Name, e.Perms = m.Layout.vdsoName(vas[i]), perms(pg.prot, false, false)

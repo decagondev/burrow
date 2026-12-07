@@ -181,7 +181,7 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 	s.mu.Unlock()
 	for _, t := range threads {
-		if err := s.nu.Kill(t.nt); err != nil {
+		if err := s.nu.Kill(t.nt); err != nil && !goneAlready(err) {
 			s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)
 		}
 	}

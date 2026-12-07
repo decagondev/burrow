@@ -1,0 +1,24 @@
+# OpenJDK's own tests on Burrow (W45-S03, S04, make java-tests): burrow logs
+# in on go-unix.img (a fresh ext2 root; JAVADATA at /opt/java; JAVASUITE at
+# /opt/jtreg; the JAVARUN disk at /mnt with run-jtreg.sh and the part of
+# tests/java/jtreg-list.txt this run takes) and runs it through jtreg,
+# JAVA_TESTS_CONC at a time (the number is in /mnt/conc). The results stay
+# in ~/jt/results.txt, not on the serial line (smoke.sh fails on a FAIL
+# line); the Makefile reads them from the root image with debugfs and
+# tests/java/compare.py compares them with the host's. Expect file:
+# tests/smoke/expect/java-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/run-jtreg.sh /opt/java/jdk /opt/jtreg/test /opt/jtreg/image /opt/jtreg/jtreg $HOME/jt /mnt/list.txt $(cat /mnt/conc) 8 > ~/jt.out 2>&1; sync; echo java-tes''ts: done
+key ret
+wait java-tests: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

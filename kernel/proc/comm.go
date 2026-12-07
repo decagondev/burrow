@@ -38,7 +38,7 @@ func (t *Thread) setName(b []byte) {
 	t.p.mu.Unlock()
 }
 
-// prctl(option, ...): the thread name, dumpable, the parent's death signal
+// prctl(option, ...): the thread name, dumpable, timer slack, the parent's death signal
 // (pdeath.go), the capability options
 // (capprctl.go) and seccomp's (seccomp.go); anything else EINVAL.
 func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
@@ -59,6 +59,9 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		copy(name[:commMax], t.nameLocked())
 		p.mu.Unlock()
 		return ok(errno(p.mem.CopyOut(a[1], name)))
+	}
+	if res, handled := t.slackPrctl(a); handled { // W45-S03 (timerslack.go)
+		return ok(res)
 	}
 	if res, handled := p.subreaperPrctl(a); handled { // W41-S05 (subreaper.go)
 		return ok(res)

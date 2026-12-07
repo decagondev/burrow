@@ -113,11 +113,35 @@ func (f *file) Seek(offset int64, whence int) (int64, error) {
 	return offset, nil
 }
 
+// dir is an open directory. Its entries are read at the first ReadDir, not
+// at Open (BUG-0165): the VFS stats a file by opening it, and a create or
+// unlink stats its directory, so reading them at Open cost the whole
+// directory per file.
 type dir struct {
-	fsys *FS
-	info fileInfo
-	ents []dirent
-	next int
+	fsys   *FS
+	info   fileInfo
+	ino    uint32
+	ents   []dirent
+	listed bool
+	next   int
+}
+
+// list reads d's entries as the directory has them now: none once it is
+// gone (its inode freed or reused for something else).
+func (d *dir) list() error {
+	f := d.fsys
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	in, err := f.inode(d.ino)
+	if err != nil {
+		return err
+	}
+	d.listed = true
+	if !in.isDir() || in.links == 0 {
+		return nil
+	}
+	d.ents, err = f.readDir(in)
+	return err
 }
 
 func (d *dir) Stat() (fs.FileInfo, error) { return d.info, nil }
@@ -128,6 +152,11 @@ func (d *dir) Read([]byte) (int, error) {
 
 // ReadDir follows fs.ReadDirFile.
 func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
+	if !d.listed {
+		if err := d.list(); err != nil {
+			return nil, &fs.PathError{Op: "readdir", Path: d.info.name, Err: err}
+		}
+	}
 	left := d.ents[d.next:]
 	if n > 0 && len(left) == 0 {
 		return nil, io.EOF

@@ -229,6 +229,21 @@ func (s *System) FlushWrites() error {
 	return first
 }
 
+// flushName writes back the waiting changes of the file at name, if a
+// writer has it open (BUG-0161: before utimensat sets its times, so a later
+// write-back, which stamps the time it writes, cannot move them).
+func (w *written) flushName(name string) error {
+	w.wmu.Lock()
+	c := w.files[name]
+	w.wmu.Unlock()
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.flushLocked()
+}
+
 // detachLocked makes in-place contents whole (before an unlink or a
 // replacing rename frees the file): read into memory, never written back.
 func (c *contents) detachLocked() error {

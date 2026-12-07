@@ -4,6 +4,10 @@ package procfs
 // the "cpu" line and each on its own (user, nice, system, idle, then six
 // zeros: no iowait, interrupts, steal or guests are counted apart), the
 // context switches, the boot time, the processes created and running.
+// btime is now less the uptime, as Linux's: a process's start is btime
+// plus its starttime ticks, so both must count from one instant (BUG-0164:
+// btime was the time /proc was mounted, two seconds after the instant
+// starts count from, and every process's start time was that late).
 // Docs: WAVE-23-proc-virtio.md.
 
 import (
@@ -11,6 +15,9 @@ import (
 	"strings"
 	"time"
 )
+
+// now is the wall clock (tests set it).
+var now = time.Now
 
 // CPUTime is one CPU's time since boot.
 type CPUTime struct {
@@ -36,7 +43,7 @@ func statFile(f *FS) string {
 	}
 	l := f.src.Load()
 	fmt.Fprintf(&b, "intr 0\nctxt %d\nbtime %d\nprocesses %d\nprocs_running %d\nprocs_blocked 0\nsoftirq 0\n",
-		all.Switches, f.st.Boot.Unix(), l.LastPID, max(1, l.Running))
+		all.Switches, now().Add(-f.src.Uptime()).Unix(), l.LastPID, max(1, l.Running))
 	return b.String()
 }
 

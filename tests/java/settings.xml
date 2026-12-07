@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- settings.xml - Maven on Burrow (W45-S06, make java-maven-smoke): every
+     repository is the host's static copy of scripts/maven-repo.sh's pinned
+     repository at http://host:@PORT@/ (the keys put the port in), so a build
+     needs no internet. Docs: docs/04-plan/waves/WAVE-45-java.md (S06). -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>burrow-host</id>
+      <name>the host's pinned repository</name>
+      <url>http://host:@PORT@/</url>
+      <mirrorOf>*</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

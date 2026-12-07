@@ -66,12 +66,15 @@ func (c *contents) flushLocked() error {
 // to nothing if trunc, or new ones loaded by load: the file in place, or
 // its bytes.
 func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]byte, fsattr.BlockFile, error)) (*contents, error) {
+	var zap *shmObj
+	defer func() { zap.zapAfter() }() // BUG-0159: after the locks, mapped pages past the end go
 	w.wmu.Lock()
 	defer w.wmu.Unlock()
 	if c := w.files[name]; c != nil {
 		c.opens++
 		if trunc {
 			c.mu.Lock()
+			zap = c.sh
 			err := c.truncLocked(0)
 			if err == nil && c.blk == nil && c.sh == nil {
 				err = c.flushLocked()

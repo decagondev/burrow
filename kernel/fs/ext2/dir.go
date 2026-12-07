@@ -67,6 +67,11 @@ func (f *FS) readDir(in *inode) ([]dirent, error) {
 
 // child is the inode named name in directory in.
 func (f *FS) child(in *inode, name string) (*inode, error) {
+	if e, indexed, err := f.lookup(in, name); err != nil {
+		return nil, err
+	} else if indexed { // W45-S03: a big directory's index
+		return f.inode(e.ino)
+	}
 	ents, err := f.readDir(in)
 	if err != nil {
 		return nil, err

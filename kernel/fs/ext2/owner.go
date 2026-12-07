@@ -87,10 +87,10 @@ func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 			return err
 		}
 		if !atime.IsZero() {
-			in.atime = uint32(int32(atime.Unix()))
+			in.atime = etimeOf(atime)
 		}
 		if !mtime.IsZero() {
-			in.mtime = uint32(int32(mtime.Unix()))
+			in.mtime = etimeOf(mtime)
 		}
 		in.ctime = f.stamp()
 		return f.putInode(in, false)

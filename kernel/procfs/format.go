@@ -33,6 +33,7 @@ var pidFiles = []struct {
 	{"oom_score_adj", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.Itoa(p.OOMScoreAdj) + "\n") }}, // W41-S05: written through kernel/proc (oomscore.go)
 	{"setgroups", 0o644, func(_ *FS, p *Proc) []byte { return []byte(orDefault(p.Setgroups, "allow\n")) }},      // W41-S01
 	{"sessionid", fileMode, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.SessionID), 10)) }},
+	{"smaps", fileMode, func(_ *FS, p *Proc) []byte { return []byte(smaps(p)) }}, // W45-S03
 	{"stat", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statLine(p)) }},
 	{"statm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(statm(p)) }},
 	{"status", fileMode, func(f *FS, p *Proc) []byte { return []byte(status(p, f.st.CPUs)) }},

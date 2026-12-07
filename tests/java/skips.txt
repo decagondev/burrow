@@ -1,0 +1,10 @@
+# OpenJDK's tests that pass on the host and not on Burrow (W45-S03, S04),
+# one per line as run-jtreg.sh names it ("jdk/..." or "hotspot/...", with
+# "#id" for one of a file's tests), the reason after a blank and '#': a BUG-NNNN, or a
+# limit Burrow names (POSIX_COVERAGE.md). tests/java/compare.py fails on any
+# other difference, and reports a test listed here that passes again.
+hotspot/runtime/modules/ModulesSymLink.java # jlink links only from an unchanged JDK, and java.sh adds .note.burrow.wxneeded to the launchers (W^X, W38-S05)
+jdk/java/lang/ProcessBuilder/DestroyTest.java # runs /bin/bash; Burrow's root has busybox ash only
+hotspot/gc/metaspace/CompressedClassSpaceSizeInJmapHeap.java # jhsdb (the Serviceability Agent), started by the test without -Dos.name=Linux, refuses os.name Burrow (uname's sysname)
+hotspot/runtime/jni/checked/TestLargeUTF8Length.java # @requires os.maxMemory > 15g; make java-tests boots with 12 GiB, all WSL's shared host can spare
+hotspot/runtime/Thread/ThreadCountLimit.java#id0 # runs bash (ulimit -u through bash -c); Burrow's root has busybox ash only until W46

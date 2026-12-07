@@ -66,7 +66,7 @@ static int spent(const struct thread *t, uint64_t now_ns) {
 static void place(struct thread *t, uint64_t now_ns, uint64_t credit_ns) {
     uint64_t floor = g_min_vr > credit_ns ? g_min_vr - credit_ns : 0;
     if (t->vruntime_ns < floor) t->vruntime_ns = floor;
-    t->state = T_RUNNABLE;
+    thread_set_state(t, T_RUNNABLE);
     t->runnable_ns = now_ns;
 }
 
@@ -87,10 +87,10 @@ void sched_make_woken(struct thread *t) {
 /* A woken runnable thread CPU c may run, or 0; cheap while there is none. */
 static struct thread *find_woken(const struct percpu *c, uint64_t now_ns) {
     if (g_woken == 0) return 0;
-    for (uint32_t k = 1; k <= THREADS_MAX; k++) {
-        struct thread *t = &g_threads[(g_cursor + k) % THREADS_MAX];
-        if (t->woken && runnable_here(t, c, now_ns)) return t;
-    }
+    for (int32_t i = runnable_after((int32_t)g_cursor); i >= 0; i = runnable_after(i))
+        if (g_threads[i].woken && runnable_here(&g_threads[i], c, now_ns)) return &g_threads[i];
+    for (int32_t i = runnable_after(-1); i >= 0 && i <= (int32_t)g_cursor; i = runnable_after(i))
+        if (g_threads[i].woken && runnable_here(&g_threads[i], c, now_ns)) return &g_threads[i];
     return 0;
 }
 
@@ -99,26 +99,32 @@ struct pick {
     uint64_t least_vr;
 };
 
-/* One look in slot order after `start` at every thread c may run. */
+/* One runnable thread weighed for a pick on c. */
+static void consider(struct pick *p, struct thread *t, const struct percpu *c, uint64_t now_ns, int may_starve) {
+    if (!runnable_here(t, c, now_ns)) return;
+    if (t->woken) {
+        if (!p->woken) p->woken = t;
+        return;
+    }
+    if (may_starve && now_ns - t->runnable_ns >= STARVE_NS &&
+        (!p->starving || t->runnable_ns < p->starving->runnable_ns))
+        p->starving = t;
+    uint64_t key = key_of(t, now_ns, 0);
+    if (key < p->least_vr || (key == p->least_vr && p->least && t->vruntime_ns < p->least->vruntime_ns)) {
+        p->least = t;
+        p->least_vr = key;
+    }
+}
+
+/* One look in slot order after `start` at every runnable thread c may run:
+ * only the runnable slots (BUG-0156), from start + 1 round to start. */
 static void survey(struct pick *p, const struct percpu *c, uint32_t start, uint64_t now_ns) {
     int may_starve = now_ns - g_last_starve >= STARVE_GAP_NS;
     *p = (struct pick){0, 0, 0, ~0ull};
-    for (uint32_t k = 1; k <= THREADS_MAX; k++) {
-        struct thread *t = &g_threads[(start + k) % THREADS_MAX];
-        if (!runnable_here(t, c, now_ns)) continue;
-        if (t->woken) {
-            if (!p->woken) p->woken = t;
-            continue;
-        }
-        if (may_starve && now_ns - t->runnable_ns >= STARVE_NS &&
-            (!p->starving || t->runnable_ns < p->starving->runnable_ns))
-            p->starving = t;
-        uint64_t key = key_of(t, now_ns, 0);
-        if (key < p->least_vr || (key == p->least_vr && p->least && t->vruntime_ns < p->least->vruntime_ns)) {
-            p->least = t;
-            p->least_vr = key;
-        }
-    }
+    for (int32_t i = runnable_after((int32_t)start); i >= 0; i = runnable_after(i))
+        consider(p, &g_threads[i], c, now_ns, may_starve);
+    for (int32_t i = runnable_after(-1); i >= 0 && i <= (int32_t)start; i = runnable_after(i))
+        consider(p, &g_threads[i], c, now_ns, may_starve);
 }
 
 struct thread *sched_pick(struct percpu *c, struct thread *from, uint64_t now_ns) {
@@ -161,7 +167,7 @@ void sched_preempted(struct thread *t, uint64_t now_ns) {
     if (t->boost_ticks) {
         sched_make_woken(t);        /* still within the slice its wake-up gave it */
     } else {
-        t->state = T_RUNNABLE;
+        thread_set_state(t, T_RUNNABLE);
         t->runnable_ns = now_ns;
     }
 }
@@ -177,8 +183,8 @@ int sched_tick_preempts(struct percpu *c, uint64_t now_ns) {
     uint64_t limit = key_of(cur, now_ns, 1);
     if (limit < GRAN_NS) return 0;
     limit -= GRAN_NS;
-    for (uint32_t k = 0; k < THREADS_MAX; k++) {
-        const struct thread *t = &g_threads[k];
+    for (int32_t i = runnable_after(-1); i >= 0; i = runnable_after(i)) {   /* BUG-0156: runnable slots only */
+        const struct thread *t = &g_threads[i];
         if (runnable_here(t, c, now_ns) && key_of(t, now_ns, 0) < limit) return 1;
     }
     return 0;

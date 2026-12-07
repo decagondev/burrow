@@ -102,3 +102,27 @@ func TestBUG0150MapSharedTwice(t *testing.T) {
 		t.Errorf("the file = %q...", got[:min(len(got), 8)])
 	}
 }
+
+// W45-S03: /proc/<pid>/maps names a shared file mapping by its path, as
+// HotSpot's System.map wants for its hsperfdata file (it showed "/").
+func TestMapSharedFileNamedInMaps(t *testing.T) {
+	r, _ := vfsRig(t)
+	p := r.spawn()
+	fd := uint64(r.call(p, 2, r.str(p, scratch, "/tmp/hsperf"), oRDWRCreat, 0o644))
+	r.call(p, 77, fd, 4096)
+	va := uint64(r.call(p, 9, 0, 4096, protRW, mapSharedF, fd, 0))
+	r.call(p, 3, fd)
+	s, ok := r.sys.Process(p.PID)
+	if !ok {
+		t.Fatal("no snapshot")
+	}
+	for _, m := range s.Maps {
+		if m.Start == va {
+			if m.Name != "/tmp/hsperf" || m.Perms[3] != 's' {
+				t.Errorf("the mapping is %q %q, want /tmp/hsperf shared", m.Name, m.Perms)
+			}
+			return
+		}
+	}
+	t.Fatal("the mapping is not in maps")
+}

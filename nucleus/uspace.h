@@ -7,7 +7,7 @@
 #define NUCLEUS_USPACE_H
 #include <stdint.h>
 
-#define USPACE_MAX   256u   /* processes alive at once (32 until BUG-0050) */
+#define USPACE_MAX   1024u  /* processes alive at once (32 until BUG-0050, 256 until BUG-0156) */
 #define USER_VA_TOP  (1ull << 47)    /* user addresses are below this */
 #define UPROT_WRITE  1u
 #define UPROT_EXEC   2u

@@ -39,6 +39,85 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0165: opening an ext2 directory read all of it: each stat of a big directory cost the whole directory
+- Found: 2026-12-07, W45-S03's third `make java-tests`: with BUG-0163 fixed, LotsOfSyntheticClasses (70 classes of 1,000 nested classes each: 70,000 class files in one directory) still timed out at 4,000 s, its thread in `unlink` deleting its build tree. On Burrow 30,000 empty files took 250 s to create and 376 s to `rm -rf`, and the cost per file grew with the directory (2.3 ms at 3,000, 4.1 at 10,000, 8.3 at 30,000); ext2 alone on the host did 30,000 of each in 2 s.
+- Severity: major (every directory past a few thousand files: build trees, `node_modules`, git checkouts, test suites).
+- Root cause: `vfs.VFS.Stat` describes a file by opening it, and ext2's `Open` of a directory read and decoded every entry then and there. A create or unlink stats its directory several times (`mayCreate`, `mayRemove`, `newAttrs`), so each cost the whole directory: BUG-0163's index made the lookups cheap, but not the stats around them. A first guess, a block cache too small for the inode table, made no difference when tried.
+- Fix: an ext2 directory handle reads its entries at its first `ReadDir`, as the directory is then (`kernel/fs/ext2/file.go`'s `dir.list`; none once the directory is gone); `Open` and `Stat` read only the inode.
+- Regression: `TestBigDirectoryCreatesStayCheap` (`kernel/fs/ext2`) opens and stats a 6,000-entry directory 100 times: 8,700 disk reads before, a few hundred after; on Burrow 30,000 empty files are created in 66 s and removed in 60 (249 and 372 before); `make java-tests`' LotsOfSyntheticClasses.
+- Lesson: measure the slow path on the machine before fixing the layer below it; BUG-0163's host test timed ext2 alone and missed what the VFS adds.
+
+### BUG-0164: /proc/stat's btime was the time /proc was mounted: every start time was two seconds late
+- Found: 2026-12-07, W45-S03's third `make java-tests`: OpenJDK's java/lang/ProcessHandle/InfoTest saw a child's start time (from `/proc/<pid>/stat` and `btime`) 2.16 s after its spawn had returned.
+- Severity: minor (`ps`'s start times, Java's `ProcessHandle.Info.startInstant`).
+- Root cause: a process's start is `btime` plus its `starttime` ticks, which count from `kernel/proc`'s `bootTime`; `btime` was `time.Now()` taken when `cmd/kernel/procmount.go` mounted `/proc`, two seconds later.
+- Fix: `btime` is now less the uptime at each read (`kernel/procfs/stat.go`), as Linux's, so it follows clock changes too.
+- Regression: `TestBUG0164BtimeIsNowLessUptime` (`kernel/procfs/stat_test.go`).
+
+### BUG-0163: a file created in a big ext2 directory cost the whole directory, several times
+- Found: 2026-12-07, W45-S03's `make java-tests`: OpenJDK's runtime/cds/appcds/LotsOfSyntheticClasses writes 70,000 class files into one directory and timed out twice at jtreg's 67 minutes; the directory was 946 KB when it was cut.
+- Severity: major (anything that fills a big directory slowed down with the square of its size: unpacked tarballs, `node_modules`, git checkouts, build trees).
+- Root cause: a plain ext2 directory is a list, and Burrow's ext2 looked a name up by reading and decoding all of it (`child`, building a string per entry), did so three times per create (the walk, `WriteFileAs`'s check, `create`'s), then read every block again for room (`addEntry`). A host test counted 17 disk reads per create in an empty directory and 724 at 5,900 entries.
+- Fix: `kernel/fs/ext2/dirindex.go`: a directory of 4 blocks or more keeps an index in memory (each name's inode, type and block; each block's largest free gap), built at first use and kept exact by `addEntry`, `growDir` and `removeEntry`, dropped when the directory's inode is freed; at most 256 directories at once. A lookup is a map read; a create or removal reads the one block it writes. The disk stays plain ext2; htree indexes on disk stay E31's.
+- Regression: `TestBigDirectoryCreatesStayCheap` (`kernel/fs/ext2`: 6,000 files, the last hundred creates may not read more than twice the first hundred's; removals, renames in and out, every name checked on the writer and on a fresh mount, `e2fsck`): 72,396 reads for the last hundred before, 896 after.
+- Lesson: an on-disk format's worst case is the operating system's unless something in memory stands in front of it.
+
+### BUG-0162: vfork(2) was a copying fork: a JVM's vfork child hung on a lock
+- Found: 2026-12-07, W45-S03's `make java-tests`: OpenJDK's java/lang/ProcessBuilder/PipesCloseOnExecTest with `-Djdk.lang.Process.launchMechanism=VFORK` hung in `ProcessImpl.forkAndExec` until jtreg's 960 s timeout, once in a run (it passed alone).
+- Severity: major (any threaded program that vforks could hang its child, and with it the parent reading the child's error pipe; busybox's spawn and Java's VFORK mode use vfork).
+- Root cause: `vfork` (58) was answered by fork, which copies the address space. musl's fork takes its internal locks (malloc's among them) around the copy, so the child gets them free; its vfork does not, as real vfork shares memory and a lock another thread holds is released there. In a copy, a lock held at that moment by another thread stays held in the child forever, and the JDK's child mallocs (`opendir` in closeDescriptors).
+- Fix: `sysVforkFn` (`kernel/proc/syscalls.go`) is clone's CLONE_VM|CLONE_VFORK on the caller's stack (W41-S09's `sharevm.go`): the child runs in the parent's memory and the parent's call answers once the child execs or exits; PTRACE_EVENT_VFORK_DONE now comes after that (`vforkDoneEvent`, `ptraceevent.go`).
+- Regression: `TestBUG0162VforkSharesAndHolds` (`kernel/proc`: vfork held until the child exits; the child's getcwd lands in the parent's memory); `make java-tests` runs the VFORK launch tests.
+- Lesson: an approximation of a call is only safe if every library above it was written for the approximation.
+
+### BUG-0161: utimensat on a file still being written: the write-back stamped over the times
+- Found: 2026-12-06, W45-S03's `make java-tests`: the CDS tests that copy their jars with `Files.copy(..., COPY_ATTRIBUTES)` (CommonAppClasspath, RelativePath, dynamicArchive) failed "timestamp has changed": HotSpot compares a jar's modification time with the one its archive recorded.
+- Severity: minor (a copy that keeps its source's times, as cp -p, rsync and Java's COPY_ATTRIBUTES make, got the close's time on ext2 instead).
+- Root cause: a write to a file on ext2 waits in its open contents (W33-S03, `wblocks.go`) and goes to the disk at the last close or a sync, and that write-back stamps the time it writes (`fs/ext2/blockfile.go`). Java writes the copy, sets its times with `futimens`, then closes: the close's write-back came last and moved the modification time. On Linux the time is stamped at write(2), never by write-back.
+- Fix: `utimensat` (`kernel/proc/utimes.go`) writes back the waiting changes of the file it names first (`written.flushName`, `wblocks.go`); a later write-back with nothing to write stamps nothing.
+- Regression: `TestBUG0161FlushNameWritesTheWaitingBytes` (`kernel/proc`); `make java-tests` runs the CDS copies on the ext2 root.
+- Lesson: a write-back that stamps times is a write at the wrong moment: anything that sets them must come after it.
+
+### BUG-0160: a path ending in "/." was cleaned to its parent: "missing/." created a file
+- Found: 2026-12-06, W45-S03's `make java-tests`: OpenJDK's serviceability/dcmd/compiler/PerfMapTest asks HotSpot to write its perf map to "nonexistent/." and wants the failure ("Failed to create nonexistent/. for perf map"); Burrow created a regular file named nonexistent.
+- Severity: minor (a program that names a directory with a trailing "/." got a file made, or a file opened as if it were one).
+- Root cause: the walk (`vfs.ResolveAs`, `kernel/vfs/walk.go`) skipped a "." component without asking whether the node before it was a directory, and counted a final "." as nothing, so the missing name before it looked like the last component, one to create.
+- Fix: a "." component wants a directory (ENOTDIR otherwise), and only slashes count as nothing after the last name: "missing/." is ENOENT, "file/." ENOTDIR, as Linux.
+- Regression: `TestBUG0160TrailingDotNeedsADirectory` (`kernel/proc`: open with O_CREAT of missing/., file/. and file/, dir/. with O_DIRECTORY).
+- Lesson: "." is not nothing: it says the path so far is a directory.
+
+### BUG-0159: a shared file cut shorter kept its mapped pages: no SIGBUS
+- Found: 2026-12-06, W45-S03's `make java-tests`: OpenJDK's runtime/Unsafe/InternalErrorTest maps a two-page file shared, rewrites it with one byte and copies from the second page: Linux raises SIGBUS, which HotSpot turns into an InternalError; on Burrow the copy read on ("InternalError not thrown").
+- Severity: minor (a program reading a mapped file another process truncates read stale bytes instead of faulting; data past the new end was still reachable).
+- Root cause: a shared object (`shm.go`: memfd, /dev/shm, a MAP_SHARED file's contents) cut by truncate cleared its bytes but left the pages mapped in every address space, and a page faulted in past the end was given a frame; Burrow kept no record of which address spaces map an object.
+- Fix: `kernel/proc/shmtrunc.go`: an object knows its mappers (kept with their holds, `holdAreasLocked`); truncate notes how far it shrank, and its callers, once the file's locks are released and before the call returns, unmap those pages from every mapper (`zapPastEnd`); a fault past an object's end is SIGBUS (`fillLocked`).
+- Regression: `TestBUG0159TruncateTakesMappedPagesAway` (`kernel/proc`: a touched page past the cut faults with FaultBus, the first page reads the truncate's zero, growing again gives the page back).
+- Lesson: shared memory needs a way back from the object to its mappings, or every change to its size is a lie to someone.
+
+### BUG-0158: an epoll could not be put in another epoll: virtual threads' poller failed
+- Found: 2026-12-06, W45-S03's `make java-tests`: OpenJDK's java/lang/Thread/virtual/ThreadAPI failed testInterrupt5 and others with "java.io.IOException: epoll_ctl failed: 1" from `sun.nio.ch.EPollPoller` in `Poller.subPollerLoop`.
+- Severity: major (every blocking I/O a virtual thread does through the JDK's sub-pollers failed; nested epoll is how libraries compose event loops).
+- Root cause: `epoll_ctl` refuses a file that is not a `Poller` with EPERM, Linux's answer for regular files, and an epoll file was not one: Burrow could not poll an epoll.
+- Fix: `kernel/proc/epollnest.go`: an epoll is a `Poller`, readable while one of its armed items is ready, looked at without a wait's side effects; its change channel merges its items' through one watcher goroutine per epoll at most, ended when the epoll closes; epoll_ctl refuses an epoll in itself (EINVAL) and a loop or nesting deeper than Linux's limit (ELOOP).
+- Regression: `TestBUG0158NestedEpoll` (`kernel/proc`: ADD of an epoll, EINVAL and ELOOP, a blocked outer wait woken by the inner's pipe).
+- Lesson: a file kind that waits for others must be waitable itself.
+
+### BUG-0157: ext2 kept whole seconds: a file rewritten within a second looked unchanged
+- Found: 2026-12-06, W45-S03's `make java-tests`: OpenJDK's `java/util/zip/ZipFile/ZipSourceCache.java` expected a new zip source after rewriting its file ("expected: <6> but was: <5>"); on the host's ext4 it passes.
+- Severity: minor (a program that tells versions of a file apart by modification time, as the JDK's zip cache, make and many build tools do, missed a change made within the same second on an ext2 disk).
+- Root cause: Burrow's ext2 read and wrote only the 32-bit seconds of i_atime, i_ctime and i_mtime. Linux mounts ext2 with its ext4 driver on most distributions, which keeps the nanoseconds in the extra fields of inodes larger than 128 bytes (i_ctime_extra, i_mtime_extra, i_atime_extra after i_extra_isize), as mke2fs makes them on any volume above 512 MiB.
+- Fix: `kernel/fs/ext2/etime.go`: an inode's times are seconds and nanoseconds (`etime`); an inode is read whole, and the extra fields are read and written where i_extra_isize covers them (nanoseconds over two epoch bits, epoch 0); `stamp()` and `Chtimes` keep the nanoseconds. A 128-byte inode keeps whole seconds as before.
+- Regression: `TestBUG0157TimesKeepNanoseconds` (`kernel/fs/ext2`: 256-byte inodes keep 123456789 ns across an unmount, 128-byte inodes keep seconds, e2fsck content); `make java-tests` runs ZipSourceCache on the ext2 root.
+- Lesson: "ext2" on Linux today is the ext4 driver: match what it keeps, not what the 1993 format alone allowed.
+
+### BUG-0156: 512 threads in all: six JVMs under jtreg could not start threads
+- Found: 2026-12-06, W45-S03's first `make java-tests`: jtreg's own JVM logged `pthread_create failed (EAGAIN)` from 150 s on, with six test JVMs beside it on eight CPUs; the run was stopped, its results would have measured the limit.
+- Severity: major (any busy Java, or any program with many threads beside others, was refused threads with memory to spare; the Go kernel's own threads come from the same table).
+- Root cause: BUG-0050's limit: `THREADS_MAX` 512 for every thread, kernel, Go and user, in a static table inside the nucleus's 3 MiB window (1408 bytes a slot); and the scheduler visited every slot of it on each pick, on each tick (`sched_tick_preempts`, `find_woken`) and, on CPU 0's tick, for timeouts (`wake_sleepers`), and `thread_find` searched it on every request of a user thread, so a larger table would have slowed every switch.
+- Fix: `THREADS_MAX` 4096 and `USPACE_MAX` 1024. The table leaves the window: `g_threads` is placed at `0xFFFF_FFFF_D000_0000` by the linker script and `thread_table_map` maps it from zeroed frames at `sched_init` (5.5 MiB); the AP stacks move to `0xFFFF_FFFF_C800_0000`, above room for 4096 kernel stacks. Three slot bitmaps (`nucleus/slotbits.c`, pure; `sched_priv.h`'s `thread_set_state` and `thread_set_wake`, the only writers, under `g_sched_lock`) say which slots are taken, runnable and timed: a pick, a tick and the timeout scan visit only those, a new thread takes the first free slot, and a thread id carries its slot in its low 12 bits (a per-slot generation above, below 2^31 for Go's `clone`), so `thread_find` is one look.
+- Regression: ktest `bug0156_thousands_of_threads` (suite sched: 1500 kernel threads blocked on a futex with a timeout, each found by its id, released by one wake, joined and gone; 19 ms on one CPU, 85 on four); `test_slotbits.c`; `make java-tests` runs six JVMs at once.
+- Lesson: raising a fixed limit is half the fix: every loop over the old size must stop costing the new one.
+
 ### BUG-0155: a renamed socket node lost its socket: jcmd could not attach to a JVM
 - Found: 2026-12-06, W45-S02's `java-smoke`: `jcmd <pid> VM.version` failed with "java.io.IOException: Connection refused" from `VirtualMachineImpl.connect`, although `jps` listed the JVM and the attach socket's node was there.
 - Severity: major (any server that binds a Unix socket under a temporary name and renames it into place, as HotSpot's attach listener and many daemons do, refused every client; a socket reached through a hard link, or from another view of the tree, was refused too).
@@ -1564,6 +1643,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-194 | W45 | hsperfdata (a writable shared file mapping in /tmp read by other processes) or the attach socket after SIGQUIT differs from Linux, and jps or jcmd hang | done in W45-S02: jps read the perf data at once; jcmd was refused until BUG-0155 (the attach socket is renamed into place) |
 | PIT-195 | W45 | AWT's libawt_xawt.so was linked against Alpine's X libraries, not the X and GTK disks' own builds; a missing symbol shows only when a window opens | open |
 | PIT-196 | W45 | The test image's native libraries expect Alpine's musl and libgcc, and a load failure looks like a kernel bug | mitigated (W45-S01: 184 of the host's first failures were C++ natives without libstdc++; the suite's `lib` holds W30's musl libstdc++.so.6 and libgcc_s.so.1, in every test's LD_LIBRARY_PATH) |
+| PIT-197 | W45 | libawt_xawt.so built apart from Temurin's headless JDK (same source tag) differs from what its libawt.so, libjvm.so and classes expect; a mismatch shows only when a window opens | open |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

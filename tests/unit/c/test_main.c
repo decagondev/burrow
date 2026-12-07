@@ -46,6 +46,7 @@ TEST(go_stack_split_words);
 TEST(drclean_keeps_what_gdb_sets); TEST(drclean_refusals);
 TEST(smt_shift_from_cpuid); TEST(smt_pick_prefers_an_idle_core); TEST(smt_move_off_a_shared_core);
 TEST(cgsched_weights_scale_virtual_time); TEST(cgsched_quota_throttles_until_the_period_ends); TEST(cgsched_refusals_and_no_group);
+TEST(slotbits_visits_each_set_bit); TEST(slotbits_first_clear);
 TEST(chacha20_block_rfc8439); TEST(chacha20_keystream_rfc8439); TEST(chacha_drbg_erases_and_mixes);
 
 int main(void) {
@@ -99,6 +100,7 @@ int main(void) {
     puts("[drclean]");  RUN(drclean_keeps_what_gdb_sets); RUN(drclean_refusals);
     puts("[smt]");      RUN(smt_shift_from_cpuid); RUN(smt_pick_prefers_an_idle_core); RUN(smt_move_off_a_shared_core);
     puts("[cgsched]");  RUN(cgsched_weights_scale_virtual_time); RUN(cgsched_quota_throttles_until_the_period_ends); RUN(cgsched_refusals_and_no_group);
+    puts("[slotbits]"); RUN(slotbits_visits_each_set_bit); RUN(slotbits_first_clear);
     puts("[chacha]");   RUN(chacha20_block_rfc8439); RUN(chacha20_keystream_rfc8439); RUN(chacha_drbg_erases_and_mixes);
     printf("\n%d checks, %d failures\n", mt_checks, mt_failures);
     return mt_failures ? 1 : 0;

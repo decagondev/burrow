@@ -5,8 +5,12 @@
 # /etc/profile puts /opt/java/jdk/bin in PATH. Every ELF program in
 # jdk/bin gets Burrow's .note.burrow.wxneeded (kernel/proc/wx.go): each
 # launcher starts HotSpot in its own process, whose code cache is writable
-# and executable at once. The JDK needs nothing but musl. Never writes
-# outside <out>; the JDK is copied, not changed in place.
+# and executable at once. The JDK needs nothing but musl. W45-S06: Maven
+# (scripts/maven-repo.sh's, in $JAVA_CACHE/maven) into <out>/maven when
+# it is there; /etc/profile puts /opt/java/maven/bin in PATH. Never writes
+# outside <out>; the JDK and Maven are copied, not changed in place, and
+# whole: jlink checks every file of the image against its SHA-512 sums,
+# the man pages too (OpenJDK's ModulesSymLink).
 # Docs: docs/04-plan/waves/WAVE-45-java.md (S01).
 #
 # Usage: scripts/java.sh <runtimes-root> <out> <objcopy>
@@ -17,7 +21,6 @@ OBJCOPY="${3:?usage: java.sh <runtimes-root> <out> <objcopy>}"
 [ -x "$R/jdk/bin/java" ] || { echo "java: no $R/jdk (make runtimes)"; exit 1; }
 rm -rf "$OUT" && mkdir -p "$OUT"
 cp -a "$R/jdk" "$OUT/jdk"
-rm -rf "$OUT/jdk/man"
 printf 'Burrow\0\0' > "$OUT/wxnote"
 n=0
 for f in "$OUT"/jdk/bin/*; do
@@ -28,6 +31,11 @@ for f in "$OUT"/jdk/bin/*; do
 done
 rm "$OUT/wxnote"
 echo "java: $n programs marked wxneeded"
+MAVEN="${JAVA_CACHE:-$HOME/.cache/burrow-java}/maven"
+if [ -x "$MAVEN/bin/mvn" ]; then
+  cp -a "$MAVEN" "$OUT/maven"
+  echo "java: Maven from $MAVEN"
+fi
 cat > "$OUT/java.env" <<'EOF'
 # java.env - the JAVADATA disk's environment (W45-S01), one KEY=VALUE per
 # line; the kernel adds it to every program the console runs when the disk

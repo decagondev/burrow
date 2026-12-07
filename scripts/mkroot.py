@@ -70,7 +70,8 @@ SUBIDS = 'burrow:100000:65536\n'
 # disk's pod.env and /opt/pod/bin (podman, nft); W41-S09: XDG_RUNTIME_DIR,
 # the run directory busybox login makes in /run (login-rundir.patch);
 # W43-S01: the GODATA disk's go.env and /opt/go/bin (the go command);
-# W45-S01: the JAVADATA (or JAVAMIN) disk's java.env and /opt/java/jdk/bin.
+# W45-S01: the JAVADATA (or JAVAMIN) disk's java.env and /opt/java/jdk/bin;
+# W45-S06: /opt/java/maven/bin (mvn) when the disk has Maven.
 PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
@@ -91,6 +92,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/pod/bin ] && PATH=$PATH:/opt/pod/bin
 [ -d /opt/go/bin ] && PATH=$PATH:/opt/go/bin
 [ -d /opt/java/jdk/bin ] && PATH=$PATH:/opt/java/jdk/bin
+[ -d /opt/java/maven/bin ] && PATH=$PATH:/opt/java/maven/bin
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
 export PATH
 d=/run/user/$(id -u)
@@ -173,9 +175,11 @@ def tree(root, busybox, etc_src, xserver, player=False):
     for a in applets:
         if a != 'busybox':
             os.symlink('busybox', os.path.join(root, 'bin', a))
-    # W31-S03: #!/usr/bin/env lines, and programs that spawn it by that path (Node's tests)
-    if 'env' in applets:
-        os.symlink('../../bin/busybox', os.path.join(root, 'usr/bin/env'))
+    # W31-S03: #!/usr/bin/env lines, and programs that spawn it by that path (Node's tests);
+    # W45-S03: /usr/bin/uptime, which OpenJDK's GetSystemLoadAverage runs by that path
+    for tool in ['env', 'uptime']:
+        if tool in applets:
+            os.symlink('../../bin/busybox', os.path.join(root, 'usr/bin', tool))
     etc_files(etc_src, os.path.join(root, 'etc'), player)
 
 

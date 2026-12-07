@@ -17,7 +17,8 @@
 #include "fpu.h"
 #include <stdint.h>
 
-#define THREADS_MAX      512u   /* every thread at once: kernel, Go and user (64 until BUG-0050) */
+#define THREADS_MAX      4096u  /* every thread at once: kernel, Go and user (64 until BUG-0050, 512 until BUG-0156) */
+#define THREAD_SLOT_BITS 12u    /* a thread id's low bits are its slot (thread.c, BUG-0156) */
 #define KSTACK_BYTES     16384u
 #define TIMESLICE_TICKS  10u
 

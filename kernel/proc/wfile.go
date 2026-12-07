@@ -139,8 +139,11 @@ func (w *wfile) Seek(offset int64, whence int) (int64, error) {
 
 // Truncate makes the file n bytes long (cut, or zero-filled) and writes it back.
 func (w *wfile) Truncate(n int64) error {
+	var zap *shmObj
+	defer func() { zap.zapAfter() }() // BUG-0159: after c.mu, mapped pages past the end go
 	w.c.mu.Lock()
 	defer w.c.mu.Unlock()
+	zap = w.c.sh
 	if err := w.c.truncLocked(n); err != nil || w.c.blk != nil || w.c.sh != nil {
 		return err
 	}

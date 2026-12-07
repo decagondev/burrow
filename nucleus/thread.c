@@ -20,6 +20,8 @@
 
 _Static_assert(KSTACK_REGION + THREADS_MAX * KSTACK_SLOT <= AP_STACK_REGION,
                "the threads' kernel stacks must end below the AP stacks (BUG-0050)");
+_Static_assert(AP_STACK_REGION + 0x1000000ull <= THREAD_TABLE_VA,
+               "the thread table lies above the AP stacks (BUG-0156)");
 
 #define MSR_FS_BASE 0xC0000100u
 
@@ -36,11 +38,29 @@ void thread_bootstrap(void (*fn)(void *), void *arg) {
 
 static void idle_main(void *arg) { (void)arg; sched_idle(); }
 
-/* Lock held. */
+/* Lock held. The first free slot, from the taken-slot bitmap (BUG-0156). */
 static struct thread *alloc_slot(void) {
-    for (uint32_t i = 0; i < THREADS_MAX; i++)
-        if (g_threads[i].state == T_FREE) return &g_threads[i];
-    return 0;
+    int32_t i = slotbits_first_clear(g_slot_busy, SLOT_WORDS);
+    return i < 0 ? 0 : &g_threads[i];
+}
+
+/* Lock held. A new id for slot t: its slot in the low THREAD_SLOT_BITS, a
+ * generation above that one more than the slot's last, kept below 2^31 (Go's
+ * clone takes it as a Linux tid), so thread_find needs no search (BUG-0156). */
+static uint32_t new_id(const struct thread *t) {
+    uint32_t gen = ((t->id >> THREAD_SLOT_BITS) + 1) & ((1u << (31 - THREAD_SLOT_BITS)) - 1);
+    return ((gen ? gen : 1) << THREAD_SLOT_BITS) | thread_slot(t);
+}
+
+/* Maps the thread table at THREAD_TABLE_VA from zeroed frames, once, before
+ * sched_init's first slot (BUG-0156: 4096 slots are about 5.5 MiB). */
+static void thread_table_map(void) {
+    uint64_t bytes = (uint64_t)THREADS_MAX * sizeof(struct thread);
+    for (uint64_t off = 0; off < bytes; off += PAGE_4K) {
+        uint64_t pa = frame_alloc_zeroed();
+        if (!pa || vm_map(vmm_kernel(), THREAD_TABLE_VA + off, pa, PAGE_4K, PTE_W | PTE_NX) != PT_OK)
+            panic("cannot map the thread table at %p", (void *)(uintptr_t)(THREAD_TABLE_VA + off));
+    }
 }
 
 /* Maps the slot's zeroed kernel stack once; later threads in the slot reuse it. 0 ok. */
@@ -87,15 +107,15 @@ static struct thread *thread_alloc(const char *name, int pin) {
     uint64_t f = spin_lock_irqsave(&g_sched_lock);
     struct thread *t = alloc_slot();
     if (t) {                            /* claim the slot; not runnable yet, and   */
-        t->wake_ns = 0;                 /* no stale timeout may let a tick wake it */
-        t->state = T_BLOCKED;
+        thread_set_wake(t, 0);          /* no stale timeout may let a tick wake it */
+        thread_set_state(t, T_BLOCKED);
         t->is_idle = 0;
     }
     spin_unlock_irqrestore(&g_sched_lock, f);
     if (!t) return 0;
     if (map_kstack(t) != 0) {
         f = spin_lock_irqsave(&g_sched_lock);
-        t->state = T_FREE;
+        thread_set_state(t, T_FREE);
         spin_unlock_irqrestore(&g_sched_lock, f);
         return 0;
     }
@@ -107,7 +127,7 @@ static struct thread *thread_alloc(const char *name, int pin) {
 static struct thread *thread_publish(struct thread *t, uint64_t *sp) {
     t->rsp = (uint64_t)(uintptr_t)sp;
     uint64_t f = spin_lock_irqsave(&g_sched_lock);
-    t->id = g_next_id++;
+    t->id = new_id(t);
     sched_new(t);                       /* runnable, at the least virtual run time (sched_pick.c) */
     sched_kick(t);
     spin_unlock_irqrestore(&g_sched_lock, f);
@@ -172,8 +192,8 @@ struct thread *thread_create_user(const char *name, const struct trap_frame *fra
 static void adopt(struct thread *t, const char *name, uint64_t bottom, uint64_t top) {
     struct percpu *c = this_cpu();
     reset_fields(t, name, (int)c->index);
-    t->state = T_RUNNING;
-    t->id = g_next_id++;
+    thread_set_state(t, T_RUNNING);
+    t->id = new_id(t);
     t->cpu = c->index;
     t->kstack_bottom = bottom;
     t->kstack_top = top;
@@ -184,6 +204,7 @@ static void adopt(struct thread *t, const char *name, uint64_t bottom, uint64_t 
 }
 
 void sched_init(void) {
+    thread_table_map();                 /* BUG-0156: before the first slot */
     spin_lock(&g_sched_lock);           /* IF is still off at boot */
     adopt(&g_threads[0], "main", (uint64_t)(uintptr_t)boot_stack, (uint64_t)(uintptr_t)boot_stack_top);
     spin_unlock(&g_sched_lock);         /* main stays on CPU 0: the boot flow, ktest_run */
@@ -228,13 +249,13 @@ void thread_join_id_then(struct thread *t, uint32_t id, void (*before_free)(uint
         spin_lock(&g_sched_lock);
         int gone = t->state == T_FREE || t->id != id;
         int mine = !gone && t->state == T_DEAD;   /* under the lock: its CPU has left its stack */
-        if (mine) t->state = T_REAPING;
+        if (mine) thread_set_state(t, T_REAPING);
         spin_unlock(&g_sched_lock);
         if (mine) {
             release_stack(t);
             if (before_free) before_free(arg);
             spin_lock(&g_sched_lock);
-            t->state = T_FREE;
+            thread_set_state(t, T_FREE);
             spin_unlock(&g_sched_lock);
         }
         irq_restore(f);
@@ -250,11 +271,11 @@ void thread_join(struct thread *t) {
     thread_join_id(t, id);
 }
 
+/* The id's slot holds it, or it is gone (BUG-0156: no search). */
 struct thread *thread_find(uint32_t id) {
-    struct thread *found = 0;
+    struct thread *t = &g_threads[id & (THREADS_MAX - 1)];
     uint64_t f = spin_lock_irqsave(&g_sched_lock);
-    for (uint32_t i = 0; i < THREADS_MAX && !found; i++)
-        if (g_threads[i].state != T_FREE && g_threads[i].id == id) found = &g_threads[i];
+    struct thread *found = t->state != T_FREE && t->id == id ? t : 0;
     spin_unlock_irqrestore(&g_sched_lock, f);
     return found;
 }

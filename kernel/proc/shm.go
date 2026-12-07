@@ -31,6 +31,10 @@ type shmObj struct {
 	refs   int      // open handles, the name, mapped pages
 	names  int      // its names in /dev/shm (more than one after link, W29-S02)
 	fm     *fileMap // W43-S01: the file whose contents it holds while mapped (mapshared.go)
+
+	mappers    map[*Mem]bool // BUG-0159: the address spaces holding it (shmtrunc.go)
+	zapPending bool          // a truncate cut it: zapPastEnd still owes the unmapping
+	zapFrom    int64         // ...from this object page on
 }
 
 func newShmObj(nu Nucleus, name string, size int64) *shmObj {
@@ -128,6 +132,7 @@ func (o *shmObj) truncate(n int64) {
 				clear(o.nu.Frame(pa)[max(n-lo, 0):])
 			}
 		}
+		o.noteShrunkLocked(pageUpInt(n) / PageSize) // BUG-0159: the caller unmaps them (shmtrunc.go)
 	}
 	o.size = n
 }
@@ -178,7 +183,7 @@ func (f *shmFile) Seek(off int64, whence int) (int64, error) {
 	return off, nil
 }
 
-func (f *shmFile) Truncate(n int64) error { f.o.truncate(n); return nil }
+func (f *shmFile) Truncate(n int64) error { f.o.truncate(n); f.o.zapPastEnd(); return nil }
 func (f *shmFile) Close() error           { f.o.unref(); return nil }
 
 func (f *shmFile) Stat() (fs.FileInfo, error) {

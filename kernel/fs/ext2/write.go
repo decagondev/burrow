@@ -56,7 +56,7 @@ func (f *FS) commit() error {
 	if _, err := f.disk.WriteAt(f.gdt, int64(f.sb.firstDataBlock+1)*f.sb.blockSize); err != nil {
 		return err
 	}
-	le.PutUint32(f.super[sWtime:], f.stamp())
+	le.PutUint32(f.super[sWtime:], f.stamp().s)
 	if _, err := f.disk.WriteAt(f.super, superOffset); err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ func (f *FS) create(dir *inode, base string, typ uint16, n fsattr.New, fill func
 	if err != nil {
 		return err
 	}
-	t := uint32(n.Mtime.Unix())
+	t := etimeOf(n.Mtime)
 	in := &inode{ino: ino, mode: typ | unixMode(n.Mode), uid: n.UID, gid: n.GID, links: 1, atime: t, ctime: f.stamp(), mtime: t}
 	if fill != nil {
 		err = fill(in)
@@ -167,7 +167,7 @@ func (f *FS) WriteFileAs(name string, data []byte, n fsattr.New) error {
 			return err
 		}
 		err = f.setData(in, data)
-		in.mtime, in.ctime = uint32(n.Mtime.Unix()), f.stamp()
+		in.mtime, in.ctime = etimeOf(n.Mtime), f.stamp()
 		if perr := f.putInode(in, false); err == nil {
 			err = perr
 		}
@@ -281,7 +281,7 @@ func (f *FS) unlink(dir *inode, base string, in *inode) error {
 	if err := f.freeData(in); err != nil {
 		return err
 	}
-	in.dtime, in.size = f.stamp(), 0
+	in.dtime, in.size = f.stamp().s, 0
 	if err := f.putInode(in, false); err != nil {
 		return err
 	}

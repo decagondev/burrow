@@ -70,41 +70,68 @@ func (f *FS) putBlock(b []byte, blk uint32) error {
 	return err
 }
 
-// addEntry adds name -> in to dir and writes dir.
+// addEntry adds name -> in to dir and writes dir. A big directory's index
+// (dirindex.go) says which blocks have room, so only one is read.
 func (f *FS) addEntry(dir *inode, name string, in *inode) error {
+	x, err := f.indexOf(dir)
+	if err != nil {
+		return err
+	}
 	need, bs := recLen(len(name)), f.sb.blockSize
 	for i := int64(0); i < dir.size/bs; i++ {
+		if x != nil && x.room[i] < need {
+			continue
+		}
 		b, blk, err := f.dirBlock(dir, i)
 		if err != nil {
 			return err
 		}
-		for off := 0; off+deName <= len(b); {
-			rec := int(le.Uint16(b[off+deRecLen:]))
-			if rec < deName || off+rec > len(b) {
-				return fmt.Errorf("inode %d: a broken directory entry", dir.ino)
-			}
-			used := 0
-			if le.Uint32(b[off+deInode:]) != 0 {
-				used = recLen(f.nameLenAt(b[off:]))
-			}
-			if rec-used >= need {
-				if used > 0 {
-					le.PutUint16(b[off+deRecLen:], uint16(used))
-				}
-				f.putEntry(b[off+used:], in.ino, rec-used, name, ftOf(in))
-				if err := f.putBlock(b, blk); err != nil {
-					return err
-				}
-				return f.touchDir(dir)
-			}
-			off += rec
+		placed, err := f.placeEntry(b, need, name, in)
+		if err != nil {
+			return fmt.Errorf("inode %d: %w", dir.ino, err)
 		}
+		if x != nil {
+			x.room[i] = f.blockRoom(b)
+		}
+		if !placed {
+			continue
+		}
+		if err := f.putBlock(b, blk); err != nil {
+			f.dropIndex(dir.ino)
+			return err
+		}
+		x.add(f, name, in, i)
+		return f.touchDir(dir)
 	}
-	return f.growDir(dir, name, in)
+	return f.growDir(dir, name, in, x)
 }
 
-// growDir adds a block to dir holding one entry.
-func (f *FS) growDir(dir *inode, name string, in *inode) error {
+// placeEntry puts name -> in into directory block b where need bytes are
+// free; false when the block has no such gap.
+func (f *FS) placeEntry(b []byte, need int, name string, in *inode) (bool, error) {
+	for off := 0; off+deName <= len(b); {
+		rec := int(le.Uint16(b[off+deRecLen:]))
+		if rec < deName || off+rec > len(b) {
+			return false, errBrokenEntry
+		}
+		used := 0
+		if le.Uint32(b[off+deInode:]) != 0 {
+			used = recLen(f.nameLenAt(b[off:]))
+		}
+		if rec-used >= need {
+			if used > 0 {
+				le.PutUint16(b[off+deRecLen:], uint16(used))
+			}
+			f.putEntry(b[off+used:], in.ino, rec-used, name, ftOf(in))
+			return true, nil
+		}
+		off += rec
+	}
+	return false, nil
+}
+
+// growDir adds a block to dir holding one entry; x is dir's index, or nil.
+func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 	bs := f.sb.blockSize
 	saved := dir.ptr
 	t := newTree(f, dir, f.goal(dir))
@@ -126,13 +153,33 @@ func (f *FS) growDir(dir *inode, name string, in *inode) error {
 	}
 	dir.size += bs
 	dir.blocks512 += uint32(1+t.nTable) * uint32(bs/512)
+	if x != nil {
+		x.room = append(x.room, int(bs)-recLen(len(name)))
+		x.add(f, name, in, dir.size/bs-1)
+	}
 	return f.touchDir(dir)
 }
 
-// removeEntry takes name out of dir and writes dir.
+// removeEntry takes name out of dir and writes dir; a big directory's
+// index names the one block to read.
 func (f *FS) removeEntry(dir *inode, name string) error {
+	x, err := f.indexOf(dir)
+	if err != nil {
+		return err
+	}
+	only := int64(-1)
+	if x != nil {
+		e, ok := x.names[name]
+		if !ok {
+			return fs.ErrNotExist
+		}
+		only = int64(e.blk)
+	}
 	bs := f.sb.blockSize
 	for i := int64(0); i < dir.size/bs; i++ {
+		if only >= 0 && i != only {
+			continue
+		}
 		b, blk, err := f.dirBlock(dir, i)
 		if err != nil {
 			return err
@@ -151,7 +198,12 @@ func (f *FS) removeEntry(dir *inode, name string) error {
 					le.PutUint32(b[off+deInode:], 0)
 				}
 				if err := f.putBlock(b, blk); err != nil {
+					f.dropIndex(dir.ino)
 					return err
+				}
+				if x != nil {
+					x.room[i] = f.blockRoom(b)
+					delete(x.names, name)
 				}
 				return f.touchDir(dir)
 			}
@@ -183,4 +235,4 @@ func (f *FS) touchDir(dir *inode) error {
 	return f.putInode(dir, false)
 }
 
-func (f *FS) stamp() uint32 { return uint32(f.now().Unix()) }
+func (f *FS) stamp() etime { return etimeOf(f.now()) }

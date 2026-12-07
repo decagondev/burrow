@@ -167,11 +167,14 @@ func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string
 	for len(todo) > 0 {
 		part := todo[0]
 		todo = todo[1:]
-		if part == "" || part == "." {
+		if part == "" {
 			continue
 		}
-		if !curInfo.IsDir() {
+		if !curInfo.IsDir() { // BUG-0160: "file/." too, as Linux
 			return "", syscall.ENOTDIR
+		}
+		if part == "." {
+			continue
 		}
 		if visit != nil {
 			if err := visit(cur, curInfo); err != nil {
@@ -260,9 +263,12 @@ func join(parts []string) string {
 }
 
 // rest says whether nothing but "" and "." parts is left.
+// rest says whether nothing but slashes follows: a final "." or ".." names
+// a directory that must be there (BUG-0160: "missing/." is ENOENT, never a
+// name to create).
 func rest(todo []string) bool {
 	for _, p := range todo {
-		if p != "" && p != "." {
+		if p != "" {
 			return false
 		}
 	}

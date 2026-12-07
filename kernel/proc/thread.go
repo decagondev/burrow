@@ -10,6 +10,7 @@ package proc
 
 import (
 	"encoding/binary"
+	"errors"
 	"sync/atomic"
 	"syscall"
 )
@@ -65,6 +66,7 @@ type Thread struct {
 	lastRes atomic.Int64
 	recent  [recentCalls]atomic.Int64 // the last calls, nr<<48 | result's low 48 bits (dump.go)
 	recentN atomic.Uint64
+	slackNs atomic.Int64 // prctl's timer slack, 0: the default (timerslack.go, W45-S03)
 }
 
 // thandler is a system call that needs the calling thread.
@@ -197,10 +199,16 @@ func (t *Thread) exitThread(code int) {
 		p.pidSpace().drop(t.TID)                          // W39-S03
 		p.cgroupOf().Tree().UnchargePids(p.cgroupOf(), 1) // W39-S04
 	}
-	if err := s.nu.Kill(t.nt); err != nil {
+	if err := s.nu.Kill(t.nt); err != nil && !goneAlready(err) {
 		s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)
 	}
 }
+
+// goneAlready says a kill found its thread gone: the thread's own exit and
+// its process's exit both kill it, and the second to arrive after the first
+// has finished finds nothing to kill (W45-S03: jtreg's JVMs logged it as an
+// ERROR some fifty times a run). Any other error still matters.
+func goneAlready(err error) bool { return errors.Is(err, syscall.ESRCH) }
 
 func sysExitThreadFn(t *Thread, a [6]uint64) (int64, bool) {
 	t.exitEvent(int(a[0]&0xFF)<<8, 60) // W35-S03: PTRACE_EVENT_EXIT first

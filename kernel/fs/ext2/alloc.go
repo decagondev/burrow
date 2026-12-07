@@ -143,6 +143,9 @@ func (f *FS) allocInode(dir bool, parent uint32) (uint32, error) {
 }
 
 func (f *FS) freeInode(ino uint32, dir bool) error {
+	if dir {
+		f.dropIndex(ino) // W45-S03: the number may name another directory next
+	}
 	g, i := (ino-1)/f.sb.inodesPerGroup, (ino-1)%f.sb.inodesPerGroup
 	if ino < f.sb.firstIno || ino > f.sb.inodes {
 		return fmt.Errorf("freeing inode %d, reserved or past the volume", ino)

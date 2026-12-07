@@ -1,0 +1,31 @@
+# Maven offline on Burrow (W45-S06, make java-maven-smoke), run by
+# tests/smoke/java-maven.sh (@PORT@ is the host's copy of the pinned
+# repository): burrow logs in on go-unix.img (a fresh ext2 root; JAVADATA
+# with Maven at /opt/java; JAVAMAVEN at /mnt with tests/java/demo and
+# settings.xml), points Maven at the host, builds and tests the demo,
+# runs its jar, then builds it again offline from ~/.m2 alone.
+# Expect file: tests/smoke/expect/java-maven.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type mkdir -p ~/.m2 && sed s/@P[O]RT@/@PORT@/ /mnt/settings.xml > ~/.m2/settings.xml && cp -r /mnt/demo ~/demo && cd ~/demo && echo mvn: rea''dy
+key ret
+wait mvn: ready
+type mvn -B package > ~/mvn1.txt 2>&1; grep -aE 'Tests run:|BUILD|ERROR' ~/mvn1.txt | tail -4
+key ret
+wait [INFO] BUILD
+type java -jar target/demo-1.0.jar 100000
+key ret
+wait pool agrees
+type rm -rf target && mvn -B -o package > ~/mvn2.txt 2>&1; grep -aE 'BUILD|ERROR' ~/mvn2.txt | tail -2 | sed 's/^/offline: /'
+key ret
+wait offline: [INFO]
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

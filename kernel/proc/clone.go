@@ -141,8 +141,9 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 		return errno(err)
 	}
 	c := p.addThread(nt, tid)
-	c.inheritSec(t)   // W38-S02: its creator's seccomp chain
-	p.placeThread(nt) // W39-S05: its process's cpu group
+	c.inheritSec(t)                   // W38-S02: its creator's seccomp chain
+	c.slackNs.Store(t.slackNs.Load()) // W45-S03: and its timer slack
+	p.placeThread(nt)                 // W39-S05: its process's cpu group
 	p.mu.Lock()
 	c.sigMask, c.fs, c.affinity = mask, fs, cpus // the alternate signal stack is not inherited (Linux)
 	if flags&cloneChildCleartid != 0 {
@@ -175,6 +176,9 @@ func (t *Thread) forkShared(stack uint64, event int, nr uint64, j *Jail, share u
 	}
 	if pid > 0 && share&cloneVfork != 0 {
 		c.waitVfork()
+	}
+	if pid > 0 && f != nil {
+		t.vforkDoneEvent(f, int(pid), nr) // BUG-0162: once the child has let go
 	}
 	return pid
 }
