@@ -1094,7 +1094,7 @@ W43 puts the official Go 1.27.3 release on Burrow and has Burrow build itself.
 
 ### 7.29 Runtime groundwork (Wave 44)
 
-W44 does the kernel work the managed runtimes and Rust need before any of them is ported (Java W45, .NET W46, Rust W47, pencilled in), and proves each piece with a small C program that runs on the host's Linux first.
+W44 does the kernel work the managed runtimes and Rust need before any of them is ported (Java W45, then bash and a GNU userland W46, .NET W47, Rust W48, pencilled in), and proves each piece with a small C program that runs on the host's Linux first.
 
 - **Faults as Linux reports them** (`kernel/proc/faultinfo.go`): each vector's signal, `si_code` and `si_addr`, and the frame's `err`, `trapno` and `cr2`; a handler moves RIP and changes registers and `rt_sigreturn` takes them; SIGBUS past a file mapping's end. HotSpot's implicit null checks and safepoint polls and CoreCLR's managed exceptions are built on this.
 - **Censuses** (`scripts/runtimes.sh`, `make runtimes-census`): Temurin JDK 25, the .NET 10 SDK and Rust stable, all for musl, under the host's strace; every call is served or named with the wave that serves it.
