@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-08 — W45-S05: Java on the network
+Did:       `make java-net-smoke` into `make test` and the parallel suite: root on go-busybox-dhcp.img fetches net-smoke.sh's files with Java's HttpClient over HTTP and HTTPS (a 1 MiB file over each, the test CA in a keytool PKCS#12 truststore), refuses another name and an unknown CA, runs 64 clients against a TCP and a Unix-domain echo server, looks names up through /etc/hosts, localhost and DNS; then the host fetches NetCheck.java from com.sun.net.httpserver in Burrow through hostfwd.
+Surprise:  It passed at its first boot. S04's thousand network tests had already found every call Java's network makes.
+Learned:   A part of a port's own tests run before its smoke leaves the smoke little to find; keep that order for .NET.
+Suite:     no kernel change since S04's suite at 8752337 (181 jobs, the six load failures passing alone); java-net-smoke passes alone; the next slice's suite runs it in the parallel suite.
+Next:      W45-S06, Maven offline.
+Links:     W45-S04, BUG-0174
+
 ## 2026-12-07 — W45-S04: OpenJDK's tests on Burrow: files, channels and sockets
 Did:       the `java/nio`, `sun/nio`, `java/io`, `java/net` and httpserver part of tests/java/jtreg-list.txt: 1,537 of the host's 1,551 passes pass on Burrow, 14 named in skips.txt. The JDK's launchers are marked by `user.pax.flags` (PaX's attribute, `m`) instead of a note in their ELF, so jlink accepts the JDK. Eight bugs: `SIOCGIFCONF` and the address ioctls (BUG-0166, Java's localhost), writes past 1 MiB (BUG-0167), sparse files mapped shared (BUG-0168), a removed open ext2 file (BUG-0169), `SO_PEERCRED` with no peer (BUG-0170), one-byte `SOL_IP` values (BUG-0171), an `O_CREAT` that emptied a file another opener was appending to (BUG-0172), a multicast drop naming no interface (BUG-0173). New: multicast membership, `IP_MULTICAST_ALL` 0 applied per socket, keepalive and path-MTU options, `rmdir` of ".", `MAP_SYNC`'s refusal, `SO_LINGER` on Unix sockets.
 Surprise:  AtomicAppend lost 193 of 10,000 bytes once in ten runs: an old race in `O_CREAT` (a "not there" decided before the lock), not anything S04 added. And the multicast tests that passed alone failed together because gVisor delivers a group's datagrams to every socket on the port, as Linux at its default `IP_MULTICAST_ALL` 1, while Java sets 0.
