@@ -71,8 +71,27 @@ With `OUT` unset, every path is what it is today. The serial `make test` doesn't
 - **A script that boots QEMU itself must attach shared images `snapshot=on` too.** `tests/smoke/poweroff.py` attached `go.img` writable, and with the job order `times.json` gave after `d44c780` it booted at the same moment as `sound-smoke` on the same image: QEMU's image locking failed both (W31-S04). It attaches `snapshot=on` now, as smoke.sh's `shared` does.
 - **Keys can be lost under load.** QEMU's PS/2 keyboard queue holds 16 bytes (about 8 keys), and the guest takes one byte per interrupt. If the host stalls the guest for longer than the queue lasts at `sendkeys.py`'s 20 ms a key, keys are dropped: in W31-S04's first suite node-net-smoke's console got `run /bin/busysh` and waited out its timeout. Seen once, in a run of 91 jobs. The cure would be for `sendkeys.py` to type console lines in short chunks and wait for each chunk's echo; until then a lost key shows as a timeout whose serial log has the mangled line.
 
+## Skipping unchanged jobs
+
+Decided 2026-12-08, after W46-S01: a slice that touches only bash's port should not wait two and a half hours for Doom and podman to pass again. `make test-par` skips a job whose inputs are byte for byte what they were when it last passed, and says so: `SKIP 4/doom-smoke: unchanged since ee3a0fa`. `make test-par FULL=1` runs every job. It is run at every wave's end and at checkpoints, so a missing input is caught there at the latest.
+
+**A job's inputs** are worked out by `tests/parskip.py` after the prerequisites are built:
+
+- **Recipes:** the recipes of the target and of every target reached through its prerequisites and the `$(MAKE)` calls in recipes. They are expanded with the Makefile's variables, so a changed `GO_MEM` or keys file name counts.
+- **Sources:** the files at the leaves of that graph, the ones no rule makes. A file under `build/` that no rule makes (a port's tree built by a script) counts by its size and date, a directory by its listing.
+- **Named repository files:** every repository file a recipe names, and the files the named scripts name in turn. A file under `tests/<dir>/` brings the whole directory, because those scripts call each other. A smoke's keys and expect files count only where named.
+- **The smoke helpers:** every file directly in `tests/smoke/` (`smoke.sh`, `sendkeys.py`, `echocheck.py`, ...).
+- **The machine:** the CPU count, `ACCEL`, `QEMU_CPU` and QEMU's version.
+
+Build outputs are never hashed. The kernel names the commit (`uname -v`), so every image changes with every commit. The commit is replaced by a placeholder in the recipes for the same reason.
+
+**What a run keeps.** `build/par/passes.json` keeps each passing job's hash and the commit it passed at (`+` when the tree had changes). A failed or hung job loses its entry, so it runs next time even if nothing changed. `build/par/inputs/<target>.txt` lists what went into each target's hash, to see why a job ran. `--only` runs the named jobs whatever their hashes.
+
+**When a wave-end run fails a job a slice skipped,** the job had an input the list above misses. That input is added to `parskip.py` in the same fix.
+
 ## What this must never do
 
+- Skip a job that failed or never passed, or skip anything under `FULL=1`.
 - Retry a failed smoke.
 - Weaken an expect file.
 - Change what the serial `make test` checks.

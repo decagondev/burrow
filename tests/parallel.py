@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """parallel.py - run make test's smoke targets side by side (E32.F01).
 
-Usage: tests/parallel.py [--cpus 4,1] [--jobs N] [--vcpus N] [--only t1,t2]
+Usage: tests/parallel.py [--cpus 4,1] [--jobs N] [--vcpus N] [--only t1,t2] [--full]
 
 Every top-level target of `make test` after the quick serial ones is a job,
 run once per CPU count as `make <target> SMP=<n> OUT=build/par/<n>/<target>
 PORT_BASE=<p>` with its output in that folder's make.log. Jobs start longest
 first (build/par/times.json from the last run, else the timeout sums) while
 the guest CPUs of the running jobs stay within --vcpus. A job that runs past
-three times its expected time is stopped and reported as a hang.
+three times its expected time is stopped and reported as a hang. A job whose
+inputs (tests/parskip.py) are what they were at its last pass is skipped and
+named, unless --full (every wave's end and checkpoints: make test-par FULL=1)
+or --only.
 
 What it must never do: retry a failed job (a smoke that fails only under load
 has a wait that depends on speed, a bug to fix), or run two jobs with the same
@@ -22,10 +25,13 @@ import subprocess
 import sys
 import time
 
+import parskip
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAR = os.path.join(ROOT, 'build', 'par')
 TIMES = os.path.join(PAR, 'times.json')
 SERIAL = ['test-unit', 'census', 'fat-interop', 'ext2-interop', 'uefi-interop']
+PASSES = os.path.join(PAR, 'passes.json')
 PORT_FIRST, PORT_BLOCK = 20000, 100
 # Seconds when no run was timed yet: the sums of each target's smoke timeouts
 # (a survey of 2026-11-22), which overestimate, so the order is still right.
@@ -34,6 +40,7 @@ GUESS_S = {
     'python-demo-smoke': 1500, 'usb-smoke': 1380, 'uefi-smoke': 1140, 'usb-desktop-smoke': 1140,
     'virtio-smoke': 1110, 'storage-smoke': 1080, 'reboot-smoke': 780, 'uefi-ktest': 630,
     'java-demo-smoke': 1800, 'java-swing-smoke': 600,  # W45-S08, S09: their smoke timeouts
+    'bash-smoke': 400,  # W46-S01: its smoke's timeout
 }
 GUESS_DEFAULT_S = 300
 # Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.
@@ -52,9 +59,19 @@ def test_targets():
     raise SystemExit('parallel: no test: rule in the Makefile')
 
 
+DBS = {}
+
+
 def make_db(var_args):
-    """make -pq's rules: {target: prerequisites}, the phony set, and each
-    target's recipe lines (to follow the $(MAKE) calls inside them)."""
+    """make -pq's rules: {target: prerequisites}, each target's recipe lines
+    (to follow the $(MAKE) calls inside them), the phony set and the
+    variables; one make run per set of variables."""
+    if var_args not in DBS:
+        DBS[var_args] = read_db(var_args)
+    return DBS[var_args]
+
+
+def read_db(var_args):
     out = subprocess.run(['make', '-pq', *var_args, '.burrow-no-such-goal'], cwd=ROOT,
                          capture_output=True, text=True, errors='replace').stdout
     rules, recipes, phony, cur, skip = {}, {}, set(), None, False
@@ -85,7 +102,7 @@ def make_db(var_args):
             rules.setdefault(n, []).extend(deps)
             recipes.setdefault(n, [])
             cur = n
-    return rules, recipes, phony
+    return rules, recipes, phony, parskip.parse_vars(out)
 
 
 def prereq_files(targets):
@@ -94,30 +111,18 @@ def prereq_files(targets):
     [(var_args, [files])]. Built once before the jobs fan out, so no two
     jobs build the same file."""
     groups, todo, seen = {}, [((), t) for t in targets], set()
-    dbs = {}
     while todo:
         var_args, t = todo.pop()
         if (var_args, t) in seen:
             continue
         seen.add((var_args, t))
-        if var_args not in dbs:
-            dbs[var_args] = make_db(var_args)
-        rules, recipes, phony = dbs[var_args]
+        rules, recipes, phony, _ = make_db(var_args)
         if t not in phony and (t in rules or t.startswith("build/")):   # build/x-expect/: pattern rules
             groups.setdefault(var_args, set()).add(t)
         for d in rules.get(t, []):
             todo.append((var_args, d))
         for line in recipes.get(t, []):
-            if '$(MAKE)' not in line:
-                continue
-            words = line.split('$(MAKE)', 1)[1].replace(';', ' ').split()
-            sub_vars = tuple(sorted(set(var_args) | {w for w in words if '=' in w and not w.startswith('-')}))
-            for w in words:
-                if w in ('&&', '||', '\\') or w.startswith(('-', '$', '"', "'")) or '=' in w:
-                    if w in ('&&', '||'):
-                        break
-                    continue
-                todo.append((sub_vars, w))
+            todo.extend(parskip.sub_makes(line, var_args))
     return [(v, sorted(fs)) for v, fs in groups.items()]
 
 
@@ -134,12 +139,40 @@ def build_prereqs(targets, env_extra):
     return ok
 
 
-def load_times():
+def load_json(path):
     try:
-        with open(TIMES) as f:
+        with open(path) as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def load_times():
+    return load_json(TIMES)
+
+
+def head_commit():
+    """HEAD's short name, with + when the tree has changes not committed."""
+    def git(*a):
+        return subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    return git('rev-parse', '--short', 'HEAD') + ('+' if git('status', '--porcelain', '-uno') else '')
+
+
+def job_hashes(jobs, env_extra):
+    """{job key: hash of its target's inputs and the machine it boots on};
+    each target's listing in build/par/inputs/<target>.txt."""
+    hasher, by_target = parskip.Hasher(), {}
+    commit = make_db(())[3].get('KERNEL_COMMIT', '')
+    qemu = subprocess.run(['qemu-system-x86_64', '--version'], capture_output=True, text=True).stdout
+    os.makedirs(os.path.join(PAR, 'inputs'), exist_ok=True)
+    for t in sorted({j.target for j in jobs}):
+        by_target[t], lines = parskip.target_hash(t, make_db, hasher, commit)
+        with open(os.path.join(PAR, 'inputs', t + '.txt'), 'w') as f:
+            f.write('\n'.join(lines) + '\n')
+    hasher.save()
+    env = f'{env_extra.get("ACCEL", "")} {env_extra.get("QEMU_CPU", "")} {qemu.splitlines()[:1]}'
+    return {j.key: parskip.hashlib.sha256(f'{by_target[j.target]} {j.cpus} {env}'.encode()).hexdigest()
+            for j in jobs}
 
 
 def expected_s(times, key, target):
@@ -216,6 +249,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=int(os.environ.get('PAR_JOBS', 4)))
     ap.add_argument('--vcpus', type=int, default=int(os.environ.get('PAR_VCPUS', 12)))
     ap.add_argument('--only', default='')
+    ap.add_argument('--full', action='store_true', help='run every job, unchanged or not')
     ap.add_argument('--no-prereqs', action='store_true', help='skip building the prerequisites first')
     args = ap.parse_args()
     targets = [t for t in test_targets() if t not in SERIAL]
@@ -230,16 +264,27 @@ def main():
     if not args.no_prereqs and not build_prereqs(targets, env_extra):
         print('parallel: some prerequisites did not build; the jobs that need them will fail', flush=True)
     print(f'prerequisites took {(time.time() - t0) / 60:.1f} min; {len(jobs)} jobs', flush=True)
-    done, _ = run(jobs, args.jobs, args.vcpus, env_extra)
+    passes = load_json(PASSES)
+    hashes = job_hashes(jobs, env_extra)
+    skipped = [] if args.full or args.only else [j for j in jobs if passes.get(j.key, {}).get('hash') == hashes[j.key]]
+    for j in skipped:
+        print(f'SKIP {j.key}: unchanged since {passes[j.key]["commit"]}', flush=True)
+    done, _ = run([j for j in jobs if j not in skipped], args.jobs, args.vcpus, env_extra)
     wall_s = time.time() - t0
+    commit = head_commit()
     for j in done:
         if j.status == 'PASS':
             times[j.key] = round(j.minutes() * 60)
+            passes[j.key] = {'hash': hashes[j.key], 'commit': commit}
+        else:
+            passes.pop(j.key, None)
     os.makedirs(PAR, exist_ok=True)
     with open(TIMES, 'w') as f:
         json.dump(times, f, indent=1, sort_keys=True)
+    with open(PASSES, 'w') as f:
+        json.dump(passes, f, indent=1, sort_keys=True)
     bad = [j for j in done if j.status != 'PASS']
-    print(f'{len(done)} jobs, {len(bad)} failed, {wall_s / 60:.1f} min wall')
+    print(f'{len(done)} jobs, {len(bad)} failed, {len(skipped)} skipped as unchanged, {wall_s / 60:.1f} min wall')
     for j in bad:
         print(f'  {j.status} {j.key}: {os.path.relpath(j.out, ROOT)}/make.log')
     sys.exit(1 if bad else 0)

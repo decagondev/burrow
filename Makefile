@@ -684,8 +684,10 @@ test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go
 # smoke target once on 4 CPUs and once on 1, each in its own folder under
 # build/par (OUT, SMOKE_OUT; disks outside it attached snapshot=on, ports from
 # PORT_BASE), PAR_JOBS ?= 4 at a time within PAR_VCPUS ?= 12 guest CPUs.
+# A job whose inputs (tests/parskip.py) match its last pass is skipped and
+# named; FULL=1 runs every job (each wave's end and checkpoints).
 test-par: test-unit census fat-interop ext2-interop uefi-interop
-	python3 tests/parallel.py
+	python3 tests/parallel.py $(if $(FULL),--full)
 
 test-unit: test-c test-go keys-lint
 
