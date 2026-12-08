@@ -1,0 +1,5 @@
+# Pixels of bash on Burrow (W46-S01), dumped by tests/smoke/keys/bash.keys
+# (make bash-smoke). Append-only.
+# st under dwm (its bar in #005577) running burrow's login shell, bash
+size  build/screen-bash-st.ppm 1024 768
+pixel build/screen-bash-st.ppm 400 10 #005577

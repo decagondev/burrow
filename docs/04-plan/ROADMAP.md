@@ -49,8 +49,8 @@
 | M42 | USB tethering | a real PC with no network cable online through an Android phone on USB (RNDIS, and the CDC classes QEMU's `usb-net` tests), a lease from the phone, ssh, git and pip over it (done in QEMU 2026-12-04, E39; the phone on a real PC left open) | W42 |
 | M43 | Go on Burrow | the official Go toolchain on Burrow builds the Go kernel and the Go user programs byte for byte as the host does, and the kernel it built boots; the kernel's own tests, modules from a proxy, cgo with Burrow's GCC (done 2026-12-05, E36.F04) | W43 |
 | M44 | Runtime groundwork | faults reach handlers as on Linux and resume where the handler says; the JDK's, .NET's and Rust's census calls served or named; core dumps open in gdb; C programs doing each runtime's tricks pass as on Linux; a trimmed JDK runs `java -version` and Hello (done 2026-12-06, E43; `waves/WAVE-44-runtime-groundwork.md`) | W44 |
-| M45 | Java | the full JDK 25 compiles, runs and serves on Burrow with every collector, Maven builds and tests a project offline, a Swing program works in dwm, and OpenJDK's listed jtreg tests pass as on the host or each difference is named (next, E36.F02; `waves/WAVE-45-java.md`) | W45 |
-| M46 | Bash and a GNU userland | burrow logs in to bash with GNU's tools ahead of busybox, which stays `/bin/sh`; bash's and the GNU tools' own test suites pass as on the host or each difference is named (pencilled in 2026-12-07, E45) | W46 |
+| M45 | Java | the full JDK 25 compiles, runs and serves on Burrow with every collector, Maven builds and tests a project offline, a Swing program works in dwm, and OpenJDK's listed jtreg tests pass as on the host or each difference is named (done 2026-12-08, E36.F02; `waves/WAVE-45-java.md`) | W45 |
+| M46 | Bash and a GNU userland | burrow logs in to bash with GNU's tools ahead of busybox, which stays `/bin/sh`; bash's and the GNU tools' own test suites pass as on the host or each difference is named (next, in progress since 2026-12-08, E45; `waves/WAVE-46-bash-gnu.md`) | W46 |
 | M47 | .NET | `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, a Kestrel server the host fetches from (pencilled in, E36.F03) | W47 |
 | M48 | Rust | `rustc` and `cargo` on Burrow build a real project offline on every CPU and run its tests as the host does (pencilled in, E42) | W48 |
 
@@ -76,9 +76,9 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44 done;
-    class W45 next;
-    class W46,W47,W48,X later;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45 done;
+    class W46 next;
+    class W47,W48,X later;
 ```
 
 Green = done, yellow = next, grey = planned.

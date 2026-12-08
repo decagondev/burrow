@@ -21,8 +21,10 @@ wait tmux-smoke: linux
 type sh /mnt/search.sh /opt/dev/bin /tmp/search < /dev/null
 key ret
 wait tx: search done
+# tmux's panes run ash, as before W46-S01 made bash burrow's login shell:
+# tmux.screen's rows are placed below ash's banner
 # echocheck: off
-type tmux new -s burrow
+type SHELL=/bin/sh tmux new -s burrow
 key ret
 wait [burrow]
 sleep 2

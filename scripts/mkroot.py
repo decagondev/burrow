@@ -15,7 +15,9 @@ what is already there (busybox's links win), for the all-programs stick
 (make usb-all). W40-S10: /etc/group has video (44) and input (97), the
 groups of /dev/fb0, /dev/input/* and /dev/uinput, with no members; with
 --player burrow is in both, so it runs SDL on the console and a pad (the
-user's own stick). Never writes outside a temporary directory and the output
+user's own stick). W46-S01: when an --extra tree brings bin/bash (the
+Makefile's root-lib), burrow's login shell is /bin/bash and /etc/shells
+names it; root keeps /bin/sh, busybox ash. Never writes outside a temporary directory and the output
 image.
 
 Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] <busybox> <etc-dir> <out.img> [size]
@@ -184,6 +186,29 @@ def tree(root, busybox, etc_src, xserver, player=False):
     etc_files(etc_src, os.path.join(root, 'etc'), player)
 
 
+LOGIN_BASH = ['burrow']  # W46-S01: users whose login shell is bash; root keeps ash for su and the rescue
+
+
+def login_shells(root):
+    """W46-S01: with bash on the root (--extra's bin/bash), burrow logs in to
+    it; /etc/shells names both shells. /bin/sh stays busybox ash."""
+    shells = ['/bin/sh']
+    if os.path.exists(os.path.join(root, 'bin/bash')):
+        shells.append('/bin/bash')
+        path = os.path.join(root, 'etc/passwd')
+        with open(path) as f:
+            lines = f.read().splitlines()
+        for i, line in enumerate(lines):
+            fields = line.split(':')
+            if fields[0] in LOGIN_BASH:
+                fields[6] = '/bin/bash'
+                lines[i] = ':'.join(fields)
+        with open(path, 'w') as f:
+            f.write('\n'.join(lines) + '\n')
+    with open(os.path.join(root, 'etc/shells'), 'w') as f:
+        f.write('\n'.join(shells) + '\n')
+
+
 def program(path):
     with open(path, 'rb') as f:
         head = f.read(4)
@@ -229,6 +254,7 @@ def main():
         tree(root, busybox, etc_src, xserver, player)
         for extra in extras:
             merge(extra, root)
+        login_shells(root)
         if os.path.exists(out):
             os.remove(out)
         subprocess.run([tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', 'BURROWROOT', '-E', 'root_owner=0:0',

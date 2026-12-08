@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-08 — W46-S01: bash
+Did:       bash 5.3.20 static on every ext2 root as /bin/bash and burrow's login shell (`scripts/bash.sh`, `make bash`: musl-gcc over its own static ncursesw, so the roots need no ports; terminfo in /usr/share/terminfo; `mkroot.py`'s `login_shells`, /etc/shells); root and /bin/sh stay busybox ash. `make bash-census` (tests/bash/census.sh, 45 checks of a script's features; tests/bash/pty.py, job control, completion and history on a pty): 45 calls, all served (TestCensusBash). `make bash-smoke` into `make test`: census.sh's lines on Burrow as the host's (tests/go/compare.py -prefix bx -label BASH), Ctrl-Z, jobs, bg, fg, Tab, history read by su's login shell and <(...) on the console and in st under dwm. ROADMAP and BACKLOG brought up to W45's end and W46 with the user's OK.
+Surprise:  No kernel change. Four of the 50 smokes that log burrow in noticed the new shell: unix-1's expect file quoted ash's refusal text (changed to bash's with the user's OK); bash's bracketed paste puts `ESC [ ? 2004 l` and a CR before a command's output, which broke `sshchecks.py`'s `stty size` match and go-demo-smoke's `grep -x` of uname (both now skip it); tmux-smoke's pixels sat below ash's banner, so its panes run `SHELL=/bin/sh`. bash 5.3 writes here-documents into a memfd. ncurses 6.5 builds only its wide library.
+Learned:   A check anchored at a line's start is a check of the shell's escape codes too.
+Suite:     `make ACCEL=kvm test-par`: 191 jobs, 12 failed, 183 min under the host's other load. ssh, go-demo and tmux (each on both CPU counts) were bash's and pass with the fixes; unix (4), hda, dosbox, 86box, emu-demo and go-kernel-tests (1, the selftest's sleep timing) passed alone.
+Next:      The suite skips jobs whose inputs are unchanged (the user, 2026-12-08), then W46-S02, bash's own tests.
+Links:     PIT-198, E45.F01
+
 ## 2026-12-08 — W45: Java (M45)
 Did:       The whole of Temurin's JDK 25 for musl on the ext2 JAVADATA disk, unchanged but for the X library it lacks, and OpenJDK's own tests as a test of the kernel: about 4,700 tests from java/lang, java/util/concurrent, nio, io, net, the HTTP server, headless AWT and Swing and HotSpot's runtime, collector and serviceability suites, every host pass passing on Burrow or named in tests/java/skips.txt (S01-S04, S08). Then Java's network (S05), Maven offline (S06), AWT's X11 library built from the release's sources (S07), Swing in dwm (S08), and the M45 session and bench (S09).
 Surprise:  How much the JDK's tests found that every earlier port had walked past: 4,096 nucleus threads, big ext2 directories, an open removed file, whole reads and writes past 1 MiB, racing O_CREAT, sparse shared maps, multicast membership, the interface ioctls (BUG-0154..0173). And after S04 nothing: the network, Maven and the demo needed no kernel change.

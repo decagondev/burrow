@@ -1,0 +1,36 @@
+# Ordered markers for bash on Burrow (W46-S01, make bash-smoke,
+# tests/smoke/keys/bash.keys): burrow's login shell is bash, census.sh's
+# checks (compared line by line with the host's by tests/go/compare.py),
+# job control and completion on the console, history read by a login shell
+# su starts, then job control and completion in st under dwm. Pixels in
+# bash.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+burrow login: burrow
+bash-smoke: -bash 5.3.20(1)-release /bin/sh /bin/bash
+bx: arrays ok
+bx: psub-in ok
+bx: coproc ok
+bx: wait-n ok
+bx: trap-usr1 ok
+bx: read-t ok
+bx: fd-high ok
+bx: dev-fd ok
+bx: globstar ok
+bx: funsub ok
+bx: census done
+Stopped
+bash-smoke: jobs listed
+sleep 30 &
+bash-smoke: running listed
+bash-smoke: fg status 130
+bash-smoke: completed burrowfile-alpha
+bash-smoke: hist-one
+bash-smoke: psub-in
+bash-smoke: psub-diff
+bash-smoke: history 2
+startx: /home/burrow/.xinitrc
+bash-smoke: st up
+bash-smoke: st status 130 bash
+bash-smoke: st completed burrowfile-alpha
+startx: done
+bash-smoke: done

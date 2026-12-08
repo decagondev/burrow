@@ -1,0 +1,114 @@
+# bash on Burrow (W46-S01, make bash-smoke): burrow logs in on the screen
+# console of go-unix.img (a fresh ext2 root, whose /bin/bash is burrow's
+# login shell; the X disk; BASHTESTS of tests/bash at /mnt). On the console:
+# tests/bash/census.sh's checks (compared with the host's lines by the
+# Makefile), a sleep stopped with Ctrl-Z, jobs, bg, fg and Ctrl-C, a file
+# name completed with Tab, the Up arrow, process substitution typed at the
+# prompt; a login shell by su finds the first one's history. Then startx: in st
+# under dwm the same job control and completion, their answers sent to the
+# console. Expect file: tests/smoke/expect/bash.txt; pixels:
+# tests/smoke/expect/bash.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo bash-smo''ke: $0 $BASH_VERSION $(cat /etc/shells)
+key ret
+wait bash-smoke: -bash 5.3.20(1)-release /bin/sh /bin/bash
+type bash /mnt/census.sh /tmp/census
+key ret
+wait bx: census done
+type sleep 30
+key ret
+sleep 2
+key ctrl-z
+wait Stopped
+type jobs; echo bash-smo''ke: jobs listed
+key ret
+wait bash-smoke: jobs listed
+type bg
+key ret
+wait sleep 30 &
+type jobs; echo bash-smo''ke: running listed
+key ret
+wait bash-smoke: running listed
+type fg
+key ret
+sleep 2
+key ctrl-c
+sleep 1
+type echo bash-smo''ke: fg status $?
+key ret
+wait bash-smoke: fg status 130
+type touch burrowfile-alpha
+key ret
+sleep 1
+# Tab completes the name: the typed line is not its echo
+type echo bash-smo''ke: completed burrowf
+key tab
+key ret
+wait bash-smoke: completed burrowfile-alpha
+type echo bash-smo''ke: hist-one
+key ret
+wait bash-smoke: hist-one
+key up
+key ret
+sleep 1
+type cat <(echo bash-smo''ke: psub-in) && diff <(echo same) <(echo same) && echo bash-smo''ke: psub-diff
+key ret
+wait bash-smoke: psub-diff
+type history -a; su - burrow
+key ret
+wait Password:
+type burrow
+key ret
+sleep 2
+type history | grep -c hist-o''ne | sed 's/^/bash-smo''ke: history /'
+key ret
+wait bash-smoke: history 2
+type exit
+key ret
+sleep 1
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo bash-smo''ke: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+key ret
+wait bash-smoke: st up
+sleep 4
+screendump build/screen-bash-st.ppm
+# keyslint: typed into X
+type sleep 30
+key ret
+sleep 2
+key ctrl-z
+sleep 1
+# keyslint: typed into X
+type jobs > /dev/tty1; bg > /dev/tty1; fg
+key ret
+sleep 2
+key ctrl-c
+sleep 1
+# keyslint: typed into X
+type echo bash-smo''ke: st status $? ${0##*/} > /dev/tty1
+key ret
+wait bash-smoke: st status 130 bash
+# keyslint: typed into X
+type echo bash-smo''ke: st completed burrowf
+key tab
+# keyslint: typed into X
+type > /dev/tty1
+key ret
+wait bash-smoke: st completed burrowfile-alpha
+# keyslint: typed into X
+type exit
+key ret
+wait startx: done
+type echo bash-smo''ke: done
+key ret
+wait bash-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

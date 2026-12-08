@@ -32,7 +32,8 @@ def _ids(t):
 
 
 def _size(t):
-    m = t.expect(r"\n(\d+) (\d+)\r?\n")
+    # bash ends its bracketed paste with ESC [ ? 2004 l and a CR before the output
+    m = t.expect(r"\n(?:\x1b\[\?2004l\r?)?(\d+) (\d+)\r?\n")
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
