@@ -8,6 +8,7 @@ package ext2_test
 
 import (
 	"errors"
+	"io"
 	"strings"
 	"syscall"
 	"testing"
@@ -81,6 +82,7 @@ func TestAppendOnlyAndImmutable(t *testing.T) {
 	must(e.SetFlags("d/x", 0))
 	must(b.Truncate(0))
 	must(e.Rename("d/log", "d/old"))
+	must(bx.(io.Closer).Close()) // or it lives on, removed, until it is (orphan.go)
 	must(e.Remove("d/x"))
 	must(e.SetFlags("d/old", appendFL))
 	must(e.Sync())

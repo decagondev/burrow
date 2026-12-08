@@ -44,6 +44,11 @@ type inetSock struct {
 
 	mu      sync.Mutex
 	changed chan struct{} // closed and replaced on every readiness change
+
+	st         *stack.Stack   // its namespace's stack (W45-S04: group joins)
+	groups     map[group]bool // the multicast groups it joined (inetgroups.go)
+	oobInline  bool           // SO_OOBINLINE as set
+	noMcastAll bool           // IP_MULTICAST_ALL 0
 }
 
 // newInetSock makes a socket's endpoint on st. A datagram socket with
@@ -72,7 +77,7 @@ func newInetSock(st *stack.Stack, family, typ, proto int) (*inetSock, int64) {
 	default:
 		return nil, -int64(syscall.EPROTONOSUPPORT)
 	}
-	s := &inetSock{family: family, typ: typ, proto: proto, wq: &waiter.Queue{}, changed: make(chan struct{})}
+	s := &inetSock{family: family, typ: typ, proto: proto, wq: &waiter.Queue{}, changed: make(chan struct{}), st: st}
 	var ep tcpip.Endpoint
 	var err tcpip.Error
 	if typ == sockRaw {
@@ -151,6 +156,9 @@ func (s *inetSock) recv(b []byte, opts tcpip.ReadOptions, block bool, cancel <-c
 		res, err := s.ep.Read(&tcpip.LimitedWriter{W: &buf, N: int64(len(b))}, opts)
 		switch err.(type) {
 		case nil:
+			if s.unwanted(res, opts.Peek) { // a group it did not join (inetfilter.go, W45-S04)
+				continue
+			}
 			copy(b, buf.Bytes())
 			return res, nil
 		case *tcpip.ErrClosedForReceive:
@@ -207,6 +215,7 @@ func (s *inetSock) Write(b []byte) (int, error) { return s.WriteCancel(b, nil) }
 func (s *inetSock) Stat() (fs.FileInfo, error)  { return sockInfo{}, nil }
 
 func (s *inetSock) Close() error {
+	s.leaveGroups() // W45-S04
 	s.wq.EventUnregister(&s.entry)
 	s.ep.Close()
 	return nil

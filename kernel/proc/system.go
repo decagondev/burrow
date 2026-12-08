@@ -186,7 +186,8 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 	if img.Start != 0 {
 		start = img.Start
 	}
-	return &image{mem: mem, entry: start, sp: sp, end: img.End + mem.Layout.BrkGap, wxNeeded: img.WXNeeded}, nil
+	wx := img.WXNeeded || paxNoMprotect(files, file) // the note, or user.pax.flags "m" (paxflags.go, W45-S04)
+	return &image{mem: mem, entry: start, sp: sp, end: img.End + mem.Layout.BrkGap, wxNeeded: wx}, nil
 }
 
 // Spawn loads the program at file (an io/fs path) and starts it as a

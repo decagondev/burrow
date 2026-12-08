@@ -19,7 +19,7 @@ We choose option 3. All of it is policy in the Go kernel (ADR-0001), with nothin
 - seccomp (`kernel/seccomp`, pure: the checker, an interpreter, a chain with Linux's allow cache) runs at the top of `Thread.syscall`, on both of the dispatcher's paths, before W37's deny rules.
 - Landlock (`kernel/landlock`, pure) is asked with the walk's resolved path after the permission bits, in the same places Linux asks.
 - `pledge` and `unveil` are Burrow's calls 0x4010 and 0x4011. The pledge program is checked first, apart from the threads' filter chains. unveil's domain is dropped by `execve`, as on OpenBSD.
-- ASLR and W^X apply to programs, not the kernel. W^X was found with `wx=log` before `wx=enforce` became the default, and JITs opt out with an ELF note.
+- ASLR and W^X apply to programs, not the kernel. W^X was found with `wx=log` before `wx=enforce` became the default, and JITs opt out with an ELF note, or (since W45-S04) PaX's `user.pax.flags` attribute holding `m`, for programs whose bytes must not change (the JDK, which jlink checks).
 - `svc`, a Go program on every ext2 root, is not PID 1. The kernel starts it with kargs `svc`. It launches each service through a short-lived `svc -launch` that applies the steps in Linux's order, and it restarts services by policy.
 
 Every refusal is, or can be, an audit record with its subject (`seccomp`, `landlock`, `pledge`, `wx`, or a `syscall` record a rule asks for).

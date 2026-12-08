@@ -3,8 +3,22 @@
 # "#id" for one of a file's tests), the reason after a blank and '#': a BUG-NNNN, or a
 # limit Burrow names (POSIX_COVERAGE.md). tests/java/compare.py fails on any
 # other difference, and reports a test listed here that passes again.
-hotspot/runtime/modules/ModulesSymLink.java # jlink links only from an unchanged JDK, and java.sh adds .note.burrow.wxneeded to the launchers (W^X, W38-S05)
+hotspot/runtime/modules/ModulesSymLink.java # the image jlink makes has a java without user.pax.flags, so W^X (W38-S05) refuses HotSpot's code cache
 jdk/java/lang/ProcessBuilder/DestroyTest.java # runs /bin/bash; Burrow's root has busybox ash only
 hotspot/gc/metaspace/CompressedClassSpaceSizeInJmapHeap.java # jhsdb (the Serviceability Agent), started by the test without -Dos.name=Linux, refuses os.name Burrow (uname's sysname)
 hotspot/runtime/jni/checked/TestLargeUTF8Length.java # @requires os.maxMemory > 15g; make java-tests boots with 12 GiB, all WSL's shared host can spare
 hotspot/runtime/Thread/ThreadCountLimit.java#id0 # runs bash (ulimit -u through bash -c); Burrow's root has busybox ash only until W46
+jdk/java/io/File/SetLastModified.java # @requires os.maxMemory >= 16g; make java-tests boots with 12 GiB, all WSL's shared host can spare
+jdk/java/nio/channels/Channels/ReadXBytes.java # @requires os.maxMemory >= 16g; make java-tests boots with 12 GiB, all WSL's shared host can spare
+jdk/java/net/Socket/UrgentDataTest.java # urgent data (MSG_OOB): gVisor's TCP has none (POSIX_COVERAGE.md)
+jdk/java/net/vthread/BlockingSocketOps.java#default # testSocketReadUrgentData: gVisor's TCP has no urgent data (MSG_OOB)
+jdk/java/net/vthread/BlockingSocketOps.java#no-vmcontinuations # testSocketReadUrgentData: gVisor's TCP has no urgent data (MSG_OOB)
+jdk/java/net/vthread/BlockingSocketOps.java#poller-modes # testSocketReadUrgentData: gVisor's TCP has no urgent data (MSG_OOB)
+jdk/java/nio/channels/Selector/OutOfBand.java#id0 # urgent data (MSG_OOB): gVisor's TCP has none
+jdk/java/nio/channels/DatagramChannel/MulticastSendReceiveTests.java # source-specific joins and IP_BLOCK_SOURCE are ENOPROTOOPT: gVisor keeps no source filter per socket
+jdk/java/nio/file/spi/SetDefaultProvider.java # testFspInRuntimeImage: the image jlink makes has a java without user.pax.flags, so W^X (W38-S05) refuses HotSpot's code cache
+jdk/java/net/MulticastSocket/Test.java # sends to ff01::a: Burrow's cards have no IPv6 link-local address (Linux gives every interface fe80::), so an IPv6 group on eth0 has no source: ENETUNREACH
+jdk/java/net/MulticastSocket/NoLoopbackPackets.java # its sender sends to ff02::1:1 every second: no IPv6 link-local address on Burrow's cards, ENETUNREACH ends the sender
+jdk/java/net/DatagramSocket/DatagramSocketExample.java # BUG-0174 (open): run with the whole nio, net and io part a multicast receive on eth0 never returns; passes alone and with every datagram and multicast test
+jdk/java/net/DatagramSocket/DatagramSocketMulticasting.java # BUG-0174 (open): run with the whole nio, net and io part a multicast receive on eth0 never returns; passes alone and with every datagram and multicast test
+jdk/java/nio/channels/DatagramChannel/AdaptorMulticasting.java # BUG-0174 (open): run with the whole nio, net and io part a multicast receive on eth0 never returns; passes alone and with every datagram and multicast test

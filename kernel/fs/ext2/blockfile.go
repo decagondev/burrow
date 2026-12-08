@@ -6,10 +6,11 @@ package ext2
 // allocates starts as zeros, and before a file grows the tail of its old
 // last block past the end is zeroed (ext2 leaves it as it was). Truncate
 // frees what lies past the new end (trunc.go). The file is followed by its
-// inode, so a rename does not lose it; a removed one is ESTALE. Each change
+// inode, so a rename does not lose it; a removed one stays readable until Close. Each change
 // runs under the write lock as one operation (bitmaps and counts wait for
 // Sync, R-11) and drops the file's pages from the page cache. Never writes
-// on a read-only mount. Docs: docs/04-plan/waves/WAVE-33-file-cache.md.
+// on a read-only mount. A removed file stays the file until Close
+// (W45-S04, orphan.go). Docs: docs/04-plan/waves/WAVE-33-file-cache.md.
 
 import (
 	"io"
@@ -39,16 +40,18 @@ func (f *FS) OpenBlocks(name string) (fsattr.BlockFile, error) {
 	case !in.isReg():
 		return nil, pathErr("open", name, syscall.EINVAL)
 	}
+	f.holds.add(in.ino) // until Close (orphan.go)
 	return &blockFile{f: f, ino: in.ino, name: name}, nil
 }
 
-// inode is the file's inode now (f.mu held), or ESTALE once it is gone.
+// inode is the file's inode now (f.mu held), or ESTALE once it is gone;
+// a removed one is still the file while it is open (orphan.go).
 func (b *blockFile) inode() (*inode, error) {
 	in, err := b.f.inode(b.ino)
 	if err != nil {
 		return nil, err
 	}
-	if !in.isReg() || in.links == 0 {
+	if !in.isReg() || in.dtime != 0 {
 		return nil, syscall.ESTALE
 	}
 	return in, nil

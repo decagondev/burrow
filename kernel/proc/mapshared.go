@@ -20,6 +20,7 @@ package proc
 
 import (
 	"io"
+	"slices"
 	"syscall"
 )
 
@@ -98,6 +99,7 @@ func (c *contents) mapSharedLocked(nu Nucleus, w *written) (*shmObj, bool, error
 		}
 	}
 	o.truncate(c.sizeLocked())
+	o.low = o.size
 	o.refs = 2 // the contents' own, and the caller's
 	o.fm = &fileMap{c: c, w: w}
 	c.sh = o
@@ -136,7 +138,11 @@ func (fm *fileMap) unmapped(o *shmObj) {
 
 // syncShLocked copies the shared object's bytes into the contents' own
 // (the memory copy, or the changed pages of a file written in place), from
-// where flushLocked writes them back (c.mu held).
+// where flushLocked writes them back (c.mu held). Only the object's pages
+// go: one without a frame was a hole or zeros in the file when it was
+// filled and has not been written since, and the file is first cut to the
+// smallest size the object reached, so what a shrink cleared reads as zero
+// (W45-S04: a 10-byte file mapped at 4 GiB wrote 4 GiB of zeros back).
 func (c *contents) syncShLocked() error {
 	o := c.sh
 	if o == nil {
@@ -145,22 +151,33 @@ func (c *contents) syncShLocked() error {
 	c.sh = nil
 	defer func() { c.sh = o }()
 	o.mu.Lock()
-	size := o.size
+	size, low := o.size, min(o.low, o.size)
+	pages := make([]int64, 0, len(o.frames))
+	for i := range o.frames {
+		if i*PageSize < size {
+			pages = append(pages, i)
+		}
+	}
+	o.low = size
 	o.mu.Unlock()
+	slices.Sort(pages)
+	if err := c.truncLocked(low); err != nil {
+		return err
+	}
 	if err := c.truncLocked(size); err != nil {
 		return err
 	}
-	buf := make([]byte, min(size, 1<<20))
-	for off := int64(0); off < size; {
-		n, err := o.rw(buf[:min(int64(len(buf)), size-off)], off, false)
+	buf := make([]byte, PageSize)
+	for _, i := range pages {
+		off := i * PageSize
+		n, err := o.rw(buf[:min(PageSize, size-off)], off, false)
 		if n > 0 {
 			if _, err := c.writeAtLocked(buf[:n], off); err != nil {
 				return err
 			}
-			off += int64(n)
 		}
-		if err != nil || n == 0 {
-			break
+		if err != nil && err != io.EOF {
+			return err
 		}
 	}
 	c.dirty = true

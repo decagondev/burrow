@@ -151,7 +151,7 @@ func (t *Thread) inetAccept(s *inetSock, f *file, flags, addrVA, lenVA uint64) i
 		ch := s.next()
 		ep, wq, err := s.ep.Accept(&peer)
 		if err == nil {
-			ns := &inetSock{family: s.family, typ: s.typ, proto: s.proto, ep: ep, wq: wq, changed: make(chan struct{})}
+			ns := &inetSock{family: s.family, typ: s.typ, proto: s.proto, ep: ep, wq: wq, changed: make(chan struct{}), st: s.st}
 			ns.entry = waiter.NewFunctionEntry(allEvents, func(waiter.EventMask) { ns.wake() })
 			wq.EventRegister(&ns.entry)
 			fd := t.p.installSock(ns, flags)
@@ -210,6 +210,7 @@ func (t *Thread) inetSendOpts(s *inetSock, f *file, b []byte, flags, toVA, toLen
 		if e < 0 {
 			return e
 		}
+		s.groupRoute(&to) // a group with no route: inetgroups.go (W45-S04)
 		opts.To = &to
 	}
 	n, err := s.send(b, opts, f.flags&oNonblock == 0 && flags&msgDontwait == 0, t.cancel())

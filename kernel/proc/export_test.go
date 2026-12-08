@@ -2,6 +2,12 @@
 // package proc's internals. Test builds only; never part of the kernel.
 package proc
 
+import (
+	"io/fs"
+
+	"burrow/kernel/fsattr"
+)
+
 // SetNumCPU makes the affinity calls see n CPUs online (W20-S08) and
 // returns a function that restores the real count.
 func SetNumCPU(n int) (restore func()) {
@@ -95,4 +101,10 @@ func (w *memWriterAt) WriteAt(p []byte, off int64) (int, error) {
 		w.b = append(w.b, make([]byte, end-len(w.b))...)
 	}
 	return copy(w.b[off:], p), nil
+}
+
+// OpenWritable is an open of name for writing whose lookup found it, or
+// did not (exists), before the open: a stale "not there" (BUG-0172).
+func OpenWritable(p *Process, name string, exists bool, flags int) (fs.File, error) {
+	return p.writable(name, exists, flags, fsattr.New{Mode: 0o644})
 }

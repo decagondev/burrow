@@ -9,7 +9,10 @@
 # Burrow's uname names the system Burrow, so Java's os.name is "Burrow":
 # jtreg and every test VM get -Dos.name=Linux, so `@requires os.family ==
 # "linux"` selects the tests it selects on Linux and tests take their Linux
-# paths (on the host it changes nothing).
+# paths (on the host it changes nothing). Every test's temporary files go
+# to <work>/tmp (java.io.tmpdir, TMPDIR): on Burrow /tmp is memfs, whose
+# files live whole in the kernel's memory up to 256 MiB (BUG-0040), and
+# tests write 1-2 GiB there that the host's /tmp, on its disk, takes.
 # busybox ash on Burrow, so plain sh. Never writes outside <work>.
 # Docs: docs/04-plan/waves/WAVE-45-java.md.
 #
@@ -17,7 +20,7 @@
 set -eu
 JDK=$1; SRC=$2; IMG=$3; JTREG=$4; WORK=$5; LIST=$6
 CONC=${7:-4}; TF=${8:-4}
-mkdir -p "$WORK"
+mkdir -p "$WORK/tmp"
 : > "$WORK/results.txt"
 
 # run_root <root> <native-dir>: every list entry under <root>/ in one jtreg run.
@@ -33,7 +36,7 @@ run_root() {
     -w:"$WORK/$name/work" -r:"$WORK/$name/report" -a -ignore:quiet -agentvm \
     -conc:"$CONC" -timeoutFactor:"$TF" -retain:fail,error -report:executed \
     -nativepath:"$IMG/$native" -exclude:"$excl" -e:LD_LIBRARY_PATH="$IMG/../lib" \
-    -vmoption:-Dos.name=Linux \
+    -vmoption:-Dos.name=Linux -vmoption:-Djava.io.tmpdir="$WORK/tmp" -e:TMPDIR="$WORK/tmp" \
     $paths > "$WORK/$name.log" 2>&1 || true
   tail -3 "$WORK/$name.log"
   sed -n 's/^\([^ ]*\) *\(Passed\|Failed\|Error\)\..*/\1 \2/p' \

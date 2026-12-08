@@ -1,7 +1,8 @@
 package proc
 
 // sockcalls.go - the socket system calls over sock.go (W14-S06):
-// socketpair, sendto/recvfrom, shutdown, getsockopt/setsockopt
+// socketpair, sendto/recvfrom, shutdown (getsockopt/setsockopt are in
+// sockoptcalls.go)
 // (sendmsg/recvmsg are in sockmsg.go, names in socknames.go). read, write, readv, writev,
 // poll, select and epoll reach sockets through the file layer as they reach
 // pipes. AF_INET and AF_INET6 sockets branch off to inetcalls.go.
@@ -268,51 +269,4 @@ func sysShutdownFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	return ok(errno(s.shutdown(int(a[1]))))
-}
-
-// getsockopt(fd, level, name, value, int *len).
-func sysGetsockoptFn(p *Process, a [6]uint64) (int64, bool) {
-	s, e := p.optioner(a[0])
-	if e < 0 {
-		return ok(e)
-	}
-	var l [4]byte
-	if err := p.mem.CopyIn(a[4], l[:]); err != nil {
-		return ok(errno(err))
-	}
-	n := int32(binary.LittleEndian.Uint32(l[:]))
-	if n < 0 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	v, e := s.option(a[1], a[2])
-	if e < 0 {
-		return ok(e)
-	}
-	if a[1] == solSocket && a[2] == soPeercred && len(v) == ucredBytes { // W39-S03: the peer as p names it
-		p.outPid(v)
-	}
-	k := min(int(n), len(v))
-	if err := p.mem.CopyOut(a[3], v[:k]); err != nil {
-		return ok(errno(err))
-	}
-	binary.LittleEndian.PutUint32(l[:], uint32(k))
-	return ok(errno(p.mem.CopyOut(a[4], l[:])))
-}
-
-// setsockopt(fd, level, name, value, len).
-func sysSetsockoptFn(p *Process, a [6]uint64) (int64, bool) {
-	s, e := p.optioner(a[0])
-	switch {
-	case e < 0:
-		return ok(e)
-	case a[1] == solSocket && a[2] == soLinger: // a struct linger (inetlinger.go)
-		return ok(p.setLinger(s, a[3], a[4]))
-	case a[4] < 4:
-		return ok(-int64(syscall.EINVAL))
-	}
-	var b [4]byte
-	if err := p.mem.CopyIn(a[3], b[:]); err != nil {
-		return ok(errno(err))
-	}
-	return ok(s.setOption(a[1], a[2], binary.LittleEndian.Uint32(b[:])))
 }

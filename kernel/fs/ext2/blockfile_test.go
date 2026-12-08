@@ -138,11 +138,30 @@ func TestBlockFileFullVolumeAndRemoved(t *testing.T) {
 	if size, _ := b.Size(); size != off || off < 4<<20 {
 		t.Fatalf("size %d after %d bytes written", size, off)
 	}
+	full := e.Space().Free
 	if err := e.Remove("big"); err != nil {
 		t.Fatal(err)
 	}
+	// W45-S04 (orphan.go): removed but open, it is still the file, and its
+	// blocks are still its own until the last Close.
+	if _, err := b.WriteAt([]byte("x"), 0); err != nil {
+		t.Fatalf("a write to a removed open file: %v", err)
+	}
+	got := make([]byte, 4)
+	if _, err := b.ReadAt(got, 0); err != nil || string(got) != "xull" {
+		t.Fatalf("a read of a removed open file: %q, %v", got, err)
+	}
+	if free := e.Space().Free; free != full {
+		t.Fatalf("free space %d after removing an open file, want %d", free, full)
+	}
+	if err := b.(io.Closer).Close(); err != nil {
+		t.Fatal(err)
+	}
+	if free := e.Space().Free; free < full+uint64(off)/2 {
+		t.Fatalf("free space %d after the last close, want its %d bytes back", free, off)
+	}
 	if _, err := b.WriteAt([]byte("x"), 0); !errors.Is(err, syscall.ESTALE) {
-		t.Fatalf("a write to a removed file: %v, want ESTALE", err)
+		t.Fatalf("a write after the last close: %v, want ESTALE", err)
 	}
 	done()
 	fsck(t, img, "after filling the volume and removing the file")

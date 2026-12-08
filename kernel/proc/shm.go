@@ -35,6 +35,7 @@ type shmObj struct {
 	mappers    map[*Mem]bool // BUG-0159: the address spaces holding it (shmtrunc.go)
 	zapPending bool          // a truncate cut it: zapPastEnd still owes the unmapping
 	zapFrom    int64         // ...from this object page on
+	low        int64         // W45-S04: the smallest size since a file map's last write-back (mapshared.go)
 }
 
 func newShmObj(nu Nucleus, name string, size int64) *shmObj {
@@ -108,6 +109,7 @@ func (o *shmObj) rw(b []byte, off int64, write bool) (int, error) {
 			copy(o.nu.Frame(pa)[in:in+k], b[done:done+k])
 		case have:
 			copy(b[done:done+k], o.nu.Frame(pa)[in:in+k])
+		case write && allZero(b[done:done+k]): // W45-S04: a hole stays one (a sparse file mapped shared)
 		case write:
 			pa, err := o.frame(i)
 			if err != nil {
@@ -134,6 +136,7 @@ func (o *shmObj) truncate(n int64) {
 		}
 		o.noteShrunkLocked(pageUpInt(n) / PageSize) // BUG-0159: the caller unmaps them (shmtrunc.go)
 	}
+	o.low = min(o.low, n)
 	o.size = n
 }
 

@@ -48,6 +48,9 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	n = pageUp(n)
+	if e := mmapValidate(flags); e != 0 { // MAP_SYNC (mapsync.go, W45-S04)
+		return ok(e)
+	}
 	if e := p.wxCheck("mmap", prot); e != 0 { // W38-S05
 		return ok(e)
 	}

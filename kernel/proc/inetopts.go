@@ -46,6 +46,9 @@ const (
 	soSndtimeo  = 21
 	soProtocol  = 38
 	soDomain    = 39
+
+	linuxMinSndbuf = 4608 // SOCK_MIN_SNDBUF
+	linuxMinRcvbuf = 2304 // SOCK_MIN_RCVBUF
 )
 
 // sockOptioner is what getsockopt and setsockopt need of a socket.
@@ -85,6 +88,12 @@ func (s *inetSock) option(level, name uint64) ([]byte, int64) {
 	}
 	if s.isMulticastOption(level, name) { // inetmcast.go
 		return s.multicast(name), 0
+	}
+	if v, kept := s.keptOption(level, name); kept { // inetgroups.go (W45-S04)
+		return binary.LittleEndian.AppendUint32(nil, uint32(v)), 0
+	}
+	if v, more := s.moreOption(level, name); more { // inetmore.go (W45-S04)
+		return binary.LittleEndian.AppendUint32(nil, uint32(v)), 0
 	}
 	so := s.ep.SocketOptions()
 	var v int
@@ -144,6 +153,12 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 	if s.isMulticastOption(level, name) { // inetmcast.go
 		return s.setMulticast(name, v)
 	}
+	if e, kept := s.setKeptOption(level, name, v); kept { // inetgroups.go (W45-S04)
+		return e
+	}
+	if e, more := s.setMoreOption(level, name, v); more { // inetmore.go (W45-S04)
+		return e
+	}
 	so := s.ep.SocketOptions()
 	var err tcpip.Error
 	switch {
@@ -156,9 +171,11 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 	case level == solSocket && name == soBroadcast:
 		so.SetBroadcast(v != 0)
 	case level == solSocket && name == soSndbuf:
-		so.SetSendBufferSize(2*int64(v), true) // Linux keeps twice what was asked
+		_, hi := so.SendBufferLimits() // Linux keeps twice what was asked, within its limits (W45-S04: INT_MAX read back negative)
+		so.SetSendBufferSize(min(max(2*int64(v), linuxMinSndbuf), hi), true)
 	case level == solSocket && name == soRcvbuf:
-		so.SetReceiveBufferSize(2*int64(v), true)
+		_, hi := so.ReceiveBufferLimits()
+		so.SetReceiveBufferSize(min(max(2*int64(v), linuxMinRcvbuf), hi), true)
 	case level == solSocket && (name == soRcvtimeo || name == soSndtimeo):
 	case level == solTCP && name == tcpNodelay && s.typ == sockStream:
 		so.SetDelayOption(v == 0)

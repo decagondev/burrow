@@ -1931,7 +1931,8 @@ runtime-groundwork-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/dev-data
 		|| { echo "RUNTIME GROUNDWORK SMOKE FAIL: e2fsck rejects $(OUT)/javamin-root.img"; exit 1; }
 # W45-S01: make java makes the JAVADATA disk (build/java-data.img, ext2,
 # at /opt/java): S02's pinned Temurin JDK 25 for musl, whole, every launcher
-# marked wxneeded (scripts/java.sh), JAVA_HOME in java.env; /etc/profile
+# exempt from W^X by user.pax.flags "m" on the disk (scripts/paxmark.sh,
+# W45-S04: its bytes as shipped, for jlink), JAVA_HOME in java.env; /etc/profile
 # puts /opt/java/jdk/bin in PATH. make jtreg fetches Adoptium's test image
 # and the JDK's test sources for the same release and builds jtreg
 # (scripts/jtreg.sh, pinned in ~/.cache/burrow-java) into build/java-suite.
@@ -1945,9 +1946,10 @@ JAVA_HOST_WORK ?= /tmp/burrow-jtreg-host
 java: $(BUILD)/java-data.img
 JAVA_CACHE ?= $(HOME)/.cache/burrow-java
 $(BUILD)/java-root/jdk/bin/java: scripts/java.sh $(wildcard $(JAVA_CACHE)/maven/bin/mvn) | $(BUILD)
-	scripts/java.sh $(BUILD)/runtimes-root $(BUILD)/java-root $(OBJCOPY)
-$(BUILD)/java-data.img: $(BUILD)/java-root/jdk/bin/java scripts/mkext2.py
+	scripts/java.sh $(BUILD)/runtimes-root $(BUILD)/java-root
+$(BUILD)/java-data.img: $(BUILD)/java-root/jdk/bin/java scripts/mkext2.py scripts/paxmark.sh
 	python3 scripts/mkext2.py $(BUILD)/java-root JAVADATA $@ $(JAVA_DATA_SIZE)
+	scripts/paxmark.sh $@ /jdk/bin $(BUILD)/java-root/jdk/bin
 jtreg: | $(BUILD)
 	scripts/jtreg.sh $(BUILD)/java-suite
 java-host-tests: tests/java/run-jtreg.sh tests/java/jtreg-list.txt
@@ -2058,13 +2060,14 @@ java-maven-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/java-data.img $(
 # make java-host-tests) to pass or be named in tests/java/skips.txt.
 # JAVA_TESTS_LIST names a list file to run instead (the tests one run
 # found different, run again alone). 12 GiB: at 6 the out-of-memory killer
-# ended GC stress tests that pass on the host's 32 GB.
+# ended GC stress tests that pass on the host's 32 GB. 16 GiB of root
+# (sparse): nio's tests write files past 2 GiB beside each other (W45-S04).
 JAVA_TESTS_PART ?= .
 JAVA_TESTS_LIST ?=
 JAVA_TESTS_CONC ?= 6
 JAVA_TESTS_SMP ?= 8
 JAVA_TESTS_MEM ?= 12G
-JAVA_TESTS_ROOT_SIZE ?= 4G
+JAVA_TESTS_ROOT_SIZE ?= 16G
 JAVA_TESTS_TIMEOUT ?= 43200
 JAVA_RUN_DRIVES = $(call virtio_drive,$(OUT)/java-tests-root.img) $(call virtio_drive,$(BUILD)/java-data.img) \
 	$(call virtio_drive,$(BUILD)/java-suite.img) $(call virtio_drive,$(OUT)/java-run.img)

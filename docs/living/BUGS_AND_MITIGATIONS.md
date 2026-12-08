@@ -39,6 +39,77 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0174 (open): in the whole nio, net and io part, multicast receives on eth0 never return
+- Found: 2026-12-07, W45-S04's `make java-tests` of the part, three runs in a row: DatagramSocketExample, DatagramSocketMulticasting and AdaptorMulticasting time out (960 s) waiting in `receive` for a datagram they sent to 225.4.5.6 on eth0 with `IP_MULTICAST_IF` eth0. A run of the three together, and one of every `MulticastSocket`, `DatagramSocket`, `DatagramPacket` and `DatagramChannel` test (104), pass.
+- Severity: minor (a multicast program's own looped-back datagrams lost while some other load runs; seen only under OpenJDK's tests).
+- Root cause: not found. Ruled out: gVisor's group counts and membership under concurrent joins, leaves and report timers (a host stress test of `JoinGroup`/`LeaveGroup`/`IsInGroup` with eight goroutines), the IGMP timers' lock (the endpoint's own), the IP_MULTICAST_ALL filter (the sockets joined the group); BUG-0173 changed the first failure (an `EADDRNOTAVAIL` leave) into this hang.
+- Mitigation: the three are named in `tests/java/skips.txt`.
+- Next: find which test of the part sets it off (halves of the part with the three), then trace the looped-back datagram through `groupRoute`, gVisor's route and the receiving endpoint.
+
+### BUG-0173: a multicast leave naming no interface missed the socket's join on another
+- Found: 2026-12-07, W45-S04's eleventh `make java-tests` of the part: DatagramSocketMulticasting and AdaptorMulticasting with `-Djava.net.preferIPv4Stack=true`, run among the part's other tests, failed `leaveGroup` with "Address not available (setsockopt failed)"; alone they passed.
+- Severity: minor (a program's drop of a group fails and it stays joined until close).
+- Root cause: `changeGroup` (`kernel/proc/inetgroups.go`) found the interface of a drop naming none as it does a join's, by the route to the group, and looked for that pair among the socket's joins; when the join had gone to another interface the drop was `EADDRNOTAVAIL`. Linux's `ip_mc_leave_group` drops the socket's membership of the group with any interface when the request names none.
+- Fix: a drop naming no interface takes the socket's own join of the group (`joinedNIC`, the lowest interface when there are several).
+- Regression: `TestLeaveNamingNoInterface` (`kernel/proc/inetleave_test.go`: a card whose route takes every group, a join on lo by index, a drop with an empty `ip_mreq`; -99 before the fix).
+- Lesson: a drop matches what the join recorded, not a fresh guess at the same question.
+
+### BUG-0172: an O_CREAT open that raced another emptied the file: appends were lost
+- Found: 2026-12-07, W45-S04's tenth `make java-tests` of the part: OpenJDK's FileOutputStream/AtomicAppend ("9807 not equal to 10000"), which passed in the two runs before and in a run of 14 tests after: ten threads each open one new file with `O_CREAT|O_APPEND` and append 1,000 bytes.
+- Severity: major (data lost from a file being written, whenever two processes or threads create the same file at once: logs, lock files, build outputs).
+- Root cause: `writable` (`kernel/proc/pathcalls.go`) took "truncate" from `!exists || O_TRUNC`, and `exists` came from the lookup before the shared contents' lock. A thread that saw no file, then found it created and written by another, truncated those contents to 0; one whose creator had already closed recreated it empty on the disk. Linux never truncates on `O_CREAT` without `O_TRUNC`.
+- Fix: only `O_TRUNC` truncates; a create looks again under the lock (`fs.Stat`) and opens what another opener made.
+- Regression: `TestCreateDoesNotTruncateBug0172` (`kernel/proc/opencreate_test.go`, through `export_test.go`'s `OpenWritable`: two opens with a stale "not there" and one after the last close; "f" before the fix, "abcdef" after).
+- Lesson: a fact from before a lock is a guess after it; decide destructive steps on what holds under the lock.
+
+### BUG-0171: a one-byte socket option at SOL_IP was EINVAL: Java's multicast TTL and loop
+- Found: 2026-12-07, W45-S04's `make java-tests`: OptionsTest, Loopback, SocketOptionTests, SetLoopbackModeIPv4 and four more failed with `SocketException: Invalid argument`; the host's strace of the same steps showed `setsockopt(7, SOL_IP, IP_MULTICAST_TTL, "\1", 1)`.
+- Severity: major (every Java program that sets a multicast TTL or loop on a dual-stack socket).
+- Root cause: `setsockopt` refused any value shorter than an int. Linux's `do_ip_setsockopt` reads one to three bytes at `SOL_IP` as one unsigned byte, and HotSpot passes `IP_MULTICAST_TTL` and `IP_MULTICAST_LOOP` as a char.
+- Fix: `kernel/proc/sockoptcalls.go` (getsockopt and setsockopt moved out of `sockcalls.go`) reads a 1..3-byte `SOL_IP` value as its first byte; no bytes stay EINVAL. The same run added the options Java reads back (`inetmore.go`: TCP keepalive times, `IP_MTU_DISCOVER`/`IPV6_MTU_DISCOVER`, `SO_INCOMING_NAPI_ID`), `IPV6_MULTICAST_ALL`, and a join or send to a group with no route on the first interface up (`inetgroups.go`'s `multicastNIC`, `groupRoute`: Linux keeps `ff00::/8` on every interface), and `IP_MULTICAST_ALL` 0 applied (`inetfilter.go`: run together, the tests saw each other's groups).
+- Regression: `TestMulticastMembership` (one-byte TTL and loop, an empty value, a join and a send to ff02::1:1 with no interface: ENODEV and ENETUNREACH without the fix), `TestInetOptionsReadBack`; 11 of the 13 tests pass on Burrow.
+- Lesson: trace the program on the host before guessing which option fails; the trace named it in one run.
+
+### BUG-0170: SO_PEERCRED of a Unix socket with no peer said root
+- Found: 2026-12-07, W45-S04's `make java-tests`: unixdomain/SocketOptions wanted `getOption(SO_PEERCRED)` on an unconnected channel to throw, and Burrow answered.
+- Severity: major (a program that trusts the peer's uid saw uid 0 where there is no peer).
+- Root cause: the option returned the socket's `peerCred` as it was, all zeros when no peer was ever recorded: pid 0, uid 0, gid 0. Linux's `cred_to_ucred` gives `{0, -1, -1}` without a peer, which Java takes as none.
+- Fix: `kernel/proc/sockfile.go`: a `peerCred` with pid 0 reads as uid and gid -1.
+- Regression: `TestInetOptionsReadBack` (an unconnected Unix socket's `SO_PEERCRED`); unixdomain/SocketOptions passes.
+- Lesson: a zero value of a credential is root's; an absent one needs its own spelling.
+
+### BUG-0169: removing an open ext2 file read all of it into the kernel: a 4 GiB file panicked the kernel
+- Found: 2026-12-07, W45-S04's `make java-tests`: a test removed a large file it still had open, and the Go kernel ran out of memory and panicked.
+- Severity: blocker (any removal of a big open file: logs, databases, test scratch files).
+- Root cause: `unlink` of a file with an open block handle (`wblocks.go`, W33-S03) detached it by reading its whole contents into memory, since ext2 freed the inode and its blocks at the last link, as if no one held it.
+- Fix: ext2 keeps a removed open file as Linux does, until its last close (`kernel/fs/ext2/orphan.go`: holds per inode; `unlink` keeps an inode with no links that is held, the last `Close` frees it; `blockfile.go`, `write.go`); the kernel's handle closes rather than copies (`kernel/proc/wblocks.go`'s `closeBlocks`, `wshare.go`).
+- Regression: `TestRemovedOpenFileStaysInPlace` (`kernel/proc`) and `TestBlockFileFullVolumeAndRemoved` (`kernel/fs/ext2`: written and read after the unlink, its space back at the close, e2fsck clean).
+- Lesson: an unlink that copies is a memory bug waiting for a big file; keep what Linux keeps.
+
+### BUG-0168: a shared mapping of a sparse file took a frame for every page
+- Found: 2026-12-07, W45-S04's `make java-tests`: LargeMapTest maps a sparse file of several GiB `MAP_SHARED`; the guest's memory and then the disk filled, and the kernel panicked.
+- Severity: blocker (sparse files mapped shared: databases, Java's `MappedByteBuffer`).
+- Root cause: a shared file's contents (`shm.go`) were filled whole at the first map, and write-back wrote every page, so a hole became frames in memory and zeroes on the disk.
+- Fix: `kernel/proc/shm.go` keeps holes (a write of zeroes into one allocates nothing) and the low end of a cut; `mapshared.go`'s write-back writes only pages that have frames, in order, after the cuts.
+- Regression: `TestMapSharedSparseFile` maps 64 MiB of a sparse file (16,384 frames before, a few after); LargeMapTest passes.
+- Lesson: a file's size is not its contents; count frames in a test of every mapping path.
+
+### BUG-0167: a write of more than 1 MiB to a file or stream socket returned short
+- Found: 2026-12-07, W45-S04's `make java-tests`: ShortWrite and the channel tests saw a blocking write return 1 MiB of a larger buffer.
+- Severity: major (programs that do not loop on a short write lose data; Java's own streams check).
+- Root cause: every read and write moves at most `maxIO` (1 MiB) at a time, and `write`/`writev` returned that piece's count. Linux's blocking write to a regular file or stream socket moves the whole count.
+- Fix: `kernel/proc/writefull.go`'s `writeAll`: on a regular file, a stream socket or a device that takes a write at once (`writesWhole`), the call writes piece after piece until done or an error; `writev` checks for an `SSIZE_MAX` overflow (EINVAL).
+- Regression: `TestBigWritevIsWholeBug0086` (formerly `...IsShortBug0086`: 1.5 MiB written, read back in order); ShortWrite passes.
+- Lesson: a limit inside the kernel must stay inside it; Linux's count is the caller's.
+
+### BUG-0166: localhost was [::1] in Java: no SIOCGIFCONF
+- Found: 2026-12-07, W45-S04's first `make java-tests` of the part: tens of java/net tests could not reach their own servers on 127.0.0.1.
+- Severity: major (every Java program that asks for the loopback address).
+- Root cause: JDK 25's `InetAddress.getLoopbackAddress` asks `NetworkInterface.getByInetAddress`, which lists interfaces with `SIOCGIFCONF`; Burrow answered ENOTTY, and Java fell back to `[::1]`, which the tests' IPv4 servers never bound.
+- Fix: `kernel/proc/ifconf.go`: `SIOCGIFCONF`, and `SIOCGIFADDR`, `SIOCGIFBRDADDR`, `SIOCGIFNETMASK`, `SIOCGIFMTU`, `SIOCGIFHWADDR` from the caller's network namespace (`netlink.go`'s `ifIoctl`).
+- Regression: `TestInterfaceAddressIoctls`.
+- Lesson: an old ioctl a library uses for one fact can decide its whole behaviour.
+
 ### BUG-0165: opening an ext2 directory read all of it: each stat of a big directory cost the whole directory
 - Found: 2026-12-07, W45-S03's third `make java-tests`: with BUG-0163 fixed, LotsOfSyntheticClasses (70 classes of 1,000 nested classes each: 70,000 class files in one directory) still timed out at 4,000 s, its thread in `unlink` deleting its build tree. On Burrow 30,000 empty files took 250 s to create and 376 s to `rm -rf`, and the cost per file grew with the directory (2.3 ms at 3,000, 4.1 at 10,000, 8.3 at 30,000); ext2 alone on the host did 30,000 of each in 2 s.
 - Severity: major (every directory past a few thousand files: build trees, `node_modules`, git checkouts, test suites).
@@ -674,7 +745,7 @@ flowchart LR
 - Severity: major (`/dev/stdin`, `/dev/stdout` and `/dev/fd/N` are how shells, test suites and many tools name their standard streams).
 - Root cause: devfs had no links, so `/dev/stdin` and its kin did not exist; and once they did, the walker followed `/dev/stdin` to `/proc/self/fd/0`, whose target for a pipe is `pipe:[N]`, which no walk can follow: `openProcFD` (W23-S03) only knew the `/proc/<pid>/fd/N` name itself, and `stat` of either name failed. Separately `read` of a directory answered the directory's `EINVAL`, where Linux says `EISDIR`, and `writev` refused more than one write moves (1 MiB) where Linux writes what it can.
 - Fix: `kernel/fs/devfs/links.go` (`Link`, `ReadLink`, `Lstat`: devfs is an `fs.ReadLinkFS`), `stdin`, `stdout`, `stderr` and `fd` registered by `cmd/kernel/initrd.go`; `kernel/proc/procfd.go`'s `towardProcFD` follows a name's final links toward `/proc/<pid>/fd/N`, `pathlessFD` finds a descriptor without a path, used by `open` and by `stat` (`statPathless`, tried only when the walk fails); `read` of a directory is `EISDIR`; `writev` takes up to 1 MiB and returns a short count.
-- Regression: `TestDevStdinReachesAPipeBug0086` (open and stat through `/dev/stdin` and `/dev/fd/4` with a pipe on fd 0, `O_NOFOLLOW` is `ELOOP`), `TestReadOfADirectoryBug0086`, `TestBigWritevIsShortBug0086` (all fail without the fix), `TestLinksBug0086` in devfs. On Burrow 253 of the 259 pipe, `readFile`, `realpath`, stdio and child-process files in the list pass; three are environment differences named in `tests/node/skips.txt` (busybox's `pwd`, no `python3` on the test boot's disks, a 2 GiB `/tmp`). The same work turned on busybox's `mkfifo` and fractional `sleep` and gave the ext2 root `/usr/bin/env`, which Node's tests use.
+- Regression: `TestDevStdinReachesAPipeBug0086` (open and stat through `/dev/stdin` and `/dev/fd/4` with a pipe on fd 0, `O_NOFOLLOW` is `ELOOP`), `TestReadOfADirectoryBug0086`, `TestBigWritevIsShortBug0086` (all fail without the fix; since W45-S04 `TestBigWritevIsWholeBug0086`, the whole count written, BUG-0167), `TestLinksBug0086` in devfs. On Burrow 253 of the 259 pipe, `readFile`, `realpath`, stdio and child-process files in the list pass; three are environment differences named in `tests/node/skips.txt` (busybox's `pwd`, no `python3` on the test boot's disks, a 2 GiB `/tmp`). The same work turned on busybox's `mkfifo` and fractional `sleep` and gave the ext2 root `/usr/bin/env`, which Node's tests use.
 - Lesson: a magic link (`/proc/self/fd/N`) has to be handled on every route that can reach it, through other links too, and for `stat` as well as `open`.
 
 ### BUG-0085: every lookup in a big FAT directory read it again, a cluster at a time

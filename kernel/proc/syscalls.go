@@ -80,11 +80,13 @@ const maxIO = 1 << 20 // one read or write moves at most this much
 
 func sysWriteFn(t *Thread, a [6]uint64) (int64, bool) {
 	p := t.p
-	buf := make([]byte, min(a[2], maxIO))
-	if err := p.mem.CopyIn(a[1], buf); err != nil {
-		return ok(errno(err))
+	if int64(a[2]) < 0 {
+		return ok(-int64(syscall.EINVAL))
 	}
-	return ok(t.write(a[0], buf))
+	return ok(t.writeAll(a[0], a[2], func(off, k uint64) ([]byte, error) { // past maxIO in pieces (writefull.go)
+		b := make([]byte, k)
+		return b, p.mem.CopyIn(a[1]+off, b)
+	}))
 }
 
 // write is one write(2); EPIPE also raises SIGPIPE at the caller, as on
@@ -166,20 +168,16 @@ func sysWritevFn(t *Thread, a [6]uint64) (int64, bool) {
 	if err := p.mem.CopyIn(a[1], iov); err != nil {
 		return ok(errno(err))
 	}
-	var all []byte
-	for i := uint64(0); i < a[2] && len(all) < maxIO; i++ {
-		base, n := binary.LittleEndian.Uint64(iov[16*i:]), binary.LittleEndian.Uint64(iov[16*i+8:])
-		if int64(n) < 0 {
+	var total uint64
+	for i := uint64(0); i < a[2]; i++ {
+		total += binary.LittleEndian.Uint64(iov[16*i+8:])
+		if int64(total) < 0 {
 			return ok(-int64(syscall.EINVAL)) // more than SSIZE_MAX
 		}
-		n = min(n, maxIO-uint64(len(all))) // BUG-0086: a short write, as Linux's for a pipe or a socket, not EINVAL
-		b := make([]byte, n)
-		if err := p.mem.CopyIn(base, b); err != nil {
-			return ok(errno(err))
-		}
-		all = append(all, b...)
 	}
-	return ok(t.write(a[0], all))
+	return ok(t.writeAll(a[0], total, func(off, k uint64) ([]byte, error) { // maxIO at a time (BUG-0086, writefull.go)
+		return p.iovPiece(iov, off, k)
+	}))
 }
 
 func sysReadFn(t *Thread, a [6]uint64) (int64, bool) {

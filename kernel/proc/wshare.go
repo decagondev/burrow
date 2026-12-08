@@ -14,6 +14,7 @@ package proc
 // mu; never the other way round. Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
+	"io"
 	"io/fs"
 	"sort"
 	"strings"
@@ -49,7 +50,7 @@ func (c *contents) flushLocked() error {
 			return err
 		}
 	}
-	if !c.dirty || c.name == "" {
+	if !c.dirty || c.name == "" && c.blk == nil { // a removed file in place is still written (W45-S04)
 		return nil
 	}
 	if c.blk != nil {
@@ -94,6 +95,9 @@ func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]
 	c := &contents{fsys: fsys, name: name, data: data, flushed: int64(len(data)), opens: 1}
 	if bf != nil {
 		if c.blk, err = newBlockState(bf); err != nil {
+			if cl, ok := bf.(io.Closer); ok {
+				cl.Close() // its hold (W45-S04)
+			}
 			return nil, err
 		}
 	}
@@ -148,6 +152,7 @@ func (w *written) release(c *contents) {
 			delete(w.files, name)
 		}
 	}
+	c.closeBlocks()
 }
 
 // change runs op (an unlink or a rename in the file system) with the

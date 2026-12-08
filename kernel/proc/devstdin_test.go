@@ -4,6 +4,7 @@
 package proc_test
 
 import (
+	"bytes"
 	"syscall"
 	"testing"
 
@@ -73,20 +74,31 @@ func TestReadOfADirectoryBug0086(t *testing.T) {
 	}
 }
 
-// A writev of more than a write moves (1 MiB here) writes what fits, as
-// Linux does for a pipe or a socket, and does not refuse it.
-func TestBigWritevIsShortBug0086(t *testing.T) {
+// A writev of more than a write moves (1 MiB) is not refused (BUG-0086);
+// to a regular file it writes the whole count in pieces, in order, as
+// Linux's does (W45-S04, writefull.go).
+func TestBigWritevIsWholeBug0086(t *testing.T) {
 	r, _ := vfsRig(t)
 	p := r.spawn()
-	f := r.call(p, nrOpen, r.str(p, scratch, "/tmp/big"), oWRONLY|oCREAT, 0o644)
+	f := r.call(p, nrOpen, r.str(p, scratch+0x1F0000, "/tmp/big"), 2|oCREAT, 0o644) // O_RDWR
 	const half = 768 << 10
+	r.put(p, scratch, bytes.Repeat([]byte{'a'}, half))
+	r.put(p, scratch+0x100000, bytes.Repeat([]byte{'b'}, half))
 	iov := make([]byte, 32)
 	le.PutUint64(iov[0:], scratch)
 	le.PutUint64(iov[8:], half)
-	le.PutUint64(iov[16:], scratch)
+	le.PutUint64(iov[16:], scratch+0x100000)
 	le.PutUint64(iov[24:], half)
 	r.put(p, scratch+0x200000, iov)
-	if n := r.call(p, 20, uint64(f), scratch+0x200000, 2); n != 1<<20 { // writev
-		t.Errorf("writev of 1.5 MiB = %d, want 1 MiB", n)
+	if n := r.call(p, 20, uint64(f), scratch+0x200000, 2); n != 2*half { // writev
+		t.Fatalf("writev of 1.5 MiB = %d, want all of it", n)
+	}
+	for _, c := range []struct {
+		off  int64
+		want byte
+	}{{0, 'a'}, {half - 1, 'a'}, {half, 'b'}, {1 << 20, 'b'}, {2*half - 1, 'b'}} {
+		if n := r.call(p, 17, uint64(f), scratch+0x210000, 1, uint64(c.off)); n != 1 || read(p, scratch+0x210000, 1)[0] != c.want {
+			t.Errorf("byte %d = %q, want %q", c.off, read(p, scratch+0x210000, 1), c.want)
+		}
 	}
 }

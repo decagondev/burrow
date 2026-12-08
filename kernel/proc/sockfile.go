@@ -197,6 +197,8 @@ func (e *sockEnd) option(level, name uint64) ([]byte, int64) {
 	defer unlock()
 	var v int32
 	switch name {
+	case soLinger: // W45-S04
+		return append([]byte(nil), e.linger[:]...), 0
 	case soType:
 		v = int32(e.typ)
 	case soDomain: // W29-S02: CPython's socket(fileno=fd) asks what a descriptor is
@@ -218,7 +220,11 @@ func (e *sockEnd) option(level, name uint64) ([]byte, int64) {
 			v = 1
 		}
 	case soPeercred:
-		return ucred(e.peerCred), 0
+		c := e.peerCred
+		if c.pid == 0 { // no peer (unconnected, or listening): Linux's {0, -1, -1}, never root's ids (W45-S04)
+			c.uid, c.gid = ^uint32(0), ^uint32(0)
+		}
+		return ucred(c), 0
 	case soReuseaddr, soKeepalive, soBroadcast:
 		if e.flags&sockFlag(name) != 0 {
 			v = 1

@@ -15,7 +15,8 @@ package proc
 // memory nor written whole, and has no size cap but the disk's. Contents
 // about to be unlinked or replaced are read whole into memory first
 // (detachLocked), as whole-file contents already are, so a freed inode is
-// never written. c.mu guards everything here. Docs: WAVE-33-file-cache.md.
+// never written, unless the file system keeps it until its last close
+// (ext2 since W45-S04). c.mu guards everything here. Docs: WAVE-33-file-cache.md.
 
 import (
 	"io"
@@ -246,8 +247,14 @@ func (w *written) flushName(name string) error {
 
 // detachLocked makes in-place contents whole (before an unlink or a
 // replacing rename frees the file): read into memory, never written back.
+// A file system that keeps a removed open file until its last close
+// (ext2's orphans, W45-S04: an io.Closer) needs none of that: the contents
+// stay in place, written back to the nameless file, and close it at the end.
 func (c *contents) detachLocked() error {
 	if c.blk == nil {
+		return nil
+	}
+	if _, keeps := c.blk.f.(io.Closer); keeps {
 		return nil
 	}
 	data := make([]byte, c.blk.size)
@@ -256,4 +263,20 @@ func (c *contents) detachLocked() error {
 	}
 	c.data, c.blk, c.flushed = data, nil, int64(len(data))
 	return nil
+}
+
+// closeBlocks lets the file in place go when the last description and
+// mapping have: a removed one is freed then (W45-S04, ext2's orphans).
+func (c *contents) closeBlocks() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.blk == nil {
+		return
+	}
+	if cl, ok := c.blk.f.(io.Closer); ok {
+		if c.name == "" && c.dirty { // nothing will read it again
+			c.blk.pages, c.dirty = map[int64][]byte{}, false
+		}
+		cl.Close()
+	}
 }

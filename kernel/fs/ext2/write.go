@@ -271,19 +271,9 @@ func (f *FS) unlink(dir *inode, base string, in *inode) error {
 	if err := f.removeEntry(dir, base); err != nil {
 		return err
 	}
-	if in.links--; in.links > 0 {
+	if in.links--; in.links > 0 || !in.isDir() && f.holds.held(in.ino) { // open: freed at its last close (orphan.go)
 		in.ctime = f.stamp()
 		return f.putInode(in, false)
 	}
-	if err := f.releaseXattrBlock(in); err != nil { // W41-S02
-		return err
-	}
-	if err := f.freeData(in); err != nil {
-		return err
-	}
-	in.dtime, in.size = f.stamp().s, 0
-	if err := f.putInode(in, false); err != nil {
-		return err
-	}
-	return f.freeInode(in.ino, in.isDir())
+	return f.release(in)
 }

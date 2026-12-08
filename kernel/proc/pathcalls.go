@@ -244,9 +244,18 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 	if !isW {
 		return nil, syscall.EROFS
 	}
-	trunc := !exists || flags&oTrunc != 0
+	// only O_TRUNC truncates: "not there" was seen before the lock, and
+	// another opener may have made the file and written to it since
+	// (BUG-0172: ten threads appending to one new file lost bytes)
+	trunc, create := flags&oTrunc != 0, !exists
 	c, err := p.sys.written.open(wfs, name, trunc, func() ([]byte, fsattr.BlockFile, error) {
-		if trunc {
+		if create {
+			if _, err := fs.Stat(wfs, name); err == nil {
+				create = false // made by another opener, and closed again
+			}
+		}
+		empty := create || trunc
+		if empty {
 			if err := wfs.WriteFileAs(name, nil, n); err != nil { // create (as n says) or truncate
 				return nil, nil, err
 			}
@@ -256,7 +265,7 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 				return nil, bf, nil
 			}
 		}
-		if trunc {
+		if empty {
 			return nil, nil, nil
 		}
 		data, err := fs.ReadFile(wfs, name)
@@ -414,6 +423,11 @@ func sysRmdirFn(p *Process, a [6]uint64) (int64, bool) {
 func sysUnlinkatFn(p *Process, a [6]uint64) (int64, bool) { return ok(p.unlinkAt(a[0], a[1], a[2])) }
 
 func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
+	if flags&atRemoveDir != 0 {
+		if e := p.rmdirDot(nameVA); e != 0 { // W45-S04 (rmdirdot.go)
+			return e
+		}
+	}
 	wfs, isW := p.files().(WritableFS)
 	name, err := p.atNoFollow(dirfd, nameVA)
 	if err != nil {

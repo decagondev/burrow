@@ -28,6 +28,11 @@ func (p *Process) setLinger(s sockOptioner, va, n uint64) int64 {
 	if err := p.mem.CopyIn(va, b[:]); err != nil {
 		return errno(err)
 	}
+	if e, isUnix := s.(*sockEnd); isUnix { // W45-S04: kept for getsockopt, as Linux keeps it
+		e.mu.Lock()
+		e.linger = b
+		e.mu.Unlock()
+	}
 	if in, isInet := s.(*inetSock); isInet {
 		secs := int32(binary.LittleEndian.Uint32(b[4:]))
 		in.ep.SocketOptions().SetLinger(tcpip.LingerOption{

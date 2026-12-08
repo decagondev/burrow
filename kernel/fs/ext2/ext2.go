@@ -47,6 +47,7 @@ type FS struct {
 	vol     uint64           // this volume in the cache
 	changes atomic.Uint64    // operations through change (BUG-0129, file.go's refresh)
 	dirIdx  dirIndexes       // big directories' names in memory (dirindex.go, W45-S03)
+	holds   holds            // block files open on each inode (orphan.go, W45-S04)
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.
 	ReadOnlyFeatures bool

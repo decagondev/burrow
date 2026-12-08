@@ -8,7 +8,7 @@ package proc
 // and IPV6_MULTICAST_LOOP, kept by gVisor and read back by getsockopt.
 // Raw sockets keep their own handling (inetopts.go: busybox ping sets
 // IP_MULTICAST_TTL and needs nothing from it). Never joins a group: that
-// is IP_ADD_MEMBERSHIP, not served. Docs: POSIX_COVERAGE.md (54, 55).
+// is IP_ADD_MEMBERSHIP, inetgroups.go (W45-S04). Docs: POSIX_COVERAGE.md (54, 55).
 
 import (
 	"encoding/binary"
@@ -31,7 +31,7 @@ func (s *inetSock) isMulticastOption(level, name uint64) bool {
 		return false
 	}
 	switch {
-	case level == solIP && s.family == afInet:
+	case level == solIP: // an AF_INET6 socket's IPv4 traffic too (W45-S04)
 		return name == ipMulticastIf || name == ipMulticastTTL || name == ipMulticastLoop
 	case level == solIPv6 && s.family == afInet6:
 		return name == ipv6MulticastIf || name == ipv6MulticastHops || name == ipv6MulticastLoop
