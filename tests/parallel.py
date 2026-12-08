@@ -33,7 +33,7 @@ GUESS_S = {
     'gcc-smoke': 2700, 'gcc-demo-smoke': 2400, 'python-smoke': 1800, 'gcc-pyext-smoke': 1800,
     'python-demo-smoke': 1500, 'usb-smoke': 1380, 'uefi-smoke': 1140, 'usb-desktop-smoke': 1140,
     'virtio-smoke': 1110, 'storage-smoke': 1080, 'reboot-smoke': 780, 'uefi-ktest': 630,
-    'java-swing-smoke': 600,  # W45-S08: its smoke's timeout
+    'java-demo-smoke': 1800, 'java-swing-smoke': 600,  # W45-S08, S09: their smoke timeouts
 }
 GUESS_DEFAULT_S = 300
 # Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.

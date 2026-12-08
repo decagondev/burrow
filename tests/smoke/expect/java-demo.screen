@@ -1,0 +1,6 @@
+# java-demo.screen - the M45 demo's Swing view in dwm (W45-S09, make
+# java-demo-smoke): the panel green once the HTTPS fetch and both prime
+# counts are in and agree; dwm's bar above it.
+size build/screen-java-demo.ppm 1024 768
+pixel build/screen-java-demo.ppm 900 700 #20a060
+pixel build/screen-java-demo.ppm 100 700 #20a060

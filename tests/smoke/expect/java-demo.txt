@@ -1,0 +1,20 @@
+# Ordered markers for the M45 demo (W45-S09, make java-demo-smoke,
+# tests/smoke/keys/java-demo.keys): the ext2 root and the GTK disk, burrow's
+# login, Maven's build with its tests, the truststore, the demo's window in
+# dwm with every part agreed, the host's /demo-done, a power-off.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GTKDATA" mounted at /opt/gtk
+burrow login: burrow
+mvn: ready
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Certificate was added to keystore
+startx: /home/burrow/.xinitrc
+javademo: window up
+javademo: shown agreed
+javademo: serving on 8000
+javademo: done
+startx: done
+java-demo: done
+burrow> poweroff

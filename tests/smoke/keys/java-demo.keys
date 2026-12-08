@@ -1,0 +1,43 @@
+# The M45 demo (W45-S09, make java-demo-smoke), run by tests/smoke/java-demo.sh
+# through net-smoke.sh (@PORT@ is the host's http.server, @TLSPORT@ its TLS
+# server, @MPORT@ the host's copy of the pinned Maven repository): burrow
+# logs in on go-unix.img (an ext2 root; the X, GTK, JAVADATA and JAVAMAVEN
+# disks), Maven builds and tests tests/java/demo, keytool makes a truststore
+# of the host's test CA, and a dwm session runs burrow.demo.Report from the
+# demo's jar: an HTTPS fetch, primes on every CPU, a Swing window (its panel
+# waited for by pixel) and a report served until the host has checked it
+# (tests/smoke/javademo-host.py). Expect file: tests/smoke/expect/java-demo.txt;
+# pixels: java-demo.screen.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type mkdir -p ~/.m2 && sed s/@P[O]RT@/@MPORT@/ /mnt/settings.xml > ~/.m2/settings.xml && cp -r /mnt/demo ~/demo && cd ~/demo && echo mvn: rea''dy
+key ret
+wait mvn: ready
+type mvn -B package > ~/mvn.txt 2>&1; grep -aE 'Tests run:|BUILD|ERROR' ~/mvn.txt | tail -3
+key ret
+wait [INFO] BUILD
+type wget -q -O /tmp/ca.pem http://host:@PORT@/ca.pem && keytool -importcert -noprompt -alias host -file /tmp/ca.pem -keystore ~/ts.p12 -storetype PKCS12 -storepass burrow
+key ret
+wait Certificate was added to keystore
+type printf '%s\n' 'dwm &' 'exec java -cp ~/demo/target/demo-1.0.jar burrow.demo.Report 8000 @TLSPORT@ ~/ts.p12 > /dev/tty1 2>&1' > ~/.xinitrc; startx
+key ret
+wait javademo: window up
+wait javademo: shown agreed
+waitpixel 900 700 #20a060
+screendump build/screen-java-demo.ppm
+wait javademo: done
+wait startx: done
+type cd; echo java-de''mo: done
+key ret
+wait java-demo: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

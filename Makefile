@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: runtimes runtimes-census java jtreg java-host-tests java-smoke java-smoke-run java-tests java-net-smoke java-net-smoke-run maven-repo java-xawt java-maven-smoke java-maven-smoke-run java-swing-smoke java-swing-smoke-run go-toolchain go-census go-modules golang-smoke golang-smoke-run golang-smoke-cgo self-build-smoke self-build-smoke-run go-kernel-host-tests go-kernel-tests go-kernel-tests-run go-demo-smoke go-demo-smoke-run go-bench audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run core-smoke core-smoke-run javamin runtime-groundwork-smoke runtime-groundwork-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: runtimes runtimes-census java jtreg java-host-tests java-smoke java-smoke-run java-tests java-net-smoke java-net-smoke-run maven-repo java-xawt java-maven-smoke java-maven-smoke-run java-swing-smoke java-swing-smoke-run java-demo-smoke java-demo-smoke-run java-bench go-toolchain go-census go-modules golang-smoke golang-smoke-run golang-smoke-cgo self-build-smoke self-build-smoke-run go-kernel-host-tests go-kernel-tests go-kernel-tests-run go-demo-smoke go-demo-smoke-run go-bench audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run core-smoke core-smoke-run javamin runtime-groundwork-smoke runtime-groundwork-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -677,7 +677,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke util-linux-smoke gdb-smoke core-smoke runtime-groundwork-smoke java-smoke java-net-smoke java-maven-smoke java-swing-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke pod-smoke pod-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke golang-smoke self-build-smoke go-kernel-tests go-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke util-linux-smoke gdb-smoke core-smoke runtime-groundwork-smoke java-smoke java-net-smoke java-maven-smoke java-swing-smoke java-demo-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke pod-smoke pod-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke golang-smoke self-build-smoke go-kernel-tests go-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -1176,7 +1176,9 @@ UNIX_QT_IMG := $(if $(wildcard $(BUILD)/qt-root/bin/qtpad),$(BUILD)/qt-data.img)
 # W34-S07: the DEVDATA disk (/opt/dev: git, nvim, tmux, fzf, rg, fd, less)
 # when make git has built it.
 UNIX_DEV_IMG := $(if $(wildcard $(BUILD)/dev-root/bin/git),$(BUILD)/dev-data.img)
-run-unix: $(call run_img,go-unix) $(RUN_FW_DEP) $(ROOT_IMG) $(UNIX_NET_IMG) $(UNIX_X11_IMG) $(UNIX_PY_IMG) $(UNIX_GCC_IMG) $(UNIX_PYDYN_IMG) $(UNIX_GTK_IMG) $(UNIX_QT_IMG) $(UNIX_DEV_IMG)
+# W45-S09: the JAVADATA disk (/opt/java: the JDK, Maven) when make java built it.
+UNIX_JAVA_IMG := $(if $(wildcard $(BUILD)/java-root/jdk/bin/java),$(BUILD)/java-data.img)
+run-unix: $(call run_img,go-unix) $(RUN_FW_DEP) $(ROOT_IMG) $(UNIX_NET_IMG) $(UNIX_X11_IMG) $(UNIX_PY_IMG) $(UNIX_GCC_IMG) $(UNIX_PYDYN_IMG) $(UNIX_GTK_IMG) $(UNIX_QT_IMG) $(UNIX_DEV_IMG) $(UNIX_JAVA_IMG)
 	$(QEMU) $(filter-out $(RUN_NIC),$(call run_common,go-unix)) -m $(RUN_MEM) \
 		$(call run_drive,$(ROOT_IMG),1) $(if $(UNIX_NET_IMG),$(call run_drive,$(UNIX_NET_IMG),2)) \
 		$(if $(UNIX_X11_IMG),$(call run_drive,$(UNIX_X11_IMG),3)) \
@@ -1186,6 +1188,7 @@ run-unix: $(call run_img,go-unix) $(RUN_FW_DEP) $(ROOT_IMG) $(UNIX_NET_IMG) $(UN
 		$(if $(UNIX_GTK_IMG),$(call drive_on,$(UNIX_GTK_IMG),7,$(UNIX_PY_IF))) \
 		$(if $(UNIX_QT_IMG),$(call drive_on,$(UNIX_QT_IMG),8,$(UNIX_PY_IF))) \
 		$(if $(UNIX_DEV_IMG),$(call drive_on,$(UNIX_DEV_IMG),9,$(UNIX_PY_IF))) \
+		$(if $(UNIX_JAVA_IMG),$(call drive_on,$(UNIX_JAVA_IMG),10,$(UNIX_PY_IF))) \
 		-nic user,model=$(NIC_MODEL),hostfwd=tcp:127.0.0.1:$(RUN_SSH_FWD)-:22 -serial mon:stdio -display $(DEV_DISPLAY)
 
 # A USB stick (W26-S05): go-unix-uefi.img's boot partition with a fresh root
@@ -1240,6 +1243,9 @@ USB_ALL_GTK := $(if $(wildcard $(BUILD)/gtk-root/bin/gedit),$(BUILD)/gtk-data.im
 # W34-S07: the DEVDATA disk too when make git built it (git, nvim, tmux,
 # fzf, rg, fd and less at /opt/dev, first in a login's PATH).
 USB_ALL_DEV := $(if $(wildcard $(BUILD)/dev-root/bin/git),$(BUILD)/dev-data.img)
+# W45-S09: the JAVADATA disk too when make java built it (the JDK and Maven
+# at /opt/java, in a login's PATH).
+USB_ALL_JAVA := $(if $(wildcard $(BUILD)/java-root/jdk/bin/java),$(BUILD)/java-data.img)
 # W36-S04: the stick's own boot partition asks for its address by DHCP (a
 # real PC's network; the kernel reads net.conf before the root is mounted,
 # so it is a kargs word; QEMU's user network answers too, and without an
@@ -1255,10 +1261,10 @@ USB_ALL_PARTS = -part "Burrow root=$(BUILD)/usb-all-root.img" \
 	-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
 	$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
 	$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") \
-	$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)")
-$(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV)
+	$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)") $(if $(USB_ALL_JAVA),-part "Burrow Java=$(USB_ALL_JAVA)")
+$(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_ALL_JAVA)
 	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat $(USB_ALL_PARTS) -o $@ >/dev/null
-	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)$(if $(USB_ALL_DEV), DEVDATA)"
+	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)$(if $(USB_ALL_DEV), DEVDATA)$(if $(USB_ALL_JAVA), JAVADATA)"
 usb-all: $(USB_ALL_IMG)
 # W40-S10: the owner's own stick (make usb-mine; never published, never in
 # make test): burrow-all-usb.img's partitions, a root made with --player
@@ -2083,6 +2089,39 @@ java-swing-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/x11-data.img $(B
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/java-swing-root.img >/dev/null \
 		&& echo "JAVA SWING DISK PASS (e2fsck after Swing on the root)" \
 		|| { echo "JAVA SWING SMOKE FAIL: e2fsck rejects $(OUT)/java-swing-root.img"; exit 1; }
+# The M45 demo (W45-S09, in make test): tests/smoke/java-demo.sh, burrow on
+# go-unix.img (a fresh ext2 root; the X, GTK, JAVADATA and JAVAMAVEN disks;
+# the tablet) builds and tests tests/java/demo with Maven from the host's
+# copy of the pinned repository, then a dwm session runs its
+# burrow.demo.Report: an HTTPS fetch from net-smoke.sh's TLS server, primes
+# on every CPU, a Swing view waited for by pixel, and a report
+# tests/smoke/javademo-host.py checks through hostfwd; e2fsck. No FIXED_RTC:
+# net-smoke.sh's certificate is valid from today for a day.
+JAVA_DEMO_DRIVES = $(call virtio_drive,$(OUT)/java-demo-root.img) $(call virtio_drive,$(BUILD)/x11-data.img) \
+	$(call virtio_drive,$(BUILD)/gtk-data.img) $(call virtio_drive,$(BUILD)/java-data.img) \
+	$(call virtio_drive,$(BUILD)/java-maven.img) $(TABLET_DEV)
+java-demo-smoke:
+	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -x $(BUILD)/gtk-root/bin/gtk3-widget-factory ] \
+		&& [ -f $(JAVA_CACHE)/xawt/libawt_xawt.so ] && [ -d $(JAVA_CACHE)/m2 ]; then \
+		$(MAKE) --no-print-directory java-demo-smoke-run; \
+	else echo "JAVA DEMO SMOKE SKIP (make busybox x11 xorg gtk runtimes java-xawt maven-repo java)"; fi
+java-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/x11-data.img $(BUILD)/gtk-data.img $(BUILD)/java-data.img $(BUILD)/java-maven.img
+	rm -f $(OUT)/java-demo-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/java-demo-root.img $(JAVA_ROOT_SIZE)
+	MEM=$(JAVA_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(JAVA_DEMO_DRIVES)" JAVA_CACHE=$(JAVA_CACHE) tests/smoke/java-demo.sh $(BUILD) $(BUILD)/go-unix.img 1800
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/java-demo-root.img >/dev/null \
+		&& echo "JAVA DEMO DISK PASS (e2fsck after the demo on the root)" \
+		|| { echo "JAVA DEMO SMOKE FAIL: e2fsck rejects $(OUT)/java-demo-root.img"; exit 1; }
+# How fast Java is (W45-S09, not in make test): tests/java/bench/Bench.java
+# on go-busybox.img with the JAVADATA and JAVABENCH disks, then on the host
+# with the same JDK on four of its CPUs ($(OUT)/javabench-host.txt);
+# tests/smoke/java-budgets.py compares them (budgets for ACCEL=tcg and kvm).
+$(BUILD)/java-bench.img: tests/java/bench/Bench.java $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label javabench -size 40 ../tests/java/bench
+JAVA_BENCH_DRIVES = $(call virtio_drive,$(BUILD)/java-data.img) $(call virtio_drive,$(BUILD)/java-bench.img)
+java-bench: $(BUILD)/go-busybox.img $(BUILD)/java-data.img $(BUILD)/java-bench.img
+	MEM=$(JAVA_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(JAVA_BENCH_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/java-bench.txt 1200 tests/smoke/keys/java-bench.keys
+	cd tests/java/bench && taskset -c 0-3 $(abspath $(BUILD))/runtimes-root/jdk/bin/java Bench.java Bench.java > $(abspath $(OUT))/javabench-host.txt
+	python3 tests/smoke/java-budgets.py $(OUT)/smoke-java-bench.log $(OUT)/javabench-host.txt
 # W45-S03, S04: make java-tests (not in make test: hours) runs a part of
 # tests/java/jtreg-list.txt on Burrow: the entries matching JAVA_TESTS_PART
 # (a grep -E pattern; all of them by default; S03 took lang, concurrency

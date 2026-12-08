@@ -94,6 +94,18 @@ Since W30 a port can also be built on Burrow itself: `make gcc` builds GCC 14.3 
 
 Since W43 Go programs can be built on Burrow too: `make go-toolchain` puts the official Go 1.27.3 release on the ext2 `GODATA` disk at `/opt/go` (`/opt/go/bin` is in a login's `PATH`; `make run-unix` attaches it). Its `go.env` keeps the toolchain local and offline: `GOPROXY=off` and `GOTOOLCHAIN=local`, so a module build needs `GOPROXY` set (`proxy.golang.org` over Burrow's TLS, or a proxy of your own, as `tests/smoke/go-proxy.py` is for the tests) or `-mod=vendor`. `GOFLAGS=-buildvcs=false`, since source disks have no git. A static Go program built with `CGO_ENABLED=0` on Burrow is the host's, byte for byte, when the flags are the same (`scripts/kernel-build-flags.sh` is the kernel's). cgo works with GCCDATA's gcc (`CC=gcc AR=ar`), dynamic on musl's loader or with `-extldflags=-static`. A cold build is about twice the host's time under KVM and a warm one about the same (`make go-bench`); the race detector is not there.
 
+## Java (W45)
+
+`make java` puts Temurin's JDK 25 for musl, whole, on the ext2 `JAVADATA` disk at `/opt/java` (`/opt/java/jdk/bin` and, with `make maven-repo` first, `/opt/java/maven/bin` are in a login's `PATH`; `make run-unix` and `make usb-all` attach it). What a Java program meets:
+
+- **W^X.** HotSpot's code cache is written and executed. The JDK's launchers are marked `m` in the PaX attribute `user.pax.flags` on the disk (`scripts/paxmark.sh`), which exempts them as `.note.burrow.wxneeded` does, and leaves the files' bytes as shipped, so jlink still takes the JDK. A JDK copied elsewhere needs the mark again: `scripts/paxmark.sh` sets it on an ext2 image from the host.
+- **The X library.** Temurin's Alpine build is headless. `make java-xawt` builds `libawt_xawt.so` from the same release's sources against the GTK stage's X libraries (BUG-0175: the headless `libawt.so`'s clip rectangles are four ints), and AWT finds fontconfig through `/opt/gtk/lib` in the ext2 root's `/etc/ld-musl-x86_64.path` (BUG-0176). Under dwm, `_JAVA_AWT_WM_NONREPARENTING=1` (set by `java.env`) or every window stays grey (BUG-0177).
+- **TLS.** The JDK's own `cacerts` are its trust store; for a private CA make one with `keytool -importcert` and pass it to an `SSLContext` or as `javax.net.ssl.trustStore`.
+- **Maven without the internet.** `make maven-repo` fetches the pinned artifacts the demo needs (`tests/java/m2.sha256`); any directory laid out as a Maven repository served over HTTP works as a mirror in `~/.m2/settings.xml` (`tests/java/settings.xml`), and after one build `mvn -o` needs nothing.
+- **The tests.** `make runtimes-census` and the JDK's own jtreg tests (`tests/java/jtreg-list.txt`: processes, threads, signals, the collectors, files, channels, sockets, headless AWT and Swing) on the host (`make java-host-tests`) and on Burrow (`make java-tests`, parts with `JAVA_TESTS_PART`), compared by `tests/java/compare.py` against `tests/java/skips.txt`.
+
+`make java-demo-smoke` is the whole M45 session and `make java-bench` its speed beside the host's.
+
 ## Node.js (W31)
 
 `make node` builds Node 24 LTS for Burrow (`scripts/node.sh`) with W30's cross GCC 14, onto the ext2 `NODEDATA` disk at `/opt/node` (`node`, `npm`, `npx`, `corepack` and the headers for addons; `/opt/node/bin` is in a login's `PATH`, and `make run-unix` attaches the disk):

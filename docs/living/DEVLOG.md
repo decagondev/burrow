@@ -14,6 +14,21 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-08 — W45: Java (M45)
+Did:       The whole of Temurin's JDK 25 for musl on the ext2 JAVADATA disk, unchanged but for the X library it lacks, and OpenJDK's own tests as a test of the kernel: about 4,700 tests from java/lang, java/util/concurrent, nio, io, net, the HTTP server, headless AWT and Swing and HotSpot's runtime, collector and serviceability suites, every host pass passing on Burrow or named in tests/java/skips.txt (S01-S04, S08). Then Java's network (S05), Maven offline (S06), AWT's X11 library built from the release's sources (S07), Swing in dwm (S08), and the M45 session and bench (S09).
+Surprise:  How much the JDK's tests found that every earlier port had walked past: 4,096 nucleus threads, big ext2 directories, an open removed file, whole reads and writes past 1 MiB, racing O_CREAT, sparse shared maps, multicast membership, the interface ioctls (BUG-0154..0173). And after S04 nothing: the network, Maven and the demo needed no kernel change.
+Learned:   Run a runtime's own test suite before its smokes; the smokes then confirm rather than discover. A library built apart from its runtime must share every define that changes a header's layout (BUG-0175).
+Next:      W46, bash and a GNU userland (pencilled in).
+Links:     BUG-0154..0177, RISKS R-24, ARCHITECTURE.md §7.30
+
+## 2026-12-08 — W45-S09: M45
+Did:       `make java-demo-smoke` into `make test`: burrow on go-unix.img builds and tests tests/java/demo with Maven from the host's mirror (378 files), keytool trusts the host's test CA, and in dwm the demo's new burrow.demo.Report fetches big.bin over HTTPS, counts the primes below 2,000,000 on one thread and on every CPU (444 ms and 149 ms on four under KVM), shows them in a Swing window waited for by pixel, and serves a report tests/smoke/javademo-host.py checks through hostfwd. `make java-bench` (tests/java/bench/Bench.java, tests/smoke/java-budgets.py): start-up 3.9x the host's, the JIT loop 1.09x, Serial, Parallel and G1 pauses 0.84x-1.68x, an HTTP round trip 1.4x, the pool 3.12x on four CPUs. run-unix and usb-all attach JAVADATA; ARCHITECTURE.md §7.30, PORTING.md's Java section, POSIX_COVERAGE.md, RISKS R-24.
+Surprise:  Nothing in the kernel; the demo passed at its second boot (the first trial ran it without SMP, and the host wanted four CPUs).
+Learned:   ZGC's and Shenandoah's pauses are under the millisecond the MXBeans count in, so a budget on them needs a floor.
+Suite:     189 jobs, 185 passed in 148 min under KVM (`make ACCEL=kvm test-par`); 86box-smoke (1 and 4 CPUs) and dosbox-smoke (1) were load (a Sound Blaster tone cut in two, a black OpenGL frame), go-demo-smoke (1, stopped as a hang in `go run`) was load too; all four pass alone.
+Next:      W46, bash and a GNU userland.
+Links:     W45-S08, R-24
+
 ## 2026-12-08 — W45-S08: AWT and Swing on X
 Did:       `make java-swing-smoke` into `make test`: SwingCheck.java in dwm takes "burrow" typed into its field and a tablet click on its button, each waited for by pixel. OpenJDK's headless java/awt and javax/swing tests joined the list (-k:!headful, java.awt.headless=true): 840 tests, 593 pass on each side, and 592 of the host's passes pass on Burrow; the other stops at `uname -s` saying Burrow (skips.txt).
 Surprise:  Two things before the first pixel, neither the kernel's. AWT dlopens libfontconfig.so.1, and musl's dlopen looks in the program's rpath, not the calling library's (BUG-0176: /opt/gtk/lib ends the ext2 root's loader path). Then every AWT window stayed grey under dwm (BUG-0177): AWT and a non-reparenting manager traded configure requests; `_JAVA_AWT_WM_NONREPARENTING=1` in java.env. And make java never remade the disk with the new X library: cp -a kept the launcher's 2025 date, which is make's target (java.sh touches it now).

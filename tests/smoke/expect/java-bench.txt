@@ -1,0 +1,14 @@
+# make java-bench (W45-S09; tests/smoke/keys/java-bench.keys). Append-only.
+volume "JAVADATA" mounted at /opt/java
+javabench: startup
+javabench: loop
+javabench: gc-serial
+javabench: gc-parallel
+javabench: gc-g1
+javabench: gc-zgc
+javabench: gc-shenandoah
+javabench: http
+javabench: pool1
+javabench: speedup
+javabench: done
+bench finished

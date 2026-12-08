@@ -1104,6 +1104,17 @@ W44 does the kernel work the managed runtimes and Rust need before any of them i
 
 `user/rtpatterns`, `rtmemory` and `rtsystem` print the host's lines in `make ports-smoke`. `make runtime-groundwork-smoke` (M44) runs the first two on the ext2 root (where BUG-0152 showed: a mapping now holds a written file's contents), then a JDK trimmed to `java.base` by its own jlink (`scripts/javamin.sh`, the ext2 `JAVAMIN` disk at `/opt/java`, bin/java exempt from W^X for the code cache) says its version with class-data sharing and runs Hello with the JIT and `-Xint` with the host's output; `Hoard` runs out of heap under `-XX:+CrashOnOutOfMemoryError`, HotSpot writes `hs_err` and aborts, and gdb on Burrow opens the JVM's core.
 
+### 7.30 Java (Wave 45)
+
+W45 runs the whole of Temurin's JDK 25 for musl, unchanged but for one library, from the ext2 `JAVADATA` disk at `/opt/java`, and uses OpenJDK's own tests as a test of the kernel.
+
+- **The disk** (`scripts/java.sh`, `make java`): the JDK as shipped, its 29 launchers exempt from W^X by PaX's `user.pax.flags` attribute holding `m` (`kernel/proc/paxflags.go`, `scripts/paxmark.sh`), so the bytes jlink checks are untouched; Maven 3.9 when `make maven-repo` has fetched it; `java.env` (`JAVA_HOME`, `_JAVA_AWT_WM_NONREPARENTING=1`).
+- **OpenJDK's tests** (`tests/java/jtreg-list.txt`, `run-jtreg.sh`, `compare.py`, `skips.txt`): about 4,700 tests from `java/lang`, `java/util/concurrent`, `java/nio`, `java/io`, `java/net`, the HTTP server, headless `java/awt` and `javax/swing`, and HotSpot's runtime, collector and serviceability tests, run on the host (`make java-host-tests`) and on Burrow (`make java-tests`, by part); every host pass passes on Burrow or is named. They found most of the wave's kernel changes: 4,096 nucleus threads (BUG-0156), big ext2 directories indexed in memory (BUG-0163), an open removed file kept until its last close (BUG-0169), whole reads and writes past 1 MiB (BUG-0154, BUG-0167), multicast membership and Linux's interface ioctls (BUG-0166), and smaller ones in BUGS_AND_MITIGATIONS.md.
+- **The network and Maven**: HttpClient over TLS with a truststore keytool makes, `com.sun.net.httpserver` serving the host, Unix-domain channels (`make java-net-smoke`); Maven building and testing a project from a mirror on the host, then offline (`make java-maven-smoke`). Neither needed a kernel change.
+- **AWT and Swing** (`scripts/java-xawt.sh`, `user/java/xawt-region.c`): Temurin's Alpine JDK is headless, so `libawt_xawt.so` is built from the release's own sources against the GTK stage's X libraries (BUG-0175: the clip rectangles the headless `libawt.so` fills are four ints); AWT finds fontconfig through the ext2 root's loader path (BUG-0176), and under dwm, which does not reparent, AWT needs `_JAVA_AWT_WM_NONREPARENTING` (BUG-0177). `make java-swing-smoke` types into a window and clicks it with the tablet.
+
+`make java-demo-smoke` (M45) is one session as burrow: Maven builds and tests `tests/java/demo` from the host's mirror, keytool trusts the host's test CA, and the demo's `burrow.demo.Report` fetches over HTTPS, counts primes on one thread and on every CPU, shows the results in a Swing window in dwm (waited for by pixel) and serves a report that `tests/smoke/javademo-host.py` checks through hostfwd. `make java-bench` puts start-up, a JIT loop, each collector's pauses, HTTP round trips and a pool's speed-up beside the host's (`tests/smoke/java-budgets.py`).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

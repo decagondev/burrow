@@ -1,0 +1,16 @@
+# make java-bench (W45-S09): tests/java/bench/Bench.java with the JDK on
+# JAVADATA, from the JAVABENCH disk at /mnt, on go-busybox.img; its
+# "javabench:" lines go to tests/smoke/java-budgets.py beside the host's.
+# Expect file: tests/smoke/expect/java-bench.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type cd /tmp && /opt/java/jdk/bin/java /mnt/Bench.java /mnt/Bench.java; echo bench'' finished
+key ret
+wait bench finished
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
