@@ -13,6 +13,8 @@
 # to <work>/tmp (java.io.tmpdir, TMPDIR): on Burrow /tmp is memfs, whose
 # files live whole in the kernel's memory up to 256 MiB (BUG-0040), and
 # tests write 1-2 GiB there that the host's /tmp, on its disk, takes.
+# java/awt and javax/swing run headless (W45-S08): -k:!headful, and
+# java.awt.headless=true in every test VM (the host's WSLg sets DISPLAY).
 # busybox ash on Burrow, so plain sh. Never writes outside <work>.
 # Docs: docs/04-plan/waves/WAVE-45-java.md.
 #
@@ -33,10 +35,10 @@ run_root() {
   echo "jtreg: $name: $(echo "$paths" | wc -l) entries, -conc:$CONC"
   # jtreg's exit status is non-zero whenever a test fails; the results decide.
   "$JDK/bin/java" -Xmx512m -Dos.name=Linux -jar "$JTREG/lib/jtreg.jar" -jdk:"$JDK" \
-    -w:"$WORK/$name/work" -r:"$WORK/$name/report" -a -ignore:quiet -agentvm \
+    -w:"$WORK/$name/work" -r:"$WORK/$name/report" -a -k:'!headful' -ignore:quiet -agentvm \
     -conc:"$CONC" -timeoutFactor:"$TF" -retain:fail,error -report:executed \
     -nativepath:"$IMG/$native" -exclude:"$excl" -e:LD_LIBRARY_PATH="$IMG/../lib" \
-    -vmoption:-Dos.name=Linux -vmoption:-Djava.io.tmpdir="$WORK/tmp" -e:TMPDIR="$WORK/tmp" \
+    -vmoption:-Dos.name=Linux -vmoption:-Djava.awt.headless=true -vmoption:-Djava.io.tmpdir="$WORK/tmp" -e:TMPDIR="$WORK/tmp" \
     $paths > "$WORK/$name.log" 2>&1 || true
   tail -3 "$WORK/$name.log"
   sed -n 's/^\([^ ]*\) *\(Passed\|Failed\|Error\)\..*/\1 \2/p' \

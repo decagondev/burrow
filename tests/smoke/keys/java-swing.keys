@@ -1,0 +1,44 @@
+# Swing on Burrow (W45-S08, make java-swing-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; the X, GTK and JAVADATA disks; the
+# JAVASWING disk of tests/java/swing at /mnt; QEMU's tablet), and a session
+# runs dwm and tests/java/swing/SwingCheck.java from source, its lines on
+# the console. Text is typed into the field, the button is clicked by the
+# tablet, and the panel's colour is waited for; then the window is closed
+# with dwm's Alt+Shift+C. Expect file: tests/smoke/expect/java-swing.txt;
+# pixels: tests/smoke/expect/java-swing.screen.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo java-swi''ng: $(command -v java) $FONTCONFIG_FILE
+key ret
+wait java-swing: /opt/java/jdk/bin/java /opt/gtk/etc/fonts/fonts.conf
+type printf '%s\n' 'dwm &' 'exec java /mnt/SwingCheck.java > /dev/tty1 2>&1' > ~/.xinitrc; startx
+key ret
+wait swing: shown
+waitpixel 100 400 #2060a0
+screendump build/screen-java-swing-shown.ppm
+# keyslint: typed into X
+type burrow
+wait swing: typed burrow
+waitpixel 100 400 #a06020
+screendump build/screen-java-swing-typed.ppm
+abs 603 38
+click left
+wait swing: clicked burrow
+waitpixel 100 400 #20a060
+screendump build/screen-java-swing-clicked.ppm
+key alt-shift-c
+wait startx: done
+type echo java-swi''ng: done
+key ret
+wait java-swing: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

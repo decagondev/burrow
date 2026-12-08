@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-08 — W45-S08: AWT and Swing on X
+Did:       `make java-swing-smoke` into `make test`: SwingCheck.java in dwm takes "burrow" typed into its field and a tablet click on its button, each waited for by pixel. OpenJDK's headless java/awt and javax/swing tests joined the list (-k:!headful, java.awt.headless=true): 840 tests, 593 pass on each side, and 592 of the host's passes pass on Burrow; the other stops at `uname -s` saying Burrow (skips.txt).
+Surprise:  Two things before the first pixel, neither the kernel's. AWT dlopens libfontconfig.so.1, and musl's dlopen looks in the program's rpath, not the calling library's (BUG-0176: /opt/gtk/lib ends the ext2 root's loader path). Then every AWT window stayed grey under dwm (BUG-0177): AWT and a non-reparenting manager traded configure requests; `_JAVA_AWT_WM_NONREPARENTING=1` in java.env. And make java never remade the disk with the new X library: cp -a kept the launcher's 2025 date, which is make's target (java.sh touches it now).
+Learned:   Test a toolkit under the window manager the system ships, not on a bare X server: the census's Xvfb hid BUG-0177.
+Suite:     with S09's.
+Next:      W45-S09, M45.
+Links:     BUG-0176, BUG-0177, W45-S07
+
 ## 2026-12-08 — W45-S07: AWT's X11 library
 Did:       `scripts/java-xawt.sh` (`make java-xawt`) builds `libawt_xawt.so`, which Temurin's musl JDK does not ship, from the same release's pinned sources: 52 C files as `AwtLibraries.gmk` builds them, JNI headers from `javac -h` over java.desktop's classes with native code, W30's cross GCC, the GTK stage's X libraries, CUPS 2.4.16's headers; `make java` puts it in JAVADATA's `jdk/lib`. The runtimes census runs the Java list on an Xvfb of its own, and `tests/runtimes/java/Swing.java` opens a frame, clicks its button with Robot and reads the panel's pixel; X adds ten calls to census-java.txt, all served (SysV shared memory for MIT-SHM among them).
 Surprise:  The first window took the click and drew nothing (BUG-0175): the headless-only `libawt.so` gives clip rectangles as four ints, and the X side read them as `XRectangle`s, so every fill was clipped away. Also, the GTK stage's musl libraries on `LD_LIBRARY_PATH` broke the host's own `mkdir` (libselinux found a musl libpcre2), so the X path goes to the Swing run alone (`JAVA_XLIB`); and Xvfb's `-displayfd` finds no socket under WSL, so the census takes `:57` as census-gtk.sh takes `:59`.

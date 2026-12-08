@@ -4,7 +4,7 @@
 # memory maps, file locks, inotify, sockets and selectors, /proc. One
 # path per line under the JDK's test/ directory; jtreg expands each. The
 # JDK's own ProblemList.txt files are excluded as OpenJDK's CI does.
-# Docs: docs/04-plan/waves/WAVE-45-java.md (S01, S03, S04).
+# Docs: docs/04-plan/waves/WAVE-45-java.md (S01, S03, S04, S08).
 jdk/java/lang/ProcessBuilder
 jdk/java/lang/ProcessHandle
 jdk/java/lang/Thread
@@ -25,6 +25,8 @@ jdk/sun/nio/ch
 jdk/java/io
 jdk/java/net
 jdk/com/sun/net/httpserver
+jdk/java/awt
+jdk/javax/swing
 hotspot/jtreg/runtime
 hotspot/jtreg/gc
 hotspot/jtreg/serviceability/dcmd

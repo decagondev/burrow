@@ -1,0 +1,9 @@
+# java-swing.screen - pixels of tests/java/swing/SwingCheck.java in dwm
+# (W45-S08, make java-swing-smoke): the panel blue when shown, orange once
+# "burrow" is typed, green after the tablet's click on Go; dwm's bar above.
+size build/screen-java-swing-shown.ppm 1024 768
+pixel build/screen-java-swing-shown.ppm 100 400 #2060a0
+pixel build/screen-java-swing-shown.ppm 900 700 #2060a0
+pixel build/screen-java-swing-typed.ppm 100 400 #a06020
+pixel build/screen-java-swing-clicked.ppm 100 400 #20a060
+pixel build/screen-java-swing-clicked.ppm 900 700 #20a060

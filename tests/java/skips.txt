@@ -1,4 +1,4 @@
-# OpenJDK's tests that pass on the host and not on Burrow (W45-S03, S04),
+# OpenJDK's tests that pass on the host and not on Burrow (W45-S03, S04, S08),
 # one per line as run-jtreg.sh names it ("jdk/..." or "hotspot/...", with
 # "#id" for one of a file's tests), the reason after a blank and '#': a BUG-NNNN, or a
 # limit Burrow names (POSIX_COVERAGE.md). tests/java/compare.py fails on any
@@ -22,3 +22,4 @@ jdk/java/net/MulticastSocket/NoLoopbackPackets.java # its sender sends to ff02::
 jdk/java/net/DatagramSocket/DatagramSocketExample.java # BUG-0174 (open): run with the whole nio, net and io part a multicast receive on eth0 never returns; passes alone and with every datagram and multicast test
 jdk/java/net/DatagramSocket/DatagramSocketMulticasting.java # BUG-0174 (open): run with the whole nio, net and io part a multicast receive on eth0 never returns; passes alone and with every datagram and multicast test
 jdk/java/nio/channels/DatagramChannel/AdaptorMulticasting.java # BUG-0174 (open): run with the whole nio, net and io part a multicast receive on eth0 never returns; passes alone and with every datagram and multicast test
+jdk/java/awt/Toolkit/AutoShutdown/EventQueuePush/EventQueuePushAutoshutdown.sh # a shell test that knows AIX, Cygwin, Darwin, Linux and Windows by `uname -s` and stops at "Unrecognized system!  Burrow"

@@ -41,6 +41,12 @@ cat > "$OUT/java.env" <<'EOF'
 # line; the kernel adds it to every program the console runs when the disk
 # mounts at /opt/java (kernel/cmd/kernel/disks.go), and /etc/profile reads
 # it at login. No PATH (as net.env): /etc/profile adds /opt/java/jdk/bin.
+# W45-S08: dwm does not reparent windows; without this AWT waits for frame
+# extents that never come and its windows stay grey.
 JAVA_HOME=/opt/java/jdk
+_JAVA_AWT_WM_NONREPARENTING=1
 EOF
+# The launcher is make's target: newer than its inputs, or the disk is not
+# made again (cp -a keeps the release's dates).
+touch "$OUT/jdk/bin/java"
 du -sh "$OUT"

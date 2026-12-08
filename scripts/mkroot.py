@@ -104,8 +104,9 @@ unset d
 # first). W31-S05: GCCDATA's libstdc++.so.6 and libgcc_s.so.1, which what
 # Burrow's g++ links dynamically needs (node-gyp's addons, loaded by
 # dlopen with no LD_LIBRARY_PATH); a directory that is not there costs
-# nothing.
-LOADER_PATH = '/lib\n/usr/local/lib\n/usr/lib\n/opt/gcc/lib64\n'
+# nothing. W45-S08: GTKDATA's lib last, where the JDK's AWT dlopens
+# libfontconfig.so.1 from (musl looks only in java's own rpath).
+LOADER_PATH = '/lib\n/usr/local/lib\n/usr/lib\n/opt/gcc/lib64\n/opt/gtk/lib\n'
 
 
 def tool(name):

@@ -39,6 +39,22 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0177: under dwm every AWT window stayed grey
+- Found: 2026-12-08, W45-S08's first boot with fonts: SwingCheck's frame was mapped and tiled by dwm, but showed only grey (eeeeee) for nine minutes; the Alt+SysRq dump had dwm writing 6480 bytes to the server again and again and Xorg busy, while Java's toolkit thread waited in `poll`. The same program drew at once on the census's Xvfb, which has no window manager.
+- Severity: major (every Java window under Burrow's desktop).
+- Root cause: AWT's X toolkit asks the window manager for frame extents and keeps re-requesting its size until a reparenting manager's frame appears; dwm does not reparent, so the two traded configure requests and AWT never laid out or painted. Linux has the same trouble with dwm, and the documented fix is the environment variable `_JAVA_AWT_WM_NONREPARENTING=1`. Not a kernel fault.
+- Fix: JAVADATA's `java.env` (written by `scripts/java.sh`) sets `_JAVA_AWT_WM_NONREPARENTING=1`; the kernel adds it to programs the console runs, and `/etc/profile` exports it at login.
+- Regression: `make java-swing-smoke` waits for the panel's colour by pixel after dwm has tiled the window (SwingCheck prints its widgets' places only once the panel is wider than it asked for).
+- Lesson: test a toolkit under the window manager the system ships, not only on a bare server.
+
+### BUG-0176: AWT found no fontconfig on Burrow: "Fontconfig head is null"
+- Found: 2026-12-08, W45-S08: SwingCheck's first frame threw `RuntimeException: Fontconfig head is null` on the event thread with `FONTCONFIG_FILE` set and GTKDATA mounted.
+- Severity: major (no Java window with text could open).
+- Root cause: `libawt_xawt.so`'s fontpath code `dlopen`s `libfontconfig.so.1`; musl's `dlopen` searches `LD_LIBRARY_PATH`, the main program's rpath (java's, the JDK's own directories) and `/etc/ld-musl-x86_64.path`, never the rpath of the library that calls it, so `/opt/gtk/lib` in `libawt_xawt.so`'s rpath was no help. The host's jtreg run of the headless `java/awt` tests fails the same way (no musl fontconfig on the test VMs' path), so those failures are the host's too.
+- Fix: `scripts/mkroot.py`'s `LOADER_PATH` ends with `/opt/gtk/lib` (last: a library in an earlier directory still wins, and a missing directory costs nothing).
+- Regression: `make java-swing-smoke` (the button's label is drawn with the fonts fontconfig names).
+- Lesson: under musl, a library's rpath serves its own `DT_NEEDED` entries only; whatever it `dlopen`s must be on the program's path.
+
 ### BUG-0175: AWT's X11 library drew nothing: the headless libawt.so's clip rectangles are four ints
 - Found: 2026-12-08, W45-S07's first window: the musl JDK with the new `libawt_xawt.so` opened a Swing frame on the host's Xvfb, took a click, and drew nothing in it; the screen showed only the window's background (eeeeee with XRender, black with `-Dsun.java2d.xrender=false`), while the host's glibc JDK drew the panel's colour from the same program. Java 2D's trace showed the same primitives on both; no X error.
 - Severity: major (every Swing and AWT window on Burrow would have been blank).

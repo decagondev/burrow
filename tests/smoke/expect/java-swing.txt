@@ -1,0 +1,17 @@
+# Ordered markers for Swing on Burrow (W45-S08, make java-swing-smoke,
+# tests/smoke/keys/java-swing.keys): the ext2 root and the GTK and JAVADATA
+# disks, burrow's login finding java and fontconfig's file, SwingCheck's
+# window shown in dwm, closed, a power-off. Pixels in java-swing.screen.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GTKDATA" mounted at /opt/gtk
+burrow login: burrow
+java-swing: /opt/java/jdk/bin/java /opt/gtk/etc/fonts/fonts.conf
+startx: /home/burrow/.xinitrc
+swing: shown
+swing: typed burrow
+swing: clicked burrow
+swing: closed
+startx: done
+java-swing: done
+burrow> poweroff
