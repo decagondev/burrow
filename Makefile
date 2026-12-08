@@ -677,7 +677,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke util-linux-smoke gdb-smoke core-smoke runtime-groundwork-smoke java-smoke java-net-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke pod-smoke pod-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke golang-smoke self-build-smoke go-kernel-tests go-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke audit-smoke audit-ship-smoke audit-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke strace-smoke util-linux-smoke gdb-smoke core-smoke runtime-groundwork-smoke java-smoke java-net-smoke java-maven-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke pod-smoke pod-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke golang-smoke self-build-smoke go-kernel-tests go-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -2026,7 +2026,9 @@ java-net-smoke-run: $(BUILD)/go-busybox-dhcp.img $(BUILD)/java-data.img $(BUILD)
 # root; JAVADATA; JAVAMAVEN at /mnt with the demo and tests/java/settings.xml)
 # builds and tests the demo with Maven from the host's copy of the
 # repository (tests/smoke/java-maven.sh), runs its jar and builds again
-# offline; e2fsck afterwards.
+# offline; e2fsck afterwards; the host builds the demo first from the same
+# repository, and tests/java/surefire-compare.py wants Burrow's surefire
+# report (read back with debugfs) to have its test cases and outcomes.
 maven-repo:
 	scripts/maven-repo.sh $(BUILD)/runtimes-root
 JAVA_MAVEN_TESTS := tests/java/settings.xml $(shell find tests/java/demo -type f 2>/dev/null)
@@ -2047,6 +2049,10 @@ java-maven-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/java-data.img $(
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/java-maven-root.img >/dev/null \
 		&& echo "JAVA MAVEN DISK PASS (e2fsck after Maven on the root)" \
 		|| { echo "JAVA MAVEN SMOKE FAIL: e2fsck rejects $(OUT)/java-maven-root.img"; exit 1; }
+	PATH="$$PATH:/usr/sbin:/sbin" debugfs -R 'cat /home/burrow/demo/target/surefire-reports/TEST-burrow.demo.PrimesTest.xml' \
+		$(OUT)/java-maven-root.img > $(OUT)/java-maven-surefire.xml 2>/dev/null
+	python3 tests/java/surefire-compare.py $(OUT)/java-maven-host/demo/target/surefire-reports/TEST-burrow.demo.PrimesTest.xml \
+		$(OUT)/java-maven-surefire.xml
 # W45-S03, S04: make java-tests (not in make test: hours) runs a part of
 # tests/java/jtreg-list.txt on Burrow: the entries matching JAVA_TESTS_PART
 # (a grep -E pattern; all of them by default; S03 took lang, concurrency

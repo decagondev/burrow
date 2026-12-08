@@ -128,21 +128,24 @@ public class NetCheck {
                     return null;
                 }));
             }
-            for (var f : clients) f.get();
-            srv.close();
+            try {
+                for (var f : clients) f.get();
+            } finally {
+                srv.close(); // a failed client must not leave the pool waiting on accept
+            }
             return good.get();
         }
     }
 
     static void echoServers() throws Exception {
         ServerSocketChannel tcp = ServerSocketChannel.open();
-        tcp.bind(new InetSocketAddress("127.0.0.1", 0));
+        tcp.bind(new InetSocketAddress("127.0.0.1", 0), 2 * CLIENTS);
         int good = serveClients(tcp, tcp.getLocalAddress(), StandardProtocolFamily.INET);
         check("tcp " + CLIENTS + " clients", good == CLIENTS, good + " echoed");
         Path sock = Path.of("/tmp/javanet.sock");
         Files.deleteIfExists(sock);
         ServerSocketChannel unix = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
-        unix.bind(UnixDomainSocketAddress.of(sock));
+        unix.bind(UnixDomainSocketAddress.of(sock), 2 * CLIENTS); // the default 50 fills on one CPU: EAGAIN
         int ugood = serveClients(unix, UnixDomainSocketAddress.of(sock), StandardProtocolFamily.UNIX);
         check("unix " + CLIENTS + " clients", ugood == CLIENTS, ugood + " echoed");
     }

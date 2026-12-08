@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-08 — W45-S06: Maven offline
+Did:       `make java-maven-smoke` into `make test`: the host builds tests/java/demo from the pinned repository (scripts/maven-repo.sh, tests/java/m2.sha256) into a cache of its own, then burrow on go-unix.img builds and tests it with mvn from the host's copy of that repository (six JUnit 5 tests), runs the jar, and builds again offline from ~/.m2; tests/java/surefire-compare.py wants Burrow's surefire report, read back with debugfs, to have the host's test cases and outcomes (checked to fail on one changed outcome).
+Surprise:  Like S05, nothing to fix: Maven is a JVM program, and S03 and S04 had run the JVM through thousands of tests.
+Learned:   The host's build must not share the pinned repository as its local cache: Maven writes into a local repository, which would change files m2.sha256 pins.
+Suite:     185 jobs, 179 passed in 155 min under KVM (`make ACCEL=kvm test-par`); busybox-smoke, geany-smoke (the sleep selftest), sdl-games-smoke and dosbox-smoke (1 CPU) were load and pass alone, go-demo-smoke (1, stopped as a hang) passes alone; java-net-smoke (1) hung after its TCP clients: NetCheck's Unix listener kept Java's backlog of 50, on one CPU the 64 clients filled it, a non-blocking connect got EAGAIN as on Linux, and the executor's close waited on an accept nobody closed. Both listeners now take twice the clients and the server is closed in a `finally`; three runs on one CPU pass.
+Next:      W45-S07, AWT's X11 library.
+Links:     W45-S05
+
 ## 2026-12-08 — W45-S05: Java on the network
 Did:       `make java-net-smoke` into `make test` and the parallel suite: root on go-busybox-dhcp.img fetches net-smoke.sh's files with Java's HttpClient over HTTP and HTTPS (a 1 MiB file over each, the test CA in a keytool PKCS#12 truststore), refuses another name and an unknown CA, runs 64 clients against a TCP and a Unix-domain echo server, looks names up through /etc/hosts, localhost and DNS; then the host fetches NetCheck.java from com.sun.net.httpserver in Burrow through hostfwd.
 Surprise:  It passed at its first boot. S04's thousand network tests had already found every call Java's network makes.
