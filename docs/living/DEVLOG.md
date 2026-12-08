@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-08 — W45-S07: AWT's X11 library
+Did:       `scripts/java-xawt.sh` (`make java-xawt`) builds `libawt_xawt.so`, which Temurin's musl JDK does not ship, from the same release's pinned sources: 52 C files as `AwtLibraries.gmk` builds them, JNI headers from `javac -h` over java.desktop's classes with native code, W30's cross GCC, the GTK stage's X libraries, CUPS 2.4.16's headers; `make java` puts it in JAVADATA's `jdk/lib`. The runtimes census runs the Java list on an Xvfb of its own, and `tests/runtimes/java/Swing.java` opens a frame, clicks its button with Robot and reads the panel's pixel; X adds ten calls to census-java.txt, all served (SysV shared memory for MIT-SHM among them).
+Surprise:  The first window took the click and drew nothing (BUG-0175): the headless-only `libawt.so` gives clip rectangles as four ints, and the X side read them as `XRectangle`s, so every fill was clipped away. Also, the GTK stage's musl libraries on `LD_LIBRARY_PATH` broke the host's own `mkdir` (libselinux found a musl libpcre2), so the X path goes to the Swing run alone (`JAVA_XLIB`); and Xvfb's `-displayfd` finds no socket under WSL, so the census takes `:57` as census-gtk.sh takes `:59`.
+Learned:   When a library is built apart from the one it calls, the defines that change a shared header's layout matter as much as the symbols; diff the `#ifdef`s.
+Suite:     no kernel change; the next suite runs with S08.
+Next:      W45-S08, Swing in dwm on Burrow.
+Links:     BUG-0175, W45-S06
+
 ## 2026-12-08 — W45-S06: Maven offline
 Did:       `make java-maven-smoke` into `make test`: the host builds tests/java/demo from the pinned repository (scripts/maven-repo.sh, tests/java/m2.sha256) into a cache of its own, then burrow on go-unix.img builds and tests it with mvn from the host's copy of that repository (six JUnit 5 tests), runs the jar, and builds again offline from ~/.m2; tests/java/surefire-compare.py wants Burrow's surefire report, read back with debugfs, to have the host's test cases and outcomes (checked to fail on one changed outcome).
 Surprise:  Like S05, nothing to fix: Maven is a JVM program, and S03 and S04 had run the JVM through thousands of tests.

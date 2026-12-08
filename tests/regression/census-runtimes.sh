@@ -7,6 +7,10 @@
 # through /lib/ld-musl-x86_64.so.1 with W30's musl libstdc++ and libgcc_s
 # and make runtimes' shared OpenSSL (.NET's SDK aborts without libssl),
 # and a python3 http.server on the loopback for the programs' fetches.
+# W45-S07: when build/java-root's JDK has AWT's X11 library
+# (scripts/java-xawt.sh) and the host has Xvfb, the Java list runs that JDK
+# on an Xvfb of its own with the GTK stage's X libraries, and its Swing
+# window is counted too.
 # Counts only the runtime's own processes (every program under its tree,
 # and the programs it builds in the work directory: the .NET apphost, the
 # Rust binaries and tests; census-own.py leaves the host's shell, the
@@ -32,8 +36,16 @@ command -v strace >/dev/null || { echo "RUNTIMES CENSUS FAIL: strace is not inst
 [ -f "$GCC_ROOT/lib64/libstdc++.so.6" ] && [ -x "$CROSS" ] \
   || { echo "RUNTIMES CENSUS FAIL: no musl libstdc++ or cross GCC (make gcc)"; exit 1; }
 WORK="$(mktemp -d /tmp/burrow-runtimes-census.XXXXXX)"
-SRV=""
-trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
+SRV="" XVFB=""
+trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; [ -n "$XVFB" ] && kill $XVFB 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
+JR="$R" JDISPLAY="" JLIB=""   # the Java list's JDK, display and X libraries (W45-S07)
+GTKLIB="${GTK_CACHE:-$HOME/.cache/burrow-gtk}/gtk-stage/opt/gtk/lib"
+if [ -f "$B/java-root/jdk/lib/libawt_xawt.so" ] && command -v Xvfb >/dev/null && [ -d "$GTKLIB" ]; then
+  JR="$(readlink -f "$B/java-root")" JLIB="$GTKLIB"
+  JDISPLAY=:57   # a fixed number, as census-gtk.sh's :59 (-displayfd finds no socket under WSL)
+  Xvfb $JDISPLAY -screen 0 1024x768x24 -nolisten tcp > "$WORK/xvfb.log" 2>&1 & XVFB=$!
+  for _ in $(seq 50); do [ -S /tmp/.X11-unix/X57 ] && break; sleep 0.1; done
+fi
 
 mkdir -p "$WORK/www" && echo "hello from the census" > "$WORK/www/hello.txt"
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
@@ -43,9 +55,10 @@ for _ in $(seq 50); do curl -fs "http://127.0.0.1:$PORT/hello.txt" >/dev/null &&
 # run <name> <PATH-dir> <script> <arg>: one runtime's list under strace,
 # with a clean environment pointing only at its tree.
 run() {
-  local name=$1 bin=$2 script=$3 arg=$4
+  local name=$1 bin=$2 script=$3 arg=$4 display="" xlib=""
+  [ "$name" = java ] && display="$JDISPLAY" xlib="$JLIB"
   mkdir -p "$WORK/home-$name"
-  env -i PATH="$bin:/usr/bin:/bin" HOME="$WORK/home-$name" TMPDIR="$WORK/tmp" \
+  env -i PATH="$bin:/usr/bin:/bin" HOME="$WORK/home-$name" TMPDIR="$WORK/tmp" DISPLAY="$display" JAVA_XLIB="$xlib" \
     LD_LIBRARY_PATH="$GCC_ROOT/lib64:$R/lib" \
     DOTNET_ROOT="$R/dotnet" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 \
@@ -59,14 +72,15 @@ run() {
   grep -q "^$name: list done\$" "$B/census-$name.out" || { echo "RUNTIMES CENSUS FAIL: $name's list did not finish"; exit 1; }
 }
 mkdir -p "$WORK/tmp"
-run java "$R/jdk/bin" tests/runtimes/java.sh "http://127.0.0.1:$PORT/hello.txt"
+run java "$JR/jdk/bin" tests/runtimes/java.sh "http://127.0.0.1:$PORT/hello.txt"
 run dotnet "$R/dotnet" tests/runtimes/dotnet.sh "http://127.0.0.1:$PORT/hello.txt"
 run rust "$R/rust/bin" tests/runtimes/rust.sh "127.0.0.1:$PORT"
 
 fail=0
 for name in java dotnet rust; do
   expect="tests/regression/census-$name.txt"
-  { python3 tests/regression/census-own.py "$B/census-$name.strace" "$R/"
+  own="$R/"; [ "$name" = java ] && own="$JR/"
+  { python3 tests/regression/census-own.py "$B/census-$name.strace" "$own"
     python3 tests/regression/census-own.py "$B/census-$name.strace" "$WORK/$name/"; } | sort -u > "$B/census-$name.seen"
   { grep -v '^#' "$expect" 2>/dev/null || true; } | awk 'NF {print $1}' | sort -u > "$B/census-$name.expected"
   new=$(comm -23 "$B/census-$name.seen" "$B/census-$name.expected")
