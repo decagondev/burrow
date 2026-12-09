@@ -851,7 +851,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 		$(BUILD)/user/cgtest > $(OUT)/cgtest-linux.log; \
 		$(BUILD)/user/cputest > $(OUT)/cputest-linux.log; \
 		unshare -n $(BUILD)/user/netnstest > $(OUT)/netnstest-linux.log; \
-		unshare -m sh -c 'mount -t devtmpfs devtmpfs /dev && env $$(test -d /sys/module/joydev || echo PADTEST_NO_JS=1) $(BUILD)/user/padtest' > $(OUT)/padtest-linux.log; \
+		unshare -m sh -c '{ mount -t devtmpfs devtmpfs /dev 2>/dev/null || grep -q " /dev devtmpfs " /proc/self/mounts; } && env $$(test -d /sys/module/joydev || echo PADTEST_NO_JS=1) $(BUILD)/user/padtest' > $(OUT)/padtest-linux.log; \
 	elif sudo -n true 2>/dev/null; then sudo -n $(BUILD)/user/credtest --exec > $(OUT)/credtest-linux.log; \
 		sudo -n $(BUILD)/user/permtest /tmp/permtest-linux$(TMP_TAG) > $(OUT)/permtest-linux.log; \
 		sudo -n mkdir -p /var/tmp/captest$(TMP_TAG) && sudo -n $(BUILD)/user/captest /var/tmp/captest$(TMP_TAG) > $(OUT)/captest-linux.log; \
@@ -862,7 +862,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 		sudo -n $(BUILD)/user/cgtest > $(OUT)/cgtest-linux.log; \
 		sudo -n $(BUILD)/user/cputest > $(OUT)/cputest-linux.log; \
 		sudo -n unshare -n $(BUILD)/user/netnstest > $(OUT)/netnstest-linux.log; \
-		sudo -n unshare -m sh -c 'mount -t devtmpfs devtmpfs /dev && env $$(test -d /sys/module/joydev || echo PADTEST_NO_JS=1) $(BUILD)/user/padtest' > $(OUT)/padtest-linux.log; \
+		sudo -n unshare -m sh -c '{ mount -t devtmpfs devtmpfs /dev 2>/dev/null || grep -q " /dev devtmpfs " /proc/self/mounts; } && env $$(test -d /sys/module/joydev || echo PADTEST_NO_JS=1) $(BUILD)/user/padtest' > $(OUT)/padtest-linux.log; \
 	else echo "CREDTEST PERMTEST CAPTEST SECCOMPTEST MOUNTTEST NSTEST PIDNSTEST CGTEST CPUTEST NETNSTEST PADTEST LINUX SKIP (need root or sudo -n)"; fi
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/ports.txt 180 tests/smoke/keys/ports.keys
 
