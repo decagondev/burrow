@@ -25,6 +25,7 @@ const oNofollow = 0o400000
 // W23-S01) read as the walking process's.
 type resolver interface {
 	ResolveAs(raw string, follow bool, c vfs.Caller, visit func(dir string, info fs.FileInfo) error) (string, error)
+	ResolveFrom(start, raw string, follow bool, c vfs.Caller, visit func(dir string, info fs.FileInfo) error) (string, error)
 }
 
 // caller is p as the VFS knows it.
@@ -42,21 +43,28 @@ func (t *Thread) caller() vfs.Caller {
 // rawPath is name as the walker takes it: from the root for an absolute
 // name, else after the cwd (AT_FDCWD) or the directory open at dirfd.
 func (p *Process) rawPath(dirfd uint64, name string) (string, error) {
+	_, raw, err := p.rawStart(dirfd, name)
+	return raw, err
+}
+
+// rawStart is rawPath and the directory a relative name starts in ("" for
+// an absolute one), whose ancestors the walk does not search (W46-S04).
+func (p *Process) rawStart(dirfd uint64, name string) (string, string, error) {
 	switch {
 	case name == "":
-		return "", syscall.ENOENT
+		return "", "", syscall.ENOENT
 	case strings.HasPrefix(name, "/"):
-		return p.fromRoot(name), nil // W39-S01: from the process's root
+		return "", p.fromRoot(name), nil // W39-S01: from the process's root
 	case int32(dirfd) == atFDCWD:
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		return p.cwd + "/" + name, nil
+		return p.cwd, p.cwd + "/" + name, nil
 	}
 	d := p.fds.get(dirfd)
 	if d == nil || d.f == nil || d.path == "" {
-		return "", syscall.EBADF
+		return "", "", syscall.EBADF
 	}
-	return d.path + "/" + name, nil
+	return d.path, d.path + "/" + name, nil
 }
 
 // lookupAs resolves raw as c may (search permission on every directory),
@@ -68,6 +76,12 @@ func (p *Process) lookupAs(c *Cred, raw string, follow bool) (string, error) {
 // lookupBy is lookupAs for the caller who (W41-S07: a thread, whose
 // /proc/thread-self is its own).
 func (p *Process) lookupBy(c *Cred, raw string, follow bool, who vfs.Caller) (string, error) {
+	return p.lookupFrom(c, "", raw, follow, who)
+}
+
+// lookupFrom is lookupBy for a raw path that starts in the directory start
+// (rawStart's): only start and what lies below it are searched.
+func (p *Process) lookupFrom(c *Cred, start, raw string, follow bool, who vfs.Caller) (string, error) {
 	if seen, in := seenFrom(p.root(), "/"+cleanPath(raw)); in { // W39-S01: as the root sees it
 		if name := cleanPath(seen); isShmPath(name) || isPTYPath(name) {
 			return name, nil // /dev/shm and /dev/pts are tables, not directories of the tree
@@ -78,7 +92,7 @@ func (p *Process) lookupBy(c *Cred, raw string, follow bool, who vfs.Caller) (st
 		name := cleanPath(raw)
 		return name, p.search(c, name)
 	}
-	return r.ResolveAs(raw, follow, who, func(_ string, info fs.FileInfo) error {
+	return r.ResolveFrom(start, raw, follow, who, func(_ string, info fs.FileInfo) error {
 		if !c.allows(info, mayExec) {
 			return syscall.EACCES
 		}
@@ -97,12 +111,12 @@ func (p *Process) atBy(dirfd, nameVA uint64, follow bool, who vfs.Caller) (strin
 	if err != nil {
 		return "", err
 	}
-	raw, err := p.rawPath(dirfd, name)
+	start, raw, err := p.rawStart(dirfd, name)
 	if err != nil {
 		return "", err
 	}
 	c := p.Cred()
-	return p.lookupBy(&c, raw, follow, who)
+	return p.lookupFrom(&c, start, raw, follow, who)
 }
 
 // at resolves a name, following a final link (open, stat, chdir, ...).
@@ -117,12 +131,12 @@ func (p *Process) atNoFollow(dirfd, nameVA uint64) (string, error) {
 // resolvePath resolves a name the kernel holds already (execve's program,
 // a script's interpreter, a socket's path), from the cwd.
 func (p *Process) resolvePath(name string, follow bool) (string, error) {
-	raw, err := p.rawPath(atFDCWDArg, name)
+	start, raw, err := p.rawStart(atFDCWDArg, name)
 	if err != nil {
 		return "", err
 	}
 	c := p.Cred()
-	return p.lookupAs(&c, raw, follow)
+	return p.lookupFrom(&c, start, raw, follow, p.caller())
 }
 
 // statPath describes name, a final link itself unless follow is set.

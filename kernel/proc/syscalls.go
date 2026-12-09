@@ -253,6 +253,8 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	var err error
 	if c, isC := device(f).(Canceller); isC {
 		k, err = c.ReadCancel(buf, t.cancel())
+	} else if n, shared := p.readShared(f, buf); shared { // BUG-0188 (readshared.go)
+		k = n
 	} else {
 		k, err = f.f.Read(buf)
 	}

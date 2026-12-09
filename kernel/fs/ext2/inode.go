@@ -113,7 +113,7 @@ func (i fileInfo) Mode() fs.FileMode  { return fileMode(i.in.mode) }
 
 func (i fileInfo) Sys() any {
 	a := fsattr.Attr{UID: i.in.uid, GID: i.in.gid, Nlink: uint32(i.in.links), Ino: uint64(i.in.ino),
-		Atime: unix(i.in.atime), Ctime: unix(i.in.ctime)}
+		Atime: unix(i.in.atime), Ctime: unix(i.in.ctime), Blocks: uint64(i.in.blocks512), HasBlocks: true}
 	if i.in.isDevice() { // W41-S03 (device.go)
 		a.Rdev = decodeDev(i.in.ptr[0], i.in.ptr[1])
 	}

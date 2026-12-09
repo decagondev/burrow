@@ -27,7 +27,7 @@ func sysPreadFn(p *Process, a [6]uint64) (int64, bool) {
 	if !isR {
 		return ok(-int64(syscall.ESPIPE))
 	}
-	return ok(p.preadAll(r, a[1], a[2], int64(a[3]))) // BUG-0154: past maxIO in pieces (readfull.go)
+	return ok(p.preadAll(p.sharedAt(f, r), a[1], a[2], int64(a[3]))) // BUG-0154: past maxIO in pieces (readfull.go)
 }
 
 // pwrite64(fd, buf, count, offset).

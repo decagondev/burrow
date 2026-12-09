@@ -229,6 +229,10 @@ func direntType(m fs.FileMode) byte {
 	switch {
 	case m.IsDir():
 		return 4 // DT_DIR
+	case m&fs.ModeSymlink != 0: // BUG-0183: links were DT_UNKNOWN, so ls stat'ed them
+		return 10 // DT_LNK
+	case m&fs.ModeDevice != 0 && m&fs.ModeCharDevice == 0:
+		return 6 // DT_BLK
 	case m&fs.ModeCharDevice != 0:
 		return 2 // DT_CHR
 	case m&fs.ModeNamedPipe != 0:

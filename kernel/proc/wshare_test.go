@@ -72,3 +72,74 @@ func TestBug0047OpenFilesShareTheirContents(t *testing.T) {
 		t.Errorf("a file unlinked while open came back at close: stat = %d", e)
 	}
 }
+
+// BUG-0188: a description opened before a writer reads, preads and fstats
+// through the writer's contents while it is open (tail -f opened the file
+// first, woke on IN_MODIFY and saw the old size).
+func TestReaderOpenedFirstSeesWritesBUG0188(t *testing.T) {
+	r, p := permRig(t)
+	const oWRONLY, oTRUNC = 1, 0x200
+	open := func(path string, flags uint64) uint64 {
+		fd := r.call(p, nrOpen, r.str(p, scratch, path), flags, 0o644)
+		if fd < 0 {
+			t.Fatalf("open %s = %d", path, fd)
+		}
+		return uint64(fd)
+	}
+	r.put(p, scratch+1024, []byte("old!new data"))
+	w := open("/tmp/f", oWRONLY|oCREAT)
+	r.call(p, 1, w, scratch+1024, 4)
+	r.call(p, nrClose, w)
+	rd := open("/tmp/f", 0)
+	w = open("/tmp/f", oWRONLY|oTRUNC)
+	if n := r.call(p, 1, w, scratch+1028, 8); n != 8 {
+		t.Fatalf("write = %d", n)
+	}
+	if n := r.call(p, 0, rd, scratch+4096, 64); n != 8 || string(read(p, scratch+4096, 8)) != "new data" {
+		t.Errorf("the earlier reader reads %q (%d), want the writer's bytes", read(p, scratch+4096, int(max(n, 0))), n)
+	}
+	if n := r.call(p, 17, rd, scratch+4096, 3, 4); n != 3 || string(read(p, scratch+4096, 3)) != "dat" {
+		t.Errorf("its pread reads %q (%d)", read(p, scratch+4096, int(max(n, 0))), n)
+	}
+	r.call(p, 5, rd, scratch+256) // fstat
+	if size := le.Uint64(read(p, scratch+256+48, 8)); size != 8 {
+		t.Errorf("its fstat says %d bytes, want 8", size)
+	}
+	r.call(p, nrClose, w)
+	r.call(p, nrClose, rd)
+}
+
+// BUG-0188 across a rename: the earlier reader follows its file, not its
+// old name, and never reads another file given that name.
+func TestReaderOpenedFirstFollowsItsFileBUG0188(t *testing.T) {
+	r, p := permRig(t)
+	const oWRONLY, oAPPEND = 1, 0x400
+	open := func(path string, flags uint64) uint64 {
+		fd := r.call(p, nrOpen, r.str(p, scratch, path), flags, 0o644)
+		if fd < 0 {
+			t.Fatalf("open %s = %d", path, fd)
+		}
+		return uint64(fd)
+	}
+	r.put(p, scratch+1024, []byte("x\ny\nzz"))
+	w := open("/tmp/a", oWRONLY|oCREAT)
+	r.call(p, 1, w, scratch+1024, 2)
+	r.call(p, nrClose, w)
+	rd := open("/tmp/a", 0)
+	if n := r.call(p, 0, rd, scratch+4096, 64); n != 2 {
+		t.Fatalf("first read = %d", n)
+	}
+	if e := r.call(p, 82, r.str(p, scratch, "/tmp/a"), r.str(p, scratch+512, "/tmp/b")); e != 0 {
+		t.Fatalf("rename = %d", e)
+	}
+	other := open("/tmp/a", oWRONLY|oCREAT) // another file with the old name
+	r.call(p, 1, other, scratch+1028, 2)
+	w = open("/tmp/b", oWRONLY|oAPPEND)
+	r.call(p, 1, w, scratch+1026, 2)
+	if n := r.call(p, 0, rd, scratch+4096, 64); n != 2 || string(read(p, scratch+4096, 2)) != "y\n" {
+		t.Errorf("after mv and an append, the reader reads %q (%d), want \"y\n\"", read(p, scratch+4096, int(max(n, 0))), n)
+	}
+	for _, fd := range []uint64{w, other, rd} {
+		r.call(p, nrClose, fd)
+	}
+}

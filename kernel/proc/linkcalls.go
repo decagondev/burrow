@@ -40,6 +40,9 @@ func (p *Process) symlinkAt(targetVA, dirfd, nameVA uint64) int64 {
 	if _, err := p.statPath(name, false); err == nil {
 		return -int64(syscall.EEXIST)
 	}
+	if p.endsInSlash(nameVA) {
+		return -int64(syscall.ENOENT) // BUG-0185: "new/" only for mkdir, as Linux's filename_create
+	}
 	l, ok := p.files().(linkFS)
 	if !ok {
 		return -int64(syscall.EPERM)
@@ -81,6 +84,9 @@ func (p *Process) linkAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64 {
 	}
 	if _, err := p.statPath(to, false); err == nil {
 		return -int64(syscall.EEXIST)
+	}
+	if p.endsInSlash(newVA) {
+		return -int64(syscall.ENOENT) // BUG-0185: "new/" only for mkdir, as Linux's filename_create
 	}
 	c := p.Cred()
 	if !c.owns(src) && !c.allows(src, mayRead|mayWrite) {

@@ -90,6 +90,8 @@ func (m *Mem) Resize(old, oldN, newN uint64) error {
 		return syscall.EFAULT
 	case newN <= oldN:
 		return m.unmapLocked(old+newN, oldN-newN)
+	case m.overLimitLocked(old+oldN, old+newN): // W46-S04: RLIMIT_AS (aslimit.go)
+		return errAS
 	case !m.free(old+oldN, newN-oldN):
 		return errNoRoom
 	}

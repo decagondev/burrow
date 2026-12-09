@@ -39,6 +39,90 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0193: timer_getoverrun said 0 once a periodic timer's next signal was queued
+- Found: 2026-12-09, W46-S04's full suite: `TestPosixTimerOverrunsAndValue` failed in `go-kernel-tests` on one CPU ("timer_getoverrun = 0, want > 0") after `ssi_overrun` had reported overruns.
+- Severity: minor (a program asking for a periodic timer's overruns after taking its signal could be told 0).
+- Root cause: `timerFire` (`kernel/proc/posixtimer.go`) set the count `timer_getoverrun` reports to 0 whenever it queued a new signal; Linux reports the overruns of the last signal taken (`it_overrun_last`), so a 2 ms timer whose next expiry came between the signalfd read and the call lost the count.
+- Fix: a timer keeps the queued signal's count apart from the reported one, which takes the queued count once that signal is no longer pending (`kernel/proc/posixoverrun.go`).
+- Regression: `TestTimerGetoverrunIsTheLastDeliveredBUG0193` (`kernel/proc/posixoverrun_test.go`: expiries run by hand, no clock).
+
+### BUG-0192: a program run and then removed left a nameless inode on ext2
+- Found: 2026-12-09, W46-S04's full suite: `e2fsck` rejected the ext2 disks of `dev-smoke` (under `storage-smoke` and `virtio-smoke`), `pod-smoke`'s rootless boot and `go-demo-smoke` with "Deleted inode N has zero dtime".
+- Severity: major (every disk where a program was run and then removed, as tcc's, Go's test binaries and containers' are, was left inconsistent).
+- Root cause: `execve`'s `openProgram` (`kernel/proc/elf.go`) never closed the program file it reads the image through, which was harmless while no file system's `Close` did anything; since BUG-0191 an ext2 read handle holds its inode until `Close`, so a removed program's inode kept its hold forever and was never freed.
+- Fix: `openProgram` closes the file once it has its reader; the image reads through it as before (ext2's `Close` only lets the hold go). A mapped or running file removed later can lose its blocks, as before BUG-0191.
+- Regression: `TestProgramFileIsClosedBUG0192` (`kernel/proc/progclose_test.go`, fails without the fix); the suite's `e2fsck` checks.
+
+### BUG-0191: an ext2 file removed while open for reading gave its inode to the next file
+- Found: 2026-12-09, W46-S04: coreutils' `tail/F-vs-rename` (four tests at a time on one ext2 home): after `mv a b` replaced `b`, `tail -F`'s descriptor of the old `b` printed "3", another test's file.
+- Severity: major (a reader of a removed file could read another file's bytes; Linux keeps an open file's inode and blocks until its last close).
+- Root cause: since W45-S04 (`fs/ext2/orphan.go`) only block files, a writer's, held a removed file's inode; a read handle (`ext2.FS.Open`) held nothing, so unlink freed the inode and its blocks at once, and the handle, which reads its inode again after any change on the volume (BUG-0129), read whatever file took them next.
+- Fix: `ext2.FS.Open` holds a regular file's inode until `Close` (`file.held`); `FS.letGo`, shared with block files, frees a removed file at its last close, taking the write lock only for a file that is gone.
+- Regression: `TestRemovedFileOpenForReadingLivesBUG0191` (`kernel/fs/ext2/readhold_test.go`, fails without the fix: the next file takes the inode); `make gnu-tests`.
+
+### BUG-0190: st_blocks was a file's size rounded up, on every file system
+- Found: 2026-12-09, W46-S04: coreutils' `cp/sparse`, `dd/sparse` and `du` tests skipped ("insufficient sparse file support": a file of 128 KiB of holes said it held 128 KiB) or failed (`du -l` counted a hard link's half sector away in the rounding).
+- Severity: minor (sizes on disk wrong; sparse files looked whole, so `cp --sparse=auto` and `du` misjudged them).
+- Root cause: `kernel/proc/stat.go` put the size rounded up to 512 bytes in `st_blocks` whatever the file system held; ext2 knows `i_blocks`, the sectors an inode holds with its indirect blocks, and never said so.
+- Fix: `fsattr.Attr` carries `Blocks` and `HasBlocks`; ext2's `Sys()` sets them from `i_blocks`; `stat` adds the pages an open file holds but has not written back (`PendingSectors`, `wshare.go`), and keeps the rounding for file systems without blocks.
+- Regression: `TestBlocksAreTheInodesBUG0190` (`kernel/fs/ext2/blocks_test.go`); `make gnu-tests`.
+
+### BUG-0189: a pipe write of at most PIPE_BUF bytes could be split
+- Found: 2026-12-09, W46-S04: coreutils' `factor/factor-parallel` (`split -nr/4 --filter=factor` writes four factor processes' lines to one pipe) counted 78533 primes, not 78498: lines from two writers mixed.
+- Severity: major (POSIX's promise that small pipe writes are atomic was broken: any writers sharing a pipe could interleave inside a line).
+- Root cause: `pipeEnd.WriteCancel` (`kernel/proc/pipe.go`) put in as much as fitted and waited for room for the rest, whatever the write's size; only the non-blocking `WriteNow` kept a small write whole.
+- Fix: a blocking write of at most `pipeBuf` (4096) bytes waits until all of it fits.
+- Regression: `TestSmallPipeWriteIsWholeBUG0189` (`kernel/proc/pipeatomic_test.go`, fails without the fix); `make gnu-tests`.
+
+### BUG-0188: a description opened before a writer read the file as it was
+- Found: 2026-12-09, W46-S04: coreutils' `tail/truncate` (`tail -f f`, then `seq 11 15 > f`): tail said "file truncated" and never printed 11..15.
+- Severity: major (`tail -f`, log readers and anything that keeps a file open while another program rewrites it saw old contents until the writer's last close).
+- Root cause: since BUG-0047 a writer keeps its changed pages (and whole-file contents) to itself until write-back, and descriptions opened *after* it share them; one opened *before* it still read the file system, so tail, woken by IN_MODIFY, read and fstat'ed the old file.
+- Fix: `kernel/proc/readshared.go`: while a writer holds a file's contents, `read`, `pread` and `fstat` of an earlier description go through them (`readShared`, `sharedAt`, `sharedStat`). The two are matched by the file's device and inode (`written.byID`, set when a writer opens), not by path: a description keeps its old path through a rename (the first version matched by path, and `tail/descriptor-vs-rename` lost the line appended after `mv a b`).
+- Regression: `TestReaderOpenedFirstSeesWritesBUG0188`, `TestReaderOpenedFirstFollowsItsFileBUG0188` (`kernel/proc/wshare_test.go`); `make gnu-tests`.
+
+### BUG-0187: opening a directory for writing said EACCES before EISDIR
+- Found: 2026-12-09, W46-S04: coreutils' `touch/not-owner`: `touch /` as burrow said "cannot touch '/': Permission denied"; on Linux touch's open fails with EISDIR, so it goes on to `utimensat` and says "setting times of '/': Permission denied", the line the test wants.
+- Severity: minor (a wrong errno).
+- Root cause: `openat` checked permission (`mayOpen`) before it refused a directory opened for writing; Linux's `may_open` refuses the directory first.
+- Fix: `kernel/proc/pathcalls.go` says EISDIR for an existing directory opened for writing, or with `O_CREAT` and no `O_EXCL`, before the permission checks.
+- Regression: `TestOpenADirectoryForWritingIsEISDIRFirstBUG0187` (`kernel/proc/coreutils_test.go`).
+
+### BUG-0186: lseek on /dev/urandom was ESPIPE
+- Found: 2026-12-09, W46-S04: coreutils' `tail/tail-c`: `tail -c 4096 /dev/urandom` read forever (tail seeks to the end first, and on ESPIPE reads the whole stream) and timed out.
+- Severity: minor.
+- Root cause: `random.Source` had no `Seek`, so `lseek` said ESPIPE; Linux's random devices use `noop_llseek`: 0 and success.
+- Fix: `Source.Seek` (`kernel/random/random.go`).
+- Regression: `TestSeekSucceedsBUG0186` (`kernel/random/random_test.go`).
+
+### BUG-0185: link and symlink made "name/" as "name"
+- Found: 2026-12-09, W46-S04: coreutils' `ln/slash-decorated-nonexistent-dest`: `ln -T f no-such-file/` succeeded and made `no-such-file`.
+- Severity: minor.
+- Root cause: the new name's trailing slash was cleaned away by the lookup; Linux's `filename_create` refuses a trailing slash on a name that does not exist unless it makes a directory (ENOENT).
+- Fix: `linkat` and `symlinkat` (`kernel/proc/linkcalls.go`) say ENOENT for a new name ending in "/".
+- Regression: `TestLinkToANameWithASlashBUG0185` (`kernel/proc/coreutils_test.go`).
+
+### BUG-0184: getcwd in a removed directory gave its old path
+- Found: 2026-12-09, W46-S04: coreutils' `readlink/can-e`, `can-f`, `can-m` and `ls/removed-directory`: in a directory that was removed, `readlink -e .` printed the old path.
+- Severity: minor.
+- Root cause: `getcwd` returned the process's cwd string without asking whether it was still there; Linux's says ENOENT for an unlinked cwd.
+- Fix: `sysGetcwdFn` (`kernel/proc/pathcalls.go`) stats the cwd first.
+- Regression: `TestGetcwdOfARemovedDirectoryBUG0184` (`kernel/proc/coreutils_test.go`).
+
+### BUG-0183: getdents64 said DT_UNKNOWN for links and block devices
+- Found: 2026-12-09, W46-S04: coreutils' `ls/stat-dtype`: `ls --file-type` in a mode-600 directory has to stat an entry of unknown type, and the stat is refused; Linux gives `d_type`, so ls never stats.
+- Severity: minor (more stats; wrong results only where stat is refused).
+- Root cause: `direntType` (`kernel/proc/fdcalls.go`) had no cases for `fs.ModeSymlink` and block devices.
+- Fix: DT_LNK (10) and DT_BLK (6).
+- Regression: `TestDirentTypeOfALinkBUG0183` (`kernel/proc/coreutils_test.go`).
+
+### BUG-0182: a relative lookup searched every directory above the cwd
+- Found: 2026-12-09, W46-S04: coreutils' `mkdir/p-3` and `install/basic-1` failed in a work directory below one without search permission for the test's user, where Linux succeeds.
+- Severity: minor (EACCES for a name the caller may reach; Linux needs search permission only from the cwd down).
+- Root cause: `rawPath` joined the cwd and the name into one absolute path, and `vfs.ResolveAs` walked it from "/", checking search permission on every ancestor of the cwd.
+- Fix: `vfs.ResolveFrom(start, raw, ...)` walks from the cwd (or a dirfd's directory) without checking above it; `kernel/proc/lookup.go`'s `rawStart` and `lookupFrom` give the start for relative names; a removed cwd is ENOENT, as on Linux.
+- Regression: `TestResolveFromSkipsStartsAncestorsBUG0182` (`kernel/vfs/walk_test.go`); `make gnu-tests`.
+
 ### BUG-0181: a signalfd put SIGCHLD's exit status in ssi_ptr
 - Found: 2026-12-09, W46-S03, reading `putSignalfdInfo` while adding POSIX timers' fields to `struct signalfd_siginfo`.
 - Severity: minor (a program reading SIGCHLD from a signalfd saw a status of 0 and its status in `ssi_ptr`; conmon and podman wait with `waitpid` after the signal, so nothing in the suite noticed).

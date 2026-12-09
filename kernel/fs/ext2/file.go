@@ -25,6 +25,8 @@ type file struct {
 	m    *blockMap
 	gen  pagecache.Gen // the file's generation in the page cache (W33-S01)
 	seen uint64        // fsys.changes when in was read
+	path string        // the name it was opened by, for the last close's free
+	held bool          // it holds its inode until Close (BUG-0191, orphan.go); f.mu
 }
 
 // state is the file as it is now: its inode read again if the volume
@@ -51,7 +53,18 @@ func (f *file) Stat() (fs.FileInfo, error) {
 	in, _, _ := f.state()
 	return f.fsys.info(f.name, in), nil
 }
-func (f *file) Close() error { return nil }
+
+// Close lets go of the inode once; a removed file's last close frees it.
+func (f *file) Close() error {
+	f.mu.Lock()
+	held := f.held
+	f.held = false
+	f.mu.Unlock()
+	if !held {
+		return nil
+	}
+	return f.fsys.letGo(f.in.ino, f.path)
+}
 
 func (f *file) Read(p []byte) (int, error) {
 	n, err := f.ReadAt(p, f.off)

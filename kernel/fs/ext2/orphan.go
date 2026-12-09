@@ -1,7 +1,9 @@
 package ext2
 
 // orphan.go - a file removed while it is open in place lives on until its
-// last close, as on Linux (W45-S04): unlink and a replacing rename take its
+// last close, as on Linux (W45-S04; opened for reading too since W46-S04,
+// BUG-0191: its inode number and blocks went to the next file made, and
+// the reader read that file): unlink and a replacing rename take its
 // name and leave the inode with no links, its blocks still its own, while
 // any block file holds it; the last Close frees its data and the inode.
 // Before, the kernel read such a file whole into its own memory first
@@ -46,19 +48,30 @@ func (h *holds) held(ino uint32) bool {
 
 // Close lets the file go; the last close of a removed file frees it.
 // A block file is not used after Close.
-func (b *blockFile) Close() error {
-	if !b.f.holds.drop(b.ino) {
+func (b *blockFile) Close() error { return b.f.letGo(b.ino, b.name) }
+
+// letGo drops one hold on ino (a block file's or, since BUG-0191, a read
+// handle's); the last one of a removed file frees it.
+func (f *FS) letGo(ino uint32, name string) error {
+	if !f.holds.drop(ino) || !f.Writable() {
 		return nil
 	}
-	return b.f.change("free", b.name, func() error {
-		if b.f.holds.held(b.ino) {
+	f.mu.RLock() // most files are still named: no write lock for them
+	in, err := f.inode(ino)
+	gone := err == nil && in.isReg() && in.links == 0 && in.dtime == 0
+	f.mu.RUnlock()
+	if !gone {
+		return nil
+	}
+	return f.change("free", name, func() error {
+		if f.holds.held(ino) {
 			return nil
 		}
-		in, err := b.f.inode(b.ino)
+		in, err := f.inode(ino)
 		if err != nil || !in.isReg() || in.links > 0 || in.dtime != 0 {
 			return err // still named, or already gone
 		}
-		return b.f.release(in)
+		return f.release(in)
 	})
 }
 

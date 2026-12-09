@@ -118,7 +118,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	p.deleteTimersLocked()    // W46-S03: as Linux's exit_itimers at exec
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
 	im.mem.cg.Store(p.cg.Load()) // W39-S04: the new image's frames are the group's too
-	p.undumpable = id.Secure     // W35-S02: a set-id program may not be traced
+	soft, _ := p.limits(rlimitAS)
+	im.mem.setASLimit(soft)  // W46-S04: RLIMIT_AS from here on (aslimit.go)
+	p.undumpable = id.Secure // W35-S02: a set-id program may not be traced
 	if id.Secure {
 		p.pdeathSig = 0                   // W38-S06, as Linux's set-id execve
 		p.persona &^= personaClearOnSetID // W35-S05, as Linux's bprm->per_clear

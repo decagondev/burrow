@@ -113,6 +113,34 @@ func TestResolveDotIsLookedUpBUG0179(t *testing.T) {
 	}
 }
 
+// BUG-0182: a relative name starts in the cwd, so the cwd's ancestors are
+// never searched (coreutils' mkdir/p-3: a cwd whose parent is mode 0);
+// ".." back into one is, and an absolute name searches every directory.
+func TestResolveFromSkipsStartsAncestorsBUG0182(t *testing.T) {
+	v := linkTree(t)
+	refuseA := func(dir string, _ fs.FileInfo) error {
+		if dir == "a" {
+			return syscall.EACCES
+		}
+		return nil
+	}
+	if got, err := v.ResolveFrom("/a/b", "/a/b/f", true, Caller{}, refuseA); err != nil || got != "a/b/f" {
+		t.Errorf("ResolveFrom(/a/b, f) = %q, %v, want a/b/f", got, err)
+	}
+	if got, err := v.ResolveFrom("/a/b", "/a/b/new", true, Caller{}, refuseA); err != nil || got != "a/b/new" {
+		t.Errorf("ResolveFrom(/a/b, new) = %q, %v, want a/b/new", got, err)
+	}
+	if _, err := v.ResolveFrom("/a/b", "/a/b/../x", true, Caller{}, refuseA); !errors.Is(err, syscall.EACCES) {
+		t.Errorf("ResolveFrom(/a/b, ../x): %v, want EACCES", err)
+	}
+	if _, err := v.ResolveFrom("", "/a/b/f", true, Caller{}, refuseA); !errors.Is(err, syscall.EACCES) {
+		t.Errorf("an absolute /a/b/f: %v, want EACCES", err)
+	}
+	if _, err := v.ResolveFrom("/a/gone", "/a/gone/f", true, Caller{}, nil); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("from a removed directory: %v, want ENOENT", err)
+	}
+}
+
 func TestLinkAndLstat(t *testing.T) {
 	v := linkTree(t)
 	if info, err := v.Lstat("ab"); err != nil || info.Mode()&fs.ModeSymlink == 0 {

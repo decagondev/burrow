@@ -50,7 +50,13 @@ func (s *System) openProgram(files fs.FS, file string) (io.ReaderAt, []byte, err
 		return nil, nil, fs.ErrPermission // a directory: EACCES, as Linux says
 	}
 	r, isR := f.(io.ReaderAt)
-	if !isR { // read it whole after all
+	if isR {
+		// The image reads through r after this, as before; Close only lets
+		// ext2's hold on the inode go (BUG-0191), which nothing would
+		// otherwise ever drop: a program run and then removed kept its
+		// inode with no links until e2fsck found it (BUG-0192).
+		f.Close()
+	} else { // read it whole after all
 		data, err := io.ReadAll(f)
 		f.Close()
 		if err != nil {

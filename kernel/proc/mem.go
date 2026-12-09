@@ -44,6 +44,10 @@ type Mem struct {
 	// (W44-S03, membarrier.go): fork and execve start a new Mem without.
 	barriers atomic.Uint32
 
+	// asLimit is the soft RLIMIT_AS in bytes, 0 for none (W46-S04,
+	// aslimit.go): fork keeps it, execve sets it again
+	asLimit atomic.Uint64
+
 	// auxv is the auxiliary vector execve gave the program, AT_NULL last
 	// (W44-S05: a core's NT_AUXV, coredump.go)
 	auxv []uint64
@@ -268,6 +272,7 @@ func (m *Mem) Clone() (*Mem, error) {
 	}
 	c.refs, c.Layout = m.refs, m.Layout // W38-S05: fork keeps the layout
 	c.cg.Store(m.cg.Load())             // W39-S04: and the cgroup its frames are charged to
+	c.asLimit.Store(m.asLimit.Load())   // W46-S04: and its RLIMIT_AS
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var skip func(va uint64) bool

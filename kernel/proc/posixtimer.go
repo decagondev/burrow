@@ -44,7 +44,8 @@ type ptimer struct {
 	t        *time.Timer
 	due      time.Time // zero: disarmed
 	interval time.Duration
-	overrun  int32 // the last delivered expiry's overruns
+	overrun  int32 // the last delivered expiry's overruns (posixoverrun.go)
+	queued   int32 // the overruns of the signal queued last, delivered or not
 	gen      int   // bumped by every settime and delete: a stale fire does nothing
 }
 
@@ -211,28 +212,22 @@ func (p *Process) timerFire(pt *ptimer, gen int) {
 		p.mu.Unlock()
 		return
 	}
-	target := p.threads[pt.tid]
-	pending, info := p.pending, p.info[:]
-	if pt.notify&sigevThreadID != 0 && target != nil && !target.exited {
-		pending, info = target.pending, target.info[:]
-	} else {
-		target = nil
-	}
-	if pending&bit(pt.signo) != 0 && info[pt.signo].code == siTimer && info[pt.signo].timerID == pt.id {
-		if info[pt.signo].overrun < 1<<31-1 { // DELAYTIMER_MAX
-			info[pt.signo].overrun++
+	target, si := p.timerTarget(pt)
+	if si != nil {
+		if si.overrun < 1<<31-1 { // DELAYTIMER_MAX
+			si.overrun++
 		}
-		pt.overrun = info[pt.signo].overrun
+		pt.queued = si.overrun
 		p.mu.Unlock()
 		return
 	}
-	pt.overrun = 0
-	si := sigInfo{signo: int32(pt.signo), code: siTimer, timerID: pt.id, value: pt.value}
+	pt.overrun, pt.queued = pt.queued, 0 // the last one was delivered
+	info := sigInfo{signo: int32(pt.signo), code: siTimer, timerID: pt.id, value: pt.value}
 	p.mu.Unlock()
 	if target != nil {
-		target.send(pt.signo, si)
+		target.send(pt.signo, info)
 	} else {
-		p.send(pt.signo, si)
+		p.send(pt.signo, info)
 	}
 }
 
@@ -256,7 +251,7 @@ func sysTimerGetoverrunFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if pt := p.ptimers[int32(a[0])]; pt != nil {
-		return ok(int64(pt.overrun))
+		return ok(int64(p.lastOverrun(pt)))
 	}
 	return ok(-int64(syscall.EINVAL))
 }

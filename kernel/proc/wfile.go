@@ -201,10 +201,11 @@ func (w *wfile) Close() error {
 func (w *wfile) Stat() (fs.FileInfo, error) {
 	w.c.mu.Lock()
 	size, name := w.c.sizeLocked(), w.c.name
+	pending := w.c.pendingSectorsLocked() // W46-S04: pages not yet written back count as held
 	w.c.mu.Unlock()
 	if name != "" {
 		if info, err := fs.Stat(w.c.fsys, name); err == nil && info.Mode().IsRegular() {
-			return sizedInfo{info, size}, nil
+			return sizedInfo{info, size, pending}, nil
 		}
 	}
 	return wfileInfo{size: size}, nil
@@ -213,10 +214,12 @@ func (w *wfile) Stat() (fs.FileInfo, error) {
 // sizedInfo is a file's info with the size of an open file's buffer.
 type sizedInfo struct {
 	fs.FileInfo
-	size int64
+	size    int64
+	pending uint64 // 512-byte units in pages not yet written back
 }
 
-func (i sizedInfo) Size() int64 { return i.size }
+func (i sizedInfo) Size() int64            { return i.size }
+func (i sizedInfo) PendingSectors() uint64 { return i.pending }
 
 type wfileInfo struct {
 	name string

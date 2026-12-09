@@ -95,8 +95,13 @@ build pcre2 "pcre2-$PCRE2_V" "$SYS" --disable-shared --enable-static --disable-j
 if [ ! -f "$CACHE/stamp/gnu-coreutils" ] || [ "$0" -nt "$CACHE/stamp/gnu-coreutils" ]; then
   rm -rf "$STAGE" # the stage is rebuilt with coreutils, which comes first
 fi
+# musl's printf has no %b, no C23 %w sizes and writes nothing for %lc of a
+# NUL, so gnulib would replace sprintf and printf; its replacement in 9.12
+# writes nothing for %ju/%jd on musl (getlimits printed "CHAR_MAX=", seq
+# failed with EINVAL), and coreutils uses none of the three: keep musl's
 build coreutils "coreutils-$(ver coreutils)" $MOUNT --without-selinux --disable-acl --disable-xattr \
-  --without-libgmp --without-openssl --disable-libcap --enable-no-install-program=stdbuf
+  --without-libgmp --without-openssl --disable-libcap --enable-no-install-program=stdbuf \
+  gl_cv_func_printf_directive_b=yes gl_cv_func_printf_directive_lc=yes gl_cv_func_printf_sizes_c23=yes
 # configure writes the programs it found into the scripts it installs
 # (updatedb's sort, zgrep's grep): the build machine's /usr/bin is not
 # Burrow's, so they are named bare and found on PATH

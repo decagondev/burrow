@@ -155,12 +155,30 @@ func (v *VFS) Resolve(raw string, follow bool, visit func(dir string, info fs.Fi
 
 // ResolveAs is Resolve for c: links that depend on the caller read as c's.
 func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string, info fs.FileInfo) error) (string, error) {
+	return v.ResolveFrom("", raw, follow, c, visit)
+}
+
+// ResolveFrom is ResolveAs for a raw path that starts with start, a
+// link-free directory the caller already stands in (its cwd, or a
+// directory it holds open): the walk begins there, so visit never sees
+// start's ancestors, as Linux's walk begins at the cwd and needs no search
+// permission above it (W46-S04). A raw path that does not start with start
+// is walked from the root.
+func (v *VFS) ResolveFrom(start, raw string, follow bool, c Caller, visit func(dir string, info fs.FileInfo) error) (string, error) {
+	var done []string
+	if start != "" && (raw == start || strings.HasPrefix(raw, start+"/")) {
+		for _, s := range strings.Split(start, "/") {
+			if s != "" && s != "." {
+				done = append(done, s)
+			}
+		}
+		raw = raw[len(start):]
+	}
 	todo := strings.Split(raw, "/")
 	trailing := strings.HasSuffix(raw, "/")
-	var done []string
-	cur, links := ".", 0
+	links := 0
 	root := rootParts(c.Root)
-	curInfo, err := fs.Stat(v, ".")
+	cur, curInfo, err := v.at(done) // a removed cwd is ENOENT, as on Linux
 	if err != nil {
 		return "", err
 	}

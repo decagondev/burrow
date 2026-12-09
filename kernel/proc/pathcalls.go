@@ -146,6 +146,9 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 	if exists && isLink(info) && flags&oNofollow != 0 {
 		return -int64(syscall.ELOOP) // O_NOFOLLOW on a link, as Linux
 	}
+	if exists && info.IsDir() && (flags&oAccMode != oRDONLY || flags&oCreat != 0 && flags&oExcl == 0) {
+		return -int64(syscall.EISDIR) // BUG-0187: before permission, as Linux's may_open (touch /)
+	}
 	if e := p.mayOpen(&c, name, info, exists, flags); e != 0 {
 		return e
 	}
@@ -274,6 +277,7 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 	if err != nil {
 		return nil, err
 	}
+	p.noteWriter(c, name) // BUG-0188: for descriptions opened before (readshared.go)
 	return &wfile{c: c, w: &p.sys.written, append: flags&oAppend != 0}, nil
 }
 
@@ -306,7 +310,7 @@ func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective, follow 
 	if err != nil {
 		return errno(err)
 	}
-	raw, err := p.rawPath(dirfd, s)
+	start, raw, err := p.rawStart(dirfd, s)
 	if err != nil {
 		return errno(err)
 	}
@@ -315,7 +319,7 @@ func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective, follow 
 		c.UID[idFS], c.GID[idFS] = c.UID[idReal], c.GID[idReal]
 		c.accessCaps() // W38-S01: as Linux's access(2), root's capabilities only for a real root
 	}
-	name, err := p.lookupAs(&c, raw, follow) // the walk is searched with the same ids
+	name, err := p.lookupFrom(&c, start, raw, follow, p.caller()) // the walk is searched with the same ids
 	if err != nil {
 		return errno(err)
 	}
@@ -336,6 +340,9 @@ func sysGetcwdFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mu.Lock()
 	cwd := p.cwd
 	p.mu.Unlock()
+	if info, err := fs.Stat(p.files(), cleanPath(cwd)); err != nil || !info.IsDir() {
+		return ok(-int64(syscall.ENOENT)) // BUG-0184: a removed cwd, as Linux's getcwd says
+	}
 	if seen, in := seenFrom(p.root(), cwd); in { // W39-S01: as the process's root sees it
 		cwd = seen
 	} else {

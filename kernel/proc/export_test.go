@@ -108,3 +108,12 @@ func (w *memWriterAt) WriteAt(p []byte, off int64) (int, error) {
 func OpenWritable(p *Process, name string, exists bool, flags int) (fs.File, error) {
 	return p.writable(name, exists, flags, fsattr.New{Mode: 0o644})
 }
+
+// FireTimer runs timer id's expiry now, as its clock would (BUG-0193).
+func (p *Process) FireTimer(id int32) {
+	p.mu.Lock()
+	pt := p.ptimers[id]
+	gen := pt.gen
+	p.mu.Unlock()
+	p.timerFire(pt, gen)
+}

@@ -1,0 +1,34 @@
+# coreutils' own tests on Burrow (W46-S04, make gnu-tests): root logs in on
+# go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev, the GNUSUITE disk at
+# /mnt) and runs the root-only tests (/mnt/gnu-tests.sh, which
+# scripts/gnu-suite.sh writes: tests/gnu/run-coreutils.sh four at a time,
+# the work tree in ~/ct), then the rest as burrow through su; a "ct: " line
+# per test goes to the console. burrow joins a second group, ct2, first:
+# chgrp's tests need two (require_membership_in_two_groups_). make
+# gnu-tests reads both ~/ct/out back with
+# debugfs for tests/gnu/compare.py. Expect file:
+# tests/smoke/expect/gnu-tests.txt.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type addgroup ct2 && addgroup burrow ct2 && echo gnu-gr''oup ok
+key ret
+wait gnu-group ok
+type sh /mnt/gnu-tests.sh root
+key ret
+wait gnu-tests: root
+type su - burrow -c 'sh /mnt/gnu-tests.sh user'
+key ret
+wait gnu-tests: user
+type sync; echo gnu-tes''ts: synced
+key ret
+wait gnu-tests: synced
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

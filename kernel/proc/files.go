@@ -33,6 +33,9 @@ type file struct {
 	noteDir bool    // ...and whether it is a directory
 
 	llNo uint64 // Landlock rights decided at open and refused (TRUNCATE, IOCTL_DEV; landlockcheck.go)
+
+	id      fileID // its file's device and inode, once found (readshared.go, f.mu)
+	idKnown bool
 }
 
 func newFile(f fs.File, console io.Writer) *file {

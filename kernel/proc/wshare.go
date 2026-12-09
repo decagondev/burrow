@@ -35,12 +35,14 @@ type contents struct {
 	opens   int         // descriptions sharing them (System.wmu)
 	werr    error       // BUG-0128: the last write-back failed (ENOSPC): writes fail until one works
 	sh      *shmObj     // W43-S01: the bytes while the file is mapped shared (mapshared.go), or nil
+	id      fileID      // the file's device and inode, for readers opened before (readshared.go; System.wmu)
 }
 
 // written is the System's table of open contents by name.
 type written struct {
 	wmu   sync.Mutex
 	files map[string]*contents
+	byID  map[fileID]*contents // the same by file (BUG-0188, readshared.go)
 }
 
 // flushLocked writes the contents back if they changed (c.mu held).
@@ -140,6 +142,27 @@ func (w *written) size(name string) (int64, bool) {
 	return c.sizeLocked(), true
 }
 
+// pendingSectors is how much of an open file's contents waits to be written
+// back, in 512-byte units (W46-S04: st_blocks counts it as held).
+func (w *written) pendingSectors(name string) uint64 {
+	w.wmu.Lock()
+	c := w.files[name]
+	w.wmu.Unlock()
+	if c == nil {
+		return 0
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.pendingSectorsLocked()
+}
+
+func (c *contents) pendingSectorsLocked() uint64 {
+	if c.blk == nil {
+		return 0
+	}
+	return uint64(len(c.blk.pages)) * PageSize / 512
+}
+
 // release ends one description's share; the last one's leaves the table.
 func (w *written) release(c *contents) {
 	w.wmu.Lock()
@@ -151,6 +174,9 @@ func (w *written) release(c *contents) {
 		if o == c {
 			delete(w.files, name)
 		}
+	}
+	if c.id != (fileID{}) && w.byID[c.id] == c {
+		delete(w.byID, c.id)
 	}
 	c.closeBlocks()
 }
@@ -210,7 +236,7 @@ func (w *written) statSize(name string, info fs.FileInfo) fs.FileInfo {
 		return info
 	}
 	if n, open := w.size(name); open {
-		return sizedInfo{info, n}
+		return sizedInfo{info, n, w.pendingSectors(name)}
 	}
 	return info
 }

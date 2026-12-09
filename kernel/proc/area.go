@@ -12,8 +12,9 @@ package proc
 // fill from the file instead of with zeros, and what lies past the end of
 // the file reads as zeros. The pages are private copies; nothing is ever
 // written back. An area keeps its io.ReaderAt after the descriptor is
-// closed, which is safe because no Burrow file system's Close does
-// anything (memfs, tarfs, FAT, wfile).
+// closed: Close does nothing in memfs, tarfs, FAT and wfile, and in ext2
+// it only lets the inode's hold go (BUG-0191, BUG-0192), so a mapped file
+// removed after its descriptor closed can lose its blocks, as before.
 // Docs: docs/02-architecture/MEMORY_MAP.md (user memory).
 
 import (
@@ -76,6 +77,9 @@ func (m *Mem) reserve(a area) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	a.end = va + pageUp(n)
+	if m.overLimitLocked(va, a.end) { // W46-S04: RLIMIT_AS (aslimit.go)
+		return errAS
+	}
 	m.cutAreas(va, a.end)
 	m.areas = append(m.areas, a)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })

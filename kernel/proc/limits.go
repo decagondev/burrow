@@ -12,7 +12,8 @@ package proc
 // and since W31-S03 FSIZE on writes to regular files (fsize.go, BUG-0091);
 // since W44-S05 CORE starts at Linux's 0 soft and bounds a core dump
 // (coredump.go); since W46-S02 NPROC starts at Linux's threads-max / 2
-// (bash's builtins11 raises it and must be refused); the others are kept and
+// (bash's builtins11 raises it and must be refused); since W46-S04 AS
+// bounds new mappings (aslimit.go); the others are kept and
 // reported, never applied. prlimit on
 // another process needs root or the same real and effective user; a pid
 // that is not there (or a negative one) is ESRCH. Never sleeps. Docs:
@@ -141,6 +142,9 @@ func (p *Process) rlimit(by *Process, r, newVA, oldVA uint64) int64 {
 	p.mu.Unlock()
 	if r == rlimitNofile { // the table hands out descriptors below the soft limit
 		p.fds.max.Store(int32(ns))
+	}
+	if r == rlimitAS { // W46-S04: checked by every new mapping (aslimit.go)
+		p.mem.setASLimit(ns)
 	}
 	return 0
 }

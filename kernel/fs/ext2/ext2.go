@@ -192,9 +192,13 @@ func (f *FS) Open(name string) (fs.File, error) {
 	if in.isDir() { // its entries are read at the first ReadDir (BUG-0165)
 		return &dir{fsys: f, info: f.info(base(name), in), ino: in.ino}, nil
 	}
-	fl := &file{fsys: f, in: in, name: base(name), m: newBlockMap(f, in), seen: f.changes.Load()}
+	fl := &file{fsys: f, in: in, name: base(name), path: name, m: newBlockMap(f, in), seen: f.changes.Load()}
 	if f.cache != nil && in.isReg() {
 		fl.gen = f.cache.Gen(f.cacheFile(in))
+	}
+	if in.isReg() {
+		f.holds.add(in.ino) // BUG-0191: removed, it lives until Close (orphan.go)
+		fl.held = true
 	}
 	return fl, nil
 }

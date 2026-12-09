@@ -20,6 +20,12 @@ type Attr struct {
 	Atime    time.Time
 	Ctime    time.Time // the inode's last change, not its creation
 	Rdev     uint64    // a device node's number, Linux's dev_t (W41-S03: 0/0 is an overlay whiteout)
+	// Blocks is the storage the file holds, in 512-byte units, when
+	// HasBlocks says the file system keeps it (ext2's i_blocks: a sparse
+	// file holds less than its size, W46-S04); without it st_blocks is the
+	// size rounded up.
+	Blocks    uint64
+	HasBlocks bool
 }
 
 // Of is info's Attr, and whether the file system gave one. Without one the

@@ -46,12 +46,26 @@ func statBuf(name string, info fs.FileInfo) []byte {
 	binary.LittleEndian.PutUint32(st[24:], uint32(unixMode(info.Mode()))) // st_mode
 	put(48, uint64(info.Size()))
 	put(56, PageSize)                                                         // st_blksize
-	put(64, uint64(info.Size()+511)/512)                                      // st_blocks
+	put(64, blocksOf(info))                                                   // st_blocks
 	for off, t := range map[int]time.Time{72: atime, 88: mtime, 104: ctime} { // st_atim, st_mtim, st_ctim
 		put(off, uint64(t.Unix()))         // seconds, rounded down before 1970 as a timespec is
 		put(off+8, uint64(t.Nanosecond())) // BUG-0092: the nanoseconds too (they were 0)
 	}
 	return st
+}
+
+// blocksOf is info's st_blocks: what the file system says the file holds
+// (W46-S04: a sparse ext2 file holds less than its size), plus the pages an
+// open file has written and not yet written back; else its size rounded up.
+func blocksOf(info fs.FileInfo) uint64 {
+	a, ok := vfs.AttrOf(info)
+	if !ok || !a.HasBlocks {
+		return uint64(info.Size()+511) / 512
+	}
+	if p, ok := info.(interface{ PendingSectors() uint64 }); ok {
+		return a.Blocks + p.PendingSectors()
+	}
+	return a.Blocks
 }
 
 // inoOf is name's inode number: the file system's, else a hash of the path
@@ -138,6 +152,7 @@ func (p *Process) fileStat(f *file) ([]byte, int64) {
 	if err != nil {
 		return nil, errno(err)
 	}
+	info = p.sharedStat(f, info) // BUG-0188: a writer's size (readshared.go)
 	return p.withDev(statBuf(f.path, info), f.path), 0
 }
 

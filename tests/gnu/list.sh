@@ -61,9 +61,7 @@ out "cut tr" bash -c 'cut -c1-3 words | tr a-z A-Z'
 out "wc" wc -l -w -c words
 out "head tail" bash -c 'head -n 2 words; tail -n 1 words; tail -c 4 words'
 out "nl paste" bash -c 'nl -ba words | paste -sd, -'
-# seq -w fails in this static musl build on Linux too (a printf format
-# musl refuses, before any write): -s and -f only
-out "seq printf" bash -c 'seq -s, 8 3 20; seq -f %04g 2 3; printf "%05.1f\n" 3.14159'
+out "seq printf" bash -c 'seq -s, 8 3 20; seq -w 8 10; seq -f %04g 2 3; printf "%05.1f\n" 3.14159'
 out "tac rev" bash -c 'tac words | head -1'
 out "md5sum sha256sum" bash -c 'md5sum words; sha256sum words'
 out "base64" bash -c 'base64 words | base64 -d | wc -c'

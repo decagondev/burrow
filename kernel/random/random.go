@@ -55,6 +55,11 @@ func (s *Source) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// Seek goes nowhere and succeeds, as Linux's /dev/urandom (noop_llseek):
+// tail -c N seeks to the end first and then reads N bytes (BUG-0186: an
+// ESPIPE sent it reading forever).
+func (s *Source) Seek(int64, int) (int64, error) { return 0, nil }
+
 // Write mixes p in, as Linux mixes writes to /dev/random and /dev/urandom
 // in (without crediting entropy: nothing here counts it).
 func (s *Source) Write(p []byte) (int, error) {

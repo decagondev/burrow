@@ -132,7 +132,10 @@ func (e *pipeEnd) WriteCancel(b []byte, cancel <-chan struct{}) (int, error) {
 			}
 			return 0, syscall.EPIPE
 		}
-		if room := p.capacity() - len(p.buf); room > 0 {
+		// BUG-0189: a write of at most pipeBuf bytes waits for room for all
+		// of it, so no other writer's bytes land inside it (four factor
+		// processes on one pipe mixed their lines)
+		if room := p.capacity() - len(p.buf); room > 0 && (len(b) > pipeBuf || room >= len(b)-done) {
 			n := min(room, len(b)-done)
 			p.buf = append(p.buf, b[done:done+n]...)
 			done += n

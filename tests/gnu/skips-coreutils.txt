@@ -1,0 +1,7 @@
+# coreutils tests that pass on the host and not on Burrow, each with why (W46-S04;
+# tests/gnu/compare.py): "<name>  <why>", <name> as tests/gnu/run-coreutils.sh
+# writes it (the path below tests/, / as -, no .sh).
+date-date-debug  no time zone database on Burrow's roots (/usr/share/zoneinfo): the test skips without one
+ls-removed-directory  Burrow's file tree is by path: a removed cwd has no inode left, so stat(".") in it is ENOENT where Linux's still reaches the unlinked directory
+ls-root-rel-symlink-color  no relative symbolic link in / on Burrow's roots (the host's /bin -> usr/bin): the test skips without one
+tail-tail-sysfs  no /sys/kernel/profiling on Burrow (its /sys has fb0, block, cpu and mm only)

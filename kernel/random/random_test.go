@@ -144,3 +144,11 @@ func TestKernelLooksRandom(t *testing.T) {
 		}
 	}
 }
+
+// BUG-0186: /dev/urandom seeks nowhere and succeeds, as Linux's: tail -c N
+// seeks to the end before it reads.
+func TestSeekSucceedsBUG0186(t *testing.T) {
+	if off, err := New([32]byte{}).Seek(-4096, 2); off != 0 || err != nil {
+		t.Errorf("Seek = %d, %v; want 0, nil", off, err)
+	}
+}
