@@ -1,6 +1,10 @@
-# ci.yml - the same gate as a local session: `make test` (host unit tests,
-# QEMU smoke, QEMU regression) plus Mermaid diagram parsing. QEMU runs with
-# TCG (no KVM), which is fast enough: the whole suite boots in seconds.
+# ci.yml - the fast gate every push must pass: host unit tests (C with
+# ASan+UBSan, Go), the syscall census, the file-system interop checks, the
+# boot smokes from the MBR to the Go console and the first user programs,
+# the in-kernel ktest suites and the regression cases, plus Mermaid diagram
+# parsing. QEMU runs with TCG (no KVM). The full `make test` (Python, GCC,
+# Node, Java, X11, podman... each built from pinned sources first) runs
+# locally under KVM: docs/05-testing/PARALLEL_SUITE.md.
 name: ci
 on:
   push:
@@ -19,8 +23,11 @@ jobs:
         with:
           go-version: '1.27.3'
           cache: false
-      - name: make test
-        run: make test
+      - name: Fast gate
+        run: >
+          make test-unit census fat-interop ext2-interop uefi-interop
+          smoke go-smoke devices-smoke disk-smoke ports-smoke
+          ktest regress
       - name: Upload serial logs
         if: failure()
         uses: actions/upload-artifact@v4

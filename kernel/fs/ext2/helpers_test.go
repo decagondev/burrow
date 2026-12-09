@@ -119,6 +119,19 @@ func image(t *testing.T, src string, opts ...string) string {
 	return img
 }
 
+// revision0 is mke2fs's way to ask for a revision 0 volume: newer
+// e2fsprogs (1.47.2 here) take -E revision=0 and refuse -r, older ones (CI's
+// 1.47.0) the reverse.
+func revision0(t *testing.T) []string {
+	t.Helper()
+	img := filepath.Join(t.TempDir(), "probe.img")
+	err := exec.Command(tool(t, "mke2fs"), "-q", "-F", "-t", "ext2", "-E", "revision=0", img, "1M").Run()
+	if err == nil {
+		return []string{"-E", "revision=0"}
+	}
+	return []string{"-r", "0"}
+}
+
 // counter counts the reads that reach the disk.
 type counter struct {
 	r     io.ReaderAt

@@ -39,7 +39,7 @@ func TestMke2fsVolumes(t *testing.T) {
 	}{
 		{"1KiB blocks", []string{"-b", "1024"}},
 		{"4KiB blocks", []string{"-b", "4096"}},
-		{"revision 0", []string{"-b", "1024", "-E", "revision=0"}},
+		{"revision 0", append([]string{"-b", "1024"}, revision0(t)...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fsys, _ := mount(t, image(t, src, tc.opts...))

@@ -46,7 +46,7 @@ TEST(gopmode_formats) {
 }
 
 TEST(gopmode_pick_and_fill) {
-    struct video_request want = { "VIDR", 1024, 768, 32, { 0, 0, 0 }, 0 };
+    struct video_request want = { { 'V', 'I', 'D', 'R' }, 1024, 768, 32, { 0, 0, 0 }, 0 };
     struct efi_gop_mode_info mi = mode(1024, 768, EFI_PIXEL_BGRX_8);
     CHECK(gop_mode_fits(&mi, &want));
     mi.vertical_resolution = 600;
