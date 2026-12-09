@@ -113,7 +113,7 @@ static int refusals(void) {
     struct landlock_path_beneath_attr pb = {LANDLOCK_ACCESS_FS_READ_FILE, 0};
     NEED(syscall(SYS_landlock_add_rule, 1, LANDLOCK_RULE_PATH_BENEATH, &pb, 0) == -1 && errno == EBADFD);
     NEED(syscall(SYS_landlock_add_rule, rs, LANDLOCK_RULE_PATH_BENEATH, &pb, 1) == -1 && errno == EINVAL);
-    NEED(setuid(1000) == 0);
+    NEED(geteuid() != 0 || setuid(1000) == 0); /* root drops to a user; a user already is one */
     NEED(syscall(SYS_landlock_restrict_self, rs, 0) == -1 && errno == EPERM); /* no no_new_privs */
     return 0;
 }
