@@ -120,6 +120,9 @@ func sysFcntlFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	switch a[1] {
 	case fDupfd, fDupfdCloexec:
+		if a[2] >= uint64(p.fds.limit()) { // Linux's f_dupfd: a start at or past RLIMIT_NOFILE (or negative) is EINVAL (BUG-0180)
+			return ok(-int64(syscall.EINVAL))
+		}
 		n, err := p.fds.add(f.ref(), int(int32(a[2])), a[1] == fDupfdCloexec)
 		if err != nil {
 			f.unref()

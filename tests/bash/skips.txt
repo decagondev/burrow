@@ -1,0 +1,7 @@
+# bash's own tests (tests/bash/run-tests.sh) whose output on Burrow differs
+# from the host's, each with why (W46-S02; tests/bash/compare.py). One per
+# line: "run-x  why". A name that now matches is reported, so the list
+# only shrinks.
+run-execscript  exec3.sub's E2BIG case needs getconf, which Burrow has not (glibc's tool on Linux; busybox and musl have none)
+run-intl  intl2.sub runs /usr/bin/printf, which Burrow's root has not (its printf is busybox's in /bin)
+run-read  read7.sub's read -t 0.00001 -e from /dev/null races a 10 us timer against the read: on the host 36 of 40 runs read EOF and 4 time out; Burrow's longer round trip times out

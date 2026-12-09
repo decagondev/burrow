@@ -39,3 +39,17 @@ func TestChtimes(t *testing.T) {
 		t.Error("no such file: no error")
 	}
 }
+
+// BUG-0178: a file's access time is set when it is made and a write does
+// not move it, so its data is newer than its last read (bash's test -N).
+func TestWriteKeepsAtimeBUG0178(t *testing.T) {
+	f := New()
+	made, later := time.Unix(1_000_000_000, 0), time.Unix(1_000_000_001, 0)
+	f.WriteFile("f", nil, 0o644, made)
+	f.WriteFile("f", []byte("hello"), 0o644, later)
+	info, _ := fs.Stat(f, "f")
+	attr, _ := fsattr.Of(info)
+	if !attr.Atime.Equal(made) || !info.ModTime().Equal(later) {
+		t.Errorf("atime %v mtime %v, want %v %v", attr.Atime, info.ModTime(), made, later)
+	}
+}

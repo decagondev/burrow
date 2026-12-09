@@ -19,7 +19,7 @@ const keptMode = fs.ModePerm | fsattr.SpecialBits
 
 func (f *FS) newNode(base string, typ fs.FileMode, n fsattr.New) *node {
 	f.lastIno++
-	return &node{name: base, mode: typ | n.Mode&keptMode, modTime: n.Mtime, uid: n.UID, gid: n.GID,
+	return &node{name: base, mode: typ | n.Mode&keptMode, modTime: n.Mtime, atime: n.Mtime, uid: n.UID, gid: n.GID,
 		ino: f.lastIno, ctime: n.Mtime, links: 1}
 }
 

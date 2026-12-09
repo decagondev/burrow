@@ -38,7 +38,7 @@ type node struct {
 	uid, gid uint32
 	ino      uint64
 	ctime    time.Time
-	atime    time.Time         // set only by Chtimes (W29-S02); zero means modTime
+	atime    time.Time         // set when made (BUG-0178) and by Chtimes (W29-S02); zero (the root) means modTime
 	links    int               // names of a file (hard links, W19-S05); directories count theirs
 	xattrs   map[string][]byte // extended attributes by whole name (W41-S02, xattr.go)
 	rdev     uint64            // a device node's number (W41-S03)

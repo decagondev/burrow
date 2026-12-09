@@ -39,6 +39,27 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0180: fcntl(F_DUPFD) from past RLIMIT_NOFILE said EMFILE, not EINVAL
+- Found: 2026-12-08, W46-S02: bash's `run-vredir` (vredir6.sub sets `ulimit -n 6`, then `exec {v}</dev/null` asks for a descriptor from 10): "cannot duplicate fd: No file descriptors available" on Burrow, "Invalid argument" on Linux.
+- Severity: minor (a wrong errno; the call fails either way).
+- Root cause: `fcntl`'s `F_DUPFD`/`F_DUPFD_CLOEXEC` searched from the asked start up to the limit and said EMFILE when there was no room; Linux's `f_dupfd` refuses a start at or past `RLIMIT_NOFILE` (a negative one too, as unsigned) with EINVAL first.
+- Fix: `kernel/proc/fdcalls.go` checks the start against the table's limit before `add`.
+- Regression: `TestDupfdPastLimitIsEinvalBUG0180` (`kernel/proc/morecalls_test.go`); `make bash-tests`' run-vredir.
+
+### BUG-0179: a path ending in "." skipped the search permission of its last directory
+- Found: 2026-12-08, W46-S02: bash's `run-glob-test`: the pattern `*/.` matched `readable/.` on Burrow, a directory with read but no search permission, where Linux matches only `searchable/.`.
+- Severity: minor (a directory without search permission could still be stat'ed or opened through `dir/.`).
+- Root cause: `vfs.ResolveAs` skipped a "." component before checking search permission on the directory it stood in, so `a/b/.` never asked for `a/b`'s execute bit. Linux's `link_path_walk` calls `may_lookup` for every component, "." too.
+- Fix: `kernel/vfs/walk.go`'s `ResolveAs` calls the visit check before it skips ".".
+- Regression: `TestResolveDotIsLookedUpBUG0179` (`kernel/vfs/walk_test.go`); `make bash-tests`' run-glob-test.
+
+### BUG-0178: a memfs file made and then written had no access time
+- Found: 2026-12-08, W46-S02: bash's `run-test` (`test -N`, a file modified since it was last read) said no on Burrow for a file in `/tmp` written after it was made, where Linux says yes.
+- Severity: minor (a `/tmp` file's access time followed its modification time until something set it, so no written file looked newer than its last read).
+- Root cause: memfs left a new node's access time zero, which it reports as the modification time, so every write moved both. Linux's tmpfs stamps atime at creation, and writes leave it.
+- Fix: `kernel/fs/memfs/owners.go`'s `newNode` sets `atime` with `modTime`.
+- Regression: `TestWriteKeepsAtimeBUG0178` (`kernel/fs/memfs/times_test.go`); `make bash-tests`' run-test.
+
 ### BUG-0177: under dwm every AWT window stayed grey
 - Found: 2026-12-08, W45-S08's first boot with fonts: SwingCheck's frame was mapped and tiled by dwm, but showed only grey (eeeeee) for nine minutes; the Alt+SysRq dump had dwm writing 6480 bytes to the server again and again and Xorg busy, while Java's toolkit thread waited in `poll`. The same program drew at once on the census's Xvfb, which has no window manager.
 - Severity: major (every Java window under Burrow's desktop).

@@ -173,13 +173,13 @@ func (v *VFS) ResolveAs(raw string, follow bool, c Caller, visit func(dir string
 		if !curInfo.IsDir() { // BUG-0160: "file/." too, as Linux
 			return "", syscall.ENOTDIR
 		}
-		if part == "." {
-			continue
-		}
-		if visit != nil {
+		if visit != nil { // "." too: it is looked up in cur (BUG-0179)
 			if err := visit(cur, curInfo); err != nil {
 				return "", err
 			}
+		}
+		if part == "." {
+			continue
 		}
 		if part == ".." {
 			if atRoot(done, root) {

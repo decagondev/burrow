@@ -141,6 +141,49 @@ func TestLimitsAreKept(t *testing.T) {
 	}
 }
 
+// W46-S02: RLIMIT_NPROC starts at Linux's threads-max / 2, so bash's
+// builtins11 cannot raise it to 2^31-1 as a user.
+func TestNprocStartsFiniteAndUsersCannotRaiseIt(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	const nproc = 6
+	if e := r.call(p, 97, nproc, scratch); e != 0 || le.Uint64(read(p, scratch, 8)) != 2048 || le.Uint64(read(p, scratch+8, 8)) != 2048 {
+		t.Fatalf("getrlimit(RLIMIT_NPROC) = %d, %x", e, read(p, scratch, 16))
+	}
+	if e := r.call(p, 105, 1000); e != 0 { // setuid
+		t.Fatalf("setuid = %d", e)
+	}
+	lim := make([]byte, 16)
+	le.PutUint64(lim, 1<<31-1)
+	le.PutUint64(lim[8:], 1<<31-1)
+	r.put(p, scratch, lim)
+	if e := r.call(p, 160, nproc, scratch); e != -int64(syscall.EPERM) {
+		t.Errorf("a user raising RLIMIT_NPROC = %d, want EPERM", e)
+	}
+}
+
+// BUG-0180: F_DUPFD from at or past RLIMIT_NOFILE is EINVAL, as Linux's
+// f_dupfd (bash's vredir6); a full table below it is EMFILE.
+func TestDupfdPastLimitIsEinvalBUG0180(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	lim := make([]byte, 16)
+	le.PutUint64(lim, 6)
+	le.PutUint64(lim[8:], 6)
+	r.put(p, scratch, lim)
+	if e := r.call(p, 160, 7, scratch); e != 0 { // setrlimit(RLIMIT_NOFILE, 6)
+		t.Fatalf("setrlimit = %d", e)
+	}
+	for _, from := range []uint64{6, 10, ^uint64(0)} {
+		if e := r.call(p, 72, 0, 0, from); e != -int64(syscall.EINVAL) { // fcntl(0, F_DUPFD, from)
+			t.Errorf("F_DUPFD from %d = %d, want EINVAL", int64(from), e)
+		}
+	}
+	if e := r.call(p, 72, 0, 0, 3); e != 3 {
+		t.Errorf("F_DUPFD from 3 = %d, want 3", e)
+	}
+}
+
 func TestPidfdSendSignalThroughProcDirectory(t *testing.T) {
 	r, v := vfsRig(t)
 	v.Mount("proc", procfs.New(r.sys, procfs.Static{CPUs: 1}), "proc")

@@ -1,0 +1,27 @@
+# bash's own tests on Burrow (W46-S02, make bash-tests): burrow logs in to
+# bash on go-unix.img (a fresh ext2 root; the BASHSUITE disk at /mnt) and
+# runs tests/bash/run-tests.sh under busybox sh, as on the host: every
+# run-* script of bash's tests/ against /bin/bash, one at a time, the work
+# tree in ~/bt on the ext2 root; a "bt: " line per script goes to the
+# console (/mnt/bash-tests.sh, which scripts/bash-suite.sh writes, holds
+# the command line). make bash-tests reads ~/bt/out back with debugfs for
+# tests/bash/compare.py. Expect file: tests/smoke/expect/bash-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/bash-tests.sh
+key ret
+wait bash-tests: done
+wait $
+type sync; echo bash-tes''ts: synced
+key ret
+wait bash-tests: synced
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

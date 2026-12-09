@@ -41,10 +41,13 @@ GUESS_S = {
     'virtio-smoke': 1110, 'storage-smoke': 1080, 'reboot-smoke': 780, 'uefi-ktest': 630,
     'java-demo-smoke': 1800, 'java-swing-smoke': 600,  # W45-S08, S09: their smoke timeouts
     'bash-smoke': 400,  # W46-S01: its smoke's timeout
+    'bash-tests': 600,  # W46-S02: the host's run, then ~3 min on Burrow
 }
 GUESS_DEFAULT_S = 300
 # Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.
-ONCE = {'ktest', 'uefi-ktest', 'acpi-smoke'}
+# bash-tests always boots 4 (W46-S02): on one CPU trap3.sub's pipeline
+# interleaves its xtrace writes and ifs-posix runs past its time limit.
+ONCE = {'ktest', 'uefi-ktest', 'acpi-smoke', 'bash-tests'}
 # Targets whose host halves use fixed names (ports-smoke runs socknames on
 # the host with /tmp/socknames.sock): never two of them at once.
 ALONE = {'ports-smoke'}

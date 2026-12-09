@@ -90,6 +90,29 @@ func TestResolveVisits(t *testing.T) {
 	}
 }
 
+// BUG-0179: "." is looked up in its directory like any name, so a
+// directory without search permission refuses "d/." (bash's glob of */.),
+// while "d" and "d/" need only its parent's.
+func TestResolveDotIsLookedUpBUG0179(t *testing.T) {
+	v := linkTree(t)
+	refuseB := func(dir string, _ fs.FileInfo) error {
+		if dir == "a/b" {
+			return syscall.EACCES
+		}
+		return nil
+	}
+	for _, raw := range []string{"a/b/.", "a/b/./", "a/b/./f"} {
+		if _, err := v.Resolve(raw, true, refuseB); !errors.Is(err, syscall.EACCES) {
+			t.Errorf("Resolve(%q): %v, want EACCES", raw, err)
+		}
+	}
+	for _, raw := range []string{"a/b", "a/b/"} {
+		if _, err := v.Resolve(raw, true, refuseB); err != nil {
+			t.Errorf("Resolve(%q): %v, want no error", raw, err)
+		}
+	}
+}
+
 func TestLinkAndLstat(t *testing.T) {
 	v := linkTree(t)
 	if info, err := v.Lstat("ab"); err != nil || info.Mode()&fs.ModeSymlink == 0 {
