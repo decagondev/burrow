@@ -19,6 +19,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 python3 strace dosfstools mtools e2fsprogs musl-tools ovmf
+      - name: Allow unprivileged user namespaces
+        # ports-smoke runs overlaytest and usernstest on the host in
+        # unshare -r first; Ubuntu 24.04's AppArmor refuses that by default.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
