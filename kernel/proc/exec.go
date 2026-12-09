@@ -115,6 +115,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	t.clearDebug() // W35-S06: a new program starts with no breakpoints
 	p.threads[t.TID], p.main = t, t
 	p.execPledgeLocked(&cred) // W38-S04: execpromises; unveil dropped
+	p.deleteTimersLocked()    // W46-S03: as Linux's exit_itimers at exec
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
 	im.mem.cg.Store(p.cg.Load()) // W39-S04: the new image's frames are the group's too
 	p.undumpable = id.Secure     // W35-S02: a set-id program may not be traced

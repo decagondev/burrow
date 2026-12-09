@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0181: a signalfd put SIGCHLD's exit status in ssi_ptr
+- Found: 2026-12-09, W46-S03, reading `putSignalfdInfo` while adding POSIX timers' fields to `struct signalfd_siginfo`.
+- Severity: minor (a program reading SIGCHLD from a signalfd saw a status of 0 and its status in `ssi_ptr`; conmon and podman wait with `waitpid` after the signal, so nothing in the suite noticed).
+- Root cause: `kernel/proc/signalfd.go` wrote `ssi_status` at byte 48, which is `ssi_ptr`; Linux's `struct signalfd_siginfo` has `ssi_tid` at 24, `ssi_overrun` at 32, `ssi_status` at 40, `ssi_int` at 44 and `ssi_ptr` at 48.
+- Fix: `ssi_status` at 40; a timer's signal fills `ssi_tid`, `ssi_overrun`, `ssi_int` and `ssi_ptr`.
+- Regression: `TestBUG0181SignalfdStatus` (`kernel/proc/posixtimer_test.go`).
+
 ### BUG-0180: fcntl(F_DUPFD) from past RLIMIT_NOFILE said EMFILE, not EINVAL
 - Found: 2026-12-08, W46-S02: bash's `run-vredir` (vredir6.sub sets `ulimit -n 6`, then `exec {v}</dev/null` asks for a descriptor from 10): "cannot duplicate fd: No file descriptors available" on Burrow, "Invalid argument" on Linux.
 - Severity: minor (a wrong errno; the call fails either way).

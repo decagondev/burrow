@@ -1,0 +1,13 @@
+# Ordered markers for GNU's tools on Burrow (W46-S03, make gnu-smoke,
+# tests/smoke/keys/gnu.keys): burrow's PATH finds GNU's tools on DEVDATA
+# ahead of busybox, and tests/gnu/list.sh runs to its end (each "gx:" line
+# is compared with the host's by tests/go/compare.py). Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+burrow login: burrow
+gnu-smoke: /opt/dev/bin/ls
+gnu-smoke: /opt/dev/bin/sort
+gnu-smoke: /opt/dev/bin/gawk
+gnu-smoke: /opt/dev/bin/tar
+gx: gnu tools: checked
+gx: list: done
+gnu-smoke: exit 0

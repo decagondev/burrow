@@ -30,7 +30,7 @@ const (
 	rlimitNproc  = 6
 	// threadsMax is the nucleus's THREADS_MAX (nucleus/sched.h): Linux starts
 	// RLIMIT_NPROC at half its threads-max, and so does Burrow (W46-S02).
-	threadsMax = 4096
+	threadsMax   = 4096
 	rlimitNlimit = 16
 )
 

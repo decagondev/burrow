@@ -140,6 +140,7 @@ func (p *Process) stopTimers() {
 		t.Stop()
 	}
 	p.timers = [3]itimer{}
+	p.deleteTimersLocked() // W46-S03: the POSIX timers too
 }
 
 func timeval(b []byte) (time.Duration, bool) {

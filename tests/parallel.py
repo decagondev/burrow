@@ -42,6 +42,7 @@ GUESS_S = {
     'java-demo-smoke': 1800, 'java-swing-smoke': 600,  # W45-S08, S09: their smoke timeouts
     'bash-smoke': 400,  # W46-S01: its smoke's timeout
     'bash-tests': 600,  # W46-S02: the host's run, then ~3 min on Burrow
+    'gnu-smoke': 300,  # W46-S03
 }
 GUESS_DEFAULT_S = 300
 # Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.

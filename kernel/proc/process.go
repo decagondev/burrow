@@ -52,6 +52,7 @@ type Process struct {
 	unveilLocked     bool                         // unveil(NULL, NULL), or a pledge without "unveil"
 	auid, ses        uint32                       // login uid and session (W37-S02, loginuid.go); audit.Unset until set
 	timers           [3]itimer                    // setitimer's ITIMER_REAL, _VIRTUAL, _PROF (itimer.go)
+	ptimers          map[int32]*ptimer            // timer_create's, by id (posixtimer.go, W46-S03)
 	cpuWatch         bool                         // a goroutine watches the CPU-time timers (itimer.go)
 	ctty             *tty.TTY                     // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
 	noCtty           bool                         // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)

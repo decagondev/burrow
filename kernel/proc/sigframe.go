@@ -52,6 +52,9 @@ type sigInfo struct {
 	sysNr       int32  // SIGSYS from seccomp (W38-S02): si_syscall, si_arch, si_errno
 	sysArch     uint32
 	errno       int32
+	timerID     int32 // SI_TIMER (W46-S03): si_tid, si_overrun, si_value
+	overrun     int32
+	value       uint64
 }
 
 // altStack is a thread's sigaltstack (size 0: none).
@@ -74,6 +77,10 @@ func putSiginfo(si []byte, info sigInfo) {
 		le.PutUint64(si[siAddrOffset:], info.addr)
 		le.PutUint32(si[siAddrOffset+8:], uint32(info.sysNr))
 		le.PutUint32(si[siAddrOffset+12:], info.sysArch)
+	} else if info.code == siTimer { // struct _timer
+		le.PutUint32(si[siAddrOffset:], uint32(info.timerID))
+		le.PutUint32(si[siAddrOffset+4:], uint32(info.overrun))
+		le.PutUint64(si[siAddrOffset+8:], info.value)
 	} else if info.addr != 0 {
 		le.PutUint64(si[siAddrOffset:], info.addr)
 	} else {
