@@ -12,9 +12,7 @@ on:
 
 jobs:
   test:
-    # Pinned: the host-side checks compare with Linux as of 6.8; ubuntu-latest
-    # (26.04) answers overlayfs xattr calls differently.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain

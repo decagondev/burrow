@@ -114,8 +114,16 @@ static void changes(void) {
     check("mkdir-opaque", mkdir("m/dir2", 0755) == 0 && getxattr("up/dir2", "user.overlay.opaque", v, sizeof v) == 1 &&
                               strcmp(listing("m/dir2"), "") == 0);
     /* get and set only: Linux 6.6 still lists user.overlay.* with userxattr, Burrow does not */
-    check("own-xattrs-hidden", getxattr("m/dir2", "user.overlay.opaque", v, sizeof v) == -1 && errno == EOPNOTSUPP &&
-                                   setxattr("m/dir2", "user.overlay.x", "1", 1, 0) == -1 && errno == EOPNOTSUPP);
+    errno = 0;
+    long got = getxattr("m/dir2", "user.overlay.opaque", v, sizeof v);
+    int get_errno = errno;
+    errno = 0;
+    long set = setxattr("m/dir2", "user.overlay.x", "1", 1, 0);
+    int set_errno = errno;
+    int hidden = got == -1 && get_errno == EOPNOTSUPP && set == -1 && set_errno == EOPNOTSUPP;
+    check("own-xattrs-hidden", hidden);
+    if (!hidden)
+        printf("overlaytest: own-xattrs-hidden get %ld (errno %d), set %ld (errno %d)\n", got, get_errno, set, set_errno);
     check("rename-file", rename("m/f1", "m/g") == 0 && has("m/g", "f1") && gone("m/f1"));
     check("rename-lower-dir", rename("m/sub", "m/sub2") == -1 && errno == EXDEV);
     check("rename-merged-dir", rename("m/d", "m/d2") == -1 && errno == EXDEV);
