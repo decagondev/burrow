@@ -5,7 +5,8 @@
  * merged listing, copy-up keeping data, mode and attributes, writes going
  * to the upper layer only, whiteouts left by unlink and rmdir, a directory
  * made again opaque, renames (EXDEV for a lower directory), the overlay's
- * own attributes hidden, /proc/mounts, a read-only overlay. Works in a
+ * own attributes hidden (escaped instead on Linux 6.7+), /proc/mounts,
+ * a read-only overlay. Works in a
  * fresh directory (argv[1], default /tmp/overlaytest), unmounted and
  * removed after. Prints "overlaytest: <case> ok|FAIL", then
  * "overlaytest: ok" or "FAIL". Docs: docs/04-plan/waves/WAVE-41-oci-podman.md. */
@@ -19,6 +20,7 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <sys/utsname.h>
 #include <sys/xattr.h>
 #include <unistd.h>
 
@@ -28,6 +30,17 @@ static void check(const char *name, int ok) {
     printf("overlaytest: %s %s\n", name, ok ? "ok" : "FAIL");
     if (!ok)
         failures++;
+}
+
+/* escapes_xattrs says whether this kernel is Linux 6.7 or later, whose
+ * overlay escapes user.overlay.* names instead of refusing them; Burrow's
+ * release is 0.<wave> and keeps the older answer. */
+static int escapes_xattrs(void) {
+    struct utsname u;
+    int major = 0, minor = 0;
+    if (uname(&u) != 0 || sscanf(u.release, "%d.%d", &major, &minor) != 2)
+        return 0;
+    return major > 6 || (major == 6 && minor >= 7);
 }
 
 static void put(const char *path, const char *data) {
@@ -120,7 +133,14 @@ static void changes(void) {
     errno = 0;
     long set = setxattr("m/dir2", "user.overlay.x", "1", 1, 0);
     int set_errno = errno;
-    int hidden = got == -1 && get_errno == EOPNOTSUPP && set == -1 && set_errno == EOPNOTSUPP;
+    int hidden;
+    if (escapes_xattrs())
+        /* Linux 6.7+ escapes them: user.overlay.x is a plain attribute
+         * stored in the upper layer as user.overlay.overlay.x */
+        hidden = got == -1 && get_errno == ENODATA && set == 0 &&
+                 getxattr("up/dir2", "user.overlay.overlay.x", v, sizeof v) == 1;
+    else
+        hidden = got == -1 && get_errno == EOPNOTSUPP && set == -1 && set_errno == EOPNOTSUPP;
     check("own-xattrs-hidden", hidden);
     if (!hidden)
         printf("overlaytest: own-xattrs-hidden get %ld (errno %d), set %ld (errno %d)\n", got, get_errno, set, set_errno);
