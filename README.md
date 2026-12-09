@@ -1,77 +1,47 @@
 # Burrow
 
-An educational x86-64 operating system: **assembly boot → C loader → C nucleus → Go kernel**, growing toward a POSIX-like system that runs DOOM.
+[![ci](https://github.com/decagondev/burrow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/decagondev/burrow/actions/workflows/ci.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-> "Burrow" is a placeholder name (gophers live in burrows). Rename with one search-and-replace.
+Burrow is an x86-64 operating system written from the boot sector up: a NASM boot loader, a C loader and nucleus, and a kernel written in Go. The Go kernel is a stock `linux/amd64` Go binary. The nucleus answers the Go runtime's system calls as a tiny Linux would, and user programs use the same Linux system-call ABI through musl, so Linux programs built against musl, static or dynamic, run in ring 3. Burrow has an X11 desktop with dwm, st and Freedoom in a window; ssh with dropbear, TLS with curl and mbedTLS, and the NetSurf browser; busybox, bash and GNU's tools; Lua, Python, GCC, Node.js and Java; podman containers in its own namespaces and cgroups; and a Go toolchain that rebuilds the Burrow kernel byte for byte. Every one of those is checked by a test that boots it in QEMU. It also boots from a USB stick through UEFI on a real PC ([REAL_HARDWARE.md](docs/06-guides/REAL_HARDWARE.md)). Documentation and the project site are at [burrow.vortixwave.com](https://burrow.vortixwave.com/).
 
-## Status
+![Burrow's X11 desktop: dwm with two st terminals running busybox sh, and Freedoom in a window](docs/gallery/desktop-doom.png)
 
-| Milestone | State |
-|---|---|
-| M0-M3: own boot sector → stage2 → long mode → C loader, all verified | **done, tested in QEMU** |
-| M4: higher-half nucleus (page tables, physmap, boot_info v2) | **done, tested in QEMU** |
-| M5: nucleus (GDT/IDT, traps, PMM, VMM, LAPIC timer, threads, futexes, SSE) | **done, 26 in-kernel tests** |
-| M6: stock Go runtime (1.27.3, `GOOS=linux`) running in ring 0 | **done: goroutines, timers, GC** |
-| M7: Go drivers (IRQs as goroutine wake-ups, PS/2 keyboard, serial, console, PCI) | **done: type at `burrow>`** |
-| M8: files and pixels (initrd, VFS, devfs, FAT32, framebuffer, ATA in Go) | **done: `cat /etc/motd`, a text console on screen** |
-| M9: first process (ring 3, static ELF, musl, syscalls served by Go) | **done: `run /bin/musl-hello`** |
-| M10: a Unix (fork, exec, pipes, signals, a TTY, a shell) | **done: `sh`, then `ls / \| wc -l` and `^C`; busybox ash** |
-| M11: DOOM (doomgeneric + Freedoom on /dev/fb0 and /dev/input/event0) | **done: `make doom doom-smoke`, 100 fps in `make doom-bench`** |
-| M12: ports (threads, a Go program, Lua, C++, a C compiler on Burrow) | **done: `gohello`, Lua, C++, `tcc` on Burrow** ([PORTING.md](docs/06-guides/PORTING.md)) |
-| M13: a workbench (vi on screen, writable FAT32, a persistent /home) | **done: `make run-dev`** ([WORKBENCH.md](docs/06-guides/WORKBENCH.md)) |
-| M14: desktop groundwork (a mouse, Unix sockets, a clock, file mmap, console modes) | **done: `make desk-smoke`** |
-| M15: Qt widget programs on /dev/fb0 | **done: `make run-qt`, `qtpad`** |
-| M16: an X11 desktop (TinyX, dwm, st, dmenu, Doom in a window) | **done: `make run-desktop`, then `startx`** ([DESKTOP.md](docs/06-guides/DESKTOP.md)) |
-| M17: networking (e1000, gVisor's TCP/IP, `AF_INET` sockets, wget, servers inside Burrow) | **done: `make run-net`** ([NETWORKING.md](docs/06-guides/NETWORKING.md)) |
-| M18: foundations for bigger programs (copy-on-write fork, lazy exec, shared memory and MIT-SHM, dynamic linking) | **done: `make mem-bench`** |
-| M19: a multi-user Unix (ext2, users and groups, permissions, links, login) | **done: `make run-unix`** ([UNIX.md](docs/06-guides/UNIX.md)) |
+*The X11 desktop: dwm tiling two st terminals, with Doom (doomgeneric and Freedoom) started from dmenu. This frame comes from `make desktop-smoke`, which drives the session with keys and checks its pixels.*
 
-## Quick start
+## Boot it in QEMU
+
+Build on Linux or WSL. You need Go 1.27.3 and:
 
 ```sh
-# Ubuntu/WSL: sudo apt install build-essential nasm qemu-system-x86 gdb golang python3 musl-tools
-make            # build/disk.img
-make run        # boot it; serial output in your terminal (Ctrl-A X to quit)
-make test       # host unit tests + QEMU smoke + in-kernel ktests + regression suite
-make ktest      # just the in-kernel test suites (tests/ktest/*.txt)
-make run-go     # boot nucleus + Go kernel (build/go.img); type at burrow> (help, lspci, mem)
-make hostsim    # the same console and drivers on simulated hardware, no QEMU
-make run-go GO_DISPLAY=gtk   # the same, with the screen in a window (WSLg works)
-make debug      # QEMU waits for gdb -x scripts/gdbinit
-make sizes      # how full stage1 / stage2 / loader are
+sudo apt install build-essential nasm qemu-system-x86 python3 musl-tools ovmf dosfstools mtools e2fsprogs
 ```
 
-Expected `make test` tail:
-
-```text
-855 checks, 0 failures
-CENSUS PASS (go1.27.3, 24 syscalls, all in the shim)
-FAT INTEROP PASS (2 files read from a mkfs.fat image; kernel writes pass fsck.fat on 2 images)   # SKIP without dosfstools + mtools
-SMOKE PASS [boot_to_loader] (54 log lines)
-SMOKE PASS [boot_to_nucleus] (54 log lines)
-SCREEN PASS (8 checks)
-SMOKE PASS [boot_to_go] (196 log lines)
-SCREEN PASS (14 checks)
-SMOKE PASS [devices] (115 log lines)
-SMOKE PASS [disk] (106 log lines)
-DISK WRITE PASS (64 sectors at the end of build/scratch.img)
-SMOKE PASS [ports] (113 log lines)
-SMOKE PASS [ports-dl] (124 log lines)  # SKIP until make ports has built them
-SCREEN PASS (8 checks)                 # dev: SKIP until make busybox ports
-SMOKE PASS [dev-1] (817 log lines)
-SMOKE PASS [dev-2] (109 log lines)
-HOME DISK PASS (fsck.fat after two boots)
-SCREEN PASS (13 checks)                # doom: SKIP until make doom has built it
-SMOKE PASS [doom] (138 log lines)
-SMOKE PASS [busybox] (119 log lines)   # SKIP until make busybox has built it
-SMOKE PASS [irq] (68 log lines)
-SMOKE PASS [mm] (66 log lines)
-SMOKE PASS [sched] (79 log lines)
-SMOKE PASS [syscall] (68 log lines)
-SMOKE PASS [trap] (63 log lines)
-SMOKE PASS [user] (71 log lines)
-7 passed, 0 failed
+```sh
+make run-go                     # boot to the Go kernel's console; type help, lspci, run /bin/musl-hello
+make busybox ports doom x11     # once: pinned sources into ~/.cache, built static for musl
+make run-desktop                # then type: run /opt/x11/bin/startx
+make run                        # just the boot chain, serial on stdio (Ctrl-A X quits)
 ```
+
+The other images (`make run-unix` for a multi-user login on ext2, `make run-net`, `make run-usb`) are explained in the [guides](docs/06-guides) (start at [docs/README.md](docs/README.md)).
+
+## Architecture in three lines
+
+1. **Assembly boots it:** a 512-byte MBR loads stage2, which enables A20, reads the E820 map, enters long mode and checks the loader's CRC (`boot/`). A UEFI loader is the other way in (`loader/efi/`).
+2. **C prepares it:** the loader maps the nucleus into the higher half. The nucleus (`nucleus/`) owns the mechanism: traps, physical and virtual memory, an SMP scheduler, futexes, address spaces and ring-3 threads.
+3. **The Go kernel runs on top:** policy lives in Go (`kernel/`): drivers, the VFS with ext2, FAT32 and overlayfs, processes, signals, TTYs, sockets, gVisor's TCP/IP stack, namespaces and cgroups. Linux programs' system calls are served there ([ADR-0003](docs/03-decisions/ADR-0003-go-runtime-hosting.md), [ARCHITECTURE.md](docs/02-architecture/ARCHITECTURE.md)).
+
+## Tests
+
+```sh
+make test-unit       # C unit tests (ASan+UBSan) and go vet + go test, no QEMU
+make smoke go-smoke  # boot headless and check ordered serial markers
+make ktest regress   # in-kernel test suites on 1 and 4 CPUs; deliberately broken images must fail loudly
+make test            # the whole suite (ports skip until built); make ACCEL=kvm test-par runs it in parallel
+```
+
+There are 901 Go test functions, 121 C unit tests (3,734 checks), 87 in-kernel ktests and 14 regression cases. On top of those, 162 smoke expectations hold about 3,000 ordered serial markers and about 660 screen-pixel checks. Each smoke boots an image in QEMU, types into it and checks what comes back. The ports' own test suites (CPython's, Node's, OpenJDK's jtreg, git's, bash's and coreutils') also run on Burrow, and their results are compared case by case with the host's. CI runs the fast gate on every push: unit tests, census, interop, the boot smokes, ktests and regressions. The full `make test`, which builds the ports from pinned sources, runs locally under KVM ([PARALLEL_SUITE.md](docs/05-testing/PARALLEL_SUITE.md)).
 
 ## Repository map
 
@@ -106,4 +76,4 @@ Start at [docs/README.md](docs/README.md). The living documents you update every
 
 ## Licence
 
-Not chosen yet. Pick one (MIT/BSD-2 are common for hobby OSes) before publishing. Third-party code you port keeps its own licence; Doom engine code is GPL-2.0, Freedoom assets are BSD-3-Clause.
+Burrow's own code is under the [MIT licence](LICENSE). Code that Burrow ports or vendors keeps its own licence: the Go modules in `kernel/vendor` keep theirs (gVisor is Apache-2.0), Doom's engine (doomgeneric, downloaded by `make doom`) is GPL-2.0 and the Freedoom assets are BSD-3-Clause. Each port is built from its own pinned upstream sources under its own licence.
