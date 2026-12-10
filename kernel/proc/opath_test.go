@@ -35,3 +35,29 @@ func TestOPathOnASocketNode(t *testing.T) {
 		t.Errorf("O_PATH|O_DIRECTORY of a socket = %d, want ENOTDIR", e)
 	}
 }
+
+// BUG-0195: readlinkat(fd, "") reads the link an O_PATH|O_NOFOLLOW
+// descriptor names (diffutils' --no-dereference); any other descriptor
+// with an empty name is ENOENT, a closed one EBADF.
+func TestReadlinkatEmptyNameOfAnOPathLinkBUG0195(t *testing.T) {
+	r, _ := vfsRig(t)
+	p := r.spawn()
+	if e := r.call(p, nrSymlink, r.str(p, scratch, "../target"), r.str(p, scratch+256, "/tmp/l")); e != 0 {
+		t.Fatalf("symlink = %d", e)
+	}
+	fd := r.call(p, 257, atCWD, r.str(p, scratch, "/tmp/l"), oPathFlag|0x20000) // O_NOFOLLOW
+	if fd < 0 {
+		t.Fatalf("open(O_PATH|O_NOFOLLOW) = %d", fd)
+	}
+	empty := r.str(p, scratch+512, "")
+	if n := r.call(p, 267, uint64(fd), empty, scratch+600, 64); n != 9 || string(read(p, scratch+600, 9)) != "../target" {
+		t.Errorf("readlinkat(fd, \"\") = %d %q, want ../target", n, read(p, scratch+600, 9))
+	}
+	dir := r.call(p, 257, atCWD, r.str(p, scratch, "/tmp"), 0x10000) // O_DIRECTORY
+	if e := r.call(p, 267, uint64(dir), empty, scratch+600, 64); e != -int64(syscall.ENOENT) {
+		t.Errorf("readlinkat(a directory, \"\") = %d, want ENOENT", e)
+	}
+	if e := r.call(p, 267, 77, empty, scratch+600, 64); e != -int64(syscall.EBADF) {
+		t.Errorf("readlinkat(a closed fd, \"\") = %d, want EBADF", e)
+	}
+}

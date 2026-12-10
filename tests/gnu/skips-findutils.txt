@@ -1,0 +1,4 @@
+# findutils tests that pass on the host and not on Burrow, each with why (W46-S05;
+# tests/gnu/compare.py): "<name>  <why>", <name> as tests/gnu/run-gnu.sh
+# writes it.
+find-used  skips when a second ticks between its date -d and touch -a -d (atime - ctime comes out one second short of d days); a process starts slower on Burrow, so it ticks over in one of the four tries

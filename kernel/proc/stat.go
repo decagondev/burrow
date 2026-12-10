@@ -267,7 +267,7 @@ func (p *Process) readlinkAt(dirfd, nameVA, bufVA, size uint64) int64 {
 	if int64(size) <= 0 {
 		return -int64(syscall.EINVAL)
 	}
-	name, err := p.atNoFollow(dirfd, nameVA)
+	name, err := p.readlinkName(dirfd, nameVA) // opath.go: "" is an O_PATH link's own (BUG-0195)
 	if err != nil {
 		return errno(err)
 	}

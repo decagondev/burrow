@@ -1,0 +1,5 @@
+# gzip tests that pass on the host and not on Burrow, each with why (W46-S05;
+# tests/gnu/compare.py): "<name>  <why>", <name> as tests/gnu/run-gnu.sh
+# writes it.
+pipe-output  gunzip, zcat, zcmp, zdiff and zgrep are /bin/sh scripts, and #!/bin/sh is busybox ash, built with FEATURE_SH_STANDALONE, which runs its own applets before PATH: busybox gzip, cmp and grep exit otherwise on a broken pipe
+zdiff  zdiff is a /bin/sh script, and #!/bin/sh is busybox ash, built with FEATURE_SH_STANDALONE, which runs its own applets before PATH: busybox diff and cmp in place of GNU's (the same zdiff run by bash passes on Burrow)

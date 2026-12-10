@@ -53,3 +53,18 @@ func TestWriteKeepsAtimeBUG0178(t *testing.T) {
 		t.Errorf("atime %v mtime %v, want %v %v", attr.Atime, info.ModTime(), made, later)
 	}
 }
+
+// BUG-0194: UTIME_NOW is the change time's instant, so all three times are
+// equal, as Linux's are after touch (find -newerca file file is false).
+func TestChtimesNowIsTheChangeTimeBUG0194(t *testing.T) {
+	f := New()
+	f.WriteFile("f", []byte("x"), 0o644, time.Unix(1_000_000_000, 0))
+	if err := f.Chtimes("f", fsattr.Now, fsattr.Now); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := fs.Stat(f, "f")
+	attr, _ := fsattr.Of(info)
+	if !attr.Atime.Equal(attr.Ctime) || !info.ModTime().Equal(attr.Ctime) {
+		t.Errorf("atime %v mtime %v ctime %v, want one instant", attr.Atime, info.ModTime(), attr.Ctime)
+	}
+}

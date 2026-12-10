@@ -76,7 +76,8 @@ func (f *FS) Chown(name string, uid, gid uint32) error {
 
 // Chtimes sets name's access and modification times (W29-S02, utimensat),
 // to the second, as ext2's 32-bit fields hold them; a zero time leaves that
-// one. The inode's change time is now.
+// one. The inode's change time is now, and fsattr.Now is that same instant
+// (BUG-0194).
 func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 	return f.change("utimes", name, func() error {
 		in, err := f.walk(name, false) // name is final: a link's own times (kernel/proc follows first when asked)
@@ -86,13 +87,14 @@ func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 		if err := fixed(in); err != nil { // W37-S04
 			return err
 		}
+		now := f.now()
 		if !atime.IsZero() {
-			in.atime = etimeOf(atime)
+			in.atime = etimeOf(fsattr.NowOr(atime, now))
 		}
 		if !mtime.IsZero() {
-			in.mtime = etimeOf(mtime)
+			in.mtime = etimeOf(fsattr.NowOr(mtime, now))
 		}
-		in.ctime = f.stamp()
+		in.ctime = etimeOf(now)
 		return f.putInode(in, false)
 	})
 }

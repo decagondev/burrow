@@ -20,10 +20,10 @@ key ret
 wait gnu-group ok
 type sh /mnt/gnu-tests.sh root
 key ret
-wait gnu-tests: root
+wait gnu-tests: root all done
 type su - burrow -c 'sh /mnt/gnu-tests.sh user'
 key ret
-wait gnu-tests: user
+wait gnu-tests: user all done
 type sync; echo gnu-tes''ts: synced
 key ret
 wait gnu-tests: synced

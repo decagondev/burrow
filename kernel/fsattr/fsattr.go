@@ -86,9 +86,23 @@ type Sizer interface {
 
 // Timer is a file system that keeps times a program may set (W29-S02:
 // utimensat): Chtimes sets name's access and modification times, and a
-// zero time leaves that one as it is (UTIME_OMIT).
+// zero time leaves that one as it is (UTIME_OMIT). Now for either asks for
+// the file system's own clock, the one reading its change time takes too
+// (UTIME_NOW: Linux gives all three the same instant, BUG-0194).
 type Timer interface {
 	Chtimes(name string, atime, mtime time.Time) error
+}
+
+// Now is Chtimes's "the change time's instant" (UTIME_NOW); NowOr turns
+// it into now and leaves any other time as it is.
+var Now = time.Unix(0, 0).Add(-1)
+
+// NowOr is t, or now when t is Now.
+func NowOr(t, now time.Time) time.Time {
+	if t.Equal(Now) {
+		return now
+	}
+	return t
 }
 
 // Flagger is a file system that keeps Linux's inode attribute flags

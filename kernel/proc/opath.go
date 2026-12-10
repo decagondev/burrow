@@ -6,7 +6,9 @@ package proc
 // /proc/self/fd/N, which keeps a socket's name under sun_path's 108
 // bytes. Only search permission on the way is checked (the walk does it);
 // the file itself is not opened, so a socket, a fifo or a device with no
-// driver is fine. Never reads or writes: both are EBADF.
+// driver is fine. Never reads or writes: both are EBADF. readlinkat with an
+// empty name reads the link such a descriptor names (O_PATH|O_NOFOLLOW;
+// diffutils' --no-dereference, BUG-0195); any other descriptor is ENOENT.
 // Docs: docs/04-plan/waves/WAVE-41-oci-podman.md (S05).
 
 import (
@@ -35,6 +37,25 @@ func (p *Process) openPath(name string, follow bool, flags int) int64 {
 		return errno(err)
 	}
 	return int64(n)
+}
+
+// readlinkName is readlinkat's name: the link dirfd names when the name is
+// empty and dirfd is an O_PATH descriptor of a link, as on Linux.
+func (p *Process) readlinkName(dirfd, nameVA uint64) (string, error) {
+	if s, err := p.mem.CString(nameVA, 1); err != nil || s != "" {
+		return p.atNoFollow(dirfd, nameVA)
+	}
+	if int64(int32(dirfd)) == atFDCWD {
+		return "", syscall.ENOENT
+	}
+	d := p.fds.get(dirfd)
+	if d == nil {
+		return "", syscall.EBADF
+	}
+	if pf, ok := d.f.(pathFile); !ok || !isLink(pf.info) {
+		return "", syscall.ENOENT
+	}
+	return d.path, nil
 }
 
 // pathFile is an O_PATH descriptor's file: its stat, nothing else.

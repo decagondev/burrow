@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"burrow/kernel/fsattr"
 	"burrow/kernel/vfs"
 )
 
@@ -32,4 +33,22 @@ func TestChtimes(t *testing.T) {
 	}
 	done()
 	fsck(t, img, "times")
+}
+
+// BUG-0194: UTIME_NOW is the change time's instant, so all three times are
+// equal, as Linux's are after touch (find -newerca file file is false).
+func TestChtimesNowIsTheChangeTimeBUG0194(t *testing.T) {
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, "f"), []byte("x"), 0o644)
+	img := image(t, src, "-b", "1024", "-I", "256")
+	e, done := mountRW(t, img)
+	defer done()
+	if err := e.Chtimes("f", fsattr.Now, fsattr.Now); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := fs.Stat(e, "f")
+	attr, _ := vfs.AttrOf(info)
+	if !attr.Atime.Equal(attr.Ctime) || !info.ModTime().Equal(attr.Ctime) {
+		t.Errorf("atime %v mtime %v ctime %v, want one instant", attr.Atime, info.ModTime(), attr.Ctime)
+	}
 }

@@ -1,0 +1,23 @@
+# A few of each GNU package's own tests on Burrow (W46-S05, make gnu-smoke's
+# second boot, gnu-smoke-suite): burrow logs in on go-unix.img (a fresh ext2
+# root, DEVDATA, GNUSUITE at /mnt, GCCDATA for gawk's make) and runs
+# tests/gnu/smoke-suite.sh over tests/gnu/smoke-list.txt.
+# Expect file: tests/smoke/expect/gnu-suite.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/smoke-suite.sh
+key ret
+wait gnu-suite-smoke: PASS
+type sync; echo gnu-suite-smo''ke: synced
+key ret
+wait gnu-suite-smoke: synced
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

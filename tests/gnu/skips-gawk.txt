@@ -1,0 +1,4 @@
+# gawk tests that pass on the host and not on Burrow, each with why (W46-S05;
+# tests/gnu/compare.py): "<name>  <why>", <name> as tests/gnu/run-gnu.sh
+# writes it.
+cmdlinefsbacknl2  the test's #!/bin/sh is busybox ash, built with FEATURE_SH_STANDALONE, which runs its own applets before PATH: busybox od has no -A, where the host's dash runs GNU od

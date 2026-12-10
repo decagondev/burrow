@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0195: readlinkat with an empty name did not read an O_PATH descriptor's link
+- Found: 2026-12-09, W46-S05: diffutils' `no-dereference` test; `diff -r --no-dereference` said "No such file or directory" for every symbolic link in the trees where the host's says "Symbolic links 'a' -> 'x' and 'b' -> 'y' differ".
+- Severity: minor (programs that name a link by an `O_PATH|O_NOFOLLOW` descriptor, as gnulib's directory walks do, could not read it).
+- Root cause: `readlinkAt` (`kernel/proc/stat.go`) resolved the empty name against the descriptor as a directory; Linux reads the link the descriptor itself names when the name is empty, and says `ENOENT` for any other descriptor.
+- Fix: `readlinkName` (`kernel/proc/opath.go`): an empty name with an `O_PATH` descriptor of a link is that link; another descriptor is `ENOENT`, a closed one `EBADF`.
+- Regression: `TestReadlinkatEmptyNameOfAnOPathLinkBUG0195` (`kernel/proc/opath_test.go`, fails without the fix); diffutils' `no-dereference` in `make gnu-tests`.
+
+### BUG-0194: touch's ctime was not the instant it set as atime and mtime
+- Found: 2026-12-09, W46-S05: findutils' `find-newer` test; after `touch` the file was not `-newer` itself by ctime (`-newerca`, `-newercm`) as on the host.
+- Severity: minor (a file's change time differed by microseconds from the "now" a `utimensat(UTIME_NOW)` or `utimes(NULL)` set).
+- Root cause: `readUtimes` (`kernel/proc/utimes.go`) read the clock for "now" before the call reached the file system, which stamped ctime from its own later read of the clock; Linux takes one instant for all three times.
+- Fix: "now" travels as `fsattr.Now`, a marker the file systems replace with the instant they stamp ctime with (`fsattr.NowOr`; ext2's `Chtimes`, memfs's `changeNode`, FAT).
+- Regression: `TestChtimesNowIsTheChangeTimeBUG0194` (`kernel/fs/memfs/times_test.go`, `kernel/fs/ext2/times_test.go`, both fail without the fix); findutils' `find-newer` in `make gnu-tests`.
+
 ### BUG-0193: timer_getoverrun said 0 once a periodic timer's next signal was queued
 - Found: 2026-12-09, W46-S04's full suite: `TestPosixTimerOverrunsAndValue` failed in `go-kernel-tests` on one CPU ("timer_getoverrun = 0, want > 0") after `ssi_overrun` had reported overruns.
 - Severity: minor (a program asking for a periodic timer's overruns after taking its signal could be told 0).

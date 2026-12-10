@@ -1,0 +1,47 @@
+# A short list of each GNU package's own tests for make gnu-smoke's second
+# boot (W46-S05; tests/gnu/smoke-suite.sh): "<package> <entry>", <entry> as
+# the package's list-user.txt on the GNUSUITE disk names it. Each passes on
+# the host and on Burrow (make gnu-tests); the whole suites take ~45 min
+# under KVM, so make test runs these and every one must pass.
+coreutils tests/printf/printf.sh
+coreutils tests/sort/sort-debug-warn.sh
+coreutils tests/cp/backup-1.sh
+coreutils tests/mv/childproof.sh
+coreutils tests/rm/i-1.sh
+findutils tests/find/newer.sh
+findutils tests/find/printf_escapechars.sh
+findutils tests/xargs/verbose-quote.sh
+findutils tests/find/exec-plus-last-file.sh
+grep case-fold-backref
+grep match-lines
+grep backref
+grep empty-line
+grep word-multibyte
+sed testsuite/8bit.sh
+sed testsuite/bre-star-star.sh
+sed testsuite/inplace-hold.sh
+sed testsuite/mb-y-translate.sh
+gawk delsub
+gawk printf1
+gawk fmttest
+gawk spacere
+gawk mbstr1
+diffutils basic
+diffutils side-by-side-seq
+diffutils no-dereference
+diffutils new-file
+tar 42 gzip
+tar 49 append
+tar 78 delete01
+tar 87 extrac04
+tar 124 incr03
+tar 145 link01
+gzip two-files
+gzip unpack-valid
+gzip stdin
+gzip zgrep-f
+patch git-binary-diff
+patch reject-format
+patch file-modes
+patch deep-directories
+patch criss-cross

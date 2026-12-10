@@ -3,7 +3,7 @@
 
 Usage: tests/gnu/compare.py [-root] <label> <host-out-dir> <burrow-out-dir> <skips.txt>
 
-Each directory is a runner's <work>/out (tests/gnu/run-coreutils.sh): a
+Each directory is a runner's <work>/out (tests/gnu/run-coreutils.sh, run-gnu.sh): a
 <name>.exit per test with its exit status, 0 for a pass, 77 a skip, 99 a
 hard error, 124 killed by the time limit, anything else a failure, beside
 the test's <name>.log. Every test that passes on the host must pass on

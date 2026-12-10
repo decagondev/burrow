@@ -124,8 +124,8 @@ func (f *FS) changeNode(op, name string, fn func(*node)) error {
 	if !ok {
 		return &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
 	}
+	n.ctime = time.Now() // before fn: Chtimes's fsattr.Now is this instant (BUG-0194)
 	fn(n)
-	n.ctime = time.Now()
 	return nil
 }
 
@@ -147,14 +147,14 @@ func (f *FS) Chown(name string, uid, gid uint32) error {
 }
 
 // Chtimes sets name's access and modification times (W29-S02); a zero
-// time leaves that one.
+// time leaves that one, and fsattr.Now is the change time's instant.
 func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 	return f.changeNode("utimes", name, func(n *node) {
 		if !atime.IsZero() {
-			n.atime = atime
+			n.atime = fsattr.NowOr(atime, n.ctime)
 		}
 		if !mtime.IsZero() {
-			n.modTime = mtime
+			n.modTime = fsattr.NowOr(mtime, n.ctime)
 		}
 	})
 }

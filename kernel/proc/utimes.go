@@ -18,6 +18,8 @@ import (
 	"encoding/binary"
 	"syscall"
 	"time"
+
+	"burrow/kernel/fsattr"
 )
 
 const (
@@ -85,7 +87,7 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 // readUtimes reads times[2] at va (0: both now): a zero time for
 // UTIME_OMIT, and explicit when either is neither UTIME_NOW nor omitted.
 func (p *Process) readUtimes(va uint64) (atime, mtime time.Time, explicit bool, e int64) {
-	now := time.Now()
+	now := fsattr.Now // the file system's instant, its change time's too (BUG-0194)
 	if va == 0 {
 		return now, now, false, 0
 	}

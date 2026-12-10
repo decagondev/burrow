@@ -9,6 +9,8 @@ package fat
 import (
 	"io/fs"
 	"time"
+
+	"burrow/kernel/fsattr"
 )
 
 // Chtimes sets name's access and modification times; a zero time leaves
@@ -35,6 +37,8 @@ func (f *FS) Chtimes(name string, atime, mtime time.Time) error {
 		return &fs.PathError{Op: "utimes", Path: name, Err: fs.ErrNotExist}
 	}
 	e := append([]byte(nil), r.short...)
+	now := time.Now() // fsattr.Now (FAT keeps no change time)
+	atime, mtime = fsattr.NowOr(atime, now), fsattr.NowOr(mtime, now)
 	if !mtime.IsZero() {
 		date, tod := packTime(mtime)
 		le.PutUint16(e[dirWrtDate:], date)

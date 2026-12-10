@@ -1,0 +1,3 @@
+# patch tests that pass on the host and not on Burrow, each with why (W46-S05;
+# tests/gnu/compare.py): "<name>  <why>", <name> as tests/gnu/run-gnu.sh
+# writes it.

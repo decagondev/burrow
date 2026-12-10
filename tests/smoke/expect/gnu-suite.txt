@@ -1,0 +1,15 @@
+# Ordered markers for a few of each GNU package's own tests on Burrow (W46-S05,
+# make gnu-smoke's second boot, tests/smoke/keys/gnu-suite.keys): every entry
+# of tests/gnu/smoke-list.txt passes. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+burrow login: burrow
+gnu-suite-smoke: coreutils 5 of 5
+gnu-suite-smoke: findutils 4 of 4
+gnu-suite-smoke: grep 5 of 5
+gnu-suite-smoke: sed 4 of 4
+gnu-suite-smoke: gawk 5 of 5
+gnu-suite-smoke: diffutils 4 of 4
+gnu-suite-smoke: tar 6 of 6
+gnu-suite-smoke: gzip 4 of 4
+gnu-suite-smoke: patch 5 of 5
+gnu-suite-smoke: PASS
