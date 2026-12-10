@@ -1352,6 +1352,9 @@ usb-all: $(USB_ALL_IMG)
 # games Burrow may not give away: it is the owner's alone.
 USB_MINE_IMG := $(BUILD)/burrow-mine-usb.img
 USB_MINE_EMU := $(if $(wildcard $(BUILD)/emu-root/bin/sdltest),$(BUILD)/emu-data.img)
+# The owner's stick also has the Go toolchain (W43) and podman (W41) when built
+USB_MINE_GO := $(if $(wildcard $(BUILD)/go-root/bin/go),$(BUILD)/go-data.img)
+USB_MINE_POD := $(if $(wildcard $(BUILD)/pod-root/bin/podman),$(BUILD)/pod-data.img)
 $(BUILD)/usb-mine-root.img: $(BUILD)/usb-all-root.img
 	$(MKROOT) --player --extra $(BUILD)/usb-all-extra --extra $(BUILD)/ports-root $(BUILD)/busybox initrd/etc $@ $(USB_ALL_ROOT_SIZE)
 $(BUILD)/user-roms-mine.img: $(BUILD)/user-roms.img
@@ -1359,14 +1362,10 @@ $(BUILD)/user-roms-mine.img: $(BUILD)/user-roms.img
 	mkdir -p $(USER_ROMS)/nvr $(USER_ROMS)/whd $(USER_ROMS)/hdf
 	cd $(USER_ROMS) && find nvr whd hdf -print | sed 's|.*|sif "/&" uid 1000\nsif "/&" gid 1000|' > $(abspath $(BUILD))/user-roms-mine.debugfs
 	PATH="$$PATH:/usr/sbin:/sbin" debugfs -w -f $(BUILD)/user-roms-mine.debugfs $@ > /dev/null
-$(USB_MINE_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-mine-root.img $(BUILD)/user-roms-mine.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_MINE_EMU)
-	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat -part "Burrow root=$(BUILD)/usb-mine-root.img" \
-		-part "Burrow net=$(BUILD)/net-data.img" -part "Burrow X11=$(BUILD)/x11-data.img" \
-		-part "Burrow Python=$(BUILD)/python-data.img" -part "Burrow Qt=$(BUILD)/qt-data.img" \
-		$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
-		$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") \
-		$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)") $(if $(USB_MINE_EMU),-part "Burrow emu=$(USB_MINE_EMU)") \
-		-part "Burrow ROMs=$(BUILD)/user-roms-mine.img" -o $@ >/dev/null
+$(USB_MINE_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-mine-root.img $(BUILD)/user-roms-mine.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_ALL_JAVA) $(USB_MINE_EMU) $(USB_MINE_GO) $(USB_MINE_POD)
+	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat $(subst usb-all-root.img,usb-mine-root.img,$(USB_ALL_PARTS)) \
+		$(if $(USB_MINE_EMU),-part "Burrow emu=$(USB_MINE_EMU)") $(if $(USB_MINE_GO),-part "Burrow Go=$(USB_MINE_GO)") \
+		$(if $(USB_MINE_POD),-part "Burrow podman=$(USB_MINE_POD)") -part "Burrow ROMs=$(BUILD)/user-roms-mine.img" -o $@ >/dev/null
 	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): burrow-all-usb.img's partitions$(if $(USB_MINE_EMU), and EMUDATA), and USERROMS with your own ROMs and games: yours alone, never publish it"
 usb-mine: $(USB_MINE_IMG)
 # make usb-all-smoke: the stick booted the way usb-desktop-smoke boots the
