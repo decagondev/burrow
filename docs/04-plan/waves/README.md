@@ -49,6 +49,7 @@
 | W44 | Runtime groundwork | M44 | done | [WAVE-44](WAVE-44-runtime-groundwork.md) |
 | W45 | Java | M45 | done | [WAVE-45](WAVE-45-java.md) |
 | W46 | Bash and a GNU userland | M46 | done | [WAVE-46](WAVE-46-bash-gnu.md) |
+| W47 | Fast small files on ext2 | M47 | planned | [WAVE-47](WAVE-47-ext2-speed.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 

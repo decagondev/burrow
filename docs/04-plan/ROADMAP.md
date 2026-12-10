@@ -51,8 +51,9 @@
 | M44 | Runtime groundwork | faults reach handlers as on Linux and resume where the handler says; the JDK's, .NET's and Rust's census calls served or named; core dumps open in gdb; C programs doing each runtime's tricks pass as on Linux; a trimmed JDK runs `java -version` and Hello (done 2026-12-06, E43; `waves/WAVE-44-runtime-groundwork.md`) | W44 |
 | M45 | Java | the full JDK 25 compiles, runs and serves on Burrow with every collector, Maven builds and tests a project offline, a Swing program works in dwm, and OpenJDK's listed jtreg tests pass as on the host or each difference is named (done 2026-12-08, E36.F02; `waves/WAVE-45-java.md`) | W45 |
 | M46 | Bash and a GNU userland | burrow logs in to bash with GNU's tools ahead of busybox, which stays `/bin/sh`; bash's and the GNU tools' own test suites pass as on the host or each difference is named (done 2026-12-10, E45; `waves/WAVE-46-bash-gnu.md`) | W46 |
-| M47 | .NET | `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, a Kestrel server the host fetches from (pencilled in, E36.F03) | W47 |
-| M48 | Rust | `rustc` and `cargo` on Burrow build a real project offline on every CPU and run its tests as the host does (pencilled in, E42) | W48 |
+| M47 | Fast small files on ext2 | creating, changing and removing small files on ext2 within twice Burrow's memory file system: inode and directory blocks wait for the sync and reach the disk in sorted runs; `make fs-bench`, `tar xzf` within a third of W46's time (planned 2026-12-10, E46) | W47 |
+| M48 | .NET | `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, a Kestrel server the host fetches from (pencilled in, E36.F03) | W48 |
+| M49 | Rust | `rustc` and `cargo` on Burrow build a real project offline on every CPU and run its tests as the host does (pencilled in, E42) | W49 |
 
 ```mermaid
 flowchart TB
@@ -70,7 +71,7 @@ flowchart TB
     end
     subgraph desk["Desktop"]
         direction LR
-        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> W37["W37<br/>audit"] --> W38["W38<br/>sandboxing"] --> W39["W39<br/>jails"] --> W40["W40<br/>SDL, emulators"] --> W41["W41<br/>OCI, podman"] --> W42["W42<br/>USB tethering"] --> W43["W43<br/>Go on Burrow"] --> W44["W44<br/>runtime groundwork"] --> W45["W45<br/>Java"] --> W46["W46<br/>bash, GNU"] --> W47["W47<br/>.NET"] --> W48["W48<br/>Rust"] --> X["later: a secure server, Firefox,<br/>SDL2, QEMU, KVM"]
+        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> W37["W37<br/>audit"] --> W38["W38<br/>sandboxing"] --> W39["W39<br/>jails"] --> W40["W40<br/>SDL, emulators"] --> W41["W41<br/>OCI, podman"] --> W42["W42<br/>USB tethering"] --> W43["W43<br/>Go on Burrow"] --> W44["W44<br/>runtime groundwork"] --> W45["W45<br/>Java"] --> W46["W46<br/>bash, GNU"] --> W47["W47<br/>ext2 speed"] --> W48["W48<br/>.NET"] --> W49["W49<br/>Rust"] --> X["later: a secure server, Firefox,<br/>SDL2, QEMU, KVM"]
     end
     boot --> core --> unix --> desk
     classDef done fill:#2e7d32,color:#fff;
@@ -78,7 +79,7 @@ flowchart TB
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
     class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46 done;
     class W47 next;
-    class W48,X later;
+    class W48,W49,X later;
 ```
 
 Green = done, yellow = next, grey = planned.

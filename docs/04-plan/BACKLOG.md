@@ -309,7 +309,7 @@ Why: a port that fails on Burrow is debugged today by reproducing it on the host
 
 
 ## E36 Managed runtimes: Java and .NET
-*Exit: a JVM and .NET run, compile and serve on Burrow, from the official musl builds.* [pencilled in (the user, 2026-12-05): F01 in W44's groundwork (done), Java (F02) as W45 (planned 2026-12-06: `docs/04-plan/waves/WAVE-45-java.md`; done 2026-12-08), .NET (F03) as W47 after E45's bash wave (the user, 2026-12-07); F04 done as W43]
+*Exit: a JVM and .NET run, compile and serve on Burrow, from the official musl builds.* [pencilled in (the user, 2026-12-05): F01 in W44's groundwork (done), Java (F02) as W45 (planned 2026-12-06: `docs/04-plan/waves/WAVE-45-java.md`; done 2026-12-08), .NET (F03) as W47 after E45's bash wave (the user, 2026-12-07), W48 after E46's ext2 wave (the user, 2026-12-10); F04 done as W43]
 
 Why: two more languages people use, and both shapes are known: OpenJDK has supported musl since JDK 16 (Alpine; Adoptium ships musl builds), .NET is MIT-licensed with an official `linux-musl-x64` target, and Burrow runs dynamic musl programs (W18) with a JIT, many threads and big reservations proved by Node (W31). The prebuilt tarballs on a disk of their own, not built from source.
 
@@ -390,7 +390,7 @@ Why: each big port so far found its kernel gaps one at a time in the middle of t
 - [x] E43.F05 As a kernel dev, I want `user/rtpatterns` and a trimmed JDK's `java -version` and Hello on Burrow, so that the groundwork is shown before W45. [W44-S06]
 
 ## E42 Rust on Burrow
-*Exit: `rustc` and `cargo` run on Burrow, build real crates offline on every CPU, and run their tests against the host's results.* [W48, pencilled in (the user, 2026-12-05; renumbered 2026-12-07): after W44 groundwork, W45 Java, W46 bash and W47 .NET]
+*Exit: `rustc` and `cargo` run on Burrow, build real crates offline on every CPU, and run their tests against the host's results.* [W49, pencilled in (the user, 2026-12-05; renumbered 2026-12-07 and 2026-12-10): after W44 groundwork, W45 Java, W46 bash, W47 ext2 speed and W48 .NET]
 
 Why: Rust is how much of today's command-line and systems software is written, and so far Burrow only runs Rust programs the host cross-built (ripgrep and fd in W34, netavark and aardvark-dns in W41). Building them on Burrow follows W43's shape for Go: an official release on its own disk, a pinned offline source of packages, and the host's results as the reference. It is a heavy workload too: `rustc` is a small program over a large shared driver library and LLVM, with many threads and much memory. About 6 slices:
 
@@ -423,6 +423,16 @@ Why: more functionality than busybox's applets give (bash's arrays, `[[ ]]`, pro
 - [x] E45.F02 As a kernel dev, I want bash's own test suite (`tests/run-all`) on Burrow compared case by case with the host's run, the differences named or fixed, so that bash tests the kernel as git's and Node's suites did.
 - [x] E45.F03 As a user, I want GNU coreutils, findutils, grep, sed, gawk and diffutils, and tar, gzip and patch (static for musl) in `/opt/dev/bin` ahead of busybox, with their own test suites compared with the host's, so that Linux scripts and habits work unchanged.
 - Later: zsh · fish 4 (Rust, with the rustup toolchain of E42) · `chsh` and `/etc/shells` for other users' choices.
+
+## E46 Fast small files on ext2
+*Exit: creating, changing and removing small files on ext2 costs about what Burrow's memory file system costs, and every ext2 test still ends `e2fsck`-clean.* [W47 (the user, 2026-12-10: before .NET); planned the same day: `docs/04-plan/waves/WAVE-47-ext2-speed.md`]
+
+Why: measured 2026-12-10 under KVM, about 90% of a small file's time on ext2 is synchronous metadata writes, three to five per file at about 2.3 ms each: 500 unlinks take 9.4 s on ext2 and 1.4 s in `/tmp`. Unpacks, builds, package installs and every port's test suite pay it (RISKS R-11).
+
+- [ ] E46.F01 As a kernel dev, I want each disk's commands counted in `/sys/block/<dev>/stat` and `/proc/diskstats` as Linux counts them, and `make fs-bench` timing small-file steps on ext2, `/tmp` and the host, so that a file system's cost is measured, not guessed. [W47-S01]
+- [ ] E46.F02 As a user, I want ext2's inode and directory blocks to wait in memory for the sync and reach the disk in sorted runs, so that small files are fast. [W47-S02]
+- [ ] E46.F03 As a kernel dev, I want the cost of one virtio-blk command explained and Burrow's share of it removed, so that every disk read and write is cheaper. [W47-S03]
+- Later: a journal (E31.F03) · delayed allocation of file blocks · FAT's metadata the same way (E33's Later).
 
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
