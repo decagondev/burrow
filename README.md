@@ -24,7 +24,7 @@ make run-desktop                # then type: run /opt/x11/bin/startx
 make run                        # just the boot chain, serial on stdio (Ctrl-A X quits)
 ```
 
-The other images (`make run-unix` for a multi-user login on ext2, `make run-net`, `make run-usb`) are explained in the [guides](docs/06-guides) (start at [docs/README.md](docs/README.md)).
+The other images (`make run-unix` for a multi-user login on ext2, `make run-net`, `make run-usb`) are explained in the guides in `docs/06-guides` (start at [docs/README.md](docs/README.md)).
 
 ## Architecture in three lines
 

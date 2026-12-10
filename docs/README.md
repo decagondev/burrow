@@ -16,6 +16,6 @@ Read in this order the first time:
 | `02-architecture` | architecture, memory map, boot protocol, Go hosting, nucleus ABI | a contract changes (same commit as code) |
 | `03-decisions` | ADRs (immutable once accepted) | a significant decision |
 | `04-plan` | backlog, roadmap, waves, slices | every slice (status) |
-| `05-testing` | test strategy | new test kind |
-| `06-guides` | setup, debugging, standards, workflow, glossary | as needed |
+| `05-testing` | test strategy, the parallel suite | new test kind |
+| `06-guides` | setup, workflow, standards, glossary; using Burrow: porting, the desktop, networking, Unix, developing, debugging, real hardware, audit, sandboxing, jails, containers, games | as needed |
 | `living` | **DEVLOG, BUGS_AND_MITIGATIONS, RISKS** | every session |

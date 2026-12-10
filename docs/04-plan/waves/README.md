@@ -39,7 +39,16 @@
 | W34 | Developer tools | M34 | done | [WAVE-34](WAVE-34-dev-tools.md) |
 | W35 | Debugging | M35 | done | [WAVE-35](WAVE-35-debugging.md) |
 | W36 | Bare metal and speed | M36 | done | [WAVE-36](WAVE-36-bare-metal-speed.md) |
-| W37 | Audit | M37 | in progress | [WAVE-37](WAVE-37-audit.md) |
+| W37 | Audit | M37 | done | [WAVE-37](WAVE-37-audit.md) |
+| W38 | Sandboxing | M38 | done | [WAVE-38](WAVE-38-sandboxing.md) |
+| W39 | Jails, namespaces and cgroups | M39 | done | [WAVE-39](WAVE-39-jails.md) |
+| W40 | SDL and emulators | M40 | done | [WAVE-40](WAVE-40-sdl-emulators.md) |
+| W41 | OCI containers and podman | M41 | done | [WAVE-41](WAVE-41-oci-podman.md) |
+| W42 | USB tethering | M42 | done | [WAVE-42](WAVE-42-usb-tethering.md) |
+| W43 | Go on Burrow | M43 | done | [WAVE-43](WAVE-43-go-toolchain.md) |
+| W44 | Runtime groundwork | M44 | done | [WAVE-44](WAVE-44-runtime-groundwork.md) |
+| W45 | Java | M45 | done | [WAVE-45](WAVE-45-java.md) |
+| W46 | Bash and a GNU userland | M46 | in progress | [WAVE-46](WAVE-46-bash-gnu.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 
