@@ -143,10 +143,11 @@ type Removable interface{ Removable() bool }
 // Modeled is a disk that knows its model ("QEMU HARDDISK").
 type Modeled interface{ ModelName() string }
 
-// Register names a disk ("hda"); drivers call it.
+// Register names a disk ("hda"); drivers call it. Get returns it wrapped
+// in its counters (stats.go), with the interfaces this package names.
 func Register(name string, d Device) {
 	mu.Lock()
-	disks[name] = d
+	disks[name] = count(d)
 	ws := watchers
 	mu.Unlock()
 	for _, w := range ws {

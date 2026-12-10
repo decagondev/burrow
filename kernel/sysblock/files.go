@@ -39,7 +39,7 @@ func flag(b bool) string {
 func diskEntry(d *Disk, p []string) (node, bool) {
 	ss := uint64(max(d.SectorBytes, 512))
 	if len(p) == 0 {
-		l := []string{"dev", "device", "ext_range", "holders", "queue", "range", "removable", "ro", "size", "slaves", "uevent"}
+		l := []string{"dev", "device", "ext_range", "holders", "queue", "range", "removable", "ro", "size", "slaves", "stat", "uevent"}
 		for _, pt := range d.Parts {
 			l = append(l, pt.Name)
 		}
@@ -53,6 +53,8 @@ func diskEntry(d *Disk, p []string) (node, bool) {
 			return file(u(d.Sectors)), true
 		case "ro":
 			return file(flag(d.ReadOnly)), true
+		case "stat": // W47-S01: read at open
+			return file(statLine(statFields(d))), true
 		case "removable":
 			return file(flag(d.Removable)), true
 		case "range", "ext_range":

@@ -46,6 +46,12 @@ var systemFiles = []struct {
 	gen  func(f *FS) []byte
 }{
 	{"cpuinfo", func(f *FS) []byte { return []byte(cpuinfo(f.st.CPU, f.st.CPUs)) }},
+	{"diskstats", func(f *FS) []byte { // W47-S01
+		if f.st.Diskstats == nil {
+			return nil
+		}
+		return f.st.Diskstats()
+	}},
 	{"filesystems", func(*FS) []byte { return []byte(filesystems) }},
 	{"loadavg", func(f *FS) []byte { return []byte(loadavg(f.src.Load())) }},
 	{"meminfo", func(f *FS) []byte { return []byte(meminfo(f.src.Memory())) }},

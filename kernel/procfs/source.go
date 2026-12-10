@@ -109,6 +109,9 @@ type Static struct {
 	// Partitions is /proc/partitions (W42-S06: kernel/sysblock's); nil
 	// shows the header alone.
 	Partitions func() []byte
+	// Diskstats is /proc/diskstats (W47-S01: kernel/sysblock's); nil shows
+	// nothing.
+	Diskstats func() []byte
 }
 
 const (

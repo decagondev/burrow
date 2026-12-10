@@ -6,7 +6,7 @@
 //	block/<disk>                         -> ../devices/virtual/block/<disk>
 //	class/block/<disk or part>           -> ../../devices/virtual/block/<disk>[/<part>]
 //	dev/block/<major>:<minor>            -> the same
-//	devices/virtual/block/<disk>/        dev size ro removable range uevent
+//	devices/virtual/block/<disk>/        dev size ro removable range stat uevent
 //	                                     holders/ slaves/ queue/ device/ <part>/
 //	devices/virtual/block/<disk>/<part>/ dev size start partition ro uevent holders/
 //
@@ -40,7 +40,8 @@ type Disk struct {
 	SectorBytes  int    // its logical block size
 	ReadOnly     bool
 	Removable    bool
-	Model        string // device/model, when known
+	Model        string          // device/model, when known
+	Stats        func() []uint64 // W47-S01: the 17 numbers of stat; nil: zeros
 	Parts        []Part
 }
 
@@ -201,6 +202,49 @@ func numberOf(d *Disk, p *Part) string {
 		return fmt.Sprintf("%d:%d", p.Major, p.Minor)
 	}
 	return fmt.Sprintf("%d:%d", d.Major, d.Minor)
+}
+
+// statFields is d's counters, 17 of them.
+func statFields(d *Disk) []uint64 {
+	if d.Stats != nil {
+		if f := d.Stats(); len(f) == statCount {
+			return f
+		}
+	}
+	return make([]uint64, statCount)
+}
+
+const statCount = 17 // Linux's stat fields since 5.5: reads, writes, discards, flushes
+
+// statLine is /sys/block/<disk>/stat: each number right-aligned in eight
+// columns with a space between, as Linux's "%8lu %8lu ...".
+func statLine(f []uint64) string {
+	var b strings.Builder
+	for i, n := range f {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		fmt.Fprintf(&b, "%8d", n)
+	}
+	b.WriteByte('\n')
+	return b.String()
+}
+
+// Diskstats is /proc/diskstats: a line per disk (partitions are not
+// counted apart), "%4d %7d %s" and the 17 numbers, as Linux's.
+func (f *FS) Diskstats() []byte {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	var b strings.Builder
+	for i := range f.disks {
+		d := &f.disks[i]
+		fmt.Fprintf(&b, "%4d %7d %s", d.Major, d.Minor, d.Name)
+		for _, n := range statFields(d) {
+			fmt.Fprintf(&b, " %d", n)
+		}
+		b.WriteByte('\n')
+	}
+	return []byte(b.String())
 }
 
 // Partitions is /proc/partitions: every disk and partition with its size

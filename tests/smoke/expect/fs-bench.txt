@@ -1,0 +1,12 @@
+# Ordered markers for make fs-bench (W47-S01, tests/smoke/keys/fs-bench.keys):
+# tests/fsbench/fsbench.sh's runs on ext2 and in /tmp both finish;
+# tests/smoke/fs-budgets.py judges the times. Append-only.
+burrow login: burrow
+fsb: ext2 create
+fsb: ext2 untar
+fsb: ext2 done
+fsb: ext2 exit 0
+fsb: tmp create
+fsb: tmp done
+fsb: tmp exit 0
+burrow> poweroff

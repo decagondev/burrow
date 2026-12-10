@@ -109,6 +109,10 @@ func describeDisk(name string, d block.Device) (sysblock.Disk, map[string]block.
 	if m, ok := d.(block.Modeled); ok {
 		disk.Model = m.ModelName()
 	}
+	disk.Stats = func() []uint64 { // W47-S01: block's counters, read at open
+		s, _ := block.StatsOf(d)
+		return s.Fields()
+	}
 	parts := map[string]block.Device{}
 	l, err := part.Find(name, d, hasFileSystem)
 	if err != nil {

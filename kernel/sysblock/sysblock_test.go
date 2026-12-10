@@ -88,3 +88,31 @@ func TestPartitions(t *testing.T) {
 		t.Errorf("partitions =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// W47-S01: stat and /proc/diskstats carry each disk's counters, read when
+// the file is opened, in Linux's columns.
+func TestStat(t *testing.T) {
+	f := New()
+	disks := sample()
+	n := uint64(0)
+	disks[1].Stats = func() []uint64 {
+		n++
+		return []uint64{n, 0, 8 * n, 2, 1, 0, 8, 3, 0, 5, 5, 0, 0, 0, 0, 1, 1}
+	}
+	f.Set(disks)
+	want := "       1        0        8        2        1        0        8        3        0        5        5        0        0        0        0        1        1\n"
+	if got := read(t, f, "block/hda/stat"); got != want {
+		t.Errorf("hda stat =\n%q\nwant\n%q", got, want)
+	}
+	if got := read(t, f, "block/hda/stat"); got[:9] != "       2 " {
+		t.Errorf("a second open read %q: not read at open", got)
+	}
+	if got := read(t, f, "block/uba/stat"); got != "       0        0        0        0        0        0        0        0        0        0        0        0        0        0        0        0        0\n" {
+		t.Errorf("uba stat = %q", got)
+	}
+	wantDS := "   3       0 hda 3 0 24 2 1 0 8 3 0 5 5 0 0 0 0 1 1\n" +
+		" 180       0 uba 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+	if got := string(f.Diskstats()); got != wantDS {
+		t.Errorf("diskstats =\n%s\nwant\n%s", got, wantDS)
+	}
+}

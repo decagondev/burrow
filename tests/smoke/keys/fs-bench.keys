@@ -1,0 +1,23 @@
+# make fs-bench (W47-S01): burrow logs in to bash on go-unix.img (a fresh
+# ext2 root on virtio-blk, vda; DEVDATA at /opt/dev; the FSBENCH disk at
+# /mnt) and runs tests/fsbench/fsbench.sh in its home on ext2, then in
+# /tmp (memfs); tests/smoke/fs-budgets.py compares the two. Expect file:
+# tests/smoke/expect/fs-bench.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type bash /mnt/fsbench.sh ~ /mnt/lua-5.4.9.tar.gz ext2 vda 2>&1; echo fs''b: ext2 exit $?
+key ret
+wait fsb: ext2 exit
+type bash /mnt/fsbench.sh /tmp /mnt/lua-5.4.9.tar.gz tmp vda 2>&1; echo fs''b: tmp exit $?
+key ret
+wait fsb: tmp exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
