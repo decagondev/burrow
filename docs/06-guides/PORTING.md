@@ -106,6 +106,14 @@ Since W43 Go programs can be built on Burrow too: `make go-toolchain` puts the o
 
 `make java-demo-smoke` is the whole M45 session and `make java-bench` its speed beside the host's.
 
+## Bash and GNU's tools (W46)
+
+**bash (W46-S01)** is built static with musl-gcc over its own static, wide ncurses (`scripts/bash.sh`), so it needs nothing from the ports and lands on every ext2 root as `/bin/bash` with its terminfo entries in `/usr/share/terminfo`. It is burrow's login shell; root and `/bin/sh` stay busybox ash. Two things a check may trip on: bash's bracketed paste writes `ESC [ ? 2004 l` and a CR before a command's output, so a check anchored at a line's start must skip it, and bash 5.3 writes here-documents into a `memfd`.
+
+**GNU's tools (W46-S03)** are static for musl on DEVDATA (`scripts/gnu.sh`), first on a login's `PATH`. Tell configure the build's tools by full path (`AC_PATH_PROG` writes the build machine's `/usr/bin/grep` into `zgrep` otherwise), and tell gnulib that musl's printf is whole, or its replacement prints nothing for `%ju`. A directory's size is the file system's, so compare listings without it.
+
+**Their own tests (W46-S02, S04, S05)** run on Burrow from ext2 disks (`scripts/bash-suite.sh`, `gnu-suite.sh`, `gnu-suite-pkg.sh`) with what `make check` would set: automake's `TESTS_ENVIRONMENT`, descriptor 9 open as its harness opens it, gawk's tests as `test/Makefile` targets with `VPATH`, tar's autotest cases one at a time. Give the host's run the conditions Burrow's has (a terminal, clean descriptors, default signals) before comparing. busybox's ash is built with `FEATURE_SH_STANDALONE`, so a `#!/bin/sh` script on Burrow runs busybox's own `od`, `diff` or `gzip` ahead of GNU's on `PATH`.
+
 ## Node.js (W31)
 
 `make node` builds Node 24 LTS for Burrow (`scripts/node.sh`) with W30's cross GCC 14, onto the ext2 `NODEDATA` disk at `/opt/node` (`node`, `npm`, `npx`, `corepack` and the headers for addons; `/opt/node/bin` is in a login's `PATH`, and `make run-unix` attaches the disk):

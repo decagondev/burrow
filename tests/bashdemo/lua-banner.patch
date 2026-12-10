@@ -1,0 +1,12 @@
+# lua-banner.patch - the patch tests/bashdemo/demo.sh applies to Lua 5.4.9 with
+# GNU patch before building it (W46-S06); lua -v then says it was patched.
+--- lua-5.4.9/src/lua.c
++++ lua-5.4.9/src/lua.c
+@@ -167,6 +167,7 @@
+
+ static void print_version (void) {
+   lua_writestring(LUA_COPYRIGHT, strlen(LUA_COPYRIGHT));
++  lua_writestring("  patched by tests/bashdemo", 27);
+   lua_writeline();
+ }
+

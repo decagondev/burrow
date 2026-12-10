@@ -1,0 +1,20 @@
+# make bash-bench (W46-S06): burrow logs in to bash on go-unix.img (a fresh
+# ext2 root; DEVDATA at /opt/dev, the BASHDEMO disk at /mnt) and runs
+# tests/bashdemo/bench.sh in its home; tests/smoke/bash-budgets.py compares
+# its "bench:" lines with the host's. Expect file:
+# tests/smoke/expect/bash-bench.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type bash /mnt/bench.sh ~/bench /mnt/lua-5.4.9.tar.gz 2>&1; echo bash-be''nch: exit $?
+key ret
+wait bash-bench: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

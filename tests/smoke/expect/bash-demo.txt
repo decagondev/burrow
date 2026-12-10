@@ -1,0 +1,18 @@
+# Ordered markers for the M46 demo (W46-S06, make bash-demo-smoke,
+# tests/smoke/keys/bash-demo.keys): burrow logs in to bash and runs
+# tests/bashdemo/demo.sh, a script written as for Linux; tests/go/compare.py
+# then compares every "bd: " line with the host's.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DEVDATA" mounted at /opt/dev
+ext2 volume "GCCDATA" mounted at /opt/gcc
+burrow login: burrow
+bd: bash 5.3
+bd: wait -n: 3 5
+time: cpus 
+bd: patch: 1 line in src/lua.c
+bd: make: 34 objects, lua and luac built
+bd: lua -v: Lua 5.4.9 Copyright (C) 1994-2026 Lua.org, PUC-Rio patched by tests/bashdemo
+bd: done
+bash-demo: exit 0
+burrow> poweroff

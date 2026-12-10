@@ -1,0 +1,22 @@
+# The M46 demo (W46-S06, make bash-demo-smoke): burrow logs in to bash on
+# go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev, GCCDATA at /opt/gcc,
+# the BASHDEMO disk of tests/bashdemo at /mnt) and runs tests/bashdemo/demo.sh
+# in its home: bash's own features, GNU's tools, and Lua unpacked, patched
+# and built with make and gcc on every CPU. Its "bd: " lines are compared
+# with the host's by the Makefile (tests/go/compare.py -prefix bd).
+# Expect file: tests/smoke/expect/bash-demo.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type set -o pipefail; time bash /mnt/demo.sh ~/demo /mnt/lua-5.4.9.tar.gz /mnt/lua-banner.patch 2>&1 | tee ~/demo.out; echo bash-de''mo: exit $?
+key ret
+wait bash-demo: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

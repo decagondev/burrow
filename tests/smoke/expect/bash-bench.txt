@@ -1,0 +1,12 @@
+# Ordered markers for make bash-bench (W46-S06, tests/smoke/keys/bash-bench.keys):
+# tests/bashdemo/bench.sh's runs all finish; tests/smoke/bash-budgets.py
+# judges the times. Append-only.
+burrow login: burrow
+bench: cpus
+bench: bash-start
+bench: fork-wait
+bench: gnu-pipeline
+bench: tar-xzf
+bench: done 0
+bash-bench: exit 0
+burrow> poweroff

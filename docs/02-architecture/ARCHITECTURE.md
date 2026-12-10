@@ -1115,6 +1115,16 @@ W45 runs the whole of Temurin's JDK 25 for musl, unchanged but for one library, 
 
 `make java-demo-smoke` (M45) is one session as burrow: Maven builds and tests `tests/java/demo` from the host's mirror, keytool trusts the host's test CA, and the demo's `burrow.demo.Report` fetches over HTTPS, counts primes on one thread and on every CPU, shows the results in a Swing window in dwm (waited for by pixel) and serves a report that `tests/smoke/javademo-host.py` checks through hostfwd. `make java-bench` puts start-up, a JIT loop, each collector's pauses, HTTP round trips and a pool's speed-up beside the host's (`tests/smoke/java-budgets.py`).
 
+### 7.31 Bash and a GNU userland (Wave 46)
+
+W46 gives burrow a Linux shell: bash 5.3 as the login shell on every ext2 root and GNU's tools ahead of busybox on a login's `PATH`, each package's own test suite used as a test of the kernel. busybox stays `/bin/sh` and root's shell.
+
+- **bash** (`scripts/bash.sh`, `make bash`): static with musl-gcc over its own static ncursesw, so the roots need no ports; `/bin/bash` and `/usr/share/terminfo` on every ext2 root (`ROOT_BASH`), burrow's shell in `/etc/passwd` and `/etc/shells` (`scripts/mkroot.py`). Its census (`make bash-census`) found every call served; bash 5.3 writes here-documents into a `memfd`.
+- **GNU's tools** (`scripts/gnu.sh`, `make gnu`): coreutils, findutils, grep with PCRE2, sed, gawk, diffutils, tar, gzip and patch, static for musl on DEVDATA (`/opt/dev/bin`, first in `/etc/profile`'s `PATH`). Their census found POSIX timers (`kernel/proc/posixtimer.go`), which `timeout` uses.
+- **The suites** (`make bash-tests`, `make gnu-tests`): bash's own tests and the nine packages' own tests, packed with their build's helpers onto ext2 disks (`scripts/bash-suite.sh`, `gnu-suite.sh`, `gnu-suite-pkg.sh`), run on the host and on Burrow and compared test by test against skips files that name every difference. They found most of the wave's kernel changes: a relative name walked from its start directory (BUG-0182), a reader opened before a writer seeing the writer's data (BUG-0188), an ext2 file removed while open for reading keeping its inode (BUG-0191) and `execve` closing its program file (BUG-0192), whole pipe writes up to `PIPE_BUF` (BUG-0189), `RLIMIT_AS` applied, and smaller ones (BUG-0178..0195). Of the named differences, three are busybox's: its ash runs its own applets ahead of `PATH` in `#!/bin/sh` scripts.
+
+`make bash-demo-smoke` (M46) logs burrow in to bash and runs `tests/bashdemo/demo.sh`, a script written as for Linux: arrays and associative arrays, `[[ =~ ]]`, `<(...)`, `mapfile` and `wait -n`; GNU's `find -printf`, `sort -V`, `sed -z`, `grep -P` and gawk; Lua's tarball unpacked with tar, patched with GNU patch and built with make and gcc on every CPU, and a report; its lines must be the host's. `make bash-bench` puts bash's start-up, a fork-and-wait loop, a GNU pipeline and `tar xzf` beside the host's (`tests/smoke/bash-budgets.py`).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |
