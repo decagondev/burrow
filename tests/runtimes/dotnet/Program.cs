@@ -1,11 +1,12 @@
 // Program.cs - what .NET does on a small, ordinary run (W44-S02): four
 // threads, a loop of tasks on the thread pool with async waits, a loop hot
 // enough for tiered compilation to recompile, a file written and read
-// back, and an HTTP GET to the URL given first (the census's local
-// server). Prints one line per step and "dotnet: done"; the census counts
-// the system calls. Must never reach beyond the URL it is given.
+// back, a number in German from ICU (W48-S01), and an HTTP GET to the URL
+// given first (the census's local server). Prints one line per step and
+// "dotnet: done"; the census counts the system calls. Must never reach beyond the URL it is given.
 // Docs: docs/04-plan/waves/WAVE-44-runtime-groundwork.md (S02).
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -42,6 +43,17 @@ ulong acc = 0;
 for (int round = 0; round < 50; round++)
     for (ulong j = 0; j < 200_000; j++) acc += Mix(j * 31 + (ulong)round);
 Console.WriteLine($"dotnet: jit loop {acc != 0}");
+
+try
+{
+    // W48-S01: cultures from ICU; invariant mode refuses to make de-DE.
+    var de = new CultureInfo("de-DE");
+    Console.WriteLine($"dotnet: culture {1234.5.ToString("N1", de)}");
+}
+catch (CultureNotFoundException)
+{
+    Console.WriteLine("dotnet: culture invariant");
+}
 
 var path = Path.GetTempFileName();
 File.WriteAllText(path, "burrow\n");

@@ -10,7 +10,10 @@
 # W45-S07: when build/java-root's JDK has AWT's X11 library
 # (scripts/java-xawt.sh) and the host has Xvfb, the Java list runs that JDK
 # on an Xvfb of its own with the GTK stage's X libraries, and its Swing
-# window is counted too.
+# window is counted too. W48-S01: when make dotnet and make nuget-packages
+# have run, the .NET list runs build/dotnet-root's SDK (the DOTNETDATA
+# tree: ICU, not invariant mode) with tests/smoke/nuget-feed.py serving
+# the pinned packages on the loopback, and dotnet.sh's feed steps.
 # Counts only the runtime's own processes (every program under its tree,
 # and the programs it builds in the work directory: the .NET apphost, the
 # Rust binaries and tests; census-own.py leaves the host's shell, the
@@ -36,8 +39,8 @@ command -v strace >/dev/null || { echo "RUNTIMES CENSUS FAIL: strace is not inst
 [ -f "$GCC_ROOT/lib64/libstdc++.so.6" ] && [ -x "$CROSS" ] \
   || { echo "RUNTIMES CENSUS FAIL: no musl libstdc++ or cross GCC (make gcc)"; exit 1; }
 WORK="$(mktemp -d /tmp/burrow-runtimes-census.XXXXXX)"
-SRV="" XVFB=""
-trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; [ -n "$XVFB" ] && kill $XVFB 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
+SRV="" XVFB="" FEED=""
+trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; [ -n "$XVFB" ] && kill $XVFB 2>/dev/null; [ -n "$FEED" ] && kill $FEED 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
 JR="$R" JDISPLAY="" JLIB=""   # the Java list's JDK, display and X libraries (W45-S07)
 GTKLIB="${GTK_CACHE:-$HOME/.cache/burrow-gtk}/gtk-stage/opt/gtk/lib"
 if [ -f "$B/java-root/jdk/lib/libawt_xawt.so" ] && command -v Xvfb >/dev/null && [ -d "$GTKLIB" ]; then
@@ -52,20 +55,33 @@ PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); pr
 python3 -m http.server -b 127.0.0.1 -d "$WORK/www" "$PORT" >/dev/null 2>&1 & SRV=$!
 for _ in $(seq 50); do curl -fs "http://127.0.0.1:$PORT/hello.txt" >/dev/null && break; sleep 0.1; done
 
-# run <name> <PATH-dir> <script> <arg>: one runtime's list under strace,
+# The .NET list's tree, feed and globalization (W48-S01).
+DR="$R/dotnet" DFEED="" DWEB="" DINV=1 DLIB=""
+NUGET_FEED="${DOTNET_CACHE:-$HOME/.cache/burrow-dotnet}/feed"
+if [ -x "$B/dotnet-root/dotnet" ] && [ -d "$NUGET_FEED" ]; then
+  DR="$(readlink -f "$B/dotnet-root")" DINV="" DLIB="$DR/lib"
+  FPORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+  DWEB=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+  python3 tests/smoke/nuget-feed.py "$FPORT" "$NUGET_FEED" "http://127.0.0.1:$FPORT" 2>"$WORK/feed.log" & FEED=$!
+  for _ in $(seq 50); do curl -fs "http://127.0.0.1:$FPORT/v3/index.json" >/dev/null && break; sleep 0.1; done
+  DFEED="http://127.0.0.1:$FPORT/v3/index.json"
+fi
+
+# run <name> <PATH-dir> <script> <arg>...: one runtime's list under strace,
 # with a clean environment pointing only at its tree.
 run() {
-  local name=$1 bin=$2 script=$3 arg=$4 display="" xlib=""
+  local name=$1 bin=$2 script=$3 display="" xlib=""
+  shift 3
   [ "$name" = java ] && display="$JDISPLAY" xlib="$JLIB"
   mkdir -p "$WORK/home-$name"
   env -i PATH="$bin:/usr/bin:/bin" HOME="$WORK/home-$name" TMPDIR="$WORK/tmp" DISPLAY="$display" JAVA_XLIB="$xlib" \
-    LD_LIBRARY_PATH="$GCC_ROOT/lib64:$R/lib" \
-    DOTNET_ROOT="$R/dotnet" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+    LD_LIBRARY_PATH="$GCC_ROOT/lib64:$R/lib${DLIB:+:$DLIB}" \
+    DOTNET_ROOT="$DR" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 \
-    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
+    ${DINV:+DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1} DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
     NUGET_PACKAGES="$WORK/nuget" CARGO_HOME="$WORK/cargo" \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$CROSS" \
-    strace -f -qq -o "$B/census-$name.strace" sh "$script" "tests/runtimes/$name" "$WORK/$name" "$arg" \
+    strace -f -qq -o "$B/census-$name.strace" sh "$script" "tests/runtimes/$name" "$WORK/$name" "$@" \
     > "$B/census-$name.out" 2>&1 \
     || { echo "RUNTIMES CENSUS FAIL: $script failed on the host:"; tail -30 "$B/census-$name.out"; exit 1; }
   cat "$B/census-$name.out"
@@ -73,13 +89,13 @@ run() {
 }
 mkdir -p "$WORK/tmp"
 run java "$JR/jdk/bin" tests/runtimes/java.sh "http://127.0.0.1:$PORT/hello.txt"
-run dotnet "$R/dotnet" tests/runtimes/dotnet.sh "http://127.0.0.1:$PORT/hello.txt"
+run dotnet "$DR" tests/runtimes/dotnet.sh "http://127.0.0.1:$PORT/hello.txt" $DFEED $DWEB
 run rust "$R/rust/bin" tests/runtimes/rust.sh "127.0.0.1:$PORT"
 
 fail=0
 for name in java dotnet rust; do
   expect="tests/regression/census-$name.txt"
-  own="$R/"; [ "$name" = java ] && own="$JR/"
+  own="$R/"; [ "$name" = java ] && own="$JR/"; [ "$name" = dotnet ] && own="$DR/"
   { python3 tests/regression/census-own.py "$B/census-$name.strace" "$own"
     python3 tests/regression/census-own.py "$B/census-$name.strace" "$WORK/$name/"; } | sort -u > "$B/census-$name.seen"
   { grep -v '^#' "$expect" 2>/dev/null || true; } | awk 'NF {print $1}' | sort -u > "$B/census-$name.expected"

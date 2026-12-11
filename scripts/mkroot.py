@@ -73,8 +73,9 @@ SUBIDS = 'burrow:100000:65536\n'
 # the run directory busybox login makes in /run (login-rundir.patch);
 # W43-S01: the GODATA disk's go.env and /opt/go/bin (the go command);
 # W45-S01: the JAVADATA (or JAVAMIN) disk's java.env and /opt/java/jdk/bin;
-# W45-S06: /opt/java/maven/bin (mvn) when the disk has Maven.
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env; do
+# W45-S06: /opt/java/maven/bin (mvn) when the disk has Maven; W48-S01: the
+# DOTNETDATA disk's dotnet.env and /opt/dotnet (the dotnet muxer).
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env /opt/dotnet/dotnet.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -95,6 +96,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/go/bin ] && PATH=$PATH:/opt/go/bin
 [ -d /opt/java/jdk/bin ] && PATH=$PATH:/opt/java/jdk/bin
 [ -d /opt/java/maven/bin ] && PATH=$PATH:/opt/java/maven/bin
+[ -x /opt/dotnet/dotnet ] && PATH=$PATH:/opt/dotnet
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
 export PATH
 d=/run/user/$(id -u)
@@ -107,8 +109,9 @@ unset d
 # Burrow's g++ links dynamically needs (node-gyp's addons, loaded by
 # dlopen with no LD_LIBRARY_PATH); a directory that is not there costs
 # nothing. W45-S08: GTKDATA's lib last, where the JDK's AWT dlopens
-# libfontconfig.so.1 from (musl looks only in java's own rpath).
-LOADER_PATH = '/lib\n/usr/local/lib\n/usr/lib\n/opt/gcc/lib64\n/opt/gtk/lib\n'
+# libfontconfig.so.1 from (musl looks only in java's own rpath). W48-S01:
+# DOTNETDATA's lib before it, where .NET dlopens OpenSSL and ICU from.
+LOADER_PATH = '/lib\n/usr/local/lib\n/usr/lib\n/opt/gcc/lib64\n/opt/dotnet/lib\n/opt/gtk/lib\n'
 
 
 def tool(name):

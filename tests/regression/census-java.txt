@@ -59,6 +59,7 @@ gettid 186
 getuid 102
 ioctl 16
 kill 62
+link 86 # seen on some runs only (W48-S01); served since W19-S05
 listen 50
 lseek 8
 lstat 6
@@ -102,6 +103,7 @@ socketpair 53
 stat 4
 statfs 137
 statx 332
+symlink 88
 sysinfo 99
 uname 63
 unlink 87

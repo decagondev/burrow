@@ -1,0 +1,15 @@
+89e89497b1b9a55290e15eabc6111ed1e85ea74feed51043dc4008eb70104c8d  ./coverlet.collector.6.0.4.nupkg
+0925855a0cb701d7359a622b7ee756d7643453d21368cd7f1a8a53c9fa2194fb  ./fsharp.core.10.1.404.nupkg
+7fc432b46f06bd1a0fe3baced8a1269c32f1229c9eb1aab6e931630dd5b8d06b  ./microsoft.codecoverage.17.14.1.nupkg
+9995330c5bc5a7bc759caadc9d17748616cdbb983c11062df122a74607614ff0  ./microsoft.net.test.sdk.17.14.1.nupkg
+40c7fa3bec34213fb5e8caf3a3bc27f8ddb47f72f5fe60e1b3faa3984a35ad8b  ./microsoft.testplatform.objectmodel.17.14.1.nupkg
+d5cc4759cbc7443ee8ad0dc41043cfc55184913a71a26d7fce82020bd4889c9b  ./microsoft.testplatform.testhost.17.14.1.nupkg
+872fc189e638ab1056555b03aaa38f68bcb54286e221aa646eb1129babf63c77  ./newtonsoft.json.13.0.3.nupkg
+04fae949b8e5201ecfa07fa8702baca8c0eb3198114194b3793789cc72bf23d7  ./xunit.2.9.3.nupkg
+d03d72fc2df8880448f7a81bddb00e1bcb5c18f323c7e7cc69b4cfa727469403  ./xunit.abstractions.2.0.3.nupkg
+0ce81a98b9df8bd51ae480e6dc9566f4c68e15b4926e6ab997c8f634f3b7a9dd  ./xunit.analyzers.1.18.0.nupkg
+bc760e75ef1b775d293a6afb89301836d3e5a87cec265e31dedd430ee61d0c20  ./xunit.assert.2.9.3.nupkg
+aa4550f09c3f2d95a6c62ae43cec22af2edbbd99f722e691ceefeca761fc6a7c  ./xunit.core.2.9.3.nupkg
+99ca555fe9b447b1747aff426819db6a2f60b6ee0655caa28c4b91a9ef3d0f48  ./xunit.extensibility.core.2.9.3.nupkg
+dabc4cb360ede1c01c98e14cc0fe587774693f40679a22fc71794acac5d8d23c  ./xunit.extensibility.execution.2.9.3.nupkg
+5b54674b105a5f2cbd5e6e0e67956a1b67e082d94eaa7fddbc803110e6eff2d4  ./xunit.runner.visualstudio.3.1.4.nupkg

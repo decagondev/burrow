@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-11 — W48-S01: the .NET disk, a NuGet feed and the census
+Did:       `make dotnet` puts the whole .NET 10 SDK (runtime 10.0.15) on the ext2 DOTNETDATA disk at `/opt/dotnet`, with OpenSSL 3, ICU 79, W30's musl libstdc++ and IANA's tzdata 2026f compiled into `share/zoneinfo`; every ext2 root's profile reads `dotnet.env` and its loader path names `/opt/dotnet/lib`. `make nuget-packages` pins 15 packages (xunit, the test SDK, FSharp.Core) that `tests/smoke/nuget-feed.py` serves as a NuGet v3 feed. The census adds ICU cultures, Server GC, `dotnet test`, an F# project and a Kestrel request: 108 calls, seven new, all served.
+Surprise:  The Kestrel step failed only under strace: the app took over a minute to start there, so the census now waits up to 5 minutes. The host's curl broke under the musl `LD_LIBRARY_PATH` ("libc.so: invalid ELF header"). Java's census showed `link` and `symlink` on one run and not the next. `createdump` cannot attach on a host with Yama's `ptrace_scope=1`, but the runtime's own crash path (`DOTNET_DbgEnableMiniDump` with `FailFast`) can.
+Learned:   Run host tools without the guest's library path. Under strace -f nothing else may trace, so dumps belong in the smoke, not the census.
+Suite:     `make ACCEL=kvm test-par`: 196 jobs, 8 failed (184 min, host load 11-12), all on one CPU and all on timing: the timer self-tests (reboot-, bash-demo- and storage-smoke), boots past their limit (go-smoke, self-build-smoke, regress's REG-0007), screen checks (86box-, dosbox-smoke). Run alone on one CPU, five passed at once; dosbox-, 86box- and storage-smoke failed again at load 3-5 and passed at load 1.
+Next:      S02, `make dotnet-smoke` on Burrow.
+Links:     PIT-203..208
+
 ## 2026-12-11 — W47: Fast small files on ext2 (M47)
 Did:       every disk's commands counted as Linux counts them and `make fs-bench` (S01); ext2's metadata waits in a write-back block cache for the sync and reaches the disk sorted and merged (S02); one virtio-blk command's steps timed and Burrow's millisecond removed from every interrupt's wake-up (S03, BUG-0196, BUG-0197); the benches re-run and their budgets tightened (S04). Small-file steps on ext2 now cost less than in Burrow's own `/tmp`; `tar xzf` of Lua 9.3 s to 2.6 s.
 Surprise:  The wave's biggest win after write-back was not in the file system: a missed wake-up made every interrupt wait for the tick. And the full suite found a race in the new cache that every host test and every slice suite missed (BUG-0198).
