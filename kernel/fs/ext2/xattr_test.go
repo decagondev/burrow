@@ -296,6 +296,9 @@ func TestXattrErrors(t *testing.T) {
 		t.Errorf("remove on an immutable file: %v", err)
 	}
 	e.SetFlags("f", 0)
+	if err := e.Sync(); err != nil { // W47-S02: a second mount reads the disk
+		t.Fatal(err)
+	}
 	ro, _ := mount(t, img)
 	if v, err := ro.Xattr("f", "user.x"); err != nil || string(v) != "1" {
 		t.Errorf("read-only mount: %q, %v", v, err)

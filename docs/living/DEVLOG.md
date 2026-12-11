@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-10 — W47-S02: write-back metadata
+Did:       `block.Cache` gained a write-back mode (`cachewb.go`): small writes wait in dirty 4 KiB chunks, never evicted, and `Flush` writes them sorted and merged before flushing the disk; a writable ext2 mounts through it, so inodes and directory blocks reach the disk at ext2's `Sync`. ext2's host tests now run through it, with a power-cut test that `e2fsck` repairs. fs-bench's judged steps went from 2.2 times `/tmp` to 0.3 times; create, chmod, touch, mkdir, unlink and rmtree write nothing until the sync.
+Surprise:  The cache's own trimming evicted the chunk a write had just filled when every other chunk was dirty; trimming now happens after the caller has used the chunk. And one ext2 test read the disk through a second mount without a sync.
+Learned:   ext2 already had the ordering it needed (bitmaps and descriptors waited for `Sync`); the block layer was the only place to change. The full suite on a host this loaded fails on timing, so the reruns, not the first pass, are the evidence.
+Suite:     `make ACCEL=kvm test-par`: 196 jobs, 43 failed on a host loaded to 14-25 (213.7 min); run again two at a time and then alone, all but virtio-smoke passed or failed again only on timing (lost keys, the timer self-tests, a boot stuck in the loader); virtio-smoke, whose unix-1 once waited 120 s for an append, passed on a quiet host.
+Next:      S03, the cost of one virtio-blk command.
+Links:     BUG-0065, RISKS R-11
+
 ## 2026-12-10 — W46: Bash and a GNU userland (M46)
 Did:       burrow logs in to bash 5.3 on every ext2 root (S01), with GNU's coreutils, findutils, grep, sed, gawk, diffutils, tar, gzip and patch ahead of busybox on DEVDATA (S03); busybox stays `/bin/sh` and root's shell. bash's own tests (S02) and the nine packages' own tests (S04, S05) run on Burrow and are compared test by test with the host's: 83 of bash's 86 scripts, and every host pass but 5 named in the eight packages and 4 in coreutils. The M46 demo (S06) runs a bash script written for Linux unchanged, its lines the host's.
 Surprise:  How much the suites found in the file layer after thirty waves of ports: names walked from the start directory, a reader opened before a writer, removed open files keeping their inodes, `execve` closing its program, whole pipe writes, ctime as one instant (BUG-0178..0195). And how little the demo needed: none of it.

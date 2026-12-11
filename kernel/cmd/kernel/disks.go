@@ -131,8 +131,13 @@ type volume struct {
 }
 
 // ext2CacheBytes is the cache of small reads each ext2 volume gets
-// (block.Cache, BUG-0065).
-const ext2CacheBytes = 4 << 20
+// (block.Cache, BUG-0065); since W47-S02 a writable one keeps its small
+// writes (inodes, directories, bitmaps) until ext2's Sync, writing early
+// past ext2DirtyBytes.
+const (
+	ext2CacheBytes = 8 << 20
+	ext2DirtyBytes = 4 << 20
+)
 
 // openVolume mounts what d holds: ext2 when its superblock says so, else FAT32.
 func openVolume(d block.Device) (volume, error) {
@@ -140,10 +145,11 @@ func openVolume(d block.Device) (volume, error) {
 	if ext2.Probe(r) {
 		var e *ext2.FS
 		var err error
-		c := block.NewCache(d, ext2CacheBytes) // BUG-0065: ext2 reads its metadata again and again
-		if _, isW := d.(block.Writer); isW {
+		if w, isW := d.(block.Writer); isW {
+			c := block.NewWriteBackCache(w, ext2CacheBytes, ext2DirtyBytes) // W47-S02
 			e, err = ext2.MountRW(fatDisk{block.ReaderAt(c), block.WriterAt(c), c})
 		} else {
+			c := block.NewCache(d, ext2CacheBytes) // BUG-0065: ext2 reads its metadata again and again
 			e, err = ext2.Mount(block.ReaderAt(c))
 		}
 		if err != nil {

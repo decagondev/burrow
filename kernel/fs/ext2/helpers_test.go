@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"burrow/kernel/block"
 	"burrow/kernel/fs/ext2"
 )
 
@@ -182,13 +183,42 @@ func blank(t *testing.T, opts ...string) string {
 	return img
 }
 
+// fileDevice is an image file as a block.Writer, for a write-back
+// block.Cache over it.
+type fileDevice struct{ f *os.File }
+
+func (d fileDevice) SectorSize() int { return 512 }
+func (d fileDevice) Sectors() uint64 {
+	st, _ := d.f.Stat()
+	return uint64(st.Size()) / 512
+}
+func (d fileDevice) ReadSectors(lba uint64, b []byte) error {
+	_, err := d.f.ReadAt(b, int64(lba)*512)
+	return err
+}
+func (d fileDevice) WriteSectors(lba uint64, b []byte) error {
+	_, err := d.f.WriteAt(b, int64(lba)*512)
+	return err
+}
+func (d fileDevice) Flush() error { return nil }
+
+// cachedDisk is a block.Cache as ext2's Disk.
+type cachedDisk struct {
+	io.ReaderAt
+	io.WriterAt
+	c *block.Cache
+}
+
+func (d cachedDisk) Flush() error { return d.c.Flush() }
+
 func mountRW(t *testing.T, img string) (*ext2.FS, func()) {
 	t.Helper()
 	f, err := os.OpenFile(img, os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fsys, err := ext2.MountRW(fileDisk{f})
+	c := block.NewWriteBackCache(fileDevice{f}, 1<<20, 256<<10) // W47-S02: as the kernel mounts it, small enough to evict and write early
+	fsys, err := ext2.MountRW(cachedDisk{block.ReaderAt(c), block.WriterAt(c), c})
 	if err != nil {
 		f.Close()
 		t.Fatalf("MountRW: %v", err)

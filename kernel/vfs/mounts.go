@@ -176,8 +176,15 @@ func (v *VFS) IsMountPoint(name string) bool {
 // mounted there, EBUSY for the namespace's root (a mount with no parent:
 // after pivot_root the old root on top of "." has one) and, unless detach,
 // for a mount with mounts on it (detach takes those too: every mount whose
-// parents lead to it).
+// parents lead to it). W47-S02: what a taken file system holds back
+// (ext2's write-back cache) is written out once the locks are dropped.
 func (v *VFS) Unmount(point string, detach bool) error {
+	var leaving []Syncer
+	defer func() {
+		for _, s := range leaving {
+			s.Sync()
+		}
+	}()
 	t := v.family()
 	t.change.Lock()
 	defer t.change.Unlock()
@@ -201,6 +208,11 @@ func (v *VFS) Unmount(point string, detach bool) error {
 		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
 	}
 	was := v.mounts[top]
+	for _, m := range v.mounts {
+		if s, ok := m.fsys.(Syncer); ok && gone[m.id] {
+			leaving = append(leaving, s)
+		}
+	}
 	v.dropLocked(gone)
 	if pm, ok := v.mountByID(was.parent); ok { // W41-S04: its copies below the parent's peers and slaves go too
 		v.spreadRemoveLocked(t, pm, was, detach)

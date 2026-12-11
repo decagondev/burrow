@@ -1,18 +1,19 @@
 package block
 
-// cache.go - a write-through cache of a disk's small reads (W29-S05,
-// BUG-0065). ext2 reads its metadata (inodes, directory and indirect
+// cache.go - a cache of a disk's small reads (W29-S05, BUG-0065), and
+// since W47-S02 of its small writes (cachewb.go). ext2 reads its metadata (inodes, directory and indirect
 // blocks) from the disk every time, about 40 reads for each small file
 // written, and a command to QEMU's IDE disk costs milliseconds: pip
 // unpacking itself on an ext2 home took ten minutes. Cache keeps the
 // chunks small reads touch (CacheChunkBytes each, least recently used out
 // first); a read
 // bigger than CacheBypassBytes (file data) goes to the disk and leaves the
-// cache alone. Writes go to the disk first and then into any cached chunk
-// they overlap, so the disk and the cache never differ: Flush means what it
-// meant. It must never be put under a disk something else writes to
+// cache alone. A write-through Cache (NewCache) writes to the disk first
+// and then into any cached chunk it overlaps, so the disk and the cache
+// never differ; a write-back one (NewWriteBackCache) keeps small writes
+// until Flush. It must never be put under a disk something else writes to
 // without going through it. Docs: docs/living/BUGS_AND_MITIGATIONS.md
-// (BUG-0065).
+// (BUG-0065), docs/04-plan/waves/WAVE-47-ext2-speed.md.
 
 import (
 	"container/list"
@@ -35,6 +36,10 @@ type Cache struct {
 	mu     sync.Mutex
 	chunks map[uint64]*list.Element // chunk index -> its entry in lru
 	lru    *list.List               // front: most recently used
+
+	writeBack bool            // W47-S02: small writes wait for Flush
+	dirty     map[uint64]bool // chunks newer than the disk; never evicted
+	maxDirty  int             // more dirty chunks than this are written at once
 }
 
 type chunk struct {
@@ -61,7 +66,15 @@ func (c *Cache) ReadSectors(lba uint64, buf []byte) error {
 		return err
 	}
 	if len(buf) > CacheBypassBytes {
-		return c.d.ReadSectors(lba, buf)
+		if err := c.d.ReadSectors(lba, buf); err != nil {
+			return err
+		}
+		if c.writeBack {
+			c.mu.Lock()
+			c.overlay(lba, buf) // chunks the disk does not have yet
+			c.mu.Unlock()
+		}
+		return nil
 	}
 	ss := uint64(c.d.SectorSize())
 	end := lba + uint64(len(buf))/ss
@@ -90,6 +103,7 @@ func (c *Cache) ReadSectors(lba uint64, buf []byte) error {
 		copyChunk(buf, lba*ss, data, i*chunkBytes)
 		i = j
 	}
+	c.trim()
 	return nil
 }
 
@@ -108,11 +122,20 @@ func (c *Cache) fill(from, to uint64) ([]byte, error) {
 		ch := &chunk{index: i, data: data[off:min(off+chunkBytes, uint64(len(data)))]}
 		c.chunks[i] = c.lru.PushFront(ch)
 	}
-	for c.lru.Len() > c.maxChunks {
-		old := c.lru.Remove(c.lru.Back()).(*chunk)
-		delete(c.chunks, old.index)
+	return data, nil // the caller trims, once it has used them
+}
+
+// trim drops the least recently used clean chunks while there are more
+// than maxChunks; dirty ones stay (at most maxDirty of them).
+func (c *Cache) trim() {
+	for e := c.lru.Back(); c.lru.Len() > c.maxChunks && e != nil; {
+		prev := e.Prev()
+		if ch := e.Value.(*chunk); !c.dirty[ch.index] {
+			c.lru.Remove(e)
+			delete(c.chunks, ch.index)
+		}
+		e = prev
 	}
-	return data, nil
 }
 
 // copyChunk copies the overlap of dst (at byte dstOff of the disk) and src
@@ -134,6 +157,9 @@ func (c *Cache) WriteSectors(lba uint64, buf []byte) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.writeBack && len(buf) <= CacheBypassBytes {
+		return c.writeSmall(lba, buf)
+	}
 	if err := c.w.WriteSectors(lba, buf); err != nil {
 		c.forget(lba, buf) // the disk may hold part of it: read it again
 		return err
@@ -152,22 +178,32 @@ func (c *Cache) WriteSectors(lba uint64, buf []byte) error {
 	return nil
 }
 
-// forget drops the chunks buf overlaps.
+// forget drops the clean chunks buf overlaps (a dirty one is newer than
+// whatever the failed write left on the disk, and is written again).
 func (c *Cache) forget(lba uint64, buf []byte) {
 	ss := uint64(c.d.SectorSize())
 	end := lba + max(1, uint64(len(buf))/ss)
 	for i := lba / c.perChunk; i <= (end-1)/c.perChunk; i++ {
-		if e, ok := c.chunks[i]; ok {
+		if e, ok := c.chunks[i]; ok && !c.dirty[i] {
 			c.lru.Remove(e)
 			delete(c.chunks, i)
 		}
 	}
 }
 
-// Flush flushes the disk: the cache holds nothing the disk lacks.
+// Flush writes what the cache holds back, then flushes the disk: after
+// it the cache holds nothing the disk lacks.
 func (c *Cache) Flush() error {
 	if c.w == nil {
 		return ErrReadOnly
+	}
+	if c.writeBack {
+		c.mu.Lock()
+		err := c.writeDirty()
+		c.mu.Unlock()
+		if err != nil {
+			return err
+		}
 	}
 	return c.w.Flush()
 }

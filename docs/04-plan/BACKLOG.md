@@ -430,7 +430,7 @@ Why: more functionality than busybox's applets give (bash's arrays, `[[ ]]`, pro
 Why: measured 2026-12-10 under KVM, about 90% of a small file's time on ext2 is synchronous metadata writes, three to five per file at about 2.3 ms each: 500 unlinks take 9.4 s on ext2 and 1.4 s in `/tmp`. Unpacks, builds, package installs and every port's test suite pay it (RISKS R-11).
 
 - [x] E46.F01 As a kernel dev, I want each disk's commands counted in `/sys/block/<dev>/stat` and `/proc/diskstats` as Linux counts them, and `make fs-bench` timing small-file steps on ext2, `/tmp` and the host, so that a file system's cost is measured, not guessed. [W47-S01]
-- [ ] E46.F02 As a user, I want ext2's inode and directory blocks to wait in memory for the sync and reach the disk in sorted runs, so that small files are fast. [W47-S02]
+- [x] E46.F02 As a user, I want ext2's inode and directory blocks to wait in memory for the sync and reach the disk in sorted runs, so that small files are fast. [W47-S02]
 - [ ] E46.F03 As a kernel dev, I want the cost of one virtio-blk command explained and Burrow's share of it removed, so that every disk read and write is cheaper. [W47-S03]
 - Later: a journal (E31.F03) · delayed allocation of file blocks · FAT's metadata the same way (E33's Later).
 

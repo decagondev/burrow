@@ -14,11 +14,14 @@ import sys
 
 # Measured 2026-12-10 under KVM before W47-S02: create 1504 writes (three
 # per file), write4k 2500, chmod 500, touch 500, mkdir 803, unlink 3662,
-# untar 522, rmtree 234; the judged steps' time 2.2x to 5.6x /tmp's on two
-# runs. These budgets hold that baseline; W47-S02 tightens them.
-WRITES = {"create": 1600, "write4k": 2600, "chmod": 520, "touch": 520, "mkdir": 850,
-          "unlink": 3800, "untar": 560, "rmtree": 260}
-TIME_RATIO = {"kvm": 8, "tcg": 8}
+# untar 522, rmtree 234; the judged steps' time 2.2x to 5.6x /tmp's. With
+# W47-S02's write-back cache a step writes only when the 5 s syncer or the
+# dirty cap falls in it (0 to 7 measured, about 70 for one sync), and the
+# judged steps took 0.3x /tmp's time: the budgets allow two syncs a step
+# and the wave's goal, twice /tmp.
+WRITES = {"create": 200, "write4k": 200, "chmod": 200, "touch": 200, "mkdir": 200,
+          "unlink": 200, "untar": 200, "rmtree": 200}
+TIME_RATIO = {"kvm": 2, "tcg": 2}
 LINE = re.compile(r"fsb: (\S+) (\S+) (\d+) (\d+) (\d+) (\d+) (\d+)\s*$")
 
 
