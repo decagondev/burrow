@@ -4,7 +4,8 @@ package block_test
 // conformance tests, keeps small writes until Flush and writes them in
 // merged runs, never evicts a dirty chunk, writes early past its cap,
 // overlays big reads, keeps what a partial write does not cover, and keeps
-// a chunk dirty when its write fails.
+// a chunk dirty when its write fails; a big read a flush overtakes reads
+// again (BUG-0198).
 
 import (
 	"bytes"
@@ -140,5 +141,45 @@ func TestWriteBackFailedWriteStaysDirty(t *testing.T) {
 	w.RAM.ReadSectors(8, got)
 	if !bytes.Equal(got, data) {
 		t.Error("a chunk whose write failed was not written again")
+	}
+}
+
+// flushMidRead is a disk whose big reads let a flush run after the data is
+// read and before the cache overlays it, as the syncer can.
+type flushMidRead struct {
+	*writes
+	c    *block.Cache
+	once bool
+}
+
+func (d *flushMidRead) ReadSectors(lba uint64, buf []byte) error {
+	err := d.RAM.ReadSectors(lba, buf)
+	if len(buf) > block.CacheBypassBytes && !d.once {
+		d.once = true
+		d.c.Flush()
+	}
+	return err
+}
+
+// BUG-0198: a file appended into its last block (a dirty chunk) and read
+// back in one big read while the syncer flushed came back with the old
+// block: go's build cache kept an archive whose assembly was zeros.
+func TestBUG0198BigReadDuringFlush(t *testing.T) {
+	d := &flushMidRead{writes: &writes{RAM: block.NewRAM(make([]byte, 512*512), 512)}}
+	c := block.NewWriteBackCache(d, 64<<10, 64<<10)
+	d.c = c
+	data := bytes.Repeat([]byte{0x5a}, 512)
+	if err := c.WriteSectors(100, data); err != nil {
+		t.Fatal(err)
+	}
+	big := make([]byte, block.CacheBypassBytes+512)
+	if err := c.ReadSectors(0, big); err != nil {
+		t.Fatal(err)
+	}
+	if !d.once {
+		t.Fatal("the flush did not run during the read")
+	}
+	if !bytes.Equal(big[100*512:101*512], data) {
+		t.Error("a big read lost a write a flush wrote while it read")
 	}
 }

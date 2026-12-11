@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0198: A big read a sync overtook returned a block's old contents
+- Found: 2026-12-11, W47-S04's suite: go-demo-smoke on four CPUs: `go test ./audit` on Burrow failed to link, the linker naming `crypto/internal/fips140/aes/gcm`'s assembly functions undefined. The package's archive in Go's build cache (taken out of the root image with debugfs) held its Go object whole, then zeros from its end (byte 225,978, inside block 55) to the end of that block, then the assembly objects' later blocks intact. It passed alone.
+- Severity: critical (a file read could return data older than a write already made, silently; ext2 volumes since W47-S02).
+- Root cause: W47-S02's write-back `block.Cache` serves a read bigger than `CacheBypassBytes` from the disk without its lock, then takes the lock and copies over it the chunks still dirty. A flush (ext2's `Sync`, every 5 s, or the dirty cap) that ran between the two wrote those chunks and marked them clean, so the read kept what the disk held before. Go's archive was written, its last block synced, the assembly appended into that block as a dirty chunk and the following blocks, and the archive copied into the cache in one big read as the syncer flushed.
+- Fix: `writeDirty` counts the runs it writes (`Cache.flushed`); a big read notes the count before its disk read, and if it changed by the time the read takes the lock, reads the disk again under the lock, where no flush can run, before the overlay (`kernel/block/cachewb.go`'s `readBig`).
+- Regression: `kernel/block` `TestBUG0198BigReadDuringFlush` (a disk that flushes the cache in the middle of a big read; it fails without the fix); go-demo-smoke, golang-smoke and go-kernel-tests in `make test`.
+
 ### BUG-0197: A goroutine an interrupt handler readied waited for sysmon, up to a tick
 - Found: 2026-12-11, W47-S03, with BUG-0196 fixed: virtio-blk's steps moved the 1 ms from the interrupt to the waiter: the line goroutine ran within 170 us of the device's answer, but the goroutine its channel send readied ran 830 us later.
 - Severity: major (every driver's interrupt that readies a goroutine: each disk command and each received packet waited up to a millisecond).

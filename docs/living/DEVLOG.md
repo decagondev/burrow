@@ -14,6 +14,21 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-11 — W47: Fast small files on ext2 (M47)
+Did:       every disk's commands counted as Linux counts them and `make fs-bench` (S01); ext2's metadata waits in a write-back block cache for the sync and reaches the disk sorted and merged (S02); one virtio-blk command's steps timed and Burrow's millisecond removed from every interrupt's wake-up (S03, BUG-0196, BUG-0197); the benches re-run and their budgets tightened (S04). Small-file steps on ext2 now cost less than in Burrow's own `/tmp`; `tar xzf` of Lua 9.3 s to 2.6 s.
+Surprise:  The wave's biggest win after write-back was not in the file system: a missed wake-up made every interrupt wait for the tick. And the full suite found a race in the new cache that every host test and every slice suite missed (BUG-0198).
+Learned:   Measure each step's disk writes first; a millisecond that is exactly the tick is a scheduler bug. A cache that answers part of a read outside its lock must know whether anything changed meanwhile.
+Next:      W48, .NET (pencilled in, E36.F03), when the user says go.
+Links:     BUG-0196, BUG-0197, BUG-0198, RISKS R-11, ARCHITECTURE.md §7.32
+
+## 2026-12-11 — W47-S04: M47
+Did:       fs-bench, bash-bench, gcc-bench and cache-bench under KVM (fs-bench's judged steps 0.4x `/tmp`; `tar xzf` 4.9x the host's, 2.6 s); the KVM budgets of bash-, gcc- and cache-bench tightened; ARCHITECTURE.md §7.32; RISKS R-11 re-scored.
+Surprise:  go-demo-smoke's `go test ./audit` failed to link: an archive in Go's build cache had zeros where its assembly was appended. debugfs and a look at the archive's members put the zeros at exactly the old end of the file to the end of that block: BUG-0198, a big read and a flush racing in S02's cache.
+Learned:   Keep the failed boot's disk: the bad file was still in it, and its bytes named the bug.
+Suite:     `make ACCEL=kvm FULL=1 test-par`: 196 jobs, 5 failed (172 min): oci-smoke on one CPU (the timer self-test), gdb-, java-demo- and sdl-smoke on four (a gdb line, a screen check, a lost marker) passed alone; go-demo-smoke was BUG-0198. With BUG-0198 fixed, go-demo, golang, go-kernel-tests, gcc-demo, bash-demo, dev, unix and gtk-editor passed (8 jobs, 17 min).
+Next:      W48 when the user says go.
+Links:     BUG-0198, RISKS R-11
+
 ## 2026-12-11 — W47-S03: one disk command's cost
 Did:       virtio-blk stamps each command's steps (`drivers/virtioblk/timing.go`), and `make disk-bench` times single 4 KiB commands on every interface (`cmd/kernel/diskbench_small.go`). Nearly every virtio command took exactly 1 ms under KVM, 128 us when polled: two wake-ups waited for the nucleus's tick. BUG-0196: `sched_kick` never kicked its own idle CPU, so an interrupt that readied a thread there returned into the idle poll and halted. BUG-0197: `driver.Serve`'s locked goroutine kept its P while blocking in `irq_wait`, with the waiter in the P's runnext. Both fixed: the median is 151 us with the image in WSL (507 on `/mnt/c`), 64 MiB written at 300 MiB/s (108) and read at 352 (124); AHCI 1,002 to 452 us. `disk-budgets.py` holds the wake step and AHCI's median.
 Surprise:  Either fix alone changed nothing: each hid the other. The first self-kick kept every sleeper CPU 0's tick woke on CPU 0, and only `smp_migration` under OVMF noticed. IDE writes are five times slower than in November, with or without the fixes (BUG-0066). A nanosleep spin in the shim, tried first, did nothing.

@@ -1125,6 +1125,16 @@ W46 gives burrow a Linux shell: bash 5.3 as the login shell on every ext2 root a
 
 `make bash-demo-smoke` (M46) logs burrow in to bash and runs `tests/bashdemo/demo.sh`, a script written as for Linux: arrays and associative arrays, `[[ =~ ]]`, `<(...)`, `mapfile` and `wait -n`; GNU's `find -printf`, `sort -V`, `sed -z`, `grep -P` and gawk; Lua's tarball unpacked with tar, patched with GNU patch and built with make and gcc on every CPU, and a report; its lines must be the host's. `make bash-bench` puts bash's start-up, a fork-and-wait loop, a GNU pipeline and `tar xzf` beside the host's (`tests/smoke/bash-budgets.py`).
 
+### 7.32 Fast small files on ext2 (Wave 47)
+
+W47 makes ext2's small-file work cost about what Burrow's `/tmp` costs, without a journal: metadata waits in memory for ext2's `Sync`, as on Linux's ext2, and a disk command no longer waits for the nucleus's tick.
+
+- **Counters** (S01): `block.Register` wraps every disk in Linux's counters (`kernel/block/stats.go`), served as `/sys/block/<disk>/stat` and `/proc/diskstats` (`kernel/sysblock`, procfs). `make fs-bench` (`tests/fsbench/fsbench.sh`, `tests/smoke/fs-budgets.py`) runs a dozen small-file steps on the host's ext4 and tmpfs and on Burrow's ext2 home and `/tmp`, each with its disk writes, which are exact and budgeted.
+- **Write-back metadata** (S02): `block.NewWriteBackCache` (`kernel/block/cachewb.go`) keeps small writes in dirty 4 KiB chunks that are never evicted; `Flush` writes them sorted and merged, then flushes the disk. A writable ext2 mounts through it (`cmd/kernel/disks.go`), so inodes, directory and indirect blocks reach the disk at ext2's `Sync`: every 5 s, `sync`, `fsync`, power-off and restart. A power cut loses what came after the last sync, and `e2fsck` repairs the volume (`TestPowerCutLeavesARepairableVolume`).
+- **One command's cost** (S03): virtio-blk stamps each command's steps (`drivers/virtioblk/timing.go`), and `make disk-bench` times single commands on every interface (`cmd/kernel/diskbench_small.go`). A command took exactly a tick because two wake-ups waited for one: `sched_kick` now marks its own idle CPU kicked (BUG-0196), and `driver.Serve` yields after each interrupt so the goroutine it readied runs (BUG-0197). What is left is QEMU's own work (RISKS R-11).
+
+`make fs-bench`'s judged steps (create, write, chmod, touch, mkdir, unlink, untar, rmtree) take 0.4 times `/tmp`'s time on ext2 under KVM (2.2 to 5.6 before), and `make bash-bench`'s `tar xzf` of Lua 2.6 s (9.3 before).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

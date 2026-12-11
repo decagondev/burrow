@@ -89,12 +89,39 @@ func (c *Cache) writeDirty() error {
 		if err := c.w.WriteSectors(idx[0]*c.perChunk, buf); err != nil {
 			return err // these and the rest stay dirty
 		}
+		c.flushed++
 		for _, i := range idx[:n] {
 			delete(c.dirty, i)
 		}
 		idx = idx[n:]
 	}
 	c.trim()
+	return nil
+}
+
+// readBig reads buf at lba from the disk, past the cache, without holding
+// c.mu. In write-back mode the chunks still dirty are copied over it; if a
+// flush wrote some meanwhile (BUG-0198), they are no longer dirty but the
+// disk read may have come before their write, so it is read again under
+// c.mu, where no flush can run.
+func (c *Cache) readBig(lba uint64, buf []byte) error {
+	if !c.writeBack {
+		return c.d.ReadSectors(lba, buf)
+	}
+	c.mu.Lock()
+	seen := c.flushed
+	c.mu.Unlock()
+	if err := c.d.ReadSectors(lba, buf); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.flushed != seen {
+		if err := c.d.ReadSectors(lba, buf); err != nil {
+			return err
+		}
+	}
+	c.overlay(lba, buf) // chunks the disk does not have yet
 	return nil
 }
 

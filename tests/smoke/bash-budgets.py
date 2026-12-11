@@ -18,8 +18,10 @@ NAMES = ["bash-start", "fork-wait", "gnu-pipeline", "tar-xzf"]
 BUDGETS = {
     # Measured 2026-12-10 under KVM, four CPUs, beside a 16-thread host:
     # 0.88x, 2.52x, 2.53x and 18.3x (tar xzf writes about 1,400 small files
-    # to ext2, RISKS R-11); about 1.6 times that.
-    "kvm": {"bash-start": 1.5, "fork-wait": 4, "gnu-pipeline": 4, "tar-xzf": 30},
+    # to ext2, RISKS R-11); about 1.6 times that. W47-S04 (2026-12-11, ext2's
+    # metadata written back at the sync, BUG-0196, BUG-0197): 0.97x, 2.21x,
+    # 1.85x and 4.88x (tar xzf 2.6 s, 9.3 s before); tar-xzf about twice that.
+    "kvm": {"bash-start": 1.5, "fork-wait": 4, "gnu-pipeline": 4, "tar-xzf": 10},
 }
 LINE = re.compile(r"bench: (\S+) (\d+)\s*$")  # bash may put ESC [ ? 2004 l first
 

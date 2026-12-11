@@ -19,11 +19,12 @@ import sys
 # gtkbench 3159 and 366 ms, node -e 0 4800 and 210, the read 3890 and 330
 # (busybox cat's small reads: a system call each); under TCG 10634 and 9055,
 # 15850 and 6900, 10510 and 5270 (there a start is mostly emulated CPU
-# time, relocating libraries, so the cache saves less).
+# time, relocating libraries, so the cache saves less). W47-S04 (2026-12-11)
+# under KVM: warm 215, 90 and 180 ms; the KVM budgets about twice those.
 BUDGETS = {
-    'gtk': ({'kvm': (1000, 3.0), 'tcg': (13000, 1.05)}, "gtkbench's first frame"),
-    'node': ({'kvm': (600, 3.0), 'tcg': (10000, 1.5)}, 'node -e 0'),
-    'read': ({'kvm': (700, 3.0), 'tcg': (8000, 1.5)}, "a read of ICU's 33 MB data file"),
+    'gtk': ({'kvm': (500, 3.0), 'tcg': (13000, 1.05)}, "gtkbench's first frame"),
+    'node': ({'kvm': (250, 3.0), 'tcg': (10000, 1.5)}, 'node -e 0'),
+    'read': ({'kvm': (400, 3.0), 'tcg': (8000, 1.5)}, "a read of ICU's 33 MB data file"),
 }
 
 

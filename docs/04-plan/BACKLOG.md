@@ -425,7 +425,7 @@ Why: more functionality than busybox's applets give (bash's arrays, `[[ ]]`, pro
 - Later: zsh · fish 4 (Rust, with the rustup toolchain of E42) · `chsh` and `/etc/shells` for other users' choices.
 
 ## E46 Fast small files on ext2
-*Exit: creating, changing and removing small files on ext2 costs about what Burrow's memory file system costs, and every ext2 test still ends `e2fsck`-clean.* [W47 (the user, 2026-12-10: before .NET); planned the same day: `docs/04-plan/waves/WAVE-47-ext2-speed.md`]
+*Exit: creating, changing and removing small files on ext2 costs about what Burrow's memory file system costs, and every ext2 test still ends `e2fsck`-clean.* [W47 (the user, 2026-12-10: before .NET); planned the same day: `docs/04-plan/waves/WAVE-47-ext2-speed.md`; done 2026-12-11 (M47)]
 
 Why: measured 2026-12-10 under KVM, about 90% of a small file's time on ext2 is synchronous metadata writes, three to five per file at about 2.3 ms each: 500 unlinks take 9.4 s on ext2 and 1.4 s in `/tmp`. Unpacks, builds, package installs and every port's test suite pay it (RISKS R-11).
 

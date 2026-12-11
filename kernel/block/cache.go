@@ -40,6 +40,7 @@ type Cache struct {
 	writeBack bool            // W47-S02: small writes wait for Flush
 	dirty     map[uint64]bool // chunks newer than the disk; never evicted
 	maxDirty  int             // more dirty chunks than this are written at once
+	flushed   uint64          // BUG-0198: runs writeDirty has written, ever
 }
 
 type chunk struct {
@@ -66,15 +67,7 @@ func (c *Cache) ReadSectors(lba uint64, buf []byte) error {
 		return err
 	}
 	if len(buf) > CacheBypassBytes {
-		if err := c.d.ReadSectors(lba, buf); err != nil {
-			return err
-		}
-		if c.writeBack {
-			c.mu.Lock()
-			c.overlay(lba, buf) // chunks the disk does not have yet
-			c.mu.Unlock()
-		}
-		return nil
+		return c.readBig(lba, buf)
 	}
 	ss := uint64(c.d.SectorSize())
 	end := lba + uint64(len(buf))/ss
