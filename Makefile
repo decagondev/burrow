@@ -3636,6 +3636,8 @@ tether-bench: $(BUILD)/go-dev-rndis.img
 # The disks' speed (W23-S04, not in make test): the kernel writes and reads
 # 64 MiB of a scratch disk at boot (kargs diskbench=), on IDE then virtio,
 # AHCI and NVMe (W27-S02); tests/smoke/disk-budgets.py wants each no slower than IDE.
+# W47-S03: each boot also times single 4 KiB commands; IDE's boot gets 900 s
+# (its writes took 6 minutes for the 64 MiB under KVM in December, BUG-0066).
 $(BUILD)/go-diskbench-%.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd.tar
 	echo diskbench=$* > $(BUILD)/kargs-diskbench-$*.txt
 	$(MKIMAGE_GO) -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar \
@@ -3643,7 +3645,7 @@ $(BUILD)/go-diskbench-%.img: $(BOOT_PARTS) $(BUILD)/kernel.elf $(BUILD)/initrd.t
 disk-bench: $(BUILD)/go-diskbench-hdb.img $(BUILD)/go-diskbench-vda.img $(BUILD)/go-diskbench-sda.img $(BUILD)/go-diskbench-nvme0n1.img
 	rm -f $(BUILD)/bench.img && truncate -s 80M $(BUILD)/bench.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call ide_drive,$(BUILD)/bench.img,1)" \
-		tests/smoke/smoke.sh $(BUILD)/go-diskbench-hdb.img tests/smoke/expect/disk-bench.txt 300 tests/smoke/keys/disk-bench.keys
+		tests/smoke/smoke.sh $(BUILD)/go-diskbench-hdb.img tests/smoke/expect/disk-bench.txt 900 tests/smoke/keys/disk-bench.keys
 	cp $(OUT)/smoke-disk-bench.log $(BUILD)/disk-bench-ide.log
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call virtio_drive,$(BUILD)/bench.img)" \
 		tests/smoke/smoke.sh $(BUILD)/go-diskbench-vda.img tests/smoke/expect/disk-bench.txt 300 tests/smoke/keys/disk-bench.keys

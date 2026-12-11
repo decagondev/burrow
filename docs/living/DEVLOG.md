@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-11 — W47-S03: one disk command's cost
+Did:       virtio-blk stamps each command's steps (`drivers/virtioblk/timing.go`), and `make disk-bench` times single 4 KiB commands on every interface (`cmd/kernel/diskbench_small.go`). Nearly every virtio command took exactly 1 ms under KVM, 128 us when polled: two wake-ups waited for the nucleus's tick. BUG-0196: `sched_kick` never kicked its own idle CPU, so an interrupt that readied a thread there returned into the idle poll and halted. BUG-0197: `driver.Serve`'s locked goroutine kept its P while blocking in `irq_wait`, with the waiter in the P's runnext. Both fixed: the median is 151 us with the image in WSL (507 on `/mnt/c`), 64 MiB written at 300 MiB/s (108) and read at 352 (124); AHCI 1,002 to 452 us. `disk-budgets.py` holds the wake step and AHCI's median.
+Surprise:  Either fix alone changed nothing: each hid the other. The first self-kick kept every sleeper CPU 0's tick woke on CPU 0, and only `smp_migration` under OVMF noticed. IDE writes are five times slower than in November, with or without the fixes (BUG-0066). A nanosleep spin in the shim, tried first, did nothing.
+Learned:   A latency that is exactly the tick is a missed wake-up, not a slow device; stamp the steps before guessing.
+Suite:     `make ACCEL=kvm test-par`: 196 jobs, 6 failed (181 min, host load 7-8): uefi-ktest's `smp_migration` on four CPUs (the self-kick above, fixed; ktest and uefi-ktest then passed three times running), and five on one CPU (the sleep self-test, a 120 s wait, a screen check) that passed alone.
+Next:      S04, M47.
+Links:     BUG-0196, BUG-0197, BUG-0066, RISKS R-11
+
 ## 2026-12-10 — W47-S02: write-back metadata
 Did:       `block.Cache` gained a write-back mode (`cachewb.go`): small writes wait in dirty 4 KiB chunks, never evicted, and `Flush` writes them sorted and merged before flushing the disk; a writable ext2 mounts through it, so inodes and directory blocks reach the disk at ext2's `Sync`. ext2's host tests now run through it, with a power-cut test that `e2fsck` repairs. fs-bench's judged steps went from 2.2 times `/tmp` to 0.3 times; create, chmod, touch, mkdir, unlink and rmtree write nothing until the sync.
 Surprise:  The cache's own trimming evicted the chunk a write had just filled when every other chunk was dirty; trimming now happens after the caller has used the chunk. And one ext2 test read the disk through a second mount without a sync.

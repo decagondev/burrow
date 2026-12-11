@@ -166,6 +166,11 @@ func Serve(line hal.IRQLine, handle func()) <-chan struct{} {
 		for line.Wait() == nil {
 			handle()
 			line.Ack()
+			// W47-S03: a goroutine handle readied sits on this P, and this
+			// locked thread is about to block in Wait with the P held; only
+			// sysmon would take the P back, at the nucleus's next tick. A
+			// yield hands the P on so the readied goroutine runs now.
+			runtime.Gosched()
 		}
 	}()
 	return done

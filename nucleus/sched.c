@@ -104,7 +104,17 @@ static uint32_t smt_fill(uint32_t core[SMP_MAX_CPUS], uint8_t busy[SMP_MAX_CPUS]
 
 /* Of the idle CPUs that may run t, one on an idle core first (BUG-0127). */
 void sched_kick(const struct thread *t) {
-    uint32_t self = this_cpu()->index, core[SMP_MAX_CPUS];
+    struct percpu *me = this_cpu();
+    if (me->idle && me->current == me->idle && sched_can_run_on(t, me->index) &&
+        !__atomic_exchange_n(&me->kicked, 1, __ATOMIC_SEQ_CST)) {
+        /* W47-S03: an interrupt on an idle CPU woke t; its idle loop looks
+         * again at once (polling or halted after the interrupt), so t runs
+         * here with no IPI rather than at the next tick. Only the first:
+         * when CPU 0's tick wakes several sleepers, the others go to other
+         * idle CPUs as before (kicked counts this CPU as busy). */
+        return;
+    }
+    uint32_t self = me->index, core[SMP_MAX_CPUS];
     uint8_t busy[SMP_MAX_CPUS], cand[SMP_MAX_CPUS];
     uint32_t n = smt_fill(core, busy);
     for (uint32_t i = 0; i < n; i++)

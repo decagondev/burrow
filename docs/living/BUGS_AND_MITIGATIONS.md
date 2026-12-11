@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0197: A goroutine an interrupt handler readied waited for sysmon, up to a tick
+- Found: 2026-12-11, W47-S03, with BUG-0196 fixed: virtio-blk's steps moved the 1 ms from the interrupt to the waiter: the line goroutine ran within 170 us of the device's answer, but the goroutine its channel send readied ran 830 us later.
+- Severity: major (every driver's interrupt that readies a goroutine: each disk command and each received packet waited up to a millisecond).
+- Root cause: `driver.Serve`'s goroutine is locked to its OS thread (ADR-0005). A goroutine its handler readies goes to this P's `runnext`; the locked goroutine then blocks in `irq_wait` with the P still in its system call, and only sysmon takes such a P back. Sysmon's naps are nanosleeps, and a sleeping nucleus thread wakes at CPU 0's tick, so the readied goroutine ran at the next millisecond. (A shorter nanosleep spinning on the clock changed nothing: sysmon backs off to naps of a millisecond and more when the system is quiet.)
+- Fix: `driver.Serve` yields (`runtime.Gosched`) after each interrupt's ack, which hands the P to a thread that runs the readied goroutine at once (`kernel/driver/driver.go`).
+- Regression: `make disk-bench` (`tests/smoke/disk-budgets.py` under KVM): virtio-blk's wake step must stay under 150 us (251 us without the fixes, 69 with them) and AHCI's median single 4 KiB command under 800 us (1,002 us without, 452 with).
+
+### BUG-0196: An interrupt that woke a thread on an idle CPU left it for the next tick
+- Found: 2026-12-11, W47-S03: `make disk-bench`'s new single-command timing: under KVM nearly every virtio-blk command took 1 ms (p10 984 us, p50 1,001 us) with the interrupt, but 128 us when the driver polled the used ring; the driver's steps put 950 us between the notify and the interrupt goroutine running.
+- Severity: major (every wake-up from an interrupt on an idle CPU with no other idle CPU free: disks, network, input).
+- Root cause: `sched_kick` (`nucleus/sched.c`) tells another idle CPU about a woken thread, never the CPU it runs on ("its own idle loop finds t"). But an interrupt that arrives while that CPU's idle loop polls for a kick (`idle_wait`, 200 us) returns into the poll, which looks only at its `kicked` flag; when no other CPU was idle the woken thread waited until the poll ended, the CPU halted, and the next interrupt, the 1 ms tick, came.
+- Fix: `sched_kick` sets its own CPU's `kicked` flag when that CPU is idle and may run the thread, so its idle loop looks again at once, with no IPI; only when the flag was not already set, so when CPU 0's tick wakes several sleepers the others still go to other idle CPUs (the first try kept them all on CPU 0, and `uefi-ktest`'s `smp_migration` on four CPUs failed: no mover ever changed CPU).
+- Regression: as BUG-0197's (with either fix alone virtio's median stayed at 1,001 us); the ktests' `sched` and `smp` suites (`smp_migration`) in `make test`, under SeaBIOS and OVMF.
+
 ### BUG-0195: readlinkat with an empty name did not read an O_PATH descriptor's link
 - Found: 2026-12-09, W46-S05: diffutils' `no-dereference` test; `diff -r --no-dereference` said "No such file or directory" for every symbolic link in the trees where the host's says "Symbolic links 'a' -> 'x' and 'b' -> 'y' differ".
 - Severity: minor (programs that name a link by an `O_PATH|O_NOFOLLOW` descriptor, as gnulib's directory walks do, could not read it).
@@ -733,6 +747,7 @@ flowchart LR
 - Mitigation: `python-smoke`'s ext2 home is on virtio-blk.
 - More (W29-S06, `make python-bench` under KVM on four CPUs): with the PYDATA and PYTESTS disks on IDE, `python3 -c pass` takes 1.32-1.35 s (0.69-0.77 on virtio-blk) and a pool of four workers is 1.93-2.01 times faster than one (3.03-3.89 on virtio-blk), in three runs each, though the pool's workers read nothing from the disk while they are timed. So the IDE path costs CPU time elsewhere too, not only its own commands' latency; `python-bench` and `python-demo-smoke` put their disks on virtio-blk.
 - Next: time one command with `/dev/lattrace`-style stamps; try waiting on the IDE interrupt instead of polling; look for a thread spinning while the pool runs (the hang dump's thread list, or `top`).
+- More (W47-S03, 2026-12-11, `make disk-bench` under KVM): IDE's writes are now 0.2 MiB/s (6 minutes for the 64 MiB; 1.1 MiB/s on 2026-11-06), a single 4 KiB write 22-24 ms, reads 0.5 ms, with the image on `/mnt/c` or on WSL's own disk alike and with or without BUG-0196's and BUG-0197's fixes. `drivers/ata` polls the status port for every sector, each poll an exit; what slowed it since November is not known. disk-bench's IDE boot has 900 s.
 
 ### BUG-0062: Beside busy workers on one CPU, a system call's round trip can take over 10 ms
 - Found: 2026-11-21, checking BUG-0059's fix: `python-smoke` with its five files at once (`-j0`) on one CPU under KVM still fails `test_epoll`'s 10 ms limits in about four runs of five, with each version of the scheduler (three, four and five of five).

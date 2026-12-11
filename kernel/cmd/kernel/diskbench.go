@@ -67,5 +67,5 @@ func benchDisk(log *klog.Logger, name string) error {
 	mibps := func(t time.Duration) float64 { return float64(benchBytes>>20) / t.Seconds() }
 	log.Infof("%s: write %d MiB in %v (%.1f MiB/s), read in %v (%.1f MiB/s)", name, benchBytes>>20,
 		wrote.Round(time.Millisecond), mibps(wrote), read.Round(time.Millisecond), mibps(read))
-	return nil
+	return benchSmall(log, name, w) // W47-S03
 }

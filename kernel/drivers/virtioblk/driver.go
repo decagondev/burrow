@@ -61,6 +61,7 @@ func start(env *driver.Env, dev pci.Device, name string) error {
 	}
 	virtiopci.Serve(env, dev, "virtioblk", d.Interrupt)
 	block.Register(name, d.Device())
+	byName.Store(name, d)
 	mode := "read-write"
 	if d.ReadOnly {
 		mode = "read-only"

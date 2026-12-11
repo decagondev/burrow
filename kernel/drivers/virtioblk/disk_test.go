@@ -17,6 +17,7 @@ type fakeDisk struct {
 	image   []byte
 	badLBA  int64 // a request touching it fails with IOERR (-1: none)
 	flushes atomic.Int32
+	noIRQ   atomic.Bool // W47-S03: answer without the interrupt
 	disk    *Disk
 }
 
@@ -65,7 +66,9 @@ func (f *fakeDisk) serve(uint16) {
 		f.Use(0, heads[i], written+1)
 	}
 	f.mu.Unlock()
-	f.disk.Interrupt()
+	if !f.noIRQ.Load() {
+		f.disk.Interrupt()
+	}
 }
 
 func TestConformance(t *testing.T) {
@@ -125,5 +128,32 @@ func TestIOErrorAndReadOnly(t *testing.T) {
 	}
 	if err := ro.disk.WriteSectors(0, make([]byte, sectorBytes)); err == nil {
 		t.Error("a read-only device took a write")
+	}
+}
+
+// W47-S03: a polling disk finds its answers with no interrupt, and every
+// finished request adds its steps.
+func TestStepsAndPolling(t *testing.T) {
+	f := newFakeDisk(t, 64, featFlush)
+	f.noIRQ.Store(true)
+	f.disk.SetPolling(true)
+	buf := make([]byte, 8*sectorBytes)
+	if err := f.disk.ReadSectors(0, buf); err != nil {
+		t.Fatalf("a polled read: %v", err)
+	}
+	if err := f.disk.Flush(); err != nil {
+		t.Fatalf("a polled flush: %v", err)
+	}
+	if st := f.disk.Steps(); st.Count != 2 || st.Submit < 0 || st.Device < 0 || st.Wake < 0 {
+		t.Errorf("steps after two polled requests: %+v", st)
+	}
+	f.noIRQ.Store(false)
+	f.disk.SetPolling(false)
+	f.disk.ResetSteps()
+	if err := f.disk.WriteSectors(4, buf); err != nil {
+		t.Fatal(err)
+	}
+	if st := f.disk.Steps(); st.Count != 1 {
+		t.Errorf("steps after one request with the interrupt: %+v", st)
 	}
 }

@@ -12,7 +12,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"burrow/kernel/block"
@@ -58,7 +60,9 @@ type Disk struct {
 	ReadOnly  bool
 	CanFlush  bool
 	BlockSize uint32
-	Requests  uint64 // requests the device finished (the log, tests)
+	Requests  uint64      // requests the device finished (the log, tests)
+	steps     stepSums    // W47-S03: timing.go
+	polling   atomic.Bool // W47-S03: the bench looks for answers itself
 }
 
 type slot struct {
@@ -68,6 +72,8 @@ type slot struct {
 	data   [][]byte
 	dataPA []uint64
 	done   chan uint8
+	// kicked and answered stamp the notify and the used ring seen (now()).
+	kicked, answered int64
 }
 
 // New sets the device up: features, capacity, the request queue and its slots.
@@ -137,15 +143,22 @@ func (d *Disk) Interrupt() bool {
 	if d.dev.ReadISR() == 0 {
 		return false
 	}
+	d.reap()
+	return true
+}
+
+// reap answers every request the used ring returned.
+func (d *Disk) reap() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for {
 		head, _, ok := d.q.Used()
 		if !ok {
-			return true
+			return
 		}
 		if s := d.byHead[head]; s != nil {
 			d.Requests++
+			s.answered = now()
 			s.done <- s.hdr[16]
 		}
 	}
@@ -155,6 +168,7 @@ func (d *Disk) Interrupt() bool {
 // or written from (reqOut); a flush has no data.
 func (d *Disk) do(typ uint32, lba uint64, buf []byte) error {
 	s := <-d.free
+	start := now()
 	le.PutUint32(s.hdr[0:], typ)
 	le.PutUint32(s.hdr[4:], 0)
 	le.PutUint64(s.hdr[8:], lba)
@@ -177,13 +191,13 @@ func (d *Disk) do(typ uint32, lba uint64, buf []byte) error {
 	d.mu.Lock()
 	d.q.Offer(s.head)
 	d.dev.Kick(d.q)
+	s.kicked = now()
 	d.mu.Unlock()
-	var st uint8
-	select {
-	case st = <-s.done:
-	case <-time.After(waitMax):
+	st, ok := d.wait(s)
+	if !ok {
 		return fmt.Errorf("virtioblk: request at sector %d not answered in %v", lba, waitMax) // the slot stays lost
 	}
+	d.steps.add(start, s.kicked, s.answered, now())
 	defer func() { d.free <- s }()
 	if st != statusOK {
 		return fmt.Errorf("virtioblk: sector %d: device status %d", lba, st)
@@ -194,6 +208,27 @@ func (d *Disk) do(typ uint32, lba uint64, buf []byte) error {
 		}
 	}
 	return nil
+}
+
+// wait returns s's status once the device answered; false after waitMax.
+func (d *Disk) wait(s *slot) (uint8, bool) {
+	if d.polling.Load() {
+		for deadline := now() + int64(waitMax); now() < deadline; runtime.Gosched() {
+			d.reap()
+			select {
+			case st := <-s.done:
+				return st, true
+			default:
+			}
+		}
+		return 0, false
+	}
+	select {
+	case st := <-s.done:
+		return st, true
+	case <-time.After(waitMax):
+		return 0, false
+	}
 }
 
 func (d *Disk) SectorSize() int { return sectorBytes }
