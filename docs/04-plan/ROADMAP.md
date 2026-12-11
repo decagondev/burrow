@@ -52,7 +52,7 @@
 | M45 | Java | the full JDK 25 compiles, runs and serves on Burrow with every collector, Maven builds and tests a project offline, a Swing program works in dwm, and OpenJDK's listed jtreg tests pass as on the host or each difference is named (done 2026-12-08, E36.F02; `waves/WAVE-45-java.md`) | W45 |
 | M46 | Bash and a GNU userland | burrow logs in to bash with GNU's tools ahead of busybox, which stays `/bin/sh`; bash's and the GNU tools' own test suites pass as on the host or each difference is named (done 2026-12-10, E45; `waves/WAVE-46-bash-gnu.md`) | W46 |
 | M47 | Fast small files on ext2 | creating, changing and removing small files on ext2 within twice Burrow's memory file system: inode and directory blocks wait for the sync and reach the disk in sorted runs; `make fs-bench`, `tar xzf` within a third of W46's time (done 2026-12-11, E46; `waves/WAVE-47-ext2-speed.md`) | W47 |
-| M48 | .NET | `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, a Kestrel server the host fetches from (pencilled in, E36.F03) | W48 |
+| M48 | .NET | the .NET 10 SDK builds, tests and runs C# and F# from the host's NuGet feed, Kestrel serves the host, PowerShell runs scripts, an Avalonia program in dwm, dotnet/runtime's listed tests as on the host (planned 2026-12-11, E36.F03; `waves/WAVE-48-dotnet.md`) | W48 |
 | M49 | Rust | `rustc` and `cargo` on Burrow build a real project offline on every CPU and run its tests as the host does (pencilled in, E42) | W49 |
 
 ```mermaid
