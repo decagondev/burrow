@@ -8,7 +8,9 @@ package proc
 // something happened; EPOLLONESHOT disarms an item after one report. The
 // Go runtime's network poller is the first user. A blocked wait also wakes
 // on epoll_ctl ADD/MOD (the epoll's own change channel), so an item added by
-// another thread is seen at once (BUG-0022). A blocked wait counts as a
+// another thread is seen at once (BUG-0022). An item is its fd and open file:
+// one whose file was closed is gone even before a wait drops it, so the fd's
+// number may be added again (BUG-0200). A blocked wait counts as a
 // reader of every terminal it waits on for input, as poll's does, so the
 // console hands it keys (BUG-0084: Node's REPL, libuv's loop over the
 // console). Docs: WAVE-12-ports.md.
@@ -121,6 +123,10 @@ func sysEpollCtlFn(p *Process, a [6]uint64) (int64, bool) {
 	ep.mu.Lock()
 	defer ep.mu.Unlock()
 	it, exists := ep.items[fd]
+	if exists && it.file != f { // BUG-0200: a closed file's item, its number reused
+		delete(ep.items, fd)
+		exists = false
+	}
 	switch {
 	case a[1] == epollCtlAdd && exists:
 		return ok(-int64(syscall.EEXIST))

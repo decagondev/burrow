@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0200: epoll_ctl refused to add a reused descriptor number while a closed file's item stayed
+- Found: 2026-12-12, W48-S02's suite: dotnet-smoke on one CPU only (and every time alone): `dotnet new xunit`'s restore failed with "Unknown socket error (10.0.2.2:<port>)" for a dozen of NuGet's downloads from the host's feed. Burrow's strace (`--seccomp-bpf`, only connect, getsockopt, poll and close) showed every such socket connected with EINPROGRESS and closed at once by the same thread, with none of .NET's completion calls between; the feed had served the others.
+- Severity: major (any program that closes a descriptor it watches with epoll and gets its number back: the next `EPOLL_CTL_ADD` failed with EEXIST, or a MOD changed the dead item; .NET's sockets register lazily, and .NET has no socket error for EEXIST).
+- Root cause: an epoll's items are keyed by descriptor number, and a closed file's item is only dropped by the next wait's scan (W12-S02). `epoll_ctl` looked the number up and said EEXIST for ADD, or changed the stale item for MOD, even though the descriptor now held another file. On four CPUs .NET's epoll thread usually scanned first; on one, the new socket was added before.
+- Fix: an item whose file is not the descriptor's file is gone before `epoll_ctl` decides (`kernel/proc/epoll.go`), as Linux keys an item by its file and descriptor and drops it when the file is closed.
+- Regression: `kernel/proc` `TestBUG0200EpollAddReusedFD` (it fails without the fix); dotnet-smoke on one CPU.
+
 ### BUG-0199: A shared file mapping changed before its first touch lost what was written to it
 - Found: 2026-12-11, W48-S02: `dotnet build` on Burrow failed with NETSDK1029, the SDK's copy of its apphost lacking the placeholder it patches. Burrow's strace showed the SDK (without memfd, which it ruled out after `uname`) make the copy in a removed file in `/tmp`: `ftruncate` to 78,224 bytes, `mmap` shared, `madvise(MADV_DONTFORK)`, `pread` of the apphost into the mapping, `msync`, `munmap`, then a second mapping searched in memory: zeros.
 - Severity: major (bytes written through a writable `MAP_SHARED` mapping of a file, lost silently; any program that changes such a mapping's advice, protection or place before touching it).
