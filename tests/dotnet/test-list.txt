@@ -1,0 +1,32 @@
+# test-list.txt - dotnet/runtime's library test projects run on the host
+# and on Burrow (W48-S03..S05), each a directory under src/libraries of the
+# runtime at the SDK's commit (scripts/dotnet-tests.sh) holding one
+# *.Tests.csproj; the part (S04: runtime, S05: io and net) is the second
+# word, for DOTNET_TESTS_PART. Docs: docs/04-plan/waves/WAVE-48-dotnet.md.
+System.Runtime/tests/System.Runtime.Tests runtime
+System.Runtime/tests/System.Runtime.Extensions.Tests runtime
+System.Runtime/tests/System.Threading.Tasks.Tests runtime
+System.Runtime/tests/System.Threading.Timer.Tests runtime
+System.Runtime/tests/System.Globalization.Tests runtime
+System.Runtime/tests/System.Text.Encoding.Tests runtime
+System.Runtime/tests/System.Runtime.InteropServices.RuntimeInformation.Tests runtime
+System.Threading/tests runtime
+System.Threading.Thread/tests runtime
+System.Threading.Channels/tests runtime
+System.Collections.Concurrent/tests runtime
+System.Diagnostics.Process/tests runtime
+System.Console/tests runtime
+System.Runtime.InteropServices/tests/System.Runtime.InteropServices.UnitTests runtime
+System.Security.Cryptography/tests runtime
+System.Text.RegularExpressions/tests/FunctionalTests runtime
+Microsoft.Win32.Primitives/tests runtime
+System.Runtime/tests/System.IO.Tests io
+System.Runtime/tests/System.IO.FileSystem.Tests io
+System.IO.FileSystem.Watcher/tests io
+System.IO.MemoryMappedFiles/tests io
+System.IO.Pipes/tests io
+System.IO.Compression/tests io
+System.Net.Sockets/tests/FunctionalTests net
+System.Net.Http/tests/FunctionalTests net
+System.Net.NameResolution/tests/FunctionalTests net
+System.Net.NetworkInformation/tests/FunctionalTests net

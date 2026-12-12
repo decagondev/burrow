@@ -10,7 +10,10 @@
 # (make gcc), as they will on Burrow in W45-W47. The one thing built here is
 # OpenSSL shared (W29's pinned 3.5.9, with W30's cross GCC) into
 # $RUNTIMES_CACHE/root/lib: the .NET SDK loads libssl.so.3 at start and
-# aborts without one ("No usable version of libssl was found").
+# aborts without one ("No usable version of libssl was found"). Its legacy
+# provider goes to lib/ossl-modules (W48-S03): .NET loads it for DES, RC2
+# and old PFX files, as Alpine ships it; OPENSSL_MODULES names the folder,
+# since the library's built-in one is this build's.
 # Never writes outside $RUNTIMES_CACHE and <out>.
 # Docs: docs/04-plan/waves/WAVE-44-runtime-groundwork.md (S02).
 #
@@ -69,14 +72,15 @@ fi
 
 ssl_tar="openssl-$OPENSSL.tar.gz"
 fetch "$ssl_tar" "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL/$ssl_tar" sha256sum "$OPENSSL_SHA256"
-if [ ! -f "$ROOT/lib/libssl.so.3" ]; then
+if [ ! -f "$ROOT/lib/ossl-modules/legacy.so" ]; then
   [ -x "$X-gcc" ] || { echo "runtimes: no $X-gcc (make gcc builds W30's cross toolchain)"; exit 1; }
   log="$CACHE/openssl.log"
   rm -rf "$CACHE/openssl-$OPENSSL" && tar -C "$CACHE" -xzf "$CACHE/dl/$ssl_tar"
   (cd "$CACHE/openssl-$OPENSSL" && ./Configure linux-x86_64 shared no-tests no-docs \
       --prefix="$CACHE/openssl" --libdir=lib --openssldir=/etc/ssl CC="$X-gcc" AR="$X-ar" -O2 > "$log" 2>&1 &&
     make -j"$(nproc)" >> "$log" 2>&1 && make install_sw >> "$log" 2>&1) || { echo "runtimes: OpenSSL failed; see $log"; exit 1; }
-  mkdir -p "$ROOT/lib" && cp -L "$CACHE/openssl/lib/libssl.so.3" "$CACHE/openssl/lib/libcrypto.so.3" "$ROOT/lib/"
+  mkdir -p "$ROOT/lib/ossl-modules" && cp -L "$CACHE/openssl/lib/libssl.so.3" "$CACHE/openssl/lib/libcrypto.so.3" "$ROOT/lib/"
+  cp -L "$CACHE/openssl/lib/ossl-modules/legacy.so" "$ROOT/lib/ossl-modules/"
   rm -rf "$CACHE/openssl-$OPENSSL" "$CACHE/openssl"
 fi
 
