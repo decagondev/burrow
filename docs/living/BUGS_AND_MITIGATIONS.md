@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0199: A shared file mapping changed before its first touch lost what was written to it
+- Found: 2026-12-11, W48-S02: `dotnet build` on Burrow failed with NETSDK1029, the SDK's copy of its apphost lacking the placeholder it patches. Burrow's strace showed the SDK (without memfd, which it ruled out after `uname`) make the copy in a removed file in `/tmp`: `ftruncate` to 78,224 bytes, `mmap` shared, `madvise(MADV_DONTFORK)`, `pread` of the apphost into the mapping, `msync`, `munmap`, then a second mapping searched in memory: zeros.
+- Severity: major (bytes written through a writable `MAP_SHARED` mapping of a file, lost silently; any program that changes such a mapping's advice, protection or place before touching it).
+- Root cause: `madvise`'s `adviseAreas`, `mprotect`'s `reprotect` and `mremap`'s `move` cut the old area with `cutAreas`, which drops the holds of objects no area maps any more (BUG-0039), and only then put the changed parts back. An untouched mapping (no page yet holding the object) left its file's shared object (W43-S01, `mapshared.go`) with only the contents' own hold for that moment: `unmapped` wrote it back and freed it, and the new area mapped the dead object; pages filled after it never reached the file.
+- Fix: `areasWithout` (`kernel/proc/area.go`) is the cut without the holds; the three callers put their parts back and hold once (`holdAreasLocked`), so an object mapped before and after is never let go in between.
+- Regression: `kernel/proc` `TestBUG0199MapSharedRemovedFile` (.NET's sequence) and `TestBUG0199ReprotectSharedFile` (mprotect and mremap), which fail without the fix; dotnet-smoke's build.
+
 ### BUG-0198: A big read a sync overtook returned a block's old contents
 - Found: 2026-12-11, W47-S04's suite: go-demo-smoke on four CPUs: `go test ./audit` on Burrow failed to link, the linker naming `crypto/internal/fips140/aes/gcm`'s assembly functions undefined. The package's archive in Go's build cache (taken out of the root image with debugfs) held its Go object whole, then zeros from its end (byte 225,978, inside block 55) to the end of that block, then the assembly objects' later blocks intact. It passed alone.
 - Severity: critical (a file read could return data older than a write already made, silently; ext2 volumes since W47-S02).

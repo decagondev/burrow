@@ -89,6 +89,16 @@ func (m *Mem) reserve(a area) error {
 
 // cutAreas removes [lo, hi) from every area, splitting where needed (m.mu held).
 func (m *Mem) cutAreas(lo, hi uint64) {
+	m.areas = m.areasWithout(lo, hi)
+	m.holdAreasLocked() // BUG-0039: an object no area maps any more is let go
+}
+
+// areasWithout is m's areas with [lo, hi) removed, holding nothing yet: a
+// caller putting changed parts back (reprotect, adviseAreas, move) holds
+// once after, or an object its untouched parts alone map would be let go
+// and written back in between, and the parts would map a dead object
+// (BUG-0199: .NET's madvise(MADV_DONTFORK) on a fresh shared mapping).
+func (m *Mem) areasWithout(lo, hi uint64) []area {
 	var out []area
 	for _, a := range m.areas {
 		if a.end <= lo || a.start >= hi {
@@ -102,8 +112,7 @@ func (m *Mem) cutAreas(lo, hi uint64) {
 			out = append(out, a.slice(hi, a.end))
 		}
 	}
-	m.areas = out
-	m.holdAreasLocked() // BUG-0039: an object no area maps any more is let go
+	return out
 }
 
 // areaAt is the area holding va (m.mu held).
@@ -126,8 +135,7 @@ func (m *Mem) reprotect(lo, hi uint64, prot Prot, none bool) {
 			inside = append(inside, part)
 		}
 	}
-	m.cutAreas(lo, hi)
-	m.areas = append(m.areas, inside...)
+	m.areas = append(m.areasWithout(lo, hi), inside...)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
 	m.holdAreasLocked()
 }

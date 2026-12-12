@@ -115,8 +115,7 @@ func (m *Mem) adviseAreas(lo, hi uint64, set func(*area)) {
 			inside = append(inside, part)
 		}
 	}
-	m.cutAreas(lo, hi)
-	m.areas = append(m.areas, inside...)
+	m.areas = append(m.areasWithout(lo, hi), inside...) // hold once (BUG-0199)
 	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
 	m.holdAreasLocked()
 }
