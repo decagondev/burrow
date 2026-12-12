@@ -3,7 +3,7 @@ package procfs
 // task.go - /proc/<pid>/task/ (W23-S02): a directory per thread with its
 // own stat, status and comm, which carry that thread's id, state and CPU
 // time and the process's everything else, as Linux's do, and since W35-S06
-// a mem (BUG-0123). Docs:
+// a mem (BUG-0123), since W48-S02 maps and auxv. Docs:
 // WAVE-23-proc-virtio.md.
 
 import (
@@ -14,8 +14,9 @@ import (
 )
 
 // taskFiles are the files in every task/<tid>/; mem (BUG-0123: gdb opens a
-// thread's) is opened by kernel/proc like the process's.
-var taskFiles = []string{"comm", "stat", "status", "mem"}
+// thread's) is opened by kernel/proc like the process's; maps and auxv are
+// the process's (W48-S02: gdb reads the thread's maps once auxv is there).
+var taskFiles = []string{"comm", "stat", "status", "mem", "maps", "auxv"}
 
 const inoTask = 1 << 62 // task inodes: pid, tid and file above this
 

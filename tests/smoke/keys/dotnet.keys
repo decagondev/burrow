@@ -1,0 +1,23 @@
+# .NET on Burrow (W48-S02, make dotnet-smoke): burrow logs in on the screen
+# console of go-unix.img (a fresh ext2 root; DOTNETDATA at /opt/dotnet;
+# DOTNETTESTS at /mnt) and runs check.sh with the host's NuGet feed
+# (tests/smoke/dotnet-smoke.sh puts its port in for @PORT@). check.sh
+# prints a "dn:" line per check. Expect file: tests/smoke/expect/dotnet.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo dotnet-smo''ke: $(id -un) $DOTNET_ROOT
+key ret
+wait dotnet-smoke: burrow /opt/dotnet
+type sh /mnt/check.sh /mnt $HOME/dotnet-work http://10.0.2.2:@PORT@/v3/index.json 5089
+key ret
+wait dn: checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

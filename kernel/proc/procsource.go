@@ -75,6 +75,9 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 		out.Comm = p.main.nameLocked()
 	}
 	out.Cmdline, out.Environ = p.argv, p.envp
+	if p.mem != nil { // W48-S02: /proc/<pid>/auxv, execve's vector (set once, before the program runs)
+		out.Auxv = p.mem.auxv
+	}
 	out.Start = p.start
 	out.UID, out.GID = p.cred.UID, p.cred.GID
 	out.Groups = append([]uint32(nil), p.cred.Groups...)

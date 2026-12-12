@@ -197,7 +197,12 @@ func (m *Mem) access(va uint64, n int, need Prot, writes bool, each func(frame [
 			}
 			ok = true
 		}
-		if !ok || pg.prot&need != need || pg.device || pg.none || cur >= UserTop { // device memory: not through the physmap
+		if !ok || pg.prot&need != need || pg.none || cur >= UserTop {
+			return ErrFault
+		}
+		// Device memory is not through the physmap, but [vdso] is RAM: read for
+		// ptrace and /proc/<pid>/mem, as Linux does (W48-S02: gdb), never written.
+		if pg.device && (writes || m.Layout.vdsoName(pageDown(cur)) != "[vdso]") {
 			return ErrFault
 		}
 		if writes && pg.cow {

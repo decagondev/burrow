@@ -1,0 +1,28 @@
+# Ordered markers for .NET on Burrow (W48-S02, make dotnet-smoke,
+# tests/smoke/keys/dotnet.keys): a login with DOTNET_ROOT from the
+# DOTNETDATA disk, then tests/dotnet/check.sh's checks, each as on the
+# host: dotnet --info, the census's list (new, build, run, Server GC,
+# xunit, F#, Kestrel), the checks program built and run under three GC
+# settings, caught faults, ICU, time zones, child processes, inotify, a
+# mapped file, a named mutex, createdump. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+burrow login: burrow
+dotnet-smoke: burrow /opt/dotnet
+dn: info ok
+dn: list ok
+dn: build ok
+dn: gc-workstation ok
+dn: gc-server ok
+dn: gc-nonconcurrent ok
+dn: nre ok
+dn: culture ok
+dn: tz ok
+dn: proc ok
+dn: watch ok
+dn: mmap ok
+dn: mutex ok
+dn: createdump ok
+dn: gdb-core ok
+dn: checks done
+burrow> poweroff

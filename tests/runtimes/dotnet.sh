@@ -16,6 +16,11 @@
 set -e
 src="$1"; work="$2"; url="$3"; feed="$4"; port="$5"
 mkdir -p "$work"
+# quiet <name> <command...>: runs a step with its output kept, shown if it fails.
+quiet() {
+  n="$1"; shift
+  "$@" > "$work/$n.log" 2>&1 || { echo "dotnet: $n FAIL"; cat "$work/$n.log"; exit 1; }
+}
 {
   echo '<?xml version="1.0" encoding="utf-8"?>'
   echo '<configuration><packageSources><clear />'
@@ -25,19 +30,20 @@ mkdir -p "$work"
 dotnet new console -o "$work/app" -n census >/dev/null
 echo "dotnet: new ok"
 cp "$src/Program.cs" "$work/app/Program.cs"
-dotnet build "$work/app" -c Release -nologo -v q >/dev/null
+dotnet build "$work/app" -c Release -nologo -v q > "$work/build.log" 2>&1 \
+  || { echo "dotnet: build FAIL"; cat "$work/build.log"; exit 1; }
 echo "dotnet: build ok"
 dotnet run --project "$work/app" -c Release --no-build -- $url
 echo "dotnet: version $(dotnet --version)"
 if [ -n "$feed" ]; then
   DOTNET_gcServer=1 dotnet run --project "$work/app" -c Release --no-build | sed 's/^dotnet: /dotnet: server gc: /'
-  dotnet new xunit -o "$work/tests" -n censustests >/dev/null
-  dotnet test "$work/tests" -nologo -v q >/dev/null
+  quiet new-xunit dotnet new xunit -o "$work/tests" -n censustests
+  quiet test dotnet test "$work/tests" -nologo -v q
   echo "dotnet: test ok"
-  dotnet new console -lang 'F#' -o "$work/fs" -n censusfs >/dev/null
+  quiet new-fsharp dotnet new console -lang 'F#' -o "$work/fs" -n censusfs
   echo "dotnet: fsharp $(dotnet run --project "$work/fs")"
-  dotnet new web -o "$work/web" -n censusweb >/dev/null
-  dotnet build "$work/web" -c Release -nologo -v q >/dev/null
+  quiet new-web dotnet new web -o "$work/web" -n censusweb
+  quiet build-web dotnet build "$work/web" -c Release -nologo -v q
   ASPNETCORE_URLS="http://127.0.0.1:$port" dotnet "$work/web/bin/Release/net10.0/censusweb.dll" > "$work/web.log" 2>&1 &
   web=$!
   body=""

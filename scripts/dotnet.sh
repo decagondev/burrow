@@ -51,12 +51,15 @@ cat > "$OUT/dotnet.env" <<'EOF'
 # disk mounts at /opt/dotnet (kernel/cmd/kernel/disks.go), and /etc/profile
 # reads it at login. No PATH (as net.env): /etc/profile adds /opt/dotnet.
 # No telemetry, no first-run banner, no development certificate: nothing
-# reaches beyond Burrow unasked.
+# reaches beyond Burrow unasked. No first-run workload check: it writes
+# into the root-owned /opt/dotnet/metadata, which a user may not (W48-S02),
+# and says "An issue was encountered verifying workloads".
 DOTNET_ROOT=/opt/dotnet
 DOTNET_CLI_TELEMETRY_OPTOUT=1
 DOTNET_NOLOGO=1
 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
+DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=1
 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 TZDIR=/opt/dotnet/share/zoneinfo
 EOF

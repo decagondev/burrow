@@ -41,6 +41,7 @@ type Proc struct {
 	State                byte // 'R' running, 'S' sleeping (in a system call), 'Z' zombie
 	Comm                 string
 	Cmdline, Environ     []string
+	Auxv                 []uint64 // execve's auxiliary vector, AT_NULL last (W48-S02)
 	Threads              int
 	Start                time.Duration // since boot
 	UID, GID             [4]uint32     // real, effective, saved, file system

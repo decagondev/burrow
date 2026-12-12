@@ -1,0 +1,11 @@
+<!-- checks.csproj - tests/dotnet/checks, W48-S02's runtime checks (make
+     dotnet-smoke builds it on Burrow and on the host). No packages. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>checks</AssemblyName>
+  </PropertyGroup>
+</Project>

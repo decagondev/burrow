@@ -6,6 +6,7 @@ package procfs
 // filesystems. Docs: WAVE-23-proc-virtio.md.
 
 import (
+	"encoding/binary"
 	"fmt"
 	"io/fs"
 	"strconv"
@@ -19,6 +20,7 @@ var pidFiles = []struct {
 	mode fs.FileMode
 	gen  func(f *FS, p *Proc) []byte
 }{
+	{"auxv", 0o400, func(_ *FS, p *Proc) []byte { return auxv(p.Auxv) }},          // W48-S02: .NET's createdump reads it
 	{"cgroup", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Cgroup) }}, // W39-S04
 	{"cmdline", fileMode, func(_ *FS, p *Proc) []byte { return nulList(p.Cmdline) }},
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
@@ -103,6 +105,16 @@ var kernelFiles = []struct {
 
 // the kinds of file system the VFS mounts (the mount table's names)
 const filesystems = "nodev\ttarfs\nnodev\tramfs\nnodev\tdevfs\nnodev\tproc\n\tfat32\n\text2\n"
+
+// auxv is the vector as Linux's /proc/<pid>/auxv gives it: each word in
+// the machine's order, (type, value) pairs ending with AT_NULL's.
+func auxv(words []uint64) []byte {
+	b := make([]byte, 8*len(words))
+	for i, w := range words {
+		binary.LittleEndian.PutUint64(b[8*i:], w)
+	}
+	return b
+}
 
 // nulList is each string followed by a NUL (cmdline, environ).
 func nulList(ss []string) []byte {

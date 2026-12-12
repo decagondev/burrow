@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0201: With /proc/<pid>/auxv, gdb wanted a thread's maps and the vDSO from memory
+- Found: 2026-12-12, W48-S02's suites: gdb-smoke failed on one CPU and four, its TUI screen a row off: gdb printed `warning: unable to open /proc file '/proc/79/task/79/maps'`, and with that served, `Failed to read a valid object file image from memory.`
+- Severity: minor (a warning in gdb, and no symbols for the vDSO's functions in a backtrace through them).
+- Root cause: S02's `/proc/<pid>/auxv` (for .NET's createdump) let gdb take its Linux path: it finds `AT_SYSINFO_EHDR`, looks the address up in `task/<tid>/maps`, which Burrow's thread directories lacked, and reads the vDSO's ELF image from the process's memory, which `Mem.access` refused because the vDSO is mapped as device memory (W25-S02), though its frames are RAM.
+- Fix: every `task/<tid>/` has the process's `maps` and `auxv` (`kernel/procfs/task.go`); `Mem.access` reads `[vdso]` (never `[vvar]`, never a write, nothing else mapped as a device) as core dumps already did (`kernel/proc/mem.go`).
+- Regression: `kernel/procfs` `TestStatAndTasks`'s maps and auxv checks and `kernel/proc` `TestVdsoReadableByKernel`, which fail without the fixes; gdb-smoke's TUI screen.
+
 ### BUG-0200: epoll_ctl refused to add a reused descriptor number while a closed file's item stayed
 - Found: 2026-12-12, W48-S02's suite: dotnet-smoke on one CPU only (and every time alone): `dotnet new xunit`'s restore failed with "Unknown socket error (10.0.2.2:<port>)" for a dozen of NuGet's downloads from the host's feed. Burrow's strace (`--seccomp-bpf`, only connect, getsockopt, poll and close) showed every such socket connected with EINPROGRESS and closed at once by the same thread, with none of .NET's completion calls between; the feed had served the others.
 - Severity: major (any program that closes a descriptor it watches with epoll and gets its number back: the next `EPOLL_CTL_ADD` failed with EEXIST, or a MOD changed the dead item; .NET's sockets register lazily, and .NET has no socket error for EEXIST).

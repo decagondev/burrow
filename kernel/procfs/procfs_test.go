@@ -21,7 +21,7 @@ func newFake() *fake {
 	return &fake{procs: map[int]Proc{
 		1: {PID: 1, PGID: 1, SID: 1, State: 'S', Comm: "init", Cmdline: []string{"init"}, Threads: 0, TPGID: -1, Kernel: true},
 		7: {PID: 7, PPID: 1, PGID: 7, SID: 7, TTY: 0x401, TPGID: 7, State: 'R', Comm: "sh",
-			Cmdline: []string{"/bin/sh", "-c", "echo hi"}, Environ: []string{"HOME=/", "PATH=/bin"}, Threads: 1,
+			Cmdline: []string{"/bin/sh", "-c", "echo hi"}, Environ: []string{"HOME=/", "PATH=/bin"}, Threads: 1, Auxv: []uint64{6, 4096, 0, 0},
 			Start: 1500 * time.Millisecond, UID: [4]uint32{1000, 1000, 1000, 1000}, GID: [4]uint32{100, 100, 100, 100},
 			Groups: []uint32{100, 10}, Umask: 0o022, SizeBytes: 8 << 20, RSSBytes: 64 << 10, SigBlocked: 1 << 1, BrkStart: 0x404000,
 			User: 2500 * time.Millisecond, Sys: 300 * time.Millisecond, ChildUser: time.Second, ChildSys: 20 * time.Millisecond,
@@ -111,6 +111,9 @@ func TestStatusAndLists(t *testing.T) {
 	}
 	if got := read(t, f, "7/cmdline"); got != "/bin/sh\x00-c\x00echo hi\x00" {
 		t.Errorf("cmdline = %q", got)
+	}
+	if got := read(t, f, "7/auxv"); got != "\x06\x00\x00\x00\x00\x00\x00\x00\x00\x10\x00\x00\x00\x00\x00\x00"+strings.Repeat("\x00", 16) {
+		t.Errorf("auxv = %q", got) // W48-S02: AT_PAGESZ 4096, then AT_NULL
 	}
 	info, err := f.Lstat("7/environ")
 	if a, _ := fsattr.Of(info); err != nil || info.Mode().Perm() != 0o400 || a.UID != 1000 {
@@ -228,6 +231,12 @@ func TestStatAndTasks(t *testing.T) {
 	}
 	if _, err := f.Open("7/task/8/stat"); err == nil {
 		t.Error("a thread nobody has")
+	}
+	// W48-S02: gdb reads task/<tid>/maps once auxv is there; both are the process's.
+	for _, name := range []string{"maps", "auxv"} {
+		if got, want := read(t, f, "7/task/9/"+name), read(t, f, "7/"+name); got != want {
+			t.Errorf("task 9's %s = %q, want the process's %q", name, got, want)
+		}
 	}
 }
 
