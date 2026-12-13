@@ -1,0 +1,29 @@
+# Ordered markers for .NET on the network (make dotnet-net-smoke, W48-S06;
+# keys tests/smoke/keys/dotnet-net.keys). Append-only. go-busybox-dhcp.img
+# takes its address by DHCP and mounts DOTNETDATA and DOTNETNET; NetCheck
+# is built on Burrow and its checks pass in order; Kestrel, built on
+# Burrow, serves the host over HTTPS and HTTP through hostfwd.
+[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+FAT32 volume "DOTNETNET" mounted at /mnt
+burrow> run /bin/busybox sh
+dnnet: copied
+dnnet: check built
+dotnetnet: http ok
+dotnetnet: http big file ok
+dotnetnet: https ok
+dotnetnet: https big file ok
+dotnetnet: another name refused ok
+dotnetnet: unknown ca refused ok
+dotnetnet: tcp 64 clients ok
+dotnetnet: unix 64 clients ok
+dotnetnet: lookup hosts ok
+dotnetnet: lookup localhost ok
+dotnetnet: lookup dns ok
+dotnetnet: all ok
+dnnet: serve built
+dotnetnet: serving /mnt on 8000 and 8443
+dotnetnet: GET /net/Serve/Program.cs 200 https
+dotnetnet: GET /net/Serve/Program.cs 200 http
+dotnetnet: GET /dotnetnet-done 404 http
+dnnet: served

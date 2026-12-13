@@ -1,0 +1,35 @@
+# .NET on the network (W48-S06, make dotnet-net-smoke), run by
+# tests/smoke/dotnet-net.sh through net-smoke.sh (@PORT@ is the host's
+# http.server, @TLSPORT@ its TLS server, @SUM@ big.bin's md5): root on
+# go-busybox-dhcp.img copies the DOTNETNET disk's sources to /tmp, builds
+# tests/dotnet/net/NetCheck with no package source and runs its checks
+# against the host's servers with the test CA fetched by busybox wget,
+# then builds tests/dotnet/net/Serve and serves the disk with Kestrel on
+# 8000 and 8443 until the host, through hostfwd, has fetched a file over
+# both and asked for /dotnetnet-done. The initrd root has no loader path
+# file, so LD_LIBRARY_PATH names the disk's ICU and libstdc++.
+# Expect file: tests/smoke/expect/dotnet-net.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type export HOME=/tmp/dn DOTNET_CLI_HOME=/tmp/dn LD_LIBRARY_PATH=/opt/dotnet/lib PATH=/opt/dotnet:$PATH; mkdir -p /tmp/dn; cp -R /mnt/net /tmp/net && echo dn''net: copied
+key ret
+wait dnnet: copied
+type dotnet build /tmp/net/NetCheck -nologo -v q --disable-build-servers -o /tmp/nc > /tmp/nc.txt 2>&1 && echo dn''net: check built || { tail -20 /tmp/nc.txt; echo dn''net: build FA''IL; }
+key ret
+wait dnnet: check built
+type wget -q -O /tmp/ca.pem http://host:@PORT@/ca.pem && dotnet /tmp/nc/NetCheck.dll @PORT@ @TLSPORT@ @SUM@ /tmp/ca.pem
+key ret
+wait dotnetnet: all ok
+type dotnet build /tmp/net/Serve -nologo -v q --disable-build-servers -o /tmp/sv > /tmp/sv.txt 2>&1 && echo dn''net: serve built || { tail -20 /tmp/sv.txt; echo dn''net: build FA''IL; }
+key ret
+wait dnnet: serve built
+type dotnet /tmp/sv/Serve.dll /mnt 8000 8443; echo dn''net: serve''d
+key ret
+wait dnnet: served
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

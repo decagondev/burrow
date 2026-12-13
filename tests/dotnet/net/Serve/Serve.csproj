@@ -1,0 +1,12 @@
+<!-- Serve.csproj - the Kestrel server dotnet-net-smoke builds on Burrow
+     (W48-S06) from the SDK's own ASP.NET Core packs, with no package
+     source. Docs: docs/04-plan/waves/WAVE-48-dotnet.md (S06). -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+</Project>
