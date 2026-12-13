@@ -1,0 +1,17 @@
+# Ordered markers for PowerShell on Burrow (make pwsh-smoke, W48-S07; keys
+# tests/smoke/keys/pwsh.keys). Append-only. go-unix.img mounts DOTNETDATA
+# and PWSHTESTS; burrow logs in, pwsh.sh's steps finish (their lines are
+# compared with the host's by tests/go/compare.py -prefix ps), pwsh's
+# prompt answers on the console and in st under dwm.
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+FAT32 volume "PWSHTESTS" mounted at /mnt
+burrow login:
+pwsh-smoke: served
+ps: version 7.6.11 Core Unix
+ps: list done
+pwsh: list done
+pwsh-smoke: prompt 150
+pwsh-smoke: st up
+pwsh-smoke: st pwsh
+startx: done
+pwsh-smoke: done

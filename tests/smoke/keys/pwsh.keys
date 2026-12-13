@@ -1,0 +1,60 @@
+# PowerShell on Burrow (W48-S07, make pwsh-smoke): burrow logs in on the
+# screen console of go-unix.img (a fresh ext2 root; DOTNETDATA with pwsh;
+# the X disk; PWSHTESTS of tests/runtimes/pwsh.sh at /mnt). busybox httpd
+# on the loopback serves hello.txt as the host's run did, and pwsh.sh's
+# steps run (compared with the host's lines by the Makefile); then pwsh's
+# prompt takes a pipeline typed on the console, and in st under dwm a
+# second prompt sends its answer to the console. Expect file:
+# tests/smoke/expect/pwsh.txt; pixels: tests/smoke/expect/pwsh.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type mkdir -p /tmp/www && echo hello from the census > /tmp/www/hello.txt && busybox httpd -p 127.0.0.1:8088 -h /tmp/www && echo pwsh-smo''ke: served
+key ret
+wait pwsh-smoke: served
+type sh /mnt/pwsh.sh /mnt /tmp/pw http://127.0.0.1:8088/hello.txt
+key ret
+wait pwsh: list done
+type pwsh -NoLogo
+key ret
+wait PS /home/burrow>
+type 1..5 | ForEach-Object { $_ * 10 } | Measure-Object -Sum | ForEach-Object { "pwsh-smo" + "ke: prompt " + $_.Sum }
+key ret
+wait pwsh-smoke: prompt 150
+type exit
+key ret
+sleep 1
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo pwsh-smo''ke: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+key ret
+wait pwsh-smoke: st up
+sleep 3
+# keyslint: typed into X
+type pwsh -NoLogo
+key ret
+sleep 15
+# keyslint: typed into X
+type ("pwsh-smo" + "ke: st " + (Get-Process -Id $PID).ProcessName) | Out-File -Append /dev/tty1
+key ret
+wait pwsh-smoke: st pwsh
+sleep 1
+screendump build/screen-pwsh-st.ppm
+# keyslint: typed into X
+type exit
+key ret
+sleep 2
+# keyslint: typed into X
+type exit
+key ret
+wait startx: done
+type echo pwsh-smo''ke: done
+key ret
+wait pwsh-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

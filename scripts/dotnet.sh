@@ -46,6 +46,21 @@ ZIC="$(command -v zic || echo /usr/sbin/zic)"
 (cd "$tz" && "$ZIC" -b fat -d "$OUT/share/zoneinfo" africa antarctica asia australasia europe \
   northamerica southamerica etcetera backward factory)
 rm -rf "$tz"
+# W48-S07: PowerShell 7.6, self-contained for linux-musl-x64 (it carries
+# its own runtime, built on a newer SDK patch than ours), unpacked into
+# powershell/ with pwsh linked at the top, which /etc/profile's PATH holds.
+PWSH_VER=7.6.11
+PWSH_TAR=powershell-$PWSH_VER-linux-musl-x64.tar.gz
+PWSH_SHA256=7327250d33634acefd802b007a2e05f70b9cde1aace7ffa1d812b31d47dac735
+if [ ! -f "$DL/$PWSH_TAR" ]; then
+  curl -fsSL -o "$DL/$PWSH_TAR.part" "https://github.com/PowerShell/PowerShell/releases/download/v$PWSH_VER/$PWSH_TAR"
+  mv "$DL/$PWSH_TAR.part" "$DL/$PWSH_TAR"
+fi
+echo "$PWSH_SHA256  $DL/$PWSH_TAR" | sha256sum -c --quiet - || { echo "dotnet: $PWSH_TAR does not match the pinned hash"; exit 1; }
+mkdir -p "$OUT/powershell"
+tar -C "$OUT/powershell" -xzf "$DL/$PWSH_TAR"
+chmod 755 "$OUT/powershell/pwsh"
+ln -sfn powershell/pwsh "$OUT/pwsh"
 cat > "$OUT/dotnet.env" <<'EOF'
 # dotnet.env - the DOTNETDATA disk's environment (W48-S01), one KEY=VALUE
 # per line; the kernel adds it to every program the console runs when the
@@ -56,6 +71,7 @@ cat > "$OUT/dotnet.env" <<'EOF'
 # into the root-owned /opt/dotnet/metadata, which a user may not (W48-S02),
 # and says "An issue was encountered verifying workloads". OpenSSL's legacy
 # provider (DES, RC2, old PFX files) is in lib/ossl-modules (W48-S03).
+# PowerShell (W48-S07) sends no telemetry and checks for no updates.
 DOTNET_ROOT=/opt/dotnet
 DOTNET_CLI_TELEMETRY_OPTOUT=1
 DOTNET_NOLOGO=1
@@ -64,6 +80,8 @@ DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
 DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=1
 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 TZDIR=/opt/dotnet/share/zoneinfo
+POWERSHELL_TELEMETRY_OPTOUT=1
+POWERSHELL_UPDATECHECK=Off
 OPENSSL_MODULES=/opt/dotnet/lib/ossl-modules
 EOF
 # The muxer is make's target: newer than its inputs, or the disk is not

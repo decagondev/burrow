@@ -1,0 +1,95 @@
+# System calls of PowerShell 7.6.11 (W48-S07; self-contained for
+# linux-musl-x64, on make dotnet's DOTNETDATA tree at powershell/pwsh with
+# its ICU and OpenSSL): tests/runtimes/pwsh.sh's object pipelines, JSON,
+# Get-ChildItem, Get-Process and Stop-Process on a child, Invoke-WebRequest,
+# a German date, a script file, a background job (a child pwsh) and a
+# thread job. Name and Linux x86-64 number, from
+# tests/regression/census-runtimes.sh (make runtimes-census, CENSUS_ONLY=pwsh
+# for this list alone: strace -f on the host, through
+# /lib/ld-musl-x86_64.so.1; only pwsh's own processes, census-own.py).
+# kernel/proc's TestCensusPwsh fails if a listed call has no handler, unless
+# its line names the slice or wave that adds it.
+accept4 288
+access 21
+arch_prctl 158
+bind 49
+brk 12
+chdir 80
+clone 56
+close 3
+connect 42
+dup2 33
+epoll_create1 291
+epoll_ctl 233
+epoll_pwait 281
+exit 60
+exit_group 231
+fchmod 91
+fcntl 72
+flock 73
+fstat 5
+fstatfs 138
+ftruncate 77
+futex 202
+getcwd 79
+getdents64 217
+getegid 108
+geteuid 107
+getgroups 115
+get_mempolicy 239 # CoreCLR probes NUMA with get_mempolicy(NULL..); served since W44-S03 as one node, MPOL_DEFAULT
+getpeername 52
+getpid 39
+getrusage 98
+getsid 124
+getsockopt 55
+gettid 186
+ioctl 16
+kill 62
+listen 50
+lseek 8
+lstat 6
+madvise 28
+membarrier 324
+memfd_create 319
+mkdir 83
+mknod 133
+mmap 9
+mprotect 10
+mremap 25
+munmap 11
+open 2
+pipe2 293
+poll 7
+prctl 157
+pread64 17
+prlimit64 302
+pwrite64 18
+read 0
+readlink 89
+recvfrom 45
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+sched_getaffinity 204
+sched_getparam 143
+sched_get_priority_max 146
+sched_get_priority_min 147
+sched_getscheduler 145
+sched_setaffinity 203
+sched_setscheduler 144
+sched_yield 24
+sendto 44
+setsockopt 54
+set_tid_address 218
+shutdown 48
+sigaltstack 131
+socket 41
+stat 4
+statfs 137
+sysinfo 99
+uname 63
+unlink 87
+vfork 58
+wait4 61
+waitid 247
+write 1

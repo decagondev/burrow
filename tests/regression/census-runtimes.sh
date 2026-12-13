@@ -14,11 +14,15 @@
 # have run, the .NET list runs build/dotnet-root's SDK (the DOTNETDATA
 # tree: ICU, not invariant mode) with tests/smoke/nuget-feed.py serving
 # the pinned packages on the loopback, and dotnet.sh's feed steps.
+# W48-S07: when that tree has PowerShell (powershell/pwsh, self-contained),
+# tests/runtimes/pwsh.sh's steps are counted too (census-pwsh.txt).
+# CENSUS_ONLY=<name> runs that one list.
 # Counts only the runtime's own processes (every program under its tree,
 # and the programs it builds in the work directory: the .NET apphost, the
 # Rust binaries and tests; census-own.py leaves the host's shell, the
 # cross linker and the server out) and compares the names with
-# tests/regression/census-java.txt, census-dotnet.txt, census-rust.txt:
+# tests/regression/census-java.txt, census-dotnet.txt, census-rust.txt
+# (and census-pwsh.txt):
 #
 #   new name   -> FAIL: add it to that file with its Linux number, and
 #                 either implement it in kernel/proc or name the slice or
@@ -43,6 +47,8 @@ SRV="" XVFB="" FEED=""
 trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; [ -n "$XVFB" ] && kill $XVFB 2>/dev/null; [ -n "$FEED" ] && kill $FEED 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
 JR="$R" JDISPLAY="" JLIB=""   # the Java list's JDK, display and X libraries (W45-S07)
 GTKLIB="${GTK_CACHE:-$HOME/.cache/burrow-gtk}/gtk-stage/opt/gtk/lib"
+ONLY="${CENSUS_ONLY:-}"
+want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 if [ -f "$B/java-root/jdk/lib/libawt_xawt.so" ] && command -v Xvfb >/dev/null && [ -d "$GTKLIB" ]; then
   JR="$(readlink -f "$B/java-root")" JLIB="$GTKLIB"
   JDISPLAY=:57   # a fixed number, as census-gtk.sh's :59 (-displayfd finds no socket under WSL)
@@ -78,6 +84,7 @@ run() {
     LD_LIBRARY_PATH="$GCC_ROOT/lib64:$R/lib${DLIB:+:$DLIB}" \
     DOTNET_ROOT="$DR" OPENSSL_MODULES="${DLIB:-$R/lib}/ossl-modules" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 \
+    POWERSHELL_TELEMETRY_OPTOUT=1 POWERSHELL_UPDATECHECK=Off \
     ${DINV:+DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1} DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
     NUGET_PACKAGES="$WORK/nuget" CARGO_HOME="$WORK/cargo" \
     CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$CROSS" \
@@ -88,14 +95,21 @@ run() {
   grep -q "^$name: list done\$" "$B/census-$name.out" || { echo "RUNTIMES CENSUS FAIL: $name's list did not finish"; exit 1; }
 }
 mkdir -p "$WORK/tmp"
-run java "$JR/jdk/bin" tests/runtimes/java.sh "http://127.0.0.1:$PORT/hello.txt"
-run dotnet "$DR" tests/runtimes/dotnet.sh "http://127.0.0.1:$PORT/hello.txt" $DFEED $DWEB
-run rust "$R/rust/bin" tests/runtimes/rust.sh "127.0.0.1:$PORT"
+NAMES=""
+want java && { run java "$JR/jdk/bin" tests/runtimes/java.sh "http://127.0.0.1:$PORT/hello.txt"; NAMES="$NAMES java"; }
+want dotnet && { run dotnet "$DR" tests/runtimes/dotnet.sh "http://127.0.0.1:$PORT/hello.txt" $DFEED $DWEB; NAMES="$NAMES dotnet"; }
+want rust && { run rust "$R/rust/bin" tests/runtimes/rust.sh "127.0.0.1:$PORT"; NAMES="$NAMES rust"; }
+if want pwsh && [ -x "$DR/powershell/pwsh" ]; then   # W48-S07
+  run pwsh "$DR/powershell" tests/runtimes/pwsh.sh "http://127.0.0.1:$PORT/hello.txt"
+  NAMES="$NAMES pwsh"
+fi
+[ -n "$NAMES" ] || { echo "RUNTIMES CENSUS SKIP (nothing to run for CENSUS_ONLY=$ONLY)"; exit 0; }
 
 fail=0
-for name in java dotnet rust; do
+for name in $NAMES; do
   expect="tests/regression/census-$name.txt"
-  own="$R/"; [ "$name" = java ] && own="$JR/"; [ "$name" = dotnet ] && own="$DR/"
+  own="$R/"; [ "$name" = java ] && own="$JR/"
+  case $name in dotnet|pwsh) own="$DR/";; esac
   { python3 tests/regression/census-own.py "$B/census-$name.strace" "$own"
     python3 tests/regression/census-own.py "$B/census-$name.strace" "$WORK/$name/"; } | sort -u > "$B/census-$name.seen"
   { grep -v '^#' "$expect" 2>/dev/null || true; } | awk 'NF {print $1}' | sort -u > "$B/census-$name.expected"
@@ -111,4 +125,4 @@ for name in java dotnet rust; do
   fi
 done
 [ $fail = 0 ] || exit 1
-echo "RUNTIMES CENSUS PASS (kernel/proc's TestCensusJava, TestCensusDotnet and TestCensusRust check each is served)"
+echo "RUNTIMES CENSUS PASS (kernel/proc's TestCensusJava, Dotnet, Rust and Pwsh check each is served)"

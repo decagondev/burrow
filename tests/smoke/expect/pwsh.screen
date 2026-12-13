@@ -1,0 +1,5 @@
+# Pixels of PowerShell on Burrow (W48-S07), dumped by tests/smoke/keys/pwsh.keys
+# (make pwsh-smoke). Append-only.
+# st under dwm (its bar in #005577) running pwsh
+size  build/screen-pwsh-st.ppm 1024 768
+pixel build/screen-pwsh-st.ppm 400 10 #005577

@@ -9,7 +9,8 @@ ending with " done". The same release builds the same programs on both, so
 any difference is the kernel under the toolchain. W43-S06: -prefix cgo
 compares tests/go/cgo/cgo.sh's "cgo: " lines the same way. W46-S01:
 -label names the result lines' owner (BASH for tests/bash/census.sh's
-"bx: " lines); GO by default.
+"bx: " lines); GO by default. W48-S07: control sequences at a line's start (a
+terminal query such as ESC [ 6n another program wrote first) are dropped.
 
 Usage: tests/go/compare.py [-prefix <word>] [-label <NAME>] <host-output> <burrow-serial-log>
 Docs: docs/04-plan/waves/WAVE-43-go-toolchain.md.
@@ -18,12 +19,13 @@ import re
 import sys
 
 RESULT = re.compile(r"^go: .*$")
+LEADING_CSI = re.compile(r"^(?:\x1b\[[0-9;?]*[A-Za-z])+")
 
 
 def results(path):
     out = []
     for raw in open(path, errors="replace"):
-        line = raw.replace("\r", "").rstrip("\n")
+        line = LEADING_CSI.sub("", raw.replace("\r", "").rstrip("\n"))
         if RESULT.match(line):
             out.append(line)
     return out
