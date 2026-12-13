@@ -1,0 +1,114 @@
+# System calls of Avalonia 12.2.1 on the .NET 10 SDK for linux-musl-x64
+# (W48-S08; make dotnet's DOTNETDATA tree with ICU, the feed of make
+# nuget-packages with SkiaSharp 3.119.4's linux-musl-x64 natives): dotnet
+# build of tests/dotnet/avalonia from the feed, then avdemo --test on an
+# Xvfb with the GTK stage's X libraries (libX11, libXtst, libICE, libSM):
+# the window opens, XTest clicks its button, XGetImage reads a pixel back
+# (tests/runtimes/avalonia.sh). Name and Linux x86-64 number, from
+# tests/regression/census-runtimes.sh (make avalonia-census: strace -f on
+# the host, the musl build through /lib/ld-musl-x86_64.so.1; only the SDK's
+# own processes and the program it built, census-own.py). kernel/proc's
+# TestCensusAvalonia fails if a listed call has no handler, unless its line
+# names the slice or wave that adds it.
+access 21
+arch_prctl 158
+bind 49
+brk 12
+chdir 80
+chmod 90
+clone 56
+close 3
+connect 42
+copy_file_range 326
+dup2 33
+epoll_create1 291
+epoll_ctl 233
+epoll_pwait 281
+exit 60
+exit_group 231
+fadvise64 221 # W48-S01 on: NuGet and MSBuild reading packages
+fchmod 91
+fcntl 72
+flock 73
+fstat 5
+fstatfs 138
+ftruncate 77
+futex 202
+get_mempolicy 239 # CoreCLR probes NUMA with get_mempolicy(NULL..); served since W44-S03 as one node, MPOL_DEFAULT
+get_robust_list 274
+getcwd 79
+getdents64 217
+getegid 108
+geteuid 107
+getgid 104
+getpeername 52
+getpid 39
+getrandom 318
+getrusage 98
+getsid 124
+getsockname 51
+getsockopt 55
+gettid 186
+getuid 102
+ioctl 16
+link 86
+listen 50
+lseek 8
+lstat 6
+madvise 28
+membarrier 324
+memfd_create 319
+mkdir 83
+mkdirat 258
+mknod 133
+mmap 9
+mprotect 10
+mremap 25
+munmap 11
+nanosleep 35
+open 2
+openat 257
+pipe2 293
+poll 7
+prctl 157
+pread64 17
+prlimit64 302
+pwrite64 18
+read 0
+readlink 89
+recvfrom 45
+recvmsg 47
+rename 82
+restart_syscall 219
+rmdir 84
+rt_sigaction 13
+rt_sigprocmask 14
+rt_sigreturn 15
+sched_get_priority_max 146
+sched_get_priority_min 147
+sched_getaffinity 204
+sched_getparam 143
+sched_getscheduler 145
+sched_setaffinity 203
+sched_setscheduler 144
+sched_yield 24
+sendto 44
+set_robust_list 273
+set_tid_address 218
+setsockopt 54
+shutdown 48
+sigaltstack 131
+socket 41
+stat 4
+statfs 137
+sysinfo 99
+tkill 200 # seen on some runs only (a thread signalled while another exits); restart_syscall likewise
+uname 63
+unlink 87
+unlinkat 263
+utimensat 280
+vfork 58
+wait4 61
+waitid 247
+write 1
+writev 20

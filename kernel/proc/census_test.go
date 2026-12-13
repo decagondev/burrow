@@ -36,6 +36,7 @@ func TestCensusJava(t *testing.T)      { checkCensus(t, "census-java.txt") }    
 func TestCensusDotnet(t *testing.T)    { checkCensus(t, "census-dotnet.txt") }    // W44-S02
 func TestCensusRust(t *testing.T)      { checkCensus(t, "census-rust.txt") }      // W44-S02
 func TestCensusPwsh(t *testing.T)      { checkCensus(t, "census-pwsh.txt") }      // W48-S07
+func TestCensusAvalonia(t *testing.T)  { checkCensus(t, "census-avalonia.txt") }  // W48-S08
 func TestCensusBash(t *testing.T)      { checkCensus(t, "census-bash.txt") }      // W46-S01
 func TestCensusGnu(t *testing.T)       { checkCensus(t, "census-gnu.txt") }       // W46-S03
 

@@ -36,6 +36,9 @@ for x in libXext-1.3.6 libXrender-0.9.12 libXfixes-6.0.2 libXi-1.8.4 libXrandr-1
   libXcomposite-0.4.7 libXinerama-1.1.5 libXtst-1.2.6; do
   auto "${x%-*}" "$x" --enable-malloc0returnsnull --disable-specs --disable-docs --without-xmlto --without-fop --without-asciidoc
 done
+# W48-S08: X session management, which Avalonia's X11 platform loads at start.
+auto libICE libICE-1.1.2 --disable-docs --disable-specs --without-xmlto --without-fop
+auto libSM libSM-1.2.6 --disable-docs --without-xmlto --without-fop --without-libuuid
 
 # The C libraries.
 if [ ! -f "$CACHE/stamp/gtk-zlib" ]; then

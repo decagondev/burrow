@@ -55,6 +55,8 @@ SOURCES="
 - libXdamage-1.1.7.tar.xz 127067f521d3ee467b97bcb145aeba1078e2454d448e8748eb984d5b397bde24 https://www.x.org/releases/individual/lib/libXdamage-1.1.7.tar.xz
 - libXcomposite-0.4.7.tar.xz 8bdf310967f484503fa51714cf97bff0723d9b673e0eecbf92b3f97c060c8ccb https://www.x.org/releases/individual/lib/libXcomposite-0.4.7.tar.xz
 - libXtst-1.2.6.tar.xz f94f0b37c07d80d877f3eda2c2405cc7e62aa9842f6310354aa349e3d66a4fe5 https://www.x.org/releases/individual/lib/libXtst-1.2.6.tar.xz
+- libICE-1.1.2.tar.xz 974e4ed414225eb3c716985df9709f4da8d22a67a2890066bc6dfc89ad298625 https://www.x.org/releases/individual/lib/libICE-1.1.2.tar.xz
+- libSM-1.2.6.tar.xz be7c0abdb15cbfd29ac62573c1c82e877f9d4047ad15321e7ea97d1e43d835be https://www.x.org/releases/individual/lib/libSM-1.2.6.tar.xz
 - gedit-51.1.tar.gz 9374c31a7acab13c0d6b734261da21c721bee781eaa1fdbcdc1b63ef9765e562 https://gitlab.gnome.org/World/gedit/gedit/-/archive/51.1/gedit-51.1.tar.gz
 - libgedit-gtksourceview-299.8.0.tar.gz f6a3384e12c6355ad66d38aed3c89ed8303487382f397d4408038ca9be38ccaf https://gitlab.gnome.org/World/gedit/libgedit-gtksourceview/-/archive/299.8.0/libgedit-gtksourceview-299.8.0.tar.gz
 - libgedit-amtk-5.11.0.tar.gz 173c79288f8fff59f35863f117a1910aa0e9620e50378ca8d26da54d0a222a76 https://gitlab.gnome.org/World/gedit/libgedit-amtk/-/archive/5.11.0/libgedit-amtk-5.11.0.tar.gz

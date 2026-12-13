@@ -16,7 +16,10 @@
 # the pinned packages on the loopback, and dotnet.sh's feed steps.
 # W48-S07: when that tree has PowerShell (powershell/pwsh, self-contained),
 # tests/runtimes/pwsh.sh's steps are counted too (census-pwsh.txt).
-# CENSUS_ONLY=<name> runs that one list.
+# W48-S08: with the feed and the GTK stage's X libraries, tests/runtimes/
+# avalonia.sh builds Avalonia's demo and clicks it on an Xvfb of its own
+# (census-avalonia.txt). CENSUS_ONLY=<name> runs that one list (make
+# avalonia-census).
 # Counts only the runtime's own processes (every program under its tree,
 # and the programs it builds in the work directory: the .NET apphost, the
 # Rust binaries and tests; census-own.py leaves the host's shell, the
@@ -43,8 +46,8 @@ command -v strace >/dev/null || { echo "RUNTIMES CENSUS FAIL: strace is not inst
 [ -f "$GCC_ROOT/lib64/libstdc++.so.6" ] && [ -x "$CROSS" ] \
   || { echo "RUNTIMES CENSUS FAIL: no musl libstdc++ or cross GCC (make gcc)"; exit 1; }
 WORK="$(mktemp -d /tmp/burrow-runtimes-census.XXXXXX)"
-SRV="" XVFB="" FEED=""
-trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; [ -n "$XVFB" ] && kill $XVFB 2>/dev/null; [ -n "$FEED" ] && kill $FEED 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
+SRV="" XVFB="" FEED="" AXVFB=""
+trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null; [ -n "$AXVFB" ] && kill $AXVFB 2>/dev/null; [ -n "$XVFB" ] && kill $XVFB 2>/dev/null; [ -n "$FEED" ] && kill $FEED 2>/dev/null; chmod -R u+w "$WORK"; rm -rf "$WORK"' EXIT
 JR="$R" JDISPLAY="" JLIB=""   # the Java list's JDK, display and X libraries (W45-S07)
 GTKLIB="${GTK_CACHE:-$HOME/.cache/burrow-gtk}/gtk-stage/opt/gtk/lib"
 ONLY="${CENSUS_ONLY:-}"
@@ -76,12 +79,13 @@ fi
 # run <name> <PATH-dir> <script> <arg>...: one runtime's list under strace,
 # with a clean environment pointing only at its tree.
 run() {
-  local name=$1 bin=$2 script=$3 display="" xlib=""
+  local name=$1 bin=$2 script=$3 display="" xlib="" fclib="" fcfile=""
   shift 3
   [ "$name" = java ] && display="$JDISPLAY" xlib="$JLIB"
+  [ "$name" = avalonia ] && display="$ADISPLAY" fclib="$GTKLIB" fcfile="$GTKLIB/../etc/fonts/fonts.conf"
   mkdir -p "$WORK/home-$name"
   env -i PATH="$bin:/usr/bin:/bin" HOME="$WORK/home-$name" TMPDIR="$WORK/tmp" DISPLAY="$display" JAVA_XLIB="$xlib" \
-    LD_LIBRARY_PATH="$GCC_ROOT/lib64:$R/lib${DLIB:+:$DLIB}" \
+    LD_LIBRARY_PATH="$GCC_ROOT/lib64:$R/lib${DLIB:+:$DLIB}" AV_XLIB="$fclib" ${fcfile:+FONTCONFIG_FILE=$fcfile} \
     DOTNET_ROOT="$DR" OPENSSL_MODULES="${DLIB:-$R/lib}/ossl-modules" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 \
     POWERSHELL_TELEMETRY_OPTOUT=1 POWERSHELL_UPDATECHECK=Off \
@@ -103,13 +107,21 @@ if want pwsh && [ -x "$DR/powershell/pwsh" ]; then   # W48-S07
   run pwsh "$DR/powershell" tests/runtimes/pwsh.sh "http://127.0.0.1:$PORT/hello.txt"
   NAMES="$NAMES pwsh"
 fi
+ADISPLAY=:58   # W48-S08: Avalonia's own display
+if want avalonia && [ -n "$DFEED" ] && [ -f "$GTKLIB/libICE.so.6" ] && command -v Xvfb >/dev/null; then
+  Xvfb $ADISPLAY -screen 0 1024x768x24 -nolisten tcp > "$WORK/xvfb-av.log" 2>&1 & AXVFB=$!
+  for _ in $(seq 50); do [ -S /tmp/.X11-unix/X58 ] && break; sleep 0.1; done
+  run avalonia "$DR" tests/runtimes/avalonia.sh "$DFEED"
+  kill $AXVFB; AXVFB=""
+  NAMES="$NAMES avalonia"
+fi
 [ -n "$NAMES" ] || { echo "RUNTIMES CENSUS SKIP (nothing to run for CENSUS_ONLY=$ONLY)"; exit 0; }
 
 fail=0
 for name in $NAMES; do
   expect="tests/regression/census-$name.txt"
   own="$R/"; [ "$name" = java ] && own="$JR/"
-  case $name in dotnet|pwsh) own="$DR/";; esac
+  case $name in dotnet|pwsh|avalonia) own="$DR/";; esac
   { python3 tests/regression/census-own.py "$B/census-$name.strace" "$own"
     python3 tests/regression/census-own.py "$B/census-$name.strace" "$WORK/$name/"; } | sort -u > "$B/census-$name.seen"
   { grep -v '^#' "$expect" 2>/dev/null || true; } | awk 'NF {print $1}' | sort -u > "$B/census-$name.expected"
@@ -125,4 +137,4 @@ for name in $NAMES; do
   fi
 done
 [ $fail = 0 ] || exit 1
-echo "RUNTIMES CENSUS PASS (kernel/proc's TestCensusJava, Dotnet, Rust and Pwsh check each is served)"
+echo "RUNTIMES CENSUS PASS (kernel/proc's TestCensusJava, Dotnet, Rust, Pwsh and Avalonia check each is served)"
