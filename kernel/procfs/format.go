@@ -202,6 +202,9 @@ func status(p *Proc, cpus int) string {
 		line("VmSize", "%8d kB", p.SizeBytes>>10)
 		line("VmHWM", "%8d kB", p.RSSBytes>>10)
 		line("VmRSS", "%8d kB", p.RSSBytes>>10)
+		line("VmData", "%8d kB", p.DataBytes>>10) // W48-S04
+		line("VmStk", "%8d kB", p.StackBytes>>10)
+		line("VmSwap", "%8d kB", 0)
 	}
 	line("Threads", "%d", p.Threads)
 	line("SigQ", "0/%d", sigQueueMax)

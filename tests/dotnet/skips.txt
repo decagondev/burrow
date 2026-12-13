@@ -1,0 +1,20 @@
+# skips.txt - dotnet/runtime's test cases that pass on the host but not on
+# Burrow (W48-S04, S05), each with its reason; tests/dotnet/compare.py reads
+# it. One case per line, as xunit names it, then "# reason"; a name ending
+# in '*' names every case that starts with it. A case named here that
+# passes on Burrow is reported, so the list shrinks as Burrow grows.
+
+# The machine, not the kernel:
+System.Tests.EnvironmentTests.OSVersion_ValidVersion  # wants a major version above 0; Burrow's release is 0.<wave> (uname -r 0.48)
+System.Tests.DateTimeOffsetTests.ToLocalTime_MinValue  # skipped unless the local offset is negative: the host's is, Burrow's local time is UTC
+System.Security.Cryptography.X509Certificates.Tests.X509StoreTests.MachineRootStore_NonEmpty  # Burrow's root has no system CA store (OPENSSLDIR /etc/ssl is empty); fails on the host too without one
+System.Security.Cryptography.X509Certificates.Tests.ChainTests.BuildChain_FailOnlyApplicationPolicy  # skipped without a system CA store, as on the host without one
+# Intermittent: failed once in the runtime part (four assemblies at a time on
+# a loaded host, W48-S04), passed on Burrow three times alone, in the
+# X509Certificates namespace and in the whole assembly (13,938 cases, only
+# MachineRootStore_NonEmpty failing, as on the host without a store):
+System.Security.Cryptography.X509Certificates.Tests.ChainTests.BuildInvalidSignatureTwice  # intermittent, see above
+System.Security.Cryptography.X509Certificates.Tests.ChainTests.SystemTrustCertificateWithCustomRootTrust(addCertificateToCustomRootTrust: True)  # intermittent, see above
+# The regular-expression assembly (W48-S04; 3.8 h on Burrow, RISKS R-26):
+System.Text.RegularExpressions.Tests.RegexCountTests.Count_Timeout_ThrowsAfterTooLongExecution(engine: Compiled)  # wants the timeout within 30 s of the match's start; the compiled engine's first match took 38 s on Burrow
+System.Text.RegularExpressions.Tests.UpgradeToGeneratedRegexAnalyzerTests.NoDiagnosticsForNet60(*  # restores from nuget.org over HTTPS: Burrow's root has no system CA store

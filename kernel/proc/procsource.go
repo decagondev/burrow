@@ -123,6 +123,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	out.NSpid, out.NSpgid, out.NSsid = p.chain(firstPidNS, p.PID), p.chain(firstPidNS, p.PGID), p.chain(firstPidNS, p.SID) // from the first namespace down (procview.go)
 	if mem != nil && out.State != 'Z' {
 		out.SizeBytes, out.RSSBytes = mem.usage()
+		out.DataBytes, out.StackBytes = mem.dataStack() // W48-S04: VmData, VmStk
 		out.Maps = mem.maps(out.Exe, brkStart, brk)
 	}
 	if out.State != 'Z' {
@@ -144,7 +145,7 @@ func (p *Process) tasksLocked() ([]procfs.Task, bool) {
 	now, running := time.Now().UnixNano(), false
 	tasks := make([]procfs.Task, 0, len(p.threads))
 	for _, t := range p.threads {
-		task := procfs.Task{TID: t.TID, State: 'S', Comm: t.nameLocked()}
+		task := procfs.Task{TID: t.TID, State: 'S', Comm: t.nameLocked(), Start: t.start}
 		if t.running(now) {
 			task.State, running = 'R', true
 		}
@@ -225,6 +226,34 @@ func (m *Mem) usage() (size, rss uint64) {
 		}
 	}
 	return size, rss
+}
+
+// dataStack is Linux's VmData and VmStk: private writable memory that is
+// not the stack, and the stack (areas and the pages outside them; W48-S04:
+// .NET's Process.PrivateMemorySize64 is VmData, and 0 failed its tests).
+func (m *Mem) dataStack() (data, stack uint64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lo, hi := m.Layout.StackTop-StackSize, m.Layout.StackTop
+	for _, a := range m.areas {
+		switch {
+		case a.start >= lo && a.end <= hi:
+			stack += a.end - a.start
+		case a.shm == nil && !a.none && a.prot&ProtWrite != 0:
+			data += a.end - a.start
+		}
+	}
+	for va, pg := range m.pages {
+		if _, in := m.areaAt(va); in || pg.device {
+			continue
+		}
+		if va >= lo && va < hi {
+			stack += PageSize
+		} else if pg.prot&ProtWrite != 0 {
+			data += PageSize
+		}
+	}
+	return data, stack
 }
 
 // Uptime is the time since boot.

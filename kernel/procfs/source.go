@@ -35,47 +35,48 @@ type Local interface {
 
 // Proc is one process as /proc/<pid>/ shows it.
 type Proc struct {
-	PID, PPID, PGID, SID int
-	TTY                  int  // the controlling terminal's device number (major<<8 | minor)
-	TPGID                int  // its foreground process group, -1 for none
-	State                byte // 'R' running, 'S' sleeping (in a system call), 'Z' zombie
-	Comm                 string
-	Cmdline, Environ     []string
-	Auxv                 []uint64 // execve's auxiliary vector, AT_NULL last (W48-S02)
-	Threads              int
-	Start                time.Duration // since boot
-	UID, GID             [4]uint32     // real, effective, saved, file system
-	Groups               []uint32
-	Umask                uint32
-	SizeBytes, RSSBytes  uint64 // address space reserved, and pages present
-	SigPending           uint64 // process-directed, and the main thread's
-	SigBlocked           uint64 // the main thread's mask
-	SigIgnored           uint64
-	SigCaught            uint64
-	BrkStart, Brk        uint64
-	Files                []FD    // open descriptors (W23-S03)
-	Exe, Cwd             string  // the program's path and the working directory
-	Root                 string  // its root directory (chroot, W39-S01); "" is "/"
-	NS                   []NS    // its namespaces (W39-S02)
-	NSpid, NSpgid, NSsid []int   // its numbers from the mount's pid namespace down (W39-S03)
-	Cgroup               string  // /proc/<pid>/cgroup's text (W39-S04)
-	Mounts               []Mount // its mount namespace's table (W39-S02); nil: Source.Mounts
-	Maps                 []Map
-	Kernel               bool
-	User, Sys            time.Duration // CPU time (W23-S02)
-	ChildUser, ChildSys  time.Duration // its reaped children's
-	Tasks                []Task        // its threads (task/)
-	TGID                 int           // in a task's view, the process's pid (0: PID)
-	OOMScoreAdj          int           // W41-S05: kept, chooses nothing (kernel/proc/oomscore.go)
-	CoredumpFilter       uint32        // W44-S05: which mappings a core holds (kernel/proc/corememory.go)
-	LoginUID, SessionID  uint32        // audit's login uid and session (W37-S02; 4294967295: unset)
-	CapInh, CapPrm       uint64        // capability sets (W38-S01)
-	CapEff, CapBnd       uint64
-	CapAmb               uint64
-	NoNewPrivs           bool
-	UIDMap, GIDMap       string // W41-S08: its user namespace's maps ("": the initial one's)
-	Setgroups            string // W41-S08: "allow\n" or "deny\n" ("": the initial one's)
-	Seccomp, SeccompN    int    // the main thread's seccomp mode and filters (W38-S02)
+	PID, PPID, PGID, SID  int
+	TTY                   int  // the controlling terminal's device number (major<<8 | minor)
+	TPGID                 int  // its foreground process group, -1 for none
+	State                 byte // 'R' running, 'S' sleeping (in a system call), 'Z' zombie
+	Comm                  string
+	Cmdline, Environ      []string
+	Auxv                  []uint64 // execve's auxiliary vector, AT_NULL last (W48-S02)
+	Threads               int
+	Start                 time.Duration // since boot
+	UID, GID              [4]uint32     // real, effective, saved, file system
+	Groups                []uint32
+	Umask                 uint32
+	SizeBytes, RSSBytes   uint64 // address space reserved, and pages present
+	DataBytes, StackBytes uint64 // private writable memory but the stack, and the stack (VmData, VmStk)
+	SigPending            uint64 // process-directed, and the main thread's
+	SigBlocked            uint64 // the main thread's mask
+	SigIgnored            uint64
+	SigCaught             uint64
+	BrkStart, Brk         uint64
+	Files                 []FD    // open descriptors (W23-S03)
+	Exe, Cwd              string  // the program's path and the working directory
+	Root                  string  // its root directory (chroot, W39-S01); "" is "/"
+	NS                    []NS    // its namespaces (W39-S02)
+	NSpid, NSpgid, NSsid  []int   // its numbers from the mount's pid namespace down (W39-S03)
+	Cgroup                string  // /proc/<pid>/cgroup's text (W39-S04)
+	Mounts                []Mount // its mount namespace's table (W39-S02); nil: Source.Mounts
+	Maps                  []Map
+	Kernel                bool
+	User, Sys             time.Duration // CPU time (W23-S02)
+	ChildUser, ChildSys   time.Duration // its reaped children's
+	Tasks                 []Task        // its threads (task/)
+	TGID                  int           // in a task's view, the process's pid (0: PID)
+	OOMScoreAdj           int           // W41-S05: kept, chooses nothing (kernel/proc/oomscore.go)
+	CoredumpFilter        uint32        // W44-S05: which mappings a core holds (kernel/proc/corememory.go)
+	LoginUID, SessionID   uint32        // audit's login uid and session (W37-S02; 4294967295: unset)
+	CapInh, CapPrm        uint64        // capability sets (W38-S01)
+	CapEff, CapBnd        uint64
+	CapAmb                uint64
+	NoNewPrivs            bool
+	UIDMap, GIDMap        string // W41-S08: its user namespace's maps ("": the initial one's)
+	Setgroups             string // W41-S08: "allow\n" or "deny\n" ("": the initial one's)
+	Seccomp, SeccompN     int    // the main thread's seccomp mode and filters (W38-S02)
 }
 
 // Task is one thread of a process.
@@ -83,7 +84,8 @@ type Task struct {
 	TID       int
 	State     byte
 	User, Sys time.Duration
-	Comm      string // its name (W29-S03)
+	Comm      string        // its name (W29-S03)
+	Start     time.Duration // since boot (W48-S04: .NET's ProcessThread.StartTime)
 }
 
 // Load is /proc/loadavg: the 1, 5 and 15 minute averages of runnable

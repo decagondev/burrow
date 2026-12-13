@@ -13,11 +13,13 @@ import (
 	"errors"
 	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 // Thread is one thread of a process.
 type Thread struct {
-	name      string // its comm (comm.go); "" is the program's base name
+	start     time.Duration // since boot: its task's starttime (W48-S04)
+	name      string        // its comm (comm.go); "" is the program's base name
 	p         *Process
 	nt        uint64 // the nucleus thread
 	TID       int    // the Linux thread id
@@ -77,7 +79,7 @@ var ttable = map[uint64]thandler{}
 // addThread makes nucleus thread nt thread tid of p and publishes it
 // (s.mu held).
 func (p *Process) addThread(nt uint64, tid int) *Thread {
-	t := &Thread{p: p, nt: nt, TID: tid, sigWake: make(chan struct{})}
+	t := &Thread{p: p, nt: nt, TID: tid, sigWake: make(chan struct{}), start: time.Since(bootTime)}
 	t.inNr.Store(-1)
 	p.mu.Lock()
 	p.threads[tid] = t

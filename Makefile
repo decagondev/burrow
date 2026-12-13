@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: fs-bench bash bash-census bash-smoke bash-smoke-run bash-demo-smoke bash-demo-smoke-run bash-bench bash-host-tests bash-tests bash-tests-run gnu gnu-census gnu-smoke gnu-smoke-run gnu-smoke-suite gnu-host-tests gnu-tests gnu-tests-run runtimes runtimes-census dotnet nuget-packages dotnet-tests-build dotnet-host-tests dotnet-smokedotnet-smoke-run java jtreg java-host-tests java-smoke java-smoke-run java-tests java-net-smoke java-net-smoke-run maven-repo java-xawt java-maven-smoke java-maven-smoke-run java-swing-smoke java-swing-smoke-run java-demo-smoke java-demo-smoke-run java-bench go-toolchain go-census go-modules golang-smoke golang-smoke-run golang-smoke-cgo self-build-smoke self-build-smoke-run go-kernel-host-tests go-kernel-tests go-kernel-tests-run go-demo-smoke go-demo-smoke-run go-bench audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run core-smoke core-smoke-run javamin runtime-groundwork-smoke runtime-groundwork-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: fs-bench bash bash-census bash-smoke bash-smoke-run bash-demo-smoke bash-demo-smoke-run bash-bench bash-host-tests bash-tests bash-tests-run gnu gnu-census gnu-smoke gnu-smoke-run gnu-smoke-suite gnu-host-tests gnu-tests gnu-tests-run runtimes runtimes-census dotnet nuget-packages dotnet-tests-build dotnet-host-tests dotnet-smoke dotnet-smoke-run dotnet-tests dotnet-tests-run java jtreg java-host-tests java-smoke java-smoke-run java-tests java-net-smoke java-net-smoke-run maven-repo java-xawt java-maven-smoke java-maven-smoke-run java-swing-smoke java-swing-smoke-run java-demo-smoke java-demo-smoke-run java-bench go-toolchain go-census go-modules golang-smoke golang-smoke-run golang-smoke-cgo self-build-smoke self-build-smoke-run go-kernel-host-tests go-kernel-tests go-kernel-tests-run go-demo-smoke go-demo-smoke-run go-bench audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run core-smoke core-smoke-run javamin runtime-groundwork-smoke runtime-groundwork-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -231,6 +231,18 @@ $(BUILD)/kernel-version.txt: FORCE | $(BUILD)
 	@echo '$(KERNEL_RELEASE) $(KERNEL_VERSION)' | cmp -s - $@ || echo '$(KERNEL_RELEASE) $(KERNEL_VERSION)' > $@
 .PHONY: FORCE
 FORCE:
+
+# W48-S04: /etc/os-release names the system for programs that read it
+# (.NET's RuntimeInformation, Python's platform.freedesktop_os_release,
+# installers): Burrow, its version uname's release (0.<newest wave>), no
+# ID_LIKE (Burrow is no other distribution: an installer told "alpine"
+# would reach for apk). Rewritten only when the release changes, so roots
+# and initrds are not made again at every commit. It goes in every initrd
+# and, through root-lib, every ext2 root.
+$(BUILD)/os-release: FORCE | $(BUILD)
+	@printf 'NAME="Burrow"\nID=burrow\nVERSION_ID=%s\nVERSION="%s (W%s)"\nPRETTY_NAME="Burrow %s"\n' \
+		'$(KERNEL_RELEASE)' '$(KERNEL_RELEASE)' '$(KERNEL_WAVE)' '$(KERNEL_RELEASE)' > $@.new
+	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
 
 # W43-S04: the flags live in scripts/kernel-build-flags.sh, which
 # tests/go/kernel-build.sh sources on Burrow too (no VCS stamps, so a tree
@@ -589,9 +601,10 @@ $(BUILD)/uapi/.stamp: | $(BUILD)
 # as ustar reproducibly (sorted names, owner 0, mtime 0, modes 644/755
 # whatever the checkout says), mounted at / by the Go kernel (kernel/fs/tarfs).
 INITRD_FILES := $(shell find initrd -type f)
-$(BUILD)/initrd.tar: $(INITRD_FILES) $(USER_BINS) $(BUILD)/user/dynhello $(DYN_LIBS) scripts/mkinitrd.py | $(BUILD)
+$(BUILD)/initrd.tar: $(INITRD_FILES) $(USER_BINS) $(BUILD)/user/dynhello $(DYN_LIBS) $(BUILD)/os-release scripts/mkinitrd.py | $(BUILD)
 	rm -rf $(BUILD)/initrd-root && mkdir -p $(BUILD)/initrd-root/bin $(BUILD)/initrd-root/lib
 	cp -R initrd/. $(BUILD)/initrd-root/
+	cp $(BUILD)/os-release $(BUILD)/initrd-root/etc/os-release
 	cp $(USER_BINS) $(BUILD)/user/dynhello $(BUILD)/initrd-root/bin/
 	cp $(MUSL_LOADER) $(BUILD)/initrd-root/lib/ld-musl-x86_64.so.1
 	cp $(DYN_LIBS) $(BUILD)/initrd-root/lib/
@@ -1089,6 +1102,9 @@ $(ROOT_BASH): $(BUILD)/bash/bash
 	mkdir -p $(dir $@) $(BUILD)/root-lib/usr/share && rm -rf $(BUILD)/root-lib/usr/share/terminfo && \
 	  cp -r $(BUILD)/bash/terminfo $(BUILD)/root-lib/usr/share/terminfo && cp $< $@
 bash: $(ROOT_BASH)
+ROOT_OSRELEASE := $(BUILD)/root-lib/etc/os-release # W48-S04: /etc/os-release on every ext2 root
+$(ROOT_OSRELEASE): $(BUILD)/os-release
+	mkdir -p $(dir $@) && cp $< $@
 # W46-S01: make bash-census runs tests/bash/census.sh and tests/bash/pty.py
 # with that bash under the host's strace (tests/regression/census-bash.sh;
 # kernel/proc's TestCensusBash). make bash-smoke (in make test): burrow logs
@@ -1154,7 +1170,7 @@ bash-tests-run: $(BUILD)/go-unix.img $(BUILD)/busybox scripts/mkroot.py $(ROOT_L
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/bash-suite-root.img >/dev/null \
 		&& echo "BASH TESTS DISK PASS (e2fsck after bash's tests)" \
 		|| { echo "BASH TESTS FAIL: e2fsck rejects $(OUT)/bash-suite-root.img"; exit 1; }
-ROOT_SRC := $(BUILD)/busybox scripts/mkroot.py $(wildcard initrd/etc/*) $(wildcard initrd/etc/audit/*) $(ROOT_LIB) $(ROOT_AUDITCTL) $(ROOT_AUDITSHIPD) $(ROOT_SVC) $(ROOT_SVC_CONFS) $(ROOT_JAIL) $(ROOT_BURROWOCI) $(ROOT_NEWIDMAP) $(ROOT_BASH)
+ROOT_SRC := $(BUILD)/busybox scripts/mkroot.py $(wildcard initrd/etc/*) $(wildcard initrd/etc/audit/*) $(ROOT_LIB) $(ROOT_AUDITCTL) $(ROOT_AUDITSHIPD) $(ROOT_SVC) $(ROOT_SVC_CONFS) $(ROOT_JAIL) $(ROOT_BURROWOCI) $(ROOT_NEWIDMAP) $(ROOT_BASH) $(ROOT_OSRELEASE)
 # W25-S05: the set-user-id X server when the X disk is built
 ROOT_XSERVER := $(wildcard $(BUILD)/x11-root/bin/Xorg)
 MKROOT = python3 scripts/mkroot.py $(if $(ROOT_XSERVER),--xserver $(ROOT_XSERVER)) --extra $(BUILD)/root-lib
@@ -1706,19 +1722,68 @@ DOTNET_HOST_CONC ?= 4
 DOTNET_HOST_WORK ?= /tmp/burrow-dotnet-tests-host
 dotnet-tests-build: scripts/dotnet-tests.sh tests/dotnet/test-list.txt
 	scripts/dotnet-tests.sh tests/dotnet/test-list.txt $(BUILD)/dotnet-suite
-dotnet-host-tests: tests/dotnet/run-tests.sh tests/dotnet/compare.py
+# W48-S04: each test starts through sigdfl (tests/dotnet/sigdfl.c, static
+# for musl), every signal at its default, on the host and on Burrow alike.
+$(BUILD)/dotnet-sigdfl: tests/dotnet/sigdfl.c | $(BUILD)
+	$(MUSL_GCC) -static -O2 -Wall -Werror -o $@ $<
+dotnet-host-tests: tests/dotnet/run-tests.sh tests/dotnet/compare.py $(BUILD)/dotnet-sigdfl
 	@[ -f $(BUILD)/dotnet-suite/projects.txt ] && [ -x $(BUILD)/dotnet-root/dotnet ] \
 		|| { echo "DOTNET HOST TESTS: make dotnet dotnet-tests-build first"; exit 1; }
 	rm -rf $(DOTNET_HOST_WORK) $(BUILD)/dotnet-tests-host; mkdir -p $(DOTNET_HOST_WORK)/home
 	DR=$$(readlink -f $(BUILD)/dotnet-root); \
 	env -i PATH="$$DR:/usr/bin:/bin" HOME=$(DOTNET_HOST_WORK)/home \
 		LD_LIBRARY_PATH="$(abspath $(BUILD)/gcc-root)/lib64:$$DR/lib" \
-		OPENSSL_MODULES="$$DR/lib/ossl-modules" \
+		OPENSSL_MODULES="$$DR/lib/ossl-modules" TZDIR="$$DR/share/zoneinfo" SIGDFL=$(abspath $(BUILD)/dotnet-sigdfl) \
 		$$(grep -E '^[A-Z_]+=' $$DR/dotnet.env | grep -v -E '^(DOTNET_ROOT|TZDIR|OPENSSL_MODULES)=') \
 		sh tests/dotnet/run-tests.sh "$$DR" $(abspath $(BUILD)/dotnet-suite) $(DOTNET_HOST_WORK)/work $(DOTNET_HOST_CONC)
 	mkdir -p $(BUILD)/dotnet-tests-host
 	cp $(DOTNET_HOST_WORK)/work/*.xml $(DOTNET_HOST_WORK)/work/*.log $(DOTNET_HOST_WORK)/work/done.txt $(BUILD)/dotnet-tests-host/
 	python3 tests/dotnet/compare.py --summary $(BUILD)/dotnet-tests-host
+# W48-S04, S05: make dotnet-tests (not in make test: long) runs a part of
+# tests/dotnet/test-list.txt on Burrow (DOTNET_TESTS_PART: runtime, io or
+# net; empty for all) through tests/dotnet/run-tests.sh, as burrow on
+# go-unix.img (a fresh, sparse ext2 root of DOTNET_TESTS_ROOT_SIZE;
+# DOTNETDATA; DOTNETSUITE, the ext2 disk of build/dotnet-suite, at
+# /opt/dotnet-tests; the DOTNETRUN disk at /mnt with the script, the part
+# DOTNET_TESTS_CONC and DOTNET_TESTS_LIMIT, each assembly's seconds),
+# DOTNET_TESTS_SMP CPUs and DOTNET_TESTS_MEM; results go to
+# $(OUT)/dotnet-tests-burrow-<part>, one folder per part; the
+# xunit XML is read back with debugfs and tests/dotnet/compare.py wants
+# every case of the part's assemblies that passed on the host
+# (build/dotnet-tests-host, make dotnet-host-tests) to pass or be named in
+# tests/dotnet/skips.txt. The regular-expression assembly alone takes 3.8 h
+# under KVM (RISKS R-26), so each assembly may run 4.5 h.
+DOTNET_TESTS_PART ?= runtime
+DOTNET_TESTS_CONC ?= 4
+DOTNET_TESTS_SMP ?= 8
+DOTNET_TESTS_MEM ?= 8G
+DOTNET_TESTS_ROOT_SIZE ?= 8G
+DOTNET_TESTS_TIMEOUT ?= 28800
+DOTNET_TESTS_LIMIT ?= 16200
+DOTNET_SUITE_SIZE ?= 600M
+DOTNET_BURROW_WORK = $(OUT)/dotnet-tests-burrow-$(or $(DOTNET_TESTS_PART),all)
+$(BUILD)/dotnet-suite.img: scripts/dotnet-tests.sh scripts/mkext2.py tests/dotnet/test-list.txt
+	@[ -f $(BUILD)/dotnet-suite/projects.txt ] || { echo "dotnet-suite.img: make dotnet-tests-build first"; exit 1; }
+	python3 scripts/mkext2.py $$(readlink -f $(BUILD)/dotnet-suite) DOTNETSUITE $@ $(DOTNET_SUITE_SIZE)
+DOTNET_RUN_DRIVES = $(call virtio_drive,$(OUT)/dotnet-tests-root.img) $(call virtio_drive,$(BUILD)/dotnet-data.img) \
+	$(call virtio_drive,$(BUILD)/dotnet-suite.img) $(call virtio_drive,$(OUT)/dotnet-run.img)
+dotnet-tests: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/dotnet-data.img $(BUILD)/dotnet-suite.img \
+		tests/dotnet/run-tests.sh tests/dotnet/compare.py tests/dotnet/skips.txt $(BUILD)/dotnet-sigdfl
+	@[ -f $(BUILD)/dotnet-tests-host/done.txt ] || { echo "DOTNET TESTS: make dotnet-host-tests first"; exit 1; }
+	rm -rf $(OUT)/dotnet-run $(DOTNET_BURROW_WORK) && mkdir -p $(OUT)/dotnet-run $(DOTNET_BURROW_WORK)
+	cp tests/dotnet/run-tests.sh $(BUILD)/dotnet-sigdfl $(OUT)/dotnet-run/ && mv $(OUT)/dotnet-run/dotnet-sigdfl $(OUT)/dotnet-run/sigdfl
+	echo '$(DOTNET_TESTS_PART)' > $(OUT)/dotnet-run/part; echo $(DOTNET_TESTS_CONC) > $(OUT)/dotnet-run/conc
+	echo $(DOTNET_TESTS_LIMIT) > $(OUT)/dotnet-run/limit
+	cd kernel && $(GO) run ./cmd/mkfat -o $(abspath $(OUT))/dotnet-run.img -label dotnetrun -size 40 $(abspath $(OUT))/dotnet-run
+	rm -f $(OUT)/dotnet-tests-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/dotnet-tests-root.img $(DOTNET_TESTS_ROOT_SIZE)
+	SMP=$(DOTNET_TESTS_SMP) MEM=$(DOTNET_TESTS_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DOTNET_RUN_DRIVES)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/dotnet-tests.txt $(DOTNET_TESTS_TIMEOUT) \
+		tests/smoke/keys/dotnet-tests.keys > $(OUT)/dotnet-tests-smoke.out 2>&1; boot=$$?; tail -3 $(OUT)/dotnet-tests-smoke.out; \
+	PATH="$$PATH:/usr/sbin:/sbin" debugfs -R 'rdump /home/burrow/dt $(abspath $(DOTNET_BURROW_WORK))' $(OUT)/dotnet-tests-root.img >/dev/null 2>&1; \
+	PATH="$$PATH:/usr/sbin:/sbin" debugfs -R 'cat /home/burrow/dt.out' $(OUT)/dotnet-tests-root.img > $(DOTNET_BURROW_WORK)/dt.out 2>/dev/null; \
+	cat $(DOTNET_BURROW_WORK)/dt/done.txt; \
+	projects=$$(awk -v part='$(DOTNET_TESTS_PART)' 'NF && (part == "" || $$2 == part || $$1 == part) { print $$1 }' $(BUILD)/dotnet-suite/projects.txt | paste -sd,); \
+	python3 tests/dotnet/compare.py $(BUILD)/dotnet-tests-host $(DOTNET_BURROW_WORK)/dt tests/dotnet/skips.txt "$$projects" && exit $$boot
 # W48-S02: make dotnet-smoke (in make test): burrow logs in on go-unix.img
 # (a fresh 1 GiB ext2 root; DOTNETDATA at /opt/dotnet; DEVDATA for gdb;
 # DOTNETTESTS at /mnt with tests/dotnet's check.sh and checks program, the

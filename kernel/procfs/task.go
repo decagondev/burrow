@@ -28,6 +28,9 @@ func threadView(p *Proc, task *Task) Proc {
 	if task.Comm != "" {
 		tp.Comm = task.Comm
 	}
+	if task.Start != 0 {
+		tp.Start = task.Start // W48-S04: the thread's own start, not its process's
+	}
 	return tp
 }
 

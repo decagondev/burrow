@@ -1,0 +1,10 @@
+# Ordered markers for dotnet/runtime's library tests on Burrow (W48-S04,
+# make dotnet-tests, tests/smoke/keys/dotnet-tests.keys): a login, then the
+# run's end; the results are compared by tests/dotnet/compare.py, not here.
+# Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+ext2 volume "DOTNETSUITE" mounted at /opt/dotnet-tests
+burrow login: burrow
+dotnet-tests: done
+burrow> poweroff

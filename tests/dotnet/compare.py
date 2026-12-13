@@ -10,7 +10,10 @@ it (a line "<case> # reason"; a line ending in '*' names every case that
 starts with it, for a whole class). An assembly with no XML on Burrow (it
 crashed or ran out of time) fails every case it passed on the host. A
 skips line whose cases all pass on Burrow is reported, so the list shrinks
-as Burrow grows. With --summary, prints the host's counts per assembly and
+as Burrow grows. Some cases are named by values made at run time (dates,
+GUIDs, random arrays): a host pass whose exact name Burrow lacks counts
+as passed if Burrow ran the same method (the name up to its first '(')
+and none of that method's cases failed there. With --summary, prints the host's counts per assembly and
 compares nothing. Never writes.
 Usage: compare.py <host-work> <burrow-work> [skips.txt] [part-projects]
        compare.py --summary <host-work>
@@ -35,6 +38,19 @@ def cases(work):
         for t in root.iter('test'):
             got[t.get('name')] = t.get('result')
         out[proj] = got
+    return out
+
+
+def method(case):
+    return case.split('(', 1)[0]
+
+
+def ran_clean(mine):
+    """{method: True if none of its cases failed} for one assembly."""
+    out = {}
+    for case, result in mine.items():
+        m = method(case)
+        out[m] = out.get(m, True) and result != 'Fail'
     return out
 
 
@@ -76,10 +92,13 @@ def main(argv):
         mine = burrow.get(proj)
         if mine is None:
             print(f"dotnet compare: {proj}: no results on Burrow")
+        clean = ran_clean(mine or {})
         for case, result in sorted(got.items()):
             if result != 'Pass':
                 continue
             theirs = (mine or {}).get(case, 'missing')
+            if theirs == 'missing' and clean.get(method(case)):
+                continue  # named by run-time values: the method ran clean
             if theirs == 'Pass':
                 if named(case):
                     fixed.add(case)

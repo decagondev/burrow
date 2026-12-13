@@ -1,0 +1,24 @@
+# dotnet/runtime's library tests on Burrow (W48-S04, S05, make dotnet-tests):
+# burrow logs in on go-unix.img (a fresh ext2 root; DOTNETDATA at
+# /opt/dotnet; DOTNETSUITE, the tests, at /opt/dotnet-tests; the DOTNETRUN
+# disk at /mnt with run-tests.sh, the part this run takes, the number of
+# workers and each assembly's limit in seconds) and runs them on /opt/dotnet's runtime. The results stay in ~/dt
+# (one xunit XML per assembly) and ~/dt.out, not on the serial line
+# (smoke.sh fails on a FAIL line); the Makefile reads them from the root
+# image with debugfs and tests/dotnet/compare.py compares them with the
+# host's. Expect file: tests/smoke/expect/dotnet-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/run-tests.sh /opt/dotnet /opt/dotnet-tests $HOME/dt $(cat /mnt/conc) $(cat /mnt/part) $(cat /mnt/limit) > ~/dt.out 2>&1; sync; echo dotnet-tes''ts: done
+key ret
+wait dotnet-tests: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
