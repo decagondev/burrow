@@ -390,7 +390,7 @@ Why: each big port so far found its kernel gaps one at a time in the middle of t
 - [x] E43.F05 As a kernel dev, I want `user/rtpatterns` and a trimmed JDK's `java -version` and Hello on Burrow, so that the groundwork is shown before W45. [W44-S06]
 
 ## E42 Rust on Burrow
-*Exit: `rustc` and `cargo` run on Burrow, build real crates offline on every CPU, and run their tests against the host's results.* [W49, pencilled in (the user, 2026-12-05; renumbered 2026-12-07 and 2026-12-10): after W44 groundwork, W45 Java, W46 bash, W47 ext2 speed and W48 .NET]
+*Exit: `rustc` and `cargo` run on Burrow, build real crates offline on every CPU, and run their tests against the host's results.* [W50, pencilled in (the user, 2026-12-05; renumbered 2026-12-07, 2026-12-10 and 2026-12-13): after W44 groundwork, W45 Java, W46 bash, W47 ext2 speed and W48 .NET]
 
 Why: Rust is how much of today's command-line and systems software is written, and so far Burrow only runs Rust programs the host cross-built (ripgrep and fd in W34, netavark and aardvark-dns in W41). Building them on Burrow follows W43's shape for Go: an official release on its own disk, a pinned offline source of packages, and the host's results as the reference. It is a heavy workload too: `rustc` is a small program over a large shared driver library and LLVM, with many threads and much memory. About 6 slices:
 
@@ -403,7 +403,7 @@ Why: Rust is how much of today's command-line and systems software is written, a
 - Later: rust-analyzer in Neovim · building binwalk 3 and the server track's Rust tools on Burrow · building Rust itself from source on Burrow. Note: Rust programs report a stack overflow from their own SIGSEGV handler on the guard page, which E36.F01's fault delivery makes work; without it they still run, but an overflow is killed without the message.
 
 ## E44 Remote desktop (RDP)
-*Exit: Burrow opens a Windows desktop over RDP, in a dwm window and full-screen on the console, or single Windows programs as their own windows (RemoteApp), with the clipboard, a shared folder and the remote sound.* [unscheduled (the user, 2026-12-05: a backlog entry, about 4 slices)]
+*Exit: Burrow opens a Windows desktop over RDP, in a dwm window and full-screen on the console, or single Windows programs as their own windows (RemoteApp), with the clipboard, a shared folder and the remote sound.* [W49 (the user, 2026-12-13: the next wave after W48, before Rust: a browser over the network sooner than Firefox on Burrow; about 4-5 slices)]
 
 Why: an RDP client lets Burrow reach any Windows machine and work on it, and with the console front end a Burrow stick becomes a thin client. It is cheap: FreeRDP 3 needs what earlier waves built (W29's OpenSSL, the X client libraries of `make x11` and the Xorg, GTK and SDL stacks, W40's SDL2 and `burrowfb`) and has OSS backends for sound out and in, and as a network client it should need little or nothing new from the kernel. It is also the stopgap for programs that only run on Windows, Microsoft Teams among them (Teams on Burrow itself waits for a modern browser and calls: Firefox ESR on GTK3, sound capture, a camera). About 4 slices:
 

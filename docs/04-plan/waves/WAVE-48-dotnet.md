@@ -60,7 +60,7 @@ Done: `make avalonia-smoke` (in `make test`; `keys/avalonia.keys`, `expect/avalo
 
 Exit: **M48 demo — .NET.** The .NET 10 SDK builds, tests and runs C# and F# on Burrow from the host's feed, Kestrel serves the host, PowerShell runs scripts, an Avalonia program works in dwm, and dotnet/runtime's listed tests pass as on the host or each difference is named; the new smokes in `make test`, green on four CPUs and on one; `make dotnet-bench` printed; DEVLOG wave entry.
 
-Not in this wave: building the .NET runtime or SDK from source for Burrow; Native AOT (it links with the host toolchain's `clang`/`lld`); `System.Net.Quic` and HTTP/3 (no `libmsquic`); Blazor and MAUI; the debugger (`vsdbg`, netcoredbg) beyond `createdump`; `dotnet watch`; the runtime's own CoreCLR tests (`src/tests`) and the libraries' outer-loop tests; Rust (W49).
+Not in this wave: building the .NET runtime or SDK from source for Burrow; Native AOT (it links with the host toolchain's `clang`/`lld`); `System.Net.Quic` and HTTP/3 (no `libmsquic`); Blazor and MAUI; the debugger (`vsdbg`, netcoredbg) beyond `createdump`; `dotnet watch`; the runtime's own CoreCLR tests (`src/tests`) and the libraries' outer-loop tests; Rust (W50; W49 is RDP).
 
 Risks and pitfalls (PIT-203..208 in BUGS_AND_MITIGATIONS.md):
 - **Tests built on glibc, run on musl.** dotnet/runtime's library tests are built for `linux` on the host; run on the `linux-musl-x64` runtime of the same commit a test may take the musl branch the build did not expect, or a native shim (`System.Native`) differs. The host's run uses the same runtime under musl's loader first, so only Burrow's differences remain.
