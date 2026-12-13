@@ -521,6 +521,78 @@ Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine 
 - [ ] E57.F02 As a user, I want printing from GTK programs (gedit, the E50 and E52 programs), MuPDF and Qt, so that every program's Print reaches the printer.
 - Later: USB printers (the USB printer class) · scanning (SANE with eSCL).
 
+The ten epics E58-E67 below were added together too (the user, 2026-12-13: "add all 10 to the backlog anyway"), a second list for a daily driver. None has a wave yet; the slice counts are estimates.
+
+## E58 Sound in, USB headsets and webcams
+*Exit: Burrow records sound from the AC'97 and HD Audio cards and from USB headsets, and shows a USB webcam's picture.* [unscheduled (the user, 2026-12-13); about 3 slices]
+
+Why: three backlog items wait on capture (sound in screen recordings, E38; the microphone over RDP, E44; calls), and a headset or webcam is everyday hardware.
+
+- [ ] E58.F01 As a user, I want OSS's `/dev/dsp` read side on the AC'97 and HD Audio cards (an input pin, a capture stream, `SNDCTL_DSP_*` for recording), checked by recording QEMU's audio input (a WAV the host feeds) and comparing it, so that a microphone works.
+- [ ] E58.F02 As a user, I want the USB audio class (UAC1 and UAC2: isochronous transfers on the xHCI, a headset's playback and capture as another `/dev/dsp`), so that USB headsets work.
+- [ ] E58.F03 As a user, I want UVC webcams as V4L2's `/dev/video0` (formats, `mmap`'d buffers, `VIDIOC_*`; MJPEG and YUYV), shown by `mpv av://v4l2:` (E51) or a small viewer, so that a camera works.
+
+## E59 Bluetooth
+*Exit: a USB Bluetooth dongle pairs keyboards, mice and headphones with Burrow.* [unscheduled (the user, 2026-12-13); about 3-4 slices]
+
+- [ ] E59.F01 As a kernel dev, I want a USB Bluetooth adapter's HCI transport (the USB Bluetooth class: commands, events, ACL data) behind Linux's `AF_BLUETOOTH` HCI and L2CAP sockets and `/dev/rfkill`, so that BlueZ runs over it.
+- [ ] E59.F02 As a user, I want BlueZ (`bluetoothd` as an svc service, `bluetoothctl`; D-Bus from the GTK stage) pairing a keyboard and a mouse through `/dev/uhid` into evdev, so that wireless input devices work.
+- [ ] E59.F03 As a user, I want headphones over A2DP (BlueALSA's OSS-facing bridge or a small sink of our own feeding `/dev/dsp`'s output), so that sound plays wirelessly.
+
+## E60 A package manager for Burrow's ports
+*Exit: Burrow installs, upgrades and removes signed packages from a repository, without rebuilding disk images.* [unscheduled (the user, 2026-12-13); about 2-3 slices]
+
+Why: each port today is a whole data disk built on the host; updating one means a new image.
+
+- [ ] E60.F01 As a porter, I want the ports' build scripts to also emit packages (`.apk`, as Alpine's apk-tools reads them: a signed index, files with checksums, dependencies) into a repository directory, so that every port is installable on its own.
+- [ ] E60.F02 As a user, I want `apk add`, `del`, `upgrade` and `search` (apk-tools, static for musl) over HTTPS from a repository the host or a web server serves, into `/opt` on the ext2 root, keys checked, so that programs come and go without a new image.
+- [ ] E60.F03 As a user, I want a smoke that installs, upgrades (a newer version from the repository) and removes packages, refuses a badly signed one, and leaves `e2fsck` clean, so that the route is held.
+
+## E61 exFAT and NTFS
+*Exit: USB sticks, SD cards and Windows disks mount natively: exFAT read and write, NTFS read.* [unscheduled (the user, 2026-12-13); about 2 slices; native, not through E54's FUSE]
+
+- [ ] E61.F01 As a user, I want `kernel/fs/exfat` (allocation bitmap, up-case table, directory entry sets with their checksums, the FAT only for fragmented files) reading and writing, tested against `mkfs.exfat` and `fsck.exfat` as FAT32 is against dosfstools, and mounted by label like FAT and ext2, so that today's sticks and cards work.
+- [ ] E61.F02 As a user, I want `kernel/fs/ntfs` read-only (the MFT, resident and non-resident attributes, runlists, compressed files read, directories' B+ trees), tested against volumes `mkntfs` and `ntfs-3g` make, so that Windows disks can be read.
+
+## E62 WireGuard and other VPNs
+*Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [unscheduled (the user, 2026-12-13); about 1 slice]
+
+- [ ] E62.F01 As a user, I want `wireguard-go` and `wg` (Go, cross-built) over `/dev/net/tun` (W41), configured by `wg-quick`'s file through busybox `ip`, checked against a WireGuard peer on the host in the smoke, so that my home or work network is reachable.
+- [ ] E62.F02 As a user, I want OpenVPN over the ported OpenSSL on the same tun device, so that networks that only speak OpenVPN are reachable too.
+
+## E63 Swap and zram
+*Exit: when memory runs short, pages move to a swap file or are compressed in RAM, and programs carry on instead of meeting the out-of-memory killer.* [unscheduled (the user, 2026-12-13); about 3 slices]
+
+- [ ] E63.F01 As a kernel dev, I want anonymous pages written out to a swap file on ext2 or a swap partition (`swapon`/`swapoff`, `mkswap`'s format) and read back at fault, chosen from W33's LRU under the same memory pressure that trims the page cache, so that more is running than fits in RAM.
+- [ ] E63.F02 As a user, I want zram (pages compressed in memory with LZ4 or zstd, used as swap before the disk), so that small machines go further without disk writes.
+- [ ] E63.F03 As a kernel dev, I want `mem-smoke` to run a load twice the guest's RAM to completion with swap on, and `/proc/meminfo`'s and `free`'s swap lines as Linux's, so that the feature is held.
+
+## E64 Scheduled jobs and log rotation
+*Exit: jobs run at set times, and logs do not grow without end.* [unscheduled (the user, 2026-12-13); about half a slice]
+
+- [ ] E64.F01 As a user, I want busybox `crond` and `crontab` as an svc service with per-user crontabs, and `at`, so that jobs run on schedule.
+- [ ] E64.F02 As a user, I want `logrotate` (static for musl) run daily by cron over syslogd's and the services' logs, so that the root never fills with old logs.
+
+## E65 Fonts, Unicode and locales
+*Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+
+- [ ] E65.F01 As a user, I want Noto (Sans, Serif, Mono, CJK as an option) and Noto Color Emoji on the GTK disk with fontconfig's fallbacks, and colour emoji in GTK, Qt and st (Xft with colour glyphs), so that every page and message shows its text.
+- [ ] E65.F02 As a user, I want UTF-8 locales (musl's `LANG`, `LC_*` and its locale files for messages), set by `mkroot.py` and the login, so that programs speak UTF-8 and other languages where they can.
+- [ ] E65.F03 As a user, I want dead keys and Compose on the console and in X, and other keyboard layouts (`loadkeys`-style maps on the console, xkb in X), so that I can type in other languages.
+
+## E66 Remote access into Burrow
+*Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [unscheduled (the user, 2026-12-13); about 1-2 slices; the reverse of E44]
+
+- [ ] E66.F01 As a user, I want `x11vnc` sharing the running X session and TigerVNC's `Xvnc` as a headless session, as svc services behind a password, so that a test PC without a monitor shows its desktop.
+- [ ] E66.F02 As a user, I want `xrdp` serving a Burrow dwm session to Windows' Remote Desktop Connection (and to E44's FreeRDP in the smoke), so that I reach Burrow from Windows with the client I already use.
+
+## E67 A WebKit browser
+*Exit: a modern browser engine renders today's sites on Burrow's desktop, with JavaScript.* [unscheduled (the user, 2026-12-13); about 4-6 slices; an alternative to porting Firefox, needing no Rust]
+
+- [ ] E67.F01 As a porter, I want WebKitGTK (GTK3 API, the JavaScriptCore JIT marked for W^X, its sandbox through bubblewrap over W38's and W39's calls, or off; GStreamer left out at first), cross-built with its dependencies onto the GTK disk, with its census, so that the engine starts on Burrow.
+- [ ] E67.F02 As a user, I want a small browser on it (`surf`, then Epiphany) loading the test pages and real sites over HTTPS, its pictures checked by pixel in a smoke, so that I can browse on Burrow itself.
+- [ ] E67.F03 As a user, I want video and sound in pages through GStreamer with FFmpeg's decoders (E51) and OSS, and a bench of page loads against the host, so that the browser is everyday-usable.
+
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
 
