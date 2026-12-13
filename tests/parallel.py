@@ -46,6 +46,7 @@ GUESS_S = {
     'dotnet-smoke': 1200,  # W48-S02: the host's run of check.sh, then ~6 min on Burrow
     'dotnet-net-smoke': 600,  # W48-S06: two builds and the checks, ~6 min on one CPU
     'pwsh-smoke': 900,  # W48-S07: the host's run, then pwsh on the console and in st
+    'avalonia-smoke': 700,  # W48-S09: a build from the feed, then the window in dwm
 }
 GUESS_DEFAULT_S = 300
 # Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.

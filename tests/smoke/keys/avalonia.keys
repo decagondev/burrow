@@ -1,0 +1,45 @@
+# Avalonia on Burrow (W48-S09, make avalonia-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; the X, GTK and DOTNETDATA disks; AVTESTS
+# of tests/dotnet/avalonia at /mnt; QEMU's tablet), builds the program on
+# Burrow from the host's NuGet feed (tests/smoke/avalonia-smoke.sh puts its
+# port in for @PORT@), and a session runs dwm and the program, its lines on
+# the console. Text is typed into the box (the panel turns orange) and Go
+# is clicked by the tablet (green), each waited for by pixel; then dwm's
+# Alt+Shift+C closes the window. Expect file: tests/smoke/expect/avalonia.txt;
+# pixels: tests/smoke/expect/avalonia.screen.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/avalonia-build.sh @PORT@
+key ret
+wait avalonia: copied
+wait avalonia: built
+type startx
+key ret
+wait avdemo: shown
+waitpixel 500 500 #404040
+screendump build/screen-avalonia-shown.ppm
+# keyslint: typed into X
+type burrow
+waitpixel 500 500 #a06020
+screendump build/screen-avalonia-typed.ppm
+abs 350 50
+click left
+wait avdemo: typed burrow
+waitpixel 500 500 #2e8b57
+screendump build/screen-avalonia-clicked.ppm
+key alt-shift-c
+wait startx: done
+type echo avalo''nia: done
+key ret
+wait avalonia: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

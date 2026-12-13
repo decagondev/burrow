@@ -1,0 +1,10 @@
+# avalonia.screen - pixels of tests/dotnet/avalonia in dwm (W48-S09, make
+# avalonia-smoke): the panel grey when shown, orange once "burrow" is
+# typed, green after the tablet's click on Go; dwm's bar above. Append-only.
+size build/screen-avalonia-shown.ppm 1024 768
+pixel build/screen-avalonia-shown.ppm 500 500 #404040
+pixel build/screen-avalonia-shown.ppm 900 700 #404040
+pixel build/screen-avalonia-shown.ppm 400 10 #005577
+pixel build/screen-avalonia-typed.ppm 500 500 #a06020
+pixel build/screen-avalonia-clicked.ppm 500 500 #2e8b57
+pixel build/screen-avalonia-clicked.ppm 900 700 #2e8b57

@@ -1,0 +1,16 @@
+# Ordered markers for Avalonia on Burrow (make avalonia-smoke, W48-S09; keys
+# tests/smoke/keys/avalonia.keys). Append-only. go-unix.img mounts the GTK
+# and DOTNETDATA disks; burrow builds tests/dotnet/avalonia from the host's
+# feed and runs it in dwm: text typed, Go clicked by the tablet.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GTKDATA" mounted at /opt/gtk
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+burrow login: burrow
+avalonia: copied
+avalonia: built
+startx: /home/burrow/.xinitrc
+avdemo: shown
+avdemo: typed burrow
+startx: done
+avalonia: done
+burrow> poweroff
