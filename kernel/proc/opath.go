@@ -30,7 +30,8 @@ func (p *Process) openPath(name string, follow bool, flags int) int64 {
 		return -int64(syscall.ENOTDIR)
 	}
 	d := newFile(pathFile{info}, nil)
-	d.path, d.flags = name, oPath|flags&oDirectory
+	d.setPath(name)
+	d.flags = oPath | flags&oDirectory
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()
@@ -55,7 +56,7 @@ func (p *Process) readlinkName(dirfd, nameVA uint64) (string, error) {
 	if pf, ok := d.f.(pathFile); !ok || !isLink(pf.info) {
 		return "", syscall.ENOENT
 	}
-	return d.path, nil
+	return d.getPath(), nil
 }
 
 // pathFile is an O_PATH descriptor's file: its stat, nothing else.

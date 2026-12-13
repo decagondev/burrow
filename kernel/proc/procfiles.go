@@ -38,17 +38,17 @@ func target(d *file) string {
 	case ptmFile:
 		return "/dev/ptmx"
 	case *shmFile:
-		if d.path == "" {
+		if d.getPath() == "" {
 			return "/" + x.o.name + " (deleted)" // memfd_create's, as Linux shows it
 		}
 	}
 	switch {
 	case d.console != nil:
 		return "/dev/console"
-	case d.path == "" || d.path == ".":
+	case d.getPath() == "" || d.getPath() == ".":
 		return "/"
 	}
-	return "/" + d.path
+	return "/" + d.getPath()
 }
 
 // snapshot is every descriptor in number order.

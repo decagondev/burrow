@@ -105,9 +105,9 @@ func sysFstatfsFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EBADF))
 	}
 	if _, isNS := f.f.(*nsFile); isNS { // W41-S09: a namespace's descriptor is nsfs's
-		return ok(errno(p.mem.CopyOut(a[1], nsStatfs(p.statfs(f.path)))))
+		return ok(errno(p.mem.CopyOut(a[1], nsStatfs(p.statfs(f.getPath())))))
 	}
-	return ok(errno(p.mem.CopyOut(a[1], p.statfs(f.path))))
+	return ok(errno(p.mem.CopyOut(a[1], p.statfs(f.getPath()))))
 }
 
 // statfsNS is statfs of /proc/<pid>[/task/<tid>]/ns/<kind> or a namespace

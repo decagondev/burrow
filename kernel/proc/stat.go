@@ -142,18 +142,18 @@ func (p *Process) fileStat(f *file) ([]byte, int64) {
 	}
 	info, err := f.f.Stat()
 	if _, isFifo := f.f.(interface{ fifoNode() }); isFifo { // a named pipe: its node, as Linux
-		if node, e := p.statPath(f.path, true); e == nil && node.Mode().Type() == fs.ModeNamedPipe {
+		if node, e := p.statPath(f.getPath(), true); e == nil && node.Mode().Type() == fs.ModeNamedPipe {
 			info = node
 		}
 	}
-	if ptyNumber(f.path) >= 0 { // a slave: as stat of its name says (ptyowner.go)
-		info, err = p.sys.ptyInfo(f.path)
+	if ptyNumber(f.getPath()) >= 0 { // a slave: as stat of its name says (ptyowner.go)
+		info, err = p.sys.ptyInfo(f.getPath())
 	}
 	if err != nil {
 		return nil, errno(err)
 	}
 	info = p.sharedStat(f, info) // BUG-0188: a writer's size (readshared.go)
-	return p.withDev(statBuf(f.path, info), f.path), 0
+	return p.withDev(statBuf(f.getPath(), info), f.getPath()), 0
 }
 
 // statOf is struct stat for name relative to dirfd; with AT_EMPTY_PATH and

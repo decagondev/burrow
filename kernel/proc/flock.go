@@ -77,7 +77,7 @@ func (ft *flockTable) release(f *file) {
 
 // flockKeyOf names f's file.
 func (p *Process) flockKeyOf(f *file) (flockKey, int64) {
-	if f.path == "" && f.console == nil {
+	if f.getPath() == "" && f.console == nil {
 		return flockKey{obj: f.f}, 0
 	}
 	st, e := p.fileStat(f)

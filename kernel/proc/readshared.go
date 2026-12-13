@@ -65,7 +65,7 @@ func (p *Process) noteWriter(c *contents, name string) {
 // file system itself and a writer does (nil otherwise).
 func (p *Process) sharedFor(f *file) *contents {
 	w := &p.sys.written
-	if f.path == "" {
+	if f.getPath() == "" {
 		return nil
 	}
 	w.wmu.Lock()
@@ -92,7 +92,7 @@ func (p *Process) ownID(f *file) fileID {
 	defer f.mu.Unlock()
 	if !f.idKnown {
 		if info, err := f.f.Stat(); err == nil {
-			f.id = p.idOf(f.path, info)
+			f.id = p.idOf(f.getPath(), info)
 		}
 		f.idKnown = true
 	}
@@ -147,7 +147,7 @@ func (r sharedReaderAt) ReadAt(b []byte, off int64) (int, error) {
 
 // sharedAt wraps f's own ReaderAt so pread sees a writer's contents.
 func (p *Process) sharedAt(f *file, r io.ReaderAt) io.ReaderAt {
-	if _, isW := f.f.(*wfile); isW || f.path == "" {
+	if _, isW := f.f.(*wfile); isW || f.getPath() == "" {
 		return r
 	}
 	return sharedReaderAt{p: p, f: f, own: r}

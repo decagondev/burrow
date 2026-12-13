@@ -61,10 +61,10 @@ func (p *Process) rawStart(dirfd uint64, name string) (string, string, error) {
 		return p.cwd, p.cwd + "/" + name, nil
 	}
 	d := p.fds.get(dirfd)
-	if d == nil || d.f == nil || d.path == "" {
+	if d == nil || d.f == nil || d.getPath() == "" {
 		return "", "", syscall.EBADF
 	}
-	return d.path, d.path + "/" + name, nil
+	return d.getPath(), d.getPath() + "/" + name, nil
 }
 
 // lookupAs resolves raw as c may (search permission on every directory),

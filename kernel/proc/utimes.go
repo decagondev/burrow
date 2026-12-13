@@ -48,7 +48,7 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 		if f == nil {
 			return ok(-int64(syscall.EBADF))
 		}
-		name = f.path
+		name = f.getPath()
 	case a[3]&atSymlinkNofollw != 0:
 		name, err = p.atNoFollow(a[0], a[1])
 	default:

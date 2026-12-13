@@ -189,8 +189,8 @@ func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) {
 	defer f.mu.Unlock()
 	if !f.dirRead {
 		ents, err := rd.ReadDir(-1) // the handle lists its entries once
-		if f.dirListed && f.path != "" {
-			ents, err = fs.ReadDir(p.files(), f.path) // after a rewind: the directory as it is now
+		if f.dirListed && f.getPath() != "" {
+			ents, err = fs.ReadDir(p.files(), f.getPath()) // after a rewind: the directory as it is now
 		}
 		f.dirListed = true
 		if err != nil {
@@ -279,14 +279,14 @@ func sysUnameFn(p *Process, a [6]uint64) (int64, bool) {
 // direntIno is the inode number stat gives e in f's directory (BUG-0045:
 // getdents64 made one up, so os.scandir's inode() differed from stat's).
 func (p *Process) direntIno(f *file, e fs.DirEntry) uint64 {
-	name := path.Join(f.path, e.Name())
+	name := path.Join(f.getPath(), e.Name())
 	var info fs.FileInfo
 	var err error
 	switch e.Name() {
 	case ".":
 		info, err = f.f.Stat()
 	case "..":
-		name = path.Dir(f.path)
+		name = path.Dir(f.getPath())
 		info, err = fs.Stat(p.files(), name)
 	default:
 		info, err = e.Info()

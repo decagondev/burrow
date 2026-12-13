@@ -192,7 +192,7 @@ func (s *System) onOK(r int64, then func()) int64 {
 // modified is IN_MODIFY after n bytes went into the file (or a truncate).
 func (d *file) modified(n int) {
 	if n > 0 && d.notes != nil {
-		d.notes.note(d.path, inModify, false)
+		d.notes.note(d.getPath(), inModify, false)
 	}
 }
 
@@ -203,7 +203,7 @@ func (s *System) noteClosed(d *file) {
 	if d.flags&oAccMode != oRDONLY {
 		mask = inCloseWrite
 	}
-	s.note(d.path, mask, d.noteDir)
+	s.note(d.getPath(), mask, d.noteDir)
 }
 
 // noteCreated is IN_CREATE in name's directory.

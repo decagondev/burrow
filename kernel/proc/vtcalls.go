@@ -88,7 +88,7 @@ func (p *Process) ttyByPath(name string) (*file, bool) {
 		return nil, false
 	}
 	f := newFile(ttyFile{t, nil}, nil)
-	f.path = name
+	f.setPath(name)
 	return f, true
 }
 

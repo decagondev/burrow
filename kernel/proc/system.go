@@ -234,8 +234,8 @@ func (s *System) newProcess(file string, mem *Mem, fds *fdTable) *Process {
 // drops the process's record locks on it (BUG-0048).
 func (s *System) lockCloser(pid int) func(*file) {
 	return func(f *file) {
-		if f.path != "" {
-			s.locks.drop(pid, f.path)
+		if f.getPath() != "" {
+			s.locks.drop(pid, f.getPath())
 		}
 	}
 }

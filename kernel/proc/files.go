@@ -17,8 +17,8 @@ type file struct {
 	f       fs.File   // nil for the console
 	console io.Writer // non-nil for the console
 	refs    atomic.Int32
-	path    string // io/fs path it was opened at ("" for pipes, the console)
-	flags   int    // O_ACCMODE and the status flags F_GETFL reports
+	pathAt  atomic.Pointer[string] // io/fs path it was opened at (nil for pipes, the console); getPath, setPath
+	flags   int                    // O_ACCMODE and the status flags F_GETFL reports
 
 	mu        sync.Mutex
 	dirents   []fs.DirEntry // getdents64: the directory's entries, "." and ".." first
@@ -45,6 +45,20 @@ func newFile(f fs.File, console io.Writer) *file {
 }
 
 func (d *file) ref() *file { d.refs.Add(1); return d }
+
+// getPath is the path d was opened at, as renames since have moved it
+// ("" for pipes and the console). A description follows its file, as a
+// Linux one follows its dentry: renaming a directory, or one above it,
+// moves the paths of the descriptions open in it (BUG-0202, movedpaths.go).
+func (d *file) getPath() string {
+	if v := d.pathAt.Load(); v != nil {
+		return *v
+	}
+	return ""
+}
+
+// setPath sets the path getPath answers.
+func (d *file) setPath(name string) { d.pathAt.Store(&name) }
 
 func (d *file) unref() error {
 	if d.refs.Add(-1) != 0 {

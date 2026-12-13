@@ -169,7 +169,7 @@ func (t *Thread) fcntlLock(f *file, cmd, va uint64) int64 {
 	lt := &p.sys.locks
 	if cmd == fGetlk || cmd == fOfdGetlk {
 		lt.mu.Lock()
-		c := lt.conflict(f.path, owner, start, end, typ == fWrlck)
+		c := lt.conflict(f.getPath(), owner, start, end, typ == fWrlck)
 		lt.mu.Unlock()
 		return p.putFlock(va, c)
 	}
@@ -182,8 +182,8 @@ func (t *Thread) fcntlLock(f *file, cmd, va uint64) int64 {
 	}
 	for {
 		lt.mu.Lock()
-		if typ == fUnlck || lt.conflict(f.path, owner, start, end, typ == fWrlck) == nil {
-			lt.setLocked(f.path, owner, pid, start, end, typ)
+		if typ == fUnlck || lt.conflict(f.getPath(), owner, start, end, typ == fWrlck) == nil {
+			lt.setLocked(f.getPath(), owner, pid, start, end, typ)
 			lt.mu.Unlock()
 			return 0
 		}

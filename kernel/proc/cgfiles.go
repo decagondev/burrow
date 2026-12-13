@@ -59,7 +59,8 @@ func (p *Process) openCgroup(name string, flags int) (int64, bool) {
 	}
 	h := &cgFile{p: p, fsys: cf, g: g, name: file, r: strings.NewReader(p.cgText(cf, g, file)), cred: c}
 	d := newFile(h, nil)
-	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+	d.setPath(name)
+	d.flags = flags &^ (oCreat | oExcl | oTrunc | oCloexec)
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()

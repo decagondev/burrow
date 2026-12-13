@@ -110,8 +110,8 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 		return -int64(syscall.EACCES)
 	}
 	name := "" // BUG-0115: maps names the file
-	if f.path != "" {
-		name = "/" + f.path
+	if f.getPath() != "" {
+		name = "/" + f.getPath()
 	}
 	if wf, isW := f.f.(*wfile); isW && flags&mapShared != 0 {
 		return p.mmapSharedFile(wf, off, n, flags, pr, prot&7 == 0, addr, name)

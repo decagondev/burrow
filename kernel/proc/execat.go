@@ -28,10 +28,10 @@ func sysExecveatFn(t *Thread, a [6]uint64) (int64, bool) {
 		if f == nil {
 			return ok(-int64(syscall.EBADF))
 		}
-		if f.path == "" || f.console != nil {
+		if f.getPath() == "" || f.console != nil {
 			return ok(-int64(syscall.EACCES))
 		}
-		raw = "/" + f.path
+		raw = "/" + f.getPath()
 	default:
 		if raw, err = p.rawPath(a[0], name); err != nil {
 			return ok(errno(err))

@@ -83,7 +83,8 @@ func (p *Process) openMem(name string, flags int) (int64, bool) {
 	mem := q.mem
 	q.mu.Unlock()
 	d := newFile(&memFile{mem: mem}, nil)
-	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+	d.setPath(name)
+	d.flags = flags &^ (oCreat | oExcl | oTrunc | oCloexec)
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()

@@ -36,7 +36,8 @@ func (p *Process) openProcFD(dirfd, nameVA uint64, flags int, who vfs.Caller) (r
 	if d == nil && e == 0 {
 		d, e = p.nsFD(name) // /proc/<pid>/ns/<kind> (W39-S02, jailcalls.go)
 		if d != nil {
-			d.path, d.flags = name, flags&oAccMode
+			d.setPath(name)
+			d.flags = flags & oAccMode
 			got, err := p.fds.add(d, 0, flags&oCloexec != 0)
 			if err != nil {
 				d.unref()

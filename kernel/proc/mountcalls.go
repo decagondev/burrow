@@ -288,7 +288,7 @@ func (t *fdTable) holds(on func(string) bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, e := range t.fds {
-		if e.file != nil && e.file.path != "" && on(e.file.path) {
+		if e.file != nil && e.file.getPath() != "" && on(e.file.getPath()) {
 			return true
 		}
 	}

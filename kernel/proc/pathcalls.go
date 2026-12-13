@@ -76,7 +76,8 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 		if tf, err = p.sys.openPTY(name, c.UID[idFS], c.GID[idFS]); err != nil {
 			return errno(err)
 		}
-		tf.path, isTTY = name, true
+		tf.setPath(name)
+		isTTY = true
 	}
 	if res, isMem := p.openMem(name, flags); isMem { // another process's memory (W35-S02)
 		return res
@@ -100,7 +101,8 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 				return e
 			}
 			d := newFile(cf, nil)
-			d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+			d.setPath(name)
+			d.flags = flags &^ (oCreat | oExcl | oTrunc | oCloexec)
 			n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 			if err != nil {
 				d.unref()
@@ -195,7 +197,8 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 		}
 	}
 	d := newFile(f, nil)
-	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+	d.setPath(name)
+	d.flags = flags &^ (oCreat | oExcl | oTrunc | oCloexec)
 	d.notes, d.noteDir = p.sys, exists && info.IsDir()
 	d.llNo = c.llDenied(name, info) // W38-S03: TRUNCATE, IOCTL_DEV, decided at open
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
@@ -368,10 +371,10 @@ func sysChdirFn(p *Process, a [6]uint64) (int64, bool) {
 
 func sysFchdirFn(p *Process, a [6]uint64) (int64, bool) {
 	f := p.fds.get(a[0])
-	if f == nil || f.path == "" {
+	if f == nil || f.getPath() == "" {
 		return ok(-int64(syscall.EBADF))
 	}
-	return ok(p.chdir(f.path))
+	return ok(p.chdir(f.getPath()))
 }
 
 func (p *Process) chdir(name string) int64 {

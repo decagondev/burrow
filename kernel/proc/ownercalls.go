@@ -45,7 +45,7 @@ func (p *Process) targetFollow(dirfd, nameVA uint64, byFD, follow bool) (string,
 		if f == nil {
 			return "", syscall.EBADF
 		}
-		return f.path, nil
+		return f.getPath(), nil
 	}
 	return p.atFollow(dirfd, nameVA, follow)
 }

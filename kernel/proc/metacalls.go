@@ -62,7 +62,10 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 		return -int64(syscall.EROFS)
 	}
 	return p.sys.onOK(errno(p.sys.written.change(from, to, func() error { return r.Rename(from, to) })), // BUG-0047
-		func() { p.sys.noteMoved(from, to, src.IsDir(), dst != nil) })
+		func() {
+			p.sys.noteMoved(from, to, src.IsDir(), dst != nil)
+			p.sys.movePaths(p.files(), from, to) // BUG-0202: what is open there follows
+		})
 }
 
 const atFDCWDArg = uint64(atFDCWD & 0xFFFFFFFF)

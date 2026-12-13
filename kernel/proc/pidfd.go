@@ -130,13 +130,13 @@ func (p *Process) pidfdTarget(f *file) (*Process, int64) {
 	if pf, isP := f.f.(*pidfd); isP {
 		return pf.target, 0
 	}
-	rest, inProc := strings.CutPrefix(f.path, "proc/")
+	rest, inProc := strings.CutPrefix(f.getPath(), "proc/")
 	pid, err := strconv.Atoi(rest)
 	if !inProc || err != nil || pid <= 0 {
 		return nil, -int64(syscall.EBADF) // not a pidfd, as Linux
 	}
 	p.sys.mu.Lock()
-	q := p.sys.byPID[p.procPID(f.path, pid)] // W39-S03: as the mount numbers it
+	q := p.sys.byPID[p.procPID(f.getPath(), pid)] // W39-S03: as the mount numbers it
 	p.sys.mu.Unlock()
 	if q == nil {
 		return nil, -int64(syscall.ESRCH)

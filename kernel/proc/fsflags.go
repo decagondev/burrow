@@ -59,8 +59,8 @@ func (p *Process) mayOpenFlags(name string, exists bool, flags int) int64 {
 
 // mayClearAppend refuses F_SETFL dropping O_APPEND from an append-only file.
 func (p *Process) mayClearAppend(f *file, newFlags int) bool {
-	return f.path == "" || newFlags&oAppend != 0 || f.flags&oAccMode == oRDONLY ||
-		p.fileFlags(f.path)&fsAppendFL == 0
+	return f.getPath() == "" || newFlags&oAppend != 0 || f.flags&oAccMode == oRDONLY ||
+		p.fileFlags(f.getPath())&fsAppendFL == 0
 }
 
 // flagsIoctl answers FS_IOC_GETFLAGS and SETFLAGS (handled false: another request).
@@ -69,10 +69,10 @@ func (p *Process) flagsIoctl(f *file, req, arg uint64) (int64, bool) {
 		return 0, false
 	}
 	fl, ok := p.files().(flagger)
-	if !ok || f.path == "" {
+	if !ok || f.getPath() == "" {
 		return -int64(syscall.ENOTTY), true
 	}
-	cur, err := fl.Flags(f.path)
+	cur, err := fl.Flags(f.getPath())
 	if err != nil {
 		return errno(err), true
 	}
@@ -89,7 +89,7 @@ func (p *Process) flagsIoctl(f *file, req, arg uint64) (int64, bool) {
 	}
 	want := binary.LittleEndian.Uint32(b[:])
 	c := p.Cred()
-	info, err := p.statPath(f.path, true)
+	info, err := p.statPath(f.getPath(), true)
 	switch {
 	case err != nil:
 		return errno(err), true
@@ -98,11 +98,11 @@ func (p *Process) flagsIoctl(f *file, req, arg uint64) (int64, bool) {
 	case (want^cur)&(fsAppendFL|fsImmutableFL) != 0 && !c.capable(capLinuxImmutable):
 		return -int64(syscall.EPERM), true
 	}
-	if err := fl.SetFlags(f.path, want); err != nil {
+	if err := fl.SetFlags(f.getPath(), want); err != nil {
 		return errno(err), true
 	}
-	if after, _ := fl.Flags(f.path); (after^cur)&(fsAppendFL|fsImmutableFL) != 0 {
-		p.auditAttr(f.path, cur, after)
+	if after, _ := fl.Flags(f.getPath()); (after^cur)&(fsAppendFL|fsImmutableFL) != 0 {
+		p.auditAttr(f.getPath(), cur, after)
 	}
 	return 0, true
 }

@@ -47,7 +47,8 @@ func (p *Process) openShm(path string, flags int) (*file, error) {
 		o.zapPastEnd() // BUG-0159
 	}
 	f := newFile(openShm(o), nil)
-	f.path, f.flags = path, flags&(oAccMode|oNonblock)
+	f.setPath(path)
+	f.flags = flags & (oAccMode | oNonblock)
 	return f, nil
 }
 

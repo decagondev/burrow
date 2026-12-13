@@ -262,7 +262,7 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 		return nil, errno(err)
 	}
 	if k > 0 && f.notes != nil {
-		p.sys.note(f.path, inAccess, false)
+		p.sys.note(f.getPath(), inAccess, false)
 	}
 	return buf[:k], 0
 }

@@ -58,7 +58,8 @@ func (p *Process) openSysctl(name string, flags int, ns *netNS) (int64, bool) {
 	}
 	h := &sysctlFile{ns: ns, rest: rest, r: strings.NewReader(ns.sysctlGet(rest, def) + "\n")}
 	d := newFile(h, nil)
-	d.path, d.flags = name, flags&^(oCreat|oExcl|oTrunc|oCloexec)
+	d.setPath(name)
+	d.flags = flags &^ (oCreat | oExcl | oTrunc | oCloexec)
 	n, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()
