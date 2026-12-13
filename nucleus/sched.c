@@ -8,7 +8,9 @@
  * and lookup live in thread.c.
  *
  * Which thread runs next is sched_pick.c's (BUG-0059: virtual run time,
- * woken kernel threads first at the next tick; nobody starves). */
+ * woken kernel threads first at the next tick; nobody starves). BUG-0203:
+ * a woken kernel thread with no CPU idle interrupts a busy one at once
+ * (VEC_RESCHED) rather than waiting for a tick. */
 #include "sched_priv.h"
 #include "fpu.h"
 #include "percpu.h"
@@ -23,6 +25,7 @@
 #include "cputime.h"
 #include "debugregs.h"
 #include "smt.h"
+#include "trap.h"
 
 #define MSR_FS_BASE 0xC0000100u
 /* An idle CPU polls this long for a kick before it halts (W20-S08): waking a
@@ -102,6 +105,25 @@ static uint32_t smt_fill(uint32_t core[SMP_MAX_CPUS], uint8_t busy[SMP_MAX_CPUS]
     return n;
 }
 
+/* BUG-0203: VEC_RESCHED (IRQ context, IF=0): switch to a waiting woken
+ * thread, or to a thread far enough behind in run time, now, as the next
+ * tick would, unless this CPU's thread has a wake-up boost of its own. */
+static void on_resched(struct trap_frame *f) {
+    (void)f;
+    struct percpu *c = this_cpu();
+    lapic_eoi();
+    __atomic_store_n(&c->resched, 0, __ATOMIC_RELEASE);
+    if (!c->idle) return;
+    spin_lock(&g_sched_lock);
+    uint64_t now = time_monotonic_ns();
+    if (c->current != c->idle && !c->current->boost_ticks &&
+        (sched_woken_waits(c, now) || sched_tick_would_switch(c, now)))
+        schedule_locked();
+    spin_unlock(&g_sched_lock);
+}
+
+void sched_resched_init(void) { trap_set_handler(VEC_RESCHED, on_resched); }
+
 /* Of the idle CPUs that may run t, one on an idle core first (BUG-0127). */
 void sched_kick(const struct thread *t) {
     struct percpu *me = this_cpu();
@@ -123,6 +145,7 @@ void sched_kick(const struct thread *t) {
     struct smt_view v = { n, core, busy };
     int i = smt_pick_idle(&v, cand);
     if (i >= 0) kick_cpu(&g_cpus[i]);
+    else sched_preempt_for(t, self);   /* BUG-0203: no CPU idles (resched.c) */
 }
 
 /* BUG-0127, lock held, on a busy CPU's tick: when its core's other

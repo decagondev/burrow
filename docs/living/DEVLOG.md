@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-12 — BUG-0202, BUG-0203: renames and wake-ups (during W48-S04)
+Did:       S04's runtime part on Burrow found two kernel bugs. A rename now moves the paths that open descriptors and working directories keep (BUG-0202: .NET's named mutexes hold their shared-memory directory open). A woken thread no longer waits for a timer tick when every CPU is busy: `sched_kick` interrupts a busy CPU with `VEC_RESCHED` (BUG-0203).
+Surprise:  The regular-expression assembly was not hung, only slow: each of the tens of thousands of mprotect and mmap calls .NET's W^X JIT makes waited for a tick, since the Go kernel thread that answers a call only ran at a tick when no CPU idled. Reading the running root image with `debugfs -c` showed how far the run had got without stopping it.
+Learned:   Time one test alone, then under strace on both sides: the call counts matched the host's except `sched_yield`, which pointed at waiting rather than work. A small probe program (an mprotect pair with spinners beside it) then measured the wait directly.
+Next:      Rerun the runtime part, name what differs in `tests/dotnet/skips.txt`, finish S04.
+Links:     BUG-0202, BUG-0203
+
 ## 2026-12-12 — W48-S03: dotnet/runtime's tests on the host
 Did:       `make dotnet-tests-build` builds 27 of dotnet/runtime's library test projects (runtime, threads, processes, console, interop, globalization, cryptography, regular expressions, files, the watcher, maps, pipes, compression, sockets, HTTP, name resolution, network information) at the commit behind the SDK's runtime 10.0.15, in Microsoft's musl build container; `make dotnet-host-tests` runs them on the host on the pinned SDK's own runtime through xunit's console runner: 147,939 cases pass, 8 fail, 420 skipped, in 3.5 minutes. `tests/dotnet/compare.py` is ready for Burrow's run.
 Surprise:  The runtime's commit is not in dotnet/runtime: .NET 10 is built from the dotnet/dotnet repository, whose `src/runtime` holds it. The libraries refuse `TargetOS=linux-musl` (the musl flavour is an environment variable), NuGet's audit fails the build on advisories newer than the release, and the release's own sockets tests do not compile (a backported test naming main's property). The first host run failed 2,152 cryptography cases: OpenSSL's legacy provider (DES, RC2, old PFX files) was built and thrown away by `scripts/runtimes.sh`; the disk now carries it.

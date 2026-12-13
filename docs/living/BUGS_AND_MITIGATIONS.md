@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0203: A woken thread waited for a tick while every CPU was busy
+- Found: 2026-12-12, W48-S04's runtime part on Burrow: the regular-expression assembly ran for hours. One of its tests alone (`ValidateRegex`) took 206 s against the host's 12 s. Under strace, Burrow's run made the host's mmap, mprotect and munmap counts (about 20,000 each: .NET's W^X JIT maps views of a memfd) but 82,800 `sched_yield`s to the host's 11,000. A probe program timed an mprotect pair at 76 us with the CPUs idle and 1,349 us with seven spinning threads on four CPUs (the host: 7 and 25 us).
+- Severity: major (every system call of a busy multi-threaded program could wait up to a millisecond).
+- Root cause: every call is a message the Go kernel's threads answer, and the thread that answers it, woken, ran only when a CPU's next timer tick chose it (BUG-0059's boost works at the tick). `sched_kick` interrupted only an idle CPU, so with every CPU running user threads each call waited for a tick, half a millisecond on average; the answered user thread then waited for another.
+- Fix: when no CPU idles, `sched_kick` interrupts a CPU (`VEC_RESCHED`, 0xF2; `nucleus/resched.c`) whose thread has no wake-up boost. A woken kernel thread takes any such CPU. A woken user thread takes only a CPU whose next tick would switch to it anyway (its thread more than GRAN_NS ahead in run time, `sched_tick_would_take`), so threads waking each other cannot storm. The handler (`sched.c`'s `on_resched`) switches as the tick would. A per-CPU `resched` flag keeps one interrupt in flight per CPU.
+- Regression: ktest `bug0203_wake_while_busy` in the smp suite: with every CPU busy, 32 of 40 wake-ups must run within 250 us. Before the fix, 18-19 of 40 did (worst 0.5-2.6 ms); after it, 39-40 of 40 under KVM and TCG (worst 27-283 us). `ValidateRegex` went from 206 s to 129 s and the seven-spinner mprotect pair from 1,349 to 482 us. The rest of the gap to the host is the cost of each call, not waiting.
+
+### BUG-0202: A directory's descriptors and working directories kept its old name after a rename
+- Found: 2026-12-12, W48-S04's runtime part on Burrow: `NamedMutex_SharedMemoryDirectoryReplacementDoesNotRedirectFileAccess` failed where the host's passed. .NET's named mutexes keep a descriptor to their shared-memory directory; the test renames that directory, makes a new one of the same name, and wants the mutex to keep reaching the moved one.
+- Severity: major (every `*at` call through the descriptor of a renamed file or directory, `fchdir`, `/proc/<pid>/fd` and relative names from a renamed working directory went to whatever now had the old name).
+- Root cause: an open description and a process's working directory keep a path, not a node (W10's `*at` calls walk from it), and a rename never told them; Linux keeps the dentry, which moves with the rename.
+- Fix: a description's path is an atomic pointer (`kernel/proc/files.go`'s `getPath`/`setPath`), and a rename that succeeds moves every description's and working directory's path below the old name in every process that sees the same tree (`kernel/proc/movedpaths.go`, called from `metacalls.go`'s rename).
+- Regression: `kernel/proc` `TestDirFollowsRenameBug0202` (it fails without the fix).
+
 ### BUG-0201: With /proc/<pid>/auxv, gdb wanted a thread's maps and the vDSO from memory
 - Found: 2026-12-12, W48-S02's suites: gdb-smoke failed on one CPU and four, its TUI screen a row off: gdb printed `warning: unable to open /proc file '/proc/79/task/79/maps'`, and with that served, `Failed to read a valid object file image from memory.`
 - Severity: minor (a warning in gdb, and no symbols for the vDSO's functions in a backtrace through them).

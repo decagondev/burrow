@@ -120,6 +120,7 @@ int kt_smp_migration(void);
 int kt_smp_shootdown_protect(void);
 int kt_smp_shootdown_unmap(void);
 int kt_bug0067_pinned_thread_stays(void);
+int kt_bug0203_wake_while_busy(void);
 int kt_smp_user_threads_everywhere(void);
 /* ktest_smt.c (BUG-0127), suite "smt" on -smp 4,cores=2,threads=2 */
 int kt_smt_topology(void);

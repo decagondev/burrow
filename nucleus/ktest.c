@@ -91,6 +91,7 @@ static const struct ktest g_tests[] = {
     { "smp_shootdown_protect", kt_smp_shootdown_protect },
     { "smp_shootdown_unmap", kt_smp_shootdown_unmap },
     { "bug0067_pinned_thread_stays", kt_bug0067_pinned_thread_stays },
+    { "bug0203_wake_while_busy", kt_bug0203_wake_while_busy },
     { "smp_user_threads_everywhere", kt_smp_user_threads_everywhere },
     { "smt_topology",       kt_smt_topology },
     { "cgsched_weights",    kt_cgsched_weights },   /* W39-S05 */

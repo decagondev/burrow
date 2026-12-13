@@ -61,7 +61,12 @@ void sched_picked(struct thread *t, uint64_t now_ns);   /* t runs now: a woken o
 void sched_left(struct thread *t, uint64_t now_ns);     /* charge t's stint so far to its virtual run time */
 void sched_preempted(struct thread *t, uint64_t now_ns);   /* running -> runnable */
 int sched_tick_preempts(struct percpu *c, uint64_t now_ns); /* a tick: should c switch now? */
+int sched_woken_waits(const struct percpu *c, uint64_t now_ns); /* BUG-0203: a woken thread c may run waits */
+int sched_tick_would_take(const struct percpu *c, const struct thread *t, uint64_t now_ns); /* BUG-0203 */
+int sched_tick_would_switch(const struct percpu *c, uint64_t now_ns); /* BUG-0203 */
 void sched_on_tick(void);                  /* time.c's hook on every CPU */
+void sched_resched_init(void);             /* BUG-0203: VEC_RESCHED's handler */
+void sched_preempt_for(const struct thread *t, uint32_t self); /* BUG-0203, resched.c */
 void sched_start_tail(void);               /* a new thread drops the lock it was switched to with */
 struct cgs_table;
 extern struct cgs_table g_cgsched;         /* W39-S05: the cpu cgroups (cgsched.h, cgcalls.c) */

@@ -172,6 +172,25 @@ void sched_preempted(struct thread *t, uint64_t now_ns) {
     }
 }
 
+/* BUG-0203: a woken thread c may run is waiting (VEC_RESCHED's check). */
+int sched_woken_waits(const struct percpu *c, uint64_t now_ns) { return find_woken(c, now_ns) != 0; }
+
+/* BUG-0203: c's next tick would switch to runnable thread t by the run-time
+ * rule (t more than GRAN_NS behind c's thread, which has no boost). */
+int sched_tick_would_take(const struct percpu *c, const struct thread *t, uint64_t now_ns) {
+    const struct thread *cur = c->current;
+    if (cur->boost_ticks || !runnable_here(t, c, now_ns)) return 0;
+    uint64_t limit = key_of(cur, now_ns, 1);
+    return limit >= GRAN_NS && key_of(t, now_ns, 0) < limit - GRAN_NS;
+}
+
+/* BUG-0203: some runnable thread c's next tick would switch to. */
+int sched_tick_would_switch(const struct percpu *c, uint64_t now_ns) {
+    for (int32_t i = runnable_after(-1); i >= 0; i = runnable_after(i))
+        if (sched_tick_would_take(c, &g_threads[i], now_ns)) return 1;
+    return 0;
+}
+
 /* A tick: switch for a woken thread, or (unless the one running is boosted)
  * for a thread more than GRAN_NS of run time behind it. */
 int sched_tick_preempts(struct percpu *c, uint64_t now_ns) {

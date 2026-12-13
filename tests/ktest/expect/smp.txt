@@ -18,4 +18,5 @@
 [ktest] smp_pat_everywhere ok
 [ktest] bug0064_spinlock_in_order ok
 [ktest] bug0067_pinned_thread_stays ok
+[ktest] bug0203_wake_while_busy ok
 BURROW:KTEST:OK

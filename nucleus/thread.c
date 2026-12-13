@@ -214,6 +214,7 @@ void sched_init(void) {
     idle->is_idle = 1;                  /* only ever chosen by pick_next's fallback */
     this_cpu()->idle = idle;
     time_set_tick_hook(sched_on_tick);
+    sched_resched_init();               /* BUG-0203 */
     cpu_sti();
     kprintf("[nucleus] sched ok (threads: main, idle; %u ms slice; irqs on)\n", TIMESLICE_TICKS);
 }

@@ -11,6 +11,7 @@
  * asserts end below it (BUG-0050: at 0xFFFFFFFFC0200000 the 103rd met them). */
 #define AP_STACK_REGION  0xFFFFFFFFC8000000ull
 #define VEC_WAKE 0xF0   /* wake IPI: a mailbox has work, or a thread a CPU may run */
+#define VEC_RESCHED 0xF2 /* BUG-0203: a woken kernel thread waits; switch now, not at the tick */
 
 void smp_init(void);              /* after syscall_init; prints "[nucleus] smp: N CPUs online" */
 uint32_t smp_cpu_count(void);     /* CPUs online, the BSP included */
