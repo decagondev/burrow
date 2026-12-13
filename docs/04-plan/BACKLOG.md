@@ -446,6 +446,81 @@ Why: Burrow ships Linux programs and serves Linux's system calls, but where it d
 - [ ] E47.F05 As a kernel dev, I want a lint (as `keyslint`) that fails on "Linux" or "GNU/Linux" outside an allowlist with a reason per entry (the Linux ABI Burrow follows, programs that report `linux` themselves such as Python's `sys.platform` and Go's `GOOS`), and a smoke that renders `man 2 pledge` and `man 8 svc`, so that no unbranded page slips in with a port.
 - Later: localised pages · an HTML copy of the manual on the docs site.
 
+The ten epics E48-E57 below were added together (the user, 2026-12-13: "add all ten"), from a list of what would make Burrow a better daily driver. None has a wave yet; the slice counts are estimates.
+
+## E48 Local time
+*Exit: the clock shows the right local time from the network at every boot, in a time zone the user chose.* [unscheduled (the user, 2026-12-13); about half a slice]
+
+Why: Burrow's local time is UTC today (.NET's tests showed it in W48), and the clock comes only from the CMOS.
+
+- [ ] E48.F01 As a user, I want `/etc/localtime` and IANA's zoneinfo on every ext2 root (the tzdata W48 ships on DOTNETDATA), a zone chosen by `mkroot.py --tz` and changed by root with a small `tzset` tool, so that `date`, the desktop's clock and every runtime agree on local time.
+- [ ] E48.F02 As a user, I want busybox `ntpd` as an svc service that steps the clock at boot once the network is up and keeps it, and writes the CMOS clock back, so that a real PC's clock stays right.
+
+## E49 Desktop basics for dwm
+*Exit: a dwm session has copy and paste between programs, screenshots, a screen lock, notifications, a status bar and screen modes.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+
+Why: small C programs over the X libraries `make x11` already builds, each a thing people reach for every day.
+
+- [ ] E49.F01 As a user, I want `xclip` and `xsel`, `maim` (screenshots of the screen, a window or a region) and `slock` (the screen locked until burrow's password, through `/etc/shadow`), bound to keys in dwm, so that I can copy, capture and lock.
+- [ ] E49.F02 As a user, I want `dunst` with `notify-send` (libnotify over D-Bus's session bus; dbus-daemon from the GTK stage) and `slstatus` in dwm's bar (clock, CPU, memory, network, volume), so that the desktop tells me what is happening.
+- [ ] E49.F03 As a user, I want `xrandr` against Xorg's fbdev driver (the modes the framebuffer offers) and `xset` for the keyboard's repeat, so that the screen and keys are set from the session.
+
+## E50 Documents, pictures and files
+*Exit: PDFs, images and a file manager on the desktop.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+
+- [ ] E50.F01 As a user, I want MuPDF (`mupdf` on X, `mutool`) and `zathura` with its MuPDF backend on the GTK stack, so that PDFs and EPUBs read on Burrow.
+- [ ] E50.F02 As a user, I want `nsxiv` (and `feh` for wallpapers), so that photos and screenshots are viewed and browsed.
+- [ ] E50.F03 As a user, I want `nnn` in a terminal and PCManFM on GTK3, with files opened by type through `xdg-open`, so that files are found, moved and opened without typing paths.
+
+## E51 Video and music
+*Exit: videos and music play with picture and sound, in X and on the console.* [unscheduled (the user, 2026-12-13); about 2 slices; shares FFmpeg with E38]
+
+- [ ] E51.F01 As a user, I want FFmpeg's libraries (dav1d, libvpx, opus, vorbis; the same build E38 uses) and `mpv` with its X11 (XShm), DRM-less framebuffer-through-SDL and OSS outputs, so that films and music play on Burrow.
+- [ ] E51.F02 As a user, I want `mpv` checked by a smoke (a short free test clip: frames by pixel, its sound by `checkwav.py`) and benched (frames dropped at 720p under KVM), so that playback is known to keep up.
+
+## E52 Office documents
+*Exit: spreadsheets and word-processor documents open, change and save on Burrow, Microsoft's formats included.* [unscheduled (the user, 2026-12-13); about 2 slices; LibreOffice stays later]
+
+- [ ] E52.F01 As a user, I want Gnumeric (GTK3, goffice, libgsf) opening and saving `.xlsx`, `.ods` and `.csv`, so that spreadsheets work.
+- [ ] E52.F02 As a user, I want AbiWord (GTK3) opening and saving `.docx`, `.odt` and `.rtf`, and printing to PDF, so that letters and documents work.
+- Later: LibreOffice (far bigger: Java optional, a huge build).
+
+## E53 Alpine's packages in a container
+*Exit: `apk add` from Alpine's repositories installs a program into a container and it runs on Burrow, a graphical one in dwm through the X socket.* [unscheduled (the user, 2026-12-13); about 2-3 slices]
+
+Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine containers under podman. With the X socket and sound shared into a container, thousands of programs come within reach without a port each, possibly a browser long before a native Firefox. The work is the kernel gaps each program's census finds.
+
+- [ ] E53.F01 As a user, I want a `burrow-apk` helper (a podman container from a pinned Alpine image with `/tmp/.X11-unix`, `/dev/dsp`, `/dev/shm` and the home bound in, as distrobox does on Linux) that installs and runs a package, so that Alpine's programs run beside Burrow's own.
+- [ ] E53.F02 As a user, I want a list of Alpine programs run through it by a smoke (a terminal one, a GTK one, a Qt one, one with sound), each census on the host first and any gap fixed or named, so that the route is proved and its limits known.
+- [ ] E53.F03 As a user, I want Firefox ESR from Alpine tried this way, with what works and what does not written down, so that the native Firefox port's priority is decided on facts.
+
+## E54 Files across machines
+*Exit: files copied, backed up and kept in sync with other machines and cloud storage from Burrow.* [unscheduled (the user, 2026-12-13); about 2-3 slices]
+
+- [ ] E54.F01 As a user, I want `rsync` (over dropbear's ssh), `rclone` and `restic` (Go, cross-built as fzf is), so that files go to other machines, OneDrive, Google Drive and S3, and backups are kept and restored.
+- [ ] E54.F02 As a user, I want Syncthing (Go) as an svc service with its web page, so that folders stay in step with my other PCs.
+- [ ] E54.F03 As a user, I want FUSE in the kernel (`/dev/fuse`, Linux's protocol, mounts by users through `fusermount3`) and `sshfs` over it, so that a remote machine's files appear as a folder; FUSE later serves other file systems (exFAT, NTFS-3G).
+
+## E55 Mail and chat in a terminal
+*Exit: email read, written and sent, and IRC and Matrix chat, from Burrow.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+
+- [ ] E55.F01 As a user, I want `aerc` (Go) or `neomutt` with `isync` and `msmtp` over the TLS libraries already ported, so that IMAP mail is read and SMTP mail sent.
+- [ ] E55.F02 As a user, I want WeeChat with TLS and a Matrix plugin, so that chat works from st.
+- Later: a graphical mail client (Claws Mail on GTK3).
+
+## E56 Passwords and keys
+*Exit: secrets kept encrypted on Burrow, and git commits signed.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+
+- [ ] E56.F01 As a user, I want GnuPG (gpg, gpg-agent with a curses pinentry) and `pass`, with git signing commits through gpg, so that passwords and keys are kept encrypted.
+- [ ] E56.F02 As a user, I want KeePassXC on the Qt stack opening `.kdbx` databases, with its clipboard cleared after a delay, so that the same password file works on Burrow and my other machines.
+
+## E57 Printing
+*Exit: documents print from the command line and the desktop's programs to a network printer.* [unscheduled (the user, 2026-12-13); about 2 slices]
+
+- [ ] E57.F01 As a user, I want CUPS as an svc service with driverless printing (IPP Everywhere and AirPrint printers found or named by address; `lp`, `lpstat`, its web page), checked against a virtual IPP printer on the host (`ippeveprinter`) that keeps what it is sent, so that printing works with no drivers.
+- [ ] E57.F02 As a user, I want printing from GTK programs (gedit, the E50 and E52 programs), MuPDF and Qt, so that every program's Print reaches the printer.
+- Later: USB printers (the USB printer class) · scanning (SANE with eSCL).
+
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
 
