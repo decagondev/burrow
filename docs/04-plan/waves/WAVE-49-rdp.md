@@ -1,0 +1,72 @@
+# W49 Remote desktop (RDP)  (M49)  — status: in progress
+
+Goal: Burrow opens a Windows desktop over RDP. FreeRDP's `xfreerdp` logs in to an RDP server from a dwm window, and `sdl-freerdp` does the same full-screen on the console through `burrowfb` with no X. Keys and clicks reach the server and its picture comes back. The clipboard works both ways, a Burrow folder is shown as a drive, the remote sound plays through `/dev/dsp`, and the window resizes the session. Single Windows programs can also run through RemoteApp, each as its own window that dwm tiles. Demo: burrow logs in on go-unix.img and runs `xfreerdp` in dwm against a test server on the host. A line typed there comes back in the server's picture, a file copied to the shared drive arrives on the host, the server's tone is recorded and measured, and the same session then runs full-screen on the console. The real-hardware half is done by hand: the E73 connects to one of the user's Windows machines on the LAN, and the user signs in themself.
+
+Where we start (after W48): everything FreeRDP 3 needs from Burrow already exists.
+- **TLS:** OpenSSL 3.5.9 (W29, static in `python3`; W44/W48 shared on DOTNETDATA, with its legacy provider since W48-S03).
+- **X:** the X client libraries, shared on GTKDATA and EMUDATA, plus Xorg and dwm (W32).
+- **SDL and sound:** SDL2 2.32 with OSS and `burrowfb` on EMUDATA (W40-S01, S02), and OSS's `/dev/dsp` on the AC'97 and HD Audio (W22, W28), which `checkwav.py` records and measures.
+- **Network:** TCP over gVisor with hostfwd (W17), and the network smokes' servers on the host (`net-smoke.sh`, `tls-server.py`).
+
+As a network client, FreeRDP should need little or nothing new from the kernel. The census finds out.
+
+Design (decided 2026-12-14 with the user, who took every proposed answer: FreeRDP on EMUDATA, FreeRDP's own servers on the host as the test servers (xrdp in WSL only if S03 needs it), the E73 and RemoteApp hand checks in this wave; the rest is proposed):
+- **FreeRDP 3, pinned.** `scripts/rdp.sh` (`make rdp`, after `make sdl`) fetches the newest FreeRDP 3.x release by sha256 into `~/.cache/burrow-rdp`. It builds with W30's cross GCC against OpenSSL 3, the X client libraries, and W40's SDL2 (FreeRDP's SDL2 client, not SDL3: Burrow's `burrowfb` is an SDL2 video driver).
+  - On: `WITH_OSS` (sound out), `WITH_CUPS=OFF`, `WITH_FFMPEG=OFF` (H.264 is "Later"), `WITH_PULSE=OFF`, `WITH_ALSA=OFF`, `WITH_WAYLAND=OFF`, `WITH_SERVER=OFF`, `WITH_INTERNAL_MD4`/`MD5` (NTLM in NLA needs MD4, which OpenSSL 3 only has in its legacy provider).
+  - Lands as `xfreerdp` and `sdl-freerdp` (with `wlog` and `winpr-*` tools) shared, rpath to the libraries they share with SDL; the disk is question 1.
+- **A census first.** FreeRDP's client on the host's Xvfb under strace connects to a test server (below): a login with NLA, typed keys, a click, the clipboard, a drive, sound, a resize. `tests/regression/census-rdp.txt` holds the result, with `TestCensusRdp` in `kernel/proc` saying each call is served, as every port's census has.
+- **Test servers on the host, never the host's Windows session.** RDP servers that run without Windows (question 2):
+  - FreeRDP's own servers, built from the same pinned source for the host: `freerdp-shadow-cli` shares an Xvfb (NLA with a SAM file; the picture and input), and the sample server `sfreerdp-server` sends a test sound.
+  - `xrdp` in WSL with `pulseaudio-module-xrdp`, which gives clipboard, drive (`thinclient_drives`) and sound in one server.
+
+  Either way the server's picture is a known window, so pixels can be checked. A host-side helper (`tests/smoke/rdp-host.py`) types into it and reads back what arrived. Test credentials and a test certificate are made per run and kept in the run's directory. The smokes never connect to a real Windows machine.
+- **Input and the picture.** In X, xfreerdp's keyboard goes through XKB's keycodes (BUG-0094's lesson) and the tablet's absolute pointer through `XI2`. On the console, sdl-freerdp reads `/dev/input/event*` through SDL's evdev and draws through `burrowfb`. Pixel checks use `waitpixel` steps on the server's known window, as browser-smoke and avalonia-smoke do.
+- **Channels:**
+  - `cliprdr`: X's CLIPBOARD both ways, checked with `xclip` from the X disk or a small `user/x11` helper.
+  - `rdpdr` with `/drive:home,/home/burrow`: the server sees the folder, the host reads a file written there, and Burrow reads one the server wrote.
+  - `rdpsnd` over OSS: QEMU's `-audiodev wav` records, and `checkwav.py tone` measures.
+  - The display-control channel: a dwm resize or `/dynamic-resolution` changes the server's size.
+- **What may need the kernel.** Likely nothing. Candidates the census may name: `SO_RCVBUF`/`TCP_NODELAY` pairs (served), `getaddrinfo` over `/etc/hosts`, timers through `timerfd` (W29), `eventfd` and `epoll` (served). Each gap gets its slice's fix and a BUG-NNNN if it is a bug.
+- **RemoteApp by hand.** `xfreerdp /app:program:...` against the user's own Windows Server (Session Host) or Windows Pro VM with unlisted programs allowed. Each remote window is its own X window. dwm gets rules to float Windows' menus and dialogs: their `WM_CLASS` from FreeRDP's RAIL windows, in `user/x11/patches`. No open server speaks RemoteApp, so this half has no automated smoke. Its proof is screenshots in REAL_HARDWARE.md and the user's own check.
+
+### [ ] W49-S01 FreeRDP on Burrow, and its census (E44.F01)
+`scripts/rdp.sh` (`make rdp`): FreeRDP 3 pinned and built for musl into the chosen disk, and the host build of the same source for the test servers. `make rdp-census`: the client on the host's Xvfb under strace against the host's test server, through the steps above (`tests/regression/census-rdp.txt`, `TestCensusRdp`). A first boot: `xfreerdp --version` and `sdl-freerdp --version` on go-unix.img. Proof: the census test with every call served or named, and both versions printed on Burrow.
+
+### [ ] W49-S02 xfreerdp in dwm (E44.F02)
+`make rdp-smoke` (in `make test`; `tests/smoke/rdp-smoke.sh`, `keys/rdp.keys`, `expect/rdp.txt`, `rdp.screen`). Burrow, on go-unix.img with the X disk, FreeRDP's disk and the tablet, runs `xfreerdp` in dwm against the host's test server through QEMU's user network:
+- it logs in with NLA, and the server's window is checked by pixel;
+- a typed line and a tablet click arrive, and `rdp-host.py` reads them on the host;
+- a wrong password is refused, and so is an unknown certificate under `/cert:deny` (TOFU accepted once, then a changed certificate refused).
+
+Proof: the smoke on four CPUs and on one.
+
+### [ ] W49-S03 Clipboard, a drive, sound and a resize (E44.F03)
+`rdp-smoke` grows the channels:
+- the clipboard both ways;
+- `/drive:` with a file each way;
+- the server's tone through `/dev/dsp`, recorded and measured by `checkwav.py`;
+- a dwm resize the server follows (`/dynamic-resolution`), checked by the server's reported size and by pixel.
+
+Proof: the smoke with each channel's check.
+
+### [ ] W49-S04 The console, a bench, the sticks (E44.F04)
+- **The console:** `rdp-smoke`'s console half has `sdl-freerdp` full-screen through `burrowfb` with no X: the login, typed keys, the PS/2 mouse or the tablet, and pixels. A second boot at `VIDEO_ODD`'s padded pitch.
+- **The bench:** `make rdp-bench` (not in `make test`; `tests/smoke/rdp-budgets.py`) measures the frame rate of a moving picture from the server, and the input latency from a key sent to its pixel on screen. Each is measured on Burrow and on the host's same client and server, with budgets per ACCEL.
+- **The sticks:** `make run-unix` and `make usb-all` attach the disk.
+- **Real hardware, by hand:** the E73 connects to one of the user's Windows machines on the LAN, the user signs in, and screenshots go in REAL_HARDWARE.md.
+
+Proof: the console half on four and one CPUs, the bench's numbers, and the user's own run on the E73.
+
+### [ ] W49-S05 RemoteApp, and M49 (E44.F05)
+- **RemoteApp:** `/app:` windows as dwm clients, with floating rules for RAIL's menus and dialogs, proved by hand against the user's own Session Host or Pro VM (screenshots).
+- **The demo:** `make rdp-demo-smoke` (in `make test`). Burrow logs in on go-unix.img, then in dwm `xfreerdp` opens the host's test server: a line typed, a click, a file to the shared drive the host checks, the clipboard both ways, the tone recorded. The same session then opens full-screen on the console; e2fsck runs at the end.
+- **Docs:** ARCHITECTURE.md §7.34, PORTING.md's RDP section, `docs/06-guides/REMOTE_DESKTOP.md` (how to reach a Windows machine; Windows editions that accept RDP; Windows Hello accounts need a password), and RISKS R-27.
+
+Proof: the demo on four and one CPUs, and the full suite at the wave's end.
+
+Later (from E44): H.264 through FFmpeg · the microphone (needs sound capture, shared with a calls wave) · USB headsets · an RDP server on Burrow (E66) · RD Gateway.
+
+Decided 2026-12-14 (the user's answers to the plan's questions):
+1. FreeRDP lives on EMUDATA at `/opt/emu`, beside SDL2, `burrowfb` and the shared X libraries; `make rdp` runs after `make sdl`.
+2. The test servers are FreeRDP's own, `freerdp-shadow-cli` and `sfreerdp-server`, built on the host from the same pinned source; `xrdp` in WSL only if S03's clipboard, drive or sound cannot be shown without it.
+3. The E73's connection to a Windows machine on the user's LAN (S04) and the RemoteApp check against the user's own Windows (S05) stay in this wave, by hand; the user signs in both times.

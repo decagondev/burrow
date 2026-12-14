@@ -53,7 +53,7 @@
 | M46 | Bash and a GNU userland | burrow logs in to bash with GNU's tools ahead of busybox, which stays `/bin/sh`; bash's and the GNU tools' own test suites pass as on the host or each difference is named (done 2026-12-10, E45; `waves/WAVE-46-bash-gnu.md`) | W46 |
 | M47 | Fast small files on ext2 | creating, changing and removing small files on ext2 within twice Burrow's memory file system: inode and directory blocks wait for the sync and reach the disk in sorted runs; `make fs-bench`, `tar xzf` within a third of W46's time (done 2026-12-11, E46; `waves/WAVE-47-ext2-speed.md`) | W47 |
 | M48 | .NET | the .NET 10 SDK builds, tests and runs C# and F# from the host's NuGet feed, Kestrel serves the host, PowerShell runs scripts, an Avalonia program in dwm, dotnet/runtime's listed tests as on the host (done 2026-12-14, E36.F03; `waves/WAVE-48-dotnet.md`) | W48 |
-| M49 | Remote desktop | FreeRDP on Burrow logs in to an RDP server in a dwm window and full-screen on the console, with the clipboard, a shared folder and the remote sound; single Windows programs as their own windows (chosen 2026-12-13, E44; `waves/WAVE-49-rdp.md`, being planned) | W49 |
+| M49 | Remote desktop | FreeRDP on Burrow logs in to an RDP server in a dwm window and full-screen on the console, with the clipboard, a shared folder and the remote sound; single Windows programs as their own windows (planned 2026-12-14, E44; `waves/WAVE-49-rdp.md`) | W49 |
 | M50 | Rust | `rustc` and `cargo` on Burrow build a real project offline on every CPU and run its tests as the host does (pencilled in, E42) | W50 |
 
 ```mermaid
