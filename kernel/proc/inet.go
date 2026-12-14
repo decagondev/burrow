@@ -49,6 +49,9 @@ type inetSock struct {
 	groups     map[group]bool // the multicast groups it joined (inetgroups.go)
 	oobInline  bool           // SO_OOBINLINE as set
 	noMcastAll bool           // IP_MULTICAST_ALL 0
+	tmo        sockTimeouts   // SO_RCVTIMEO, SO_SNDTIMEO (sockwait.go, W48-S05)
+	fastOpen   [2]int32       // TCP_FASTOPEN, TCP_FASTOPEN_CONNECT as set (inetinfo.go)
+	ipOptions  []byte         // IP_OPTIONS as set, kept and not sent (inetinfo.go)
 }
 
 // newInetSock makes a socket's endpoint on st. A datagram socket with
@@ -150,6 +153,8 @@ func waitFor(ch <-chan struct{}, block bool, cancel <-chan struct{}) error {
 
 // recv reads at most len(b) bytes (one datagram's worth for UDP); EOF is 0.
 func (s *inetSock) recv(b []byte, opts tcpip.ReadOptions, block bool, cancel <-chan struct{}) (tcpip.ReadResult, error) {
+	dl := s.rcvDeadline()
+	defer dl.stop()
 	for {
 		ch := s.next()
 		var buf bytes.Buffer
@@ -164,7 +169,7 @@ func (s *inetSock) recv(b []byte, opts tcpip.ReadOptions, block bool, cancel <-c
 		case *tcpip.ErrClosedForReceive:
 			return tcpip.ReadResult{}, nil
 		case *tcpip.ErrWouldBlock:
-			if err := waitFor(ch, block, cancel); err != nil {
+			if err := waitTimed(ch, block, cancel, dl); err != nil {
 				return tcpip.ReadResult{}, err
 			}
 		default:
@@ -177,6 +182,8 @@ func (s *inetSock) recv(b []byte, opts tcpip.ReadOptions, block bool, cancel <-c
 // sent whole); what was written before a wait was cut short counts.
 func (s *inetSock) send(b []byte, opts tcpip.WriteOptions, block bool, cancel <-chan struct{}) (int, error) {
 	done := 0
+	dl := s.sndDeadline()
+	defer dl.stop()
 	for {
 		ch := s.next()
 		n, err := s.ep.Write(bytes.NewReader(b[done:]), opts)
@@ -192,7 +199,7 @@ func (s *inetSock) send(b []byte, opts tcpip.WriteOptions, block bool, cancel <-
 		default:
 			return done, syscall.Errno(-inetErrno(err))
 		}
-		if err := waitFor(ch, block, cancel); err != nil {
+		if err := waitTimed(ch, block, cancel, dl); err != nil {
 			if done > 0 {
 				return done, nil
 			}
@@ -221,14 +228,19 @@ func (s *inetSock) Close() error {
 	return nil
 }
 
-// Ioctl: FIONREAD, the bytes waiting to be read.
+// Ioctl: FIONREAD, the bytes waiting to be read; SIOCATMARK, 0 (W48-S05:
+// gVisor keeps no urgent data, so the read pointer is never at a mark).
 func (s *inetSock) Ioctl(req, arg uint64, _, out func(va uint64, b []byte) error) (int64, error) {
-	if req != fionread {
+	var n int
+	switch {
+	case req == siocatmark && s.typ == sockStream:
+	case req == fionread:
+		var err tcpip.Error
+		if n, err = s.ep.GetSockOptInt(tcpip.ReceiveQueueSizeOption); err != nil {
+			n = 0
+		}
+	default:
 		return 0, syscall.ENOTTY
-	}
-	n, err := s.ep.GetSockOptInt(tcpip.ReceiveQueueSizeOption)
-	if err != nil {
-		n = 0
 	}
 	var b [4]byte
 	b[0], b[1], b[2], b[3] = byte(n), byte(n>>8), byte(n>>16), byte(n>>24)

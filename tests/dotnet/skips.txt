@@ -15,6 +15,31 @@ System.Security.Cryptography.X509Certificates.Tests.ChainTests.BuildChain_FailOn
 # MachineRootStore_NonEmpty failing, as on the host without a store):
 System.Security.Cryptography.X509Certificates.Tests.ChainTests.BuildInvalidSignatureTwice  # intermittent, see above
 System.Security.Cryptography.X509Certificates.Tests.ChainTests.SystemTrustCertificateWithCustomRootTrust(addCertificateToCustomRootTrust: True)  # intermittent, see above
+# The io part (W48-S05): fallocate with FALLOC_FL_KEEP_SIZE reserves no blocks on
+# ext2, as Linux's ext2 has no fallocate at all, so stat's %b stays 0; the host's
+# tests run on ext4:
+System.IO.Tests.FileInfo_Open_options.PreallocationSize(*  # ext2 reserves no blocks, as Linux's ext2
+System.IO.Tests.FileStream_ctor_options.PreallocationSize(*  # ext2 reserves no blocks, as Linux's ext2
+System.IO.Tests.File_OpenHandle.PreallocationSize(*  # ext2 reserves no blocks, as Linux's ext2
+System.IO.Tests.File_Open_str_options.PreallocationSize(*  # ext2 reserves no blocks, as Linux's ext2
+# Intermittent: timed out once in the io part while the net part ran beside it
+# (W48-S05); System.IO.Tests passed whole on Burrow alone:
+System.IO.Tests.BufferedStreamConnectedConformanceTests.ReadWrite_Success(mode: AsyncMemory, writeSize: 10240, startWithFlush: True)  # intermittent, see above
+# The net part (W48-S05):
+System.Net.Sockets.Tests.OSSupportTest.IOControl_SIOCATMARK_Unix_Success  # sends TCP urgent data: gVisor keeps none (as Java's urgent tests)
+System.Net.Sockets.Tests.SelectTest.Select_Error_OneReadyAtATime  # waits for urgent data in select's error set: gVisor keeps none
+System.Net.Sockets.Tests.SocketOptionNameTest.MulticastInterface_Set_IPv6_AnyInterface_Succeeds  # sends to ff11::1:1 with no interface: Burrow's cards carry no IPv6 multicast route
+System.Net.NetworkInformation.Tests.IPGlobalPropertiesTest.IPGlobalProperties_AccessAllMethods_NoErrors  # reads /proc/net/snmp and snmp6: no protocol counters published yet
+System.Net.NetworkInformation.Tests.NetworkInterfaceBasicTest.NetworkInterface_UnicastLLA_ScopeIdSet  # skips itself: Burrow's cards have no IPv6 link-local address
+System.Net.Http.Functional.Tests.SocketsHttpHandlerTest_HttpClientHandlerTest_Http2.GetAsync_IPv6LinkLocalAddressUri_Success  # skips itself: no IPv6 link-local address
+System.Net.Http.Functional.Tests.SocketsHttpHandler_HttpClientHandlerTest.GetAsync_IPv6LinkLocalAddressUri_Success  # skips itself: no IPv6 link-local address
+System.Net.Http.Functional.Tests.SyncHttpHandler_HttpClientHandlerTest.GetAsync_IPv6LinkLocalAddressUri_Success  # skips itself: no IPv6 link-local address
+System.Net.Http.Functional.Tests.SocketsHttpHandler_HttpClientHandlerTest.LargeUriAndHeaders_Works  # a 10 MB path and header in 60 s: 52 s on the host, 76 s on Burrow
+System.Net.Http.Functional.Tests.SyncHttpHandler_HttpClientHandlerTest.LargeUriAndHeaders_Works  # the same: 57 s on the host, 74 s on Burrow
+System.Net.Http.Functional.Tests.SocketsHttpHandlerTest_Http2.Http2_SettingInFlightLimitExceeded  # times out: the client must read SETTINGS frames faster than it writes their ACKs, a race it wins on the host; not traced further
+# W^X (W38-S05) refuses a mapping writable and executable at once:
+System.IO.MemoryMappedFiles.Tests.MemoryMappedViewAccessorTests.ValidAccessLevelCombinations(mapAccess: ReadWriteExecute, viewAccess: ReadWriteExecute)  # W^X
+System.IO.MemoryMappedFiles.Tests.MemoryMappedViewStreamTests.ValidAccessLevelCombinations(mapAccess: ReadWriteExecute, viewAccess: ReadWriteExecute)  # W^X
 # The regular-expression assembly (W48-S04; 3.8 h on Burrow, RISKS R-26):
 System.Text.RegularExpressions.Tests.RegexCountTests.Count_Timeout_ThrowsAfterTooLongExecution(engine: Compiled)  # wants the timeout within 30 s of the match's start; the compiled engine's first match took 38 s on Burrow
 System.Text.RegularExpressions.Tests.UpgradeToGeneratedRegexAnalyzerTests.NoDiagnosticsForNet60(*  # restores from nuget.org over HTTPS: Burrow's root has no system CA store

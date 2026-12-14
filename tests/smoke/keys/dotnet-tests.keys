@@ -14,7 +14,12 @@ wait Password:
 type burrow
 key ret
 wait $
-type sh /mnt/run-tests.sh /opt/dotnet /opt/dotnet-tests $HOME/dt $(cat /mnt/conc) $(cat /mnt/part) $(cat /mnt/limit) > ~/dt.out 2>&1; sync; echo dotnet-tes''ts: done
+# W48-S05: through su, so root can give the run the host's hard limit on
+# open files before the tests start as burrow again (/mnt/run-as-host.sh).
+type su -c "sh /mnt/run-as-host.sh"; sync; echo dotnet-tes''ts: done
+key ret
+wait Password:
+type root
 key ret
 wait dotnet-tests: done
 type exit

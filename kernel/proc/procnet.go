@@ -47,7 +47,9 @@ func (p *Process) openProcNet(name string, flags int, ns *netNS) (int64, bool) {
 		return -int64(syscall.EACCES), true
 	}
 	text := ""
-	if st := ns.stack(); st != nil {
+	if st := ns.stack(); st != nil && parts[1] != "if_inet6" {
+		text = procNetTable(st, parts[1]) // procnettab.go (W48-S05)
+	} else if st != nil {
 		var addrs []inet6Addr
 		for id, info := range st.NICInfo() {
 			for _, pa := range info.ProtocolAddresses {

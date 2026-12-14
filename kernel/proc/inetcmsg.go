@@ -58,10 +58,11 @@ func intData(v int32) []byte {
 }
 
 // inetControl is recvmsg's control messages for one datagram in at most
-// room bytes, in Linux's order: the hop limit, then the traffic class.
-func inetControl(cm tcpip.ReceivableControlMessages, room uint64) ([]byte, bool) {
-	var out []byte
-	ctrunc := false
+// room bytes, in Linux's order: packet info (inetinfo.go, W48-S05; v6info
+// for IPV6_RECVPKTINFO on an AF_INET6 socket), the hop limit, then the
+// traffic class.
+func inetControl(cm tcpip.ReceivableControlMessages, room uint64, v6info bool) ([]byte, bool) {
+	out, ctrunc := pktinfoControl(cm, v6info, nil, &room)
 	put := func(typ uint32, v int32) {
 		var c bool
 		out, c = putCmsg(out, &room, solIPv6, typ, intData(v))

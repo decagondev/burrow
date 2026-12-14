@@ -10,7 +10,7 @@ package main
 // the disks too: block, class/block, dev/block and devices/virtual/block
 // are kernel/sysblock's tree (sysblock.go), and since W44-S03 kernel/mm's
 // page-size files (sysmm.go), since W44-S04 devices/system/cpu and node
-// (syscpu.go). Never a sysfs: no uevents,
+// (syscpu.go), since W48-S05 class/net (sysnet.go). Never a sysfs: no uevents,
 // nothing written. Docs: docs/04-plan/waves/WAVE-32-gtk.md, WAVE-42-usb-tethering.md.
 
 import (
@@ -40,6 +40,9 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	}
 	if err := addSysCPU(m, now); err != nil { // W44-S04: the CPUs, their caches, one node (syscpu.go)
 		log.Errorf("/sys/devices/system: %v", err)
+	}
+	if err := addSysNet(m, now); err != nil { // W48-S05: class/net (sysnet.go)
+		log.Errorf("/sys/class/net: %v", err)
 	}
 	if withFB {
 		if err := m.MkdirAll("class/graphics/fb0/device", 0o755, now); err == nil {

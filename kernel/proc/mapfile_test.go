@@ -142,6 +142,7 @@ func TestMapsNameFileMappings(t *testing.T) {
 	r, p, fd := mapRig(t)
 	va := uint64(r.call(p, 9, 0, 2*4096, protR, mapPriv, fd, 4096))
 	s, ok := r.sys.Process(p.PID)
+	s.Full()
 	if !ok {
 		t.Fatal("no snapshot")
 	}

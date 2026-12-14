@@ -67,16 +67,20 @@ type Proc struct {
 	ChildUser, ChildSys   time.Duration // its reaped children's
 	Tasks                 []Task        // its threads (task/)
 	TGID                  int           // in a task's view, the process's pid (0: PID)
-	OOMScoreAdj           int           // W41-S05: kept, chooses nothing (kernel/proc/oomscore.go)
-	CoredumpFilter        uint32        // W44-S05: which mappings a core holds (kernel/proc/corememory.go)
-	LoginUID, SessionID   uint32        // audit's login uid and session (W37-S02; 4294967295: unset)
-	CapInh, CapPrm        uint64        // capability sets (W38-S01)
-	CapEff, CapBnd        uint64
-	CapAmb                uint64
-	NoNewPrivs            bool
-	UIDMap, GIDMap        string // W41-S08: its user namespace's maps ("": the initial one's)
-	Setgroups             string // W41-S08: "allow\n" or "deny\n" ("": the initial one's)
-	Seccomp, SeccompN     int    // the main thread's seccomp mode and filters (W38-S02)
+	// More fills the fields that are dear to gather (BUG-0211: the sizes,
+	// Maps, Files, Mounts); nil when they are already there. A walk through
+	// the pid's directory never calls it, a file's text and fd/ do (Full).
+	More                func(*Proc)
+	OOMScoreAdj         int    // W41-S05: kept, chooses nothing (kernel/proc/oomscore.go)
+	CoredumpFilter      uint32 // W44-S05: which mappings a core holds (kernel/proc/corememory.go)
+	LoginUID, SessionID uint32 // audit's login uid and session (W37-S02; 4294967295: unset)
+	CapInh, CapPrm      uint64 // capability sets (W38-S01)
+	CapEff, CapBnd      uint64
+	CapAmb              uint64
+	NoNewPrivs          bool
+	UIDMap, GIDMap      string // W41-S08: its user namespace's maps ("": the initial one's)
+	Setgroups           string // W41-S08: "allow\n" or "deny\n" ("": the initial one's)
+	Seccomp, SeccompN   int    // the main thread's seccomp mode and filters (W38-S02)
 }
 
 // Task is one thread of a process.
@@ -115,6 +119,9 @@ type Static struct {
 	// Diskstats is /proc/diskstats (W47-S01: kernel/sysblock's); nil shows
 	// nothing.
 	Diskstats func() []byte
+	// Cmdline is the kernel's arguments, the boot's kargs words (W48-S05:
+	// .NET's tests read /proc/cmdline); empty shows an empty line.
+	Cmdline string
 }
 
 const (
@@ -122,3 +129,12 @@ const (
 	pageBytes  = 4096 // rss and statm count pages
 	pidMax     = 4194304
 )
+
+// Full is p with its dear fields gathered (once).
+func (p *Proc) Full() *Proc {
+	if more := p.More; more != nil {
+		p.More = nil
+		more(p)
+	}
+	return p
+}

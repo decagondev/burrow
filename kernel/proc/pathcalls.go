@@ -148,6 +148,9 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 	if exists && isLink(info) && flags&oNofollow != 0 {
 		return -int64(syscall.ELOOP) // O_NOFOLLOW on a link, as Linux
 	}
+	if exists && flags&oCreat != 0 && flags&oExcl != 0 {
+		return -int64(syscall.EEXIST) // BUG-0205: before EISDIR and permission, as Linux's open_last_lookups
+	}
 	if exists && info.IsDir() && (flags&oAccMode != oRDONLY || flags&oCreat != 0 && flags&oExcl == 0) {
 		return -int64(syscall.EISDIR) // BUG-0187: before permission, as Linux's may_open (touch /)
 	}
@@ -419,7 +422,7 @@ func (p *Process) mkdirAt(dirfd, nameVA uint64, mode uint32) int64 {
 	if err := p.mayMake(&c, name, fs.ModeDir); err != nil {
 		return errno(err)
 	}
-	return p.sys.onOK(errno(wfs.MkdirAs(name, p.newAttrs(&c, name, unixToMode(mode), true))), func() { p.sys.noteCreated(name, true) })
+	return p.sys.onOK(errno(wfs.MkdirAs(name, p.newAttrs(&c, name, unixToMode(mode&0o1777), true))), func() { p.sys.noteCreated(name, true) })
 }
 
 func sysUnlinkFn(p *Process, a [6]uint64) (int64, bool) {

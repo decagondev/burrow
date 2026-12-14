@@ -39,6 +39,62 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0211: every step of a walk through /proc/<pid> gathered the process's whole memory map
+- Found: 2026-12-14, W48-S05: nine `TcpReceiveSendGetsCanceledByDispose` send cases failed in the whole sockets run though the kernel answered each call as Linux does; a temporary timer on every handler showed `open("/proc/self/task/<tid>/comm")`, how musl's `pthread_setname_np` names a thread, taking 55-100 ms in the .NET process, and `mmap`, `munmap` and `mprotect` of other threads waiting 10-35 ms beside it.
+- Severity: major for big multi-threaded programs (each thread that names itself stalled every other thread's memory calls, page faults and copies for tens of milliseconds; the single test took 5.0 s, 2.1 s after the fix).
+- Root cause: `proc.System.Process`, procfs's snapshot of a process, counted every present page (`Mem.usage`), built `maps` and listed the descriptors each time, under the memory's lock, and procfs takes one snapshot per step of a path walk: four or five for one `task/<tid>/comm`, in a process with a hundred thousand pages.
+- Fix: the snapshot carries `More`, which gathers the sizes, `Maps` and `Files` only when a file's text or `fd/` asks (`procfs.Proc.Full`; `kernel/proc/procsource.go`, `kernel/procfs/source.go`).
+- Regression: `kernel/proc` `TestProcSnapshotIsLazyBUG0211`.
+
+### BUG-0210: connect(AF_UNSPEC) left a listening socket listening
+- Found: 2026-12-13, W48-S05's second net run on Burrow: `System.Net.Sockets.Tests` sat for three hours in `DualModeAcceptSync.AcceptV6BoundToSpecificV4_CantConnect`, and the `AcceptGetsCanceledByDispose` cases timed out. .NET disposes a stream socket with a call blocked in it by `connect(AF_UNSPEC)` (`SafeSocketHandle.TryUnblockSocket`), then waits for the call to end before it closes the descriptor.
+- Severity: major for .NET servers (disposing a listener with an accept in flight hung the thread for ever).
+- Root cause: S05's first `disconnect` reset only connected sockets; Linux's `tcp_disconnect` also closes a listener, so a blocked accept ends with EINVAL.
+- Fix: `disconnect` shuts a listening endpoint down for reading and writing, which stops it and wakes its accept with EINVAL (`kernel/proc/inetinfo.go`).
+- Regression: `kernel/proc` `TestDisconnectListenerBUG0210` (it times out without the fix).
+
+### BUG-0209: IP_MULTICAST_IF took an address of no interface
+- Found: 2026-12-13, W48-S05's net part on Burrow: `SocketOptionNameTest.MulticastInterface_Set_InvalidIndex_Throws` set IP_MULTICAST_IF to interface index 31415 and wanted an error.
+- Severity: minor (multicast sent by a socket naming a wrong interface went out the default way instead of failing at the call).
+- Root cause: `setMulticast` gave any address to gVisor, which keeps it unchecked; Linux's `do_ip_setsockopt` looks the address up and fails with EADDRNOTAVAIL when no interface has it.
+- Fix: an address that is not one of the namespace's stack's is EADDRNOTAVAIL (`kernel/proc/inetmcast.go`, `inetinfo.go`'s `localIPv4`); a `struct ip_mreqn` (12 bytes or more, which is how .NET names an interface by its index) picks the interface by index, ENODEV when there is none, as Linux (`setMulticastIfMreqn`).
+- Regression: `kernel/proc` `TestInetMoreOptions`.
+
+### BUG-0208: a TCP connect to a broadcast or multicast address waited for its timeout
+- Found: 2026-12-13, W48-S05's net part on Burrow: `ArgumentValidation.ConnectAsync_ConnectTwice_NotSupported` connects to 255.255.255.255 and waited 5 s for the failure Linux gives at once.
+- Severity: minor (a connect that can never succeed took a minute instead of failing).
+- Root cause: gVisor sends a SYN to any address with a route; Linux's `tcp_v4_connect` refuses a route that is broadcast or multicast, and `tcp_v6_connect` a multicast address, with ENETUNREACH.
+- Fix: a TCP connect to the limited broadcast, a subnet's broadcast address on one of the stack's cards, an IPv4 multicast address or an IPv6 one is ENETUNREACH (`kernel/proc/inetcalls.go`, `inetinfo.go`'s `unroutableTCP`).
+- Regression: `kernel/proc` `TestTCPConnectToBroadcastBUG0208` (it fails without the fix).
+
+### BUG-0207: SO_RCVTIMEO and SO_SNDTIMEO were taken and ignored
+- Found: 2026-12-13, W48-S05's net part on Burrow: `System.Net.Sockets.Tests` hung for 48 minutes in `NetworkStreamTest.ReadTimeout_Expires_Throws` and `SendReceiveMisc.ReceiveFrom_MultipleRounds_Success` until the run's limit killed it; .NET's `Socket.ReceiveTimeout` and `SendTimeout` are these options.
+- Severity: major for programs that use them (a blocking read with a timeout waited for ever).
+- Root cause: since W17-S03 `setOption` accepted both options and kept nothing ("Go and musl programs use poll for timeouts"), and setsockopt read only four bytes of the struct timeval.
+- Fix: `kernel/proc/sockwait.go` keeps them as Linux's `sock_set_timeout` does (EDOM for a bad tv_usec, EINVAL for a short value, a negative time not waiting) and reads them back; a blocking receive or accept past SO_RCVTIMEO is EAGAIN, a send returns what it wrote or EAGAIN, a connect past SO_SNDTIMEO is EINPROGRESS. Unix sockets still take and forget them.
+- Regression: `kernel/proc` `TestSocketTimeoutsBUG0207` (it hangs without the fix).
+
+### BUG-0206: mkdir kept set-user-id and set-group-id from its mode
+- Found: 2026-12-13, W48-S05's io part on Burrow: 23 cases of `CreateDirectoryWithUnixFileMode.CreateWithUnixFileMode` failed, `Directory.CreateDirectory(path, mode)` with `SetUser` or `SetGroup` in the mode making a directory that kept them.
+- Severity: minor (a directory made set-group-id by its mode alone: files made in it took its group).
+- Root cause: `mkdirAt` took every bit of its mode; Linux's `vfs_mkdir` keeps only `mode & ~umask & 01777`, and a directory is set-group-id only when its parent is (which `newAttrs` already did).
+- Fix: `mkdirAt` masks the mode with 01777 (`kernel/proc/pathcalls.go`).
+- Regression: `kernel/proc` `TestMkdirDropsSetIDBitsBUG0206` (it fails without the fix).
+
+### BUG-0205: open(O_CREAT|O_EXCL) of a directory said EISDIR, not EEXIST
+- Found: 2026-12-13, W48-S05's io part on Burrow: four `CopyOntoDirectory` cases wanted `File.Copy` onto a directory to throw `IOException`; .NET makes the copy with `O_CREAT|O_EXCL` and turns only EEXIST on a directory into that exception (EISDIR it reports as access denied, `SafeFileHandle.Unix.cs`).
+- Severity: minor (the wrong error for an exclusive create over a directory).
+- Root cause: `openAt` checked for a directory opened for writing (BUG-0187's EISDIR, before permission) before the exclusive create's EEXIST; Linux's `open_last_lookups` fails an `O_EXCL` create of any existing name with EEXIST first.
+- Fix: EEXIST for an existing name under `O_CREAT|O_EXCL` comes before every other check (`kernel/proc/pathcalls.go`).
+- Regression: `kernel/proc` `TestExclusiveCreateOfADirectoryBUG0205` (it fails without the fix).
+
+### BUG-0204: A name with a part longer than NAME_MAX was refused for permission
+- Found: 2026-12-13, W48-S05's io part on Burrow: 12 cases of `DirectoryWithComponentLongerThanMaxComponentAsPath_ThrowsException` wanted `IOException`, `DirectoryNotFoundException` or `PathTooLongException` for a directory whose name has a 256-byte part; Burrow said EACCES (the tests' working directory is `/opt/dotnet-tests`, which burrow may not write), so .NET threw `UnauthorizedAccessException`.
+- Severity: minor (the wrong error for an impossible name).
+- Root cause: no walk checked a part's length; ext2's own check (`fs/ext2/write.go`) comes after the permission checks. Linux's lookup refuses a part over 255 bytes with ENAMETOOLONG before any permission.
+- Fix: every `*at` call's name is refused with ENAMETOOLONG when a part is longer than NAME_MAX (`kernel/proc/lookup.go`'s `longPart`).
+- Regression: `kernel/proc` `TestLongPartIsENAMETOOLONGBUG0204` (it fails without the fix).
+
 ### BUG-0203: A woken thread waited for a tick while every CPU was busy
 - Found: 2026-12-12, W48-S04's runtime part on Burrow: the regular-expression assembly ran for hours. One of its tests alone (`ValidateRegex`) took 206 s against the host's 12 s. Under strace, Burrow's run made the host's mmap, mprotect and munmap counts (about 20,000 each: .NET's W^X JIT maps views of a memfd) but 82,800 `sched_yield`s to the host's 11,000. A probe program timed an mprotect pair at 76 us with the CPUs idle and 1,349 us with seven spinning threads on four CPUs (the host: 7 and 25 us).
 - Severity: major (every system call of a busy multi-threaded program could wait up to a millisecond).

@@ -111,6 +111,9 @@ func (p *Process) atBy(dirfd, nameVA uint64, follow bool, who vfs.Caller) (strin
 	if err != nil {
 		return "", err
 	}
+	if longPart(name) {
+		return "", syscall.ENAMETOOLONG // BUG-0204: before permission, as Linux's lookup
+	}
 	start, raw, err := p.rawStart(dirfd, name)
 	if err != nil {
 		return "", err
@@ -160,6 +163,18 @@ func (p *Process) statPath(name string, follow bool) (fs.FileInfo, error) {
 		return nil, err
 	}
 	return p.sys.written.statSize(name, info), nil // the size an open writer's contents have (BUG-0047)
+}
+
+// longPart says whether a part of name is longer than NAME_MAX, which
+// Linux's lookup refuses with ENAMETOOLONG (BUG-0204: mkdir of one in a
+// directory the caller may not write was EACCES).
+func longPart(name string) bool {
+	for _, part := range strings.Split(name, "/") {
+		if len(part) > nameMax {
+			return true
+		}
+	}
+	return false
 }
 
 func isLink(info fs.FileInfo) bool { return info != nil && info.Mode()&fs.ModeSymlink != 0 }

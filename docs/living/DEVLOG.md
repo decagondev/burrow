@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-14 — W48-S05: files, pipes and sockets
+Did:       The io and net parts of dotnet/runtime's tests on Burrow compare with the host's: 23,000 cases, no difference, 29 named. The kernel gained socket timeouts, packet information, `connect(AF_UNSPEC)` on TCP, the `/proc/net` tables, `/sys/class/net` and a dozen smaller option fixes (BUG-0204..0210), and procfs's process snapshot became lazy (BUG-0211).
+Surprise:  Nine dispose tests failed only in the whole sockets run, and strace made them fail alone too, which sent me after the wrong thing for hours: the kernel answered every call as Linux does. A temporary timer on every handler found it in one boot: opening `/proc/self/task/<tid>/comm` took 60 ms, because each step of the walk built the whole memory map. The sockets run before that sat three hours in an accept that `connect(AF_UNSPEC)` on its listener should have ended (BUG-0210).
+Learned:   When a program is slow and each call looks right, time the handlers in the kernel before tracing the program; strace changes the timing it is meant to show. Small C probes (a send loop, a hand-over, an abort) ruled the kernel's pieces out one at a time and are quick to write.
+Next:      The bench and S10.
+Links:     BUG-0204, BUG-0205, BUG-0206, BUG-0207, BUG-0208, BUG-0209, BUG-0210, BUG-0211
+
 ## 2026-12-12 — BUG-0202, BUG-0203: renames and wake-ups (during W48-S04)
 Did:       S04's runtime part on Burrow found two kernel bugs. A rename now moves the paths that open descriptors and working directories keep (BUG-0202: .NET's named mutexes hold their shared-memory directory open). A woken thread no longer waits for a timer tick when every CPU is busy: `sched_kick` interrupts a busy CPU with `VEC_RESCHED` (BUG-0203).
 Surprise:  The regular-expression assembly was not hung, only slow: each of the tens of thousands of mprotect and mmap calls .NET's W^X JIT makes waited for a tick, since the Go kernel thread that answers a call only ran at a tick when no CPU idled. Reading the running root image with `debugfs -c` showed how far the run had got without stopping it.

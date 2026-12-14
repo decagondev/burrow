@@ -1771,10 +1771,10 @@ $(BUILD)/dotnet-suite.img: scripts/dotnet-tests.sh scripts/mkext2.py tests/dotne
 DOTNET_RUN_DRIVES = $(call virtio_drive,$(OUT)/dotnet-tests-root.img) $(call virtio_drive,$(BUILD)/dotnet-data.img) \
 	$(call virtio_drive,$(BUILD)/dotnet-suite.img) $(call virtio_drive,$(OUT)/dotnet-run.img)
 dotnet-tests: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/dotnet-data.img $(BUILD)/dotnet-suite.img \
-		tests/dotnet/run-tests.sh tests/dotnet/compare.py tests/dotnet/skips.txt $(BUILD)/dotnet-sigdfl
+		tests/dotnet/run-tests.sh tests/dotnet/run-as-host.sh tests/dotnet/compare.py tests/dotnet/skips.txt $(BUILD)/dotnet-sigdfl
 	@[ -f $(BUILD)/dotnet-tests-host/done.txt ] || { echo "DOTNET TESTS: make dotnet-host-tests first"; exit 1; }
 	rm -rf $(OUT)/dotnet-run $(DOTNET_BURROW_WORK) && mkdir -p $(OUT)/dotnet-run $(DOTNET_BURROW_WORK)
-	cp tests/dotnet/run-tests.sh $(BUILD)/dotnet-sigdfl $(OUT)/dotnet-run/ && mv $(OUT)/dotnet-run/dotnet-sigdfl $(OUT)/dotnet-run/sigdfl
+	cp tests/dotnet/run-tests.sh tests/dotnet/run-as-host.sh $(BUILD)/dotnet-sigdfl $(OUT)/dotnet-run/ && mv $(OUT)/dotnet-run/dotnet-sigdfl $(OUT)/dotnet-run/sigdfl
 	echo '$(DOTNET_TESTS_PART)' > $(OUT)/dotnet-run/part; echo $(DOTNET_TESTS_CONC) > $(OUT)/dotnet-run/conc
 	echo $(DOTNET_TESTS_LIMIT) > $(OUT)/dotnet-run/limit
 	cd kernel && $(GO) run ./cmd/mkfat -o $(abspath $(OUT))/dotnet-run.img -label dotnetrun -size 40 $(abspath $(OUT))/dotnet-run

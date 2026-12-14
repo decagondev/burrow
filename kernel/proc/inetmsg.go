@@ -51,7 +51,8 @@ func (t *Thread) inetRecvmsg(s *inetSock, f *file, a [6]uint64, h msghdr, raw []
 	if e < 0 {
 		return e
 	}
-	ctl, ctrunc := inetControl(cm, h.controllen) // W29-S04: IPv6's hop limit and class
+	v6info := s.family == afInet6 && s.ep.SocketOptions().GetIPv6ReceivePacketInfo()
+	ctl, ctrunc := inetControl(cm, h.controllen, v6info) // W29-S04: IPv6's hop limit and class; W48-S05: packet info
 	if len(ctl) > 0 {
 		if err := p.mem.CopyOut(h.control, ctl); err != nil {
 			return errno(err)

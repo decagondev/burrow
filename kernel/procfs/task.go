@@ -89,7 +89,7 @@ func (f *FS) taskNode(p *Proc, a fsattr.Attr, rest []string) (node, error) {
 		for _, pf := range pidFiles {
 			if pf.name == name {
 				a.Ino += uint64(i + 1)
-				return f.file(name, pf.mode, a, func() []byte { return pf.gen(f, &tp) }), nil
+				return f.file(name, pf.mode, a, func() []byte { return pf.gen(f, tp.Full()) }), nil
 			}
 		}
 	}

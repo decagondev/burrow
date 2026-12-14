@@ -121,13 +121,15 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 	out.Mounts = mountsOf(j.mnt.files)
 	out.Cgroup = p.cgroupLine()                                                                                            // W39-S04
 	out.NSpid, out.NSpgid, out.NSsid = p.chain(firstPidNS, p.PID), p.chain(firstPidNS, p.PGID), p.chain(firstPidNS, p.SID) // from the first namespace down (procview.go)
-	if mem != nil && out.State != 'Z' {
-		out.SizeBytes, out.RSSBytes = mem.usage()
-		out.DataBytes, out.StackBytes = mem.dataStack() // W48-S04: VmData, VmStk
-		out.Maps = mem.maps(out.Exe, brkStart, brk)
-	}
-	if out.State != 'Z' {
-		out.Files = p.fds.snapshot()
+	if out.State != 'Z' {                                                                                                  // BUG-0211: gathered only for a file that shows them, not at each step of a walk
+		out.More = func(o *procfs.Proc) {
+			if mem != nil {
+				o.SizeBytes, o.RSSBytes = mem.usage()
+				o.DataBytes, o.StackBytes = mem.dataStack() // W48-S04: VmData, VmStk
+				o.Maps = mem.maps(o.Exe, brkStart, brk)
+			}
+			o.Files = p.fds.snapshot()
+		}
 	}
 	out.TTY, out.TPGID = s.ttyOf(ctty)
 	out.LoginUID, out.SessionID = p.Login()

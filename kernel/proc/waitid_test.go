@@ -92,6 +92,8 @@ func TestClonePidfd(t *testing.T) {
 	pfd := le.Uint32(read(p, scratch+200, 4))
 	parent, _ := r.sys.Process(p.PID)
 	c, _ := r.sys.Process(int(child))
+	parent.Full()
+	c.Full()
 	if len(parent.Files) != 4 || len(c.Files) != 3 || pfd != 3 {
 		t.Errorf("pidfd %d; parent's descriptors %+v, child's %+v", pfd, parent.Files, c.Files)
 	}

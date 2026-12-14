@@ -47,6 +47,7 @@ var systemFiles = []struct {
 	name string
 	gen  func(f *FS) []byte
 }{
+	{"cmdline", func(f *FS) []byte { return []byte(f.st.Cmdline + "\n") }}, // W48-S05
 	{"cpuinfo", func(f *FS) []byte { return []byte(cpuinfo(f.st.CPU, f.st.CPUs)) }},
 	{"diskstats", func(f *FS) []byte { // W47-S01
 		if f.st.Diskstats == nil {

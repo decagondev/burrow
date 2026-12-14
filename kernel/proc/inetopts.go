@@ -6,11 +6,12 @@ package proc
 // SO_PROTOCOL, SO_ACCEPTCONN; TCP_NODELAY and the keepalive timers;
 // IP_TTL; IPV6_V6ONLY; since W29-S04 TCP_QUICKACK, IPV6_RECVHOPLIMIT,
 // IPV6_RECVTCLASS, IPV6_TCLASS and IPV6_UNICAST_HOPS (the control messages
-// in inetcmsg.go). Timeouts and linger are accepted and not kept
-// (Go and musl programs use poll for timeouts). Docs: POSIX_COVERAGE.md.
+// in inetcmsg.go). Linger in inetlinger.go; since W48-S05 the timeouts in
+// sockwait.go and packet info in inetinfo.go. Docs: POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
+	"slices"
 	"syscall"
 	"time"
 
@@ -82,6 +83,17 @@ func boolInt(b bool) int {
 func (s *inetSock) option(level, name uint64) ([]byte, int64) {
 	if level == solSocket && name == soLinger {
 		return s.lingerOption(), 0
+	}
+	if isTimeoutOption(level, name) { // sockwait.go (W48-S05)
+		return timeoutOption(s, name), 0
+	}
+	if level == solIP && name == ipOptions { // W48-S05 (inetinfo.go)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return slices.Clone(s.ipOptions), 0
+	}
+	if v, info := s.infoOption(level, name); info { // inetinfo.go (W48-S05)
+		return binary.LittleEndian.AppendUint32(nil, uint32(v)), 0
 	}
 	if level == solTCP && name == tcpInfo && s.typ == sockStream { // W41-S09 (tcpinfo.go)
 		return s.tcpInfoOption(), 0
@@ -156,6 +168,9 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 	if e, kept := s.setKeptOption(level, name, v); kept { // inetgroups.go (W45-S04)
 		return e
 	}
+	if e, info := s.setInfoOption(level, name, v); info { // inetinfo.go (W48-S05)
+		return e
+	}
 	if e, more := s.setMoreOption(level, name, v); more { // inetmore.go (W45-S04)
 		return e
 	}
@@ -176,7 +191,6 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 	case level == solSocket && name == soRcvbuf:
 		_, hi := so.ReceiveBufferLimits()
 		so.SetReceiveBufferSize(min(max(2*int64(v), linuxMinRcvbuf), hi), true)
-	case level == solSocket && (name == soRcvtimeo || name == soSndtimeo):
 	case level == solTCP && name == tcpNodelay && s.typ == sockStream:
 		so.SetDelayOption(v == 0)
 	case level == solTCP && name == tcpMaxseg && s.typ == sockStream: // W41-S09: pasta clamps its sockets
@@ -189,9 +203,10 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 		err = s.ep.SetSockOpt(&o)
 	case level == solTCP && name == tcpKeepcnt && s.typ == sockStream:
 		err = s.ep.SetSockOptInt(tcpip.KeepaliveCountOption, int(v))
-	case level == solIP && name == ipTTL && s.family == afInet:
-		err = s.ep.SetSockOptInt(tcpip.IPv4TTLOption, int(int32(v)))
 	case level == solIPv6 && name == ipv6Only && s.family == afInet6:
+		if a, e := s.ep.GetLocalAddress(); e == nil && a.Port != 0 {
+			return -int64(syscall.EINVAL) // W48-S05: as Linux, not once bound
+		}
 		so.SetV6Only(v != 0)
 	case level == solTCP && name == tcpQuickack && s.typ == sockStream: // W29-S04
 		so.SetQuickAck(v != 0)

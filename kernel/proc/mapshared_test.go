@@ -113,6 +113,7 @@ func TestMapSharedFileNamedInMaps(t *testing.T) {
 	va := uint64(r.call(p, 9, 0, 4096, protRW, mapSharedF, fd, 0))
 	r.call(p, 3, fd)
 	s, ok := r.sys.Process(p.PID)
+	s.Full()
 	if !ok {
 		t.Fatal("no snapshot")
 	}

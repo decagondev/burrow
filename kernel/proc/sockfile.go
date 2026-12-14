@@ -225,7 +225,7 @@ func (e *sockEnd) option(level, name uint64) ([]byte, int64) {
 			c.uid, c.gid = ^uint32(0), ^uint32(0)
 		}
 		return ucred(c), 0
-	case soReuseaddr, soKeepalive, soBroadcast:
+	case soReuseaddr, soKeepalive, soBroadcast, soReuseport:
 		if e.flags&sockFlag(name) != 0 {
 			v = 1
 		}
@@ -262,7 +262,7 @@ func (e *sockEnd) setOption(level, name uint64, v uint32) int64 {
 		e.rcvbuf = size
 	case soPasscred:
 		e.passcred = v != 0
-	case soReuseaddr, soKeepalive, soBroadcast: // W29-S03: socketserver sets SO_REUSEADDR on Unix sockets
+	case soReuseaddr, soKeepalive, soBroadcast, soReuseport: // W29-S03: socketserver sets SO_REUSEADDR on Unix sockets; W48-S05 .NET reads SO_REUSEPORT
 		if v != 0 {
 			e.flags |= sockFlag(name)
 		} else {
@@ -284,6 +284,8 @@ func sockFlag(name uint64) uint8 {
 		return 1
 	case soKeepalive:
 		return 2
+	case soReuseport:
+		return 8
 	}
 	return 4 // soBroadcast
 }

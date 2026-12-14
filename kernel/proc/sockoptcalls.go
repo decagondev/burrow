@@ -48,6 +48,12 @@ func sysSetsockoptFn(p *Process, a [6]uint64) (int64, bool) {
 	switch {
 	case e < 0:
 		return ok(e)
+	case isTimeoutOption(a[1], a[2]): // a struct timeval (sockwait.go, W48-S05)
+		b := make([]byte, min(a[4], timevalBytes))
+		if err := p.mem.CopyIn(a[3], b); err != nil {
+			return ok(errno(err))
+		}
+		return ok(setTimeout(s, a[2], b))
 	case a[1] == solSocket && a[2] == soLinger: // a struct linger (inetlinger.go)
 		return ok(p.setLinger(s, a[3], a[4]))
 	case isGroupOption(a[1], a[2]): // a struct ip_mreq and the like (inetgroups.go, W45-S04)
@@ -60,6 +66,29 @@ func sysSetsockoptFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(errno(err))
 		}
 		return ok(in.setGroup(a[1], a[2], b))
+	case a[1] == solIP && a[2] == ipOptions: // bytes, up to 40 (W48-S05, inetinfo.go)
+		in, isInet := s.(*inetSock)
+		if !isInet {
+			return ok(-int64(syscall.ENOPROTOOPT))
+		}
+		if a[4] > ipOptionsMax {
+			return ok(-int64(syscall.EINVAL))
+		}
+		b := make([]byte, a[4])
+		if err := p.mem.CopyIn(a[3], b); err != nil {
+			return ok(errno(err))
+		}
+		return ok(in.setIPOptions(b))
+	case a[1] == solIP && a[2] == ipMulticastIf && a[4] >= 12: // a struct ip_mreqn (W48-S05, inetmcast.go)
+		in, isInet := s.(*inetSock)
+		if !isInet || !in.isMulticastOption(a[1], a[2]) {
+			break
+		}
+		var b [12]byte
+		if err := p.mem.CopyIn(a[3], b[:]); err != nil {
+			return ok(errno(err))
+		}
+		return ok(in.setMulticastIfMreqn(b))
 	case a[1] == solIP && a[4] >= 1 && a[4] < 4: // Linux reads one unsigned byte at SOL_IP (W45-S04: Java's IP_MULTICAST_TTL)
 		var c [1]byte
 		if err := p.mem.CopyIn(a[3], c[:]); err != nil {

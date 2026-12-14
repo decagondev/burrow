@@ -16,6 +16,7 @@ func TestProcSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, ok := r.sys.Process(p.PID)
+	s.Full()
 	if !ok {
 		t.Fatal("no snapshot")
 	}
@@ -60,5 +61,21 @@ func TestProcFSOverSystem(t *testing.T) {
 	}
 	if v, _ := fs.ReadFile(f, "sys/kernel/osrelease"); !strings.HasPrefix(string(v), "0.") || !strings.HasSuffix(string(v), "\n") {
 		t.Errorf("osrelease = %q", v)
+	}
+}
+
+// BUG-0211: a snapshot gathers the memory map, the sizes and the
+// descriptors only when a file that shows them asks (Full): a walk through
+// /proc/<pid>/task/<tid>/comm took one snapshot per step, each one a pass
+// over every page of the process under its memory's lock.
+func TestProcSnapshotIsLazyBUG0211(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	s, ok := r.sys.Process(p.PID)
+	if !ok || s.More == nil || s.Maps != nil || s.Files != nil || s.SizeBytes != 0 {
+		t.Fatalf("a plain snapshot gathered: more %v maps %d files %d size %d", s.More != nil, len(s.Maps), len(s.Files), s.SizeBytes)
+	}
+	if s.Full(); s.More != nil || len(s.Maps) == 0 || len(s.Files) == 0 || s.SizeBytes == 0 {
+		t.Fatalf("Full left: maps %d files %d size %d", len(s.Maps), len(s.Files), s.SizeBytes)
 	}
 }

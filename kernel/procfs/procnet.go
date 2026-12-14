@@ -1,8 +1,9 @@
 package procfs
 
 // procnet.go - /proc/net (W44-S04): the files whose text is a network
-// namespace's, so far if_inet6, the IPv6 addresses Java lists its network
-// interfaces from. As /proc/sys/net (net.go), procfs only names them, with
+// namespace's: if_inet6, the IPv6 addresses Java lists its network
+// interfaces from, and since W48-S05 dev and the tcp, tcp6, udp and udp6
+// tables (.NET's IPGlobalProperties). As /proc/sys/net (net.go), procfs only names them, with
 // empty contents; kernel/proc opens each through the caller's namespace
 // (proc/procnet.go). On Linux /proc/net is a link to self/net; here it is
 // a directory, which reads the same. Never formats a namespace's addresses.
@@ -18,7 +19,7 @@ import (
 const inoProcNet = inoSys + 200 // net/ and its files
 
 // ProcNetFiles are /proc/net's files, by name.
-var ProcNetFiles = []string{"if_inet6"}
+var ProcNetFiles = []string{"if_inet6", "dev", "tcp", "tcp6", "udp", "udp6"} // W48-S05: dev and the socket tables
 
 // procNetNode is net/ or one of its files.
 func (f *FS) procNetNode(rest []string) (node, error) {

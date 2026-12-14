@@ -86,7 +86,22 @@ func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 	if err := s.ep.Bind(addr); err != nil {
 		return inetErrno(err)
 	}
+	if s.family == afInet6 && boundV6Only(addr.Addr) { // W48-S05
+		s.ep.SocketOptions().SetV6Only(true)
+	}
 	return 0
+}
+
+// boundV6Only says whether binding an AF_INET6 socket to a makes it
+// IPv6-only, as Linux's __inet6_bind does for any address but :: and the
+// IPv4-mapped ones: IPV6_V6ONLY then reads 1 (.NET's DualMode).
+func boundV6Only(a tcpip.Address) bool {
+	if a.Len() != 16 || a.Unspecified() {
+		return false
+	}
+	b := a.As16()
+	mapped := [12]byte{10: 0xff, 11: 0xff}
+	return [12]byte(b[:12]) != mapped
 }
 
 func (s *inetSock) listen(backlog uint64) int64 {
@@ -108,8 +123,10 @@ func (t *Thread) inetConnect(s *inetSock, f *file, va, n uint64) int64 {
 	case unspec && s.typ != sockStream:
 		s.ep.Disconnect()
 		return 0
-	case unspec:
-		return -int64(syscall.EAFNOSUPPORT)
+	case unspec: // W48-S05: TCP's abortive disconnect (inetinfo.go)
+		return s.disconnect()
+	case s.typ == sockStream && s.unroutableTCP(addr.Addr): // W48-S05 (inetinfo.go)
+		return -int64(syscall.ENETUNREACH)
 	case s.typ == sockStream && !t.p.llPort(addr.Port, landlock.ConnectTCP): // W38-S03
 		return -int64(syscall.EACCES)
 	}
@@ -126,12 +143,16 @@ func (t *Thread) inetConnect(s *inetSock, f *file, va, n uint64) int64 {
 	if f.flags&oNonblock != 0 {
 		return -int64(syscall.EINPROGRESS)
 	}
+	dl := s.sndDeadline() // SO_SNDTIMEO (sockwait.go, W48-S05)
+	defer dl.stop()
 	for {
 		ch := s.next()
 		if s.ep.Readiness(waiter.WritableEvents|waiter.EventErr|waiter.EventHUp) != 0 {
 			break
 		}
-		if err := waitFor(ch, true, t.cancel()); err != nil {
+		if err := waitTimed(ch, true, t.cancel(), dl); err == syscall.EAGAIN {
+			return -int64(syscall.EINPROGRESS)
+		} else if err != nil {
 			return errno(err)
 		}
 	}
@@ -147,6 +168,8 @@ func (t *Thread) inetAccept(s *inetSock, f *file, flags, addrVA, lenVA uint64) i
 		return -int64(syscall.EINVAL)
 	}
 	var peer tcpip.FullAddress
+	dl := s.rcvDeadline() // SO_RCVTIMEO (sockwait.go, W48-S05)
+	defer dl.stop()
 	for {
 		ch := s.next()
 		ep, wq, err := s.ep.Accept(&peer)
@@ -165,7 +188,7 @@ func (t *Thread) inetAccept(s *inetSock, f *file, flags, addrVA, lenVA uint64) i
 		if _, wb := err.(*tcpip.ErrWouldBlock); !wb {
 			return inetErrno(err)
 		}
-		if err := waitFor(ch, f.flags&oNonblock == 0, t.cancel()); err != nil {
+		if err := waitTimed(ch, f.flags&oNonblock == 0, t.cancel(), dl); err != nil {
 			return errno(err)
 		}
 	}

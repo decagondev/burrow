@@ -49,6 +49,9 @@ func (s *inetSock) setMulticast(name uint64, v uint32) int64 {
 		o := tcpip.MulticastInterfaceOption{}
 		if v != 0 {
 			o.InterfaceAddr = tcpip.AddrFrom4(a)
+			if !s.localIPv4(o.InterfaceAddr) { // W48-S05: as Linux, an address of this machine
+				return -int64(syscall.EADDRNOTAVAIL)
+			}
 		}
 		err = s.ep.SetSockOpt(&o)
 	case ipMulticastTTL, ipv6MulticastHops: // -1 is the default, 1
@@ -96,4 +99,22 @@ func (s *inetSock) multicast(name uint64) []byte {
 	var b [4]byte
 	binary.LittleEndian.PutUint32(b[:], uint32(v))
 	return b[:]
+}
+
+// setMulticastIfMreqn is IP_MULTICAST_IF given a struct ip_mreqn (W48-S05:
+// .NET names an interface by its index this way), as Linux's
+// do_ip_setsockopt: an index picks that interface, ENODEV when there is
+// none; an index of 0 falls back to the address.
+func (s *inetSock) setMulticastIfMreqn(b [12]byte) int64 {
+	idx := binary.LittleEndian.Uint32(b[8:])
+	if idx == 0 {
+		return s.setMulticast(ipMulticastIf, binary.LittleEndian.Uint32(b[4:8]))
+	}
+	if !s.st.HasNIC(tcpip.NICID(idx)) {
+		return -int64(syscall.ENODEV)
+	}
+	if err := s.ep.SetSockOpt(&tcpip.MulticastInterfaceOption{NIC: tcpip.NICID(idx)}); err != nil {
+		return inetErrno(err)
+	}
+	return 0
 }

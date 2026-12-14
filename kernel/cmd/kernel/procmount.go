@@ -7,7 +7,9 @@ package main
 // mounted before the processes it lists. Docs: WAVE-23-proc-virtio.md.
 
 import (
+	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"burrow/kernel/arch/amd64"
@@ -18,7 +20,8 @@ import (
 
 func (k *kernel) mountProc(log *klog.Logger) {
 	st := procfs.Static{CPU: procfs.DecodeCPU(amd64.CPUID), CPUs: runtime.NumCPU(), Boot: time.Now(),
-		Partitions: blockTree.Partitions, Diskstats: blockTree.Diskstats} // W42-S06, W47-S01
+		Partitions: blockTree.Partitions, Diskstats: blockTree.Diskstats, // W42-S06, W47-S01
+		Cmdline: strings.Join(os.Args[1:], " ")} // W48-S05
 	if err := k.fs.Mount("proc", procfs.New(k.procs, st), "proc"); err != nil {
 		log.Errorf("/proc: %v", err)
 		return

@@ -192,7 +192,7 @@ func (f *FS) pidNode(pid int, rest []string) (node, error) {
 		for i, pf := range pidFiles {
 			if pf.name == rest[0] {
 				a.Ino += uint64(i + 1)
-				return f.file(pf.name, pf.mode, a, func() []byte { return pf.gen(f, &view) }), nil
+				return f.file(pf.name, pf.mode, a, func() []byte { return pf.gen(f, view.Full()) }), nil
 			}
 		}
 	}

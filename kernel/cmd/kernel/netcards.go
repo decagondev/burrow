@@ -14,6 +14,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -129,6 +130,17 @@ func (n *netCards) join(name string, dev netdev.Device, boot bool) {
 // changed hears the stack: a default route that came or went may have
 // moved the routing to another card.
 func (n *netCards) changed(c netstack.Change) {
+	switch c.Kind { // W48-S05: /sys/class/net/<name> while the card is in the stack (sysnet.go)
+	case netstack.LinkNew:
+		if dev, ok := netdev.Get(c.Name); ok {
+			mac := dev.MAC()
+			if err := addSysCard(c.Name, int(c.NIC), dev.MTU(), net.HardwareAddr(mac[:]).String()); err != nil {
+				n.log.With("net").Warnf("/sys/class/net/%s: %v", c.Name, err)
+			}
+		}
+	case netstack.LinkGone:
+		removeSysCard(c.Name)
+	}
 	if (c.Kind == netstack.RouteNew || c.Kind == netstack.RouteGone) && c.Route.Destination.Prefix() == 0 {
 		n.routing()
 	}
