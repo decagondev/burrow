@@ -39,6 +39,13 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0212: parallel suite jobs raced on build/os-release's temporary file
+- Found: 2026-12-14, W49-S01's suite: golang-smoke failed in all three runs with `mv: cannot stat 'build/os-release.new'` before it booted; the job passed when run alone.
+- Severity: minor (a suite job failed with no fault in Burrow; only `make test-par` runs several makes on one `build/` at once).
+- Root cause: `$(BUILD)/os-release` is `FORCE`d, so every job's own make writes it again, and all of them used the same `build/os-release.new`: one job's `mv` took the file another job had just written and was about to compare.
+- Fix: each make writes its own temporary name (`$@.new.$$$$`, the shell's pid) and renames it with `mv -f`; the contents are the same in every job, so whichever rename lands last is right (Makefile).
+- Regression: six `make build/os-release` at once leave one file and no error; golang-smoke in W49-S02's suite.
+
 ### BUG-0211: every step of a walk through /proc/<pid> gathered the process's whole memory map
 - Found: 2026-12-14, W48-S05: nine `TcpReceiveSendGetsCanceledByDispose` send cases failed in the whole sockets run though the kernel answered each call as Linux does; a temporary timer on every handler showed `open("/proc/self/task/<tid>/comm")`, how musl's `pthread_setname_np` names a thread, taking 55-100 ms in the .NET process, and `mmap`, `munmap` and `mprotect` of other threads waiting 10-35 ms beside it.
 - Severity: major for big multi-threaded programs (each thread that names itself stalled every other thread's memory calls, page faults and copies for tens of milliseconds; the single test took 5.0 s, 2.1 s after the fix).

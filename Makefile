@@ -241,8 +241,8 @@ FORCE:
 # and, through root-lib, every ext2 root.
 $(BUILD)/os-release: FORCE | $(BUILD)
 	@printf 'NAME="Burrow"\nID=burrow\nVERSION_ID=%s\nVERSION="%s (W%s)"\nPRETTY_NAME="Burrow %s"\n' \
-		'$(KERNEL_RELEASE)' '$(KERNEL_RELEASE)' '$(KERNEL_WAVE)' '$(KERNEL_RELEASE)' > $@.new
-	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
+		'$(KERNEL_RELEASE)' '$(KERNEL_RELEASE)' '$(KERNEL_WAVE)' '$(KERNEL_RELEASE)' > $@.new.$$$$ && \
+	{ cmp -s $@.new.$$$$ $@ && rm -f $@.new.$$$$ || mv -f $@.new.$$$$ $@; } # one name per make: parallel jobs share build/ (W49-S02)
 
 # W43-S04: the flags live in scripts/kernel-build-flags.sh, which
 # tests/go/kernel-build.sh sources on Burrow too (no VCS stamps, so a tree
