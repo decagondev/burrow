@@ -1,0 +1,12 @@
+<!-- Directory.Build.props - what every project of the M48 demo shares
+     (W48-S10): .NET 10, no audit (the feed is the only source), no apphost.
+     Docs: docs/04-plan/waves/WAVE-48-dotnet.md (S10). -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+</Project>

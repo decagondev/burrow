@@ -1135,6 +1135,18 @@ W47 makes ext2's small-file work cost about what Burrow's `/tmp` costs, without 
 
 `make fs-bench`'s judged steps (create, write, chmod, touch, mkdir, unlink, untar, rmtree) take 0.4 times `/tmp`'s time on ext2 under KVM (2.2 to 5.6 before), and `make bash-bench`'s `tar xzf` of Lua 2.6 s (9.3 before).
 
+### 7.33 .NET (Wave 48)
+
+W48 runs Microsoft's .NET 10 SDK for musl (`linux-musl-x64`), unchanged, from the ext2 `DOTNETDATA` disk at `/opt/dotnet`, and uses dotnet/runtime's own library tests as a test of the kernel.
+
+- **The disk** (`scripts/dotnet.sh`, `make dotnet`): the pinned SDK with OpenSSL 3 (and its legacy provider for old PFX files), ICU 79 (cultures stay on), W30's musl `libstdc++`, IANA's tzdata (`TZDIR`) and PowerShell 7.6; `dotnet.env`. The ext2 root's profile puts it in `PATH` and its loader path names `/opt/dotnet/lib`. NuGet packages come from a v3 feed on the host (`scripts/nuget-packages.sh`, `tests/dotnet/nuget.sha256`, `tests/smoke/nuget-feed.py`), never from nuget.org.
+- **dotnet/runtime's tests** (`scripts/dotnet-tests.sh`, `tests/dotnet/test-list.txt`, `run-tests.sh`, `compare.py`, `skips.txt`): 27 test assemblies built at the commit behind the SDK's runtime, for musl, in Microsoft's own build container; about 148,000 cases pass on the host (`make dotnet-host-tests`) and run on Burrow by part (`make dotnet-tests`), compared case by case. On the way they found a shared file mapping that lost its object when an area was split (BUG-0199), epoll items that outlived their file (BUG-0200), `/proc` files gdb and the runtime read (BUG-0201), open and working directories that must follow a rename (BUG-0202), and a woken thread that waited for a tick on a busy CPU (BUG-0203).
+- **The network** (`make dotnet-net-smoke`): `HttpClient` over TLS trusting only the host's test CA, refusals, many-client echo servers over TCP and Unix sockets, DNS, and a Kestrel app built on Burrow serving the host over HTTP and HTTPS. No kernel change.
+- **PowerShell** (`make pwsh-smoke`, `TestCensusPwsh`): object pipelines, JSON, files, processes, `Invoke-WebRequest`, ICU's cultures, scripts and jobs, on the console and in st, compared with the host's run line by line.
+- **Avalonia** (`tests/dotnet/avalonia`, `make avalonia-census`, `make avalonia-smoke`): Avalonia 12 with SkiaSharp's musl natives in dwm, typed into and clicked with the tablet; its X11 backend always opens libICE and libSM, which the GTK stage now builds.
+
+`make dotnet-demo-smoke` (M48) is one session as burrow: `dotnet test` and `dotnet build` of `tests/dotnet/demo` from the host's feed, then in dwm `Demo.Web` fetches over HTTPS, counts primes on one thread and on every CPU and serves a report with Kestrel, a PowerShell script checks the report, and an Avalonia view shows it (waited for by pixel) while `tests/smoke/dotnetdemo-host.py` checks it through hostfwd. `make dotnet-bench` puts start-up, a JIT loop, both collectors' pauses, loopback HTTP and a parallel loop's speed-up beside the host's (`tests/smoke/dotnet-budgets.py`).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

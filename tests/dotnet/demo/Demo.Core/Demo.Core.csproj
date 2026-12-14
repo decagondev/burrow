@@ -1,0 +1,3 @@
+<!-- Demo.Core.csproj - the demo's library: prime counts (W48-S10). -->
+<Project Sdk="Microsoft.NET.Sdk">
+</Project>

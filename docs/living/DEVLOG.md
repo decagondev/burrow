@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-14 — W48: .NET (M48)
+Did:       the .NET 10 SDK with OpenSSL 3, ICU and tzdata on the DOTNETDATA disk, a pinned NuGet feed on the host and the census (S01); `make dotnet-smoke`: builds, three collectors, cultures, time zones, a watcher, a named mutex, createdump's core (S02, BUG-0199..0201); dotnet/runtime's library tests at the SDK's own commit, built in Microsoft's musl container (S03), run on Burrow part by part: runtime, files, pipes and sockets as the host's but for `tests/dotnet/skips.txt` (S04, S05, BUG-0202..0211); HttpClient, Kestrel and echo servers on the network with no kernel change (S06); PowerShell 7.6 (S07); Avalonia with SkiaSharp's musl natives on the host and in dwm (S08, S09); the M48 demo, the bench and the docs (S10).
+Surprise:  The library tests found more than the smokes did: OpenSSL's legacy provider thrown away by the build, a renamed directory's descriptors, a woken thread waiting a tick behind busy CPUs, and a procfs walk that built the whole memory map for every step. The end-of-wave suite ran with the host near full (a 300 GB copy, other projects' containers): 29 of 206 jobs failed on timing; every one passed when run again alone (`build/w48-suite3.log`, 201 min).
+Learned:   A runtime's own test suite is the best kernel test there is, once both sides run the same build; time handlers in the kernel before tracing a slow program.
+Next:      W49, RDP (E44): the plan file for the user's look first.
+Links:     BUG-0199..BUG-0211, RISKS R-26, ARCHITECTURE.md §7.33
+
 ## 2026-12-14 — W48-S05: files, pipes and sockets
 Did:       The io and net parts of dotnet/runtime's tests on Burrow compare with the host's: 23,000 cases, no difference, 29 named. The kernel gained socket timeouts, packet information, `connect(AF_UNSPEC)` on TCP, the `/proc/net` tables, `/sys/class/net` and a dozen smaller option fixes (BUG-0204..0210), and procfs's process snapshot became lazy (BUG-0211).
 Surprise:  Nine dispose tests failed only in the whole sockets run, and strace made them fail alone too, which sent me after the wrong thing for hours: the kernel answered every call as Linux does. A temporary timer on every handler found it in one boot: opening `/proc/self/task/<tid>/comm` took 60 ms, because each step of the walk built the whole memory map. The sockets run before that sat three hours in an accept that `connect(AF_UNSPEC)` on its listener should have ended (BUG-0210).

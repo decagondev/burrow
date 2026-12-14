@@ -1,0 +1,16 @@
+# make dotnet-bench (W48-S10): go-busybox.img with DOTNETDATA at
+# /opt/dotnet and DNBENCH (the host-built tests/dotnet/bench) at /mnt; a
+# root shell runs Bench.dll, whose "dnbench:" lines
+# tests/smoke/dotnet-budgets.py compares with the host's run.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type export LD_LIBRARY_PATH=/opt/dotnet/lib DOTNET_ROOT=/opt/dotnet HOME=/tmp DOTNET_CLI_TELEMETRY_OPTOUT=1; cd /tmp && /opt/dotnet/dotnet /mnt/Bench.dll; echo bench'' finished
+key ret
+wait bench finished
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -1,0 +1,7 @@
+# dotnet-demo.screen - pixels of the M48 demo (W48-S10, make
+# dotnet-demo-smoke): Demo.View green under dwm's bar once the report
+# agrees. Append-only.
+size build/screen-dotnet-demo.ppm 1024 768
+pixel build/screen-dotnet-demo.ppm 400 10 #005577
+pixel build/screen-dotnet-demo.ppm 900 700 #20a060
+pixel build/screen-dotnet-demo.ppm 100 700 #20a060

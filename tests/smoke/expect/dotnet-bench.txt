@@ -1,0 +1,10 @@
+# Ordered markers of make dotnet-bench (W48-S10; keys
+# tests/smoke/keys/dotnet-bench.keys). Append-only.
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+dnbench: startup
+dnbench: loop
+dnbench: gc-workstation
+dnbench: gc-server
+dnbench: http
+dnbench: speedup
+bench finished

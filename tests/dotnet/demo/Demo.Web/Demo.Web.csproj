@@ -1,0 +1,6 @@
+<!-- Demo.Web.csproj - the demo's Kestrel app (W48-S10). -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Demo.Core/Demo.Core.csproj" />
+  </ItemGroup>
+</Project>

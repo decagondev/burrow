@@ -1,0 +1,24 @@
+# Ordered markers of the M48 demo (make dotnet-demo-smoke, W48-S10; keys
+# tests/smoke/keys/dotnet-demo.keys). Append-only. go-unix.img with the X,
+# GTK and DOTNETDATA disks: the demo's tests pass and it builds from the
+# host's feed, then in dwm the server's fetch and counts, PowerShell's
+# checks and the view; the host stops the server. Only lines whose order
+# is fixed: the view and demo.ps1 run beside the server (a FAIL from either
+# fails the smoke, and the host waits for both at /seen).
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "GTKDATA" mounted at /opt/gtk
+ext2 volume "DOTNETDATA" mounted at /opt/dotnet
+burrow login: burrow
+dndemo: copied
+Passed!  - Failed:     0, Passed:     9
+dndemo: built
+dndemo: ca
+startx: /home/burrow/.xinitrc
+dndemo: fetched 1048576 bytes over https
+dndemo: serving on 8000
+dndemo: view shown agreed
+dndemo: done asked
+dndemo: view done
+startx: done
+dotnet-demo: done
+burrow> poweroff

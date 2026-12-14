@@ -1,0 +1,9 @@
+<!-- Demo.slnx - the M48 demo's solution (W48-S10, make dotnet-demo-smoke):
+     a library, its tests, a Kestrel app and an Avalonia view.
+     Docs: docs/04-plan/waves/WAVE-48-dotnet.md (S10). -->
+<Solution>
+  <Project Path="Demo.Core/Demo.Core.csproj" />
+  <Project Path="Demo.Tests/Demo.Tests.csproj" />
+  <Project Path="Demo.Web/Demo.Web.csproj" />
+  <Project Path="Demo.View/Demo.View.csproj" />
+</Solution>

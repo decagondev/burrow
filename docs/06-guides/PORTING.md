@@ -106,6 +106,20 @@ Since W43 Go programs can be built on Burrow too: `make go-toolchain` puts the o
 
 `make java-demo-smoke` is the whole M45 session and `make java-bench` its speed beside the host's.
 
+## .NET (W48)
+
+`make dotnet` puts Microsoft's .NET 10 SDK for musl (`linux-musl-x64`), unchanged, with PowerShell 7.6 on the ext2 `DOTNETDATA` disk at `/opt/dotnet` (in a login's `PATH`; `make run-unix` and `make usb-all` attach it). What a .NET program meets:
+
+- **Native libraries.** The SDK wants OpenSSL 3, ICU and `libstdc++`; the disk carries them in `/opt/dotnet/lib`, which the ext2 root's `/etc/ld-musl-x86_64.path` names (on an initrd image set `LD_LIBRARY_PATH=/opt/dotnet/lib`). ICU stays on, so cultures behave as on Linux; time zones come from the disk's `share/zoneinfo` (`TZDIR`); OpenSSL's legacy provider (`OPENSSL_MODULES`) reads old PFX files.
+- **Packages without the internet.** NuGet reads a v3 feed: `make nuget-packages` fetches the pinned packages (`tests/dotnet/nuget.sha256`) and `tests/smoke/nuget-feed.py` serves them; a `nuget.config` that clears every source and names the feed (`allowInsecureConnections="true"` for plain HTTP) is all a project needs. A project with no packages beyond the SDK's builds with every source cleared.
+- **Disk space.** Restoring Avalonia unpacks 1.2 GB into `~/.nuget/packages` (SkiaSharp's and HarfBuzzSharp's natives for every platform); give such a root several GiB.
+- **ASP.NET Core.** The content root is the current directory and it watches that tree for configuration changes; on a big tree set `ContentRootPath` and `DOTNET_hostBuilder__reloadConfigOnChange=false`.
+- **The terminal.** PowerShell's progress bars and its job processes write escape sequences (`ESC [ 6n`) to the terminal; set `$ProgressPreference = 'SilentlyContinue'` where output is read by a program. Keep lines typed into bash shorter than the terminal is wide.
+- **Avalonia.** Build with a RID (`linux-musl-x64`) so SkiaSharp's musl natives land beside the program; its X11 backend needs libICE and libSM, which the GTK disk carries, and `/opt/gtk/lib` for the X libraries.
+- **The tests.** `make runtimes-census` (with PowerShell and Avalonia: `make avalonia-census`) and dotnet/runtime's own library tests (`tests/dotnet/test-list.txt`: built by `make dotnet-tests-build`, run on the host by `make dotnet-host-tests` and on Burrow by `make dotnet-tests` with `DOTNET_TESTS_PART` a part or one assembly), compared by `tests/dotnet/compare.py` against `tests/dotnet/skips.txt`.
+
+`make dotnet-demo-smoke` is the whole M48 session and `make dotnet-bench` its speed beside the host's.
+
 ## Bash and GNU's tools (W46)
 
 **bash (W46-S01)** is built static with musl-gcc over its own static, wide ncurses (`scripts/bash.sh`), so it needs nothing from the ports and lands on every ext2 root as `/bin/bash` with its terminfo entries in `/usr/share/terminfo`. It is burrow's login shell; root and `/bin/sh` stay busybox ash. Two things a check may trip on: bash's bracketed paste writes `ESC [ ? 2004 l` and a CR before a command's output, so a check anchored at a line's start must skip it, and bash 5.3 writes here-documents into a `memfd`.

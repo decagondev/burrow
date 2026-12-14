@@ -1,0 +1,41 @@
+# The M48 demo (W48-S10, make dotnet-demo-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; the X, GTK and DOTNETDATA disks; DNDEMO of
+# tests/dotnet/demo at /mnt; the tablet), copies the solution, points NuGet
+# at the host's feed (@FPORT@, tests/smoke/dotnet-demo.sh) and runs its
+# tests, builds it, fetches the test CA, then a dwm session runs Demo.Web
+# (an HTTPS fetch from net-smoke.sh's TLS server as "host", primes on every
+# CPU, the report on 8000), demo.ps1 checking the report, and Demo.View
+# showing it (green when it agrees; tests/dotnet/demo-setup.sh does the
+# steps before X); the host's dotnetdemo-host.py checks
+# the report and stops the server, and the view closes. Expect file:
+# tests/smoke/expect/dotnet-demo.txt; pixels: dotnet-demo.screen.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/demo-setup.sh @FPORT@ @PORT@ @TLSPORT@
+key ret
+wait dndemo: copied
+wait Passed!  - Failed:     0, Passed:     9
+wait dndemo: built
+wait dndemo: ca
+type startx
+key ret
+wait dndemo: view up
+wait dndemo: view shown agreed
+waitpixel 900 700 #20a060
+screendump build/screen-dotnet-demo.ppm
+wait dndemo: view done
+wait startx: done
+type cd; echo dotnet-de''mo: done
+key ret
+wait dotnet-demo: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
