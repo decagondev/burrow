@@ -1,0 +1,17 @@
+# FreeRDP on Burrow (W49-S01): go-dev.img with the EMUDATA disk (/opt/emu).
+# Both clients start and name their version: xfreerdp and sdl-freerdp,
+# with OpenSSL, the X libraries and SDL2 found through /opt/emu/lib. S02
+# grows this into a login to FreeRDP's shadow server on the host. Expect
+# file: tests/smoke/expect/rdp.txt.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/emu/bin/xfreerdp --version | sed 's/^/x: /'; /opt/emu/bin/sdl-freerdp --version 2> /dev/null | grep -v WARN | sed 's/^/sdl: /'; echo rdp: do''ne
+key ret
+wait rdp: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

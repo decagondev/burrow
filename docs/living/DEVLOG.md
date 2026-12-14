@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-14 — W49-S01: FreeRDP on Burrow
+Did:       FreeRDP 3.34.2 built for musl onto EMUDATA with OpenSSL 3 shared (`make rdp`), its shadow and sample servers from the same build as the host's test servers, the census (`make rdp-census`: both clients log in with NLA to the shadow server on an Xvfb, 67 calls, all served) and `make rdp-smoke` (both clients start on Burrow). No kernel change.
+Surprise:  The SDL2 client Burrow's console needs is deprecated upstream and has no clipboard (R-27). The census first said xfreerdp never reached a session although its log said it had: FreeRDP's log is stdio's, flushed at exit, and the census had killed strace while the client was still finishing.
+Learned:   For a port whose output is buffered, wait for the program itself to end before reading its log; killing the tracer is not the same.
+Next:      S02: xfreerdp in dwm against the host's shadow server, NLA, refusals, pixels.
+Links:     RISKS R-27
+
 ## 2026-12-14 — W48: .NET (M48)
 Did:       the .NET 10 SDK with OpenSSL 3, ICU and tzdata on the DOTNETDATA disk, a pinned NuGet feed on the host and the census (S01); `make dotnet-smoke`: builds, three collectors, cultures, time zones, a watcher, a named mutex, createdump's core (S02, BUG-0199..0201); dotnet/runtime's library tests at the SDK's own commit, built in Microsoft's musl container (S03), run on Burrow part by part: runtime, files, pipes and sockets as the host's but for `tests/dotnet/skips.txt` (S04, S05, BUG-0202..0211); HttpClient, Kestrel and echo servers on the network with no kernel change (S06); PowerShell 7.6 (S07); Avalonia with SkiaSharp's musl natives on the host and in dwm (S08, S09); the M48 demo, the bench and the docs (S10).
 Surprise:  The library tests found more than the smokes did: OpenSSL's legacy provider thrown away by the build, a renamed directory's descriptors, a woken thread waiting a tick behind busy CPUs, and a procfs walk that built the whole memory map for every step. The end-of-wave suite ran with the host near full (a 300 GB copy, other projects' containers): 29 of 206 jobs failed on timing; every one passed when run again alone (`build/w48-suite3.log`, 201 min).

@@ -1,0 +1,4 @@
+# Ordered markers for make rdp-smoke (W49-S01, tests/smoke/keys/rdp.keys). Append-only.
+x: This is FreeRDP version 3.34.2
+sdl: This is FreeRDP version 3.34.2
+rdp: done
