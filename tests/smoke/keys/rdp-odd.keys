@@ -1,0 +1,31 @@
+# W49-S04: make rdp-smoke's second boot: go-dev-odd.img at fb-smoke's odd
+# mode, 1280x1024 with a 5248-byte pitch, root on the console with EMUDATA
+# and the RDPTESTS disk: tests/rdp/console.sh runs sdl-freerdp full screen
+# through burrowfb against the host's first shadow server (tests/smoke/
+# rdp-smoke.sh fills in the @...@ values). The remote 800x600 is centred
+# at (240,212); the tablet clicks its centre and "pitch" is typed.
+# Expect files: tests/smoke/expect/rdp-odd.txt, rdp-odd.screen.
+wait burrow>
+screen 1280 1024
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type HOME=/tmp sh /mnt/console.sh host @PA@ @CTRL@ pitch
+key ret
+wait rdp: console starts
+waitpixel 378 328 #e0302f
+waitpixel 778 328 #305fdf
+waitpixel 578 578 #1f2330
+screendump build/screen-rdp-odd.ppm
+abs 640 512
+sleep 1
+click left
+sleep 1
+# keyslint: typed into X
+type pitch
+wait rdp: console do
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

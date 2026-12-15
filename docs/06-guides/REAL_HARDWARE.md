@@ -119,6 +119,15 @@ Then, logged in as burrow: `ip route` and `cat /etc/resolv.conf`; `wget -O /dev/
 
 Send back: the phone's make, model and Android version; photos of the `[xhci]` and `[net]` lines (`dmesg` shows them again) and of each command's end; the long download's speed. A phone that shows no `eth1` line: a photo of `hw`'s USB part, which names the phone's interfaces (`02.06.00`, `e0.01.03` and so on).
 
+### A remote desktop (W49-S04)
+
+M49's real proof: the E73 on the home network shows a Windows PC's desktop over RDP. `make rdp usb-all` puts FreeRDP on the stick's `EMUDATA` partition (`/opt/emu`, in a login's `PATH`). On the Windows PC (Pro or Enterprise: Home has no RDP server), turn on *Remote Desktop* in Settings, System, Remote Desktop, and note the PC's name or address. Then on the E73, logged in as burrow:
+
+- **In X:** `startx`, open st (Alt+Shift+Return) and run `xfreerdp /v:<the PC> /u:<your Windows user> /dynamic-resolution +clipboard /drive:home,$HOME`. It asks for the password, and the first time also whether to trust the PC's certificate: answer Y once you have checked its fingerprint. Then: type and click in it; copy text on one side and paste it on the other; open `home` under *This PC* on Windows and copy a file both ways; open another st beside it (Alt+Shift+Return) and watch Windows resize its desktop to the tile. The E73's own sound does not work yet, so leave `/sound` out there.
+- **On the console, no X:** `/dev/fb0` and the input devices are root's and the `video` and `input` groups', so log in as root (or use `make usb-mine`'s stick, where burrow is in both) and run `sdl-freerdp /v:<the PC> /u:<your Windows user> /f`. Ctrl+Alt+Enter leaves full screen; closing the session ends it.
+
+Send back: the Windows PC's edition; photos of each step (the session in dwm, the pasted text, the copied files, the resized desktop, the console session); and `~/.config/freerdp`'s absence of anything you did not mean to keep (FreeRDP remembers the certificate there, never the password).
+
 ## What to send back
 
 1. **A photo of the screen** where it stopped, or of the hardware report (the initrd stick prints it before `burrow>`; type `hw` to see it again, and scroll with the photo in parts if it is long).

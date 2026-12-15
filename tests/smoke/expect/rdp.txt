@@ -18,3 +18,6 @@ rdp: channels exit 0
 rdp: session done
 startx: done
 rdp-session: over
+rdp: console starts
+rdp: console keys at the host 1
+rdp: console done

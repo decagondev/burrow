@@ -7,7 +7,9 @@
  * on X11 (the shadow server's X11 side has no clipboard and no resize, and
  * neither sends a drive request). Built for the host only by
  * scripts/rdp-build.sh; never shipped to Burrow, never a real desktop.
- * Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03).
+ * Since W49-S04 RDPTESTD_BENCH=<seconds> adds make rdp-bench's
+ * measurements (rdptestd-bench.c).
+ * Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03, S04).
  *
  * Usage: rdptestd <port> <cert.crt> <key.key> */
 #include <stdarg.h>
@@ -44,7 +46,7 @@ void rt_say(const char* fmt, ...)
 	va_end(ap);
 }
 
-static void rt_frame(RtPeer* p, UINT16 action)
+void rt_frame(RtPeer* p, UINT16 action)
 {
 	rdpUpdate* update = p->context.update;
 	SURFACE_FRAME_MARKER fm = { .frameAction = action, .frameId = p->frame_id };
@@ -52,6 +54,13 @@ static void rt_frame(RtPeer* p, UINT16 action)
 		rt_say("frame marker refused");
 	if (action == SURFACECMD_FRAMEACTION_END)
 		p->frame_id++;
+}
+
+/* the desktop's colour at column x: the band down the right edge */
+UINT32 rt_desk_rgb(const RtPeer* p, UINT32 x)
+{
+	const UINT32 w = freerdp_settings_get_uint32(p->context.settings, FreeRDP_DesktopWidth);
+	return (x + RT_BAND_PX >= w) ? RT_BAND_RGB : RT_DESK_RGB;
 }
 
 /* the whole desktop, uncompressed (no codec to agree on) in strips small
@@ -66,7 +75,7 @@ static BOOL rt_draw(RtPeer* p)
 	if (!bits)
 		return FALSE;
 	for (UINT32 i = 0; i < w * RT_STRIP_ROWS; i++)
-		bits[i] = (i % w + RT_BAND_PX >= w) ? RT_BAND_RGB : RT_DESK_RGB;
+		bits[i] = rt_desk_rgb(p, i % w);
 	BOOL ok = TRUE;
 	rt_frame(p, SURFACECMD_FRAMEACTION_BEGIN);
 	for (UINT32 y = 0; ok && y < h; y += RT_STRIP_ROWS)
@@ -105,6 +114,8 @@ static BOOL rt_activate(freerdp_peer* client)
 	RtPeer* p = (RtPeer*)client->context;
 	rdpSettings* settings = client->context->settings;
 	p->activated = TRUE;
+	if (p->bench_phase == RT_BENCH_IDLE)
+		rt_bench_start(p);
 	rt_say("desktop %" PRIu32 "x%" PRIu32 " drawn",
 	       freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth),
 	       freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight));
@@ -207,7 +218,7 @@ static DWORD WINAPI rt_peer_main(LPVOID arg)
 		if (count == 0)
 			break;
 		handles[count++] = WTSVirtualChannelManagerGetEventHandle(p->vcm);
-		if (WaitForMultipleObjects(count, handles, FALSE, 100) == WAIT_FAILED)
+		if (WaitForMultipleObjects(count, handles, FALSE, rt_bench_poll(p)) == WAIT_FAILED)
 			break;
 		if (!client->CheckFileDescriptor(client))
 			break;

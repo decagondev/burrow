@@ -66,6 +66,26 @@ wait startx: done
 type echo rdp-ses''sion: over
 key ret
 wait rdp-session: over
+# W49-S04: sdl-freerdp full screen on the console through burrowfb, no X,
+# against the first shadow server directly (burrow is in video and input:
+# the root is made with --player)
+type sh /mnt/console.sh host @PA@ @CTRL@ console
+key ret
+wait rdp: console starts
+# the remote 800x600 centred on the 1024x768 screen, at (112,84): xhello's
+# red, green and blue, its ground, and black around it
+waitpixel 250 200 #e0302f
+waitpixel 650 200 #305fdf
+waitpixel 450 450 #1f2330
+screendump build/screen-rdp-console.ppm
+# the tablet's click at the centre is remote (400,300), xhello's (380,280)
+abs 512 384
+sleep 1
+click left
+sleep 1
+# keyslint: typed into X
+type console
+wait rdp: console do
 type exit
 key ret
 wait burrow>

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-15 — W49-S04: sdl-freerdp on the console, rdp-bench, the sticks
+Did:       rdp-smoke's console halves: sdl-freerdp full screen through burrowfb after the X session (burrow, in video and input) and on a second boot at the odd mode with a padded pitch (root), each clicked and typed into for the host's xhello, which tells the client when the word arrived. `make rdp-bench`: rdptestd times frames acknowledged and a key's frame for the same xfreerdp on the host and on Burrow. EMUDATA on `run-unix` and `usb-all`. REAL_HARDWARE.md's steps for the E73.
+Surprise:  FreeRDP's SDL2 client refuses a display without a DPI, and burrowfb had none (BUG-0216). The frame rate is 32 against the host's 599, but it is the guest's TCP download rate, 3 MB/s, not RDP.
+Learned:   A server that times its own frames and keys gives the same measurement for a client anywhere; no clock has to be shared with the guest.
+Next:      The E73 by hand (the user), then S05: RemoteApp and M49.
+Links:     BUG-0216
+
 ## 2026-12-15 — W49-S03: clipboard, a drive, sound and resizes
 Did:       rdp-smoke's fifth run: xfreerdp in dwm against `rdptestd`, a test server of our own on FreeRDP's server library (run on the host only), with the clipboard both ways (`xclipt` on Burrow), a shared drive's file each way, the host's tone recorded from the AC'97 and heard by checkwav.py, and dwm's tiles resizing the host's desktop, checked by pixel. `/dev/mixer` in the kernel (BUG-0215).
 Surprise:  Neither of FreeRDP's own servers serves these channels on X11, and xrdp needs root on the host, so the server is ours. FreeRDP's OSS sound is silent without `/dev/mixer`. A tone sent in one burst lost all but its first quarter second (the client's overrun check), and one sent at exactly playing speed had gaps (nothing queued): on a loaded guest pieces arrive in bursts the client drops, so xfreerdp gets `latency:1000` and the server keeps 400 ms ahead.

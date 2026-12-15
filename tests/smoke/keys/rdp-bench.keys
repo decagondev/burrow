@@ -1,0 +1,42 @@
+# make rdp-bench (W49-S04): xfreerdp in dwm on go-dev.img (the X and
+# EMUDATA disks) against rdptestd in bench mode on the host
+# (tests/smoke/rdp-bench.sh fills in @RT@). rdptestd moves a bar for 10 s,
+# timing the frames xfreerdp acknowledges, then paints a square yellow at
+# remote (32,32), here (33,54) below dwm's bar: ten keys each flip it,
+# blue then yellow, each waited for, and rdptestd times each key's arrival
+# to the acknowledgement of the frame that answers it.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type HOME=/tmp; /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; /opt/x11/bin/dwm & sleep 2; /opt/emu/bin/xfreerdp /v:host:@RT@ /u:b /p:b /sec:tls /cert:ignore /size:800x600 /log-level:WARN -grab-keyboard -grab-mouse > /tmp/c.log 2>&1; echo bench client do''ne; kill %1 %2; wait
+key ret
+waitpixel 65 86 #e0e020
+key a
+waitpixel 65 86 #2040e0
+key a
+waitpixel 65 86 #e0e020
+key a
+waitpixel 65 86 #2040e0
+key a
+waitpixel 65 86 #e0e020
+key a
+waitpixel 65 86 #2040e0
+key a
+waitpixel 65 86 #e0e020
+key a
+waitpixel 65 86 #2040e0
+key a
+waitpixel 65 86 #e0e020
+key a
+waitpixel 65 86 #2040e0
+key a
+waitpixel 65 86 #e0e020
+sleep 1
+key alt-shift-c
+wait bench client done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

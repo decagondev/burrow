@@ -13,11 +13,13 @@ It never listens beyond 127.0.0.1 (QEMU's user network reaches it as
 Usage: rdp-host.py <listen-port> <first-port> <second-port> <control-port>
 """
 import http.server
+import re
 import socket
 import sys
 import threading
 
 listen_port, first, second, control = (int(a) for a in sys.argv[1:5])
+xhello_log = sys.argv[5] if len(sys.argv) > 5 else None
 target = [first]
 lock = threading.Lock()
 
@@ -64,13 +66,18 @@ def serve_proxy():
 
 class Control(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path != "/switch":
+        if self.path == "/keys" and xhello_log:
+            with open(xhello_log, errors="replace") as f:
+                keys = "".join(re.findall(r"xhello: key (\w)\b", f.read()))
+            body = (keys + "\n").encode()
+        elif self.path == "/switch":
+            with lock:
+                target[0] = second
+            log("switched to second")
+            body = b"switched\n"
+        else:
             self.send_error(404)
             return
-        with lock:
-            target[0] = second
-        log("switched to second")
-        body = b"switched\n"
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

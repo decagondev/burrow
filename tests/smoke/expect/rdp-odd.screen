@@ -1,0 +1,11 @@
+# rdp-odd.screen - pixels of make rdp-smoke's second boot (W49-S04):
+# sdl-freerdp full screen through burrowfb at 1280x1024 with a 5248-byte
+# pitch, the shadowed 800x600 centred at (240,212), black around it; a
+# pitch handled wrongly shears the picture. Append-only.
+size build/screen-rdp-odd.ppm 1280 1024
+pixel build/screen-rdp-odd.ppm 378 328 #e0302f
+pixel build/screen-rdp-odd.ppm 578 328 #2fbf4f
+pixel build/screen-rdp-odd.ppm 778 328 #305fdf
+pixel build/screen-rdp-odd.ppm 578 578 #1f2330
+pixel build/screen-rdp-odd.ppm 100 100 #000000
+pixel build/screen-rdp-odd.ppm 1200 950 #000000

@@ -15,9 +15,14 @@
 # Needs nothing beyond the host: no internet. Writes only in SMOKE_OUT
 # (else the build directory) and a temporary directory it removes.
 #
-# Usage: tests/smoke/rdp-smoke.sh <build-dir> <img> [timeout]
+# Since W49-S04 the console: <img>'s keys end with sdl-freerdp full screen
+# through burrowfb, and <odd-img> (QEMU_EXTRA_ODD) is a second boot at
+# fb-smoke's odd mode doing the same as root; xhello must get both clicks
+# and the words typed there.
+#
+# Usage: tests/smoke/rdp-smoke.sh <build-dir> <img> [timeout] [odd-img]
 set -euo pipefail
-B="$(cd "$1" && pwd)" IMG="$2" TIMEOUT="${3:-600}"
+B="$(cd "$1" && pwd)" IMG="$2" TIMEOUT="${3:-600}" ODD_IMG="${4:-}"
 W="${SMOKE_OUT:-$B}"; mkdir -p "$W"   # E32.F01: what this run writes
 . tests/smoke/ports.sh
 E="$B/emu-root" LIBS="$B/emu-root/lib"
@@ -55,7 +60,7 @@ for s in a b; do
     > "$W/rdp-server-$s.log" 2>&1 &
   PIDS="$PIDS $!"
 done
-python3 tests/smoke/rdp-host.py "$PORT" "$PA" "$PB" "$CTRL" > "$W/rdp-proxy.log" 2>&1 &
+python3 tests/smoke/rdp-host.py "$PORT" "$PA" "$PB" "$CTRL" "$W/rdp-xhello.log" > "$W/rdp-proxy.log" 2>&1 &
 PIDS="$PIDS $!"
 # W49-S03: rdptestd, the server of the channels (clipboard, drive, sound,
 # resizes), with a certificate of its own, TLS only.
@@ -71,13 +76,19 @@ for p in $PA $PB $PORT $CTRL $RT; do
 done
 
 # Burrow's run.
-sed "s|@PORT@|$PORT|g; s|@CTRL@|$CTRL|g; s|@RT@|$RT|g" tests/smoke/keys/rdp.keys > "$W/rdp.keys"
+sed "s|@PORT@|$PORT|g; s|@CTRL@|$CTRL|g; s|@RT@|$RT|g; s|@PA@|$PA|g" tests/smoke/keys/rdp.keys > "$W/rdp.keys"
 QEMU_EXTRA="${QEMU_EXTRA:-} -nic user,model=${NIC_MODEL:-e1000}" \
   tests/smoke/smoke.sh "$IMG" tests/smoke/expect/rdp.txt "$TIMEOUT" "$W/rdp.keys"
+# W49-S04: the second boot, sdl-freerdp on the console at the odd mode
+if [ -n "$ODD_IMG" ]; then
+  sed "s|@CTRL@|$CTRL|g; s|@PA@|$PA|g" tests/smoke/keys/rdp-odd.keys > "$W/rdp-odd.keys"
+  QEMU_EXTRA="${QEMU_EXTRA_ODD:-} -nic user,model=${NIC_MODEL:-e1000}" \
+    tests/smoke/smoke.sh "$ODD_IMG" tests/smoke/expect/rdp-odd.txt "$TIMEOUT" "$W/rdp-odd.keys"
+fi
 
 # What the host's screen got: the tablet's click inside xhello near
 # (300,250), and the keys in order.
-python3 - "$W/rdp-xhello.log" << 'EOF'
+python3 - "$W/rdp-xhello.log" "$ODD_IMG" << 'EOF'
 import re, sys
 text = open(sys.argv[1], errors="replace").read()
 clicks = [(int(x), int(y)) for x, y in re.findall(r"xhello: button 1 at (\d+),(\d+)", text)]
@@ -88,6 +99,16 @@ if not near:
 if "burrow" not in keys:
     sys.exit("RDP SMOKE FAIL: xhello got the keys %r, not burrow" % keys)
 print("rdp smoke: the host's xhello got the click at %d,%d and the keys burrow" % near[0])
+# W49-S04: the console's clicks at the remote centre, (380,280) in xhello,
+# one per boot, and their words after the X session's
+centre = [c for c in clicks if abs(c[0] - 380) <= 4 and abs(c[1] - 280) <= 4]
+words = ["console"] + (["pitch"] if sys.argv[2] else [])
+if len(centre) < len(words):
+    sys.exit("RDP SMOKE FAIL: xhello got %d clicks near 380,280 from the console, want %d (got %s)"
+             % (len(centre), len(words), clicks))
+if not re.search("burrow.*" + ".*".join(words), keys):
+    sys.exit("RDP SMOKE FAIL: xhello got the keys %r, not %s after burrow" % (keys, " then ".join(words)))
+print("rdp smoke: from the console xhello got %d clicks at the centre and %s" % (len(centre), ", ".join(words)))
 EOF
 # The proxy: connections to the first server only before the switch (each
 # run may connect more than once: FreeRDP tries again), and at least one to
@@ -126,4 +147,4 @@ if len(set(sizes)) < 2:
 print("rdp smoke: rdptestd got the clipboard both ways, the drive's files, the tone, and resizes to %s"
       % ", ".join("x".join(s) for s in sizes))
 EOF3
-echo "RDP SMOKE PASS (NLA session typed and clicked into, wrong password and unknown and changed certificates refused; clipboard, drive, sound and resizes)"
+echo "RDP SMOKE PASS (NLA session typed and clicked into, wrong password and unknown and changed certificates refused; clipboard, drive, sound and resizes; sdl-freerdp on the console${ODD_IMG:+, and at the odd mode})"

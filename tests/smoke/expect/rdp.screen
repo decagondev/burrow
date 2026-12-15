@@ -21,3 +21,12 @@ pixel build/screen-rdp-stack.ppm 300 400 #000000
 pixel build/screen-rdp-stack.ppm 700 400 #308050
 pixel build/screen-rdp-stack.ppm 1005 400 #d06020
 pixel build/screen-rdp-stack.ppm 1005 740 #d06020
+# W49-S04: sdl-freerdp full screen on the console through burrowfb: the
+# shadowed 800x600 centred on 1024x768 at (112,84), black around it.
+size build/screen-rdp-console.ppm 1024 768
+pixel build/screen-rdp-console.ppm 250 200 #e0302f
+pixel build/screen-rdp-console.ppm 450 200 #2fbf4f
+pixel build/screen-rdp-console.ppm 650 200 #305fdf
+pixel build/screen-rdp-console.ppm 450 450 #1f2330
+pixel build/screen-rdp-console.ppm 50 50 #000000
+pixel build/screen-rdp-console.ppm 900 700 #000000

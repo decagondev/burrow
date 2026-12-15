@@ -87,13 +87,27 @@ The host checks `rdptestd`'s log for each step.
 - BUG-0215: FreeRDP's OSS sound plays nothing without `/dev/mixer`, which Burrow lacked; `kernel/sound/mixer.go` answers the OSS mixer's requests beside each card's `/dev/dsp`.
 - `rdptestd` brings up the dynamic channels only once the client is active, as FreeRDP's shadow server does; opened at once, they stayed initialized and display control never opened.
 
-### [ ] W49-S04 The console, a bench, the sticks (E44.F04)
+### [~] W49-S04 The console, a bench, the sticks (E44.F04)
 - **The console:** `rdp-smoke`'s console half has `sdl-freerdp` full-screen through `burrowfb` with no X: the login, typed keys, the PS/2 mouse or the tablet, and pixels. A second boot at `VIDEO_ODD`'s padded pitch.
 - **The bench:** `make rdp-bench` (not in `make test`; `tests/smoke/rdp-budgets.py`) measures the frame rate of a moving picture from the server, and the input latency from a key sent to its pixel on screen. Each is measured on Burrow and on the host's same client and server, with budgets per ACCEL.
 - **The sticks:** `make run-unix` and `make usb-all` attach the disk.
 - **Real hardware, by hand:** the E73 connects to one of the user's Windows machines on the LAN, the user signs in, and screenshots go in REAL_HARDWARE.md.
 
 Proof: the console half on four and one CPUs, the bench's numbers, and the user's own run on the E73.
+
+Done in QEMU (2026-12-15); the E73 run is the user's, by hand, from REAL_HARDWARE.md's "A remote desktop". `tests/rdp/console.sh` runs `sdl-freerdp /f` against the host's first shadow server and ends it when `tests/smoke/rdp-host.py`'s new `/keys` says xhello got the word typed:
+- **The first boot:** after the X session, burrow (the root made with `mkroot.py --player`, so in `video` and `input`) runs it on the 1024x768 console. The remote 800x600 is centred, black around it, the tablet's click lands at its centre, and "console" is typed.
+- **A second boot:** `go-dev-odd.img` at fb-smoke's 1280x1024 with a 5248-byte pitch does the same as root (`keys/rdp-odd.keys`, `expect/rdp-odd.txt`, `rdp-odd.screen`).
+- **The host's check:** xhello must have both clicks at its centre and both words after the X session's.
+- **BUG-0216:** FreeRDP's SDL2 client wants the display's DPI, which `burrowfb` did not answer; it now does, as SDL's KMSDRM driver does.
+
+`make rdp-bench` (`tests/smoke/rdp-bench.sh`, `rdp-budgets.py`) runs `rdptestd` with `RDPTESTD_BENCH` (`user/emu/rdp/rdptestd-bench.c`):
+- **Frames:** a bar moves across the desktop for 10 s, sent uncompressed whenever fewer than two frames are unacknowledged.
+- **Keys:** each of ten keys flips a square, timed by the server from the key's arrival to the acknowledgement of the frame that answers it.
+
+Both are timed by the server, for the same xfreerdp on the host's Xvfb (keys from xdotool) and in dwm on go-dev.img (keys from the keys file, each waited for by pixel). Under KVM on four CPUs: 32 frames a second against the host's 599, and a key in 3.5 ms against 0.4. Each frame is 96 KB, so the frame rate is Burrow's TCP download rate from the host, the 3-5 MB/s `make net-bench` measures (RISKS R-09), not FreeRDP's drawing. The budgets are KVM's 16 a second and 10 ms; TCG's are loose floors, not yet measured.
+
+`make run-unix` and `make usb-all` attach EMUDATA when `make rdp` built it; `usb-mine` then takes it from `usb-all`'s partitions (one EMUDATA label).
 
 ### [ ] W49-S05 RemoteApp, and M49 (E44.F05)
 - **RemoteApp:** `/app:` windows as dwm clients, with floating rules for RAIL's menus and dialogs, proved by hand against the user's own Session Host or Pro VM (screenshots).

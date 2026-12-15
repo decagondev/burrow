@@ -1,0 +1,2 @@
+# Ordered markers for make rdp-bench (W49-S04, tests/smoke/keys/rdp-bench.keys); the numbers are rdptestd's, checked by tests/smoke/rdp-budgets.py. Append-only.
+bench client done

@@ -40,9 +40,13 @@ typedef struct
     Uint8 *mem;
     size_t size_bytes;
     int w, h, pitch_bytes;
+    Uint32 w_mm, h_mm; /* the screen's size if the framebuffer knows it, else 0 */
 } BurrowFB;
 
-static BurrowFB fb = { -1, NULL, 0, 0, 0, 0 };
+static BurrowFB fb = { -1, NULL, 0, 0, 0, 0, 0, 0 };
+
+/* A screen of unknown size is SDL's usual 96 dots an inch. */
+#define BURROWFB_DEFAULT_DPI 96.0f
 
 /* The framebuffer's pixel format from its colour offsets. */
 static Uint32 BURROWFB_Format(const struct fb_var_screeninfo *v)
@@ -94,6 +98,8 @@ static int BURROWFB_VideoInit(_THIS)
     fb.w = (int)v.xres;
     fb.h = (int)v.yres;
     fb.pitch_bytes = (int)f.line_length;
+    fb.w_mm = (v.width != 0 && v.width != (Uint32)-1) ? v.width : 0;
+    fb.h_mm = (v.height != 0 && v.height != (Uint32)-1) ? v.height : 0;
     fb.size_bytes = (size_t)fb.pitch_bytes * (size_t)fb.h;
     fb.mem = mmap(NULL, fb.size_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fb.fd, 0);
     if (fb.mem == MAP_FAILED) {
@@ -111,6 +117,29 @@ static int BURROWFB_VideoInit(_THIS)
     SDL_AddDisplayMode(&_this->displays[0], &mode);
     SDL_EVDEV_Init();
     SDL_GetMouse()->SetRelativeMouseMode = BURROWFB_SetRelativeMouseMode;
+    return 0;
+}
+
+/* The display's DPI (W49-S04): from the framebuffer's size in millimetres
+ * when it has one, else 96, as SDL's KMSDRM driver answers; programs such
+ * as FreeRDP's SDL client refuse a display with no DPI. */
+static int BURROWFB_GetDisplayDPI(_THIS, SDL_VideoDisplay *display, float *ddpi, float *hdpi, float *vdpi)
+{
+    const float mm_per_inch = 25.4f;
+    const float h = fb.w_mm ? (float)fb.w * mm_per_inch / (float)fb.w_mm : BURROWFB_DEFAULT_DPI;
+    const float v = fb.h_mm ? (float)fb.h * mm_per_inch / (float)fb.h_mm : BURROWFB_DEFAULT_DPI;
+
+    (void)_this;
+    (void)display;
+    if (hdpi) {
+        *hdpi = h;
+    }
+    if (vdpi) {
+        *vdpi = v;
+    }
+    if (ddpi) {
+        *ddpi = SDL_ComputeDiagonalDPI(fb.w, fb.h, (float)fb.w / h, (float)fb.h / v);
+    }
     return 0;
 }
 
@@ -237,6 +266,7 @@ static SDL_VideoDevice *BURROWFB_CreateDevice(void)
     }
     device->VideoInit = BURROWFB_VideoInit;
     device->VideoQuit = BURROWFB_VideoQuit;
+    device->GetDisplayDPI = BURROWFB_GetDisplayDPI;
     device->PumpEvents = BURROWFB_PumpEvents;
     device->CreateSDLWindow = BURROWFB_CreateWindow;
     device->DestroyWindow = BURROWFB_DestroyWindow;

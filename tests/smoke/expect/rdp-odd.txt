@@ -1,0 +1,5 @@
+# Ordered markers for make rdp-smoke's second boot (W49-S04,
+# tests/smoke/keys/rdp-odd.keys). Append-only.
+rdp: console starts
+rdp: console keys at the host 1
+rdp: console done
