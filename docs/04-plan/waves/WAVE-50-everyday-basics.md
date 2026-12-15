@@ -1,0 +1,60 @@
+# W50 Everyday basics  (M50)  — status: in progress
+
+Goal: the small things a daily machine has. The clock shows local time in a zone the user chose, set from the network and written back to the PC's clock. Jobs run on a schedule, and logs are rotated. The dwm session can copy and paste between programs, take screenshots, lock the screen, show notifications, and keep a status bar with the clock, CPU, memory, network and volume.
+
+Why now (the user, 2026-12-15): a light wave before Rust (now W51), while the host is busy with other projects. Every port here is a small C program or a busybox applet, built in minutes, with no big toolchain. It bundles three backlog epics: E48 Local time, E64 Scheduled jobs and log rotation, and E49 Desktop basics for dwm. About 5 slices.
+
+Where we start (after W49):
+- **Time:** the CMOS clock is read once at boot (`drivers/rtc`, taken as UTC). Root can set the wall clock (W37-S05), and busybox `ntpd -q` steps it (audit-ship-smoke). IANA's tzdata is pinned and compiled by the host's `zic` for DOTNETDATA (`scripts/dotnet.sh`), but every ext2 root is UTC with no `/etc/localtime`.
+- **Services:** `svc` (W38-S06) runs services sandboxed, with their output to syslogd.
+- **X:** Xorg with fbdev and evdev, dwm, st, dmenu and the X client libraries (W16, W32) on X11DATA; GLib, pango, cairo and gdk-pixbuf on GTKDATA (W32). There is no D-Bus daemon yet. `xclipt` (W49-S03) is a test helper, not a user tool.
+- **Sound:** `/dev/mixer` (W49-S03, BUG-0215) gives a volume to read.
+
+Design (proposed, and taken with the user's answers at the end):
+- **Light builds only.** Each port is pinned by sha256 in its script's cache and built with W30's cross GCC against libraries already built. Nothing here builds a toolchain or a large project.
+- **Where things live:**
+  - The time zone files, `/etc/localtime`, crond's spool, logrotate and `slock` go on every ext2 root through `scripts/mkroot.py`. `slock` is set-user-id root there, as Xorg is (W25-S05), so it can read `/etc/shadow`.
+  - The X tools go on X11DATA, after `make xorg`, by a new `scripts/x11-basics.sh` (`make x11-basics`).
+  - `dbus-daemon`, `dunst` and `notify-send` go on GTKDATA, which has GLib, pango, cairo and gdk-pixbuf.
+- **Tests as before:** a census on the host under strace for each new program, then smokes typed into a boot with pixel checks. Each slice's smoke runs on four CPUs and on one.
+
+### [ ] W50-S01 Local time (E48)
+- **Zones:** IANA's tzdata (W48's pin, shared through a small `scripts/tzdata.sh` that `dotnet.sh` also uses) compiled into every ext2 root's `/usr/share/zoneinfo`. `mkroot.py --tz <Area/City>` links `/etc/localtime` (default `UTC`, so the smokes are unchanged), and `/etc/timezone` names it.
+- **`tzset <Area/City>`** (a busybox shell script on the root): root changes the zone; refused for others.
+- **The clock from the network:** busybox `ntpd` as an svc service (`/etc/svc/ntpd.conf`, off by default, `CAP_SYS_TIME` only), stepping the clock once the network is up and keeping it.
+- **Writing the PC's clock back:** a kernel change. `/dev/rtc0` with `RTC_RD_TIME` and `RTC_SET_TIME` (`drivers/rtc` writes the CMOS, in UTC), so busybox `hwclock -w` works and a real PC keeps the time across restarts.
+- **Proof:** `make time-smoke`. `date` in a chosen zone across a daylight-saving change. Go's, Python's and Node's local time agree with musl's. ntpd sets a clock started in 2020 from the host. `hwclock -w`, then a restart reads the new time back.
+
+### [ ] W50-S02 Scheduled jobs and log rotation (E64)
+- **Cron:** busybox `crond` and `crontab` (turned on in `user/busybox.config`) as an svc service. Per-user crontabs live in `/var/spool/cron/crontabs`, and `crontab` is set-user-id root to write there, as on Linux. busybox has no `at`, so `at` is left for later.
+- **Log rotation:** `logrotate` 3.22 (with popt, static for musl) on every ext2 root. cron runs it daily over syslogd's file and the services' logs, by rules in `/etc/logrotate.d`; audit's log keeps its own rotation (W37-S04).
+- **Proof:** `make cron-smoke`. A user's job and root's run at the minute they name. A crontab edited by a user and refused to another. logrotate's rotation, compression and kept count checked by the host. The root survives e2fsck.
+
+### [ ] W50-S03 Copy, screenshots and a screen lock (E49.F01)
+- **Copy and paste:** `xclip` and `xsel`.
+- **Screenshots:** `maim` with `slop` (over libpng and the X libraries) for the screen, a window or a region.
+- **A screen lock:** `slock`, unlocked by the user's password from `/etc/shadow`.
+- **Keys in dwm:** Print saves a screenshot to `~/shots`, Shift+Print a region, Alt+Shift+L locks.
+- **Proof:** the census on the host's Xvfb, and `make x11-basics-smoke`:
+  - text copied from st and pasted into another program, and the clipboard set from a shell;
+  - a screenshot's PNG read back and checked by pixel on the host;
+  - slock covers the screen (by pixel), refuses a wrong password and opens for the right one.
+
+### [ ] W50-S04 Notifications and a status bar (E49.F02, F03)
+- **Notifications:** `dbus-daemon` (D-Bus 1.16 with expat) starts a session bus from `startx`. `dunst` and libnotify's `notify-send` run over it.
+- **A status bar:** `slstatus` puts the clock (local time from S01), CPU, memory, network and volume (`/dev/mixer`) in dwm's bar.
+- **Screen settings:** `xrandr` and `xset` (keyboard repeat, the screen saver). With Xorg's fbdev driver the screen's mode is fixed at boot, so `xrandr` only reports it; changing modes waits for a modesetting driver (E41).
+- **Proof:** in `make x11-basics-smoke`, a notification drawn and dismissed (by pixel), the bar's clock matching the guest's `date`, and `xset r rate` taking effect.
+
+### [ ] W50-S05 M50
+- **The demo:** `make basics-demo-smoke` (in `make test`). burrow logs in on go-unix.img with a zone chosen; cron writes a line a minute into a log that logrotate rotates; in dwm a notification and the status bar show; a screenshot is taken and copied; the screen is locked and unlocked; ntpd's time and the bar's clock agree; e2fsck.
+- **Docs:** ARCHITECTURE.md §7.35, UNIX.md (time zones, ntpd, cron, logrotate), DESKTOP.md (the clipboard, screenshots, the lock, notifications, the bar and dwm's keys), RISKS if anything is found.
+
+Proof: the demo on four and one CPUs, and the suite at the wave's end (`PAR_JOBS=2`).
+
+Later (from E48, E49, E64): `at` · screen modes through a modesetting driver (E41) · a clipboard manager · notifications from services (D-Bus's system bus).
+
+Decided 2026-12-15 (the user's answers):
+1. The sticks' zone is a make setting, `USB_TZ`; the user said UTC, being in England. England keeps UTC only in winter (British Summer Time is UTC+1), which `Europe/London` follows; the user is to say which. The smokes' roots stay UTC.
+2. Notifications are in: the wave builds `dbus-daemon`.
+3. The wave-end suite runs two jobs at a time (`PAR_JOBS=2`): lighter on the shared host, and fewer load failures to rerun.
