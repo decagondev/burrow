@@ -4,7 +4,9 @@
 # sdl-freerdp (FreeRDP's SDL2 client, deprecated upstream in favour of SDL3,
 # but Burrow's burrowfb console driver is SDL2's). Servers, for the host's
 # test runs only: freerdp-shadow-cli (shares an X display) and
-# sfreerdp-server (the sample server, which also plays a test sound).
+# sfreerdp-server (the sample server, which also plays a test sound), and
+# since W49-S03 user/emu/rdp: rdptestd (the host's server for the channels)
+# and xclipt (the X clipboard from a shell, for Burrow).
 # Never run on its own. Docs: docs/04-plan/waves/WAVE-49-rdp.md.
 
 S="$CACHE/src/freerdp-$FREERDP"
@@ -21,11 +23,25 @@ cmk freerdp "freerdp-$FREERDP" \
   -DWITH_INTERNAL_RC4=ON -DWITH_UNICODE_BUILTIN=ON -DWITH_CCACHE=OFF -DWITH_CLANG_FORMAT=OFF \
   -DWITH_VERBOSE_WINPR_ASSERT=OFF -DBUILD_TESTING=OFF -DWITH_WINPR_TOOLS=ON -DWITH_ABSOLUTE_PLUGIN_LOAD_PATHS=ON
 
+# W49-S03: user/emu/rdp's programs against the staged libraries: xclipt (the
+# X clipboard from a shell, for Burrow) and rdptestd (the host's test server
+# for the clipboard, a drive, sound and resizes, run by rdp-smoke through
+# musl's loader like FreeRDP's own servers; never run on Burrow).
+FI="$STAGE$P/include"
+rdpcc() { # out sources... -- libraries
+  local out=$1; shift
+  "$T-gcc" -O2 -Wall -Werror -Wno-deprecated-declarations -std=gnu2x -I"$FI" -I"$FI/freerdp3" -I"$FI/winpr3" -o "$STAGE$P/bin/$out" "$@" \
+    -L"$L" -Wl,-rpath,$P/lib -Wl,-rpath-link,"$L" || { echo "rdp: $out did not build"; exit 1; }
+}
+rdpcc xclipt "$ROOT/user/emu/rdp/xclipt.c" -lX11
+rdpcc rdptestd "$ROOT/user/emu/rdp/rdptestd.c" "$ROOT/user/emu/rdp/rdptestd-channels.c" "$ROOT/user/emu/rdp/rdptestd-sound.c" \
+  -lfreerdp-server3 -lfreerdp3 -lwinpr3 -lm
+
 # The tree: the clients, the host-only servers, winpr-makecert and
 # winpr-hash (the smokes make the server's certificate and NTLM hashes
 # with them), every FreeRDP library, OpenSSL, the X libraries FreeRDP adds (XTest, XDamage).
 mkdir -p "$OUT/bin" "$OUT/lib"
-for b in xfreerdp sdl-freerdp freerdp-shadow-cli sfreerdp-server winpr-makecert winpr-hash; do
+for b in xfreerdp sdl-freerdp freerdp-shadow-cli sfreerdp-server rdptestd xclipt winpr-makecert winpr-hash; do
   [ -f "$STAGE$P/bin/$b" ] || { echo "rdp: $b was not built"; exit 1; }
   cp "$STAGE$P/bin/$b" "$OUT/bin/" && "$T-strip" --strip-unneeded "$OUT/bin/$b"
 done

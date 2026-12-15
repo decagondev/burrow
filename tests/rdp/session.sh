@@ -10,9 +10,14 @@
 #      clicks and types into it, and closes it with dwm's Alt+Shift+C;
 #   4. the proxy switched to the second server, whose certificate differs:
 #      TOFU refuses it with no one to ask.
+#   5. (W49-S03) the channels, against rdptestd on <rdptestd-port> over TLS:
+#      the host's clipboard text read here with xclipt, ours offered back,
+#      a drive shared (the host reads to-host.txt, writes from-host.txt),
+#      the host's tone through /dev/dsp, and dwm's tiles resizing the
+#      desktop (the keys file opens and closes an st, then closes xfreerdp).
 # Each run's log stays in ~/rdp-*.log. Never writes outside the home.
-# Usage: session.sh <host> <port> <control-port>
-H=$1 P=$2 C=$3
+# Usage: session.sh <host> <port> <control-port> <rdptestd-port>
+H=$1 P=$2 C=$3 R=$4
 O="/v:$H:$P /u:burrow /sec:nla /size:800x600"
 run() { # run <name> <xfreerdp arguments>: its exit status and FreeRDP's verdict
 	n=$1
@@ -37,4 +42,17 @@ wget -q -O /dev/null "http://$H:$C/switch" && echo "rdp: proxy switched"
 run changed /p:rdp-smoke /cert:tofu /log-level:WARN
 # BUG-0213: no run may warn that TCP_USER_TIMEOUT was refused
 echo "rdp: user timeout refusals $(cat ~/rdp-*.log | grep -c TCP_USER_TIMEOUT)"
+echo "rdp: channels start"
+mkdir -p ~/share && echo burrow-file > ~/share/to-host.txt && rm -f ~/share/from-host.txt
+xfreerdp /v:$H:$R /u:burrow /p:rdp-smoke /sec:tls /cert:tofu /size:800x600 /dynamic-resolution \
+	+clipboard /drive:share,$HOME/share /sound:sys:oss,latency:1000 /log-level:WARN -grab-keyboard -grab-mouse \
+	< /dev/null > ~/rdp-channels.log 2>&1 &
+X=$!
+echo "rdp: clipboard from the host: $(xclipt get 60)"
+xclipt set burrow-to-host && echo "rdp: clipboard offered to the host"
+for _ in $(seq 120); do [ -s ~/share/from-host.txt ] && break; sleep 0.5; done
+echo "rdp: drive file from the host: $(cat ~/share/from-host.txt 2>&1)"
+echo "rdp: channels ready"
+wait $X
+echo "rdp: channels exit $?"
 echo "rdp: session do""ne"

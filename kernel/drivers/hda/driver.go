@@ -81,6 +81,10 @@ func (h *hdaDriver) Start(env *driver.Env) error {
 			return err
 		}
 	}
+	// its mixer beside it: /dev/mixer, or /dev/mixer1 with /dev/dsp1 (W49-S03)
+	if err := env.Dev.Register("mixer"+strings.TrimPrefix(name, "dsp"), sound.NewMixer("HDA"), 0o666); err != nil {
+		return err
+	}
 	detail := fmt.Sprintf("codec %d %08x, %s, %v", codec.CAd, codec.Vendor, codec.String(path), vec)
 	pci.ClaimFor(h.dev, "hdaudio", detail)
 	env.Log.Infof("/dev/%s: %s, %d Hz", name, detail, s.Rate())

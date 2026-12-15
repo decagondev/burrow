@@ -39,6 +39,11 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0215: no /dev/mixer, so FreeRDP's OSS sound was silent
+- Found: 2026-12-15, W49-S03's rdp-smoke: xfreerdp with `/sound:sys:oss` against the host's test server agreed a format and opened `/dev/dsp`, but the recording held nothing; its log said `mixer open failed: 2`.
+- Cause: FreeRDP's OSS backend (`rdpsnd_oss.c`) opens `/dev/mixer` after `/dev/dsp`, and its play function returns at once while the mixer handle is -1. Linux's OSS emulation always has a `/dev/mixer`; Burrow had none.
+- Fix: `kernel/sound/mixer.go`, the OSS mixer's requests for a card with a master volume and a PCM level (levels kept and read back, not applied), registered beside `/dev/dsp` by the AC'97 and HD Audio drivers; `TestMixerDevmaskAndVolume`, `TestMixerInfoAndUnknown`; rdp-smoke's `checkwav.py tone` is the boot's proof.
+
 ### BUG-0214: XInput 2 motion from the virtio tablet carries the previous position
 - Found: 2026-12-14, W49-S02's rdp-smoke: a tablet click in xfreerdp reached FreeRDP's shadow server on the host at the server's old pointer position, never where it was made.
 - Severity: minor (clicks carry the right place, so toolkits and Windows servers are right; hover and drags that follow XI2 motion from the tablet lag one move behind; the PS/2 mouse and USB mice are unaffected).

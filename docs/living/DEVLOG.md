@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-15 — W49-S03: clipboard, a drive, sound and resizes
+Did:       rdp-smoke's fifth run: xfreerdp in dwm against `rdptestd`, a test server of our own on FreeRDP's server library (run on the host only), with the clipboard both ways (`xclipt` on Burrow), a shared drive's file each way, the host's tone recorded from the AC'97 and heard by checkwav.py, and dwm's tiles resizing the host's desktop, checked by pixel. `/dev/mixer` in the kernel (BUG-0215).
+Surprise:  Neither of FreeRDP's own servers serves these channels on X11, and xrdp needs root on the host, so the server is ours. FreeRDP's OSS sound is silent without `/dev/mixer`. A tone sent in one burst lost all but its first quarter second (the client's overrun check), and one sent at exactly playing speed had gaps (nothing queued): on a loaded guest pieces arrive in bursts the client drops, so xfreerdp gets `latency:1000` and the server keeps 400 ms ahead.
+Learned:   A test server written for the test logs each exchange in words the host can check; that is more use than a real desktop's server for proving a channel.
+Next:      S04: sdl-freerdp on the console, a bench, the sticks, the E73 by hand.
+Links:     BUG-0215
+
 ## 2026-12-14 — W49-S02: xfreerdp in dwm
 Did:       `make rdp-smoke` now logs burrow in on go-unix.img and runs xfreerdp in dwm against two FreeRDP shadow servers on the host behind a proxy that can switch them (`tests/smoke/rdp-host.py`): an unknown certificate, a wrong password and a changed certificate refused; an NLA session waited for by pixel, clicked and typed into, read back from the host's xhello. BUG-0212 (the suite's os-release race) fixed on the way.
 Surprise:  `TCP_USER_TIMEOUT` was refused (BUG-0213), which the census cannot see: it counts calls, not options. The tablet's click landed at the server's old pointer: XInput 2 motion from the tablet carries the previous position (BUG-0214, open), and FreeRDP's shadow server moves only on a motion. strace on Burrow showed the wake-up on time, so it is not poll.

@@ -9,6 +9,12 @@ rdp: session had a framebuffer
 rdp: proxy switched
 rdp: changed exit 143 certificate not trusted
 rdp: user timeout refusals 0
+rdp: channels start
+rdp: clipboard from the host: host-to-burrow
+rdp: clipboard offered to the host
+rdp: drive file from the host: host-file
+rdp: channels ready
+rdp: channels exit 0
 rdp: session done
 startx: done
 rdp-session: over

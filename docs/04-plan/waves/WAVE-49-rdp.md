@@ -62,7 +62,7 @@ Afterwards the host wants xhello to have got the click at (300,250) and the keys
 - Xvfb's `-displayfd` hunts from :0 slowly where WSLg owns `/tmp/.X11-unix`, so the script takes the first display from :70 with no lock file.
 - The shadow server sends the root window as black whatever its colour.
 
-### [ ] W49-S03 Clipboard, a drive, sound and a resize (E44.F03)
+### [x] W49-S03 Clipboard, a drive, sound and a resize (E44.F03)
 `rdp-smoke` grows the channels:
 - the clipboard both ways;
 - `/drive:` with a file each way;
@@ -70,6 +70,22 @@ Afterwards the host wants xhello to have got the click at (300,250) and the keys
 - a dwm resize the server follows (`/dynamic-resolution`), checked by the server's reported size and by pixel.
 
 Proof: the smoke with each channel's check.
+
+Done (2026-12-15). FreeRDP's own servers cannot serve these channels on X11: the shadow server's X11 side has no clipboard and no resize, and neither server sends a drive request. xrdp in WSL would need root on the host. So the host's server is our own: `user/emu/rdp/rdptestd.c` and `rdptestd-channels.c`, about 500 lines on FreeRDP's server library from the same pinned build, built by `scripts/rdp-build.sh` and run on the host through musl's loader like the shadow server, never on Burrow. It listens with TLS (a certificate `winpr-makecert` names `host`) and draws its desktop uncompressed (no codec to agree on): #308050 with a #d06020 band down its right edge. It:
+- offers its clipboard text and logs any the client offers;
+- reads `to-host.txt` from the first shared drive and writes `from-host.txt`;
+- sends user/tone.c's two tones in 100 ms pieces, four ahead of playing: all at once, the client keeps only the first quarter second, since FreeRDP's client drops audio queued past twice a piece and 200 ms; session.sh gives xfreerdp `latency:1000`, which raises those 200 ms, so a burst a loaded guest receives late is kept;
+- resizes its desktop to every display-control layout.
+
+`tests/rdp/session.sh`'s fifth run connects xfreerdp with `/dynamic-resolution +clipboard /drive:share,~/share /sound:sys:oss`:
+- the clipboard: `xclipt` (`user/emu/rdp/xclipt.c`, an X clipboard tool on EMUDATA) reads the host's text and offers Burrow's;
+- the drive: the host's file appears in `~/share`;
+- the resize: dwm tiles the window across the screen, then the keys open an st with Alt+Shift+Return, so xfreerdp shrinks into the stack, and close it again. The band at the right edge (`rdp.screen`) shows the host followed each size: 1022x744, 458x744, 1022x744;
+- the sound: QEMU records the AC'97, and `checkwav.py tone` hears both tones.
+
+The host checks `rdptestd`'s log for each step.
+- BUG-0215: FreeRDP's OSS sound plays nothing without `/dev/mixer`, which Burrow lacked; `kernel/sound/mixer.go` answers the OSS mixer's requests beside each card's `/dev/dsp`.
+- `rdptestd` brings up the dynamic channels only once the client is active, as FreeRDP's shadow server does; opened at once, they stayed initialized and display control never opened.
 
 ### [ ] W49-S04 The console, a bench, the sticks (E44.F04)
 - **The console:** `rdp-smoke`'s console half has `sdl-freerdp` full-screen through `burrowfb` with no X: the login, typed keys, the PS/2 mouse or the tablet, and pixels. A second boot at `VIDEO_ODD`'s padded pitch.

@@ -8,3 +8,16 @@ pixel build/screen-rdp-session.ppm 340 140 #2fbf4f
 pixel build/screen-rdp-session.ppm 540 140 #305fdf
 pixel build/screen-rdp-session.ppm 400 400 #1f2330
 pixel build/screen-rdp-session.ppm 400 10 #005577
+# W49-S03: rdptestd's desktop (#308050, a #d06020 band down its right
+# edge, sent uncompressed) in xfreerdp tiled by dwm across the screen, then
+# in the stack beside an st (black) after the host followed the resize.
+size build/screen-rdp-full.ppm 1024 768
+pixel build/screen-rdp-full.ppm 300 400 #308050
+pixel build/screen-rdp-full.ppm 980 400 #308050
+pixel build/screen-rdp-full.ppm 1005 400 #d06020
+pixel build/screen-rdp-full.ppm 1005 740 #d06020
+size build/screen-rdp-stack.ppm 1024 768
+pixel build/screen-rdp-stack.ppm 300 400 #000000
+pixel build/screen-rdp-stack.ppm 700 400 #308050
+pixel build/screen-rdp-stack.ppm 1005 400 #d06020
+pixel build/screen-rdp-stack.ppm 1005 740 #d06020

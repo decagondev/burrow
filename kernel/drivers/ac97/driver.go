@@ -39,6 +39,9 @@ func (d *ac97Driver) Start(env *driver.Env) error {
 	if err := env.Dev.Register("dsp", sound.NewDSP(card), 0o666); err != nil {
 		return err
 	}
+	if err := env.Dev.Register("mixer", sound.NewMixer("AC97"), 0o666); err != nil { // W49-S03
+		return err
+	}
 	vra := "fixed"
 	if card.VRA() {
 		vra = "vra"

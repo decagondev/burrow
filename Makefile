@@ -3077,13 +3077,16 @@ $(BUILD)/rdp-tests.img: $(wildcard tests/rdp/*) $(wildcard kernel/fs/fat/*.go ke
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label rdptests -size 40 ../tests/rdp
 RDP_MEM ?= 2G
 RDP_DRIVES = $(call virtio_drive,$(OUT)/rdp-root.img) $(call virtio_drive,$(BUILD)/x11-data.img) \
-	$(call virtio_drive,$(BUILD)/emu-data.img) $(call virtio_drive,$(BUILD)/rdp-tests.img) $(TABLET_DEV)
+	$(call virtio_drive,$(BUILD)/emu-data.img) $(call virtio_drive,$(BUILD)/rdp-tests.img) $(TABLET_DEV) \
+	-audiodev wav,id=snd0,path=$(RDP_WAV) -device AC97,audiodev=snd0
+RDP_WAV = $(OUT)/rdp-smoke.wav
 rdp-smoke:
 	@if [ -x $(BUILD)/emu-root/bin/xfreerdp ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/x11-root/bin/Xorg ]; then \
 		$(MAKE) --no-print-directory rdp-smoke-run; else echo "RDP SMOKE SKIP (make busybox x11 xorg sdl rdp)"; fi
 rdp-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/x11-data.img $(BUILD)/emu-data.img $(BUILD)/rdp-tests.img tests/smoke/rdp-host.py
-	rm -f $(OUT)/rdp-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rdp-root.img 256M
+	rm -f $(OUT)/rdp-root.img $(RDP_WAV) && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rdp-root.img 256M
 	MEM=$(RDP_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RDP_DRIVES)" tests/smoke/rdp-smoke.sh $(BUILD) $(BUILD)/go-unix.img 600
+	python3 tests/smoke/checkwav.py $(RDP_WAV) tone
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/rdp-root.img >/dev/null \
 		&& echo "RDP DISK PASS (e2fsck after the session on the root)" \
 		|| { echo "RDP SMOKE FAIL: e2fsck rejects $(OUT)/rdp-root.img"; exit 1; }

@@ -22,7 +22,7 @@ wait $
 type xfreerdp --version | sed 's/^/x: /'; sdl-freerdp --version 2> /dev/null | grep -v WARN | sed 's/^/sdl: /'; echo rdp: do''ne
 key ret
 wait rdp: done
-type printf '%s\n' 'exec sh /mnt/session.sh host @PORT@ @CTRL@ > /dev/tty1 2>&1' > ~/.xinitrc; startx
+type printf '%s\n' 'exec sh /mnt/session.sh host @PORT@ @CTRL@ @RT@ > /dev/tty1 2>&1' > ~/.xinitrc; startx
 key ret
 wait rdp: session starts
 waitpixel 140 140 #e0302f
@@ -42,6 +42,24 @@ sleep 1
 # keyslint: typed into X
 type burrow
 sleep 3
+key alt-shift-c
+# W49-S03: rdptestd draws its desktop #308050 with a #d06020 band down
+# its right edge. With /dynamic-resolution dwm tiles xfreerdp across the
+# screen; Alt+Shift+Return opens an st as the master, xfreerdp shrinks
+# into the stack, and the band at the right edge shows the host resized
+# its desktop to follow; Alt+Shift+C closes the st, then xfreerdp
+wait rdp: channels ready
+waitpixel 1005 400 #d06020
+waitpixel 300 400 #308050
+screendump build/screen-rdp-full.ppm
+key alt-shift-ret
+waitpixel 300 400 #000000
+sleep 3
+waitpixel 1005 400 #d06020
+screendump build/screen-rdp-stack.ppm
+key alt-shift-c
+waitpixel 300 400 #308050
+waitpixel 1005 400 #d06020
 key alt-shift-c
 wait rdp: session do
 wait startx: done

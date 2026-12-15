@@ -57,13 +57,21 @@ for s in a b; do
 done
 python3 tests/smoke/rdp-host.py "$PORT" "$PA" "$PB" "$CTRL" > "$W/rdp-proxy.log" 2>&1 &
 PIDS="$PIDS $!"
-for p in $PA $PB $PORT $CTRL; do
+# W49-S03: rdptestd, the server of the channels (clipboard, drive, sound,
+# resizes), with a certificate of its own, TLS only.
+RT=$(free_port)
+mkdir -p "$T/rt"
+env LD_LIBRARY_PATH="$LIBS" "$E/bin/winpr-makecert" -silent -format crt -n CN=host -path "$T/rt" rt > "$W/rdp-makecert.log" 2>&1 ||
+  { echo "RDP SMOKE FAIL: winpr-makecert made no certificate"; cat "$W/rdp-makecert.log"; exit 1; }
+env LD_LIBRARY_PATH="$LIBS" "$E/bin/rdptestd" $RT "$T/rt/rt.crt" "$T/rt/rt.key" > "$W/rdp-rdptestd.log" 2>&1 &
+PIDS="$PIDS $!"
+for p in $PA $PB $PORT $CTRL $RT; do
   for _ in $(seq 100); do (exec 3<> /dev/tcp/127.0.0.1/$p) 2> /dev/null && break; sleep 0.1; done
   (exec 3<> /dev/tcp/127.0.0.1/$p) 2> /dev/null || { echo "RDP SMOKE FAIL: nothing listens on $p"; cat "$W"/rdp-server-*.log; exit 1; }
 done
 
 # Burrow's run.
-sed "s|@PORT@|$PORT|g; s|@CTRL@|$CTRL|g" tests/smoke/keys/rdp.keys > "$W/rdp.keys"
+sed "s|@PORT@|$PORT|g; s|@CTRL@|$CTRL|g; s|@RT@|$RT|g" tests/smoke/keys/rdp.keys > "$W/rdp.keys"
 QEMU_EXTRA="${QEMU_EXTRA:-} -nic user,model=${NIC_MODEL:-e1000}" \
   tests/smoke/smoke.sh "$IMG" tests/smoke/expect/rdp.txt "$TIMEOUT" "$W/rdp.keys"
 
@@ -97,4 +105,25 @@ if "proxy: connection to second" in before or "proxy: connection to first" in af
 print("rdp smoke: %d connections to the first server, %d to the second after the switch"
       % (before.count("proxy: connection to first"), after.count("proxy: connection to second")))
 EOF2
-echo "RDP SMOKE PASS (NLA session typed and clicked into, wrong password and unknown and changed certificates refused)"
+# W49-S03: what rdptestd saw: Burrow's clipboard text, the drive's file
+# read and one written, the tone sent, and at least two layouts it resized
+# the desktop to (dwm's tiles as st opened and closed).
+python3 - "$W/rdp-rdptestd.log" << 'EOF3'
+import re, sys
+text = open(sys.argv[1], errors="replace").read()
+want = ['clipboard: the client pasted the host\'s text',
+        'clipboard: the client offered "burrow-to-host"',
+        'drive: the client shares "share"',
+        'drive: read to-host.txt: "burrow-file" (status 0x00000000)',
+        'drive: wrote from-host.txt, 10 bytes (status 0x00000000)',
+        'sound: 440 Hz then 880 Hz sent (ok)']
+for w in want:
+    if "rdptestd: " + w not in text:
+        sys.exit("RDP SMOKE FAIL: rdptestd never said: " + w)
+sizes = re.findall(r"rdptestd: resizing the desktop to (\d+)x(\d+)", text)
+if len(set(sizes)) < 2:
+    sys.exit("RDP SMOKE FAIL: rdptestd resized the desktop to %s, not two sizes" % sizes)
+print("rdp smoke: rdptestd got the clipboard both ways, the drive's files, the tone, and resizes to %s"
+      % ", ".join("x".join(s) for s in sizes))
+EOF3
+echo "RDP SMOKE PASS (NLA session typed and clicked into, wrong password and unknown and changed certificates refused; clipboard, drive, sound and resizes)"
