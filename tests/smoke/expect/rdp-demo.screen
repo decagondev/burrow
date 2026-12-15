@@ -1,0 +1,27 @@
+# rdp-demo.screen - pixels of make rdp-demo-smoke (W49-S05, M49):
+# rdptestd's RemoteApp tiled by dwm below its bar (its blue ground and light
+# button, sent uncompressed, so exact), the yellow dialog a click opened
+# floating over it, then sdl-freerdp full screen on the console showing
+# rdptestd's desktop (#308050, a #d06020 band down its right edge).
+# Append-only.
+size build/screen-rdp-demo-app.ppm 1024 768
+pixel build/screen-rdp-demo-app.ppm 600 400 #3050a0
+pixel build/screen-rdp-demo-app.ppm 70 70 #f0f0f0
+# the button's first and last rows and the ground just outside them: a
+# strip sent top-down instead of bottom-up swaps its halves
+pixel build/screen-rdp-demo-app.ppm 70 47 #f0f0f0
+pixel build/screen-rdp-demo-app.ppm 70 92 #f0f0f0
+pixel build/screen-rdp-demo-app.ppm 70 42 #3050a0
+pixel build/screen-rdp-demo-app.ppm 70 97 #3050a0
+pixel build/screen-rdp-demo-app.ppm 1000 700 #3050a0
+pixel build/screen-rdp-demo-app.ppm 400 10 #005577
+size build/screen-rdp-demo-dialog.ppm 1024 768
+pixel build/screen-rdp-demo-dialog.ppm 200 200 #e0c030
+pixel build/screen-rdp-demo-dialog.ppm 300 250 #e0c030
+pixel build/screen-rdp-demo-dialog.ppm 600 400 #3050a0
+pixel build/screen-rdp-demo-dialog.ppm 70 70 #f0f0f0
+size build/screen-rdp-demo-console.ppm 1024 768
+pixel build/screen-rdp-demo-console.ppm 500 400 #308050
+pixel build/screen-rdp-demo-console.ppm 20 20 #308050
+pixel build/screen-rdp-demo-console.ppm 1010 400 #d06020
+pixel build/screen-rdp-demo-console.ppm 1010 750 #d06020

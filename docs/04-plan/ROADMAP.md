@@ -53,7 +53,7 @@
 | M46 | Bash and a GNU userland | burrow logs in to bash with GNU's tools ahead of busybox, which stays `/bin/sh`; bash's and the GNU tools' own test suites pass as on the host or each difference is named (done 2026-12-10, E45; `waves/WAVE-46-bash-gnu.md`) | W46 |
 | M47 | Fast small files on ext2 | creating, changing and removing small files on ext2 within twice Burrow's memory file system: inode and directory blocks wait for the sync and reach the disk in sorted runs; `make fs-bench`, `tar xzf` within a third of W46's time (done 2026-12-11, E46; `waves/WAVE-47-ext2-speed.md`) | W47 |
 | M48 | .NET | the .NET 10 SDK builds, tests and runs C# and F# from the host's NuGet feed, Kestrel serves the host, PowerShell runs scripts, an Avalonia program in dwm, dotnet/runtime's listed tests as on the host (done 2026-12-14, E36.F03; `waves/WAVE-48-dotnet.md`) | W48 |
-| M49 | Remote desktop | FreeRDP on Burrow logs in to an RDP server in a dwm window and full-screen on the console, with the clipboard, a shared folder and the remote sound; single Windows programs as their own windows (planned 2026-12-14, E44; `waves/WAVE-49-rdp.md`) | W49 |
+| M49 | Remote desktop | FreeRDP on Burrow logs in to an RDP server in a dwm window and full-screen on the console, with the clipboard, a shared folder and the remote sound; single Windows programs as their own windows (done in QEMU 2026-12-15, a RemoteApp too; the E73 and RemoteApp against real Windows by hand; E44; `waves/WAVE-49-rdp.md`) | W49 |
 | M50 | Rust | `rustc` and `cargo` on Burrow build a real project offline on every CPU and run its tests as the host does (pencilled in, E42) | W50 |
 
 ```mermaid
@@ -78,9 +78,9 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48 done;
-    class W49 next;
-    class W50,X later;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49 done;
+    class W50 next;
+    class X later;
 ```
 
 Green = done, yellow = next, grey = planned.

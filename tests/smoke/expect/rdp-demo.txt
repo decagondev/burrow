@@ -1,0 +1,10 @@
+# Ordered markers for make rdp-demo-smoke (W49-S05, M49; tests/smoke/keys/rdp-demo.keys). Append-only.
+rdp-demo: remoteapp starts
+rdp-demo: clipboard from the host: host-to-burrow
+rdp-demo: clipboard offered to the host
+rdp-demo: drive file from the host: host-file
+rdp-demo: app ready
+rdp-demo: remoteapp done
+startx: done
+rdp-demo: console starts
+rdp-demo: console done

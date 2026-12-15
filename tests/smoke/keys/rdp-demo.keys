@@ -1,0 +1,65 @@
+# M49's demo (W49-S05, make rdp-demo-smoke; tests/smoke/rdp-demo-smoke.sh
+# fills in @RT@, rdptestd's port on the host): burrow logs in on
+# go-unix.img (a fresh ext2 root made with --player; the X disk; EMUDATA;
+# the RDPTESTS disk of tests/rdp at /mnt; QEMU's tablet; the AC'97
+# recorded) and starts X with tests/rdp/demo.sh: xfreerdp's RemoteApp
+# against rdptestd, with the clipboard, a drive and sound. dwm tiles the
+# app below its bar (remote x,y is our x,y: the desktop is the screen):
+# its blue ground and light button at (25,46) waited for by pixel, the
+# button clicked by the tablet, "burrow" typed into the yellow dialog it
+# opens at the app's corner + (80,120), Return closing it; then
+# Alt+Shift+C closes the app and the session. On the console,
+# tests/rdp/demo-console.sh runs sdl-freerdp full screen on the same
+# server: its desktop (#308050, a #d06020 band down the right edge) by
+# pixel, then "logoff" typed ends it. Expect file:
+# tests/smoke/expect/rdp-demo.txt; pixels: tests/smoke/expect/rdp-demo.screen.
+wait login:
+screen 1024 768
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf '%s\n' 'exec sh /mnt/demo.sh host @RT@ > /dev/tty1 2>&1' > ~/.xinitrc; startx
+key ret
+wait rdp-demo: remoteapp starts
+waitpixel 600 400 #3050a0
+waitpixel 70 70 #f0f0f0
+screendump build/screen-rdp-demo-app.ppm
+abs 70 70
+sleep 1
+# BUG-0214 (open): XInput 2 motion from the tablet carries the pointer's
+# previous position; a 2-pixel move of the PS/2 mouse sends this one
+mouse 2 0
+sleep 1
+click left
+waitpixel 200 200 #e0c030
+screendump build/screen-rdp-demo-dialog.ppm
+# echocheck: off
+# keyslint: typed into X
+type burrow
+key ret
+# echocheck: on
+waitpixel 200 200 #3050a0
+wait rdp-demo: app ready
+key alt-shift-c
+wait rdp-demo: remoteapp do
+wait startx: done
+type sh /mnt/demo-console.sh host @RT@
+key ret
+wait rdp-demo: console starts
+waitpixel 500 400 #308050
+waitpixel 1010 400 #d06020
+screendump build/screen-rdp-demo-console.ppm
+# echocheck: off
+# keyslint: typed into X
+type logoff
+key ret
+# echocheck: on
+wait rdp-demo: console do
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

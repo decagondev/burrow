@@ -8,8 +8,10 @@
  * neither sends a drive request). Built for the host only by
  * scripts/rdp-build.sh; never shipped to Burrow, never a real desktop.
  * Since W49-S04 RDPTESTD_BENCH=<seconds> adds make rdp-bench's
- * measurements (rdptestd-bench.c).
- * Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03, S04).
+ * measurements (rdptestd-bench.c), and since S05 a client asking for an
+ * application gets RemoteApp's windows (rdptestd-rail.c), and typed
+ * words are logged (rdptestd-keys.c).
+ * Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03, S04, S05).
  *
  * Usage: rdptestd <port> <cert.crt> <key.key> */
 #include <stdarg.h>
@@ -23,6 +25,8 @@
 #include <freerdp/channels/drdynvc.h>
 #include <freerdp/crypto/certificate.h>
 #include <freerdp/crypto/privatekey.h>
+#include <freerdp/rail.h>
+#include <freerdp/window.h>
 #include <winpr/thread.h>
 #include <winpr/winsock.h>
 
@@ -64,7 +68,9 @@ UINT32 rt_desk_rgb(const RtPeer* p, UINT32 x)
 }
 
 /* the whole desktop, uncompressed (no codec to agree on) in strips small
- * enough for any client's fragment limit; BGRX, as RDP's nocodec bits are */
+ * enough for any client's fragment limit; BGRX and bottom-up, as RDP's
+ * nocodec bits are (every row of a strip is the same here, as in
+ * rdptestd-bench.c's bar; rdptestd-railwin.c's button is not) */
 #define RT_STRIP_ROWS 16
 static BOOL rt_draw(RtPeer* p)
 {
@@ -106,7 +112,8 @@ static BOOL rt_post_connect(freerdp_peer* client)
 	rt_say("client connected at %" PRIu32 "x%" PRIu32,
 	       freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth),
 	       freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight));
-	return rt_channels_start(p);
+	rt_keys_start(p);
+	return rt_channels_start(p) && rt_rail_start(p);
 }
 
 static BOOL rt_activate(freerdp_peer* client)
@@ -168,6 +175,7 @@ static void rt_context_free(freerdp_peer* client, rdpContext* ctx)
 {
 	RtPeer* p = (RtPeer*)ctx;
 	(void)client;
+	rt_rail_stop(p);
 	rt_channels_stop(p);
 	if (p->vcm && p->vcm != INVALID_HANDLE_VALUE)
 		WTSCloseServer(p->vcm);
@@ -175,7 +183,7 @@ static void rt_context_free(freerdp_peer* client, rdpContext* ctx)
 }
 
 /* the server's settings: TLS with the smoke's certificate, surface bits, display
- * control's resizes */
+ * control's resizes, RemoteApp */
 static BOOL rt_settings(rdpSettings* settings)
 {
 	rdpPrivateKey* key = freerdp_key_new_from_file_enc(g_key, nullptr);
@@ -189,6 +197,12 @@ static BOOL rt_settings(rdpSettings* settings)
 	       freerdp_settings_set_uint32(settings, FreeRDP_ColorDepth, 32) &&
 	       freerdp_settings_set_bool(settings, FreeRDP_RefreshRect, TRUE) &&
 	       freerdp_settings_set_bool(settings, FreeRDP_SupportDisplayControl, TRUE) &&
+	       freerdp_settings_set_uint32(settings, FreeRDP_RemoteApplicationSupportLevel,
+	                                   RAIL_LEVEL_SUPPORTED) &&
+	       /* one level, as Windows announces: the default's two bits together are
+	        * a level the client does not know, and it refuses every window order */
+	       freerdp_settings_set_uint32(settings, FreeRDP_RemoteWndSupportLevel,
+	                                   RT_WINDOW_LEVEL_SUPPORTED_EX) &&
 	       freerdp_settings_set_uint32(settings, FreeRDP_MultifragMaxRequestSize, 0xFFFFFF);
 }
 
@@ -226,8 +240,13 @@ static DWORD WINAPI rt_peer_main(LPVOID arg)
 		if (!WTSVirtualChannelManagerCheckFileDescriptorEx(p->vcm, p->activated))
 			break;
 		rt_channels_poll(p);
-		if (!rt_apply_layout(p))
+		if (!rt_rail_poll(p) || !rt_apply_layout(p))
 			break;
+		if (p->logoff)
+		{
+			rt_say("logged off");
+			break;
+		}
 	}
 	rt_say("client gone");
 	client->Disconnect(client);

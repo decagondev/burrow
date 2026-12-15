@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-15 — W49-S05: RemoteApp, and M49
+Did:       RemoteApp in `rdptestd` (RAIL's handshake, exec, window orders for an app and a dialog, moves and closes followed, typed words and `logoff`), and `make rdp-demo-smoke`: burrow runs xfreerdp's RemoteApp in dwm with the clipboard, a drive and sound, clicks the app's button, types into its dialog, closes it with Alt+Shift+C, then sdl-freerdp on the console ended by typing logoff; the host checks rdptestd's log, the tone and the root. ARCHITECTURE.md §7.34, PORTING.md's RDP section, REMOTE_DESKTOP.md.
+Surprise:  FreeRDP's server library announces a window-support level its own client refuses, so not one window order got through until `rdptestd` said 2, as Windows does. The plan's dwm rules were not needed: xfreerdp already types dialogs and menus. And uncompressed bitmaps are bottom-up, which a desktop of one colour per row never showed in two slices.
+Learned:   A test picture should not be symmetric where the protocol can flip it; give it a feature whose edges a pixel check can see.
+Next:      The full suite at the wave's end; the E73 and RemoteApp against real Windows by hand (the user); then W50, Rust.
+Links:     BUG-0213, BUG-0215, BUG-0216
+
 ## 2026-12-15 — W49-S04: sdl-freerdp on the console, rdp-bench, the sticks
 Did:       rdp-smoke's console halves: sdl-freerdp full screen through burrowfb after the X session (burrow, in video and input) and on a second boot at the odd mode with a padded pitch (root), each clicked and typed into for the host's xhello, which tells the client when the word arrived. `make rdp-bench`: rdptestd times frames acknowledged and a key's frame for the same xfreerdp on the host and on Burrow. EMUDATA on `run-unix` and `usb-all`. REAL_HARDWARE.md's steps for the E73.
 Surprise:  FreeRDP's SDL2 client refuses a display without a DPI, and burrowfb had none (BUG-0216). The frame rate is 32 against the host's 599, but it is the guest's TCP download rate, 3 MB/s, not RDP.

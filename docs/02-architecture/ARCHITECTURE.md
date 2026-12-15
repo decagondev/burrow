@@ -1147,6 +1147,18 @@ W48 runs Microsoft's .NET 10 SDK for musl (`linux-musl-x64`), unchanged, from th
 
 `make dotnet-demo-smoke` (M48) is one session as burrow: `dotnet test` and `dotnet build` of `tests/dotnet/demo` from the host's feed, then in dwm `Demo.Web` fetches over HTTPS, counts primes on one thread and on every CPU and serves a report with Kestrel, a PowerShell script checks the report, and an Avalonia view shows it (waited for by pixel) while `tests/smoke/dotnetdemo-host.py` checks it through hostfwd. `make dotnet-bench` puts start-up, a JIT loop, both collectors' pauses, loopback HTTP and a parallel loop's speed-up beside the host's (`tests/smoke/dotnet-budgets.py`).
 
+### 7.34 Remote desktop (Wave 49)
+
+W49 lets Burrow open a Windows desktop over RDP with FreeRDP 3.34.2: `xfreerdp` in a dwm window and `sdl-freerdp` full screen on the console through `burrowfb` (§7.25), both on the EMUDATA disk at `/opt/emu`. As a network client FreeRDP needed almost nothing new from the kernel: its census found every call served, and the smokes found `TCP_USER_TIMEOUT` (BUG-0213) and `/dev/mixer`, without which FreeRDP's OSS sound is silent (BUG-0215).
+
+- **The build** (`scripts/rdp.sh`, `rdp-build.sh`, `make rdp`): FreeRDP with OpenSSL 3 shared, its X11 client, its SDL2 client (deprecated upstream, RISKS R-27), OSS sound, no FFmpeg; FreeRDP's shadow and sample servers are built from the same source for the host's tests only.
+- **Test servers on the host.** The smokes never reach a Windows PC. FreeRDP's shadow server shares an Xvfb (certificates, NLA, the picture and input, behind `tests/smoke/rdp-host.py`'s proxy); `rdptestd` (`user/emu/rdp`, on FreeRDP's server library, never shipped to Burrow) is a server written for the tests: it draws a known picture uncompressed, so pixels are exact, and logs each exchange in words the host checks: the clipboard both ways, a drive's files each way, a tone, display-control resizes, typed words, and a RemoteApp. Its bench mode times frames and keys from the server's own clock (`make rdp-bench`), so no clock is shared with the guest.
+- **RemoteApp** (`rdptestd-rail.c`, `rdptestd-railwin.c`): the server answers RAIL's handshake, the client's exec request and its moves with window orders; xfreerdp makes each remote window an X window of class `RAIL:<id>`, typed as a dialog or an override-redirect menu from its Windows styles, so stock dwm tiles the program, floats its dialogs and leaves its menus alone with no rule. When dwm tiles a window xfreerdp tells the server its new place, and the server must redraw there.
+- **The console** needed `burrowfb` to answer the display's DPI (BUG-0216); a desktop smaller than the screen is centred.
+- **Speed.** Uncompressed frames run at Burrow's TCP download rate (32 frames a second against the host's 599, R-09); a key reaches the server and its frame is acknowledged in 3.5 ms against 0.4.
+
+`make rdp-demo-smoke` (M49) is one session as burrow: xfreerdp's RemoteApp against `rdptestd` in dwm (the app tiled, its button clicked, a word typed into the dialog it opens, the clipboard both ways, a drive's file each way, the tone recorded from the AC'97), closed with dwm's Alt+Shift+C, then `sdl-freerdp` on the console ended by typing `logoff`. A real Windows PC (the E73) and RemoteApp against the user's own Windows are hand checks (REAL_HARDWARE.md, `docs/06-guides/REMOTE_DESKTOP.md`).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

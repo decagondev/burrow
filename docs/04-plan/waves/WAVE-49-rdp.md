@@ -1,4 +1,4 @@
-# W49 Remote desktop (RDP)  (M49)  — status: in progress
+# W49 Remote desktop (RDP)  (M49)  — status: done in QEMU (the E73 and RemoteApp on the user's Windows by hand)
 
 Goal: Burrow opens a Windows desktop over RDP. FreeRDP's `xfreerdp` logs in to an RDP server from a dwm window, and `sdl-freerdp` does the same full-screen on the console through `burrowfb` with no X. Keys and clicks reach the server and its picture comes back. The clipboard works both ways, a Burrow folder is shown as a drive, the remote sound plays through `/dev/dsp`, and the window resizes the session. Single Windows programs can also run through RemoteApp, each as its own window that dwm tiles. Demo: burrow logs in on go-unix.img and runs `xfreerdp` in dwm against a test server on the host. A line typed there comes back in the server's picture, a file copied to the shared drive arrives on the host, the server's tone is recorded and measured, and the same session then runs full-screen on the console. The real-hardware half is done by hand: the E73 connects to one of the user's Windows machines on the LAN, and the user signs in themself.
 
@@ -109,12 +109,19 @@ Both are timed by the server, for the same xfreerdp on the host's Xvfb (keys fro
 
 `make run-unix` and `make usb-all` attach EMUDATA when `make rdp` built it; `usb-mine` then takes it from `usb-all`'s partitions (one EMUDATA label).
 
-### [ ] W49-S05 RemoteApp, and M49 (E44.F05)
+### [x] W49-S05 RemoteApp, and M49 (E44.F05)
 - **RemoteApp:** `/app:` windows as dwm clients, with floating rules for RAIL's menus and dialogs, proved by hand against the user's own Session Host or Pro VM (screenshots).
 - **The demo:** `make rdp-demo-smoke` (in `make test`). Burrow logs in on go-unix.img, then in dwm `xfreerdp` opens the host's test server: a line typed, a click, a file to the shared drive the host checks, the clipboard both ways, the tone recorded. The same session then opens full-screen on the console; e2fsck runs at the end.
 - **Docs:** ARCHITECTURE.md §7.34, PORTING.md's RDP section, `docs/06-guides/REMOTE_DESKTOP.md` (how to reach a Windows machine; Windows editions that accept RDP; Windows Hello accounts need a password), and RISKS R-27.
 
 Proof: the demo on four and one CPUs, and the full suite at the wave's end.
+
+Done (2026-12-15); RemoteApp against the user's own Windows stays a hand check (`docs/06-guides/REMOTE_DESKTOP.md` section 5), as decided. The design's "no open server speaks RemoteApp" did not hold: `rdptestd` serves one, so RemoteApp has an automated smoke after all.
+- **RemoteApp in `rdptestd`** (`user/emu/rdp/rdptestd-rail.c`, `rdptestd-railwin.c`): RAIL's handshake, the monitored-desktop order, the client's exec request answered with the program's name, then window orders for an app (a button on a blue ground) and the dialog a click on the button opens, each drawn on the server's desktop where the window is; the client's moves and SC_CLOSE are followed. Words typed are logged by `rdptestd-keys.c`, and `logoff` ends a desktop session as Windows' would.
+- **What bit:** FreeRDP's server announces `RemoteWndSupportLevel` 3 by default, which its own client does not know, so it refused every window order; Windows sends 2, and so does `rdptestd`. An empty program name in the exec result is refused. Uncompressed bitmaps are bottom-up: `rdptestd`'s plain desktop hid that for two slices, and the app's button showed it (`rdp-demo.screen` checks the button's edges).
+- **dwm needs no rule:** xfreerdp types RAIL windows from their Windows styles (dialogs as `_NET_WM_WINDOW_TYPE_DIALOG`, menus override-redirect), which stock dwm 6.5 floats or leaves alone; it tiles the app, and the server follows the move.
+- **`make rdp-demo-smoke`** (in `make test`; `tests/smoke/rdp-demo-smoke.sh`, `tests/rdp/demo.sh`, `demo-console.sh`, `keys/rdp-demo.keys`, `expect/rdp-demo.txt`, `rdp-demo.screen`): burrow (in `video` and `input`) starts X with xfreerdp's RemoteApp against `rdptestd` with the clipboard, a drive and sound; the app tiled, its button clicked by the tablet, "burrow" typed into the dialog and Return closing it, the clipboard both ways, a file each way, the tone recorded; Alt+Shift+C closes the app and the session; then `sdl-freerdp /f` on the console, its desktop checked by pixel and ended by typing `logoff`. The host checks `rdptestd`'s log in order, then checkwav.py and e2fsck.
+- **Docs:** ARCHITECTURE.md §7.34, PORTING.md's "Remote desktop", `docs/06-guides/REMOTE_DESKTOP.md`, RISKS R-27.
 
 Later (from E44): H.264 through FFmpeg · the microphone (needs sound capture, shared with a calls wave) · USB headsets · an RDP server on Burrow (E66) · RD Gateway.
 
