@@ -3065,14 +3065,28 @@ rdp: | $(BUILD)
 	scripts/rdp.sh $(BUILD)/emu-root
 rdp-census:
 	tests/regression/census-rdp.sh $(BUILD)
-# `make rdp-smoke` (in make test): go-dev.img with the EMUDATA disk; both
-# clients name their version (S01).
-RDP_DRIVES = -drive file=$(BUILD)/emu-data.img,format=raw,if=ide,index=2,media=disk,snapshot=on
+# `make rdp-smoke` (in make test): tests/smoke/rdp-smoke.sh: burrow on
+# go-unix.img (a fresh ext2 root; the X disk; EMUDATA; the RDPTESTS disk of
+# tests/rdp at /mnt; the tablet) on QEMU's user network: both clients name
+# their version (S01); xfreerdp in dwm against two FreeRDP shadow servers
+# on the host behind tests/smoke/rdp-host.py's proxy: an unknown and a
+# changed certificate and a wrong password refused, an NLA session waited
+# for by pixel, clicked and typed into, which the host's xhello reads (S02;
+# expect/rdp.txt, rdp.screen); e2fsck.
+$(BUILD)/rdp-tests.img: $(wildcard tests/rdp/*) $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go) | $(BUILD)
+	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label rdptests -size 40 ../tests/rdp
+RDP_MEM ?= 2G
+RDP_DRIVES = $(call virtio_drive,$(OUT)/rdp-root.img) $(call virtio_drive,$(BUILD)/x11-data.img) \
+	$(call virtio_drive,$(BUILD)/emu-data.img) $(call virtio_drive,$(BUILD)/rdp-tests.img) $(TABLET_DEV)
 rdp-smoke:
-	@if [ -x $(BUILD)/emu-root/bin/xfreerdp ] && [ -f $(BUILD)/busybox ]; then \
-		$(MAKE) --no-print-directory rdp-smoke-run; else echo "RDP SMOKE SKIP (make sdl rdp busybox)"; fi
-rdp-smoke-run: $(BUILD)/go-dev.img $(BUILD)/emu-data.img
-	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RDP_DRIVES)" tests/smoke/smoke.sh $(BUILD)/go-dev.img tests/smoke/expect/rdp.txt 180 tests/smoke/keys/rdp.keys
+	@if [ -x $(BUILD)/emu-root/bin/xfreerdp ] && [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/x11-root/bin/Xorg ]; then \
+		$(MAKE) --no-print-directory rdp-smoke-run; else echo "RDP SMOKE SKIP (make busybox x11 xorg sdl rdp)"; fi
+rdp-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(BUILD)/x11-data.img $(BUILD)/emu-data.img $(BUILD)/rdp-tests.img tests/smoke/rdp-host.py
+	rm -f $(OUT)/rdp-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rdp-root.img 256M
+	MEM=$(RDP_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RDP_DRIVES)" tests/smoke/rdp-smoke.sh $(BUILD) $(BUILD)/go-unix.img 600
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/rdp-root.img >/dev/null \
+		&& echo "RDP DISK PASS (e2fsck after the session on the root)" \
+		|| { echo "RDP SMOKE FAIL: e2fsck rejects $(OUT)/rdp-root.img"; exit 1; }
 # W40-S07: `make scummvm` (scripts/scummvm.sh; after make sdl, which empties
 # the tree): ScummVM with the sky and queen engines and libvorbis, Beneath a
 # Steel Sky's CD and Flight of the Amazon Queen's floppy freeware releases

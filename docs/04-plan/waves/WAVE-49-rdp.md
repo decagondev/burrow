@@ -40,13 +40,27 @@ Done: `scripts/rdp.sh` + `rdp-build.sh` (`make rdp`, after `make sdl`) build Fre
 
 `make rdp-census` (`tests/regression/census-rdp.sh`): the shadow server shares an Xvfb behind NLA with a test user from `winpr-hash`'s SAM line. `xfreerdp`, then `sdl-freerdp` (SDL's X11 driver, OpenGL renderer), each on a second Xvfb under strace, log in, take typed keys and a click, and are closed. 67 calls, all served (`tests/regression/census-rdp.txt`, `TestCensusRdp`); no kernel change. The clients' log is stdio's, written at exit, so the census waits for each client to end before reading it. `make rdp-smoke` (in `make test`; `keys/rdp.keys`, `expect/rdp.txt`): go-dev.img with EMUDATA, both clients name their version.
 
-### [ ] W49-S02 xfreerdp in dwm (E44.F02)
+### [x] W49-S02 xfreerdp in dwm (E44.F02)
 `make rdp-smoke` (in `make test`; `tests/smoke/rdp-smoke.sh`, `keys/rdp.keys`, `expect/rdp.txt`, `rdp.screen`). Burrow, on go-unix.img with the X disk, FreeRDP's disk and the tablet, runs `xfreerdp` in dwm against the host's test server through QEMU's user network:
 - it logs in with NLA, and the server's window is checked by pixel;
 - a typed line and a tablet click arrive, and `rdp-host.py` reads them on the host;
 - a wrong password is refused, and so is an unknown certificate under `/cert:deny` (TOFU accepted once, then a changed certificate refused).
 
 Proof: the smoke on four CPUs and on one.
+
+Done (2026-12-14). `tests/smoke/rdp-smoke.sh` starts, on the host, an Xvfb showing build/x11-root's `xhello` (which prints each key and button it gets), a SAM file with the test user, and two shadow servers sharing that screen, each with its own certificate (its own `$HOME`). `tests/smoke/rdp-host.py` is a proxy in front of them with a control port: connections go to the first server until a GET of `/switch`, then to the second, so the same host and port show a changed certificate. Burrow logs in as burrow on go-unix.img (the X disk, EMUDATA, the RDPTESTS disk of `tests/rdp`, the tablet, QEMU's user network), and `~/.xinitrc` runs dwm and `tests/rdp/session.sh`:
+- `/cert:deny` with nothing known: "certificate not trusted", exit 143;
+- a wrong password under `/cert:tofu`: NLA's logon failure, exit 134 (TOFU keeps the certificate);
+- the session: dwm floats xfreerdp's 800x600 window below its bar; the keys file waits for xhello's rectangles by pixel (`rdp.screen`; the session's codec gives each colour one step off xhello's own), clicks with the tablet, types "burrow", and closes the window with Alt+Shift+C (xfreerdp runs with `-grab-keyboard -grab-mouse`, or the chord goes to the host); exit 0;
+- the proxy switched: the changed certificate is refused under `/cert:tofu` with no one to ask, exit 143.
+
+Afterwards the host wants xhello to have got the click at (300,250) and the keys in order, and the proxy's connections before the switch to have gone only to the first server.
+
+- BUG-0213: Burrow refused `TCP_USER_TIMEOUT`, which FreeRDP sets on every connection; it is now kept by gVisor in milliseconds (`kernel/proc/inetmore.go`), and `session.sh` counts the warnings (none).
+- BUG-0214 (open): XInput 2 motion from the virtio tablet carries the pointer's previous position. FreeRDP's shadow server moves only on a motion, so the keys move the PS/2 mouse 2 pixels after the tablet's move.
+- Burrow prints FreeRDP's verdicts in its own words: smoke.sh fails a boot on any line with `FAIL` in capitals, and `ERRCONNECT_LOGON_FAILURE` has it.
+- Xvfb's `-displayfd` hunts from :0 slowly where WSLg owns `/tmp/.X11-unix`, so the script takes the first display from :70 with no lock file.
+- The shadow server sends the root window as black whatever its colour.
 
 ### [ ] W49-S03 Clipboard, a drive, sound and a resize (E44.F03)
 `rdp-smoke` grows the channels:

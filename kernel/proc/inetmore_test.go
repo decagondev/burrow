@@ -55,3 +55,25 @@ func TestInetOptionsReadBack(t *testing.T) {
 		t.Errorf("SO_PEERCRED with no peer = {%d, %d, %d}, want {0, -1, -1}", pid, int32(uid), int32(gid))
 	}
 }
+
+// BUG-0213: TCP_USER_TIMEOUT (FreeRDP sets it on every connection) was
+// refused; Linux keeps it in milliseconds, refuses a negative value, and
+// reads it back.
+func TestTCPUserTimeoutBUG0213(t *testing.T) {
+	r := netRig(t)
+	p := r.spawn()
+	set := func(s uint64, v uint32) int64 {
+		r.put(p, scratch, binary.LittleEndian.AppendUint32(nil, v))
+		return r.call(p, 54, s, 6, 18, scratch, 4)
+	}
+	tcp := uint64(r.call(p, 41, afInet, sockStream, 0))
+	if e := set(tcp, 30000); e != 0 {
+		t.Fatalf("set TCP_USER_TIMEOUT = %d", e)
+	}
+	if got := r.intOpt(p, tcp, 6, 18); got != 30000 {
+		t.Errorf("TCP_USER_TIMEOUT reads %d, want 30000", got)
+	}
+	if e := set(tcp, ^uint32(0)); e != -int64(syscall.EINVAL) {
+		t.Errorf("TCP_USER_TIMEOUT -1 = %d, want EINVAL", e)
+	}
+}

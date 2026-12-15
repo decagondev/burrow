@@ -1,15 +1,53 @@
-# FreeRDP on Burrow (W49-S01): go-dev.img with the EMUDATA disk (/opt/emu).
-# Both clients start and name their version: xfreerdp and sdl-freerdp,
-# with OpenSSL, the X libraries and SDL2 found through /opt/emu/lib. S02
-# grows this into a login to FreeRDP's shadow server on the host. Expect
-# file: tests/smoke/expect/rdp.txt.
-wait burrow>
-type run /bin/busybox sh
+# FreeRDP on Burrow (W49-S01, S02; tests/smoke/rdp-smoke.sh fills in the
+# @...@ values): burrow logs in on go-unix.img (a fresh ext2 root; the X
+# disk; EMUDATA at /opt/emu; the RDPTESTS disk of tests/rdp at /mnt;
+# QEMU's tablet). Both clients name their version (S01). Then a session
+# runs dwm and tests/rdp/session.sh, its lines on the console: an unknown
+# certificate refused under /cert:deny, a wrong password refused by NLA,
+# then the session: the host's screen (xhello at 20,20 in the remote
+# 800x600, shown by dwm floating below its bar: remote x,y is our x+1,y+22)
+# waited for by pixel, a click by the tablet inside xhello and
+# "burrow" typed, which the host reads from xhello's log, the window closed
+# with dwm's Alt+Shift+C; then the proxy is switched and the changed
+# certificate refused. Expect file: tests/smoke/expect/rdp.txt; pixels:
+# tests/smoke/expect/rdp.screen.
+wait login:
+screen 1024 768
+type burrow
 key ret
-wait built-in shell
-type /opt/emu/bin/xfreerdp --version | sed 's/^/x: /'; /opt/emu/bin/sdl-freerdp --version 2> /dev/null | grep -v WARN | sed 's/^/sdl: /'; echo rdp: do''ne
+wait Password:
+type burrow
+key ret
+wait $
+type xfreerdp --version | sed 's/^/x: /'; sdl-freerdp --version 2> /dev/null | grep -v WARN | sed 's/^/sdl: /'; echo rdp: do''ne
 key ret
 wait rdp: done
+type printf '%s\n' 'exec sh /mnt/session.sh host @PORT@ @CTRL@ > /dev/tty1 2>&1' > ~/.xinitrc; startx
+key ret
+wait rdp: session starts
+waitpixel 140 140 #e0302f
+waitpixel 540 140 #305fdf
+waitpixel 400 400 #1f2330
+screendump build/screen-rdp-session.ppm
+abs 321 292
+sleep 1
+# BUG-0214 (open): Xorg's XInput 2 motion from the tablet carries the
+# pointer's previous position, and FreeRDP's shadow server moves its
+# pointer only on a motion, never on a click: a 2-pixel move of the PS/2
+# mouse sends the tablet's position (the click lands at 300,250)
+mouse 2 0
+sleep 1
+click left
+sleep 1
+# keyslint: typed into X
+type burrow
+sleep 3
+key alt-shift-c
+wait rdp: session do
+wait startx: done
+type echo rdp-ses''sion: over
+key ret
+wait rdp-session: over
 type exit
 key ret
 wait burrow>

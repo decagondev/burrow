@@ -2,3 +2,13 @@
 x: This is FreeRDP version 3.34.2
 sdl: This is FreeRDP version 3.34.2
 rdp: done
+rdp: deny exit 143 certificate not trusted
+rdp: wrong exit 134 logon refused
+rdp: session starts
+rdp: session had a framebuffer
+rdp: proxy switched
+rdp: changed exit 143 certificate not trusted
+rdp: user timeout refusals 0
+rdp: session done
+startx: done
+rdp-session: over

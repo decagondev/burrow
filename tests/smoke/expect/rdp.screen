@@ -1,0 +1,10 @@
+# rdp.screen - pixels of make rdp-smoke (W49-S02): xfreerdp floating in dwm
+# below its bar shows the host's shadowed Xvfb: xhello's red, green and blue
+# rectangles and its dark ground (remote x,y at our x+1,y+22), one step off
+# xhello's own colours after the session's codec. Append-only.
+size build/screen-rdp-session.ppm 1024 768
+pixel build/screen-rdp-session.ppm 140 140 #e0302f
+pixel build/screen-rdp-session.ppm 340 140 #2fbf4f
+pixel build/screen-rdp-session.ppm 540 140 #305fdf
+pixel build/screen-rdp-session.ppm 400 400 #1f2330
+pixel build/screen-rdp-session.ppm 400 10 #005577

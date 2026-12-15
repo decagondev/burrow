@@ -39,6 +39,20 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0214: XInput 2 motion from the virtio tablet carries the previous position
+- Found: 2026-12-14, W49-S02's rdp-smoke: a tablet click in xfreerdp reached FreeRDP's shadow server on the host at the server's old pointer position, never where it was made.
+- Severity: minor (clicks carry the right place, so toolkits and Windows servers are right; hover and drags that follow XI2 motion from the tablet lag one move behind; the PS/2 mouse and USB mice are unaffected).
+- What is known: FreeRDP's trace on Burrow shows one `XI_Motion` per tablet move, delivered at once (strace: `poll` wakes and `recvmsg` reads the X socket within milliseconds of the move) but with the position before the move: (511,362) for the first, then each move's predecessor; the click carries the new place, and Xorg's sprite is drawn at the new place. The same client on the host's Xvfb, driven by xdotool, gets every motion at its own position within 8 ms. `kernel/evdev`'s tablet sends each packet whole at `SYN_REPORT`, and `/dev/input/mice`'s moves go only to its own readers.
+- Not yet known: whether Xorg's evdev driver does the same with an absolute device on Linux (no reference set up yet), or what in Burrow's event device makes it so.
+- Mitigation: rdp-smoke moves the PS/2 mouse 2 pixels after the tablet's move, which sends the tablet's position (`tests/smoke/keys/rdp.keys`).
+
+### BUG-0213: TCP_USER_TIMEOUT was refused
+- Found: 2026-12-14, W49-S02's first rdp-smoke: every xfreerdp run on Burrow logged `setsockopt() SOL_TCP, TCP_USER_TIMEOUT` twice (`freerdp_tcp_set_keep_alive_mode`); the census, which counts calls and not options, could not see it.
+- Severity: minor (FreeRDP warns and carries on; a connection it wanted to give up on after a silent peer waited for TCP's own timeouts).
+- Root cause: `inetSock`'s options had no case for `TCP_USER_TIMEOUT` (18), so it fell through to `-ENOPROTOOPT`.
+- Fix: it is kept by gVisor's endpoint (`tcpip.TCPUserTimeoutOption`) in milliseconds, read back, and a negative value is `-EINVAL`, as Linux's `do_tcp_setsockopt` (`kernel/proc/inetmore.go`).
+- Regression: `kernel/proc` `TestTCPUserTimeoutBUG0213`; rdp-smoke's logs.
+
 ### BUG-0212: parallel suite jobs raced on build/os-release's temporary file
 - Found: 2026-12-14, W49-S01's suite: golang-smoke failed in all three runs with `mv: cannot stat 'build/os-release.new'` before it booted; the job passed when run alone.
 - Severity: minor (a suite job failed with no fault in Burrow; only `make test-par` runs several makes on one `build/` at once).

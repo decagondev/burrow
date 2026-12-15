@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-14 — W49-S02: xfreerdp in dwm
+Did:       `make rdp-smoke` now logs burrow in on go-unix.img and runs xfreerdp in dwm against two FreeRDP shadow servers on the host behind a proxy that can switch them (`tests/smoke/rdp-host.py`): an unknown certificate, a wrong password and a changed certificate refused; an NLA session waited for by pixel, clicked and typed into, read back from the host's xhello. BUG-0212 (the suite's os-release race) fixed on the way.
+Surprise:  `TCP_USER_TIMEOUT` was refused (BUG-0213), which the census cannot see: it counts calls, not options. The tablet's click landed at the server's old pointer: XInput 2 motion from the tablet carries the previous position (BUG-0214, open), and FreeRDP's shadow server moves only on a motion. strace on Burrow showed the wake-up on time, so it is not poll.
+Learned:   A press followed by a release hides an event delivered one behind; only motion shows it. Read a port's warnings in a smoke's logs too, not only its census.
+Next:      S03: the clipboard, a drive, sound and a resize; BUG-0214 against a Linux reference.
+Links:     BUG-0212, BUG-0213, BUG-0214
+
 ## 2026-12-14 — W49-S01: FreeRDP on Burrow
 Did:       FreeRDP 3.34.2 built for musl onto EMUDATA with OpenSSL 3 shared (`make rdp`), its shadow and sample servers from the same build as the host's test servers, the census (`make rdp-census`: both clients log in with NLA to the shadow server on an Xvfb, 67 calls, all served) and `make rdp-smoke` (both clients start on Burrow). No kernel change.
 Surprise:  The SDL2 client Burrow's console needs is deprecated upstream and has no clipboard (R-27). The census first said xfreerdp never reached a session although its log said it had: FreeRDP's log is stdio's, flushed at exit, and the census had killed strace while the client was still finishing.
