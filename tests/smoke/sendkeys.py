@@ -138,12 +138,16 @@ def pixel(path, x, y):
         while data[pos:pos + 1].isspace():
             pos += 1
         end = pos
-        while not data[end:end + 1].isspace():
+        while end < len(data) and not data[end:end + 1].isspace():
             end += 1
+        if end >= len(data):  # the header itself not written yet
+            return None
         fields.append(data[pos:end])
         pos = end
     width = int(fields[1])
     o = pos + 1 + (y * width + x) * 3
+    if len(data) < o + 3:  # a dump QEMU was still writing (a loaded host): not yet
+        return None
     return '#%02x%02x%02x' % tuple(data[o:o + 3])
 
 
