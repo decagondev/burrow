@@ -1,0 +1,98 @@
+# W50-S03 (make x11-basics-smoke): burrow on go-unix.img (a fresh ext2 root,
+# the X disk, the tablet) starts dwm with st. In st: a word selected by a
+# drag across its row (st leaves the empty cells out) is read back from
+# PRIMARY by xsel, copied with Ctrl+Shift+C and read back from CLIPBOARD
+# by xclip; the clipboard set from the shell by xclip is
+# pasted into st with Ctrl+Shift+V. Print saves a screenshot, Shift+Print a
+# region dragged with the tablet, xshot -w the focused window (the host
+# reads the PNGs: tests/smoke/x11-basics-check.py). Alt+Shift+L locks the
+# screen with slock: its input colour over st, a wrong password refused
+# (red), burrow's opens it.
+screen 1024 768
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo xb: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+key ret
+wait xb: st up
+sleep 3
+# keyslint: typed into X
+type clear; printf 'COPYWORD\n'
+key ret
+sleep 2
+abs 4 33
+press left
+abs 300 33
+abs 600 33
+release left
+sleep 1
+# keyslint: typed into X
+type echo "xb: primary $(xsel -p -o)" > /dev/tty1
+key ret
+wait xb: primary COPYWORD
+key ctrl-shift-c
+sleep 1
+# keyslint: typed into X
+type echo "xb: clipboard $(xclip -o -selection clipboard)" > /dev/tty1
+key ret
+wait xb: clipboard COPYWORD
+# keyslint: typed into X
+type printf set-from-shell | xclip -selection clipboard
+key ret
+sleep 1
+# keyslint: typed into X
+type echo xb: pasted-
+key ctrl-shift-v
+# keyslint: typed into X
+type >/dev/tty1
+key ret
+wait xb: pasted-set-from-shell
+screendump build/screen-x11-basics-st.ppm
+key print
+sleep 3
+key shift-print
+sleep 2
+abs 100 100
+press left
+abs 200 150
+abs 299 199
+release left
+sleep 3
+# keyslint: typed into X
+type xshot -w ~/shots/win.png 2> /dev/tty1; echo "xb: shots $(ls ~/shots | wc -l)" > /dev/tty1
+key ret
+wait xb: shots 3
+key alt-shift-l
+sleep 2
+# echocheck: off
+type wrong
+waitpixel 512 400 #005577
+screendump build/screen-x11-basics-locked.ppm
+key ret
+waitpixel 512 400 #cc3333
+screendump build/screen-x11-basics-refused.ppm
+type burrow
+key ret
+# echocheck: on
+sleep 2
+# keyslint: typed into X
+type echo xb: unloc''ked > /dev/tty1
+key ret
+wait xb: unlocked
+screendump build/screen-x11-basics-open.ppm
+# keyslint: typed into X
+type sync; exit
+key ret
+wait startx: done
+type echo xb: do''ne
+key ret
+wait xb: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

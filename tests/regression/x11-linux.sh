@@ -72,7 +72,38 @@ sleep 1
 "$X/bin/xhello" --quit-after 1500 > /dev/null 2>&1
 xdotool key alt+shift+q
 wait $W || fail "dwm: $(cat "$B/x11-run/dwm.out")"
-echo "X11 LINUX PASS (xhello, st, dmenu, dwm against Xvfb)"
+# W50-S03: the clipboard through xclip and xsel both ways, and xshot's
+# screen and clipboard PNGs (slock needs set-user-id root for /etc/shadow:
+# make x11-basics-smoke checks it on Burrow).
+if [ -x "$X/bin/xshot" ]; then
+  # xclip -i, xsel -i and xshot -c serve the clipboard from a child until
+  # another program takes it, so they run in the background
+  # (strace -f waits for the child); xsel -c takes it from the last one
+  owned() { for _ in $(seq 50); do "$X/bin/xclip" -o -selection clipboard -t TARGETS 2> /dev/null | grep -q "$1" && return; sleep 0.1; done; fail "nothing served $1"; }
+  echo from-xclip | run xclip "$X/bin/xclip" -selection clipboard &
+  owned STRING
+  [ "$(run xsel "$X/bin/xsel" -b -o)" = from-xclip ] || fail "xsel did not read xclip's clipboard"
+  echo from-xsel | run xsel-i "$X/bin/xsel" -b -i &
+  sleep 0.5
+  [ "$(run xclip-o "$X/bin/xclip" -o -selection clipboard)" = from-xsel ] || fail "xclip did not read xsel's clipboard"
+  run xshot "$X/bin/xshot" "$B/x11-run/shot.png" 2> /dev/null
+  run xshot-c "$X/bin/xshot" -c &
+  owned image/png
+  "$X/bin/xclip" -o -selection clipboard -t image/png > "$B/x11-run/clip.png"
+  "$X/bin/xsel" -b -c
+  python3 - "$B/x11-run/shot.png" "$B/x11-run/clip.png" <<'PY' || fail "xshot's PNGs"
+import struct, sys, zlib
+for f in sys.argv[1:]:
+    b = open(f, 'rb').read()
+    assert b[:8] == b'\x89PNG\r\n\x1a\n', f
+    w, h = struct.unpack('>II', b[16:24])
+    assert (w, h) == (1024, 768), (f, w, h)
+    i = b.index(b'IDAT')
+    n = struct.unpack('>I', b[i - 4:i])[0]
+    assert len(zlib.decompress(b[i + 4:i + 4 + n])) == (w * 3 + 1) * h, f
+PY
+fi
+echo "X11 LINUX PASS (xhello, st, dmenu, dwm, and W50's xclip, xsel, xshot against Xvfb)"
 
 [ -n "$CENSUS" ] || exit 0
 sed -nE 's/^[0-9]+ +([a-z_][a-z0-9_]*)\(.*/\1/p' "$B"/x11-run/*.strace | grep -vx execve | sort -u > "$B/census-x11.seen"

@@ -1,0 +1,16 @@
+# Pixels of W50-S03 (make x11-basics-smoke), dumped by
+# tests/smoke/keys/x11-basics.keys. Append-only.
+# st under dwm (its bar in #005577) after the clipboard checks
+size  build/screen-x11-basics-st.ppm 1024 768
+pixel build/screen-x11-basics-st.ppm 400 10 #005577
+# slock over everything: its input colour while a password is typed, red
+# after a wrong one, and the desktop back after burrow's
+size  build/screen-x11-basics-locked.ppm 1024 768
+pixel build/screen-x11-basics-locked.ppm 512 400 #005577
+pixel build/screen-x11-basics-locked.ppm 400 10 #005577
+pixel build/screen-x11-basics-locked.ppm 1000 750 #005577
+pixel build/screen-x11-basics-refused.ppm 512 400 #cc3333
+pixel build/screen-x11-basics-refused.ppm 400 10 #cc3333
+pixel build/screen-x11-basics-refused.ppm 1000 750 #cc3333
+pixel build/screen-x11-basics-open.ppm 400 10 #005577
+pixel build/screen-x11-basics-open.ppm 512 400 #000000

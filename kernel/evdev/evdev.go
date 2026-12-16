@@ -38,6 +38,7 @@ const (
 // Without the prefix, set 1 make codes 0x01-0x58 are the Linux codes.
 var extended = map[byte]uint16{
 	0x1C: 96, 0x1D: 97, 0x35: 98, 0x38: 100, // KPENTER RIGHTCTRL KPSLASH RIGHTALT
+	0x37: 99,                                              // SYSRQ: Print Screen, which X calls Print (W50-S03: dwm's screenshot key)
 	0x47: 102, 0x48: 103, 0x49: 104, 0x4B: 105, 0x4D: 106, // HOME UP PAGEUP LEFT RIGHT
 	0x4F: 107, 0x50: 108, 0x51: 109, 0x52: 110, 0x53: 111, // END DOWN PAGEDOWN INSERT DELETE
 	0x5B: 125, 0x5C: 126, 0x5D: 127, // LEFTMETA RIGHTMETA COMPOSE

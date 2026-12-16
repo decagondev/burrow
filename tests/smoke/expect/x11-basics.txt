@@ -1,0 +1,9 @@
+login:
+xb: st up
+xb: primary COPYWORD
+xb: clipboard COPYWORD
+xb: pasted-set-from-shell
+xb: shots 3
+xb: unlocked
+startx: done
+xb: done

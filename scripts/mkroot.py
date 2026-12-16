@@ -53,6 +53,7 @@ SPECIAL = {  # path: (mode, uid, gid)
     'usr/bin/Xorg': (0o104755, 0, 0),  # W32-S01: the same for Xorg 21.1 (/opt/x11/bin/X prefers it)
     'bin/newuidmap': (0o104755, 0, 0),  # W41-S08: set-uid root, as shadow-utils' helpers are (in /bin: login's PATH)
     'bin/newgidmap': (0o104755, 0, 0),
+    'usr/bin/slock': (0o104755, 0, 0),  # W50-S03: set-uid root to read /etc/shadow; it drops to nobody
     'var/spool/cron/crontabs': (0o040700, 0, 0),  # W50-S02: written by the set-uid crontab, read by crond
     'var/spool/cron/crontabs/root': (0o100600, 0, 0),  # W50-S02: root's, with logrotate's daily run
 }

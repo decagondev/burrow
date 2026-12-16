@@ -74,6 +74,9 @@ cp "$ROOT/user/x11/dmenu_run" "$ROOT/user/x11/dmenu_path" "$OUT/bin/"
 chmod 755 "$OUT/bin/dmenu_run" "$OUT/bin/dmenu_path"
 echo "x11: dwm, st, dmenu"
 
+# W50-S03: xclip, xsel and slock.
+. "$ROOT/scripts/x11-basics.sh"
+
 # Our own X programs.
 for c in "$ROOT"/user/x11/*.c; do
   n=$(basename "$c" .c)

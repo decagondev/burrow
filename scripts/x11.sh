@@ -7,7 +7,8 @@
 # ~/.cache/burrow-x11) and are refused unless their sha256 matches the pin;
 # none of these projects publishes a sha256 beside the file (zlib's matches
 # zlib.net's, DejaVu's is W15's), so the pins are the files as first
-# downloaded on 2026-11-03.
+# downloaded on 2026-11-03. W50-S03's four (libXrandr, xclip, xsel, slock)
+# match Debian's copies, slock's suckless.org's sha256sums.txt.
 # Each package builds once into a sysroot in the cache and leaves a stamp, so
 # a rerun picks up where a failure stopped. Never run inside make test.
 # Output: <out>/bin, fonts/, etc/fonts, the tree for /opt/x11.
@@ -55,6 +56,10 @@ dwm-6.5.tar.gz 21d79ebfa9f2fb93141836c2666cb81f4784c69d64e7f1b2352f9b970ba09729 
 st-0.9.2.tar.gz 6b215d4f472b21d6232f30f221117a777e24bcfee68955ddefb7426467f9494b https://dl.suckless.org/st/st-0.9.2.tar.gz
 dmenu-5.3.tar.gz 1a8f53e6fd2d749839ec870c5e27b3e14da5c3eeacbfcb945d159e1d5433795f https://dl.suckless.org/tools/dmenu-5.3.tar.gz
 dejavu-fonts-ttf-2.37.tar.bz2 fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7 https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2
+libXrandr-1.5.4.tar.gz c72c94dc3373512ceb67f578952c5d10915b38cc9ebb0fd176a49857b8048e22 https://www.x.org/releases/individual/lib/libXrandr-1.5.4.tar.gz
+xclip-0.13.tar.gz ca5b8804e3c910a66423a882d79bf3c9450b875ac8528791fb60ec9de667f758 https://github.com/astrand/xclip/archive/refs/tags/0.13.tar.gz
+xsel-1.2.1.tar.gz 18487761f5ca626a036d65ef2db8ad9923bf61685e06e7533676c56d7d60eb14 http://deb.debian.org/debian/pool/main/x/xsel/xsel_1.2.1.orig.tar.gz
+slock-1.5.tar.gz aee1e3fbf6a277fb625a3838073b979b6483e7baca4ce82f56de1ff192db0e4d https://dl.suckless.org/tools/slock-1.5.tar.gz
 "
 
 fail() { echo "x11: $1 failed; the end of $2:"; tail -30 "$2"; exit 1; }
@@ -119,6 +124,7 @@ auto libXrender libXrender-0.9.12 --enable-malloc0returnsnull
 auto libXinerama libXinerama-1.1.5 --enable-malloc0returnsnull
 # W32-S01: XInput 2 for user/x11/xi2test (pinned 2026-11-24, first download)
 auto libXfixes libXfixes-6.0.2 --enable-malloc0returnsnull
+auto libXrandr libXrandr-1.5.4 --enable-malloc0returnsnull # W50-S03: slock's
 auto libXi libXi-1.8.4 --enable-malloc0returnsnull --disable-docs --disable-specs --without-xmlto --without-fop --without-asciidoc
 # fontconfig reads its configuration from /opt/x11 on Burrow: install to a
 # staging tree and keep the sysroot's half.

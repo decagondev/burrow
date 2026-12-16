@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W50-S03: copy, screenshots and a lock
+Did:       xclip (without Xmu), xsel and slock static in the X stage with libXrandr, slock set-user-id on ext2 roots, `user/x11/xshot.c` in place of maim and slop, dwm's Print, Shift+Print and Alt+Shift+L, Print Screen in evdev's keymap, the census's clipboard and screenshot runs, and `make x11-basics-smoke`.
+Surprise:  X never saw Print Screen: evdev's table of `E0` codes had no `0x37`, though the USB path already sent it. And two clicks sent through QMP are too far apart for st's 300 ms double-click.
+Learned:   A key a smoke has never pressed is a key nobody has checked; and a 200-line C file can stand in for a port that would drag four libraries in.
+Next:      W50-S04, notifications and a status bar.
+Links:     WAVE-50-everyday-basics.md
+
 ## 2026-12-16 — W50-S02: cron and logrotate
 Did:       busybox `crond` and `crontab` under svc, root's crontab running logrotate (3.22 with popt, static, `scripts/logrotate.sh`) daily, `/usr/sbin` in root's PATH, and `make cron-smoke`.
 Surprise:  crond first looked for `/crontabs`: busybox's allnoconfig leaves string options empty, and `oldconfig` keeps them so. And `FEATURE_CROND_D` is crond's `-d` flag, not `/etc/cron.d`, which busybox's crond does not read at all.

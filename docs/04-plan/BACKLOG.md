@@ -461,7 +461,7 @@ Why: Burrow's local time is UTC today (.NET's tests showed it in W48), and the c
 
 Why: small C programs over the X libraries `make x11` already builds, each a thing people reach for every day.
 
-- [ ] E49.F01 As a user, I want `xclip` and `xsel`, `maim` (screenshots of the screen, a window or a region) and `slock` (the screen locked until burrow's password, through `/etc/shadow`), bound to keys in dwm, so that I can copy, capture and lock.
+- [x] E49.F01 As a user, I want `xclip` and `xsel`, `maim` (screenshots of the screen, a window or a region) and `slock` (the screen locked until burrow's password, through `/etc/shadow`), bound to keys in dwm, so that I can copy, capture and lock. (W50-S03: `xshot` in place of maim and slop.)
 - [ ] E49.F02 As a user, I want `dunst` with `notify-send` (libnotify over D-Bus's session bus; dbus-daemon from the GTK stage) and `slstatus` in dwm's bar (clock, CPU, memory, network, volume), so that the desktop tells me what is happening.
 - [ ] E49.F03 As a user, I want `xrandr` against Xorg's fbdev driver (the modes the framebuffer offers) and `xset` for the keyboard's repeat, so that the screen and keys are set from the session.
 

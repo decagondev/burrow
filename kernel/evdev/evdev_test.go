@@ -47,7 +47,7 @@ func TestKeyCodes(t *testing.T) {
 	}{{false, 0x01, 1}, {false, 0x1C, 28}, {false, 0x1E, 30}, {false, 0x1D, 29}, {false, 0x39, 57},
 		{false, 0x58, 88}, {false, 0x59, 0}, {false, 0x00, 0},
 		{true, 0x48, 103}, {true, 0x50, 108}, {true, 0x4B, 105}, {true, 0x4D, 106}, {true, 0x1D, 97},
-		{true, 0x1C, 96}, {true, 0x2A, 0}} {
+		{true, 0x1C, 96}, {true, 0x2A, 0}, {true, 0x37, 99}} {
 		if got := KeyCode(c.e0, c.sc); got != c.want {
 			t.Errorf("KeyCode(%v, %#x) = %d, want %d", c.e0, c.sc, got, c.want)
 		}

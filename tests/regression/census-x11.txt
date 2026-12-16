@@ -54,3 +54,12 @@ write 1
 writev 20
 # Not seen by strace: musl reads it through Linux's vDSO, which Burrow has not.
 clock_gettime 228 # vdso
+# W50-S03: xclip and xsel serving the clipboard from a child (chdir, umask,
+# mkdir, setitimer, readv), and busybox sh in st dropping set-id privileges
+chdir 80
+mkdir 83
+readv 19
+setgid 106
+setitimer 38
+setuid 105
+umask 95

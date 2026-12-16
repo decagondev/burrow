@@ -1,7 +1,10 @@
 /* dwm-config.h - dwm's config.h for Burrow (W16): upstream's config.def.h with
  * "monospace" at a pixel size (DejaVu Sans Mono through fontconfig) and st
  * running busybox sh as the terminal (W16-S04), copied over config.h by
- * scripts/x11-apps.sh. Docs: WAVE-16-x11-desktop.md. */
+ * scripts/x11-apps.sh. W50-S03: Print saves a screenshot to ~/shots
+ * (xshot), Shift+Print a dragged region, Alt+Shift+L locks the screen with
+ * the set-user-id /usr/bin/slock an ext2 root has (else slock from PATH).
+ * Docs: WAVE-16-x11-desktop.md, WAVE-50-everyday-basics.md. */
 /* See LICENSE file for copyright and license details. */
 
 /* appearance */
@@ -66,6 +69,9 @@ static const char *termcmd[]  = { "st", "-e", "/bin/busybox", "sh", NULL }; /* B
 
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
+	{ 0,                            XK_Print,  spawn,          SHCMD("mkdir -p ~/shots && xshot ~/shots/$(date +%Y%m%d-%H%M%S).png") },
+	{ ShiftMask,                    XK_Print,  spawn,          SHCMD("mkdir -p ~/shots && xshot -s ~/shots/$(date +%Y%m%d-%H%M%S).png") },
+	{ MODKEY|ShiftMask,             XK_l,      spawn,          SHCMD("[ -u /usr/bin/slock ] && exec /usr/bin/slock; exec slock") },
 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
 	{ MODKEY|ShiftMask,             XK_Return, spawn,          {.v = termcmd } },
 	{ MODKEY,                       XK_b,      togglebar,      {0} },
