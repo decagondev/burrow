@@ -1,0 +1,29 @@
+BUG-0217: winpr's GetDynamicTimeZoneInformation keeps local_time->tm_zone
+across TimeZoneIanaAbbrevGet's first call, which walks /usr/share/zoneinfo
+setting TZ to each zone. musl unmaps the zone file that pointer points into;
+Linux usually maps the next file at the same address, Burrow does not, so
+xfreerdp crashed whenever the zone (here UTC, a plain file in our tree) was
+not in winpr's IANA table. Copy the abbreviation first.
+Applied by scripts/rdp-build.sh. Docs: docs/living/BUGS_AND_MITIGATIONS.md.
+--- a/winpr/libwinpr/timezone/timezone.c	2026-12-16 13:18:50.253074380 +0000
++++ b/winpr/libwinpr/timezone/timezone.c	2026-12-16 13:18:50.337080335 +0000
+@@ -881,11 +881,17 @@
+ 	tzid = winpr_guess_time_zone();
+ 	if (!map_iana_id(tzid, pTimeZoneInformation))
+ 	{
+-		const size_t len = TimeZoneIanaAbbrevGet(local_time->tm_zone, nullptr, 0);
++		/* Burrow: TimeZoneIanaAbbrevGet's first call walks the zoneinfo
++		 * tree, setting TZ to each zone; libc may then unmap the zone file
++		 * local_time->tm_zone points into, so keep a copy of the name. */
++		char abbrev[16] = { 0 };
++		if (local_time->tm_zone)
++			(void)strncpy(abbrev, local_time->tm_zone, sizeof(abbrev) - 1);
++		const size_t len = TimeZoneIanaAbbrevGet(abbrev, nullptr, 0);
+ 		list = (const char**)calloc(len, sizeof(const char*));
+ 		if (!list)
+ 			goto out_error;
+-		const size_t size = TimeZoneIanaAbbrevGet(local_time->tm_zone, list, len);
++		const size_t size = TimeZoneIanaAbbrevGet(abbrev, list, len);
+ 		for (size_t x = 0; x < size; x++)
+ 		{
+ 			const char* id = list[x];

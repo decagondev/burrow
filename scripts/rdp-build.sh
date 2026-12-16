@@ -10,6 +10,12 @@
 # Never run on its own. Docs: docs/04-plan/waves/WAVE-49-rdp.md.
 
 S="$CACHE/src/freerdp-$FREERDP"
+# FreeRDP's patches, once per unpacked tree (BUG-0217).
+for pa in "$ROOT"/user/emu/patches/freerdp-*.patch; do
+  [ -f "$S/.$(basename "$pa")" ] && continue
+  patch -d "$S" -p1 < "$pa" > "$CACHE/build/freerdp-patch.log" 2>&1 || fail "$(basename "$pa")" "$CACHE/build/freerdp-patch.log"
+  touch "$S/.$(basename "$pa")" && rm -f "$CACHE/stamp/emu-freerdp"
+done
 cmk freerdp "freerdp-$FREERDP" \
   -DWITH_X11=ON -DWITH_CLIENT=ON -DWITH_CLIENT_SDL=ON -DWITH_CLIENT_SDL2=ON -DWITH_CLIENT_SDL3=OFF \
   -DWITH_SDL_LINK_SHARED=ON -DWITH_SERVER=ON -DWITH_SHADOW=ON -DWITH_SHADOW_X11=ON -DWITH_SAMPLE=ON \

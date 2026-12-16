@@ -39,6 +39,11 @@ flowchart LR
 - Fix: the cursor on the disk is the last line to leave the window (`baseMac`), since a new connection or a restart sends the window again anyway; only a stop that wrote every record and closed the connection cleanly saves the last line written (`user/go/root/auditshipd/ship.go`, `main.go`). The collector already counts what it got twice.
 - Regression: audit-ship-smoke (on one CPU and four), audit-demo-smoke and svc-smoke pass with it.
 
+### BUG-0217: xfreerdp crashed at start on a root whose zone is UTC
+- Found: 2026-12-16, W50's wave-end suite: every xfreerdp run in rdp-smoke and rdp-demo-smoke exited 139 before connecting; at W49 they ran. gdb on Burrow: SIGSEGV in `strcmp`, from winpr's `GetDynamicTimeZoneInformation`, from `freerdp_settings_new`.
+- Cause: W50-S01 gave every ext2 root `/etc/localtime`, a link to `/usr/share/zoneinfo/UTC`, which `zic` writes as a plain file (Debian's is a link to `Etc/UTC`). winpr names the zone "UTC", finds no Windows name for it, and falls back to `TimeZoneIanaAbbrevGet(local_time->tm_zone, ...)`, whose first call walks the zoneinfo tree setting `TZ` to every zone. musl unmaps the zone file `tm_zone` points into at each change; Linux usually maps the next file at the same address, so the stale pointer still reads a name there, while Burrow's mmap places it elsewhere and the read faults. The same build on the host never takes the fallback (its zone maps), and given our tree and `TZ` there it still reads the reused page.
+- Fix: `user/emu/patches/freerdp-tzabbrev.patch` copies the abbreviation before the walk, applied once per tree by `scripts/rdp-build.sh`. rdp-smoke and rdp-demo-smoke are the proof.
+
 ### BUG-0216: burrowfb answered no DPI, so FreeRDP's SDL client refused the console
 - Found: 2026-12-15, W49-S04's first console boot: `sdl-freerdp /f` on Burrow's console stopped in pre-connect with `ERRCONNECT_PRE_CONNECT_FAILED`; SDL said `That operation is not supported`.
 - Cause: FreeRDP's SDL2 client builds its monitor list with `SDL_GetDisplayDPI` and gives up when it fails. Burrow's SDL video driver for the console (`user/emu/sdl/SDL_burrowfb.c`, W40-S02) had no `GetDisplayDPI`; SDL's KMSDRM driver, Linux's, has one.
