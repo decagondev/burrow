@@ -37,6 +37,7 @@ TEST(irqroute_isa_defaults); TEST(irqroute_overrides); TEST(irqroute_elcr); TEST
 TEST(lattrace_sums_the_steps); TEST(lattrace_skips_bad_stamps);
 TEST(fbdesc_vbe_modes); TEST(fbdesc_refusals); TEST(fbdesc_gop_and_sources);
 TEST(golog_short_output_whole); TEST(golog_head_and_tail); TEST(golog_tail_without_a_gap);
+TEST(nulog_keeps_and_passes_on); TEST(nulog_full_counts);
 TEST(gopmode_formats); TEST(gopmode_pick_and_fill);
 TEST(edid_preferred_size);
 TEST(textlog_replays_lines); TEST(textlog_splits_long_lines); TEST(textlog_wraps_to_a_whole_line);
@@ -92,6 +93,7 @@ int main(void) {
                         RUN(irqroute_entry_and_msi);
     puts("[fbdesc]");   RUN(fbdesc_vbe_modes); RUN(fbdesc_refusals); RUN(fbdesc_gop_and_sources);
     puts("[golog]");    RUN(golog_short_output_whole); RUN(golog_head_and_tail); RUN(golog_tail_without_a_gap);
+    puts("[nulog]");    RUN(nulog_keeps_and_passes_on); RUN(nulog_full_counts);
     puts("[gopmode]");  RUN(gopmode_formats); RUN(gopmode_pick_and_fill);
     puts("[edid]");     RUN(edid_preferred_size);
     puts("[textlog]");  RUN(textlog_replays_lines); RUN(textlog_splits_long_lines); RUN(textlog_wraps_to_a_whole_line);

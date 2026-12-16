@@ -64,6 +64,7 @@ type kernel struct {
 	boot    time.Time
 	serial  *uart.Queue // COM1, written by a goroutine of its own (W34-S04)
 	log     *klog.Logger
+	bootLog *klog.BootLog // W51-S03: /var/log/boot.log; nil with kargs bootlog=off
 	modules []bootinfo.Module
 	fs      *vfs.VFS
 	procs   *proc.System
@@ -88,7 +89,9 @@ func main() {
 	k.serial = serial
 	ring := klog.NewRing(512) // BUG-0077: the last lines, for dmesg and a boot with no /bin/login
 	bootLogLines = ring.Lines
-	log := klog.New(io.MultiWriter(serial, ring), klog.Info)
+	bootLog, bootSink := newBootLog() // W51-S03: every line, for /var/log/boot.log
+	k.bootLog = bootLog
+	log := klog.New(io.MultiWriter(serial, ring, bootSink), klog.Info)
 	k.log = log
 	log.Infof("hello from Go %s", "(Burrow kernel)")
 	testFaults()
@@ -156,8 +159,9 @@ func main() {
 	diskTest(log.With("disktest"))
 	diskBench(log.With("diskbench"))
 	k.cache = newPageCache(log.With("cache"))
-	go k.watchMemory() // W33-S04: the cache gives way to the Go heap
-	k.mountData(log)   // each disk logs as its file system: [fat] or [ext2]
+	go k.watchMemory()                  // W33-S04: the cache gives way to the Go heap
+	k.mountData(log)                    // each disk logs as its file system: [fat] or [ext2]
+	k.startBootLog(log.With("bootlog")) // W51-S03: on the root once it is mounted
 
 	rows, cols := 25, 80
 	withFB := false

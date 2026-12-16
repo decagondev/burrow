@@ -27,5 +27,6 @@ doom: X window 640x400 at 192,184
 doom: drawing through MIT-SHM
  adding /opt/x11/share/doom/freedoom1.wad
 Freedoom: Phase 1
+doom: keyboard grabbed (the window has the focus)
 dwm: gone
 burrow> poweroff

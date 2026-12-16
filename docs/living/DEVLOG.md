@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W51-S03: boot logs, Doom's keyboard and burrowfetch
+Did:       `/var/log/boot.log` with the nucleus's lines first (`nulog.c`, `nu_klog_read`), five boots kept, kargs `bootlog=off`; Doom in X grabs the keyboard while it has the focus (BUG-0083); `burrowfetch`.
+Surprise:  The power-off's own log line came after the last sync, so it could never reach a file: it is logged first now.
+Learned:   Keeping the boot log's writes out of `Write` (the syncer flushes) keeps file systems that log from waiting on themselves.
+Next:      S04, btop and UTF-8 on the console.
+Links:     WAVE-51-quality-of-life.md, BUG-0083, PIT-211
+
 ## 2026-12-16 — W51-S02: the monitor's native resolution
 Did:       `mkimage -video native`, the UEFI loader's EDID read (`loader/efi/edid.c`, pure, unit-tested) and the GOP mode of the monitor's preferred size, else the firmware's; `gfx.ConsoleScale` and kargs `fontscale=`; the sticks ask for native (`VIDEO_STICK`); `uefi-smoke` boots at 1600x900.
 Surprise:  OVMF installs no EDID protocol at all, yet sets the size QEMU's VGA EDID prefers (1600x900 when asked, 1280x800 by default): "keep the firmware's mode" is the native size in QEMU too, as it is on real firmware.

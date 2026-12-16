@@ -872,6 +872,7 @@ flowchart LR
 - Symptom: as above.
 - Root cause (suspected, not proven): dwm focuses the window under the pointer, Doom's X front end does not grab the keyboard, and st below redraws as it receives the keys.
 - Next: start Doom from dmenu or use monocle (Alt+M); fix by having Doom's X window grab the keyboard while it has focus, then check on the E73.
+- Fix (W51-S03, 2026-12-16): `user/x11/doom/doomgeneric_x11.c` asks for focus events, grabs the keyboard on `FocusIn` and lets go on `FocusOut` (a grab's own focus events ignored); dwm still moves the focus on a click, which ends the grab. x11-smoke waits for `doom: keyboard grabbed`. Left open until the E73 shows st unchanged behind Doom, the user's check by hand.
 
 ### BUG-0066: A command to QEMU's IDE disk takes about 3.5 ms under KVM
 - Found: 2026-11-21, W29-S05, while finding BUG-0065: with ext2's reads cached, unpacking pip's wheel (about 800 files) on an ext2 home still took 52 s on IDE and 7.7 s on virtio-blk, and compiling it 68 s against 14 s.

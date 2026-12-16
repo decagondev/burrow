@@ -36,6 +36,7 @@
 #include "entropy.h"
 #include "pat.h"
 #include "screen.h"
+#include "nulog.h"
 
 static uint16_t g_com1;   /* serial_sink keeps a pointer to it */
 
@@ -56,10 +57,12 @@ static void init_idt(void) {
     kprintf("[nucleus] idt ok (fixups caught %s and %s)\n", trap_name(VEC_UD), trap_name(VEC_GP));
 }
 
+struct nulog g_nulog;   /* W51-S03: the nucleus's lines for the Go kernel's boot log (nu_klog_read) */
+
 void __attribute__((noreturn)) nucleus_main(struct boot_info *bi) {
     g_com1 = COM1_PORT;
     serial_init(g_com1);
-    kprintf_set_sink(screen_sink(serial_sink(&g_com1)));   /* W26-S04: and a GOP screen */
+    kprintf_set_sink(nulog_sink(&g_nulog, screen_sink(serial_sink(&g_com1))));   /* W26-S04: a GOP screen; W51-S03: kept */
     kprintf_set_guard(kprint_enter, kprint_leave);   /* one line at a time across threads and CPUs */
     kprintf("[nucleus] hello from the higher half (main=%p, boot_info=%p)\n",
             (void *)nucleus_main, (void *)bi);

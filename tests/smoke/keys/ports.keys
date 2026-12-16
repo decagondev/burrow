@@ -255,5 +255,10 @@ type run /bin/rtsystem
 key ret
 wait rtsystem: ok
 wait burrow>
+# W51-S03: burrowfetch's fields against uname, sysinfo and sysconf (and on the host first)
+type run /bin/burrowfetch --check
+key ret
+wait burrowfetch: ok
+wait burrow>
 type poweroff
 key ret

@@ -18,6 +18,11 @@
  * Must never block on X while the engine expects a frame: events are read
  * only while XPending says some are queued.
  *
+ * W51-S03 (BUG-0083): while the window has the focus it grabs the keyboard,
+ * so no key reaches the terminal behind it; it lets go when the focus
+ * leaves (a click elsewhere: dwm moves the focus even during the grab) and
+ * at exit. dwm's own chords wait until Doom quits or loses the focus.
+ *
  * Built by scripts/x11-doom.sh into /opt/x11/bin/doom, which also sets
  * DOOM_WAD, the WAD used without -iwad. Docs:
  * docs/04-plan/waves/WAVE-16-x11-desktop.md.
@@ -139,7 +144,7 @@ void DG_Init(void) {
                               BlackPixel(dpy, screen), BlackPixel(dpy, screen));
     fix_size();
     name_window();
-    XSelectInput(dpy, win, StructureNotifyMask | KeyPressMask | KeyReleaseMask);
+    XSelectInput(dpy, win, StructureNotifyMask | KeyPressMask | KeyReleaseMask | FocusChangeMask);
     XMapWindow(dpy, win);
     gc = XCreateGC(dpy, win, 0, NULL);
     for (XEvent e;;) {
@@ -208,6 +213,25 @@ static int repeated(XKeyEvent *release) {
     return 1;
 }
 
+/* The keyboard is Doom's while its window has the focus (BUG-0083). A
+ * grab's own focus events (NotifyGrab, NotifyUngrab) are not changes. */
+static void focus_changed(XFocusChangeEvent *f) {
+    static int grabbed, said;
+    if (f->mode == NotifyGrab || f->mode == NotifyUngrab)
+        return;
+    if (f->type == FocusIn && !grabbed) {
+        grabbed = XGrabKeyboard(dpy, win, False, GrabModeAsync, GrabModeAsync, CurrentTime) == GrabSuccess;
+        if (grabbed && !said) {
+            printf("doom: keyboard grabbed (the window has the focus)\n");
+            fflush(stdout);
+            said = 1;
+        }
+    } else if (f->type == FocusOut && grabbed) {
+        XUngrabKeyboard(dpy, CurrentTime);
+        grabbed = 0;
+    }
+}
+
 static void pump_events(void) {
     while (XPending(dpy) > 0) {
         XEvent e;
@@ -216,6 +240,8 @@ static void pump_events(void) {
             queue_key(1, &e.xkey);
         else if (e.type == KeyRelease && !repeated(&e.xkey))
             queue_key(0, &e.xkey);
+        else if (e.type == FocusIn || e.type == FocusOut)
+            focus_changed(&e.xfocus);
         else if (e.type == ClientMessage && (Atom)e.xclient.data.l[0] == wm_delete)
             exit(0);
     }

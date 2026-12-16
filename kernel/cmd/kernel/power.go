@@ -33,14 +33,15 @@ func (k *kernel) power(cmd uint32) {
 	if st := k.auditStore; st != nil && !st.Drain(auditDrain) { // W37-S04: the power record on disk
 		log.Warnf("the audit log is behind")
 	}
-	k.syncNow() // R-11: ext2's metadata waits in memory
-	if cmd == proc.RebootRestart {
+	if cmd == proc.RebootRestart { // logged before the sync: the boot log's last line (W51-S03)
 		log.Infof("reboot")
+		k.syncNow() // R-11: ext2's metadata waits in memory
 		k.serial.Flush()
 		amd64.Reset(0)
 		return
 	}
 	log.Infof("poweroff")
+	k.syncNow()
 	k.serial.Flush()
 	amd64.DebugExit(0x10)
 }
@@ -54,8 +55,8 @@ func (k *kernel) reboot(args []string, out io.Writer) {
 			return
 		}
 	}
-	k.syncNow()
 	k.log.With("power").Infof("reboot from %s", resetWays[from])
+	k.syncNow()
 	k.serial.Flush()
 	amd64.Reset(from)
 }

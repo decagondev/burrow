@@ -71,8 +71,8 @@ func addCommands(con *console.Console, k *kernel) {
 		Run: func(args []string, out io.Writer) { k.reboot(args, out) }})
 	con.Add(console.Command{Name: "poweroff", Help: "end the QEMU run",
 		Run: func(_ []string, out io.Writer) {
-			k.syncNow() // R-11: ext2's metadata waits in memory
-			log.Infof("poweroff")
+			log.Infof("poweroff") // before the sync: the boot log's last line (W51-S03)
+			k.syncNow()           // R-11: ext2's metadata waits in memory
 			k.serial.Flush()
 			amd64.DebugExit(0x10)
 			fmt.Fprintln(out, "no debug-exit device here (make run-go): quit QEMU with Ctrl-A X")

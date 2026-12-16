@@ -587,4 +587,18 @@ rtsystem: cgroup ok
 rtsystem: inet6 ok
 rtsystem: signals ok
 rtsystem: ok
+burrow> run /bin/burrowfetch --check
+OS: Burrow 0.
+Kernel: #1 W
+CPU:
+Memory:
+Disk: /
+Screen:
+Processes:
+burrowfetch: os ok
+burrowfetch: cpus ok
+burrowfetch: memory ok
+burrowfetch: processes ok
+burrowfetch: disks ok
+burrowfetch: ok
 burrow> poweroff

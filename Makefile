@@ -736,7 +736,7 @@ UNIT_SRC := tests/unit/c/test_main.c $(wildcard tests/unit/c/test_*.c) \
 	$(filter-out common/serial.c,$(COMMON_C)) \
 	loader/manifest.c loader/memmap.c loader/palloc.c \
 	loader/image.c loader/elf_load.c loader/vmsetup.c loader/efi/efimap.c loader/efi/gopmode.c loader/efi/edid.c loader/efi/textlog.c \
-	nucleus/pmm.c nucleus/regions.c nucleus/go_stack.c nucleus/acpi.c nucleus/fbdesc.c nucleus/lattrace.c nucleus/irqroute.c nucleus/golog.c nucleus/drclean.c nucleus/smt.c nucleus/chacha.c nucleus/cgsched.c nucleus/slotbits.c
+	nucleus/pmm.c nucleus/regions.c nucleus/go_stack.c nucleus/acpi.c nucleus/fbdesc.c nucleus/lattrace.c nucleus/irqroute.c nucleus/golog.c nucleus/nulog.c nucleus/drclean.c nucleus/smt.c nucleus/chacha.c nucleus/cgsched.c nucleus/slotbits.c
 UNIT_SRC := $(sort $(UNIT_SRC))
 
 $(BUILD)/unit_tests: $(UNIT_SRC) $(wildcard tests/unit/c/*.h loader/*.h loader/efi/*.h nucleus/*.h) $(COMMON_H) | $(BUILD)
@@ -838,7 +838,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest $(BUILD)/user/flocktest $(BUILD)/user/rtpatterns $(BUILD)/user/rtmemory $(BUILD)/user/rtsystem
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest $(BUILD)/user/flocktest $(BUILD)/user/rtpatterns $(BUILD)/user/rtmemory $(BUILD)/user/rtsystem $(BUILD)/user/burrowfetch
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -857,6 +857,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/rtpatterns /tmp > $(OUT)/rtpatterns-linux.log  # W44-S01: Linux reports the faults alike
 	$(BUILD)/user/rtmemory > $(OUT)/rtmemory-linux.log  # W44-S03: membarrier, reservations, the double mapping, safepoints alike
 	$(BUILD)/user/rtsystem > $(OUT)/rtsystem-linux.log  # W44-S04: the CPUs, caches, getcpu, cgroups and signals as runtimes read them
+	$(BUILD)/user/burrowfetch --check > $(OUT)/burrowfetch-linux.log  # W51-S03: its fields as uname, sysinfo and sysconf say
 	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
 	unshare -rm $(BUILD)/user/overlaytest /tmp/overlaytest-linux$(TMP_TAG) > $(OUT)/overlaytest-linux.log  # W41-S03: an unprivileged overlay (userxattr), Linux 5.11+
 	rm -rf /tmp/usernstest-linux$(TMP_TAG) && $(BUILD)/user/usernstest /tmp/usernstest-linux$(TMP_TAG) > $(OUT)/usernstest-linux.log  # W41-S08: the same cases as a user on Linux (as root it becomes uid 1000 first)
@@ -1279,6 +1280,7 @@ unix-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/auditverify
 	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "cat /etc/passwd" $(OUT)/unix-test.img 2>/dev/null | grep -q '^alice:x:1001:1001:' \
 		&& echo "UNIX ACCOUNTS PASS (alice, added on Burrow, is in /etc/passwd)" \
 		|| { echo "UNIX ACCOUNTS FAIL: no alice in /etc/passwd"; exit 1; }
+	@tests/smoke/bootlog-check.sh $(OUT)/unix-test.img 2   # W51-S03: two boots' logs, each whole
 	@! grep -aqE 'alicepw|Password: (burrow|root)' $(OUT)/smoke-unix-1.log $(OUT)/smoke-unix-2.log \
 		&& echo "UNIX ECHO PASS (no password reached the screen)" \
 		|| { echo "UNIX ECHO FAIL: a password was echoed"; exit 1; }

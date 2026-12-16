@@ -16,6 +16,7 @@
 #include "errno.h"
 #include "cpu.h"
 #include "kprintf.h"
+#include "nulog.h"
 #include "panic.h"
 #include "percpu.h"
 #include "irq.h"
@@ -171,6 +172,12 @@ static long nu_uthread_create(struct syscall_frame *f) {
 }
 static long nu_syscall_wait(struct syscall_frame *f)   { return uthread_wait((uint64_t *)SYSARG0(f), SYSARG1(f)); }
 static long nu_syscall_reply(struct syscall_frame *f)  { return uthread_reply(SYSARG0(f), (long)SYSARG1(f)); }
+/* nu_klog_read (W51-S03): up to arg2 bytes of the nucleus's kept lines from
+ * offset arg0 into arg1; the count (0 at the end). */
+static long nu_klog_read(struct syscall_frame *f) {
+    extern struct nulog g_nulog;
+    return (long)nulog_read(&g_nulog, SYSARG0(f), (char *)SYSARG1(f), SYSARG2(f));
+}
 static long nu_lattrace(struct syscall_frame *f)       { return uthread_lattrace(SYSARG0(f), SYSARG1(f), (uint64_t *)SYSARG2(f)); }
 static long nu_vdso(struct syscall_frame *f)           { return vdso_info((uint64_t *)SYSARG0(f)); }
 /* W25-S03: answer one request and wait for the next in one crossing. */
@@ -237,6 +244,7 @@ static const sys_fn g_nu_table[] = {
     [NU_cgroup_stat - NU_BASE] = nu_cgroup_stat,
     [NU_as_barrier - NU_BASE] = nu_as_barrier,
     [NU_uthread_cpu - NU_BASE] = nu_uthread_cpu,
+    [NU_klog_read - NU_BASE] = nu_klog_read,
     [NU_bootinfo - NU_BASE] = nu_bootinfo,
     [NU_mmio_map - NU_BASE] = nu_mmio_map,
     [NU_mem_info - NU_BASE] = nu_mem_info,
