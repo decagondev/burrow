@@ -53,7 +53,7 @@ _Static_assert(sizeof(struct manifest) <= 512, "manifest must fit one sector");
 
 struct video_request {
     char     magic[4];                /* 0x00 "VIDR"                          */
-    uint16_t width;                   /* 0x04 pixels                          */
+    uint16_t width;                   /* 0x04 pixels; 0x0: native (UEFI, W51) */
     uint16_t height;                  /* 0x06 pixels                          */
     uint8_t  bpp;                     /* 0x08 15, 16, 24 or 32                */
     uint8_t  reserved[3];             /* 0x09 0                               */

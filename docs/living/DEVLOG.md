@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W51-S02: the monitor's native resolution
+Did:       `mkimage -video native`, the UEFI loader's EDID read (`loader/efi/edid.c`, pure, unit-tested) and the GOP mode of the monitor's preferred size, else the firmware's; `gfx.ConsoleScale` and kargs `fontscale=`; the sticks ask for native (`VIDEO_STICK`); `uefi-smoke` boots at 1600x900.
+Surprise:  OVMF installs no EDID protocol at all, yet sets the size QEMU's VGA EDID prefers (1600x900 when asked, 1280x800 by default): "keep the firmware's mode" is the native size in QEMU too, as it is on real firmware.
+Learned:   Asking QEMU for a 1024x768 monitor keeps the stick smokes' pixels while their images still take the native path.
+Next:      S03, boot logs, Doom's keyboard grab and burrowfetch.
+Links:     WAVE-51-quality-of-life.md, PIT-209
+
 ## 2026-12-16 — W51-S01: scrollback on the screen console
 Did:       Planned W51, quality of life (E32's open items; the user chose native resolution in, btop only, five boots' logs kept). S01: the screen console keeps 2,000 rows that scroll off its top (`gfx/scrollback.go`), Shift+PageUp and Shift+PageDown move the view half a screen (`vt/scrollkeys.go`, `cmd/kernel/screenscroll.go`), output returns it; `make scrollback-smoke`.
 Surprise:  PageUp, PageDown and Insert typed nothing on the console at all: the decoder had no entry for them. They now send Linux's sequences, so less and vi page on the console too. And the console was already at scale 2, which changes S02's font rule.

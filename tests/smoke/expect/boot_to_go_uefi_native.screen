@@ -1,0 +1,13 @@
+# Pixels of the Go console at the monitor's own size (W51-S02), dumped by
+# tests/smoke/keys/boot_to_go_uefi_native.keys at the first prompt: 1600x900,
+# the band across the whole width, the console's font at scale 2 (12x20
+# cells) below it, as on 1024x768. Append-only.
+size  build/screen-boot_to_go_uefi_native.ppm 1600 900
+# the band's gradient ends and the title's "B"
+pixel build/screen-boot_to_go_uefi_native.ppm 0 2 #007d9c
+pixel build/screen-boot_to_go_uefi_native.ppm 1599 2 #5dc9e2
+pixel build/screen-boot_to_go_uefi_native.ppm 26 20 #ffffff
+# the prompt's "b" stem at scale 2, the paper beside it, and the far corner
+pixel build/screen-boot_to_go_uefi_native.ppm 1 97 #e6e6e6
+pixel build/screen-boot_to_go_uefi_native.ppm 3 97 #1e1e28
+pixel build/screen-boot_to_go_uefi_native.ppm 1598 890 #1e1e28

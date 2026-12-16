@@ -21,9 +21,8 @@ import (
 // Screen layout (tests/smoke/expect/boot_to_go.screen checks pixels of it):
 // a band in the gopher's blues with the title, the text console below.
 const (
-	bandHeight  = 96
-	titleScale  = 6
-	consoleText = 2
+	bandHeight = 96
+	titleScale = 6
 )
 
 var (
@@ -64,7 +63,7 @@ func startScreen() *gfx.Console {
 	fb.DrawText(24, 18, "Burrow", titleInk, titleScale)
 	fb.DrawText(24+7*gfx.CellW*titleScale, 18+(gfx.GlyphH-1)*titleScale-gfx.GlyphH*2,
 		"files and pixels from Go", titleInk, 2)
-	con := gfx.NewConsole(fb, image.Rect(0, bandHeight, fb.Width, fb.Height), consoleText, textInk, textPaper)
+	con := gfx.NewConsole(fb, image.Rect(0, bandHeight, fb.Width, fb.Height), fontScale(fb.Width), textInk, textPaper)
 	con.SetScrollback(scrollbackRows()) // W51-S01: Shift+PageUp (screenscroll.go)
 	return con
 }

@@ -1,7 +1,10 @@
 // video.go - the "video" payload (W21-S01): the display mode an image asks
 // stage2 to set through VBE. It mirrors struct video_request in
 // include/burrow/manifest.h and the VR_* offsets in boot/boot_abi.inc byte
-// for byte. Pure: a string in, 16 bytes out; it never opens files.
+// for byte. Pure: a string in, 16 bytes out; it never opens files. Since
+// W51-S02 "native" is a request of 0x0x32: the UEFI loader then sets the
+// monitor's own size from its EDID; stage2 has no such mode, so BIOS images
+// are refused it (main.go).
 package main
 
 import (
@@ -25,8 +28,15 @@ type VideoRequest struct {
 	PitchBytes    uint32
 }
 
-// ParseVideo reads "WxHxB" or "WxHxB,pitch" (pitch in bytes per scanline).
+// VideoNative is the spec asking for the monitor's own size (W51-S02).
+const VideoNative = "native"
+
+// ParseVideo reads "WxHxB" or "WxHxB,pitch" (pitch in bytes per scanline),
+// or "native" (width and height 0).
 func ParseVideo(spec string) (VideoRequest, error) {
+	if spec == VideoNative {
+		return VideoRequest{BPP: 32}, nil
+	}
 	mode, pitchStr, hasPitch := strings.Cut(spec, ",")
 	parts := strings.Split(mode, "x")
 	if len(parts) != 3 {

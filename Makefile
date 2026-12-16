@@ -322,6 +322,11 @@ $(BUILD)/uefi.img: $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/m
 $(BUILD)/go-uefi.img: $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/kernel.elf $(BUILD)/initrd.tar $(BUILD)/mkimage $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
 	$(call uefi_image,go-uefi,-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar,64)
 
+# W51-S02: go-uefi.img asking for the monitor's own size (-video native):
+# the UEFI loader reads GOP's EDID, else keeps the firmware's mode.
+$(BUILD)/go-uefi-native.img: $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/kernel.elf $(BUILD)/initrd.tar $(BUILD)/mkimage $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
+	$(call uefi_image,go-uefi-native,-video native -payload nucleus=$(BUILD)/nucleus.disk.elf -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar,64)
+
 # W28-S01: go-uefi.img with kargs net=dhcp, for q35's own card in q35-smoke.
 $(BUILD)/go-uefi-dhcp.img: $(UEFI_PARTS) $(BUILD)/initrd.tar
 	echo net=dhcp > $(BUILD)/kargs-uefi-dhcp.txt
@@ -331,22 +336,33 @@ $(BUILD)/go-uefi-dhcp.img: $(UEFI_PARTS) $(BUILD)/initrd.tar
 # go-unix), each from its BIOS image's payload list (GO_*_PAYLOADS), the
 # nucleus and the video request; $(call uefi_go_image,name,payloads).
 # The boot partition is 64 MiB unless a third argument says (W38-S02:
-# go-dev's kernel and initrd outgrew mkfat's 34 MiB).
+# go-dev's kernel and initrd outgrew mkfat's 34 MiB); a fourth is the video
+# request in place of $(VIDEO) (W51-S02: $(VIDEO_STICK) for the sticks).
 UEFI_PARTS := $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/mkimage $(BUILD)/kernel.elf $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
-uefi_go_image = $(call uefi_image,$(1),-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf $(2),$(or $(3),64))
+uefi_go_image = $(call uefi_image,$(1),-video $(or $(4),$(VIDEO)) -payload nucleus=$(BUILD)/nucleus.disk.elf $(2),$(or $(3),64))
+# W51-S02: the sticks for real PCs ask for the monitor's own size (GOP's
+# EDID, else the firmware's mode, which real firmware sets to the panel's).
+# Their smokes tell QEMU the monitor is 1024x768 (STICK_EDID), so OVMF sets
+# that mode and their pixel checks hold.
+VIDEO_STICK ?= native
+STICK_EDID := -vga none -device VGA,edid=on,xres=1024,yres=768
 
 # W26-S01: OVMF runs the UEFI loader (tests/smoke/expect/boot_to_efi.txt);
 # skips without the ovmf package. S03: on to BURROW:NUCLEUS:OK, then again
 # with 2 GiB, where OVMF loads the loader near 2 GiB, above the identity map.
 # S04: go-uefi.img to the Go console (boot_to_go_uefi.txt), the screen at
 # GOP's mode, and a power-off through ACPI with no debug-exit device.
+# W51-S02: go-uefi-native.img on a VGA whose EDID says 1600x900.
 OVMF_ENV = OVMF_CODE="$(OVMF_CODE)" OVMF_VARS="$(OVMF_VARS)" QEMU="$(QEMU)"
-uefi-smoke: $(BUILD)/uefi.img $(BUILD)/go-uefi.img
+uefi-smoke: $(BUILD)/uefi.img $(BUILD)/go-uefi.img $(BUILD)/go-uefi-native.img
 	@if [ ! -f "$(OVMF_CODE)" ] || [ ! -f "$(OVMF_VARS)" ]; then echo "UEFI SMOKE SKIP (no $(OVMF_CODE): apt install ovmf)"; else \
 	$(OVMF_ENV) tests/smoke/smoke.sh $(BUILD)/uefi.img tests/smoke/expect/boot_to_efi.txt 60 && \
 	MEM=2G $(OVMF_ENV) tests/smoke/smoke.sh $(BUILD)/uefi.img tests/smoke/expect/boot_to_efi.txt 60 && \
 	MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) tests/smoke/smoke.sh $(BUILD)/go-uefi.img \
 		tests/smoke/expect/boot_to_go_uefi.txt 120 tests/smoke/keys/boot_to_go_uefi.keys && \
+	MEM=$(GO_MEM) POWEROFF=acpi QEMU_EXTRA="-vga none -device VGA,edid=on,xres=1600,yres=900" $(OVMF_ENV) \
+		tests/smoke/smoke.sh $(BUILD)/go-uefi-native.img tests/smoke/expect/boot_to_go_uefi_native.txt 120 \
+		tests/smoke/keys/boot_to_go_uefi_native.keys && \
 	$(MAKE) --no-print-directory uefi-smoke-doom uefi-smoke-net uefi-smoke-usb; fi
 
 # W26-S05: the demos under OVMF, each skipping without its ports: Doom on
@@ -394,7 +410,7 @@ usb-desktop-smoke-run: $(BUILD)/burrow-usb.img
 		EXPECT=tests/smoke/expect/usb-desktop.txt tests/smoke/unix-desktop.sh $(BUILD) $(OUT)/usb-desktop.img - 900
 usb-initrd-smoke: $(BUILD)/burrow-initrd-usb.img
 	cp $(BUILD)/burrow-initrd-usb.img $(OUT)/usb-initrd-test.img
-	SMOKE_NAME=usb-initrd MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
+	SMOKE_NAME=usb-initrd MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID) $(STICK_EDID)" \
 		tests/smoke/smoke.sh $(OUT)/usb-initrd-test.img tests/smoke/expect/usb-initrd.txt 240 tests/smoke/keys/usb-initrd.keys
 
 # W27-S05: make usb-initrd writes build/burrow-initrd-usb.img, a first "does
@@ -412,7 +428,7 @@ $(BUILD)/kargs-hwreport.txt: | $(BUILD)
 	echo hwreport > $@
 GO_USB_INITRD_PAYLOADS = -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd-usb.tar -payload kargs=$(BUILD)/kargs-hwreport.txt
 $(BUILD)/burrow-initrd-usb.img: $(UEFI_PARTS) $(BUILD)/initrd-usb.tar $(BUILD)/kargs-hwreport.txt
-	$(call uefi_go_image,burrow-initrd-usb,$(GO_USB_INITRD_PAYLOADS),96)
+	$(call uefi_go_image,burrow-initrd-usb,$(GO_USB_INITRD_PAYLOADS),96,$(VIDEO_STICK))
 	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): the boot partition, with busybox and Doom in the initrd"
 usb-initrd: $(BUILD)/burrow-initrd-usb.img
 
@@ -719,7 +735,7 @@ keys-lint:
 UNIT_SRC := tests/unit/c/test_main.c $(wildcard tests/unit/c/test_*.c) \
 	$(filter-out common/serial.c,$(COMMON_C)) \
 	loader/manifest.c loader/memmap.c loader/palloc.c \
-	loader/image.c loader/elf_load.c loader/vmsetup.c loader/efi/efimap.c loader/efi/gopmode.c loader/efi/textlog.c \
+	loader/image.c loader/elf_load.c loader/vmsetup.c loader/efi/efimap.c loader/efi/gopmode.c loader/efi/edid.c loader/efi/textlog.c \
 	nucleus/pmm.c nucleus/regions.c nucleus/go_stack.c nucleus/acpi.c nucleus/fbdesc.c nucleus/lattrace.c nucleus/irqroute.c nucleus/golog.c nucleus/drclean.c nucleus/smt.c nucleus/chacha.c nucleus/cgsched.c nucleus/slotbits.c
 UNIT_SRC := $(sort $(UNIT_SRC))
 
@@ -1382,7 +1398,7 @@ USB_ALL_EMU := $(if $(wildcard $(BUILD)/emu-root/bin/xfreerdp),$(BUILD)/emu-data
 $(BUILD)/kargs-all.txt: | $(BUILD)
 	echo login net=dhcp > $@
 $(BUILD)/go-all-uefi.img: $(UEFI_PARTS) $(BUILD)/initrd.tar $(BUILD)/kargs-all.txt
-	$(call uefi_go_image,go-all-uefi,-payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-all.txt)
+	$(call uefi_go_image,go-all-uefi,-payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-all.txt,,$(VIDEO_STICK))
 # W42-S07: the stick's partitions after its boot partition, also the tether
 # demo's (the same stick with a boot partition asking for RNDIS)
 USB_ALL_PARTS = -part "Burrow root=$(BUILD)/usb-all-root.img" \
@@ -1428,16 +1444,16 @@ usb-mine: $(USB_MINE_IMG)
 # keyboard), every program found and four of them run (not in make test).
 usb-all-smoke: $(USB_ALL_IMG)
 	cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img
-	SMOKE_NAME=usb-all MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
+	SMOKE_NAME=usb-all MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID) $(STICK_EDID)" \
 		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all.txt 600 tests/smoke/keys/usb-all.keys
 	@if [ -n "$(USB_ALL_GCC)" ] && [ -n "$(USB_ALL_PYDYN)" ]; then \
 		cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img && \
-		SMOKE_NAME=usb-all-gcc MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
+		SMOKE_NAME=usb-all-gcc MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID) $(STICK_EDID)" \
 		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-gcc.txt 600 tests/smoke/keys/usb-all-gcc.keys; \
 	else echo "USB ALL GCC SKIP (make gcc python-dyn puts the compiler on the stick)"; fi
 	@if [ -n "$(USB_ALL_NODE)" ]; then \
 		cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img && \
-		SMOKE_NAME=usb-all-node MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID)" \
+		SMOKE_NAME=usb-all-node MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID) $(STICK_EDID)" \
 		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-node.txt 600 tests/smoke/keys/usb-all-node.keys; \
 	else echo "USB ALL NODE SKIP (make node puts Node on the stick)"; fi
 run-usb-all: $(USB_ALL_IMG) $(BUILD)/run-ovmf-vars.fd

@@ -38,6 +38,7 @@ TEST(lattrace_sums_the_steps); TEST(lattrace_skips_bad_stamps);
 TEST(fbdesc_vbe_modes); TEST(fbdesc_refusals); TEST(fbdesc_gop_and_sources);
 TEST(golog_short_output_whole); TEST(golog_head_and_tail); TEST(golog_tail_without_a_gap);
 TEST(gopmode_formats); TEST(gopmode_pick_and_fill);
+TEST(edid_preferred_size);
 TEST(textlog_replays_lines); TEST(textlog_splits_long_lines); TEST(textlog_wraps_to_a_whole_line);
 TEST(textgrid_lines); TEST(textgrid_controls);
 TEST(fbcon_draws_glyphs); TEST(fbcon_rgb565_and_scale); TEST(fbcon_tee_keeps_early_lines);
@@ -92,6 +93,7 @@ int main(void) {
     puts("[fbdesc]");   RUN(fbdesc_vbe_modes); RUN(fbdesc_refusals); RUN(fbdesc_gop_and_sources);
     puts("[golog]");    RUN(golog_short_output_whole); RUN(golog_head_and_tail); RUN(golog_tail_without_a_gap);
     puts("[gopmode]");  RUN(gopmode_formats); RUN(gopmode_pick_and_fill);
+    puts("[edid]");     RUN(edid_preferred_size);
     puts("[textlog]");  RUN(textlog_replays_lines); RUN(textlog_splits_long_lines); RUN(textlog_wraps_to_a_whole_line);
     puts("[textgrid]"); RUN(textgrid_lines); RUN(textgrid_controls);
     puts("[fbcon]");    RUN(fbcon_draws_glyphs); RUN(fbcon_rgb565_and_scale); RUN(fbcon_tee_keeps_early_lines);

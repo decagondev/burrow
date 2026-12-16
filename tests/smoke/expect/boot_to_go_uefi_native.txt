@@ -1,0 +1,16 @@
+# Ordered markers for go-uefi-native.img (go-uefi.img asking for the
+# monitor's own size, -video native) booted by OVMF on a VGA whose EDID
+# says 1600x900 (make uefi-smoke, W51-S02). Append-only. OVMF installs no
+# EDID protocol but sets the preferred mode itself, so the loader keeps the
+# firmware's mode, and every later stage takes it.
+BURROW:EFI:OK
+[efi] screen: native:
+, 1600x900x32 pitch 6400 at
+[efi] jumping to nucleus
+[nucleus] screen: text on the gop framebuffer
+BURROW:NUCLEUS:OK
+BURROW:GO:OK goroutine says 42
+1600x900x32 linear framebuffer at
+[console] INFO: ready: type on the keyboard
+burrow> poweroff
+[nucleus] acpi: powering off

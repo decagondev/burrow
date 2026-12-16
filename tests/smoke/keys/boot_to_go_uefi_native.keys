@@ -1,0 +1,8 @@
+# Typed into the Go console of go-uefi-native.img under OVMF (W51-S02):
+# QEMU's VGA says the monitor is 1600x900 (EDID), OVMF sets that mode, the
+# loader keeps it for "-video native"; the screen once the prompt is up,
+# then a power-off through ACPI.
+wait burrow>
+screendump build/screen-boot_to_go_uefi_native.ppm
+type poweroff
+key ret

@@ -181,6 +181,13 @@ struct efi_gop_mode {
     uint64_t frame_buffer_size;
 };
 
+/* EFI_EDID_ACTIVE_PROTOCOL and EFI_EDID_DISCOVERED_PROTOCOL (UEFI 2.10,
+ * 12.9.3) have this one shape (W51-S02). */
+struct efi_edid {
+    uint32_t size_of_edid;
+    uint8_t *edid;
+};
+
 struct efi_gop {
     efi_status (EFIAPI *query_mode)(struct efi_gop *self, uint32_t mode, uint64_t *size_of_info,
                                     struct efi_gop_mode_info **info);
@@ -197,6 +204,10 @@ struct efi_gop {
     { 0x09576E92, 0x6D3F, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B } }
 #define EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID \
     { 0x9042A9DE, 0x23DC, 0x4A38, { 0x96, 0xFB, 0x7A, 0xDE, 0xD0, 0x80, 0x51, 0x6A } }
+#define EFI_EDID_ACTIVE_PROTOCOL_GUID \
+    { 0xBD8C1056, 0x9F36, 0x44EC, { 0x92, 0xA8, 0xA6, 0x33, 0x7F, 0x81, 0x79, 0x86 } }
+#define EFI_EDID_DISCOVERED_PROTOCOL_GUID \
+    { 0x1C0C34F6, 0xD380, 0x41FA, { 0xA0, 0x49, 0x8A, 0xD0, 0x6C, 0x1A, 0x66, 0xAA } }
 #define EFI_ACPI_20_TABLE_GUID \
     { 0x8868E871, 0xE4F1, 0x11D3, { 0xBC, 0x22, 0x00, 0x80, 0xC7, 0x3C, 0x88, 0x81 } }
 #define EFI_ACPI_10_TABLE_GUID \

@@ -7,8 +7,9 @@ package main
 // keyboard's goroutine, which must never block, so a page is only queued
 // here and a goroutine of its own moves the view. Not while a program holds
 // the screen (/dev/fb0, KD_GRAPHICS): the key is then the program's. kargs
-// scrollback=<rows> sizes the history (0: none).
-// Docs: docs/04-plan/waves/WAVE-51-quality-of-life.md (S01).
+// scrollback=<rows> sizes the history (0: none). Since W51-S02 kargs
+// fontscale=<n> sets the console's font scale (gfx.ConsoleScale otherwise).
+// Docs: docs/04-plan/waves/WAVE-51-quality-of-life.md (S01, S02).
 
 import (
 	"os"
@@ -28,6 +29,18 @@ func scrollbackRows() int {
 		}
 	}
 	return gfx.DefaultScrollback
+}
+
+// fontScale is kargs fontscale='s scale (1 to 8), else gfx.ConsoleScale's.
+func fontScale(widthPx int) int {
+	for _, a := range os.Args[1:] {
+		if v, ok := strings.CutPrefix(a, "fontscale="); ok {
+			if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= 8 {
+				return n
+			}
+		}
+	}
+	return gfx.ConsoleScale(widthPx)
 }
 
 // serveScroll starts the goroutine that moves the view, and makes

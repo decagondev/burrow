@@ -117,6 +117,9 @@ func TestParseVideo(t *testing.T) {
 	if v, err := ParseVideo("1024x768x32"); err != nil || v.PitchBytes != 0 || v.BPP != 32 {
 		t.Fatalf("plain mode: %+v %v", v, err)
 	}
+	if v, err := ParseVideo("native"); err != nil || v.Width != 0 || v.Height != 0 || v.BPP != 32 {
+		t.Fatalf("native: %+v %v", v, err)
+	}
 	for _, bad := range []string{"", "1024x768", "1024x768x8", "0x768x32", "1024x768x32,4000", "1024x768x32,abc", "70000x768x32"} {
 		if _, err := ParseVideo(bad); err == nil {
 			t.Errorf("ParseVideo(%q) accepted", bad)

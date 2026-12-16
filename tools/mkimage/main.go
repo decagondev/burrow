@@ -28,7 +28,7 @@ func main() {
 	s2 := flag.String("stage2", "", "stage2 binary (<= 16 KiB)")
 	minMiB := flag.Int("min-mib", 4, "pad image to at least this many MiB")
 	inspect := flag.String("inspect", "", "print the manifest of an existing image and exit")
-	video := flag.String("video", "", "WxHxB[,pitch]: a \"video\" payload asking stage2 for that VBE mode (W21-S01)")
+	video := flag.String("video", "", "WxHxB[,pitch]: a \"video\" payload asking stage2 for that VBE mode (W21-S01); native: the monitor's own size, UEFI images only (W51-S02)")
 	efiApp := flag.String("efi-app", "", "W26: a static-PIE ELF to write as the PE32+ EFI application -o")
 	espDir := flag.String("esp-dir", "", "W26: write the boot partition's files (the -efi loader, the manifest, the payloads) into this directory")
 	efi := flag.String("efi", "", "W26: the EFI application -esp-dir puts at "+ESPLoaderPath)
@@ -59,6 +59,9 @@ func main() {
 	if *out == "" || *s1 == "" || *s2 == "" {
 		flag.Usage()
 		os.Exit(2)
+	}
+	if *video == VideoNative {
+		fail(fmt.Errorf("-video native is for UEFI images (-esp-dir): stage2's VBE has no such mode"))
 	}
 	stage1 := mustRead(*s1)
 	stage2 := mustRead(*s2)
