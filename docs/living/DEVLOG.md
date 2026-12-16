@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W50 done: everyday basics
+Did:       The wave-end suite (`test-par FULL=1 PAR_JOBS=2`, 218 jobs, 7 hours on a shared host) after go-uefi.img's boot partition grew to 64 MiB (the kernel and initrd outgrew 34). 17 jobs failed: BUG-0217 (xfreerdp read a freed zone name, a FreeRDP patch), sendkeys reading a half-written screen dump, the bash suite's host results holding an old BusyBox build date; the other 13 passed alone (load).
+Surprise:  W50's only real regression was in a port, not the kernel: `/etc/localtime` on every root sent FreeRDP down a path where musl's unmapping shows and Linux's address reuse hides.
+Learned:   A new file every root gets is a change to every program's start-up; the wave-end suite is where that shows.
+Next:      The owner's stick (`make usb-mine`), then W51, Rust.
+Links:     BUG-0217, WAVE-50-everyday-basics.md
+
 ## 2026-12-16 — W50-S05: M50
 Did:       `make basics-demo-smoke`: ntpd's clock in London as date, python3 and node agree, cron's ticks rotated by logrotate, then burrow's dwm with the bar's clock, a notification, a screenshot copied as a PNG and the lock; the host checks the rotated log and the screenshot. ARCHITECTURE.md §7.35.
 Surprise:  Only test-side ones: node colours numbers on a terminal, sendkeys cannot type a tab, and under svc a shell's exit goes back to the kernel's console, not to a login prompt.

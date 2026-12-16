@@ -1,4 +1,4 @@
-# W50 Everyday basics  (M50)  — status: in progress
+# W50 Everyday basics  (M50)  — status: done
 
 Goal: the small things a daily machine has. The clock shows local time in a zone the user chose, set from the network and written back to the PC's clock. Jobs run on a schedule, and logs are rotated. The dwm session can copy and paste between programs, take screenshots, lock the screen, show notifications, and keep a status bar with the clock, CPU, memory, network and volume.
 
