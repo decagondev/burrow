@@ -317,14 +317,15 @@ $(BUILD)/uefi.img: $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/m
 	$(call uefi_image,uefi,-payload nucleus=$(BUILD)/nucleus.disk.elf)
 
 # W26-S04: go.img's UEFI twin, from the same payloads (the video request is
-# GOP's mode here).
+# GOP's mode here). W50: a 64 MiB boot partition like the other twins; the
+# kernel and initrd outgrew FAT32's 34 MiB smallest.
 $(BUILD)/go-uefi.img: $(BUILD)/efi/BOOTX64.EFI $(BUILD)/nucleus.disk.elf $(BUILD)/kernel.elf $(BUILD)/initrd.tar $(BUILD)/mkimage $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
-	$(call uefi_image,go-uefi,-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar)
+	$(call uefi_image,go-uefi,-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar,64)
 
 # W28-S01: go-uefi.img with kargs net=dhcp, for q35's own card in q35-smoke.
 $(BUILD)/go-uefi-dhcp.img: $(UEFI_PARTS) $(BUILD)/initrd.tar
 	echo net=dhcp > $(BUILD)/kargs-uefi-dhcp.txt
-	$(call uefi_image,go-uefi-dhcp,-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-uefi-dhcp.txt)
+	$(call uefi_image,go-uefi-dhcp,-video $(VIDEO) -payload nucleus=$(BUILD)/nucleus.disk.elf -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-uefi-dhcp.txt,64)
 
 # W26-S05: the other Go images' UEFI twins (go-busybox, go-doom, go-dev,
 # go-unix), each from its BIOS image's payload list (GO_*_PAYLOADS), the
