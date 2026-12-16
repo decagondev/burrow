@@ -570,8 +570,8 @@ Why: each port today is a whole data disk built on the host; updating one means 
 ## E64 Scheduled jobs and log rotation
 *Exit: jobs run at set times, and logs do not grow without end.* [W50 (the user, 2026-12-15, with E48 and E49); about half a slice]
 
-- [ ] E64.F01 As a user, I want busybox `crond` and `crontab` as an svc service with per-user crontabs, and `at`, so that jobs run on schedule.
-- [ ] E64.F02 As a user, I want `logrotate` (static for musl) run daily by cron over syslogd's and the services' logs, so that the root never fills with old logs.
+- [~] E64.F01 (`at` left for later: busybox has none) As a user, I want busybox `crond` and `crontab` as an svc service with per-user crontabs, and `at`, so that jobs run on schedule.
+- [x] E64.F02 As a user, I want `logrotate` (static for musl) run daily by cron over syslogd's and the services' logs, so that the root never fills with old logs.
 
 ## E65 Fonts, Unicode and locales
 *Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [unscheduled (the user, 2026-12-13); about 1-2 slices]

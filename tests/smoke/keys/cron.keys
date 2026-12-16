@@ -1,0 +1,42 @@
+# W50-S02 (make cron-smoke): go-svc.img on a test root; svc runs crond.
+# root's crontab (its logrotate line kept) gets a job at the minute two
+# minutes ahead, which writes the minute it ran; burrow's runs every minute as burrow; burrow may neither
+# read root's crontab nor edit another's; logrotate forced six times over
+# syslogd's file (rotate 4, delaycompress), syslogd writing on into the new
+# file; tests/smoke/cron-smoke.sh then checks the rotated files on the host.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type until svc status crond | grep -q running; do sleep 1; done; svc status crond | sed 's/ pid.*//'
+key ret
+wait crond running
+type M=$(date -d @$(( $(date +%s) + 120 )) +%M); (crontab -l; echo "$M * * * * echo ran \$(date +\%M) > /tmp/root-cron") | crontab - && echo "$M" > /tmp/want && crontab -l | sed 's/^/ta''b: /'
+key ret
+wait tab:
+type su burrow -c 'echo "* * * * * id -un > /tmp/burrow-cron" | crontab - && crontab -l | sed s/^/btab:/'
+key ret
+wait btab:*
+type su burrow -c 'cat /var/spool/cron/crontabs/root; crontab -u root -l; echo cron: re''fused'
+key ret
+wait cron: refused
+type until [ -s /tmp/burrow-cron ]; do sleep 2; done; echo "burrow job: $(cat /tmp/burrow-cron)"
+key ret
+wait burrow job: burrow
+type until [ -s /tmp/root-cron ]; do sleep 2; done; [ "$(cat /tmp/root-cron)" = "ran $(cat /tmp/want)" ] && echo cron: root''s job at its minute
+key ret
+wait cron: roots job at its minute
+type for i in 1 2 3 4 5 6; do logger -t rot line-$i; sleep 2; logrotate -f /etc/logrotate.conf || echo rot-failed; done; ls /var/log | sed 's/^/log: /'
+key ret
+wait log: messages.4.gz
+type logger -t rot after-rotation; sleep 2; grep -c after-rotation /var/log/messages | sed 's/^/fresh: /'
+key ret
+wait fresh: 1
+type crontab -l | grep -v root-cron | crontab - && su burrow -c 'crontab -r' && crontab -l | grep logrotate | sed 's/^/kep''t: /'; sync; echo cron: do''ne
+key ret
+wait cron: done
+type poweroff
+key ret

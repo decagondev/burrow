@@ -53,6 +53,8 @@ SPECIAL = {  # path: (mode, uid, gid)
     'usr/bin/Xorg': (0o104755, 0, 0),  # W32-S01: the same for Xorg 21.1 (/opt/x11/bin/X prefers it)
     'bin/newuidmap': (0o104755, 0, 0),  # W41-S08: set-uid root, as shadow-utils' helpers are (in /bin: login's PATH)
     'bin/newgidmap': (0o104755, 0, 0),
+    'var/spool/cron/crontabs': (0o040700, 0, 0),  # W50-S02: written by the set-uid crontab, read by crond
+    'var/spool/cron/crontabs/root': (0o100600, 0, 0),  # W50-S02: root's, with logrotate's daily run
 }
 # W41-S08: the ids a user may map into its user namespaces through
 # newuidmap and newgidmap (rootless podman's), as distributions give them
@@ -76,7 +78,8 @@ SUBIDS = 'burrow:100000:65536\n'
 # W43-S01: the GODATA disk's go.env and /opt/go/bin (the go command);
 # W45-S01: the JAVADATA (or JAVAMIN) disk's java.env and /opt/java/jdk/bin;
 # W45-S06: /opt/java/maven/bin (mvn) when the disk has Maven; W48-S01: the
-# DOTNETDATA disk's dotnet.env and /opt/dotnet (the dotnet muxer).
+# DOTNETDATA disk's dotnet.env and /opt/dotnet (the dotnet muxer); W50-S02:
+# /usr/sbin (logrotate) for root, as on Linux.
 PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env /opt/dotnet/dotnet.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
@@ -100,6 +103,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/java/maven/bin ] && PATH=$PATH:/opt/java/maven/bin
 [ -x /opt/dotnet/dotnet ] && PATH=$PATH:/opt/dotnet
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
+[ "$(id -u)" = 0 ] && PATH=$PATH:/usr/sbin
 export PATH
 d=/run/user/$(id -u)
 [ -d "$d" ] && [ -O "$d" ] && export XDG_RUNTIME_DIR="$d"
@@ -172,7 +176,7 @@ def merge(src, root):
 
 def tree(root, busybox, etc_src, xserver, player=False):
     for d in ['bin', 'etc', 'etc/dropbear', 'root', 'home/burrow', 'tmp', 'dev', 'mnt', 'usr/bin',
-              'run', 'var/log', 'var/www', 'var/lib/auditshipd', 'var/tmp']:  # W38-S06: what svc's services write
+              'run', 'var/log', 'var/www', 'var/lib/auditshipd', 'var/tmp', 'var/spool/cron/crontabs']:  # W38-S06: what svc's services write
         os.makedirs(os.path.join(root, d))
     with open(os.path.join(root, 'var/www/index.html'), 'w') as f:
         f.write('<html><body><p>svc: httpd serves this page</p></body></html>\n')

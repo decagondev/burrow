@@ -62,6 +62,10 @@ Every ext2 root has IANA's zones in `/usr/share/zoneinfo`. `/etc/localtime` link
 
 The PC's clock keeps UTC. root reads and sets it with busybox `hwclock -r` and `hwclock -u -w` (through `/dev/rtc0`, root's only). To take the time from the network, write the servers into `/etc/ntp.conf` (`server pool.ntp.org`, one line each) and run `svc start ntpd` (or restart): svc's `ntpd` service, with no capability but `CAP_SYS_TIME`, steps the clock, keeps it, and writes it back to the PC's clock, so the next boot starts from it. Without `/etc/ntp.conf` the service is absent.
 
+## Scheduled jobs and old logs (W50)
+
+svc runs busybox `crond`. Each user edits their own jobs with `crontab -e` (or `crontab file`, `crontab -l`, `crontab -r`), five time fields and a command as on Linux, run as that user in local time; `%` in a command is a newline unless written `\%`. busybox has no `at` and no `/etc/cron.d`. root's crontab already runs `logrotate /etc/logrotate.conf` every day at 03:17: `/var/log/messages` is rotated weekly and kept for four weeks, compressed from the second rotation. Rules for other logs go in `/etc/logrotate.d`; `logrotate -f /etc/logrotate.conf` (in root's `/usr/sbin`) rotates now. The audit log keeps its own rotation and must not be listed there.
+
 ## Processes and logs (W23)
 
 busybox's process tools read `/proc`: `ps`, `top` (CPU time is counted by the nucleus), `free`, `uptime`, `pidof`, `pgrep`, `pkill`, `killall`, `tty`, `df`, `mount` (it lists; mounting is not served), `fuser` and `lsof`. A process's `/proc/<pid>/fd`, `exe`, `cwd` and `maps` are readable by its own user and root only.

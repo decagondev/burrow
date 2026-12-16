@@ -1,0 +1,3 @@
+# root's crontab (W50-S02): logrotate every day at 03:17 local time, over
+# /etc/logrotate.conf (busybox crond has no /etc/cron.d); crontab -e edits it
+17 3 * * * /usr/sbin/logrotate /etc/logrotate.conf

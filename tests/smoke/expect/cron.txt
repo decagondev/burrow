@@ -1,0 +1,16 @@
+supervises /etc/svc
+login:
+crond running
+tab: 17 3 * * * /usr/sbin/logrotate /etc/logrotate.conf
+btab:* * * * * id -un > /tmp/burrow-cron
+cron: refused
+burrow job: burrow
+cron: roots job at its minute
+log: messages
+log: messages.1
+log: messages.2.gz
+log: messages.3.gz
+log: messages.4.gz
+fresh: 1
+kept: 17 3 * * * /usr/sbin/logrotate /etc/logrotate.conf
+cron: done

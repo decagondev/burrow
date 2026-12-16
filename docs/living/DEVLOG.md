@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W50-S02: cron and logrotate
+Did:       busybox `crond` and `crontab` under svc, root's crontab running logrotate (3.22 with popt, static, `scripts/logrotate.sh`) daily, `/usr/sbin` in root's PATH, and `make cron-smoke`.
+Surprise:  crond first looked for `/crontabs`: busybox's allnoconfig leaves string options empty, and `oldconfig` keeps them so. And `FEATURE_CROND_D` is crond's `-d` flag, not `/etc/cron.d`, which busybox's crond does not read at all.
+Learned:   Read a busybox option's help text before trusting its name.
+Next:      W50-S03, copy, screenshots and a lock in dwm.
+Links:     WAVE-50-everyday-basics.md
+
 ## 2026-12-16 — W50-S01: local time
 Did:       IANA's zones on every ext2 root (`scripts/tzdata.sh`), `mkroot.py --tz` (UTC, the sticks `Europe/London`), `tzset`, busybox ntpd as svc's `ntpd` service, `/dev/rtc0` for `hwclock`, `adjtimex`/`clock_adjtime`, and `make time-smoke`.
 Surprise:  busybox ntpd dies at its first update without `adjtimex`, which `ntpd -q` (W37) never reached; Burrow had no such call. And `tzdata.sh` first wrote its zones into a temporary directory: zic's `-d` was relative after a `cd`.

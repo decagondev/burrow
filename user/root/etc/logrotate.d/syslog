@@ -1,0 +1,11 @@
+# syslogd's file (W50-S02): busybox syslogd opens /var/log/messages again
+# within a second of it being moved, so no signal is needed
+/var/log/messages {
+	weekly
+	rotate 4
+	compress
+	delaycompress
+	missingok
+	notifempty
+	create 0640 root root
+}
