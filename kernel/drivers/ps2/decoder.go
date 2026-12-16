@@ -41,6 +41,7 @@ var extended = map[byte]string{
 	0x1C: "\r", 0x35: "/",
 	0x48: "\x1b[A", 0x50: "\x1b[B", 0x4D: "\x1b[C", 0x4B: "\x1b[D",
 	0x47: "\x1b[H", 0x4F: "\x1b[F", 0x53: "\x1b[3~",
+	0x52: "\x1b[2~", 0x49: "\x1b[5~", 0x51: "\x1b[6~", // Insert, PageUp, PageDown as Linux's console (W51-S01)
 }
 
 // Encode is the inverse of Feed for one character: the set 1 bytes a

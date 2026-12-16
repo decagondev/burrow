@@ -64,7 +64,9 @@ func startScreen() *gfx.Console {
 	fb.DrawText(24, 18, "Burrow", titleInk, titleScale)
 	fb.DrawText(24+7*gfx.CellW*titleScale, 18+(gfx.GlyphH-1)*titleScale-gfx.GlyphH*2,
 		"files and pixels from Go", titleInk, 2)
-	return gfx.NewConsole(fb, image.Rect(0, bandHeight, fb.Width, fb.Height), consoleText, textInk, textPaper)
+	con := gfx.NewConsole(fb, image.Rect(0, bandHeight, fb.Width, fb.Height), consoleText, textInk, textPaper)
+	con.SetScrollback(scrollbackRows()) // W51-S01: Shift+PageUp (screenscroll.go)
+	return con
 }
 
 // screenOut is the on-screen console. It stands aside while a program
@@ -76,6 +78,8 @@ type screenOut struct {
 	con          *gfx.Console
 	fb, graphics bool
 	held         bool
+	heldNow      atomic.Bool  // held, read without the lock by the keyboard (screenscroll.go)
+	pages        chan int     // Shift+PageUp/PageDown, queued (screenscroll.go)
 	reply        func([]byte) // the console's answers to queries, typed back (W34-S04)
 }
 
@@ -130,6 +134,7 @@ func (s *screenOut) set(change func()) {
 		return
 	}
 	s.held = held
+	s.heldNow.Store(held)
 	if fb := bga.Screen(); held && fb != nil {
 		fb.Fill(image.Rect(0, 0, fb.Width, fb.Height), gfx.RGB(0, 0, 0)) // a blank screen for the program
 	}

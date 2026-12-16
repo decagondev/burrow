@@ -1,11 +1,11 @@
-# W51 Quality of life  (M51)  — status: planned
+# W51 Quality of life  (M51)  — status: in progress
 
 Goal: a real PC that is pleasant to use and test on. The screen uses the monitor's own resolution with a font scaled to it. A boot log that scrolled away can be scrolled back, and the last five boots' logs are on the root. Doom in X keeps the keyboard. `burrowfetch` sums the machine up, and btop shows what it is doing.
 
 Why now (the user, 2026-12-16): a short wave after W50 and before choosing between Rust (E42) and the short backlog groups (E50, E55, E56, E62, E65). It takes the open items of E32, Quality of life and faster tests. E32.F04 (`TERM=linux` on the console) was done in W34-S04 and is closed here. About 5 slices.
 
 Where we start (after W50):
-- **The console:** `gfx.Console` keeps a grid of cells and redraws changed rows from a copy in memory (BUG-0112). Its VT100 subset is in `gfx/vt.go`. The font is the hand-drawn 5x8 in a 6x10 cell (`gfx/font.go`, with a C copy in `common/font5x8.c` checked by `cfont_test.go`), giving 170x76 cells at 1024x768. ASCII only: each byte of a UTF-8 character draws as the box glyph. There is no scrollback.
+- **The console:** `gfx.Console` keeps a grid of cells and redraws changed rows from a copy in memory (BUG-0112). Its VT100 subset is in `gfx/vt.go`. The font is the hand-drawn 5x8 in a 6x10 cell (`gfx/font.go`, with a C copy in `common/font5x8.c` checked by `cfont_test.go`), drawn at scale 2 below the 96-pixel title band: 12x20-pixel cells, 85x33 of them at 1024x768. ASCII only: each byte of a UTF-8 character draws as the box glyph. There is no scrollback.
 - **The screen:** the Go images ask for `VIDEO ?= 1024x768x32`. The UEFI loader sets the first GOP mode that fits (`loader/efi/gop.c`, with the pure part in `gopmode.c`). Without a fitting mode, the firmware's mode stays. On a 1920x1080 monitor the E73 draws 1024x768, scaled and blurred by the monitor.
 - **The kernel's log:** `klog.Ring` keeps the last 512 lines for `dmesg` and the boot report (BUG-0077). Nothing is written to disk. `/var/log` exists on every ext2 root, and the hardware report already writes `/var/log/hw.txt`.
 - **Doom in X:** `user/x11/doom/doomgeneric_x11.c` never grabs the keyboard (BUG-0083).
@@ -16,18 +16,20 @@ Design (proposed, and taken with the user's answers at the end):
 - **New programs:** `burrowfetch` is Burrow's own C program, in the initrd's `/bin` so every image has it. btop is ported static with W30's cross GCC onto DEVDATA (`scripts/btop.sh`, `make btop`), pinned by sha256 like the other ports.
 - **Tests as before:** host tests first, then smokes typed into a boot with pixel checks, on four CPUs and on one.
 
-### [ ] W51-S01 Scrollback on the screen console (E32.F02)
-- **The history:** `gfx.Console` keeps the lines that scroll off the top, 2,000 rows of cells by default, set by kargs `scrollback=<rows>` with 0 to turn it off. Memory is cells, not pixels, so 2,000 rows at 170 columns is about 1.3 MB.
+### [x] W51-S01 Scrollback on the screen console (E32.F02)
+- **The history:** `gfx.Console` keeps the lines that scroll off the top, 2,000 rows of cells by default, set by kargs `scrollback=<rows>` with 0 to turn it off. Memory is cells, not pixels: 2,000 rows of 85 cells is about 1.4 MB.
 - **Keys:** Shift+PageUp and Shift+PageDown move half a screen, as on Linux. The kernel takes them in the screen console's key path, so they never reach the terminal or the program. Any other key, or new output, returns to the bottom.
-- **Not while a program owns the screen:** with `KD_GRAPHICS`, an open `/dev/fb0`, or X running, the keys pass through untouched. A full-screen program's own redraws (vi, nvim) are pushed into the history like any scrolled line, as on Linux's console.
+- **Not while a program owns the screen:** with `KD_GRAPHICS`, an open `/dev/fb0`, or X running, the keys pass through untouched. Only lines that scroll off the top of the main screen are kept: a scrolling region, deleted lines and the alternate screen (vi, nvim, less) are not.
 - **Proof:**
   - `gfx` table tests: lines kept in order, the limit honoured, the view moving and returning, a clear-screen (`ESC [ 2 J`) kept, a resize.
   - A smoke on go-busybox.img: 300 numbered lines printed; Shift+PageUp brings back line 1's screen, checked by pixel; a key returns to the bottom.
 
+- **Done 2026-12-16:** `kernel/gfx/scrollback.go` (a ring of rows of cells, `SetScrollback`, `ScrollView`; a line feed at the screen's bottom keeps the top row, nothing else does; output returns the view first) with `scrollback_test.go` (order, limit, the view's pixels against a console that printed the same rows, returning, the alternate screen and regions left out); `kernel/vt/scrollkeys.go` picks Shift+PageUp/PageDown out of scancodes; `vtKeys` hands them to `screenOut.scrollView` (`cmd/kernel/screenscroll.go`), which queues a page for a goroutine of its own and declines while a program holds the screen; kargs `scrollback=`. The decoder now types PageUp, PageDown and Insert as Linux's console does (`ESC [5~`, `6~`, `2~`); before, they typed nothing. `make scrollback-smoke` (in `make test`; `keys/scrollback.keys`, `expect/scrollback.txt` and `.screen`) passes on four CPUs and one. The history starts again when a program that held the screen lets go (the console is made afresh, as before).
+
 ### [ ] W51-S02 The monitor's native resolution (E32.F03)
 - **The mode:** a video request of `native` (`mkimage -video native`). The UEFI loader asks GOP's EDID protocols (`EFI_EDID_ACTIVE_PROTOCOL`, else `EFI_EDID_DISCOVERED_PROTOCOL`) for the preferred timing. It sets the GOP mode of that size if the firmware lists one. Otherwise it takes the largest listed mode no bigger than the EDID's size, and failing that keeps the firmware's mode. The choice is in the pure `gopmode.c`, with unit tests over made-up mode lists and EDID blocks. The BIOS path keeps its fixed VBE mode.
 - **`VIDEO_UEFI ?= native`** for the UEFI images and the sticks (`usb-all`, `usb-mine`, `usb-initrd`). The BIOS images and every smoke keep their fixed modes, so the expect files and pixel checks are unchanged.
-- **A scaled font:** the console draws each glyph at an integer scale, 1 below 1600 pixels wide and 2 from there, so 1920x1080 gives 160x54 cells. kargs `fontscale=N` overrides it. The loader's and the nucleus's lines (`common/textgrid.c`) use the same rule, so the early boot is readable too.
+- **A scaled font:** the console keeps its scale of 2 up to 2,559 pixels wide (1920x1080 gives 160x49 cells below the band) and takes the width divided by 1,280 above that (3 at 3840 wide). kargs `fontscale=N` overrides it. The loader's and the nucleus's lines (`common/textgrid.c`) use the same rule, so the early boot is readable too.
 - **Programs follow on their own:** `/dev/fb0`, Xorg's fbdev driver, Qt's linuxfb and SDL's burrowfb read the mode they are given. `fb-smoke` already checks an odd mode and pitch.
 - **Proof:**
   - C unit tests of the choice.

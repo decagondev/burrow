@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W51-S01: scrollback on the screen console
+Did:       Planned W51, quality of life (E32's open items; the user chose native resolution in, btop only, five boots' logs kept). S01: the screen console keeps 2,000 rows that scroll off its top (`gfx/scrollback.go`), Shift+PageUp and Shift+PageDown move the view half a screen (`vt/scrollkeys.go`, `cmd/kernel/screenscroll.go`), output returns it; `make scrollback-smoke`.
+Surprise:  PageUp, PageDown and Insert typed nothing on the console at all: the decoder had no entry for them. They now send Linux's sequences, so less and vi page on the console too. And the console was already at scale 2, which changes S02's font rule.
+Learned:   The keyboard's IRQ goroutine must not wait for the console's lock, so the scroll is queued and drawn by a goroutine of its own, the same shape as the console's answers to queries (W34-S04).
+Next:      S02, the monitor's native resolution from GOP's EDID.
+Links:     WAVE-51-quality-of-life.md, PIT-210
+
 ## 2026-12-16 — W50 done: everyday basics
 Did:       The wave-end suite (`test-par FULL=1 PAR_JOBS=2`, 218 jobs, 7 hours on a shared host) after go-uefi.img's boot partition grew to 64 MiB (the kernel and initrd outgrew 34). 17 jobs failed: BUG-0217 (xfreerdp read a freed zone name, a FreeRDP patch), sendkeys reading a half-written screen dump, the bash suite's host results holding an old BusyBox build date; the other 13 passed alone (load).
 Surprise:  W50's only real regression was in a port, not the kernel: `/etc/localtime` on every root sent FreeRDP down a path where musl's unmapping shows and Linux's address reuse hides.

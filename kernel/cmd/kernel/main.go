@@ -164,7 +164,10 @@ func main() {
 	if screen := startScreen(); screen != nil {
 		so := &screenOut{con: screen}
 		so.answerTo(&keys.term) // ESC [ 5 n and 6 n answered (W34-S04)
-		out.Add(so)             // the console on serial and on screen
+		so.serveScroll()        // W51-S01: Shift+PageUp and PageDown
+		scroll := so.scrollView
+		keys.view.Store(&scroll)
+		out.Add(so) // the console on serial and on screen
 		cols, rows = screen.Size()
 		keys.vt.Graphics = so.holdGraphics
 		if err := registerFB0(dev, so); err != nil {

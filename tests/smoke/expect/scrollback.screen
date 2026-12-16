@@ -1,0 +1,13 @@
+# Pixels of the screen console's history (W51-S01, tests/smoke/keys/
+# scrollback.keys). Append-only. The console's text starts at y=96 in 12x20
+# cells (scale 2); (1, 100) is the left of '#''s full third row in the top
+# cell: ink (#e6e6e6) on a #### line, paper (#1e1e28) on an empty one.
+size  build/screen-scrollback-back.ppm 1024 768
+# moved back 160 rows: the top rows are lines 110.. (####)
+pixel build/screen-scrollback-back.ppm 1 100 #e6e6e6
+pixel build/screen-scrollback-back.ppm 1 600 #e6e6e6
+# moved forward again: the live screen's top row is an empty line
+pixel build/screen-scrollback-live.ppm 1 100 #1e1e28
+pixel build/screen-scrollback-live.ppm 1 600 #1e1e28
+# moved back, then a line typed: the live screen again
+pixel build/screen-scrollback-typed.ppm 1 100 #1e1e28

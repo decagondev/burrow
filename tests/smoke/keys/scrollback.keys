@@ -1,0 +1,31 @@
+# The screen console's history (W51-S01, E32.F02) on go-busybox.img: the
+# screen is cleared, 150 lines of #### and 150 empty ones printed, then
+# Shift+PageUp ten times (16 rows each, half of the 33) shows lines 110 to
+# 142, all ####; Shift+PageDown ten times shows the live screen again (its
+# top row empty); moved back once more, a typed key returns the view to
+# the bottom. Pixels in tests/smoke/expect/scrollback.screen.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type printf '\033[H\033[J'; seq 150 | sed s/.*/####/; seq 150 | tr -d 0-9; echo sb''end
+key ret
+wait sbend
+key shift-pgup 10
+waitpixel 1 100 #e6e6e6
+screendump build/screen-scrollback-back.ppm
+key shift-pgdn 10
+waitpixel 1 100 #1e1e28
+screendump build/screen-scrollback-live.ppm
+key shift-pgup 10
+waitpixel 1 100 #e6e6e6
+type echo back''again
+key ret
+wait backagain
+waitpixel 1 100 #1e1e28
+screendump build/screen-scrollback-typed.ppm
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

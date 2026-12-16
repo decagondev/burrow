@@ -37,6 +37,7 @@ type Console struct {
 	alt               *screenCopy // the main screen while the alternate one shows
 	vt                vtParser
 	reply             func([]byte) // answers to queries (vt.go's DSR); nil: none
+	sb                scrollback   // rows scrolled off the top (scrollback.go, W51-S01)
 }
 
 // SetReply gives the console a way to answer a program's queries (W34-S04:
@@ -67,7 +68,8 @@ func NewConsole(fb *Framebuffer, area image.Rectangle, scale int, fg, bg Color) 
 		panic("gfx: the console's copy of its area: " + err.Error()) // fb's own format passed New
 	}
 	c := &Console{fb: mem, screen: fb, area: area, scale: scale, defFG: fg, defBG: bg, fg: fg, bg: bg,
-		cols: area.Dx() / (CellW * scale), rows: area.Dy() / (CellH * scale), cursorOn: true}
+		cols: area.Dx() / (CellW * scale), rows: area.Dy() / (CellH * scale), cursorOn: true,
+		sb: scrollback{max: DefaultScrollback}}
 	c.cells = make([]cell, c.cols*c.rows)
 	c.top, c.bottom = 0, c.rows-1
 	c.clearCells(0, len(c.cells))
@@ -113,6 +115,7 @@ func (c *Console) Write(p []byte) (int, error) {
 	if c.cols == 0 || c.rows == 0 {
 		return len(p), nil
 	}
+	c.toBottom() // output shows the live screen, as on Linux's console
 	c.drawCursor(false)
 	for _, b := range p {
 		c.put(b)
@@ -178,14 +181,17 @@ func (c *Console) colours() (Color, Color) {
 func (c *Console) lineFeed() {
 	switch {
 	case c.row == c.bottom:
+		c.keep(c.top, 1) // a line scrolled off the top goes to the history
 		c.scrollUp(c.top, c.bottom, 1)
 	case c.row < c.rows-1:
 		c.row++
 	}
 }
 
-func (c *Console) drawCell(col, row int) {
-	cl := c.cells[row*c.cols+col]
+func (c *Console) drawCell(col, row int) { c.drawCellValue(col, row, c.cells[row*c.cols+col]) }
+
+// drawCellValue draws cl at a cell of the area (the screen's or the history's).
+func (c *Console) drawCellValue(col, row int, cl cell) {
 	cw, ch := CellW*c.scale, CellH*c.scale
 	c.fb.DrawGlyph(col*cw, row*ch, cl.ch, cl.fg, int64(cl.bg), c.scale)
 	c.dirty(row, row+1)

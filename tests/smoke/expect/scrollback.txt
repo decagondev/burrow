@@ -1,0 +1,5 @@
+# Ordered markers for the screen console's scrollback (W51-S01,
+# tests/smoke/keys/scrollback.keys). Append-only.
+burrow> run /bin/busybox sh
+sbend
+backagain
