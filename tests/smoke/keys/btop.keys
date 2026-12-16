@@ -1,0 +1,80 @@
+# btop on Burrow (W51-S04, make btop-smoke): burrow logs in on the screen
+# console of go-unix.img (a fresh ext2 root; DEVDATA at /opt/dev; the X
+# disk). A busy loop named yes is started (bash spinning in user space: a
+# real yes spends its time in write calls, which Burrow does not bill to
+# it, so btop would show it at 0% beside itself and the top row could be
+# btop), btop shows the processes filtered to
+# it in its 16-colour tty mode with the console's box characters (a
+# screendump), the loop is selected and killed from btop with k and Enter,
+# and the shell finds it gone (each key 4 s after the last: btop takes one
+# read as one key, and on one CPU beside the loop three keys a second apart
+# can come in one read). Then startx: the same in st under dwm with
+# UTF-8 graphs. Expect file: tests/smoke/expect/btop.txt; pixels:
+# tests/smoke/expect/btop.screen.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+# (lines kept short: a line longer than the console wraps, and its echo no
+# longer matches what was typed)
+type (exec -a yes bash -c 'while :;do :;done')& B=$!
+key ret
+wait 5.3$
+type echo btop-smo''ke: busy $TERM
+key ret
+wait btop-smoke: busy linux
+# echocheck: off
+type btop -t --force-utf -f yes -u 500
+key ret
+sleep 8
+screendump build/screen-btop-console.ppm
+key down
+sleep 4
+key k
+sleep 4
+key ret
+sleep 4
+key q
+sleep 2
+# echocheck: on
+type kill -0 $B && echo btop-smo''ke: alive || echo btop-smo''ke: killed
+key ret
+wait btop-smoke: killed
+type M='btop-smo''ke: st u''p'; S=st-256color; echo 'dwm &' > ~/.xinitrc
+key ret
+wait 5.3$
+type echo "(xfocus -w -t 120 $S&&echo $M)>/dev/tty1&" >> ~/.xinitrc
+key ret
+wait 5.3$
+type echo 'exec st' >> ~/.xinitrc; startx
+key ret
+wait btop-smoke: st up
+sleep 3
+# keyslint: typed into X
+type (exec -a yes bash -c 'while :; do :; done') & B=$!; btop --force-utf -f yes -u 500; kill -0 $B 2>/dev/null || echo btop-smo''ke: killed in st > /dev/tty1
+key ret
+sleep 8
+screendump build/screen-btop-st.ppm
+key down
+sleep 4
+key k
+sleep 4
+key ret
+sleep 4
+key q
+wait btop-smoke: killed in st
+# keyslint: typed into X
+type exit
+key ret
+wait startx: done
+type echo btop-smo''ke: done
+key ret
+wait btop-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

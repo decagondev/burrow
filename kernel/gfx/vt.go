@@ -143,6 +143,10 @@ func (c *Console) csi(final byte, p []int, private bool) {
 		c.col = clamp(col+arg(p, 0, 1), 0, c.cols-1)
 	case 'D':
 		c.col = clamp(col-arg(p, 0, 1), 0, c.cols-1)
+	case 's': // save the cursor, as ESC 7 (Linux's console; btop's dialogs)
+		c.savedCol, c.savedRw = c.col, c.row
+	case 'u': // restore it, as ESC 8
+		c.col, c.row = c.savedCol, c.savedRw
 	case 'G':
 		c.col = clamp(arg(p, 0, 1)-1, 0, c.cols-1)
 	case 'd':
@@ -252,11 +256,13 @@ func (c *Console) altScreen(on bool) {
 	switch {
 	case on && c.alt == nil:
 		c.alt = &screenCopy{append([]cell(nil), c.cells...), c.col, c.row}
+		c.altShown.Store(true)
 		c.erase(0, len(c.cells))
 	case !on && c.alt != nil:
 		copy(c.cells, c.alt.cells)
 		c.col, c.row = c.alt.col, c.alt.row
 		c.alt = nil
+		c.altShown.Store(false)
 		c.redraw()
 	}
 }

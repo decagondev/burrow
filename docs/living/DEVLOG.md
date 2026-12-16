@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W51-S04: btop and UTF-8 on the console
+Did:       btop 1.4.8 static on DEVDATA with its census (41 calls) and `make btop-smoke`; the console decodes UTF-8 and draws box, block and braille characters from the cell.
+Surprise:  btop needed nothing from the kernel it lacked, yet three console bugs hid behind it: the serial drainer's yields (BUG-0218), keys in pieces (BUG-0220) and every console write waiting for COM1 (BUG-0221). Each looked like a btop hang until a screendump per key, then `strace -T` on Burrow, then a SysRq dump narrowed it.
+Learned:   A full-screen program's serial copy is noise: on the alternate screen it may be left out, and nothing a test reads is ever written there.
+Next:      S05, M51.
+Links:     WAVE-51-quality-of-life.md, BUG-0218, BUG-0220, BUG-0221, BUG-0219 (open: the Athlon's panic)
+
 ## 2026-12-16 — W51-S03: boot logs, Doom's keyboard and burrowfetch
 Did:       `/var/log/boot.log` with the nucleus's lines first (`nulog.c`, `nu_klog_read`), five boots kept, kargs `bootlog=off`; Doom in X grabs the keyboard while it has the focus (BUG-0083); `burrowfetch`.
 Surprise:  The power-off's own log line came after the last sync, so it could never reach a file: it is logged first now.

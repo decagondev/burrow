@@ -22,7 +22,7 @@ func lines(c *Console) []string {
 	defer c.mu.Unlock()
 	out := make([]string, c.rows)
 	for r := 0; r < c.rows; r++ {
-		b := make([]byte, c.cols)
+		b := make([]rune, c.cols)
 		for col := 0; col < c.cols; col++ {
 			b[col] = c.cells[r*c.cols+col].ch
 		}
@@ -194,4 +194,12 @@ func TestStringsSwallowed(t *testing.T) {
 	c, _ := term(t, 20, 3)
 	c.Write([]byte("a\x1bP+q4D73\x1b\\b\x1bP$qm\x1b\\c\x1b_x\x1b\\d\x1b^y\x1b\\e\x1bXz\x1b\\f"))
 	want(t, c, "abcdef")
+}
+
+// TestSaveRestoreCursorCSI: ESC [ s and ESC [ u save and restore the cursor
+// as ESC 7 and ESC 8 do (btop draws its dialogs' lines from a saved place).
+func TestSaveRestoreCursorCSI(t *testing.T) {
+	c, _ := term(t, 12, 4)
+	c.Write([]byte("\x1b[2;3H\x1b[s\x1b[2Cab\x1b[u\x1b[1B\x1b[s\x1b[1Ccd\x1b[uX"))
+	want(t, c, "", "    ab", "  Xcd")
 }

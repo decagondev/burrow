@@ -31,6 +31,15 @@ flowchart LR
 
 ## Open
 
+### BUG-0219: The Go kernel faulted in devfs's Stat on the Athlon 200GE (a bad map key)
+- Found: 2026-12-16, the user's Athlon 200GE (the same PC as W36's DATATOM demos) booting `burrow-mine-usb.img` (built 2026-12-16 at W50's end, so without W51-S03's boot log), in dwm with slstatus's bar. `dotnet --info` in st ran and finished well; the user then left the machine, and the panic was on the screen when they came back some time later, so it came while the desktop idled (the bar, svc's services, crond, the syncer), not from dotnet: `[trap] #PF at rip=00007e0000009089 err=0 cr2=0000028bc9093ab5`, "fault in the Go kernel ... a nil or bad pointer in Go code", `[nucleus] PANIC: unhandled #PF`. Evidence: `build/bug-0219/screen.jpg` (a photo of the screen) and `kernel-on-stick` (the stick's kernel).
+- Severity: major (a kernel panic on real hardware).
+- Symptom: `go tool addr2line` on the stick's kernel: rip is `memeqbody` (`internal/bytealg/equal_amd64.s:143`), called from `devfs.(*FS).Stat` through `strings.HasPrefix` (`isDir`'s walk of `f.devs`); rsi = cr2 = 0x28bc9093ab5, a map key's data pointer that is no Go address; rdi is the stack copy of `name+"/"`.
+- Root cause: not known. Every write to `f.devs` holds `f.mu` and the walk holds its read lock; there is one `devfs.FS`; nothing in proc, vfs, fs or cmd/kernel makes strings with `unsafe`. So a Go race is unlikely and memory written from outside Go's types is suspected: a device's DMA (xHCI, r8169, HD Audio, AHCI/NVMe on that PC) or a nucleus page reused while the Go heap still had it. Not seen under QEMU.
+- Second try: the same stick on the same PC, `dotnet --info` again, then idle and a few `ls` of the disks: no panic so far. It does not come back on demand.
+- Idle callers: root's only cron job is logrotate at 03:17, so cron is unlikely. slstatus opens `/dev/mixer` every second for its vol field, and the photo's bar shows `vol n/a%`: on that PC there is no `/dev/mixer`, so each second devfs's `Stat` misses the map and `isDir` compares the name with every key. That walk is the likeliest place to trip over a key spoiled by something else; it finds the damage rather than causing it.
+- Next: whether it repeats on an idle desktop, and after how long; who stats `/dev` names while idle (a path walk through `/dev`: slstatus, a device watcher, logrotate, svc); a stick with W51-S03's boot log, whose `/var/log/boot.log` keeps the last lines of a boot that panicked once the syncer has flushed them; a devfs walk that checks its keys would only hide it.
+
 ### BUG-0135: auditshipd's cursor can pass records the collector never received
 - Found: 2026-11-29, W39-S03's suite: audit-ship-smoke on four CPUs under the suite's load; the collector's copy failed auditverify ("seq 66 at place 67, the chain is at 50"). It passed three runs alone; W37-S05 to W39-S02's suites never saw it. Evidence kept in `build/bug-0135/` (the collector's `received.log` and `collector.log`, the serial log).
 - Severity: major (records missing from the shipped copy; the stored log on the disk is whole, and auditverify names the gap, so nothing is silently lost).
@@ -893,6 +902,30 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0221: A full-screen program on the console waited for COM1 at every frame
+- Found: 2026-12-16, W51-S04: with BUG-0218 and BUG-0220 fixed, btop's kill menu still never showed. `strace -T` on Burrow: each `writev` of a 5 KB frame to the console took 2.5 to 3.2 s; a SysRq dump showed btop alive in its input wait.
+- Severity: major (btop, and any program that redraws the console faster than the serial line drains: a few KB/s under nested KVM, 11.5 KB/s at 115200 baud).
+- Symptom: btop's frames came seconds apart, and its menus, which wait for its drawing thread, never appeared.
+- Root cause: every console byte is also queued for COM1 (`uart.Queue`, 16 KiB, which never drops a byte); once a program wrote faster than the line drained, every write waited for COM1.
+- Fix: the console's text reaches COM1, the ring and the boot log through its own writer (`cmd/kernel/serialtee.go`); while the screen console shows the alternate screen (?1049h, `gfx.Console.OnAltScreen`) its serial copy takes what fits (`uart.Queue.TryWrite`) and leaves the rest out, saying how much once the program leaves it. The ring and the boot log keep every byte, kernel log lines always wait, and nothing on the main screen is ever left out: markers and results (Node's `nt:` lines) are never written on the alternate screen.
+- Test: `kernel/drivers/uart`'s `TestBUG0221TryWriteNeverWaits`; `make btop-smoke` (btop's kill menu).
+
+### BUG-0220: A raw reader could read a key's escape sequence in pieces
+- Found: 2026-12-16, W51-S04: in btop-smoke, Down never selected btop's row, so `k` had nothing to kill; screendumps after each key showed no highlight.
+- Severity: moderate (any full-screen program that reads what is waiting and parses it: btop, and anything else that takes a lone ESC as Escape).
+- Symptom: btop read ESC alone, took it as the Escape key, and then `[B` as two plain keys.
+- Root cause: the keyboard driver sends each byte of a key's sequence down the console's channel, `forwardInput` gave each to the terminal with `Input`, and `Input` woke the reader after every byte; a pseudo-terminal's master did the same for every byte st wrote. Linux's console queues a key's whole sequence before it wakes a reader, and a pty write is one input.
+- Fix: `tty.InputAll` queues bytes that came together at once in raw mode (byte by byte in canonical mode or with a signal key among them); `forwardInput` takes every byte already queued, holds back an unfinished escape sequence (`tty.EscapeTail`) until 5 ms pass with nothing new, and gives each chunk with `InputAll`; the console's answers to queries and the pty master's writes go through `InputAll` too.
+- Test: `kernel/tty`'s `TestBUG0220KeySequenceInOneRead`, `TestInputAllCanonicalAndSignals`, `TestEscapeTail`; `make btop-smoke`.
+
+### BUG-0218: Beside a busy program, the serial console crawls at about 3 KB/s
+- Found: 2026-12-16, W51-S04: btop-smoke timed out; btop drew on the screen console, but its frames (20-30 KB each, every byte also on COM1) came out about one each eight seconds, the keys pressed in it were answered minutes late, and the serial log stopped mid-frame when QEMU was stopped (893 KB in 300 s).
+- Severity: major (every full-screen program on the console beside any busy program, and the boot's serial log).
+- Symptom: as above; with `yes > /dev/null` running, any long console output waits on `uart.Queue`.
+- Root cause: `uart.Queue`'s drainer (W34-S04, PIT-141) called `sched_yield` into the nucleus after every 16 bytes; with another runnable thread on its CPU each yield gave that thread the rest of a time slice, so 16 bytes cost about 10 ms.
+- Fix: the drainer still yields to Go's goroutines after each FIFO, but to the nucleus's threads only once per millisecond of writing (`threadYieldAfter`).
+- Test: `kernel/drivers/uart`'s `TestBUG0218ThreadYieldOncePerMillisecond` (16 KiB at 50 us a FIFO yields the thread about 51 times, not 1,024); `make btop-smoke`.
 
 ### BUG-0106: guest timing checks failed under a loaded host: the tick rate and one-shot timers
 - Found: 2026-11-25, W33-S02's parallel suite (while a side session built the docs site): q35-smoke on one CPU, `[ktest] time_tick_rate FAIL: nucleus/ktest_irq.c:76: ticks >= 95 && ticks <= 105`; q35-full-smoke on four, `selftest FAILED: irq: 10 one-shots of 10ms took 153.612968ms, want 90ms..130ms`. Both passed alone right after.

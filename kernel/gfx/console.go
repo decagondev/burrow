@@ -3,6 +3,7 @@ package gfx
 import (
 	"image"
 	"sync"
+	"sync/atomic"
 )
 
 // Console is a text terminal in a rectangle of the framebuffer: an
@@ -35,7 +36,9 @@ type Console struct {
 	cursorOn          bool
 	savedCol, savedRw int
 	alt               *screenCopy // the main screen while the alternate one shows
+	altShown          atomic.Bool // alt != nil, read without mu (BUG-0221)
 	vt                vtParser
+	utf               utf8Dec      // W51-S04: characters past ASCII (utf8.go)
 	reply             func([]byte) // answers to queries (vt.go's DSR); nil: none
 	sb                scrollback   // rows scrolled off the top (scrollback.go, W51-S01)
 }
@@ -50,7 +53,7 @@ func (c *Console) SetReply(reply func([]byte)) {
 }
 
 type cell struct {
-	ch     byte
+	ch     rune // W51-S04: a character, decoded from UTF-8
 	fg, bg Color
 }
 
@@ -102,6 +105,10 @@ func (c *Console) flush() {
 // Size is the console in character cells.
 func (c *Console) Size() (cols, rows int) { return c.cols, c.rows }
 
+// OnAltScreen: a full-screen program shows the alternate screen (?1049h).
+// It takes no lock, so a writer of the same text may ask it (BUG-0221).
+func (c *Console) OnAltScreen() bool { return c.altShown.Load() }
+
 // Cursor is the cell the next character goes to.
 func (c *Console) Cursor() (col, row int) {
 	c.mu.Lock()
@@ -130,6 +137,17 @@ func (c *Console) put(b byte) {
 		c.escape(b)
 		return
 	}
+	if b >= 0x80 || c.utf.open() { // W51-S04: UTF-8, one cell a character
+		var buf [2]rune
+		for _, r := range c.utf.feed(b, buf[:0]) {
+			if r >= 0x80 {
+				c.putChar(r)
+			} else {
+				c.put(byte(r))
+			}
+		}
+		return
+	}
 	switch b {
 	case 0x1B:
 		c.vt.start()
@@ -149,12 +167,12 @@ func (c *Console) put(b byte) {
 		}
 	default:
 		if b >= 0x20 && b != 0x7F {
-			c.putChar(b)
+			c.putChar(rune(b))
 		}
 	}
 }
 
-func (c *Console) putChar(b byte) {
+func (c *Console) putChar(b rune) {
 	if c.col == c.cols {
 		c.col = 0
 		c.lineFeed()
@@ -193,7 +211,11 @@ func (c *Console) drawCell(col, row int) { c.drawCellValue(col, row, c.cells[row
 // drawCellValue draws cl at a cell of the area (the screen's or the history's).
 func (c *Console) drawCellValue(col, row int, cl cell) {
 	cw, ch := CellW*c.scale, CellH*c.scale
-	c.fb.DrawGlyph(col*cw, row*ch, cl.ch, cl.fg, int64(cl.bg), c.scale)
+	if cl.ch < 0x80 {
+		c.fb.DrawGlyph(col*cw, row*ch, byte(cl.ch), cl.fg, int64(cl.bg), c.scale)
+	} else { // W51-S04: lines, blocks and dots from the cell, else a box
+		c.fb.drawCellChar(col*cw, row*ch, cw, ch, c.scale, cl.ch, cl.fg, cl.bg)
+	}
 	c.dirty(row, row+1)
 }
 
@@ -205,6 +227,9 @@ func (c *Console) drawCursor(on bool) {
 	colour := cl.bg
 	if on && c.cursorOn {
 		colour = cl.fg
+	} else if cl.ch >= 0x80 { // drawn to the cell's edge: draw it again, whole
+		c.drawCellValue(col, c.row, cl)
+		return
 	}
 	cw, ch := CellW*c.scale, CellH*c.scale
 	x, y := col*cw, (c.row+1)*ch-c.scale

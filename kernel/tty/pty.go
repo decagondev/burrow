@@ -89,11 +89,10 @@ func (m *Master) ReadCancel(p []byte, cancel <-chan struct{}) (int, error) {
 	}
 }
 
-// Write is typing on the slave's terminal.
+// Write is typing on the slave's terminal: one write, one read for a raw
+// reader, as on Linux (BUG-0220: st writes a key's sequence at once).
 func (m *Master) Write(p []byte) (int, error) {
-	for _, b := range p {
-		m.slave.Input(b)
-	}
+	m.slave.InputAll(p)
 	return len(p), nil
 }
 

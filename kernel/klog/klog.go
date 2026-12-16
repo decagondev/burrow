@@ -62,6 +62,14 @@ func (l *Logger) Debugf(f string, a ...any) { l.Logf(Debug, f, a...) }
 // same sink (the console's echo) never splits a log line.
 func (l *Logger) Writer() io.Writer { return lockedWriter{l} }
 
+// Do runs f under the logger's lock: a writer with its own way to the
+// logger's sinks (the console's, BUG-0221) still never splits a log line.
+func (l *Logger) Do(f func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f()
+}
+
 type lockedWriter struct{ parent *Logger }
 
 func (w lockedWriter) Write(p []byte) (int, error) {

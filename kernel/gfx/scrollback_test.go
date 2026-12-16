@@ -25,7 +25,7 @@ func kept(c *Console) []string {
 	defer c.mu.Unlock()
 	var out []string
 	for i := 0; i < c.sb.n; i++ {
-		b := make([]byte, c.cols)
+		b := make([]rune, c.cols)
 		for col, cl := range c.sb.row(i) {
 			b[col] = cl.ch
 		}

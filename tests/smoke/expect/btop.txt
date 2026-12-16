@@ -1,0 +1,11 @@
+# Ordered markers for make btop-smoke (W51-S04): btop on the screen console
+# and in st kills a busy loop each time. Append-only.
+BURROW:GO:OK
+login:
+btop-smoke: busy linux
+btop-smoke: killed
+btop-smoke: st up
+btop-smoke: killed in st
+startx: done
+btop-smoke: done
+burrow> poweroff

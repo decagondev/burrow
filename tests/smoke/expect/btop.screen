@@ -1,0 +1,17 @@
+# Pixels of btop on Burrow (W51-S04), dumped by tests/smoke/keys/btop.keys
+# (make btop-smoke). Append-only.
+# The screen console (btop -t, its 16 colours): the cpu box's border in
+# green, mem's in yellow, net's in magenta, proc's in red, all drawn from
+# the cell as box characters (gfx/cellchars.go), the "1cpu" title's 1
+size  build/screen-btop-console.ppm 1024 768
+pixel build/screen-btop-console.ppm 6 105 #00cd00
+pixel build/screen-btop-console.ppm 6 330 #cdcd00
+pixel build/screen-btop-console.ppm 6 700 #cd00cd
+pixel build/screen-btop-console.ppm 200 745 #cd00cd
+pixel build/screen-btop-console.ppm 461 400 #cd0000
+pixel build/screen-btop-console.ppm 40 103 #ffffff
+# st under dwm (its bar in #005577), btop in its own theme's colours: the
+# proc box's left border
+size  build/screen-btop-st.ppm 1024 768
+pixel build/screen-btop-st.ppm 400 10 #005577
+pixel build/screen-btop-st.ppm 457 400 #805252

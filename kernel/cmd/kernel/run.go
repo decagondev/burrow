@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"burrow/kernel/tty"
 	"burrow/kernel/vfs"
 )
 
@@ -66,31 +67,60 @@ func runWithTerm(k *kernel, args []string, out io.Writer, term string) {
 
 // forwardInput gives the terminal what the running program may see: ^C
 // and friends at once, other keys only while it waits in read (one line at
-// a time). On stop it answers with the keys it held back.
+// a time). On stop it answers with the keys it held back. BUG-0220: bytes
+// already queued are taken together and given in one InputAll, and an
+// escape sequence whose rest has not arrived waits for it, at most one
+// tick (a lone ESC is then the Escape key), so a raw reader never sees a
+// key's sequence cut in two.
 func forwardInput(k *kernel, stop chan []byte) {
+	const tailWait = 5 * time.Millisecond
 	var held []byte
-	tick := time.NewTicker(5 * time.Millisecond)
+	var lastIn time.Time
+	tick := time.NewTicker(tailWait)
 	defer tick.Stop()
 	for {
 		select {
 		case b := <-k.input:
-			if k.tty.IsSignal(b) {
-				k.tty.Input(b)
-			} else {
-				held = append(held, b)
-			}
+			held, lastIn = k.takeInput(held, b), time.Now()
 		case <-tick.C:
 		case <-stop:
 			stop <- held
 			return
 		}
+		stale := time.Since(lastIn) >= tailWait
 		for len(held) > 0 && k.tty.HasReader() {
-			b := held[0]
-			held = held[1:]
-			k.tty.Input(b)
-			if b == '\r' || b == '\n' || b == 4 {
-				break // the reader returns with this line: wait for its next read
+			n := len(held)
+			if i := slices.IndexFunc(held, func(c byte) bool { return c == '\r' || c == '\n' || c == 4 }); i >= 0 {
+				n = i + 1 // the reader returns with this line: wait for its next read
+			} else if !stale {
+				n -= tty.EscapeTail(held)
 			}
+			if n == 0 {
+				break
+			}
+			last := held[n-1]
+			k.tty.InputAll(held[:n])
+			held = held[n:]
+			if last == '\r' || last == '\n' || last == 4 {
+				break
+			}
+		}
+	}
+}
+
+// takeInput adds b and every byte already queued behind it to held; a
+// signal key goes to the terminal at once.
+func (k *kernel) takeInput(held []byte, b byte) []byte {
+	for {
+		if k.tty.IsSignal(b) {
+			k.tty.Input(b)
+		} else {
+			held = append(held, b)
+		}
+		select {
+		case b = <-k.input:
+		default:
+			return held
 		}
 	}
 }

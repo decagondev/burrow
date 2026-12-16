@@ -14,17 +14,33 @@ package uart
 // to Go's goroutines and to the nucleus's other threads: a port write never
 // enters the scheduler, so on one CPU a frame going out would otherwise keep
 // the dispatcher, the console's answer and the program waiting on it off
-// the CPU for whole time slices. Docs: docs/04-plan/waves/WAVE-34-dev-tools.md (S04).
+// the CPU for whole time slices. BUG-0218: it yields to Go's goroutines
+// after every FIFO but to the nucleus's threads only once per millisecond
+// of writing: beside a busy program on its CPU each nucleus yield costs a
+// whole time slice, and once per 16 bytes held COM1 to about 3 KB/s.
+// Docs: docs/04-plan/waves/WAVE-34-dev-tools.md (S04), BUG-0218.
 
 import (
 	"io"
 	"runtime"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // drainSliceBytes is what the drainer writes between yields: a 16550A's FIFO.
 const drainSliceBytes = 16
+
+// threadYieldAfter is how long the drainer writes before it lets the
+// nucleus's other threads run (BUG-0218).
+const threadYieldAfter = time.Millisecond
+
+// The yields and the clock, replaced by the tests.
+var (
+	goYield     = runtime.Gosched
+	threadYield = func() { syscall.RawSyscall(syscall.SYS_SCHED_YIELD, 0, 0, 0) }
+	clock       = time.Now
+)
 
 // Queue is an io.Writer in front of a slow one.
 type Queue struct {
@@ -61,6 +77,19 @@ func (q *Queue) Write(p []byte) (int, error) {
 	return total, nil
 }
 
+// TryWrite queues as much of p as fits now and never waits: what does not
+// fit is left out (BUG-0221: a full-screen program's redraws).
+func (q *Queue) TryWrite(p []byte) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := min(len(p), q.maxBytes-len(q.pending))
+	if n > 0 {
+		q.pending = append(q.pending, p[:n]...)
+		q.changed.Broadcast()
+	}
+	return n
+}
+
 // Flush waits until every byte written so far has been handed to w.
 func (q *Queue) Flush() {
 	q.mu.Lock()
@@ -84,15 +113,14 @@ func (q *Queue) drain() {
 		q.busy = true
 		q.changed.Broadcast()
 		q.mu.Unlock()
+		since := clock()
 		for off := 0; off < len(chunk); off += drainSliceBytes {
 			q.w.Write(chunk[off:min(off+drainSliceBytes, len(chunk))])
-			yield()
+			goYield()
+			if now := clock(); now.Sub(since) >= threadYieldAfter {
+				threadYield()
+				since = clock()
+			}
 		}
 	}
-}
-
-// yield lets every other goroutine run, then every other thread.
-func yield() {
-	runtime.Gosched()
-	syscall.RawSyscall(syscall.SYS_SCHED_YIELD, 0, 0, 0)
 }

@@ -93,9 +93,7 @@ func (s *screenOut) answerTo(term *atomic.Pointer[tty.TTY]) {
 	go func() {
 		for b := range queue {
 			if t := term.Load(); t != nil {
-				for _, c := range b {
-					t.Input(c)
-				}
+				t.InputAll(b) // one answer, one read (BUG-0220)
 			}
 		}
 	}()
