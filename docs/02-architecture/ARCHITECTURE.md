@@ -1159,6 +1159,16 @@ W49 lets Burrow open a Windows desktop over RDP with FreeRDP 3.34.2: `xfreerdp` 
 
 `make rdp-demo-smoke` (M49) is one session as burrow: xfreerdp's RemoteApp against `rdptestd` in dwm (the app tiled, its button clicked, a word typed into the dialog it opens, the clipboard both ways, a drive's file each way, the tone recorded from the AC'97), closed with dwm's Alt+Shift+C, then `sdl-freerdp` on the console ended by typing `logoff`. A real Windows PC (the E73) and RemoteApp against the user's own Windows are hand checks (REAL_HARDWARE.md, `docs/06-guides/REMOTE_DESKTOP.md`).
 
+### 7.35 Everyday basics (Wave 50)
+
+W50 is a light wave of things a desktop Unix is expected to have, almost all ports in user space; the kernel gained only what they asked for.
+
+- **Local time** (S01): IANA's zones in every ext2 root's `/usr/share/zoneinfo` (`scripts/tzdata.sh`), `/etc/localtime` a link `tzset` changes, UTC on the smokes' roots and `Europe/London` on the sticks (`USB_TZ`). svc's `ntpd` service (busybox ntpd, present only with `/etc/ntp.conf`) steps the clock and `ntp-hwclock` writes it back to the CMOS clock through `/dev/rtc0` (`drivers/rtc/dev.go`, `write.go`; `RTC_SET_TIME` wants `CAP_SYS_TIME`); `adjtimex`/`clock_adjtime` (`proc/adjtimex.go`) let ntpd slew it. musl, Go, Python and Node all read the same `/etc/localtime`.
+- **Scheduled jobs and old logs** (S02): busybox `crond` as svc's `crond` service with the set-user-id `crontab`; logrotate 3.22 in `/usr/sbin`, run daily from root's crontab over syslogd's and the services' logs (audit's log keeps its own rotation, §7.22).
+- **The X desktop** (S03, S04): xclip and xsel over the selections, `xshot` (`user/x11/xshot.c`: the screen, a window, a dragged region or the clipboard as a PNG) on dwm's Print and Shift+Print, slock set-user-id on Alt+Shift+L; the kernel's evdev keymap gained Print Screen (`E0 37`). With the GTK disk `startx` runs the session under `dbus-run-session`: dunst is started on demand by D-Bus activation when `notify-send` (libnotify) calls; slstatus fills dwm's bar (CPU, memory, disk use, the network, the volume through `/dev/mixer`, the local time); xset sets the key repeat and xrandr reports the fbdev driver's one mode.
+
+`make basics-demo-smoke` (M50) boots go-svc.img on a fresh root with the CMOS clock in 2020: ntpd's time in London as date, python3 and node see it, cron's minute ticks rotated by logrotate, then burrow's dwm session with the bar's clock as `date`'s, a notification, a screenshot copied as a PNG and the lock; the host checks the rotated log and the screenshot.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

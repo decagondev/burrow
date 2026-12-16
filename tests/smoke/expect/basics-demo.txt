@@ -1,0 +1,13 @@
+bd: clock set by ntpd
+bd: zone /usr/share/zoneinfo/Europe/London
+bd: date 02:30 BST
+bd: py 02:30 BST 60
+bd: js 02:30 60
+bd: ticks in tab 1
+bd: rotated /var/log/demo.log.1
+bd: st up
+bd: bar clock is date's in 20
+bd: shots 1 clip PNG
+bd: unlocked
+startx: done
+bd: new log n old n

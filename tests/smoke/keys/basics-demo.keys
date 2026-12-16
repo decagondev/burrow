@@ -1,0 +1,90 @@
+# W50-S05, the M50 demo (make basics-demo-smoke): go-svc.img on a fresh
+# test root whose /etc/ntp.conf names the host's NTP server, the CMOS clock
+# in 2020, with the X, GTK, Python and Node disks and the tablet. root: svc's
+# ntpd steps the clock, tzset makes London the zone, and date, python3 and
+# node agree on a time across 2026's March change; root's crontab writes a
+# tick a minute into /var/log/demo.log, which logrotate rotates. burrow: dwm
+# with slstatus's bar, whose clock is ntpd's date; a notification drawn by
+# dunst; Print's screenshot and xshot's PNG on the clipboard; the screen
+# locked and opened; after the session the rotated log has a new tick.
+# tests/smoke/basics-demo.sh checks the log and the screenshot on the host.
+screen 1024 768
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type until [ "$(date +%Y)" != 2020 ]; do sleep 1; done; echo bd: clock set'' by ntpd
+key ret
+wait bd: clock set by ntpd
+type tzset Europe/London && readlink /etc/localtime | sed 's/^/bd: zone /'
+key ret
+wait bd: zone /usr/share/zoneinfo/Europe/London
+type date -d @1774747800 '+bd: date %H:%M %Z'; python3 -c 'import time; t = time.localtime(1774747800); print(time.strftime("bd: py %H:%M %Z", t), t.tm_gmtoff // 60)'
+key ret
+wait bd: py 02:30 BST 60
+type node -e 'const d = new Date(1774747800000); console.log("bd: js " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + String(-d.getTimezoneOffset()))'
+key ret
+wait bd: js 02:30 60
+type printf '%s\n' '/var/log/demo.log {' '  rotate 3' '  missingok' '  create 0644 root root' '}' > /etc/logrotate.d/demo; (crontab -l; echo "* * * * * date +tick-\%H\%M >> /var/log/demo.log") | crontab - && crontab -l | grep -c tick | sed 's/^/bd: ticks in tab /'
+key ret
+wait bd: ticks in tab 1
+type until grep -q tick /var/log/demo.log 2> /dev/null; do sleep 2; done; logrotate -f /etc/logrotate.conf && ls /var/log/demo.log.1 | sed 's/^/bd: rotated /'
+key ret
+wait bd: rotated /var/log/demo.log.1
+type exec login
+key ret
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf '%s\n' 'slstatus 2> /dev/null &' 'dwm &' '(xfocus -w -t 120 st-256color && echo bd: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+key ret
+wait bd: st up
+sleep 3
+# keyslint: typed into X
+type s=$(slstatus -s -1 2> /dev/null); case "$s" in *"$(date '+%d %b %H:%M')"*) echo "bd: bar clock is date's in $(date +%Y)" > /dev/tty1;; *) echo "bd: bar [$s]" > /dev/tty1;; esac
+key ret
+wait bd: bar clock is date's in 20
+# keyslint: typed into X
+type notify-send burrow "the M50 demo"
+key ret
+waitpixel 1000 40 #005577
+screendump build/screen-basics-demo-note.ppm
+key print
+sleep 3
+# keyslint: typed into X
+type dunstctl close-all; xshot -c 2> /dev/null; sleep 1; echo "bd: shots $(ls ~/shots | wc -l) clip $(xclip -o -selection clipboard -t image/png | head -c 4 | tail -c 3)" > /dev/tty1
+key ret
+wait bd: shots 1 clip PNG
+key alt-shift-l
+sleep 2
+# echocheck: off
+type burrow
+waitpixel 512 400 #005577
+screendump build/screen-basics-demo-locked.ppm
+key ret
+# echocheck: on
+sleep 2
+# keyslint: typed into X
+type echo bd: unloc''ked > /dev/tty1
+key ret
+wait bd: unlocked
+screendump build/screen-basics-demo-open.ppm
+# keyslint: typed into X
+type sync; exit
+key ret
+wait startx: done
+type until [ "$(grep -c tick /var/log/demo.log)" -ge 1 ]; do sleep 2; done; echo "bd: new log $(grep -c tick /var/log/demo.log) old $(grep -c tick /var/log/demo.log.1)" | sed 's/[0-9][0-9]*/n/g'; sync
+key ret
+wait bd: new log n old n
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W50-S05: M50
+Did:       `make basics-demo-smoke`: ntpd's clock in London as date, python3 and node agree, cron's ticks rotated by logrotate, then burrow's dwm with the bar's clock, a notification, a screenshot copied as a PNG and the lock; the host checks the rotated log and the screenshot. ARCHITECTURE.md §7.35.
+Surprise:  Only test-side ones: node colours numbers on a terminal, sendkeys cannot type a tab, and under svc a shell's exit goes back to the kernel's console, not to a login prompt.
+Learned:   A light wave stays light when each piece is a port the kernel already serves: W50's only kernel changes were `/dev/rtc0`'s writes, `adjtimex` and one key code.
+Next:      The wave-end suite (`PAR_JOBS=2`), then the owner's new stick.
+Links:     WAVE-50-everyday-basics.md
+
 ## 2026-12-16 — W50-S04: notifications and a status bar
 Did:       D-Bus, libnotify and dunst on the GTK disk, the session under `dbus-run-session`, `/etc/machine-id` on every ext2 root, slstatus (with disk use), xset and xrandr in the X stage, both censuses, and S04's steps in `make x11-basics-smoke`.
 Surprise:  The census hung for 14 minutes after it passed: a TERM sent to strace only detaches it, and the traced dbus-daemon and dunst went on. And `grep -q` in a census under `pipefail` fails a good run, since the writer dies of SIGPIPE.

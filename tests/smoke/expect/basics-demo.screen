@@ -1,0 +1,8 @@
+# W50-S05 (make basics-demo-smoke): dwm's bar with slstatus's line, dunst's
+# notification at the top right, slock's input colour, the desktop back
+size  build/screen-basics-demo-note.ppm 1024 768
+pixel build/screen-basics-demo-note.ppm 700 1 #222222
+pixel build/screen-basics-demo-note.ppm 1000 40 #005577
+pixel build/screen-basics-demo-locked.ppm 512 400 #005577
+pixel build/screen-basics-demo-locked.ppm 10 10 #005577
+pixel build/screen-basics-demo-open.ppm 700 1 #222222
