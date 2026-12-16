@@ -4,6 +4,8 @@ package main
 // bad lines name their line, and Order follows after lines.
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -126,5 +128,29 @@ func TestJailKey(t *testing.T) { // W39-S07
 	}
 	if _, err := ParseConf("x", "exec /bin/true\njail\n"); err == nil {
 		t.Errorf("an empty jail line was taken")
+	}
+}
+
+// TestShippedConfs: every service file every ext2 root gets parses, and
+// ntpd's (W50-S01) keeps only CAP_SYS_TIME and waits for /etc/ntp.conf.
+func TestShippedConfs(t *testing.T) {
+	files, err := filepath.Glob("etc/*.conf")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no service files: %v", err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := strings.TrimSuffix(filepath.Base(f), ".conf")
+		c, err := ParseConf(name, string(b))
+		if err != nil {
+			t.Errorf("%s: %v", f, err)
+			continue
+		}
+		if name == "ntpd" && (!reflect.DeepEqual(c.Caps, []int{25}) || !reflect.DeepEqual(c.Needs, []string{"/etc/ntp.conf"})) {
+			t.Errorf("ntpd: caps %v needs %v", c.Caps, c.Needs)
+		}
 	}
 }

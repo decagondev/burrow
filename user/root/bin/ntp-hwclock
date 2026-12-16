@@ -1,0 +1,11 @@
+#!/bin/sh
+# ntp-hwclock - busybox ntpd's -S script under svc (W50-S01, on every ext2
+# root): when ntpd steps the clock, and at each periodic update once it is
+# synchronised, the time goes back into the PC's clock (in UTC, through
+# /dev/rtc0), so the next boot starts from it. ntpd passes the event as $1
+# (step, stratum, periodic or unsync); the others change nothing.
+# Docs: docs/04-plan/waves/WAVE-50-everyday-basics.md (S01).
+case "$1" in
+step | periodic) exec /bin/busybox hwclock -u -w ;;
+esac
+exit 0

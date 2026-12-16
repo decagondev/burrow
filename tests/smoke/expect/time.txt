@@ -1,0 +1,29 @@
+supervises /etc/svc
+login:
+clock: set by ntpd
+rtc: written back by ntp-hwclock
+ntpd running
+tzc: UTC +0000
+tz: 1774747800 2026-03-29 01:30:00 UTC +0000
+tzc: 1774744200 2026-03-29 00:30:00 GMT +0000
+tzc: 1774747800 2026-03-29 02:30:00 BST +0100
+tzc: 1792888200 2026-10-25 01:30:00 BST +0100
+tzc: 1792891800 2026-10-25 01:30:00 GMT +0000
+tz: 1774744200 2026-03-29 00:30:00 GMT +0000
+tz: 1774747800 2026-03-29 02:30:00 BST +0100
+tz: 1792888200 2026-10-25 01:30:00 BST +0100
+tz: 1792891800 2026-10-25 01:30:00 GMT +0000
+tzc: 2026-03-28 20:30:00 EDT -0400
+tz: 1774744200 2026-03-28 20:30:00 EDT -0400
+tzset: the time zone is Europe/London
+tzc: BST +0100
+tz: 1774747800 2026-03-29 02:30:00 BST +0100
+/usr/share/zoneinfo/Europe/London
+tzset: only root changes the time zone
+burrow: refused
+rtc: set by root
+supervises /etc/svc
+login:
+after: BST
+Europe/London
+clock: kept by the cmos

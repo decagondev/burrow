@@ -1,0 +1,58 @@
+# W50-S01 (make time-smoke): go-svc.img on a test root whose /etc/ntp.conf
+# names the host's NTP server (tests/smoke/ntp-host.py), the CMOS clock in
+# 2020. svc's ntpd steps the clock and ntp-hwclock writes it back; musl's
+# date and Go's tzcheck agree on London across both 2026 changes and on New
+# York; tzset makes London the machine's zone; burrow may neither change
+# the zone nor read /dev/rtc0; then, ntpd's configuration gone, a restart
+# starts from the CMOS clock root set.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type until [ "$(date +%Y)" != 2020 ]; do sleep 1; done; echo clock: set'' by ntpd
+key ret
+wait clock: set by ntpd
+type until hwclock -r -u | grep -qv 2020; do sleep 1; done; echo rtc: writ''ten back by ntp-hwclock
+key ret
+wait rtc: written back by ntp-hwclock
+type sleep 10; svc status ntpd | sed 's/ pid.*//'
+key ret
+wait ntpd running
+type tzset; date -d @1774747800 '+tzc: %Z %z'; tzcheck 1774747800
+key ret
+wait tz: 1774747800 2026-03-29 01:30:00 UTC +0000
+type for n in 1774744200 1774747800 1792888200 1792891800; do TZ=Europe/London date -d @$n "+tzc: $n %F %T %Z %z"; done
+key ret
+wait tzc: 1792891800 2026-10-25 01:30:00 GMT +0000
+type TZ=Europe/London tzcheck 1774744200 1774747800 1792888200 1792891800
+key ret
+wait tz: 1792891800 2026-10-25 01:30:00 GMT +0000
+type TZ=America/New_York date -d @1774744200 '+tzc: %F %T %Z %z'; TZ=America/New_York tzcheck 1774744200
+key ret
+wait tz: 1774744200 2026-03-28 20:30:00 EDT -0400
+type tzset Europe/London && date -d @1774747800 '+tzc: %Z %z' && tzcheck 1774747800 && readlink /etc/localtime
+key ret
+wait /usr/share/zoneinfo/Europe/London
+type su burrow -c 'tzset Europe/Paris; hwclock -r; echo burrow: re''fused'
+key ret
+wait burrow: refused
+type rm /etc/ntp.conf && svc stop ntpd; hwclock -u -w && echo rtc: set'' by root
+key ret
+wait rtc: set by root
+type reboot
+key ret
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type date +%Y | grep -qv 2020 && date -d @1774747800 '+after: %Z' && tzset && echo clock: kept'' by the cmos
+key ret
+wait clock: kept by the cmos
+type poweroff
+key ret

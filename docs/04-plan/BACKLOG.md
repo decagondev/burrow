@@ -453,8 +453,8 @@ The ten epics E48-E57 below were added together (the user, 2026-12-13: "add all 
 
 Why: Burrow's local time is UTC today (.NET's tests showed it in W48), and the clock comes only from the CMOS.
 
-- [ ] E48.F01 As a user, I want `/etc/localtime` and IANA's zoneinfo on every ext2 root (the tzdata W48 ships on DOTNETDATA), a zone chosen by `mkroot.py --tz` and changed by root with a small `tzset` tool, so that `date`, the desktop's clock and every runtime agree on local time.
-- [ ] E48.F02 As a user, I want busybox `ntpd` as an svc service that steps the clock at boot once the network is up and keeps it, and writes the CMOS clock back, so that a real PC's clock stays right.
+- [x] E48.F01 As a user, I want `/etc/localtime` and IANA's zoneinfo on every ext2 root (the tzdata W48 ships on DOTNETDATA), a zone chosen by `mkroot.py --tz` and changed by root with a small `tzset` tool, so that `date`, the desktop's clock and every runtime agree on local time.
+- [x] E48.F02 As a user, I want busybox `ntpd` as an svc service that steps the clock at boot once the network is up and keeps it, and writes the CMOS clock back, so that a real PC's clock stays right.
 
 ## E49 Desktop basics for dwm
 *Exit: a dwm session has copy and paste between programs, screenshots, a screen lock, notifications, a status bar and screen modes.* [W50 (the user, 2026-12-15, with E48 and E64); about 1-2 slices]

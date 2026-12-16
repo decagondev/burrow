@@ -56,6 +56,12 @@ The root disk is an ordinary ext2 image (with QEMU stopped): `debugfs -R "cat /e
 - A program running from the disk must not be rewritten or deleted while it runs (no `ETXTBSY` yet): it reads its pages from the disk as it goes.
 - `/dev/shm` is not checked (since W24 a pseudo-terminal belongs to whoever opened it, and ssh gives it to the user); there is no `/proc`, so tools that look there (`ps`, `w`) are not built.
 
+## Time zones and the clock (W50)
+
+Every ext2 root has IANA's zones in `/usr/share/zoneinfo`. `/etc/localtime` links to the machine's zone and `/etc/timezone` names it: `UTC` on a root `mkroot.py` makes unless `--tz Area/City` names another, and `Europe/London` on the sticks (`make usb-all`, `usb-mine`; `USB_TZ` changes it). `tzset` prints the zone; root changes it with `tzset Europe/Paris`, for programs started afterwards. A program may use another zone with `TZ=America/New_York`; musl, Go, Python and ICU read the same files.
+
+The PC's clock keeps UTC. root reads and sets it with busybox `hwclock -r` and `hwclock -u -w` (through `/dev/rtc0`, root's only). To take the time from the network, write the servers into `/etc/ntp.conf` (`server pool.ntp.org`, one line each) and run `svc start ntpd` (or restart): svc's `ntpd` service, with no capability but `CAP_SYS_TIME`, steps the clock, keeps it, and writes it back to the PC's clock, so the next boot starts from it. Without `/etc/ntp.conf` the service is absent.
+
 ## Processes and logs (W23)
 
 busybox's process tools read `/proc`: `ps`, `top` (CPU time is counted by the nucleus), `free`, `uptime`, `pidof`, `pgrep`, `pkill`, `killall`, `tty`, `df`, `mount` (it lists; mounting is not served), `fuser` and `lsof`. A process's `/proc/<pid>/fd`, `exe`, `cwd` and `maps` are readable by its own user and root only.

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W50-S01: local time
+Did:       IANA's zones on every ext2 root (`scripts/tzdata.sh`), `mkroot.py --tz` (UTC, the sticks `Europe/London`), `tzset`, busybox ntpd as svc's `ntpd` service, `/dev/rtc0` for `hwclock`, `adjtimex`/`clock_adjtime`, and `make time-smoke`.
+Surprise:  busybox ntpd dies at its first update without `adjtimex`, which `ntpd -q` (W37) never reached; Burrow had no such call. And `tzdata.sh` first wrote its zones into a temporary directory: zic's `-d` was relative after a `cd`.
+Learned:   A one-shot run of a daemon (`ntpd -q`) is not the daemon: the service path needs its own census.
+Next:      W50-S02, cron and logrotate.
+Links:     WAVE-50-everyday-basics.md
+
 ## 2026-12-15 — W49-S05: RemoteApp, and M49
 Did:       RemoteApp in `rdptestd` (RAIL's handshake, exec, window orders for an app and a dialog, moves and closes followed, typed words and `logoff`), and `make rdp-demo-smoke`: burrow runs xfreerdp's RemoteApp in dwm with the clipboard, a drive and sound, clicks the app's button, types into its dialog, closes it with Alt+Shift+C, then sdl-freerdp on the console ended by typing logoff; the host checks rdptestd's log, the tone and the root. ARCHITECTURE.md §7.34, PORTING.md's RDP section, REMOTE_DESKTOP.md.
 Surprise:  FreeRDP's server library announces a window-support level its own client refuses, so not one window order got through until `rdptestd` said 2, as Windows does. The plan's dwm rules were not needed: xfreerdp already types dialogs and menus. And uncompressed bitmaps are bottom-up, which a desktop of one colour per row never showed in two slices.

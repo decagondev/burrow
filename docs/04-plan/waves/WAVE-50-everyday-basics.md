@@ -18,12 +18,14 @@ Design (proposed, and taken with the user's answers at the end):
   - `dbus-daemon`, `dunst` and `notify-send` go on GTKDATA, which has GLib, pango, cairo and gdk-pixbuf.
 - **Tests as before:** a census on the host under strace for each new program, then smokes typed into a boot with pixel checks. Each slice's smoke runs on four CPUs and on one.
 
-### [ ] W50-S01 Local time (E48)
+### [x] W50-S01 Local time (E48)
 - **Zones:** IANA's tzdata (W48's pin, shared through a small `scripts/tzdata.sh` that `dotnet.sh` also uses) compiled into every ext2 root's `/usr/share/zoneinfo`. `mkroot.py --tz <Area/City>` links `/etc/localtime` (default `UTC`, so the smokes are unchanged), and `/etc/timezone` names it.
 - **`tzset <Area/City>`** (a busybox shell script on the root): root changes the zone; refused for others.
 - **The clock from the network:** busybox `ntpd` as an svc service (`/etc/svc/ntpd.conf`, off by default, `CAP_SYS_TIME` only), stepping the clock once the network is up and keeping it.
 - **Writing the PC's clock back:** a kernel change. `/dev/rtc0` with `RTC_RD_TIME` and `RTC_SET_TIME` (`drivers/rtc` writes the CMOS, in UTC), so busybox `hwclock -w` works and a real PC keeps the time across restarts.
 - **Proof:** `make time-smoke`. `date` in a chosen zone across a daylight-saving change. Go's, Python's and Node's local time agree with musl's. ntpd sets a clock started in 2020 from the host. `hwclock -w`, then a restart reads the new time back.
+
+- **Done 2026-12-16:** `scripts/tzdata.sh` (`dotnet.sh` uses it) fills `root-lib/usr/share/zoneinfo`; `mkroot.py --tz` (UTC by default, `USB_TZ ?= Europe/London` on `usb-all` and `usb-mine`); `tzset` and `ntp-hwclock` from `user/root/bin`; `/etc/svc/ntpd.conf` (`needs /etc/ntp.conf`, `caps sys_time`); busybox `HWCLOCK` and `FEATURE_NTPD_CONF`. Two kernel changes: `/dev/rtc0` (and the `/dev/rtc` link) in `drivers/rtc` (`dev.go`, `write.go`: the CMOS written under status B's SET bit in its own form; `RTC_SET_TIME` behind `CAP_SYS_TIME` through `proc.CapIoctler`), and `adjtimex`/`clock_adjtime` (`kernel/proc/adjtimex.go`), which busybox ntpd calls at every update and dies without: the NTP values kept and read back, offsets applied as steps, no kernel PLL. `make time-smoke` (go-svc.img, `tests/smoke/ntp-host.py`, `user/go/tzcheck` copied to the test disk only): ntpd steps a 2020 clock, ntp-hwclock writes it back, musl's `date` and Go agree on London across both 2026 changes and on New York, `tzset`, burrow refused, a restart from the CMOS clock. Python's and Node's local time are checked in the M50 demo (S05), which has their disks, so this smoke stays light.
 
 ### [ ] W50-S02 Scheduled jobs and log rotation (E64)
 - **Cron:** busybox `crond` and `crontab` (turned on in `user/busybox.config`) as an svc service. Per-user crontabs live in `/var/spool/cron/crontabs`, and `crontab` is set-user-id root to write there, as on Linux. busybox has no `at`, so `at` is left for later.
@@ -55,6 +57,6 @@ Proof: the demo on four and one CPUs, and the suite at the wave's end (`PAR_JOBS
 Later (from E48, E49, E64): `at` · screen modes through a modesetting driver (E41) · a clipboard manager · notifications from services (D-Bus's system bus).
 
 Decided 2026-12-15 (the user's answers):
-1. The sticks' zone is a make setting, `USB_TZ`; the user said UTC, being in England. England keeps UTC only in winter (British Summer Time is UTC+1), which `Europe/London` follows; the user is to say which. The smokes' roots stay UTC.
+1. The sticks' zone is a make setting, `USB_TZ ?= Europe/London` (the user, who is in England: it follows British Summer Time). The smokes' roots stay UTC.
 2. Notifications are in: the wave builds `dbus-daemon`.
 3. The wave-end suite runs two jobs at a time (`PAR_JOBS=2`): lighter on the shared host, and fewer load failures to rerun.

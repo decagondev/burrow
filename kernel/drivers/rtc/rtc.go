@@ -1,9 +1,11 @@
 // Package rtc reads the PC's CMOS real-time clock (W14-S04) once at boot and
 // sets the wall clock from it (driver.Env.SetClock): from then on the Go
 // runtime's time.Now, CLOCK_REALTIME for user programs and file dates are
-// real. It never writes the CMOS and never reads it again; the TSC keeps
-// time after boot. The clock is taken as UTC (QEMU's -rtc base=utc, the
-// default). Reference: the OSDev wiki "CMOS", Linux's mc146818 code.
+// real; the TSC keeps time after boot. Since W50-S01 it also registers
+// /dev/rtc0 (dev.go), through which root reads and sets the CMOS clock
+// (write.go: hwclock -w); the wall clock is never set from it again. The
+// clock is taken as UTC (QEMU's -rtc base=utc, the default). Reference: the
+// OSDev wiki "CMOS", Linux's mc146818 code.
 package rtc
 
 import (
@@ -134,5 +136,11 @@ func (*clock) Start(env *driver.Env) error {
 		env.SetClock(t)
 	}
 	env.Log.Infof("wall clock %s", t.Format("2006-01-02 15:04:05 UTC"))
+	if env.Dev != nil { // W50-S01: /dev/rtc0, and /dev/rtc as udev links it
+		if err := env.Dev.Register("rtc0", NewDevice(env.Ports), 0o600); err != nil {
+			return err
+		}
+		return env.Dev.Link("rtc", "rtc0")
+	}
 	return nil
 }

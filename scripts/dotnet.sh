@@ -10,7 +10,7 @@
 # and W30's musl libstdc++ and libgcc_s, which CoreCLR and ICU are linked
 # against. The ext2 root's /etc/ld-musl-x86_64.path names /opt/dotnet/lib
 # (scripts/mkroot.py), and dotnet.env the disk's variables. Burrow has no
-# /usr/share/zoneinfo: IANA's tzdata 2026f (pinned, in $DOTNET_CACHE/dl)
+# /usr/share/zoneinfo: IANA's tzdata (scripts/tzdata.sh, pinned)
 # compiled by the host's zic into share/zoneinfo, which TZDIR names. Never
 # writes outside <out> and $DOTNET_CACHE/dl; the SDK is copied, not
 # changed in place.
@@ -31,21 +31,8 @@ for l in icuuc icui18n icudata; do
   cp -a "$GTKLIB/lib$l.so.79" "$GTKLIB/lib$l.so.79.1" "$OUT/lib/"
 done
 cp -L "$GCC_ROOT/lib64/libstdc++.so.6" "$GCC_ROOT/lib64/libgcc_s.so.1" "$OUT/lib/"
-TZ_TAR=tzdata2026f.tar.gz
-TZ_SHA512=26189803c8b3e903dcc467404e2feefb7d190cb1870249a23577ce31e9dcbf187e4704e0b45c8d1366d1c501bb5b53a2e80f8e2828b2163be15e532f6acab52d
+bash "$(dirname "$0")/tzdata.sh" "$OUT/share/zoneinfo" >/dev/null   # W50-S01: shared with every ext2 root
 DL="${DOTNET_CACHE:-$HOME/.cache/burrow-dotnet}/dl"
-mkdir -p "$DL"
-if [ ! -f "$DL/$TZ_TAR" ]; then
-  curl -fsSL -o "$DL/$TZ_TAR.part" "https://data.iana.org/time-zones/releases/$TZ_TAR"
-  mv "$DL/$TZ_TAR.part" "$DL/$TZ_TAR"
-fi
-echo "$TZ_SHA512  $DL/$TZ_TAR" | sha512sum -c --quiet - || { echo "dotnet: $TZ_TAR does not match the pinned hash"; exit 1; }
-tz="$(mktemp -d /tmp/burrow-tzdata.XXXXXX)"
-tar -C "$tz" -xzf "$DL/$TZ_TAR"
-ZIC="$(command -v zic || echo /usr/sbin/zic)"
-(cd "$tz" && "$ZIC" -b fat -d "$OUT/share/zoneinfo" africa antarctica asia australasia europe \
-  northamerica southamerica etcetera backward factory)
-rm -rf "$tz"
 # W48-S07: PowerShell 7.6, self-contained for linux-musl-x64 (it carries
 # its own runtime, built on a newer SDK patch than ours), unpacked into
 # powershell/ with pwsh linked at the top, which /etc/profile's PATH holds.

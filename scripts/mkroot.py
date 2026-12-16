@@ -17,10 +17,12 @@ groups of /dev/fb0, /dev/input/* and /dev/uinput, with no members; with
 --player burrow is in both, so it runs SDL on the console and a pad (the
 user's own stick). W46-S01: when an --extra tree brings bin/bash (the
 Makefile's root-lib), burrow's login shell is /bin/bash and /etc/shells
-names it; root keeps /bin/sh, busybox ash. Never writes outside a temporary directory and the output
-image.
+names it; root keeps /bin/sh, busybox ash. W50-S01: when an --extra tree
+brings usr/share/zoneinfo, /etc/localtime links to the zone --tz names
+(UTC when none is named) and /etc/timezone names it. Never writes outside
+a temporary directory and the output image.
 
-Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] <busybox> <etc-dir> <out.img> [size]
+Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] [--tz Area/City] <busybox> <etc-dir> <out.img> [size]
 Docs: docs/06-guides/UNIX.md, docs/04-plan/waves/WAVE-19-unix.md (S06),
 docs/04-plan/waves/WAVE-25-speed.md (S05).
 """
@@ -212,6 +214,21 @@ def login_shells(root):
         f.write('\n'.join(shells) + '\n')
 
 
+def localtime(root, zone):
+    """W50-S01: /etc/localtime and /etc/timezone for zone, when the root
+    has the zones (the Makefile's root-lib); a zone it lacks is an error."""
+    zones = os.path.join(root, 'usr/share/zoneinfo')
+    if not os.path.isdir(zones):
+        if zone != 'UTC':
+            sys.exit('mkroot: --tz %s, but no usr/share/zoneinfo in the --extra trees' % zone)
+        return
+    if zone.startswith('/') or '..' in zone or not os.path.isfile(os.path.join(zones, zone)):
+        sys.exit('mkroot: no zone %s in usr/share/zoneinfo' % zone)
+    os.symlink('/usr/share/zoneinfo/' + zone, os.path.join(root, 'etc/localtime'))
+    with open(os.path.join(root, 'etc/timezone'), 'w') as f:
+        f.write(zone + '\n')
+
+
 def program(path):
     with open(path, 'rb') as f:
         head = f.read(4)
@@ -239,13 +256,15 @@ def debugfs_script(root):
 
 
 def main():
-    args, xserver, extras, player = sys.argv[1:], None, [], False
-    while args[:1] in (['--xserver'], ['--extra'], ['--player']):
+    args, xserver, extras, player, zone = sys.argv[1:], None, [], False, 'UTC'
+    while args[:1] in (['--xserver'], ['--extra'], ['--player'], ['--tz']):
         if args[0] == '--player':
             player, args = True, args[1:]
             continue
         if args[0] == '--xserver':
             xserver = args[1]
+        elif args[0] == '--tz':
+            zone = args[1]
         else:
             extras.append(args[1])
         args = args[2:]
@@ -258,6 +277,7 @@ def main():
         for extra in extras:
             merge(extra, root)
         login_shells(root)
+        localtime(root, zone)
         if os.path.exists(out):
             os.remove(out)
         subprocess.run([tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', 'BURROWROOT', '-E', 'root_owner=0:0',

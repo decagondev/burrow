@@ -21,6 +21,13 @@ type Ioctler interface {
 	Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error) (int64, error)
 }
 
+// CapIoctler is an Ioctler some of whose requests need a capability, as
+// Linux's drivers check one (W50-S01: RTC_SET_TIME wants CAP_SYS_TIME);
+// IoctlCap returns its number, or -1 for a request anyone may make.
+type CapIoctler interface {
+	IoctlCap(req uint64) int
+}
+
 // Mappable is device memory that mmap(MAP_SHARED) maps: size bytes from
 // physical address pa (page-aligned).
 type Mappable interface {
@@ -57,6 +64,11 @@ func wouldBlock(f *file, want int16) bool {
 }
 
 func (p *Process) deviceIoctl(d Ioctler, req, arg uint64) int64 {
+	if c, ok := d.(CapIoctler); ok {
+		if cr := p.Cred(); c.IoctlCap(req) >= 0 && !cr.capable(c.IoctlCap(req)) {
+			return -int64(syscall.EPERM)
+		}
+	}
 	r, err := d.Ioctl(req, arg, p.mem.CopyIn, p.mem.CopyOut)
 	if err != nil {
 		return errno(err)

@@ -1,0 +1,20 @@
+#!/bin/sh
+# tzset - the machine's time zone (W50-S01), on every ext2 root. With no
+# argument it names the zone in use; with <Area/City> (a file under
+# /usr/share/zoneinfo, as `tzset Europe/London`) root links /etc/localtime
+# to it and writes /etc/timezone, which musl, Go, Python and ICU all read;
+# programs started afterwards use it. Refused for anyone but root, and for
+# a name that is not a zone. Never writes outside /etc.
+# Docs: docs/06-guides/UNIX.md, docs/04-plan/waves/WAVE-50-everyday-basics.md.
+Z=/usr/share/zoneinfo
+if [ $# -eq 0 ]; then
+	cat /etc/timezone 2>/dev/null || echo UTC
+	exit 0
+fi
+case "$1" in
+'' | /* | *..* | -*) echo "tzset: $1 is not a zone (Area/City, as in $Z)" >&2; exit 1 ;;
+esac
+[ -f "$Z/$1" ] || { echo "tzset: no zone $1 in $Z" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "tzset: only root changes the time zone" >&2; exit 1; }
+ln -sfn "$Z/$1" /etc/localtime && echo "$1" > /etc/timezone || exit 1
+echo "tzset: the time zone is $1"
