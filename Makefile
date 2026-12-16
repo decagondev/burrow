@@ -3304,7 +3304,7 @@ gtk: | $(BUILD)
 gtk-census:
 	tests/regression/census-gtk.sh $(BUILD)
 GTK_DATA_SIZE ?= 256M # W32-S04: gedit, ICU (31 MB of data) and Adwaita
-$(BUILD)/gtk-data.img: $(BUILD)/gtk-root/bin/gtk3-widget-factory $(wildcard $(BUILD)/gtk-root/bin/geany $(BUILD)/gtk-root/lib/libSM.so.6) user/gtk/gtk.env user/gtk/fonts.conf scripts/mkext2.py
+$(BUILD)/gtk-data.img: $(BUILD)/gtk-root/bin/gtk3-widget-factory $(wildcard $(BUILD)/gtk-root/bin/geany $(BUILD)/gtk-root/lib/libSM.so.6 $(BUILD)/gtk-root/bin/dunst) user/gtk/gtk.env user/gtk/fonts.conf scripts/mkext2.py
 	cp user/gtk/gtk.env $(BUILD)/gtk-root/gtk.env
 	cp user/gtk/fonts.conf $(BUILD)/gtk-root/etc/fonts/fonts.conf
 	python3 scripts/mkext2.py $(BUILD)/gtk-root GTKDATA $@ $(GTK_DATA_SIZE)
@@ -3851,15 +3851,17 @@ cron-smoke-run: $(BUILD)/go-svc.img $(BUILD)/root-test.img $(call xp,tests/smoke
 # through st, xsel and xclip, takes three screenshots (Print, Shift+Print's
 # dragged region, xshot -w), locks with Alt+Shift+L, is refused a wrong
 # password and opens with burrow's; the host reads the PNGs off the root
-# (tests/smoke/x11-basics-check.py); e2fsck.
-X11_BASICS_DRIVES = $(call virtio_drive,$(OUT)/x11-basics-root.img) $(call virtio_drive,$(BUILD)/x11-data.img) $(TABLET_DEV)
+# (tests/smoke/x11-basics-check.py); e2fsck. S04: with the GTK disk, a
+# notification drawn and clicked away, xset's rate, slstatus's clock.
+X11_BASICS_DRIVES = $(call virtio_drive,$(OUT)/x11-basics-root.img) $(call virtio_drive,$(BUILD)/x11-data.img) \
+	$(call virtio_drive,$(BUILD)/gtk-data.img) $(TABLET_DEV)
 x11-basics-smoke:
-	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/x11-root/bin/slock ]; then \
-		$(MAKE) --no-print-directory x11-basics-smoke-run; else echo "X11 BASICS SMOKE SKIP (make busybox x11 xorg)"; fi
-x11-basics-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/x11-data.img
+	@if [ -f $(BUILD)/busybox ] && [ -f $(BUILD)/x11-root/bin/Xorg ] && [ -f $(BUILD)/x11-root/bin/slstatus ] && [ -f $(BUILD)/gtk-root/bin/dunst ]; then \
+		$(MAKE) --no-print-directory x11-basics-smoke-run; else echo "X11 BASICS SMOKE SKIP (make busybox x11 xorg gtk)"; fi
+x11-basics-smoke-run: $(BUILD)/go-unix.img $(BUILD)/root-test.img $(BUILD)/x11-data.img $(BUILD)/gtk-data.img
 	cp $(BUILD)/root-test.img $(OUT)/x11-basics-root.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(X11_BASICS_DRIVES)" \
-		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/x11-basics.txt 360 tests/smoke/keys/x11-basics.keys
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/x11-basics.txt 600 tests/smoke/keys/x11-basics.keys
 	rm -rf $(OUT)/x11-basics-shots && mkdir -p $(OUT)/x11-basics-shots
 	PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "rdump /home/burrow/shots $(OUT)/x11-basics-shots" $(OUT)/x11-basics-root.img 2>/dev/null
 	python3 tests/smoke/x11-basics-check.py $(OUT)/x11-basics-shots/shots

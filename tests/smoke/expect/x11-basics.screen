@@ -14,3 +14,9 @@ pixel build/screen-x11-basics-refused.ppm 400 10 #cc3333
 pixel build/screen-x11-basics-refused.ppm 1000 750 #cc3333
 pixel build/screen-x11-basics-open.ppm 400 10 #005577
 pixel build/screen-x11-basics-open.ppm 512 400 #000000
+# W50-S04: slstatus's line in dwm's bar (the status area's #222222 where
+# dwm's own short "dwm-6.5" would leave the title's #005577), and dunst's
+# box at the top right below the bar in #005577 over st's black
+pixel build/screen-x11-basics-open.ppm 700 1 #222222
+size  build/screen-x11-basics-note.ppm 1024 768
+pixel build/screen-x11-basics-note.ppm 1000 40 #005577

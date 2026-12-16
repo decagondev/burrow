@@ -55,10 +55,13 @@ The session lasts as long as the script, so dwm is last, with `exec`. To start p
 
 dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.env`). A program is an X client if it is a static x86-64 Linux binary linked with Xlib: build it the way `scripts/x11-apps.sh` builds `user/x11/*.c` (the ports' musl cross compiler and the libraries in `~/.cache/burrow-x11/sysroot`), put it in `build/x11-root/bin`, and the next `make` puts it on the X disk. TinyCC on Burrow cannot build X programs yet: the X libraries are not in its sysroot.
 
-## Copy, screenshots and the lock (W50)
+## Copy, screenshots, the lock, notifications and the bar (W50)
 
 - **Copy and paste:** select text in st with the mouse (that is PRIMARY; the middle button pastes it), Ctrl+Shift+C copies it to the CLIPBOARD and Ctrl+Shift+V pastes. From a shell, `xclip` and `xsel` read and set either: `xclip -o -selection clipboard`, `printf hi | xclip -selection clipboard`, `xsel -p -o`.
 - **Screenshots:** Print saves the screen to `~/shots/<date>.png`; Shift+Print waits for a rectangle dragged with the mouse (Esc cancels). `xshot` does the same from a shell: `xshot file.png`, `xshot -w file.png` for the focused window, `xshot -s file.png` for a region, `xshot -c` to put the PNG on the clipboard instead of a file.
+- **Notifications:** with the GTK disk, `startx` runs the session under a D-Bus session bus (`dbus-run-session`), and `notify-send "title" "text"` shows a box at the top right through dunst, started on demand; a left click closes it, a right click closes them all, and `dunstctl` lists, closes and pauses them.
+- **The bar:** `slstatus` writes CPU, memory, the root's disk use, eth0's receive rate, the volume and the local date and time into dwm's bar once a second (the default xinitrc starts it; a `~/.xinitrc` of your own should run `slstatus &` before `dwm`).
+- **Screen and keys:** `xset r rate 300 40` sets the keyboard's repeat delay and rate, `xset q` shows them; `xrandr` reports the screen's one mode (Xorg's fbdev driver cannot change it: the mode is set at boot, `VIDEO=`).
 - **Locking:** Alt+Shift+L runs `slock`: the screen goes black, turns blue as you type and red after a wrong password; your login password opens it. On an ext2 root `/usr/bin/slock` is set-user-id root to read `/etc/shadow`, then drops to `nobody`; a root made before W50, or the FAT home of `make run-desktop`, has no such copy and cannot check passwords.
 
 ## Qt programs in X (W32)
@@ -67,7 +70,7 @@ With the Qt disk (`QTDATA` at `/opt/qt`), `qtpad` and `qtdemo` run in X as ordin
 
 ## GTK programs (W32)
 
-With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (no D-Bus, so gedit's preferences last only while it runs), their fonts are DejaVu, and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.
+With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (gedit's preferences last only while it runs; since W50 the session has a D-Bus bus for notifications, not for settings), their fonts are DejaVu, and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.
 
 A GTK program takes a few seconds to start (gedit about 4 s under KVM, much longer on TCG: its libraries are read from the disk every time); once up, it draws at an ordinary pace. `make gtk-bench` measures both beside the host.
 

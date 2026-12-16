@@ -7,7 +7,9 @@
 # region dragged with the tablet, xshot -w the focused window (the host
 # reads the PNGs: tests/smoke/x11-basics-check.py). Alt+Shift+L locks the
 # screen with slock: its input colour over st, a wrong password refused
-# (red), burrow's opens it.
+# (red), burrow's opens it. W50-S04: slstatus fills the bar, notify-send's
+# notification (dunst, D-Bus activated) is drawn and clicked away, xset
+# changes the key repeat, and slstatus's clock is date's.
 screen 1024 768
 wait login:
 type burrow
@@ -16,7 +18,7 @@ wait Password:
 type burrow
 key ret
 wait $
-type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo xb: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+type printf '%s\n' 'slstatus 2> /dev/null &' 'dwm &' '(xfocus -w -t 120 st-256color && echo xb: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
 key ret
 wait xb: st up
 sleep 3
@@ -84,6 +86,38 @@ type echo xb: unloc''ked > /dev/tty1
 key ret
 wait xb: unlocked
 screendump build/screen-x11-basics-open.ppm
+# W50-S04: notify-send through the session bus startx started; dunst is
+# activated by it and draws at the top right, a click closes it
+# keyslint: typed into X
+type notify-send burrow "hello from notify-send"
+key ret
+waitpixel 1000 40 #005577
+screendump build/screen-x11-basics-note.ppm
+# keyslint: typed into X
+type echo "xb: notes $(dunstctl count displayed)" > /dev/tty1
+key ret
+wait xb: notes 1
+abs 998 40
+sleep 1
+# BUG-0214 (open): as rdp.keys, a 2-pixel move of the PS/2 mouse sends the
+# tablet's position before the click
+mouse 2 0
+sleep 1
+click left
+sleep 2
+screendump build/screen-x11-basics-closed.ppm
+# keyslint: typed into X
+type echo "xb: notes $(dunstctl count displayed)" clo''sed > /dev/tty1
+key ret
+wait xb: notes 0 closed
+# keyslint: typed into X
+type xset r rate 300 40; echo "xb: $(xset q | grep -o 'repeat delay: *[0-9]* *repeat rate: *[0-9]*' | tr -s ' ')" > /dev/tty1
+key ret
+wait xb: repeat delay: 300 repeat rate: 40
+# keyslint: typed into X
+type s=$(slstatus -s -1 2> /dev/null); echo "xb: bar [$s] date [$(date '+%d %b %H:%M')]" > /dev/tty1; case "$s" in *"$(date '+%d %b %H:%M')"*) echo xb: clock ma''tches > /dev/tty1;; esac
+key ret
+wait xb: clock matches
 # keyslint: typed into X
 type sync; exit
 key ret

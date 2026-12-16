@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-16 — W50-S04: notifications and a status bar
+Did:       D-Bus, libnotify and dunst on the GTK disk, the session under `dbus-run-session`, `/etc/machine-id` on every ext2 root, slstatus (with disk use), xset and xrandr in the X stage, both censuses, and S04's steps in `make x11-basics-smoke`.
+Surprise:  The census hung for 14 minutes after it passed: a TERM sent to strace only detaches it, and the traced dbus-daemon and dunst went on. And `grep -q` in a census under `pipefail` fails a good run, since the writer dies of SIGPIPE.
+Learned:   Kill the traced program, not the tracer; and a smoke's waitpixel on a box that vanishes is better replaced by the program's own count (`dunstctl`).
+Next:      W50-S05, the M50 demo.
+Links:     WAVE-50-everyday-basics.md
+
 ## 2026-12-16 — W50-S03: copy, screenshots and a lock
 Did:       xclip (without Xmu), xsel and slock static in the X stage with libXrandr, slock set-user-id on ext2 roots, `user/x11/xshot.c` in place of maim and slop, dwm's Print, Shift+Print and Alt+Shift+L, Print Screen in evdev's keymap, the census's clipboard and screenshot runs, and `make x11-basics-smoke`.
 Surprise:  X never saw Print Screen: evdev's table of `E0` codes had no `0x37`, though the USB path already sent it. And two clicks sent through QMP are too far apart for st's 300 ms double-click.

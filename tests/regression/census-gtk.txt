@@ -83,3 +83,21 @@ wait4 61
 waitid 247
 write 1
 writev 20
+# W50-S04: dbus-daemon's listening socket and epoll loop, dunst, notify-send
+accept4 288
+bind 49
+clock_getres 229
+close_range 436
+epoll_create1 291
+epoll_ctl 233
+epoll_pwait 281
+getsockname 51
+getsockopt 55
+listen 50
+pipe2 293
+prlimit64 302
+readv 19
+rt_sigreturn 15
+shutdown 48
+socketpair 53
+unlink 87

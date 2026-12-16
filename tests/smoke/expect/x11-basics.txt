@@ -5,5 +5,9 @@ xb: clipboard COPYWORD
 xb: pasted-set-from-shell
 xb: shots 3
 xb: unlocked
+xb: notes 1
+xb: notes 0 closed
+xb: repeat delay: 300 repeat rate: 40
+xb: clock matches
 startx: done
 xb: done

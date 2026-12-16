@@ -234,6 +234,13 @@ def localtime(root, zone):
         f.write(zone + '\n')
 
 
+def machine_id(root):
+    """W50-S04: /etc/machine-id, 32 random hex digits as on Linux, which
+    D-Bus reads for the bus's GetMachineId; one per root made."""
+    with open(os.path.join(root, 'etc/machine-id'), 'w') as f:
+        f.write(os.urandom(16).hex() + '\n')
+
+
 def program(path):
     with open(path, 'rb') as f:
         head = f.read(4)
@@ -283,6 +290,7 @@ def main():
             merge(extra, root)
         login_shells(root)
         localtime(root, zone)
+        machine_id(root)
         if os.path.exists(out):
             os.remove(out)
         subprocess.run([tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', 'BURROWROOT', '-E', 'root_owner=0:0',

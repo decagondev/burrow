@@ -2,7 +2,9 @@
 # census-gtk.sh - W32-S02: which system calls do GTK 3 programs make? Runs
 # gtk3-widget-factory and gtk3-demo of build/gtk-root (make gtk), and since
 # W32-S04 gedit (a file typed into and saved, a tab, the find bar), since
-# W34-S05 Geany (a C file built with F9 and made with Shift+F9), on the
+# W34-S05 Geany (a C file built with F9 and made with Shift+F9), since
+# W50-S04 a session bus, dunst and notify-send (a notification shown and
+# clicked away), on the
 # host's Xvfb under strace -f, through musl's loader with the tree's
 # libraries, as burrow would run them: clicks, keys and a page change from
 # xdotool, then a polite close. Compares the names of their own calls
@@ -75,6 +77,29 @@ if [ -x "$G/bin/geany" ]; then # W34-S05
   run geany "$G/bin/geany" -c "$WORK/geany" "$WORK/src/hello.c"
   [ -x "$WORK/src/hello" ] || { echo "GTK CENSUS FAIL: Geany's Build made no hello"; exit 1; }
   grep -q "geany: made 42" "$WORK/src/made.txt" || { echo "GTK CENSUS FAIL: Geany's Make did not run hello"; exit 1; }
+fi
+if [ -x "$G/bin/dunst" ]; then # W50-S04: dbus-daemon from the shipped session.conf, dunst, notify-send
+  N="env -i PATH=$G/bin:/usr/bin:/bin HOME=$WORK DISPLAY=$D LD_LIBRARY_PATH=$G/lib XDG_DATA_DIRS=$G/share XDG_CONFIG_DIRS=$G/etc/xdg FONTCONFIG_FILE=$WORK/fonts.conf"
+  $N strace -f -qq -o "$B/census-gtk-dbus.strace" "$G/bin/dbus-daemon" --config-file="$G/share/dbus-1/session.conf" --nofork \
+    --print-address=3 3> "$WORK/bus" > "$B/census-gtk-dbus.out" 2>&1 &
+  BUS=$!
+  for _ in $(seq 50); do [ -s "$WORK/bus" ] && break; sleep 0.1; done
+  N="$N DBUS_SESSION_BUS_ADDRESS=$(head -1 "$WORK/bus")"
+  $N strace -f -qq -o "$B/census-gtk-dunst.strace" "$G/bin/dunst" > "$B/census-gtk-dunst.out" 2>&1 &
+  DU=$!
+  for _ in $(seq 50); do $N dbus-send --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
+    string:org.freedesktop.Notifications 2> /dev/null | grep -q "boolean true" && break; sleep 0.2; done
+  $N strace -f -qq -o "$B/census-gtk-notify.strace" "$G/bin/notify-send" census "from notify-send"
+  w=$(DISPLAY=$D timeout 20 xdotool search --sync --onlyvisible --class Dunst | head -1)
+  [ -n "$w" ] || { echo "GTK CENSUS FAIL: dunst showed no notification:"; cat "$B/census-gtk-dunst.out"; exit 1; }
+  [ "$($N dunstctl count displayed)" = 1 ] || { echo "GTK CENSUS FAIL: dunstctl counts no notification"; exit 1; }
+  DISPLAY=$D xdotool mousemove --window "$w" 20 10 click 1
+  for _ in $(seq 25); do [ "$($N dunstctl count displayed)" = 0 ] && break; sleep 0.2; done
+  [ "$($N dunstctl count displayed)" = 0 ] || { echo "GTK CENSUS FAIL: a click did not close the notification"; exit 1; }
+  pkill -TERM -P $DU; pkill -TERM -P $BUS # the daemons under strace: a TERM to strace only detaches it
+  wait $DU $BUS 2> /dev/null || true
+  for n in dbus dunst notify; do python3 tests/regression/census-own.py "$B/census-gtk-$n.strace" "$G/" >> "$B/census-gtk.seen.all"; done
+  echo "gtk census: dbus-daemon, dunst and notify-send ran"
 fi
 sort -u "$B/census-gtk.seen.all" > "$B/census-gtk.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-gtk.expected"

@@ -4,7 +4,8 @@
 # schemas, DejaVu (W15's pinned download) with a fontconfig of its own, and
 # a check that every library a program needs is in the tree or musl's;
 # since W32-S04 also gedit (gtk-gedit.sh) and Adwaita as PNGs (gtk-icons.sh),
-# since W34-S05 Geany (gtk-geany.sh).
+# since W34-S05 Geany (gtk-geany.sh), since W50-S04 notifications
+# (gtk-notify.sh).
 # Sourced by gtk-libs.sh; never run on its own. Docs: WAVE-32-gtk.md.
 
 auto freetype freetype-2.15.0 --with-zlib=yes --with-png=yes --with-bzip2=no --with-harfbuzz=no --with-brotli=no
@@ -31,6 +32,7 @@ mes gtk gtk-3.24.52 -Dx11_backend=true -Dwayland_backend=false -Dbroadway_backen
   -Dgtk_doc=false -Dman=false -Dtracker3=false -Dcloudproviders=false -Dxinerama=yes
 . "$ROOT/scripts/gtk-gedit.sh" # W32-S04
 . "$ROOT/scripts/gtk-geany.sh" # W34-S05
+. "$ROOT/scripts/gtk-notify.sh" # W50-S04
 . "$ROOT/scripts/gtk-icons.sh"
 
 # The tree for /opt/gtk: no headers, static archives or pkg-config files.
@@ -39,13 +41,18 @@ cp -P "$L"/*.so* "$OUT/lib/"
 cp "$CXXLIB/libstdc++.so.6" "$CXXLIB/libgcc_s.so.1" "$OUT/lib/" # HarfBuzz is C++
 for d in gtk-3.0 gdk-pixbuf-2.0 gedit libpeas-1.0 enchant-2 geany; do [ -d "$L/$d" ] && cp -R "$L/$d" "$OUT/lib/"; done
 for b in gtk3-widget-factory gtk3-demo gtk3-demo-application gtk3-icon-browser gtk-query-immodules-3.0 \
-  gtk-update-icon-cache gedit geany; do
+  gtk-update-icon-cache gedit geany \
+  dbus-daemon dbus-run-session dbus-send dbus-monitor dbus-uuidgen dunst dunstctl dunstify notify-send; do # W50-S04
   [ -f "$STAGE$P/bin/$b" ] && cp "$STAGE$P/bin/$b" "$OUT/bin/"
 done
 for d in glib-2.0 gtk-3.0 themes icons gedit libgedit-gtksourceview-300 libgedit-tepl-6 gspell enchant-2 geany; do
   [ -d "$STAGE$P/share/$d" ] && cp -R "$STAGE$P/share/$d" "$OUT/share/"
 done
 glib-compile-schemas "$OUT/share/glib-2.0/schemas"
+# W50-S04: the session bus's configuration and service files (dunst is
+# activated through them) and dunstrc
+cp -R "$STAGE$P/share/dbus-1" "$OUT/share/" && mkdir -p "$OUT/etc/xdg"
+cp -R "$STAGE$P/etc/dbus-1" "$OUT/etc/" && cp -R "$STAGE$P/etc/xdg/dunst" "$OUT/etc/xdg/"
 "$RUNT" "$STAGE$P/bin/gtk-update-icon-cache" -q -f "$OUT/share/icons/Adwaita" # S04: no scan at start
 find "$OUT/bin" "$OUT/lib" -type f \( -name '*.so*' -o -perm -u+x \) -exec "$STRIP" --strip-unneeded {} + 2> /dev/null || true
 tar -xjf "$X11C/dl/dejavu-fonts-ttf-2.37.tar.bz2" -C "$CACHE/build" --no-same-owner

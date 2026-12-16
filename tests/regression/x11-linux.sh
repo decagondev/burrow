@@ -103,7 +103,17 @@ for f in sys.argv[1:]:
     assert len(zlib.decompress(b[i + 4:i + 4 + n])) == (w * 3 + 1) * h, f
 PY
 fi
-echo "X11 LINUX PASS (xhello, st, dmenu, dwm, and W50's xclip, xsel, xshot against Xvfb)"
+# W50-S04: slstatus once to stdout (its clock is the host's date), xset's
+# query after a rate change (Xvfb keeps its own rate: the change is checked
+# on Burrow), xrandr's report of the one mode.
+if [ -x "$X/bin/slstatus" ]; then
+  line=$(run slstatus "$X/bin/slstatus" -s -1 2> /dev/null)
+  case "$line" in *"$(date '+%d %b %H:%M')"*) ;; *) fail "slstatus printed '$line'" ;; esac
+  run xset "$X/bin/xset" r rate 300 40
+  run xset-q "$X/bin/xset" q | grep "auto repeat delay" > /dev/null || fail "xset q" # all read: pipefail
+  run xrandr "$X/bin/xrandr" | grep "1024x768" > /dev/null || fail "xrandr does not list 1024x768"
+fi
+echo "X11 LINUX PASS (xhello, st, dmenu, dwm, and W50's xclip, xsel, xshot, slstatus, xset, xrandr against Xvfb)"
 
 [ -n "$CENSUS" ] || exit 0
 sed -nE 's/^[0-9]+ +([a-z_][a-z0-9_]*)\(.*/\1/p' "$B"/x11-run/*.strace | grep -vx execve | sort -u > "$B/census-x11.seen"

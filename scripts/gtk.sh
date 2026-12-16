@@ -62,6 +62,10 @@ SOURCES="
 - libgedit-amtk-5.11.0.tar.gz 173c79288f8fff59f35863f117a1910aa0e9620e50378ca8d26da54d0a222a76 https://gitlab.gnome.org/World/gedit/libgedit-amtk/-/archive/5.11.0/libgedit-amtk-5.11.0.tar.gz
 - libgedit-tepl-6.15.0.tar.gz 20a861c0973d81478eb305b1655d5b0bfd1f8f6fef409ba3cd079443e260abcf https://gitlab.gnome.org/World/gedit/libgedit-tepl/-/archive/6.15.0/libgedit-tepl-6.15.0.tar.gz
 - geany-2.1.tar.gz 8da944e82f78f3c4c6e6b054b7c562ab64ea37d4a3e7dc8576bed8a8160d3c2a https://github.com/geany/geany/releases/download/2.1.0/geany-2.1.tar.gz
+- libXScrnSaver-1.2.5.tar.xz 5057365f847253e0e275871441e10ff7846c8322a5d88e1e187d326de1cd8d00 https://www.x.org/releases/individual/lib/libXScrnSaver-1.2.5.tar.xz
+- dbus-1.16.6.tar.xz b22886548ec21a2a8347b47f32f0b97ec911c4cac86c421dc1e9ac52ed4d354a https://dbus.freedesktop.org/releases/dbus/dbus-1.16.6.tar.xz
+- libnotify-0.8.9.tar.xz c906bb084027ea512f94a60fbfc0cc8d4f17e4b4d525bed370d07a6d8714c923 https://download.gnome.org/sources/libnotify/0.8/libnotify-0.8.9.tar.xz
+- dunst-1.13.2.tar.gz c68645cecef4a45840cd67c19a18a3a21ecae6b331e9864c2b745c31aee5fc85 https://github.com/dunst-project/dunst/archive/refs/tags/v1.13.2.tar.gz
 - libgedit-gfls-0.5.1.tar.gz 3241232b73706fe6b4ba484681f9fed165c6f8aacd0f29099c191454739af7be https://gitlab.gnome.org/World/gedit/libgedit-gfls/-/archive/0.5.1/libgedit-gfls-0.5.1.tar.gz
 - libpeas-1.38.1.tar.xz e82fd328adcac1aba34b64136bdfcbbacf2b3258a8bc4e5f480a72502a611ae9 https://download.gnome.org/sources/libpeas/1.38/libpeas-1.38.1.tar.xz
 - gspell-1.14.6.tar.xz d02a6f1ff3cf324798f184062a6777302ef4b325deab277d8469d3816c69282d https://download.gnome.org/sources/gspell/1.14/gspell-1.14.6.tar.xz

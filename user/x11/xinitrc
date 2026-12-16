@@ -1,5 +1,7 @@
 # xinitrc - the session startx runs when the home disk has no .xinitrc
 # (W16-S06; it lives at /opt/x11/etc/xinitrc). The session lasts as long as
 # this script: dwm runs until Alt+Shift+q, then startx stops the server.
+# W50-S04: slstatus fills dwm's bar (the clock, CPU, memory, volume).
 # Docs: docs/06-guides/DESKTOP.md.
+/opt/x11/bin/slstatus 2> /dev/null &
 exec /opt/x11/bin/dwm

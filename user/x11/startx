@@ -7,7 +7,8 @@
 # console. W25-S05: the ext2 root's set-user-id copy (/usr/bin/Xfbdev) when
 # there is one, so a user can start X. W32-S01: the server is whichever
 # /opt/x11/bin/X picks, Xorg 21.1 when the disk has it. W32-S05: the
-# session's QT_QPA_PLATFORM is xcb.
+# session's QT_QPA_PLATFORM is xcb. W50-S04: the session runs under
+# dbus-run-session when the GTK disk has it, so notify-send reaches dunst.
 # Never touches the home disk itself. Docs: docs/06-guides/DESKTOP.md.
 B=/bin/busybox
 /opt/x11/bin/X :0 > /tmp/x.log 2>&1 &
@@ -32,7 +33,9 @@ done
 echo "startx: $rc"
 # W32-S05: Qt programs draw in X windows through their xcb platform, not on
 # /dev/fb0 as the Qt disk's qt.env says for the console
-QT_QPA_PLATFORM=xcb $B sh "$rc"
+bus=
+[ -x /opt/gtk/bin/dbus-run-session ] && bus=/opt/gtk/bin/dbus-run-session
+QT_QPA_PLATFORM=xcb $bus $B sh "$rc"
 kill $server
 wait $server
 echo "startx: done"

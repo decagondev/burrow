@@ -1,0 +1,40 @@
+# dunstrc - Burrow's notification look (W50-S04), installed as
+# /opt/gtk/etc/xdg/dunst/dunstrc by scripts/gtk-notify.sh: dwm's colours,
+# a box at the top right below the bar, closed by a left click, gone after
+# ten seconds. ~/.config/dunst/dunstrc overrides it. Docs: DESKTOP.md.
+[global]
+    monitor = 0
+    follow = none
+    width = 320
+    height = (0, 200)
+    origin = top-right
+    offset = (10, 30)
+    padding = 8
+    horizontal_padding = 10
+    frame_width = 2
+    frame_color = "#bbbbbb"
+    separator_color = frame
+    font = DejaVu Sans Mono 10
+    format = "<b>%s</b>\n%b"
+    markup = full
+    alignment = left
+    icon_position = off
+    mouse_left_click = close_current
+    mouse_middle_click = do_action, close_current
+    mouse_right_click = close_all
+
+[urgency_low]
+    background = "#222222"
+    foreground = "#bbbbbb"
+    timeout = 10
+
+[urgency_normal]
+    background = "#005577"
+    foreground = "#eeeeee"
+    timeout = 10
+
+[urgency_critical]
+    background = "#cc3333"
+    foreground = "#ffffff"
+    frame_color = "#ffffff"
+    timeout = 0
