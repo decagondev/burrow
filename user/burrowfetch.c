@@ -115,12 +115,25 @@ static void disk_fields(void) {
     fclose(f);
 }
 
+/* screen_field: /dev/fb0's mode, else (not in the video group) sysfs's. */
 static void screen_field(void) {
     int fd = open("/dev/fb0", O_RDONLY | O_CLOEXEC);
     struct fb_var_screeninfo v;
-    if (fd < 0 || ioctl(fd, FBIOGET_VSCREENINFO, &v) != 0) field("Screen", "none");
-    else field("Screen", "%ux%u, %u bits", v.xres, v.yres, v.bits_per_pixel);
+    if (fd >= 0 && ioctl(fd, FBIOGET_VSCREENINFO, &v) == 0) {
+        field("Screen", "%ux%u, %u bits", v.xres, v.yres, v.bits_per_pixel);
+        close(fd);
+        return;
+    }
     if (fd >= 0) close(fd);
+    unsigned w = 0, h = 0, bpp = 0;
+    FILE *f = fopen("/sys/class/graphics/fb0/virtual_size", "r");
+    FILE *b = fopen("/sys/class/graphics/fb0/bits_per_pixel", "r");
+    if (f && b && fscanf(f, "%u,%u", &w, &h) == 2 && fscanf(b, "%u", &bpp) == 1)
+        field("Screen", "%ux%u, %u bits", w, h, bpp);
+    else
+        field("Screen", "none");
+    if (f) fclose(f);
+    if (b) fclose(b);
 }
 
 static void gather(void) {

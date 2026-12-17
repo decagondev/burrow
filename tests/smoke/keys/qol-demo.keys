@@ -1,0 +1,135 @@
+# The M51 demo (W51-S05, make qol-demo-smoke): go-unix-native-uefi.img
+# under OVMF on q35, whose VGA tells the firmware the monitor is 1600x900
+# (EDID); the loader keeps that mode for "-video native". burrow logs in on
+# a fresh ext2 root (DEVDATA and the X disk beside it): burrowfetch names
+# the screen, 300 lines are scrolled back with Shift+PageUp, btop kills a
+# busy loop on the console; then startx, btop again in st, and Doom started
+# from st holding the keyboard while it plays. Root restarts the machine,
+# and after the second login /var/log/boot.log.1 is the first boot's log,
+# ending with its restart. Lines stay short: a line longer than the
+# console wraps, and its echo no longer matches what was typed.
+wait burrow login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait 5.3$
+type burrowfetch
+key ret
+wait 1600x900, 32 bits
+screendump build/screen-qol-fetch.ppm
+# Scrollback (S01): 300 numbered lines, ten pages back and forward again.
+type printf '\033[H\033[J'; seq 300 | sed 's/^/qol line /'; echo sb''end
+key ret
+wait sbend
+key shift-pgup 10
+sleep 2
+screendump build/screen-qol-back.ppm
+key shift-pgdn 10
+sleep 2
+screendump build/screen-qol-live.ppm
+# btop (S04) on the console kills a busy loop named yes (btop.keys says
+# why it is bash spinning and why the keys are spaced).
+type (exec -a yes bash -c 'while :;do :;done')& B=$!
+key ret
+wait 5.3$
+# echocheck: off
+type btop -t --force-utf -f yes -u 500
+key ret
+sleep 8
+screendump build/screen-qol-btop.ppm
+key down
+waitpixel 900 403 #cd0000
+# at 1600x900 btop may take more than 4 s to open its kill dialog: wait
+# for the dialog's red border before Enter
+key k
+waitpixel 485 480 #ff0000
+key ret
+sleep 10
+# q again until btop has given the screen back (a q that reaches bash is
+# cleaned up by the next line's echo check)
+keyuntil q 800 600 #1e1e28
+# echocheck: on
+type kill -0 $B && echo qol-de''mo: alive || echo qol-de''mo: killed
+key ret
+wait qol-demo: killed
+# The desktop: dwm with st, which says when it is up on the console.
+type M='qol-de''mo: st u''p'; S=st-256color; echo 'dwm &' > ~/.xinitrc
+key ret
+wait 5.3$
+type echo "(xfocus -w -t 120 $S&&echo $M)>/dev/tty1&" >> ~/.xinitrc
+key ret
+wait 5.3$
+type echo 'exec st' >> ~/.xinitrc; startx
+key ret
+wait qol-demo: st up
+sleep 3
+# keyslint: typed into X
+type (exec -a yes bash -c 'while :;do :;done')& B=$!
+key ret
+sleep 2
+type btop --force-utf -f yes -u 500; kill -0 $B || echo qol-de''mo: killed in st >/dev/tty1
+key ret
+sleep 8
+screendump build/screen-qol-st-btop.ppm
+key down
+waitpixel 1100 350 #6a2f2f
+key k
+waitpixel 537 430 #b54040
+key ret
+sleep 10
+key q
+wait qol-demo: killed in st
+# Doom from st (S03, BUG-0083): it grabs the keyboard while its window has
+# the focus, so the keys that take it into E1M1 and quit it never reach st;
+# st's next line runs only once Doom is gone.
+type doom >/dev/tty1 2>&1; echo qol-de''mo: doom gone >/dev/tty1
+key ret
+wait doom: keyboard grabbed
+sleep 3
+screendump build/screen-qol-doom-title.ppm
+key ret
+sleep 1
+key ret
+sleep 1
+key ret
+sleep 1
+key ret
+sleep 4
+screendump build/screen-qol-doom-e1m1.ppm
+key esc
+sleep 1
+key up
+sleep 1
+key ret
+sleep 1
+type y
+wait qol-demo: doom gone
+type exit
+key ret
+wait startx: done
+# A restart by root; the second boot's login reads the first boot's log.
+type su -c reboot
+key ret
+wait Password:
+type root
+key ret
+wait burrow login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait 5.3$
+type L=/var/log/boot.log.1; head -1 $L | grep -q 'higher half' && echo qol-de''mo: first line
+key ret
+wait qol-demo: first line
+type tail -n 3 $L | grep -q 'power. INFO: reb''oot' && echo qol-de''mo: restart logged
+key ret
+wait qol-demo: restart logged
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

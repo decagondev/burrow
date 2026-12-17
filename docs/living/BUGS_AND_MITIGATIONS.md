@@ -903,6 +903,22 @@ flowchart LR
 
 ## Closed
 
+### BUG-0223: On one CPU btop can quit with "Runner thread stalled for 30s" (open)
+- Found: 2026-12-17, W51-S05: one of three runs of `make qol-demo-smoke` on one CPU: btop on the console at 1600x900, beside the busy loop it is to kill, printed `ERROR: Runner thread stalled for 30s, exiting.` and returned to bash; the other two runs, every four-CPU run and btop-smoke at 1024x768 on one CPU passed.
+- Severity: minor (one CPU, a CPU-bound process beside btop, a large console).
+- Symptom: btop exits on its own within its first minute.
+- Root cause: not found. btop's runner thread draws each frame and its watchdog gives up after 30 s without one; on one CPU the busy loop, btop's own threads and the Go kernel drawing a 1600x900 console share the CPU, and a frame took longer than that once.
+- Fix: none yet. Next step: time a frame's console write on one CPU beside a busy loop (`strace -T` on btop, `/dev/lattrace`), and see whether the console's scaled drawing or the scheduler's share holds it up.
+- Test: none yet; `make qol-demo-smoke` with `SMP=1`.
+
+### BUG-0222: After a full-screen program, sendkeys' waits took minutes a poll
+- Found: 2026-12-17, W51-S05: qol-demo-smoke's second boot, after a restart, timed out at the login prompt in most runs once the first boot had run btop on the console; `/bin/login` said "Login timed out", and the name typed for it reached the Go console afterwards. Debug builds of the kernel passed now and then (their timing changed), which first looked like a lost keyboard interrupt. Time stamps on the monitor's answers showed the keys arriving on time, but `sendkeys` reaching each wait long after the line it waited for was in the log.
+- Severity: moderate (the test harness only; any smoke that runs a full-screen program and goes on typing afterwards).
+- Symptom: keys typed tens of seconds to minutes late after btop had drawn on the console; a login prompt timed out before its name arrived.
+- Root cause: every poll of a `wait` (50 ms apart) looked for a PANIC or FAIL line with `[^\n]*(PANIC|FAIL)[^\n]*` over the whole serial log. A full-screen program's frames are lines tens of KB long with no newline, and the pattern backtracks over each in quadratic time: one search of the 180 KB log took 43 s.
+- Fix: `failed_line` in `tests/smoke/sendkeys.py` finds the words by substring and widens the hit to its line (0.1 ms on the same log).
+- Test: `tests/regression/bug0222.py` (200 KB lines before and after the line to find, each search under a second), in `make keys-lint`; `make qol-demo-smoke`.
+
 ### BUG-0221: A full-screen program on the console waited for COM1 at every frame
 - Found: 2026-12-16, W51-S04: with BUG-0218 and BUG-0220 fixed, btop's kill menu still never showed. `strace -T` on Burrow: each `writev` of a 5 KB frame to the console took 2.5 to 3.2 s; a SysRq dump showed btop alive in its input wait.
 - Severity: major (btop, and any program that redraws the console faster than the serial line drains: a few KB/s under nested KVM, 11.5 KB/s at 115200 baud).

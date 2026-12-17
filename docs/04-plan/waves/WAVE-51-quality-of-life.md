@@ -1,4 +1,4 @@
-# W51 Quality of life  (M51)  — status: in progress
+# W51 Quality of life  (M51)  — status: done
 
 Goal: a real PC that is pleasant to use and test on. The screen uses the monitor's own resolution with a font scaled to it. A boot log that scrolled away can be scrolled back, and the last five boots' logs are on the root. Doom in X keeps the keyboard. `burrowfetch` sums the machine up, and btop shows what it is doing.
 
@@ -59,7 +59,7 @@ Design (proposed, and taken with the user's answers at the end):
 
 - **Done 2026-12-16:** `scripts/btop.sh` builds btop 1.4.8 (`STATIC=true GPU_SUPPORT=false`, W30's cross GCC 14) into DEVDATA's `bin` with its themes in `share/btop/themes`. `make btop-census` runs `tests/btop/pty.py` (btop filtered to a busy loop, which it kills, on a pty in tty and UTF-8 modes) under the host's strace: 41 calls, all served, no file missing (`TestCensusBtop`). The console decodes UTF-8 (`gfx/utf8.go`; a cell holds a rune) and draws box drawing, block elements and braille from the cell (`gfx/cellchars.go`); anything else outside ASCII is one hollow box. `make btop-smoke` (`keys/btop.keys`, `expect/btop.txt`, `btop.screen`, 10 pixel checks) kills the loop from btop on the console (`-t`) and in st. Three kernel bugs stood in the way, none of them btop's: BUG-0218 (the serial drainer yielded the CPU every 16 bytes), BUG-0220 (a key's escape sequence reached a raw reader in pieces, so btop took Down for Escape) and BUG-0221 (every console byte waited for COM1, so a full-screen program drew a frame every few seconds and btop's menus never showed). The console also learned `ESC [ s` and `ESC [ u` (save and restore the cursor, as Linux's console), which btop's dialogs are drawn from. The smoke's busy loop is bash spinning in user space under the name `yes`: a real `yes` spends its time in write calls, whose service Burrow does not bill to the caller (W23-S02), so btop showed it at 0% and on one CPU the top row could be btop itself. btop's temperature panel stays empty: Burrow has no `/sys/class/hwmon`.
 
-### [ ] W51-S05 M51
+### [x] W51-S05 M51
 - **The demo:** `make qol-demo-smoke` (in `make test`). go-unix-uefi.img under OVMF on q35 at a native 1600x900 from QEMU's EDID, with DEVDATA and the X disk:
   - burrowfetch after login;
   - 300 lines scrolled back with Shift+PageUp;
@@ -71,6 +71,11 @@ Design (proposed, and taken with the user's answers at the end):
 - **The owner's stick:** `make usb-mine` rebuilt at the wave's end, so the E73 gets the native screen.
 
 Proof: the demo on four and one CPUs, and the suite at the wave's end (`PAR_JOBS=2`).
+
+- **Done 2026-12-17:** `make qol-demo-smoke` boots `go-unix-native-uefi.img` (go-unix's payloads, `-video native`) under OVMF on q35 with QEMU's `VGA,edid=on,xres=1600,yres=900`, a fresh copy of the test root and DEVDATA and the X disk on virtio-blk (`tests/smoke/keys/qol-demo.keys`, `expect/qol-demo.txt`, `.screen` with 23 pixel checks). Burrow logs in; burrowfetch says `Screen: 1600x900, 32 bits`: with `/dev/fb0` in the `video` group burrow cannot open it, so burrowfetch reads the mode from `/sys/class/graphics/fb0/virtual_size` and `bits_per_pixel`, which `cmd/kernel/sysfs.go` now writes from `bga.Current()`; burrowfetch is on every ext2 root (`ROOT_BURROWFETCH`). 300 lines are scrolled back with Shift+PageUp and forward again; btop on the console and in st under dwm each kill a busy loop; Doom from st takes the keyboard and quits; `su -c reboot`; after the restart `boot.log.1` starts with the nucleus's first line and ends with the restart, checked on Burrow and again by debugfs with `boot.log` ending in the power-off. e2fsck. It passed on four CPUs and on one.
+- **Found:** BUG-0222, in the harness: after btop's frames (lines of tens of KB with no newline) each of `sendkeys`' waits ran a backtracking regex over the log, 43 s a poll, so the keys after the restart came after login had given up. It looked for a while like a lost keyboard interrupt in the second boot; time stamps on the monitor's answers showed the keys were sent late, not lost.
+- **Open:** BUG-0223: on one CPU, one run in three, btop on the 1600x900 console beside the busy loop quit with "Runner thread stalled for 30s".
+- **Docs:** ARCHITECTURE.md §7.36, REAL_HARDWARE.md (the screen's size, scrollback, boot logs, burrowfetch), DESKTOP.md (btop and burrowfetch), BACKLOG (E32 closed but F03's mode setting while running, left to E41). No new risk.
 
 Later: htop (the user chose btop only) · temperatures through `/sys/class/hwmon` (the CPU's own sensors read through MSRs, coretemp's way) · a font with more than ASCII and box-drawing · native resolution on the BIOS path through VBE's DDC · screen modes changed while running (E41).
 

@@ -39,7 +39,6 @@ told to quit, and smoke.sh fails on that line instead of at its timeout.
 """
 import json
 import os
-import re
 import socket
 import sys
 import time
@@ -48,7 +47,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keyslint  # noqa: E402 (beside this file)
 import echocheck  # noqa: E402 (beside this file)
 
-FAILED = re.compile(rb'[^\n]*(PANIC|FAIL)[^\n]*')  # what smoke.sh fails a boot on
+FAILED_WORDS = (b'PANIC', b'FAIL')  # what smoke.sh fails a boot on
+
+
+def failed_line(data):
+    """The first line of data holding PANIC or FAIL, else None. Found by
+    substring and widened to its line (BUG-0222): a regex of the form
+    [^\\n]*(PANIC|FAIL)[^\\n]* backtracks quadratically over a
+    full-screen program's long lines, 43 s a search after btop."""
+    hits = [i for i in (data.find(w) for w in FAILED_WORDS) if i >= 0]
+    if not hits:
+        return None
+    i = min(hits)
+    end = data.find(b'\n', i)
+    return data[data.rfind(b'\n', 0, i) + 1:len(data) if end < 0 else end].rstrip(b'\r')
 # Between keys: the guest drains the 8042 per IRQ. QEMU's usb-kbd queues
 # only 16 events and a loaded guest polls it late, so smoke.sh types slower
 # with shorter holds there (W32-S05's suite lost 8 keys of one line):
@@ -106,9 +118,9 @@ def wait_for(log, text, deadline, cursor):
             i = data.find(text.encode(), cursor)
             if i >= 0:
                 return i + len(text)
-            bad = FAILED.search(data)
+            bad = failed_line(data)
             if bad:
-                raise Failed(f'sendkeys: {bad.group().decode(errors="replace").strip()!r} in {log}: '
+                raise Failed(f'sendkeys: {bad.decode(errors="replace").strip()!r} in {log}: '
                              f'stopping before {text!r}')
         time.sleep(0.05)
     raise SystemExit(f'sendkeys: {text!r} never appeared in {log} after offset {cursor}')

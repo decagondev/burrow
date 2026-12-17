@@ -10,13 +10,16 @@ package main
 // the disks too: block, class/block, dev/block and devices/virtual/block
 // are kernel/sysblock's tree (sysblock.go), and since W44-S03 kernel/mm's
 // page-size files (sysmm.go), since W44-S04 devices/system/cpu and node
-// (syscpu.go), since W48-S05 class/net (sysnet.go). Never a sysfs: no uevents,
+// (syscpu.go), since W48-S05 class/net (sysnet.go), since W51-S05 fb0's
+// virtual_size and bits_per_pixel. Never a sysfs: no uevents,
 // nothing written. Docs: docs/04-plan/waves/WAVE-32-gtk.md, WAVE-42-usb-tethering.md.
 
 import (
+	"fmt"
 	"io/fs"
 	"time"
 
+	"burrow/kernel/drivers/bga"
 	"burrow/kernel/fs/memfs"
 	"burrow/kernel/fsattr"
 	"burrow/kernel/klog"
@@ -47,6 +50,9 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	if withFB {
 		if err := m.MkdirAll("class/graphics/fb0/device", 0o755, now); err == nil {
 			err = m.Symlink("../../../../bus/platform", "class/graphics/fb0/device/subsystem", root)
+			if err == nil { // W51-S05: the mode, as Linux's fbdev shows it (burrowfetch, for any user)
+				err = addFBMode(m, now)
+			}
 			if err != nil {
 				log.Errorf("/sys fb0: %v", err)
 			}
@@ -57,6 +63,22 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 		return
 	}
 	sysFS = sysTree{m, blockTree} // mount(2)'s sysfs (W39-S01, mounttypes.go)
+}
+
+// addFBMode writes fb0's virtual_size and bits_per_pixel as Linux does,
+// readable by anyone (/dev/fb0 is the video group's).
+func addFBMode(m *memfs.FS, now time.Time) error {
+	mode := bga.Current()
+	files := map[string]string{
+		"virtual_size":   fmt.Sprintf("%d,%d\n", mode.Width, mode.Height),
+		"bits_per_pixel": fmt.Sprintf("%d\n", mode.BPP),
+	}
+	for name, text := range files {
+		if err := m.WriteFile("class/graphics/fb0/"+name, []byte(text), 0o444, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sysFS is /sys's tree once mounted.

@@ -63,6 +63,7 @@ dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.
 - **The bar:** `slstatus` writes CPU, memory, the root's disk use, eth0's receive rate, the volume and the local date and time into dwm's bar once a second (the default xinitrc starts it; a `~/.xinitrc` of your own should run `slstatus &` before `dwm`).
 - **Screen and keys:** `xset r rate 300 40` sets the keyboard's repeat delay and rate, `xset q` shows them; `xrandr` reports the screen's one mode (Xorg's fbdev driver cannot change it: the mode is set at boot, `VIDEO=`).
 - **Locking:** Alt+Shift+L runs `slock`: the screen goes black, turns blue as you type and red after a wrong password; your login password opens it. On an ext2 root `/usr/bin/slock` is set-user-id root to read `/etc/shadow`, then drops to `nobody`; a root made before W50, or the FAT home of `make run-desktop`, has no such copy and cannot check passwords.
+- **What is running:** `btop` (on DEVDATA, W51) shows the CPUs, memory, disks and processes in st, or on the screen console with `btop -t`; select a process with the arrow keys and press `k` and Enter to kill it. `burrowfetch` sums up the machine.
 
 ## Qt programs in X (W32)
 

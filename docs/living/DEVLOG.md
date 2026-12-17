@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-17 — W51-S05: M51, the quality-of-life demo (W51 done)
+Did:       `make qol-demo-smoke`: q35 and OVMF at QEMU's EDID size, 1600x900; burrowfetch (now reading the screen from `/sys/class/graphics/fb0`, and on every ext2 root), scrollback, btop on the console and in st killing a busy loop, Doom holding the keyboard, a restart and both boot logs checked on Burrow and by debugfs; 23 pixel checks; four and one CPUs. ARCHITECTURE.md §7.36, REAL_HARDWARE.md and DESKTOP.md; E32 closed.
+Surprise:  The second boot's login timed out, and for hours it looked like a keyboard interrupt lost across the restart: debug builds passed when their logging moved the timing. It was the harness: `sendkeys`' PANIC/FAIL regex backtracked over btop's newline-free frames, 43 s a wait (BUG-0222).
+Learned:   Time-stamp both sides before blaming the guest: the monitor's answers showed the keys were sent late, not lost. Two "fixes" written on the wrong reading were taken out again.
+Next:      the wave-end suite, usb-mine, then the user's choice: Rust (E42) or a short group.
+Links:     WAVE-51-quality-of-life.md, BUG-0222, BUG-0223 (open: btop stalled on one CPU)
+
 ## 2026-12-16 — W51-S04: btop and UTF-8 on the console
 Did:       btop 1.4.8 static on DEVDATA with its census (41 calls) and `make btop-smoke`; the console decodes UTF-8 and draws box, block and braille characters from the cell.
 Surprise:  btop needed nothing from the kernel it lacked, yet three console bugs hid behind it: the serial drainer's yields (BUG-0218), keys in pieces (BUG-0220) and every console write waiting for COM1 (BUG-0221). Each looked like a btop hang until a screendump per key, then `strace -T` on Burrow, then a SysRq dump narrowed it.

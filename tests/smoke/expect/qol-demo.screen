@@ -1,0 +1,34 @@
+# Pixels of the M51 demo (W51-S05), dumped by tests/smoke/keys/qol-demo.keys
+# (make qol-demo-smoke) at the size QEMU's EDID gives, 1600x900. Append-only.
+# burrowfetch: the banner's title, the green burrow@burrow, the Screen line's
+# text, the console's background below
+size  build/screen-qol-fetch.ppm 1600 900
+pixel build/screen-qol-fetch.ppm 30 20 #ffffff
+pixel build/screen-qol-fetch.ppm 200 104 #00ff00
+pixel build/screen-qol-fetch.ppm 300 305 #e6e6e6
+pixel build/screen-qol-fetch.ppm 5 500 #1e1e28
+# Shift+PageUp shows "qol line 63" at the top (a two-digit number: its
+# third digit's place is background) with text further down; Shift+PageDown
+# brings back the live rows, whose numbers have three digits
+size  build/screen-qol-back.ppm 1600 900
+pixel build/screen-qol-back.ppm 136 100 #1e1e28
+pixel build/screen-qol-back.ppm 5 600 #e6e6e6
+size  build/screen-qol-live.ppm 1600 900
+pixel build/screen-qol-live.ppm 136 100 #e6e6e6
+# btop -t on the console: the cpu box's border in green, its cores' meter,
+# the proc box's border in red on both sides, a core's label in white
+size  build/screen-qol-btop.ppm 1600 900
+pixel build/screen-qol-btop.ppm 5 104 #00cd00
+pixel build/screen-qol-btop.ppm 1210 240 #00ff00
+pixel build/screen-qol-btop.ppm 725 500 #cd0000
+pixel build/screen-qol-btop.ppm 1590 500 #cd0000
+pixel build/screen-qol-btop.ppm 1400 183 #ffffff
+# btop in st under dwm: dwm's bar, the proc box's title
+size  build/screen-qol-st-btop.ppm 1600 900
+pixel build/screen-qol-st-btop.ppm 10 10 #005577
+pixel build/screen-qol-st-btop.ppm 764 318 #eeeeee
+# Doom's E1M1 in its window: dwm's bar, the status bar's ammo, the face
+size  build/screen-qol-doom-e1m1.ppm 1600 900
+pixel build/screen-qol-doom-e1m1.ppm 10 10 #005577
+pixel build/screen-qol-doom-e1m1.ppm 530 610 #500101
+pixel build/screen-qol-doom-e1m1.ppm 800 620 #ffb383

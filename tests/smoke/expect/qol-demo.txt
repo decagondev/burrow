@@ -1,0 +1,16 @@
+BURROW:GO:OK
+login:
+1600x900, 32 bits
+sbend
+qol-demo: killed
+qol-demo: st up
+qol-demo: killed in st
+doom: keyboard grabbed (the window has the focus)
+qol-demo: doom gone
+startx: done
+[power] INFO: reboot
+BURROW:GO:OK
+login:
+qol-demo: first line
+qol-demo: restart logged
+burrow> poweroff

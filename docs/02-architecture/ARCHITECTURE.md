@@ -1169,6 +1169,17 @@ W50 is a light wave of things a desktop Unix is expected to have, almost all por
 
 `make basics-demo-smoke` (M50) boots go-svc.img on a fresh root with the CMOS clock in 2020: ntpd's time in London as date, python3 and node see it, cron's minute ticks rotated by logrotate, then burrow's dwm session with the bar's clock as `date`'s, a notification, a screenshot copied as a PNG and the lock; the host checks the rotated log and the screenshot.
 
+### 7.36 Quality of life (Wave 51)
+
+W51 gathered E32's small things a user notices every day.
+
+- **Scrollback** (S01): the screen console keeps the 2,000 rows that scroll off its top (`gfx/scrollback.go`, kargs `scrollback=`). Shift+PageUp and PageDown are picked out of the key stream before the terminal sees them (`vt/scrollkeys.go`) and served by a goroutine of their own (`cmd/kernel/screenscroll.go`); any typed key returns to the bottom.
+- **The monitor's own size** (S02): `mkimage -video native` asks the UEFI loader for the size in GOP's EDID (`loader/efi/edid.c`, pure), else it keeps the firmware's mode, which real firmware sets to the panel's. The sticks are built so (`VIDEO_STICK ?= native`). `gfx.ConsoleScale` picks the font's scale for the size, and kargs `fontscale=` overrides it. The BIOS path keeps a fixed mode.
+- **Boot logs** (S03): `klog.BootLog` keeps a boot's lines in memory (the nucleus's own through `nu_klog_read`, `nucleus/nulog.c`) and writes them to `/var/log/boot.log` once the root is mounted, on every sync and before a restart or power-off; the last five boots are kept. Doom's X front end grabs the keyboard while its window has the focus (BUG-0083). `burrowfetch` sums up the machine; since S05 it is on every ext2 root and reads the screen's size from `/sys/class/graphics/fb0` when its user cannot open `/dev/fb0`.
+- **btop** (S04) on DEVDATA. The console decodes UTF-8 and draws box-drawing, block and braille characters from the cell (`gfx/utf8.go`, `cellchars.go`). Three kernel bugs fell out: the serial drainer gave up the CPU every 16 bytes (BUG-0218), a key's escape sequence reached a raw reader in pieces (BUG-0220, `tty.InputAll`), and full-screen redraws waited for COM1 (BUG-0221: on the alternate screen the serial copy leaves out what does not fit).
+
+`make qol-demo-smoke` (M51) boots go-unix-native-uefi.img under OVMF on q35 with QEMU's EDID saying 1600x900: burrowfetch, 300 lines scrolled back, btop killing a busy loop on the console and in st, Doom from st holding the keyboard, a restart by root and the first boot's log read after it.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |
