@@ -905,6 +905,7 @@ flowchart LR
 
 ### BUG-0223: On one CPU btop can quit with "Runner thread stalled for 30s" (open)
 - Found: 2026-12-17, W51-S05: one of three runs of `make qol-demo-smoke` on one CPU: btop on the console at 1600x900, beside the busy loop it is to kill, printed `ERROR: Runner thread stalled for 30s, exiting.` and returned to bash; the other two runs, every four-CPU run and btop-smoke at 1024x768 on one CPU passed.
+- Seen again: 2026-12-17, the wave-end rerun: the one-CPU `qol-demo-smoke` beside another job on a host at 85% load, this time in st under dwm; two of five one-CPU runs so far, both with the host loaded; the same run alone passed.
 - Severity: minor (one CPU, a CPU-bound process beside btop, a large console).
 - Symptom: btop exits on its own within its first minute.
 - Root cause: not found. btop's runner thread draws each frame and its watchdog gives up after 30 s without one; on one CPU the busy loop, btop's own threads and the Go kernel drawing a 1600x900 console share the CPU, and a frame took longer than that once.

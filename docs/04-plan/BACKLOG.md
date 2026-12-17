@@ -13,6 +13,10 @@ Status: `[x]` done · `[ ]` open. Waves in brackets show where stories are sched
   - [x] E00.F01.S01 As a learner, I want `make` / `make run` / `make test`, so that I never memorise toolchain flags.
   - [x] E00.F01.S02 As a learner, I want `make sizes`, so that I see fixed-size budgets before they overflow.
   - [x] E00.F01.S03 As a kernel dev, I want a CI workflow (GitHub Actions running `make test`), so that regressions are caught on every push. [W4]
+  - [ ] E00.F01.S04 As the owner, I want the Alienware laptop (i9-8950HK, 32 GB, Fedora) as a self-hosted GitHub Actions runner that runs `make ACCEL=kvm test-par` on each slice's pull request, so that the suite runs on quiet bare-metal KVM instead of the busy desktop. Decided 2026-12-17; ready to start once the GitHub project board is loaded. Parts:
+    - `docs/06-guides/CI_RUNNER.md`: Fedora packages, `/dev/kvm`, OVMF in `/usr/share/edk2/ovmf/`, the runner registered as a systemd service (the user fetches the token), `~/.cache/burrow-*` copied from WSL, no user ROMs on it, `PAR_JOBS`/`PAR_VCPUS` for 12 threads, the multi-drive boot-loader check.
+    - A workflow job for the self-hosted runner (labels `self-hosted,linux,kvm,burrow`) beside the GitHub-hosted one. It must never run fork PRs on a public repo: `head.repo.full_name == github.repository`, least-privilege `permissions`, outside collaborators need approval. Failed jobs' `build/par` logs are uploaded as artifacts.
+    - `docs/06-guides/WORKFLOW.md`: a slice is a branch and a PR, the runner's check passes, and merging closes its board issue.
 - **E00.F02 Test harness** [W0, every wave]
   - [x] E00.F02.S01 Host C unit tests with sanitizers.
   - [x] E00.F02.S02 QEMU smoke test with ordered markers and debug-exit status.

@@ -15,11 +15,12 @@ pixel build/screen-qol-back.ppm 136 100 #1e1e28
 pixel build/screen-qol-back.ppm 5 600 #e6e6e6
 size  build/screen-qol-live.ppm 1600 900
 pixel build/screen-qol-live.ppm 136 100 #e6e6e6
-# btop -t on the console: the cpu box's border in green, its cores' meter,
+# btop -t on the console: the cpu box's border in green on both sides (not
+# its graph, whose shade follows the load),
 # the proc box's border in red on both sides, a core's label in white
 size  build/screen-qol-btop.ppm 1600 900
 pixel build/screen-qol-btop.ppm 5 104 #00cd00
-pixel build/screen-qol-btop.ppm 1210 240 #00ff00
+pixel build/screen-qol-btop.ppm 1590 240 #00cd00
 pixel build/screen-qol-btop.ppm 725 500 #cd0000
 pixel build/screen-qol-btop.ppm 1590 500 #cd0000
 pixel build/screen-qol-btop.ppm 1400 183 #ffffff
