@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-18 — W52-S01: the Alpine mirror, the image and the census
+Did:       Alpine 3.25 pinned (`alpine325`); `scripts/apk-mirror.py` and its lock (266 packages, 308 MB, each by sha256), `make apk-mirror` (`OFFLINE=1`, `RELOCK=1`), `tests/smoke/apk-mirror.py` and its host tests (`make apk-tests`, in test-unit); `make alpine-census`: 160 calls, five `later W52-S02`, and 78 /proc and /sys paths and ioctls in a list of their own.
+Surprise:  apk pads its counter, so the first lock quietly lost the packages numbered 1-9 in each ten (musl and busybox among them); only checking the lock for names that had to be there showed it.
+Learned:   A lock is checked by what must be in it, not by its length. And `wsl.exe -- bash -lc '...'` expands `$x` and drops a lone `/` before bash sees them: scripts that WSL runs go in a file.
+Next:      S02, the kernel's gaps.
+Links:     WAVE-52-alpine-containers.md, PIT-213
+
 ## 2026-12-17 — W51-S05: M51, the quality-of-life demo (W51 done)
 Did:       `make qol-demo-smoke`: q35 and OVMF at QEMU's EDID size, 1600x900; burrowfetch (now reading the screen from `/sys/class/graphics/fb0`, and on every ext2 root), scrollback, btop on the console and in st killing a busy loop, Doom holding the keyboard, a restart and both boot logs checked on Burrow and by debugfs; 23 pixel checks; four and one CPUs. ARCHITECTURE.md §7.36, REAL_HARDWARE.md and DESKTOP.md; E32 closed.
 Surprise:  The second boot's login timed out, and for hours it looked like a keyboard interrupt lost across the restart: debug builds passed when their logging moved the timing. It was the harness: `sendkeys`' PANIC/FAIL regex backtracked over btop's newline-free frames, 43 s a wait (BUG-0222).

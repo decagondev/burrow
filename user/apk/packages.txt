@@ -1,0 +1,39 @@
+# packages.txt - the Alpine 3.25 packages W52's tests install (W52-S01).
+# `make apk-mirror RELOCK=1` resolves these, with every dependency and
+# the pinned image's own packages, into scripts/apk-mirror.lock;
+# `make apk-mirror` fills ~/.cache/burrow-apk from the lock, and
+# tests/smoke/apk-mirror.py serves it. One name per line; `#` starts a
+# comment. A package not listed here (or not a dependency of one) is not
+# in the mirror, and apk gets a 404 for it.
+# Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S01).
+
+# terminal programs (S03, S07)
+mc
+htop
+ncdu
+
+# GTK and Qt in dwm (S04)
+mousepad
+galculator
+ristretto
+qterminal
+qalculate-qt
+font-dejavu
+dbus
+xdpyinfo
+
+# sound (S05)
+mpg123
+sox
+alsa-plugins
+alsa-utils
+
+# Firefox (S06)
+firefox-esr
+
+# the census only (tests/regression/census-alpine.sh): strace, script(1),
+# a headless X, and an MP3 encoder for mpg123's tone
+strace
+util-linux-misc
+xvfb
+lame

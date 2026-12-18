@@ -11,6 +11,7 @@
 | Node.js | 18+ (optional) | Mermaid check |
 | strace | any (optional, Linux) | Go census |
 | OVMF | any (optional; `ovmf` package) | UEFI boots (`make uefi-smoke`, W26) |
+| podman or docker | any (optional) | Alpine's census and relocking its packages (`make alpine-census`, `make apk-mirror RELOCK=1`, W52); `APK_ENGINE` picks one. A machine with a filled `~/.cache/burrow-apk` builds and tests without either |
 
 ## Ubuntu / Debian / WSL2
 

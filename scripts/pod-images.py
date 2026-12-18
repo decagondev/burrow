@@ -7,7 +7,7 @@ against its digest). tests/smoke/oci-registry.py serves them to podman, so
 no test reaches the internet. Never writes outside that directory.
 
 Usage: scripts/pod-images.py [cache-dir]
-Docs: docs/04-plan/waves/WAVE-41-oci-podman.md (S01).
+Docs: docs/04-plan/waves/WAVE-41-oci-podman.md (S01), WAVE-52-alpine-containers.md (S01).
 """
 import hashlib
 import json
@@ -18,6 +18,8 @@ import urllib.request
 # name: (repository on Docker Hub, tag it was taken from, amd64 manifest digest)
 IMAGES = {
     'alpine': ('library/alpine', '3.22', 'sha256:9db2934886712d877c932e07249c75a59e6ca27adfbccc05261987a17bef2d63'),
+    # W52-S01: Alpine's packages in a container (burrow-apk); 3.22 stays for W41's smokes
+    'alpine325': ('library/alpine', '3.25', 'sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1'),
     'busybox': ('library/busybox', '1.37', 'sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4'),
     'python': ('library/python', '3.13-alpine', 'sha256:d76f585fb0d5107dd47143da5e61554fd9cae656a30f3470f815cb8475769b6a'),
     'nginx': ('library/nginx', '1.29-alpine', 'sha256:3bcf852aed06467cf075c6105892e4d5a6ebbbafa0ce22d35062db9e90ddef4c'),

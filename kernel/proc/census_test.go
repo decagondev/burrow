@@ -41,6 +41,7 @@ func TestCensusAvalonia(t *testing.T)  { checkCensus(t, "census-avalonia.txt") }
 func TestCensusBash(t *testing.T)      { checkCensus(t, "census-bash.txt") }      // W46-S01
 func TestCensusGnu(t *testing.T)       { checkCensus(t, "census-gnu.txt") }       // W46-S03
 func TestCensusRdp(t *testing.T)       { checkCensus(t, "census-rdp.txt") }       // W49-S01
+func TestCensusAlpine(t *testing.T)    { checkCensus(t, "census-alpine.txt") }    // W52-S01
 
 // laterSlice is a note naming the slice that adds a call ("later W41-S05"),
 // or since W44-S02 the wave ("later W46": the runtimes' ports); a slice
