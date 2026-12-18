@@ -122,10 +122,10 @@ def build(ep, waves, slices, bugs, cm, wave_c, first):
         w = waves[s['wave']]; gate = bool(re.match(r'^M\d+\b', s['title']))
         c = cm.get(s['id'], []); commits = '\n'.join(f'- {h}' for h, _ in c) if c else 'no commit recorded'
         body = (f"{clean(s['body'], dropped)[:2800]}\n\n---\nWave: W{w['n']} {w['name']} (M{w['m']})" + (f" · Epic/feature: {s['ref']}" if s['ref'] else '') +
-                f"\nDone: {sdate[s['id']]}\n\nCommits:\n{commits}\n\n[wave file]({BLOB}{s['file']}#L{s['line']})")
-        items[s['id']] = dict(id=s['id'], kind='slice', title=f"{s['id']} {s['title']}"[:250], body=body, labels=['slice', 'prior-work'] + (['wave-gate'] if gate else []),
+                (f"\nDone: {sdate[s['id']]}" if s['st'] == 'x' else '') + f"\n\nCommits:\n{commits}\n\n[wave file]({BLOB}{s['file']}#L{s['line']})")
+        items[s['id']] = dict(id=s['id'], kind='slice', title=f"{s['id']} {s['title']}"[:250], body=body, labels=['slice'] + (['prior-work'] if s['st'] == 'x' else []) + (['wave-gate'] if gate else []),
                               closed=s['st'] == 'x', milestone=s['wave'], parent=s['parent'], date=sdate[s['id']] if s['st'] == 'x' else None,
-                              status='Done' if s['st'] == 'x' else 'In progress')
+                              status={'x': 'Done', '~': 'In progress'}.get(s['st'], 'Todo'))
     for b in bugs:
         c = cm.get('bug:' + b['id'], []); fd = re.search(r'20\d\d-\d\d-\d\d', b['found']); mw = re.search(r'\bW(\d+)', b['found'])
         date = fd.group(0) if fd else (c[0][1] if c else None); wv = int(mw.group(1)) if mw and int(mw.group(1)) in waves else None

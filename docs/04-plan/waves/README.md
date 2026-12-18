@@ -49,7 +49,12 @@
 | W44 | Runtime groundwork | M44 | done | [WAVE-44](WAVE-44-runtime-groundwork.md) |
 | W45 | Java | M45 | done | [WAVE-45](WAVE-45-java.md) |
 | W46 | Bash and a GNU userland | M46 | done | [WAVE-46](WAVE-46-bash-gnu.md) |
-| W47 | Fast small files on ext2 | M47 | planned | [WAVE-47](WAVE-47-ext2-speed.md) |
+| W47 | Fast small files on ext2 | M47 | done | [WAVE-47](WAVE-47-ext2-speed.md) |
+| W48 | .NET | M48 | done | [WAVE-48](WAVE-48-dotnet.md) |
+| W49 | Remote desktop | M49 | done | [WAVE-49](WAVE-49-rdp.md) |
+| W50 | Everyday basics | M50 | done | [WAVE-50](WAVE-50-everyday-basics.md) |
+| W51 | Quality of life | M51 | done | [WAVE-51](WAVE-51-quality-of-life.md) |
+| W52 | Alpine's packages in a container | M52 | planned | [WAVE-52](WAVE-52-alpine-containers.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 
