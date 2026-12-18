@@ -8,3 +8,4 @@ tools/site/package-lock.json
 __pycache__/
 burrow-home.img
 burrow-root.img
+.handoff/

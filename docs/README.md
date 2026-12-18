@@ -1,5 +1,7 @@
 # Documentation Map
 
+Taking the project over (a new person, machine or account)? Start with [HANDOFF.md](HANDOFF.md).
+
 Read in this order the first time:
 
 1. [00-vision/VISION.md](00-vision/VISION.md) — what and why
@@ -16,6 +18,6 @@ Read in this order the first time:
 | `02-architecture` | architecture, memory map, boot protocol, Go hosting, nucleus ABI | a contract changes (same commit as code) |
 | `03-decisions` | ADRs (immutable once accepted) | a significant decision |
 | `04-plan` | backlog, roadmap, waves, slices | every slice (status) |
-| `05-testing` | test strategy, the parallel suite | new test kind |
+| `05-testing` | test strategy, the parallel suite, every make target (MAKE_TARGETS) | new test kind |
 | `06-guides` | setup, workflow, standards, glossary; using Burrow: porting, the desktop, networking, Unix, developing, debugging, real hardware, audit, sandboxing, jails, containers, games, remote desktops | as needed |
-| `living` | **DEVLOG, BUGS_AND_MITIGATIONS, RISKS** | every session |
+| `living` | **DEVLOG, BUGS_AND_MITIGATIONS, RISKS**, WAVE_HISTORY | every session |

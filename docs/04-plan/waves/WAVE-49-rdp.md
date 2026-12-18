@@ -87,7 +87,7 @@ The host checks `rdptestd`'s log for each step.
 - BUG-0215: FreeRDP's OSS sound plays nothing without `/dev/mixer`, which Burrow lacked; `kernel/sound/mixer.go` answers the OSS mixer's requests beside each card's `/dev/dsp`.
 - `rdptestd` brings up the dynamic channels only once the client is active, as FreeRDP's shadow server does; opened at once, they stayed initialized and display control never opened.
 
-### [~] W49-S04 The console, a bench, the sticks (E44.F04)
+### [x] W49-S04 The console, a bench, the sticks (E44.F04)
 - **The console:** `rdp-smoke`'s console half has `sdl-freerdp` full-screen through `burrowfb` with no X: the login, typed keys, the PS/2 mouse or the tablet, and pixels. A second boot at `VIDEO_ODD`'s padded pitch.
 - **The bench:** `make rdp-bench` (not in `make test`; `tests/smoke/rdp-budgets.py`) measures the frame rate of a moving picture from the server, and the input latency from a key sent to its pixel on screen. Each is measured on Burrow and on the host's same client and server, with budgets per ACCEL.
 - **The sticks:** `make run-unix` and `make usb-all` attach the disk.
