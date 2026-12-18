@@ -37,7 +37,8 @@ type Opener interface {
 type FS struct {
 	mu     sync.RWMutex
 	devs   map[string]entry
-	groups []groupRule // groups.go (W40-S10)
+	groups []groupRule            // groups.go (W40-S10)
+	dirs   map[string]fs.FileMode // empty directories (dirs.go, W52-S03)
 }
 
 type entry struct {
@@ -48,7 +49,7 @@ type entry struct {
 	target string // a symbolic link's (links.go); dev is nil
 }
 
-func New() *FS { return &FS{devs: map[string]entry{}} }
+func New() *FS { return &FS{devs: map[string]entry{}, dirs: map[string]fs.FileMode{}} }
 
 // Register adds a device file; name may contain directories ("input/event0").
 func (f *FS) Register(name string, d Device, perm fs.FileMode) error {
@@ -66,7 +67,7 @@ func (f *FS) Register(name string, d Device, perm fs.FileMode) error {
 
 // isDir: some device lives below name. Caller holds mu.
 func (f *FS) isDir(name string) bool {
-	if name == "." {
+	if name == "." || f.hasDir(name) {
 		return true
 	}
 	for n := range f.devs {
@@ -100,7 +101,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 	if !f.isDir(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	}
-	return &dirFile{info: info{path.Base(name), fs.ModeDir | 0o755}, entries: f.list(name)}, nil
+	return &dirFile{info: info{path.Base(name), f.dirMode(name)}, entries: f.list(name)}, nil
 }
 
 // list is directory name's entries in name order. Caller holds mu.
@@ -121,6 +122,7 @@ func (f *FS) list(dir string) []fs.DirEntry {
 			seen[rest] = fs.FileInfoToDirEntry(e.describe(rest))
 		}
 	}
+	f.listDirs(prefix, seen)
 	out := make([]fs.DirEntry, 0, len(seen))
 	for _, e := range seen {
 		out = append(out, e)

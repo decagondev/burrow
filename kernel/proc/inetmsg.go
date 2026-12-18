@@ -3,7 +3,10 @@ package proc
 // inetmsg.go - recvfrom and recvmsg on inet sockets (W17-S03): the bytes
 // into the caller's buffers, the sender's address, MSG_TRUNC with a
 // datagram's real length; since W29-S04 IPv6's hop limit and traffic class
-// as control messages (inetcmsg.go). Docs: POSIX_COVERAGE.md.
+// as control messages (inetcmsg.go). On a stream socket MSG_TRUNC takes the
+// bytes and copies nothing, as Linux's tcp(7) (BUG-0225: passt discards
+// what its guest acknowledged with recv(fd, NULL, n, MSG_TRUNC)).
+// Docs: POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -32,6 +35,9 @@ func (t *Thread) inetRecvfrom(s *inetSock, f *file, a [6]uint64) int64 {
 	if e < 0 {
 		return e
 	}
+	if discards(s, a[3]) {
+		return int64(len(b))
+	}
 	if err := t.p.mem.CopyOut(a[1], b); err != nil {
 		return errno(err)
 	}
@@ -43,6 +49,9 @@ func (t *Thread) inetRecvfrom(s *inetSock, f *file, a [6]uint64) int64 {
 	}
 	return int64(len(b))
 }
+
+// discards: a stream socket's MSG_TRUNC, which reads and copies nothing.
+func discards(s *inetSock, flags uint64) bool { return s.typ == sockStream && flags&msgTrunc != 0 }
 
 // recvmsg(fd, msghdr, flags) with h, the msghdr's bytes raw, and its iovecs.
 func (t *Thread) inetRecvmsg(s *inetSock, f *file, a [6]uint64, h msghdr, raw []byte, iov [][2]uint64, n uint64) int64 {
@@ -59,6 +68,9 @@ func (t *Thread) inetRecvmsg(s *inetSock, f *file, a [6]uint64, h msghdr, raw []
 		}
 	}
 	rest := b
+	if discards(s, a[2]) {
+		rest = nil
+	}
 	for _, v := range iov {
 		k := min(uint64(len(rest)), v[1])
 		if err := p.mem.CopyOut(v[0], rest[:k]); err != nil {

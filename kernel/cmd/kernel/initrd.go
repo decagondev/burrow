@@ -42,6 +42,7 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	dev.Register("zero", devfs.Zero{}, 0o666)
 	dev.Register("full", devfs.Full{}, 0o666)    // W41-S05
 	dev.Register("net/tun", devfs.Null{}, 0o666) // W41-S09: listed here; proc opens it (proc/tun.go)
+	dev.AddDir("shm", fs.ModeSticky|0o777)       // W52-S03: POSIX shm's names (proc/shm.go), which podman's --ipc=host binds
 	dev.Register("console", devfs.WriteOnly{Writer: console}, 0o620)
 	dev.Register("random", random.Kernel, 0o666) // W37-S01: ChaCha20, seeded from the CPU
 	dev.Register("urandom", random.Kernel, 0o666)

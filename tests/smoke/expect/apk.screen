@@ -1,0 +1,12 @@
+# Pixels of Alpine's htop on the console in make apk-smoke (W52-S03,
+# tests/smoke/keys/apk.keys): burrow-apk run htop, as burrow in the
+# keep-id container. The column header's green bar from edge to edge,
+# htop's own row selected in cyan, the Main tab, the dark background, and
+# the function keys' cyan labels at the foot.
+size  build/screen-apk-htop.ppm 1024 768
+pixel build/screen-apk-htop.ppm 185 290 #00cd00
+pixel build/screen-apk-htop.ppm 1010 290 #00cd00
+pixel build/screen-apk-htop.ppm 900 303 #00cdcd
+pixel build/screen-apk-htop.ppm 60 268 #00cd00
+pixel build/screen-apk-htop.ppm 500 500 #1e1e28
+pixel build/screen-apk-htop.ppm 30 750 #00cdcd

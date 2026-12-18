@@ -19,7 +19,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"burrow/user/go/root/burrow-oci/spec"
@@ -154,7 +153,7 @@ func (o options) startInit(c createOpts, id string, s *spec.Spec, st *spec.State
 		cmd.ExtraFiles = append(cmd.ExtraFiles, os.NewFile(uintptr(fd), "preserved"))
 	}
 	cmd.ExtraFiles = append(cmd.ExtraFiles, goR, readyW)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: clone}
+	cmd.SysProcAttr = initAttr(s, clone) // W52-S03: and a user namespace's maps (userns.go)
 	if err := cmd.Start(); err != nil {
 		return 0, fmt.Errorf("start the init: %v", err)
 	}

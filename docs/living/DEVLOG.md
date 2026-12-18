@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-18 — W52-S03: burrow-apk and keep-id
+Did:       `burrow-oci` makes a container's own user namespace (podman's keep-id) and joins it for exec through `burrow-oci-enter`, a small C helper; `/dev/shm` exists in devfs; `burrow-apk` on PODDATA; `make apk-smoke`: mc, htop and ncdu from the host's Alpine mirror, htop on the console as burrow, export, `/dev/shm` shared, rm.
+Surprise:  Keep-id itself worked first time; what broke were two old kernel bugs it walked into. A signalfd read could not be interrupted at all, since signalfd lacked one method of the interface the read path looks for (BUG-0224), and TCP's `MSG_TRUNC` copied to a NULL buffer that passt never meant to be written (BUG-0225). The second was the flaky `pod: outside page` from S02's regression run.
+Learned:   A failure that comes back with a bigger download is not a flake: measure the size it stops at. And a busy host (other projects' Docker builds) shows up as timing self-tests failing and typed keys lost; check the load before blaming the guest.
+Next:      S04, GTK and Qt from Alpine in dwm.
+Links:     WAVE-52-alpine-containers.md, BUG-0224, BUG-0225, PIT-218
+
 ## 2026-12-18 — W52-S02: the kernel's gaps for Alpine
 Did:       `openat2` with every `RESOLVE_*` rule in the path walk (`vfs/resolveflags.go`), `mount_setattr`, `fchmodat2`, `preadv2`/`pwritev2`/`readahead`; SysV ids and Linux's permission checks through user namespaces (`proc/ipcperm.go`); `boot_id`/`uuid` and each CPU's `topology/`; `user/alpinegaps` in ports-smoke, the same on Linux and Burrow.
 Surprise:  The new expect lines went after `burrow> poweroff`, so the smoke called the first one missing though the log had it: the expect file is ordered, and a block goes before the last line. And `fstest` rejects a `/proc` file whose content changes per read, so `uuid` is served but not listed.

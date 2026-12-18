@@ -81,6 +81,11 @@ func (s *signalfd) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 
 func (s *signalfd) Write([]byte) (int, error) { return 0, syscall.EINVAL }
 
+// WriteCancel makes a signalfd a Canceller, so a read waiting on it ends
+// with EINTR when a signal outside its mask arrives, SIGKILL included
+// (BUG-0224: catatonit, podman's --init, outlived kill -9).
+func (s *signalfd) WriteCancel([]byte, <-chan struct{}) (int, error) { return 0, syscall.EINVAL }
+
 // Poll: readable while a signal of the mask is pending.
 func (s *signalfd) Poll() (int16, <-chan struct{}) {
 	ch := s.p.sigFdWait()

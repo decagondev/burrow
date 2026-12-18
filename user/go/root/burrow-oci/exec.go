@@ -135,16 +135,18 @@ func (o options) exec(args []string) (int, error) {
 			}
 		}
 	}
-	return o.runExec(e, s, p)
+	return o.runExec(e, s, p, cfg.Linux.Has("user"))
 }
 
 // runExec starts -exec, places it, hands it the process and waits for
 // its execve (the ready pipe closes empty) or its error.
-func (o options) runExec(e execOpts, s *spec.State, p *spec.Process) (int, error) {
+func (o options) runExec(e execOpts, s *spec.State, p *spec.Process, user bool) (int, error) {
 	goR, goW, _ := os.Pipe()
 	readyR, readyW, _ := os.Pipe()
-	cmd := exec.Command("/proc/self/exe", "-exec", strconv.Itoa(s.Pid), s.Bundle, e.console, strconv.Itoa(e.preserve))
-	cmd.Args[0] = "burrow-oci"
+	cmd, err := execCommand(s, e, user)
+	if err != nil {
+		return 1, err
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	for fd := 3; fd < 3+e.preserve; fd++ {
 		cmd.ExtraFiles = append(cmd.ExtraFiles, os.NewFile(uintptr(fd), "preserved"))

@@ -1,9 +1,10 @@
 package spec
 
 // proc.go - the namespaces, capabilities, rlimits and signals of a config
-// as numbers. Pure. A namespace Burrow lacks (time, user until W41-S07)
-// is an error, never skipped: a container must not run with less
-// isolation than it asked for. Docs: WAVE-41-oci-podman.md (S05).
+// as numbers. Pure. A namespace Burrow lacks (time) is an error, never
+// skipped: a container must not run with less isolation than it asked
+// for. A new user namespace (W52-S03) needs both maps; joining one by path
+// is refused. Docs: WAVE-41-oci-podman.md (S05), WAVE-52 (S03).
 
 import (
 	"fmt"
@@ -24,7 +25,7 @@ const (
 
 var nsFlags = map[string]uintptr{
 	"mount": CloneNewNS, "cgroup": CloneNewCgroup, "uts": CloneNewUTS, "ipc": CloneNewIPC,
-	"pid": CloneNewPID, "network": CloneNewNet,
+	"pid": CloneNewPID, "network": CloneNewNet, "user": CloneNewUser,
 }
 
 // NSFile is a namespace's name under /proc/<pid>/ns.
@@ -46,8 +47,12 @@ func Namespaces(l *Linux) (clone uintptr, newCgroup bool, joins []NSJoin, err er
 	for _, ns := range l.Namespaces {
 		f, ok := nsFlags[ns.Type]
 		switch {
-		case ns.Type == "user" || ns.Type == "time":
+		case ns.Type == "time":
 			return 0, false, nil, fmt.Errorf("namespace %q: not yet on Burrow", ns.Type)
+		case ns.Type == "user" && ns.Path != "":
+			return 0, false, nil, fmt.Errorf("namespace user by path: not supported")
+		case ns.Type == "user" && (len(l.UIDMappings) == 0 || len(l.GIDMappings) == 0):
+			return 0, false, nil, fmt.Errorf("namespace user: uidMappings and gidMappings wanted")
 		case !ok:
 			return 0, false, nil, fmt.Errorf("namespace %q: unknown", ns.Type)
 		case seen[ns.Type]:

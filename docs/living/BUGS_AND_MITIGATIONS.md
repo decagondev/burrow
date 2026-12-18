@@ -903,6 +903,22 @@ flowchart LR
 
 ## Closed
 
+### BUG-0225: TCP's MSG_TRUNC copied the bytes, so pasta cut every download short
+- Found: 2026-12-18, W52-S03: apk in a rootless container called Alpine's `APKINDEX.tar.gz` "invalid or inconsistent" although the mirror served it whole; `wget` of the same 539 KB in a container ended with "connection closed prematurely" after 196-216 KB, with and without keep-id, while the same fetch outside a container was whole. Seen once before, unexplained, in pod-smoke's rootless boot (`pod: outside page` missing).
+- Severity: major (every download into a rootless container larger than about one socket buffer: apk, pip, npm, git).
+- Symptom: transfers through pasta stopped about 200 KB in.
+- Root cause: passt discards the bytes its guest has acknowledged with `recv(sock, NULL, n, MSG_DONTWAIT|MSG_TRUNC)`, which on a TCP socket Linux takes as "drop n bytes" (tcp(7)) and never touches the buffer. Burrow read the bytes and copied them out to address 0; passt took the EFAULT for a broken connection and reset it.
+- Fix: on a stream socket `MSG_TRUNC` consumes the bytes and copies nothing, in recvfrom and recvmsg (`kernel/proc/inetmsg.go`, `discards`).
+- Test: `kernel/proc`'s `TestBUG0225TCPTruncDiscards` (recvfrom with a NULL buffer, recvmsg with a NULL iovec, then the rest); `make apk-smoke`; `make pod-smoke`'s rootless boot.
+
+### BUG-0224: A read on a signalfd could not be interrupted, so catatonit outlived kill -9
+- Found: 2026-12-18, W52-S03: `burrow-apk rm` failed with podman's "given PID did not die within timeout"; a container made with `--init` survived `kill -9` from podman's namespace and from burrow's (`kill` answered 0), while one without `--init` was removed at once.
+- Severity: major (any process waiting in `read` on a signalfd: catatonit, podman's `--init`, and conmon's loop could not be killed or stopped by a signal outside the descriptor's mask).
+- Symptom: `podman rm -f` and `podman stop` failed on `--init` containers; the init stayed asleep with SIGKILL pending.
+- Root cause: `read` lets a signal end a blocking read only on a `Canceller`, which wants both `ReadCancel` and `WriteCancel`; signalfd had only `ReadCancel`, so its reads went through `Read`, which waits with no cancel channel. The pid namespace's init protection played no part (a host test without a namespace failed the same way).
+- Fix: `signalfd.WriteCancel` (EINVAL, as its `Write`), as inotify and timerfd have.
+- Test: `kernel/proc`'s `TestBUG0224SIGKILLEndsASignalfdReader` (a namespace's init blocking every signal in a signalfd read, killed from outside); `make apk-smoke` (`burrow-apk rm`).
+
 ### BUG-0223: On one CPU btop can quit with "Runner thread stalled for 30s" (open)
 - Found: 2026-12-17, W51-S05: one of three runs of `make qol-demo-smoke` on one CPU: btop on the console at 1600x900, beside the busy loop it is to kill, printed `ERROR: Runner thread stalled for 30s, exiting.` and returned to bash; the other two runs, every four-CPU run and btop-smoke at 1024x768 on one CPU passed.
 - Seen again: 2026-12-17, the wave-end rerun: the one-CPU `qol-demo-smoke` beside another job on a host at 85% load, this time in st under dwm; two of five one-CPU runs so far, both with the host loaded; the same run alone passed.

@@ -1,0 +1,101 @@
+#!/bin/sh
+# burrow-apk - Alpine's packages in a container (W52-S03), as distrobox
+# does on Linux: one long-lived container per name from the pinned Alpine
+# image, the user inside being the user outside (podman's
+# --userns=keep-id), with their home, the X socket, the host's IPC
+# namespace (MIT-SHM) and /dev/dsp shared in. apk runs in it as the
+# container's root; programs run in it as the user.
+#   burrow-apk create             make and start the container
+#   burrow-apk add|del|search|upgrade [args]   apk, as the container's root
+#   burrow-apk run PROGRAM [args] a program, as the user, in the cwd
+#   burrow-apk export PROGRAM     a launcher in ~/.local/bin
+#   burrow-apk rm                 the container and everything installed
+# Settings: /etc/burrow-apk.conf, else /opt/pod/etc/burrow-apk.conf (the
+# image and the repositories); BURROW_APK_NAME names the container
+# (alpine). A failure prints one line and exits non-zero. Never touches a
+# container it did not make, and never runs apk as the user.
+# Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S03).
+set -u
+die() { echo "burrow-apk: $*" >&2; exit 1; }
+CONF=${BURROW_APK_CONF:-/etc/burrow-apk.conf}
+[ -r "$CONF" ] || CONF=/opt/pod/etc/burrow-apk.conf
+[ -r "$CONF" ] || die "no settings: /etc/burrow-apk.conf"
+IMAGE= REPOS= PULL_FLAGS=
+. "$CONF"
+[ -n "$IMAGE" ] && [ -n "$REPOS" ] || die "$CONF: IMAGE and REPOS wanted"
+NAME=${BURROW_APK_NAME:-alpine}
+LABEL=burrow-apk
+
+ours() { [ "$(podman inspect -f '{{index .Config.Labels "'$LABEL'"}}' "$NAME" 2>/dev/null)" = 1 ]; }
+
+# quiet: a podman step whose error, if any, is the one line printed
+quiet() {
+	what=$1; shift
+	out=$("$@" 2>&1) || die "$what: $(printf '%s\n' "$out" | grep . | tail -1)"
+}
+
+running() {
+	ours || die "no container $NAME: burrow-apk create first"
+	[ "$(podman inspect -f '{{.State.Running}}' "$NAME")" = true ] || quiet "start $NAME" podman start "$NAME"
+}
+
+create() {
+	podman container exists "$NAME" && die "$NAME exists (burrow-apk rm first)"
+	quiet "pull $IMAGE" podman pull -q $PULL_FLAGS "$IMAGE"
+	set -- --name "$NAME" --label "$LABEL=1" --hostname "$NAME" --userns=keep-id --ipc=host --init \
+		-v "$HOME:$HOME" -e HOME -e LANG -e TERM -e DISPLAY -e XDG_RUNTIME_DIR
+	[ -d /tmp/.X11-unix ] && set -- "$@" -v /tmp/.X11-unix:/tmp/.X11-unix
+	for d in /dev/dsp /dev/mixer; do
+		[ -c "$d" ] && set -- "$@" --device "$d"
+	done
+	quiet "create $NAME" podman create "$@" "$IMAGE" sleep infinity
+	quiet "start $NAME" podman start "$NAME"
+	printf '%s\n' $REPOS | quiet "repositories" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/apk/repositories' || exit 1
+	printf 'pcm.!default { type oss device /dev/dsp }\nctl.!default { type oss device /dev/mixer }\n' |
+		quiet "asound.conf" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/asound.conf' || exit 1
+	echo "burrow-apk: $NAME made from $IMAGE"
+}
+
+apk_() {
+	running
+	podman exec -i -u 0 "$NAME" apk "$@" || die "apk $1 failed"
+}
+
+run() {
+	[ $# -ge 1 ] || die "run: a program wanted"
+	running
+	t=
+	[ -t 0 ] && [ -t 1 ] && t=-t
+	podman exec -i $t -u "$(id -u):$(id -g)" -w "$PWD" -e DISPLAY -e TERM -e LANG "$NAME" "$@"
+	rc=$?
+	[ $rc -ge 125 ] && [ $rc -le 127 ] && die "run $1: podman exec failed ($rc)"
+	exit $rc
+}
+
+export_() {
+	[ $# -eq 1 ] || die "export: one program wanted"
+	running
+	podman exec "$NAME" sh -c 'command -v "$1"' sh "$1" >/dev/null || die "export: no $1 in $NAME"
+	mkdir -p "$HOME/.local/bin" || die "export: no ~/.local/bin"
+	f=$HOME/.local/bin/$1
+	printf '#!/bin/sh\n# %s from %s (burrow-apk export)\nBURROW_APK_NAME=%s exec /opt/pod/bin/burrow-apk run %s "$@"\n' \
+		"$1" "$NAME" "$NAME" "$1" > "$f" && chmod 755 "$f" || die "export: cannot write $f"
+	echo "burrow-apk: $f"
+}
+
+remove() {
+	ours || die "no container $NAME"
+	quiet "rm $NAME" podman rm -f -t 0 "$NAME"
+	echo "burrow-apk: $NAME removed"
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+case $cmd in
+create) create ;;
+add | del | search | upgrade | info) apk_ "$cmd" "$@" ;;
+run) run "$@" ;;
+export) export_ "$@" ;;
+rm) remove ;;
+*) die "usage: burrow-apk create | add|del|search|upgrade|info [args] | run PROGRAM [args] | export PROGRAM | rm" ;;
+esac

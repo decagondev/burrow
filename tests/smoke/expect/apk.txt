@@ -1,0 +1,15 @@
+# Ordered markers for make apk-smoke (W52-S03, tests/smoke/keys/apk.keys,
+# tests/smoke/apk-smoke.sh). Append-only.
+apk: created
+apk: added 0
+uid=1000(burrow) gid=1000(burrow)
+apk: id
+apk: owner burrow 1000
+apk: htop quit
+htop 3.5.3
+tmpfs
+apk: shm s
+apk: no ncdu
+burrow-apk: alpine removed
+apk: freed
+burrow> poweroff

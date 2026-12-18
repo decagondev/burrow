@@ -52,7 +52,7 @@ func (f *FS) Stat(name string) (fs.FileInfo, error) {
 		return e.describe(name), nil
 	}
 	if f.isDir(name) {
-		return info{path.Base(name), fs.ModeDir | 0o755}, nil
+		return info{path.Base(name), f.dirMode(name)}, nil
 	}
 	return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrNotExist}
 }

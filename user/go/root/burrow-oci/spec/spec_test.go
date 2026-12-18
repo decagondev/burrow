@@ -68,6 +68,34 @@ func TestNamespacesRefused(t *testing.T) {
 			t.Errorf("%+v accepted", ns)
 		}
 	}
+	maps := []IDMapping{{0, 1, 1000}}
+	for _, l := range []Linux{ // W52-S03
+		{Namespaces: []Namespace{{Type: "user", Path: "/proc/1/ns/user"}}, UIDMappings: maps, GIDMappings: maps},
+		{Namespaces: []Namespace{{Type: "user"}}, UIDMappings: maps},
+	} {
+		if _, _, _, err := Namespaces(&l); err == nil {
+			t.Errorf("%+v accepted", l)
+		}
+	}
+}
+
+// TestKeepID: podman's --userns=keep-id on Burrow (W52-S03, read from the
+// bundle podman 6.2 wrote): a new user namespace beside the others, made
+// at clone, with uid 1000 mapped to podman's own root.
+func TestKeepID(t *testing.T) {
+	maps := []IDMapping{{0, 1, 1000}, {1000, 0, 1}, {1001, 1001, 64536}}
+	l := &Linux{UIDMappings: maps, GIDMappings: maps}
+	for _, n := range []string{"pid", "network", "ipc", "uts", "mount", "user", "cgroup"} {
+		l.Namespaces = append(l.Namespaces, Namespace{Type: n})
+	}
+	clone, newCg, joins, err := Namespaces(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := uintptr(CloneNewPID | CloneNewNet | CloneNewIPC | CloneNewUTS | CloneNewNS | CloneNewUser)
+	if clone != want || !newCg || len(joins) != 0 {
+		t.Errorf("clone %#x cgroup %v joins %v, want %#x true none", clone, newCg, joins, want)
+	}
 }
 
 func TestSteps(t *testing.T) {

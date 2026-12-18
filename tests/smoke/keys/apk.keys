@@ -1,0 +1,74 @@
+# burrow-apk (W52-S03, make apk-smoke; tests/smoke/apk-smoke.sh): burrow
+# logs in on go-unix.img (a fresh 512 MiB root with /etc/burrow-apk.conf
+# naming the host's registry and Alpine mirror; PODDATA), makes a keep-id
+# container from the pinned Alpine 3.25, installs mc, htop and ncdu with
+# apk, is burrow inside (id) and owns outside what it writes into the home,
+# runs htop on the console (a screendump: tests/smoke/expect/apk.screen),
+# exports htop as a launcher, sees a /dev/shm name the container made (the
+# host's IPC namespace, PIT-218), removes ncdu, then the container and its
+# image, and the disk has the space back. Lines are kept short: a line
+# longer than the console wraps and its echo no longer matches.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type A=/opt/pod/bin/burrow-apk; U0=$(df -k ~ | awk 'NR==2{print $3}'); echo apk: re''ady
+key ret
+wait apk: ready
+type $A create >/dev/null && echo apk: cre''ated
+key ret
+wait apk: created
+type $A add mc htop ncdu >/tmp/add.log 2>&1; echo apk: ad''ded $?
+key ret
+wait apk: added
+type $A run id; echo apk: i''d
+key ret
+wait apk: id
+type $A run sh -c 'echo hi > ~/made'; echo apk: wr''ote
+key ret
+wait apk: wrote
+type echo apk: ow''ner $(stat -c '%U %u' ~/made)
+key ret
+wait apk: owner
+# echocheck: off (htop takes the screen)
+type $A run htop
+key ret
+sleep 8
+screendump build/screen-apk-htop.ppm
+key q
+sleep 2
+# echocheck: on
+type echo apk: htop qu''it
+key ret
+wait apk: htop quit
+type $A export htop >/dev/null; ~/.local/bin/htop --version
+key ret
+wait htop 3
+type $A run sh -c 'stat -f -c %T /dev/shm; echo s > /dev/shm/apk-s'; echo apk: in''side
+key ret
+wait apk: inside
+type echo apk: s''hm $(cat /dev/shm/apk-s)
+key ret
+wait apk: shm
+type $A del ncdu >/dev/null; $A run sh -c 'command -v ncdu || echo apk: no nc''du'
+key ret
+wait apk: no ncdu
+type U1=$(df -k ~ | awk 'NR==2{print $3}'); $A rm
+key ret
+wait removed
+type podman rmi -af >/dev/null; U2=$(df -k ~ | awk 'NR==2{print $3}'); echo apk: cl''ean
+key ret
+wait apk: clean
+type [ $U2 -lt $U1 ] && [ $U2 -le $((U0 + 4096)) ] && echo apk: fr''eed
+key ret
+wait apk: freed
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
