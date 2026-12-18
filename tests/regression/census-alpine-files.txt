@@ -46,7 +46,7 @@
 /proc/sys/kernel/overflowgid
 /proc/sys/kernel/overflowuid
 /proc/sys/kernel/pid_max
-/proc/sys/kernel/random/boot_id  # missing on Burrow: W52-S02 (Qt treats it as an error)
+/proc/sys/kernel/random/boot_id  # served since W52-S02 (Qt treats its absence as an error)
 /proc/sys/user/max_user_namespaces
 /proc/sys/vm/memfd_noexec
 /proc/tty/drivers
@@ -60,7 +60,7 @@
 /sys/devices/system/cpu/cpuN/cache/indexN/size
 /sys/devices/system/cpu/cpuN/cpu_capacity
 /sys/devices/system/cpu/cpuN/cpufreq/cpuinfo_max_freq
-/sys/devices/system/cpu/cpuN/topology/core_cpus  # missing on Burrow: W52-S02
+/sys/devices/system/cpu/cpuN/topology/core_cpus  # served since W52-S02
 /sys/devices/system/cpu/possible
 /sys/devices/system/cpu/present
 /sys/devices/system/node

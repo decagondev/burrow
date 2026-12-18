@@ -217,10 +217,12 @@ func (f *FS) sysNode(rest []string) (node, error) {
 			for i, kf := range kernelFiles {
 				names[i] = kf.name
 			}
-			return append(names, "core_pattern")
+			return append(names, "core_pattern", "random")
 		}), nil
 	case len(rest) == 2 && rest[1] == "core_pattern": // W44-S05 (core.go)
 		return f.corePatternNode(), nil
+	case rest[1] == "random": // W52-S02 (random.go)
+		return f.randomNode(rest[2:])
 	case len(rest) == 2:
 		for i, kf := range kernelFiles {
 			if kf.name == rest[1] {

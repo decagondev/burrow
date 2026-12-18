@@ -144,7 +144,8 @@ func init() {
 			name, err := p.target(a[0], a[1], false)
 			return ok(orErr(err, func() int64 { return p.chmodAt(name, uint32(a[2])) }))
 		},
-		92: chownFn(true), 94: chownFn(false), // chown, lchown(path, uid, gid)
+		452: sysFchmodat2Fn,                    // W52-S02: apk-tools 3
+		92:  chownFn(true), 94: chownFn(false), // chown, lchown(path, uid, gid)
 		93: func(p *Process, a [6]uint64) (int64, bool) { // fchown(fd, uid, gid)
 			name, err := p.target(a[0], 0, true)
 			return ok(orErr(err, func() int64 { return p.chownAt(name, uint32(a[1]), uint32(a[2]), true) }))
@@ -174,4 +175,26 @@ func orErr(err error, fn func() int64) int64 {
 		return errno(err)
 	}
 	return fn()
+}
+
+// fchmodat2(dirfd, path, mode, flags) (W52-S02): fchmodat with flags.
+// AT_EMPTY_PATH changes the descriptor's own file; AT_SYMLINK_NOFOLLOW
+// does not follow a last link, and a link itself is EOPNOTSUPP, as on
+// Linux, whose links have no mode of their own. Other flags are EINVAL.
+func sysFchmodat2Fn(p *Process, a [6]uint64) (int64, bool) {
+	if a[3]&^uint64(atSymlinkNofollw|atEmptyPath) != 0 {
+		return ok(-int64(syscall.EINVAL))
+	}
+	name, _ := p.mem.CString(a[1], 4096)
+	follow := a[3]&atSymlinkNofollw == 0
+	name, err := p.targetFollow(a[0], a[1], name == "" && a[3]&atEmptyPath != 0, follow)
+	if err != nil {
+		return ok(errno(err))
+	}
+	if !follow && name != "" {
+		if info, err := p.statPath(name, false); err == nil && isLink(info) {
+			return ok(-int64(syscall.EOPNOTSUPP))
+		}
+	}
+	return ok(p.chmodAt(name, uint32(a[2])))
 }

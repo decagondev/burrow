@@ -4,8 +4,9 @@ package proc
 // shmctl over S03's shared objects, for X's MIT-SHM. A segment holds its
 // object until IPC_RMID has been called and the last process detached
 // (PIT-52); attachments live in each Mem, so fork inherits them and exit
-// and execve detach them. Permissions are recorded and reported, never
-// enforced (everyone is root). Docs: POSIX_COVERAGE.md.
+// and execve detach them. Since W52-S02 a segment has owners and a mode
+// that are checked and reported as Linux's are (ipcperm.go).
+// Docs: POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -33,7 +34,7 @@ type sysvSeg struct {
 	key     int32
 	obj     *shmObj
 	size    uint64
-	mode    uint32
+	perm    ipcPerm // W52-S02: owners and mode (ipcperm.go)
 	cpid    int32
 	lpid    int32
 	nattch  int
@@ -71,6 +72,7 @@ func (g *sysvSeg) detach(pid int32) {
 // shmget(key, size, flags).
 func sysShmgetFn(p *Process, a [6]uint64) (int64, bool) {
 	key, size, flags := int32(a[0]), a[1], a[2]
+	c, owner := p.Cred(), p.jail().ipc.owner
 	t := &p.jail().ipc.sysv
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -82,6 +84,8 @@ func sysShmgetFn(p *Process, a [6]uint64) (int64, bool) {
 			switch {
 			case flags&ipcCreat != 0 && flags&ipcExcl != 0:
 				return ok(-int64(syscall.EEXIST))
+			case !g.perm.allows(&c, uint32(flags&0o777), owner):
+				return ok(-int64(syscall.EACCES))
 			case size > g.size:
 				return ok(-int64(syscall.EINVAL))
 			}
@@ -100,7 +104,7 @@ func sysShmgetFn(p *Process, a [6]uint64) (int64, bool) {
 	t.next++
 	o := newShmObj(p.sys.nu, "SYSV", int64(size))
 	o.ref() // the segment's own hold, until IPC_RMID and the last detach
-	g := &sysvSeg{tab: t, id: t.next, key: key, obj: o, size: size, mode: uint32(flags & 0o777),
+	g := &sysvSeg{tab: t, id: t.next, key: key, obj: o, size: size, perm: newIPCPerm(&c, flags),
 		cpid: int32(p.PID), ctime: time.Now()}
 	t.byID[g.id] = g
 	return ok(int64(g.id))
@@ -123,6 +127,17 @@ func sysShmatFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	addr, flags := a[1], a[2]
+	want := uint32(0o666) // read and write; SHM_RDONLY: read
+	if flags&shmRdonly != 0 {
+		want = 0o444
+	}
+	c := p.Cred()
+	g.tab.mu.Lock()
+	allowed := g.perm.allows(&c, want, p.jail().ipc.owner)
+	g.tab.mu.Unlock()
+	if !allowed {
+		return ok(-int64(syscall.EACCES))
+	}
 	if flags&shmRnd != 0 {
 		addr = pageDown(addr)
 	}
@@ -158,9 +173,14 @@ func sysShmctlFn(p *Process, a [6]uint64) (int64, bool) {
 	if g == nil {
 		return ok(-int64(syscall.EINVAL))
 	}
+	c, owner := p.Cred(), p.jail().ipc.owner
 	switch a[1] &^ 0x100 { // IPC_64
 	case ipcRmid:
 		g.tab.mu.Lock()
+		if !g.perm.mayChange(&c, owner) {
+			g.tab.mu.Unlock()
+			return ok(-int64(syscall.EPERM))
+		}
 		first := !g.removed
 		g.removed = true
 		gone := first && g.nattch == 0
@@ -170,28 +190,51 @@ func sysShmctlFn(p *Process, a [6]uint64) (int64, bool) {
 		}
 		return ok(0)
 	case ipcStat:
-		return ok(errno(p.mem.CopyOut(a[2], g.stat())))
+		b, allowed := g.stat(&c, owner)
+		if !allowed {
+			return ok(-int64(syscall.EACCES))
+		}
+		return ok(errno(p.mem.CopyOut(a[2], b)))
 	case ipcSet:
-		return ok(0)
+		return ok(g.setPerm(p, &c, owner, a[2]))
 	}
 	return ok(-int64(syscall.EINVAL))
 }
 
-// stat is struct shmid64_ds: ipc64_perm (key, uid, gid, cuid, cgid, mode,
-// seq), then size, the times, cpid, lpid and nattch.
-func (g *sysvSeg) stat() []byte {
+// setPerm is IPC_SET from the shmid64_ds at va.
+func (g *sysvSeg) setPerm(p *Process, c *Cred, owner *userNS, va uint64) int64 {
+	b := make([]byte, 24) // its ipc64_perm's ids and mode
+	if err := p.mem.CopyIn(va, b); err != nil {
+		return errno(err)
+	}
 	g.tab.mu.Lock()
 	defer g.tab.mu.Unlock()
+	if !g.perm.mayChange(c, owner) {
+		return -int64(syscall.EPERM)
+	}
+	g.ctime = time.Now()
+	return errno(g.perm.set(b, c))
+}
+
+// stat is struct shmid64_ds: ipc64_perm (key, uid, gid, cuid, cgid, mode,
+// seq), then size, the times, cpid, lpid and nattch; false when c may
+// not read the segment.
+func (g *sysvSeg) stat(c *Cred, owner *userNS) ([]byte, bool) {
+	g.tab.mu.Lock()
+	defer g.tab.mu.Unlock()
+	if !g.perm.allows(c, 0o444, owner) {
+		return nil, false
+	}
 	b := make([]byte, shmidDsLen)
 	le := binary.LittleEndian
 	le.PutUint32(b[0:], uint32(g.key))
-	le.PutUint16(b[20:], uint16(g.mode))
+	g.perm.put(b, c)
 	le.PutUint64(b[48:], g.size)
 	le.PutUint64(b[72:], uint64(g.ctime.Unix()))
 	le.PutUint32(b[80:], uint32(g.cpid))
 	le.PutUint32(b[84:], uint32(g.lpid))
 	le.PutUint64(b[88:], uint64(g.nattch))
-	return b
+	return b, true
 }
 
 // attachSysv and detachSysv keep a Mem's attachments (fork copies them in

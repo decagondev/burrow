@@ -62,7 +62,7 @@ nanosleep 35
 newfstatat 262
 open 2
 openat 257
-openat2 437 # later W41-S05: containers/storage walks image paths with RESOLVE_IN_ROOT; on ENOSYS it walks them itself
+openat2 437 # containers/storage walks image paths with RESOLVE_IN_ROOT; on ENOSYS it walks them itself, served since W52-S02
 pidfd_open 434
 pidfd_send_signal 424
 pipe2 293

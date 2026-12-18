@@ -31,6 +31,7 @@ const maxLinks = 40 // as Linux
 type Caller struct {
 	PID, TID int
 	Root     string
+	Resolve  ResolveFlags // W52-S02: openat2's restrictions (resolveflags.go); zero for none
 }
 
 // Sees is p (an absolute path from the tree's root) as c names it from its
@@ -182,6 +183,7 @@ func (v *VFS) ResolveFrom(start, raw string, follow bool, c Caller, visit func(d
 	if err != nil {
 		return "", err
 	}
+	startMount := v.mountID(done) // W52-S02: RESOLVE_NO_XDEV
 	for len(todo) > 0 {
 		part := todo[0]
 		todo = todo[1:]
@@ -201,10 +203,16 @@ func (v *VFS) ResolveFrom(start, raw string, follow bool, c Caller, visit func(d
 		}
 		if part == ".." {
 			if atRoot(done, root) {
+				if c.Resolve&Beneath != 0 {
+					return "", syscall.EXDEV // W52-S02: above RESOLVE_BENEATH's start
+				}
 				continue // ".." at the caller's root stays there (W39-S01)
 			}
 			if len(done) > 0 {
 				done = done[:len(done)-1]
+			}
+			if err := v.stayed(done, startMount, c); err != nil {
+				return "", err
 			}
 			if cur, curInfo, err = v.at(done); err != nil {
 				return "", err
@@ -228,6 +236,9 @@ func (v *VFS) ResolveFrom(start, raw string, follow bool, c Caller, visit func(d
 			if err != nil {
 				return "", err
 			}
+			if err := v.mayFollow(next, target, c); err != nil { // W52-S02: openat2's restrictions
+				return "", err
+			}
 			if strings.HasPrefix(target, "/") {
 				done = append([]string(nil), root...) // from the caller's root (W39-S01)
 			}
@@ -238,39 +249,14 @@ func (v *VFS) ResolveFrom(start, raw string, follow bool, c Caller, visit func(d
 			continue
 		}
 		done, cur, curInfo = append(done, part), next, info
+		if err := v.stayed(done, startMount, c); err != nil {
+			return "", err
+		}
 	}
 	if trailing && !curInfo.IsDir() {
 		return "", syscall.ENOTDIR
 	}
 	return cur, nil
-}
-
-// rootParts are a root directory's components (none for the tree's root).
-func rootParts(root string) []string {
-	if root == "" || root == "." {
-		return nil
-	}
-	return strings.Split(root, "/")
-}
-
-// atRoot says whether the walk stands at the caller's root.
-func atRoot(done, root []string) bool {
-	if len(done) != len(root) {
-		return false
-	}
-	for i := range done {
-		if done[i] != root[i] {
-			return false
-		}
-	}
-	return true
-}
-
-// at is the path of parts and what is there.
-func (v *VFS) at(parts []string) (string, fs.FileInfo, error) {
-	p := join(parts)
-	info, err := fs.Stat(v, p)
-	return p, info, err
 }
 
 func join(parts []string) string {

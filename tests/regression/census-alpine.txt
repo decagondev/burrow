@@ -36,7 +36,7 @@ fadvise64 221
 fallocate 285
 fchdir 81
 fchmod 91
-fchmodat2 452 # later W52-S02: apk-tools 3, AT_SYMLINK_NOFOLLOW
+fchmodat2 452 # apk-tools 3, AT_SYMLINK_NOFOLLOW, served since W52-S02
 fchown 93
 fchownat 260
 fcntl 72
@@ -84,7 +84,7 @@ mkdir 83
 mkdirat 258
 mmap 9
 mount 165
-mount_setattr 442 # later W52-S02: bwrap (glycin), AT_RECURSIVE read-only binds
+mount_setattr 442 # bwrap (glycin), AT_RECURSIVE read-only binds, served since W52-S02
 mprotect 10
 mremap 25
 munmap 11
@@ -92,7 +92,7 @@ nanosleep 35
 newfstatat 262
 open 2
 openat 257
-openat2 437 # later W52-S02: bwrap (glycin), RESOLVE_IN_ROOT
+openat2 437 # bwrap (glycin), RESOLVE_IN_ROOT, served since W52-S02
 pidfd_open 434
 pipe 22
 pipe2 293
@@ -103,9 +103,9 @@ prctl 157
 pread64 17
 prlimit64 302
 pwrite64 18
-pwritev2 328 # later W52-S02: Firefox, RWF_NOAPPEND
+pwritev2 328 # Firefox, RWF_NOAPPEND, served since W52-S02
 read 0
-readahead 187 # later W52-S02: Firefox
+readahead 187 # Firefox, served since W52-S02
 readlink 89
 readlinkat 267
 readv 19

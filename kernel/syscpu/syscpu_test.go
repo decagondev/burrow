@@ -103,6 +103,11 @@ func TestTree(t *testing.T) {
 		"devices/system/node/online":                           "0\n",
 		"devices/system/node/node0/cpulist":                    "0-3\n",
 		"devices/system/node/node0/cpumap":                     "f\n",
+		"devices/system/cpu/cpu3/topology/core_cpus_list":      "2-3\n", // W52-S02: L1's sharers
+		"devices/system/cpu/cpu3/topology/core_cpus":           "c\n",
+		"devices/system/cpu/cpu3/topology/core_id":             "1\n",
+		"devices/system/cpu/cpu1/topology/package_cpus_list":   "0-3\n",
+		"devices/system/cpu/cpu1/topology/physical_package_id": "0\n",
 	} {
 		if got, ok := files[name]; !ok || got != want {
 			t.Errorf("%s = %q (present %v), want %q", name, got, ok, want)
@@ -110,6 +115,9 @@ func TestTree(t *testing.T) {
 	}
 	if _, ok := files["devices/system/cpu/cpu4/cache/index0/size"]; ok {
 		t.Error("cpu4 has files with four CPUs online")
+	}
+	if _, files2 := Tree(2, nil); files2["devices/system/cpu/cpu1/topology/core_cpus_list"] != "1\n" {
+		t.Errorf("without caches, cpu1's core is %q, want itself", files2["devices/system/cpu/cpu1/topology/core_cpus_list"])
 	}
 	if _, files1 := Tree(1, nil); files1["devices/system/cpu/online"] != "0\n" || files1["devices/system/node/node0/cpumap"] != "1\n" {
 		t.Errorf("one CPU without caches: online %q cpumap %q", files1["devices/system/cpu/online"], files1["devices/system/node/node0/cpumap"])

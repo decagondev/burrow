@@ -260,5 +260,10 @@ type run /bin/burrowfetch --check
 key ret
 wait burrowfetch: ok
 wait burrow>
+# W52-S02: openat2, mount_setattr, fchmodat2, pwritev2, SysV ids, three user namespaces, boot_id (passed on the host's Linux first)
+type run /bin/alpinegaps /tmp/alpinegaps
+key ret
+wait alpinegaps: ok
+wait burrow>
 type poweroff
 key ret

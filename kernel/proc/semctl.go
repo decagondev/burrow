@@ -21,6 +21,9 @@ func sysSemctlFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	one := func() bool { return num >= 0 && num < len(s.vals) }
+	if e := s.mayCtl(p, cmd); e != 0 { // W52-S02 (ipcperm.go)
+		return ok(e)
+	}
 	switch cmd {
 	case ipcRmid:
 		delete(t.byID, id)
@@ -28,9 +31,16 @@ func sysSemctlFn(p *Process, a [6]uint64) (int64, bool) {
 		t.notify()
 		return ok(0)
 	case ipcStat:
-		return ok(errno(p.mem.CopyOut(a[3], s.stat())))
+		c := p.Cred()
+		return ok(errno(p.mem.CopyOut(a[3], s.stat(&c))))
 	case ipcSet:
-		return ok(0)
+		b := make([]byte, 24) // semid64_ds's ipc64_perm: ids and mode
+		if err := p.mem.CopyIn(a[3], b); err != nil {
+			return ok(errno(err))
+		}
+		c := p.Cred()
+		s.ctime = time.Now()
+		return ok(errno(s.perm.set(b, &c)))
 	case getVal, getPID, getNcnt, getZcnt:
 		if !one() {
 			return ok(-int64(syscall.EINVAL))
@@ -78,13 +88,37 @@ func (s *semSet) setAll(p *Process, va uint64, t *semTab) int64 {
 	return 0
 }
 
-// stat is struct semid64_ds: ipc64_perm (key, ids 0, mode), then the last
-// semop's and the last change's times, and the number of semaphores.
-func (s *semSet) stat() []byte {
+// mayCtl is 0 when p may run cmd on s, else -EPERM (IPC_SET, IPC_RMID:
+// the owner, the creator, CAP_SYS_ADMIN) or -EACCES (reading or altering
+// against the mode).
+func (s *semSet) mayCtl(p *Process, cmd uint64) int64 {
+	c, owner := p.Cred(), p.jail().ipc.owner
+	switch cmd {
+	case ipcRmid, ipcSet:
+		if !s.perm.mayChange(&c, owner) {
+			return -int64(syscall.EPERM)
+		}
+		return 0
+	case setVal, setAll:
+		if !s.perm.allows(&c, 0o222, owner) {
+			return -int64(syscall.EACCES)
+		}
+		return 0
+	}
+	if !s.perm.allows(&c, 0o444, owner) {
+		return -int64(syscall.EACCES)
+	}
+	return 0
+}
+
+// stat is struct semid64_ds: ipc64_perm (key, the ids as c names them,
+// mode), then the last semop's and the last change's times, and the
+// number of semaphores.
+func (s *semSet) stat(c *Cred) []byte {
 	b := make([]byte, semidDsLen)
 	le := binary.LittleEndian
 	le.PutUint32(b[0:], uint32(s.key))
-	le.PutUint16(b[20:], uint16(s.mode))
+	s.perm.put(b, c)
 	if !s.otime.IsZero() {
 		le.PutUint64(b[48:], uint64(s.otime.Unix()))
 	}

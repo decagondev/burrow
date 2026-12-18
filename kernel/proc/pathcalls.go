@@ -64,6 +64,15 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 	if err != nil {
 		return errno(err)
 	}
+	return p.openName(name, p.endsInSlash(nameVA), flags, mode, cancel, net, who)
+}
+
+// openName is openAtNet for name, a link-free path already resolved
+// (openat2 resolves with its own rules, W52-S02); slash says the name
+// given ended in "/".
+func (p *Process) openName(name string, slash bool, flags int, mode uint32, cancel <-chan struct{}, net *netNS, who vfs.Caller) int64 {
+	follow := flags&oNofollow == 0 && flags&(oCreat|oExcl) != oCreat|oExcl
+	var err error
 	if flags&oPath != 0 { // W41-S05 (opath.go): a name, not an open file
 		return p.openPath(name, follow, flags)
 	}
@@ -163,7 +172,7 @@ func (p *Process) openAtNet(dirfd, nameVA uint64, flags int, mode uint32, cancel
 	if e := p.mayOpenMount(name, info, exists, flags); e != 0 { // W39-S01: nodev, a read-only mount
 		return e
 	}
-	slash := p.endsInSlash(nameVA) // "name/": only a directory (W29-S03)
+	// slash: "name/" is only a directory (W29-S03)
 	var f fs.File
 	switch {
 	case !exists && flags&oCreat == 0:

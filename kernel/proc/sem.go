@@ -6,8 +6,9 @@ package proc
 // waits, or EAGAIN with IPC_NOWAIT), semctl (IPC_RMID, IPC_STAT, IPC_SET,
 // GETVAL, SETVAL, GETALL, SETALL, GETPID, GETNCNT, GETZCNT). SEM_UNDO's
 // adjustments are kept per process and applied at its exit; fork does not
-// inherit them, as on Linux. Permissions are recorded, not enforced, as
-// for the segments (sysv.go). Never holds the table's lock while waiting.
+// inherit them, as on Linux. Since W52-S02 a set has owners and a mode,
+// checked as the segments' are (ipcperm.go). Never holds the table's lock
+// while waiting.
 // Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
@@ -35,7 +36,7 @@ type semSet struct {
 	key          int32
 	vals         []int
 	pids         []int32
-	mode         uint32
+	perm         ipcPerm // W52-S02 (ipcperm.go)
 	removed      bool
 	otime, ctime time.Time
 }
@@ -61,6 +62,7 @@ type semKey struct{ id, num int }
 // semget(key, nsems, flags).
 func sysSemgetFn(p *Process, a [6]uint64) (int64, bool) {
 	key, nsems, flags := int32(a[0]), int(int32(a[1])), a[2]
+	c := p.Cred()
 	t := &p.jail().ipc.sems
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -72,6 +74,8 @@ func sysSemgetFn(p *Process, a [6]uint64) (int64, bool) {
 			switch {
 			case flags&ipcCreat != 0 && flags&ipcExcl != 0:
 				return ok(-int64(syscall.EEXIST))
+			case !s.perm.allows(&c, uint32(flags&0o777), p.jail().ipc.owner):
+				return ok(-int64(syscall.EACCES))
 			case nsems > len(s.vals):
 				return ok(-int64(syscall.EINVAL))
 			}
@@ -90,7 +94,7 @@ func sysSemgetFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	t.next++
 	s := &semSet{id: t.next, key: key, vals: make([]int, nsems), pids: make([]int32, nsems),
-		mode: uint32(flags & 0o777), ctime: time.Now()}
+		perm: newIPCPerm(&c, flags), ctime: time.Now()}
 	t.byID[s.id] = s
 	return ok(int64(s.id))
 }
@@ -154,6 +158,15 @@ func (p *Process) semTry(id int, ops []sembuf) (int64, <-chan struct{}) {
 	s := t.byID[id]
 	if s == nil {
 		return -int64(syscall.EIDRM), nil
+	}
+	want := uint32(0o444) // waiting for zero reads; any other operation alters
+	for _, o := range ops {
+		if o.op != 0 {
+			want = 0o222
+		}
+	}
+	if c := p.Cred(); !s.perm.allows(&c, want, p.jail().ipc.owner) {
+		return -int64(syscall.EACCES), nil
 	}
 	next := append([]int(nil), s.vals...)
 	for _, o := range ops {

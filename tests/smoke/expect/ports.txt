@@ -601,4 +601,24 @@ burrowfetch: memory ok
 burrowfetch: processes ok
 burrowfetch: disks ok
 burrowfetch: ok
+alpinegaps: openat2-short ok
+alpinegaps: openat2-beneath-and-in-root ok
+alpinegaps: openat2-mode-without-creat ok
+alpinegaps: openat2-in-root ok
+alpinegaps: openat2-beneath ok
+alpinegaps: openat2-no-symlinks ok
+alpinegaps: openat2-no-magiclinks ok
+alpinegaps: mount_setattr ok
+alpinegaps: fchmodat2-link ok
+alpinegaps: fchmodat2-file ok
+alpinegaps: pwritev2-noappend ok
+alpinegaps: pwritev2-append ok
+alpinegaps: preadv2-position ok
+alpinegaps: readahead ok
+alpinegaps: sysv-ids ok
+alpinegaps: sysv-ids-in-userns ok
+alpinegaps: userns-three-deep ok
+alpinegaps: boot-id ok
+alpinegaps: core-cpus ok
+alpinegaps: ok
 burrow> poweroff

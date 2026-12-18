@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-18 — W52-S02: the kernel's gaps for Alpine
+Did:       `openat2` with every `RESOLVE_*` rule in the path walk (`vfs/resolveflags.go`), `mount_setattr`, `fchmodat2`, `preadv2`/`pwritev2`/`readahead`; SysV ids and Linux's permission checks through user namespaces (`proc/ipcperm.go`); `boot_id`/`uuid` and each CPU's `topology/`; `user/alpinegaps` in ports-smoke, the same on Linux and Burrow.
+Surprise:  The new expect lines went after `burrow> poweroff`, so the smoke called the first one missing though the log had it: the expect file is ordered, and a block goes before the last line. And `fstest` rejects a `/proc` file whose content changes per read, so `uuid` is served but not listed.
+Learned:   Three-deep user namespaces already worked; the plan guessed a gap that a test showed was not there.
+Next:      S03, `burrow-apk` and keep-id in burrow-oci.
+Links:     WAVE-52-alpine-containers.md, PIT-214
+
 ## 2026-12-18 — W52-S01: the Alpine mirror, the image and the census
 Did:       Alpine 3.25 pinned (`alpine325`); `scripts/apk-mirror.py` and its lock (266 packages, 308 MB, each by sha256), `make apk-mirror` (`OFFLINE=1`, `RELOCK=1`), `tests/smoke/apk-mirror.py` and its host tests (`make apk-tests`, in test-unit); `make alpine-census`: 160 calls, five `later W52-S02`, and 78 /proc and /sys paths and ioctls in a list of their own.
 Surprise:  apk pads its counter, so the first lock quietly lost the packages numbered 1-9 in each ten (musl and busybox among them); only checking the lock for names that had to be there showed it.
