@@ -595,7 +595,7 @@ $(BUILD)/user/sandboxer: user/sandboxer.c user/landlock-shim/linux/prctl.h $(BUI
 # against the host's musl, whose loader (its libc.so) goes on the initrd as
 # /lib/ld-musl-x86_64.so.1 with the libraries: libgreet.so is linked by
 # dynhello, libplug.so opened by it with dlopen.
-MUSL_LOADER ?= /usr/lib/x86_64-linux-musl/libc.so
+MUSL_LOADER ?= $(firstword $(wildcard /usr/lib/x86_64-linux-musl/libc.so /usr/x86_64-linux-musl/lib64/libc.so))
 DYN_LIBS    := $(BUILD)/user/lib/libgreet.so $(BUILD)/user/lib/libplug.so
 $(BUILD)/user/lib/lib%.so: user/dyn/lib%.c | $(BUILD)/user
 	mkdir -p $(dir $@) && $(MUSL_GCC) -shared -fPIC -Os -o $@ $<
@@ -606,7 +606,8 @@ $(BUILD)/user/dynhello: user/dyn/dynhello.c $(DYN_LIBS)
 # (links, not copies: some names differ only in case, which a Windows-backed
 # checkout cannot hold), never glibc's own headers, so musl sees only kernel ones.
 UAPI_INCLUDE ?= /usr/include
-UAPI_ASM     ?= /usr/include/x86_64-linux-gnu/asm
+# the asm/ headers: Debian keeps them per architecture, Fedora in /usr/include
+UAPI_ASM     ?= $(firstword $(wildcard /usr/include/x86_64-linux-gnu/asm /usr/include/asm))
 $(BUILD)/uapi/.stamp: | $(BUILD)
 	@test -f $(UAPI_INCLUDE)/linux/fb.h || { echo "no Linux UAPI headers in $(UAPI_INCLUDE): sudo apt install linux-libc-dev"; exit 1; }
 	rm -rf $(BUILD)/uapi && mkdir -p $(BUILD)/uapi
