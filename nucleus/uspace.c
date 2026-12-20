@@ -155,10 +155,11 @@ long uspace_destroy(uint64_t h) {
     return 0;
 }
 
-long uspace_page_alloc(uint64_t count) {
-    if (count != 1) return -EINVAL;
+long uspace_page_alloc(uint64_t count, uint64_t limit) {
+    if (count != 1 || (limit & 0xFFF)) return -EINVAL;
     if (frames_free_count() <= user_reserve_frames(frames_total_count())) return -ENOMEM;
-    uint64_t pa = frame_alloc_zeroed();
+    /* a limit is for a device that holds 32-bit addresses (BUG-0243) */
+    uint64_t pa = limit ? frame_alloc_below_zeroed(limit) : frame_alloc_zeroed();
     return pa ? (long)pa : -ENOMEM;
 }
 

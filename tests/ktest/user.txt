@@ -29,3 +29,5 @@ uthread_debugregs
 uspace_barrier
 # W44-S04: getcpu's CPU
 uthread_cpu
+# W52-S05: nu_page_alloc's limit, for a device that holds 32-bit addresses
+bug0243_page_below_limit

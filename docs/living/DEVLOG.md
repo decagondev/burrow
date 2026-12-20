@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-20 — W52-S05: sound from Alpine
+Did:       `alpine-smoke`'s sound half, four CPUs and one: a tone through mpg123 (OSS), aplay and sox's play (ALSA through `pcm_oss`) from burrow's container, heard three times in QEMU's AC'97 recording (`checkwav.py tones 3`, new); amixer's level read back through `ctl_oss`; while play holds `/dev/dsp`, mpg123 and aplay refused at once. The suite on the Alienware.
+Surprise:  The container's plumbing from S03 (devices, `/etc/asound.conf`) was right first time; both failures were the kernel's. The first was memory size: this is the first sound boot with 4 GiB, and the nucleus hands out its highest frames first, above what an AC'97 can address (BUG-0243). The second was one missing ioctl: `pcm_oss` asks `GETOPTR` for its pointer and, told `ENOTTY`, printed an error and polled again 127 million times (BUG-0244). The hang dump's call history (`16=-25 20=27 7=1`, over and over) named it before any strace.
+Learned:   A test's own timing is part of the test: a 6-second holder was long enough on four CPUs and not on one, where every start in a container takes seconds; hold until told to stop. And musl's words for an errno are not glibc's (`Resource busy`).
+Next:      S06, Firefox ESR.
+Links:     WAVE-52-alpine-containers.md, BUG-0243, BUG-0244, PIT-216
+
 ## 2026-12-19 — W52-S04: GTK and Qt from Alpine in dwm
 Did:       `make alpine-smoke` (in `make test`), four CPUs and one: ristretto, mousepad, galculator, qterminal and qalculate-qt from burrow's keep-id container in dwm, each by window and pixel (`alpine.screen`), the container restarted, MIT-SHM and X's socket checked inside, the saved note read off the root, e2fsck. `burrow-apk run` gives GUI programs a session bus and the runtime directory. Twelve bugs, BUG-0226 to BUG-0237, each with a test written first and seen to fail; BUG-0236 and BUG-0237, a race in apk-smoke's keys file and its htop pixels on one CPU, are proven by that smoke on four CPUs and one.
 Surprise:  The black image and the silent Qt programs both looked like one big cause and were not. Glycin's handoff succeeded at every step, yet the pixels were zero: its client closes the memfd before reading a private mapping of it, and only shared mappings held the object (BUG-0233). The Qt programs were not hung on the W^X refusal they logged: a `wx=log` run showed they carry on without it. Qt was looking up thousands of missing icons, and each miss seven directories deep in the overlay cost 33 ms, because a lookup walked every layer's whole path again per component (BUG-0235). strace could not show the paths until `process_vm_readv` learned pid namespaces (BUG-0234).

@@ -108,3 +108,21 @@ int kt_uthread_cpu(void) {
     KT_CHECK(nu(0x1038, 0xFFFFFF, 0, 0, 0, 0) == -ESRCH);
     return 0;
 }
+
+/* BUG-0243: nu_page_alloc's second argument keeps the frame at or below a
+ * limit (an AC'97 holds 32-bit addresses; a big boot's first free frames
+ * are above 4 GiB). Below 1 MiB nothing is free, so a 4 KiB limit finds
+ * none; 0 still means anywhere. */
+int kt_bug0243_page_below_limit(void) {
+    uint64_t free0 = frames_free_count(), limit = 16ull << 20;
+    long pa = nu(0x1014, 1, limit, 0, 0, 0);
+    KT_CHECK(pa > 0 && (pa & 0xFFF) == 0 && (uint64_t)pa + 4096 <= limit);
+    KT_CHECK(*(volatile uint64_t *)phys_to_virt((uint64_t)pa) == 0);       /* zeroed */
+    KT_CHECK(nu(0x1015, pa, 1, 0, 0, 0) == 0);
+    KT_CHECK(nu(0x1014, 1, 0x1000, 0, 0, 0) == -ENOMEM);
+    KT_CHECK(nu(0x1014, 1, limit + 1, 0, 0, 0) == -EINVAL);                 /* unaligned */
+    pa = nu(0x1014, 1, 0, 0, 0, 0);
+    KT_CHECK(pa > 0 && nu(0x1015, pa, 1, 0, 0, 0) == 0);
+    KT_CHECK(frames_free_count() == free0);
+    return 0;
+}

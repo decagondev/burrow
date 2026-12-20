@@ -16,7 +16,7 @@ Linux numbers stop well below 0x1000, so nucleus-private calls live at `0x1000-0
 | 0x1011 | `nu_as_map` | as, va, pa, len, prot | 0; user pages, prot bits 1 = write, 2 = execute, 4 = write-combining device memory (`UPROT_WC`, W21-S04; also in `nu_as_protect` and `nu_as_map_batch`; uncached without PAT) (read is implied); va, pa, len page-aligned, va + len <= 2^47 | W9 |
 | 0x1012 | `nu_as_unmap` | as, va, len | 0; frames are not freed (they belong to whoever allocated them) | W9 |
 | 0x1013 | `nu_as_translate` | as, va | pa or -EFAULT | W9 |
-| 0x1014 | `nu_page_alloc` | count (1) | physical address of a zeroed frame, or -ENOMEM (also while only `user_reserve_frames()`, a sixteenth of RAM and at least 32 MiB, are free: they stay for the kernel, W14-S01, BUG-0061) | W9 |
+| 0x1014 | `nu_page_alloc` | count (1), limit | physical address of a zeroed frame (with a limit, one that ends at or below it, for a device that holds 32-bit addresses: BUG-0243, W52; 0 is anywhere; an unaligned limit is -EINVAL), or -ENOMEM (also while only `user_reserve_frames()`, a sixteenth of RAM and at least 32 MiB, are free: they stay for the kernel, W14-S01, BUG-0061) | W9 |
 | 0x1015 | `nu_page_free` | pa, count (1) | 0 | W9 |
 | 0x1016 | `nu_as_destroy` | as | 0, frees its page tables; -EBUSY while a thread still runs in it | W9 |
 | 0x1017 | `nu_as_protect` | as, va, len, prot | 0; every mapped page of the range is mapped again, same frame, with prot (unmapped ones skipped): fork write-protects a whole range in one call | W18 |

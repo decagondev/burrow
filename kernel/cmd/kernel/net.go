@@ -53,6 +53,15 @@ func dmaPage() (uint64, []byte, error) {
 	return pa, amd64.PhysBytes(pa, 4096), nil
 }
 
+// dmaPage32 is driver.Env.DMAPage32: dmaPage below 4 GiB (BUG-0243).
+func dmaPage32() (uint64, []byte, error) {
+	pa, err := amd64.Nucleus{}.PageAllocBelow(1 << 32)
+	if err != nil {
+		return 0, nil, err
+	}
+	return pa, amd64.PhysBytes(pa, 4096), nil
+}
+
 // startNetwork starts the stack with loopback, then joins every card
 // registered (eth0 first, its link checked by an ARP for the gateway
 // before and a ping after, W17-S01) and watches for cards that come and

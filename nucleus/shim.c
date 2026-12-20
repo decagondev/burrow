@@ -163,7 +163,7 @@ static long nu_as_protect(struct syscall_frame *f) {
 static long nu_as_map_batch(struct syscall_frame *f) {
     return uspace_map_batch(SYSARG0(f), (const struct uspace_map_entry *)SYSARG1(f), SYSARG2(f));
 }
-static long nu_page_alloc(struct syscall_frame *f)   { return uspace_page_alloc(SYSARG0(f)); }
+static long nu_page_alloc(struct syscall_frame *f)   { return uspace_page_alloc(SYSARG0(f), SYSARG1(f)); }
 static long nu_page_free(struct syscall_frame *f)    { return uspace_page_free(SYSARG0(f), SYSARG1(f)); }
 
 /* User threads and their requests (uthread.c). */

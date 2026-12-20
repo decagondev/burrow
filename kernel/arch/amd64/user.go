@@ -125,6 +125,13 @@ func (Nucleus) PageAlloc() (uint64, error) {
 	return uint64(r), err
 }
 
+// PageAllocBelow is PageAlloc for a frame that ends at or below limit
+// (a multiple of 4 KiB; BUG-0243).
+func (Nucleus) PageAllocBelow(limit uint64) (uint64, error) {
+	r, err := raw(nrPageAlloc, 1, uintptr(limit))
+	return uint64(r), err
+}
+
 func (Nucleus) PageFree(pa uint64) { raw(nrPageFree, uintptr(pa), 1) }
 
 func (Nucleus) MemInfo() (totalBytes, freeBytes uint64) {

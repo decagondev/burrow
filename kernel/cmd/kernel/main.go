@@ -147,6 +147,7 @@ func main() {
 		MapMMIO:     amd64.MapMMIO,
 		MapMMIOWC:   amd64.MapMMIOWC,
 		DMAPage:     dmaPage,
+		DMAPage32:   dmaPage32,
 		SetClock:    amd64.SetRealtime,
 		Framebuffer: firmwareFB,
 	})

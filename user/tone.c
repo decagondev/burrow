@@ -3,7 +3,7 @@
  * a second at 22050 Hz, unsigned 8-bit mono, so both of the card's paths
  * (as is, and converted) are heard. Built against Linux's
  * <linux/soundcard.h>: if Burrow's request numbers or audio_buf_info differ,
- * this fails. make sound-smoke records the card in a WAV file and
+ * this fails (W52-S05: GETOPTR too). make sound-smoke records the card in a WAV file and
  * tests/smoke/checkwav.py measures both tones. No libm: the sine comes from
  * a rotation. Docs: docs/04-plan/waves/WAVE-22-sound-tablet.md. */
 #include <fcntl.h>
@@ -68,6 +68,11 @@ int main(void) {
            info.fragments, info.fragstotal, info.fragsize);
     if (play(fd, 440, 1000, 48000, 1)) return 1;
     if (ioctl(fd, SNDCTL_DSP_SYNC, 0) < 0) { puts("tone: FAIL SYNC"); return 1; }
+    count_info ci;   /* ALSA's pcm_oss asks for its pointer so (BUG-0244) */
+    if (ioctl(fd, SNDCTL_DSP_GETOPTR, &ci) < 0 || ci.bytes != 48000 * 4) {
+        puts("tone: FAIL GETOPTR: the second's 192000 bytes played");
+        return 1;
+    }
     if (set(fd, SNDCTL_DSP_SPEED, 22050, "SPEED") != 22050 ||
         set(fd, SNDCTL_DSP_SETFMT, AFMT_U8, "SETFMT") != AFMT_U8 ||
         set(fd, SNDCTL_DSP_CHANNELS, 1, "CHANNELS") != 1) {

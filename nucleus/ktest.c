@@ -68,6 +68,7 @@ static const struct ktest g_tests[] = {
     { "uspace_map_translate", kt_uspace_map_translate },
     { "uspace_protect_batch", kt_uspace_protect_batch },
     { "uspace_kernel_half_shared", kt_uspace_kernel_half_shared },
+    { "bug0243_page_below_limit", kt_bug0243_page_below_limit },
     { "uspace_barrier",     kt_uspace_barrier },
     { "uthread_cpu",        kt_uthread_cpu },
     { "uthread_syscalls",   kt_uthread_syscalls },

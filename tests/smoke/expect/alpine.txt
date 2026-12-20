@@ -1,4 +1,4 @@
-# Ordered markers for make alpine-smoke (W52-S04, tests/smoke/keys/alpine.keys,
+# Ordered markers for make alpine-smoke (W52-S04, S05, tests/smoke/keys/alpine.keys,
 # tests/smoke/alpine-session.sh). Append-only.
 alpine: created
 alpine: added 0
@@ -15,6 +15,15 @@ alpine: qterminal up
 alpine: qterminal closed
 alpine: qalculate-qt up
 alpine: qalculate-qt closed
+alpine: sound added 0
+alpine: mp3 made
+alpine: mpg123 played
+alpine: aplay played
+alpine: play played
+alpine: amixer set pcm 40
+alpine: mpg123 refused: no device
+alpine: aplay refused: busy
+alpine: holder done
 alpine: note saved
 alpine: release 3.25
 alpine: no BadAccess

@@ -31,7 +31,7 @@ func (d *ac97Driver) Start(env *driver.Env) error {
 	}
 	pci.EnableIOBusMaster(pci.PortConfig{IO: env.Ports32}, d.dev)
 	p := Ports{IO8: env.Ports, IO16: env.Ports16, IO32: env.Ports32, NAM: d.dev.IOBase(0), NABM: d.dev.IOBase(1)}
-	card, err := New(p, DMAPage(env.DMAPage))
+	card, err := New(p, pages(env))
 	if err != nil {
 		return err
 	}
@@ -48,4 +48,13 @@ func (d *ac97Driver) Start(env *driver.Env) error {
 	}
 	env.Log.Infof("ac97 at io %#x/%#x, codec ready, %d Hz (%s), %v", p.NAM, p.NABM, card.rate, vra, vec)
 	return nil
+}
+
+// pages is where the card's DMA pages come from: below 4 GiB when the
+// kernel can say so, since its registers hold 32-bit addresses (BUG-0243).
+func pages(env *driver.Env) DMAPage {
+	if env.DMAPage32 != nil {
+		return DMAPage(env.DMAPage32)
+	}
+	return DMAPage(env.DMAPage)
 }

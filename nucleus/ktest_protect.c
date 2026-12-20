@@ -21,7 +21,7 @@ int kt_smap_smep_user_page(void) {
     KT_CHECK(protect_smep() && protect_smap());
     KT_CHECK((read_cr4() & (CR4_SMEP | CR4_SMAP)) == (CR4_SMEP | CR4_SMAP));
     long h = uspace_create();
-    long pa = uspace_page_alloc(1);
+    long pa = uspace_page_alloc(1, 0);
     KT_CHECK(h >= 1 && pa > 0);
     *(volatile uint8_t *)phys_to_virt((uint64_t)pa) = RET_INSN;
     KT_CHECK(uspace_map((uint64_t)h, PROBE_VA, (uint64_t)pa, 4096, UPROT_EXEC) == 0);

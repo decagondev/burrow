@@ -23,4 +23,5 @@
 [ktest] uthread_debugregs ok
 [ktest] uspace_barrier ok
 [ktest] uthread_cpu ok
+[ktest] bug0243_page_below_limit ok
 BURROW:KTEST:OK

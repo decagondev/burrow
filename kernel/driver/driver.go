@@ -58,6 +58,10 @@ type Env struct {
 	// its physical address and its bytes. Never Go heap: those pages move
 	// and are filled on first touch (W17-S01, PIT-44).
 	DMAPage func() (pa uint64, mem []byte, err error)
+	// DMAPage32, if set, is DMAPage below 4 GiB, for a device whose
+	// registers hold 32-bit addresses (an AC'97; BUG-0243: a big boot's
+	// first free frames are above 4 GiB).
+	DMAPage32 func() (pa uint64, mem []byte, err error)
 	// SetClock, if set, sets the wall clock (the RTC driver calls it once).
 	SetClock func(time.Time)
 	// Framebuffer is the display mode the firmware set (stage2's VBE mode,

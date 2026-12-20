@@ -1,5 +1,5 @@
-// dsp.go - /dev/dsp (W22-S02): the subset of OSS that small programs and
-// SDL's dsp driver use. One opener at a time (EBUSY), as OSS without a
+// dsp.go - /dev/dsp (W22-S02): the subset of OSS that small programs,
+// SDL's dsp driver and ALSA's pcm_oss (W52-S05, GETOPTR) use. One opener at a time (EBUSY), as OSS without a
 // mixing daemon; write blocks while the card's ring is full (Poller gives
 // O_NONBLOCK and poll its POLLOUT); close drains what was written. Never
 // touches the card itself: everything goes through Output.
@@ -29,6 +29,7 @@ const (
 	SNDCTL_DSP_GETFMTS     = 0x8004500B
 	SNDCTL_DSP_GETOSPACE   = 0x8010500C
 	SNDCTL_DSP_GETCAPS     = 0x8004500F
+	SNDCTL_DSP_GETOPTR     = 0x800C5012 // struct count_info: bytes, blocks, ptr (BUG-0244)
 	SNDCTL_DSP_GETODELAY   = 0x80045017
 
 	pollOut = 0x4
@@ -80,6 +81,10 @@ type handle struct {
 	partial []byte // the start of a frame the last write ended in
 	buf     []byte
 	once    sync.Once
+	written int // card bytes queued since the open or the last RESET
+	frag    int // SETFRAGMENT's fragment and buffer, program bytes (0: the card's)
+	ring    int
+	blocks  int // fragments played at the last GETOPTR
 }
 
 func (h *handle) Read([]byte) (int, error) { return 0, syscall.EINVAL } // no recording
@@ -100,6 +105,7 @@ func (h *handle) Write(p []byte) (int, error) {
 		if _, err := h.d.out.Write(frames); err != nil {
 			return 0, err
 		}
+		h.written += len(frames)
 	}
 	return len(p), nil
 }
@@ -150,6 +156,7 @@ func (h *handle) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error)
 	case SNDCTL_DSP_RESET:
 		h.d.out.Reset()
 		h.partial = h.partial[:0]
+		h.written, h.blocks = 0, 0
 		return 0, nil
 	case SNDCTL_DSP_SYNC, SNDCTL_DSP_POST:
 		if req == SNDCTL_DSP_SYNC {
@@ -192,7 +199,16 @@ func (h *handle) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error)
 	case SNDCTL_DSP_GETCAPS:
 		return 0, putInts(0) // no duplex, no trigger, no mmap
 	case SNDCTL_DSP_SETFRAGMENT:
-		return 0, nil // the card's buffers are fixed: accepted, ignored
+		// the card's buffers are fixed; the sizes asked for are kept only
+		// for GETOPTR's pointer, which pcm_oss wraps at its own buffer
+		v, err := getInt()
+		if err != nil {
+			return 0, err
+		}
+		h.setFragment(v)
+		return 0, nil
+	case SNDCTL_DSP_GETOPTR:
+		return 0, putInts(h.optr())
 	case SNDCTL_DSP_GETBLKSIZE:
 		_, _, size := h.d.out.Space()
 		return 0, putInts(h.progBytes(size))
@@ -203,4 +219,31 @@ func (h *handle) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error)
 		return 0, putInts(h.progBytes(h.d.out.Delay()))
 	}
 	return 0, syscall.ENOTTY
+}
+
+// setFragment keeps SETFRAGMENT's request: 2^(low 16 bits) bytes a
+// fragment, at most the high 16 bits of them (0x7FFF: as many as the card).
+func (h *handle) setFragment(v int) {
+	shift, n := min(max(v&0xFFFF, 4), 16), v>>16&0xFFFF
+	h.frag = 1 << shift
+	if n == 0 || n == 0x7FFF {
+		_, total, size := h.d.out.Space()
+		n = max(1, h.progBytes(total*size)/h.frag)
+	}
+	h.ring = n * h.frag
+}
+
+// optr is GETOPTR's count_info, in the program's bytes: all played since
+// the open or RESET, the fragments played since the last call, and where
+// the card is in the buffer, wrapped as pcm_oss wraps its own (BUG-0244).
+func (h *handle) optr() (bytes, blocks, ptr int) {
+	frag, ring := h.frag, h.ring
+	if frag == 0 {
+		_, total, size := h.d.out.Space()
+		frag, ring = max(1, h.progBytes(size)), max(1, h.progBytes(total*size))
+	}
+	played := h.progBytes(max(0, h.written-h.d.out.Delay()))
+	n := played / frag
+	blocks, h.blocks = n-h.blocks, n
+	return played, blocks, played % ring
 }

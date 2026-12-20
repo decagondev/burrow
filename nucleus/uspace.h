@@ -38,7 +38,7 @@ long uspace_translate(uint64_t h, uint64_t va);   /* pa, or -EFAULT */
  * every other online CPU) has taken an interrupt, a full barrier. */
 long uspace_barrier(uint64_t h);
 long uspace_destroy(uint64_t h);                  /* -EBUSY while threads use it */
-long uspace_page_alloc(uint64_t count);           /* count must be 1 */
+long uspace_page_alloc(uint64_t count, uint64_t limit); /* count must be 1; limit 0, or the frame ends at or below it (BUG-0243) */
 long uspace_page_free(uint64_t pa, uint64_t count);
 
 struct addr_space;
