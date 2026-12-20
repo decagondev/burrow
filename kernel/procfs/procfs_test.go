@@ -124,10 +124,12 @@ func TestStatusAndLists(t *testing.T) {
 func TestSystemFiles(t *testing.T) {
 	f := testFS()
 	for name, want := range map[string]string{
-		"uptime":            "125.34 30.00\n",
-		"loadavg":           "0.50 0.25 0.12 1/2 7\n",
-		"version":           "Burrow version 0.10 (burrow@burrow) #1 Wave 10\n",
-		"sys/kernel/ostype": "Burrow\n",
+		"uptime":                 "125.34 30.00\n",
+		"loadavg":                "0.50 0.25 0.12 1/2 7\n",
+		"version":                "Burrow version 0.10 (burrow@burrow) #1 Wave 10\n",
+		"sys/kernel/ostype":      "Burrow\n",
+		"sys/kernel/overflowuid": "65534\n", // W52-S04: bubblewrap reads both before anything else
+		"sys/kernel/overflowgid": "65534\n",
 	} {
 		if got := read(t, f, name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)

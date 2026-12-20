@@ -36,10 +36,11 @@ type shmObj struct {
 	zapPending bool          // a truncate cut it: zapPastEnd still owes the unmapping
 	zapFrom    int64         // ...from this object page on
 	low        int64         // W45-S04: the smallest size since a file map's last write-back (mapshared.go)
+	seals      uint32        // BUG-0230: F_SEAL_* (seals.go)
 }
 
 func newShmObj(nu Nucleus, name string, size int64) *shmObj {
-	return &shmObj{nu: nu, name: name, frames: map[int64]uint64{}, size: size}
+	return &shmObj{nu: nu, name: name, frames: map[int64]uint64{}, size: size, seals: sealSeal}
 }
 
 func (o *shmObj) ref() {
@@ -86,6 +87,10 @@ func (o *shmObj) frame(i int64) (uint64, error) {
 // absent page reads as zeros). Reads stop at the size; writes extend it.
 func (o *shmObj) rw(b []byte, off int64, write bool) (int, error) {
 	o.mu.Lock()
+	if write && o.writeSealedLocked(off, int64(len(b))) { // BUG-0230
+		o.mu.Unlock()
+		return 0, syscall.EPERM
+	}
 	size := o.size
 	if write && off+int64(len(b)) > size {
 		o.size, size = off+int64(len(b)), off+int64(len(b))
@@ -186,8 +191,16 @@ func (f *shmFile) Seek(off int64, whence int) (int64, error) {
 	return off, nil
 }
 
-func (f *shmFile) Truncate(n int64) error { f.o.truncate(n); f.o.zapPastEnd(); return nil }
-func (f *shmFile) Close() error           { f.o.unref(); return nil }
+func (f *shmFile) Truncate(n int64) error {
+	if f.o.resizeSealed(n) { // BUG-0230
+		return syscall.EPERM
+	}
+	f.o.truncate(n)
+	f.o.zapPastEnd()
+	return nil
+}
+
+func (f *shmFile) Close() error { f.o.unref(); return nil }
 
 func (f *shmFile) Stat() (fs.FileInfo, error) {
 	f.o.mu.Lock()

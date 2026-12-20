@@ -95,6 +95,8 @@ var kernelFiles = []struct {
 	{"osrelease", func(f *FS) string { return f.src.Uname().Release }},
 	{"version", func(f *FS) string { return f.src.Uname().Version }},
 	{"pid_max", func(*FS) string { return fmt.Sprint(pidMax) }},
+	{"overflowuid", func(*FS) string { return "65534" }}, // W52-S04: what an unmapped id reads as (kernel/proc/userns.go); bubblewrap reads both
+	{"overflowgid", func(*FS) string { return "65534" }},
 	{"cap_last_cap", func(*FS) string { return "40" }}, // W41-S01: CAP_CHECKPOINT_RESTORE, the last of kernel/proc/capability.go's
 	{"randomize_va_space", func(f *FS) string { // W38-S05
 		if r, ok := f.src.(Randomizer); ok && !r.Randomizes() {

@@ -13,7 +13,9 @@
 #
 # Usage: bash list.sh <work-dir>
 set -u
-export LC_ALL=C TZ=UTC
+# TERM: GNU ls colors only for a terminal type it knows, and a host's
+# container may set none (ls --color=always printed no colors there)
+export LC_ALL=C TZ=UTC TERM=linux
 W="${1:?usage: list.sh <work-dir>}"
 mkdir -p "$W" && cd "$W" || exit 1
 rm -rf ./* 2>/dev/null

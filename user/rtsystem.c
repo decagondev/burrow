@@ -132,7 +132,10 @@ static void getcpu_case(void) {
         if (syscall(SYS_getcpu, &c, &node, 0) || (int)c >= ncpu || node) fail("getcpu: an online CPU, node 0");
         if (sched_getcpu() == before) stayed++, agree += before == (int)c;
     }
-    if (stayed < 100 || agree * 10 < stayed * 9) fail("getcpu: the system call agrees with the vDSO");
+    if (stayed < 100 || agree * 10 < stayed * 9) {
+        printf("rtsystem: getcpu stayed %d of 2000, agreed %d\n", stayed, agree);
+        fail("getcpu: the system call agrees with the vDSO");
+    }
     if (syscall(SYS_getcpu, (void *)8, 0, 0) != -1 || errno != EFAULT) fail("getcpu: a bad pointer is EFAULT");
     printf("rtsystem: getcpu ok\n");
 }

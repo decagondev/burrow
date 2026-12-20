@@ -179,6 +179,13 @@ func (v *VFS) IsMountPoint(name string) bool {
 // parents lead to it). W47-S02: what a taken file system holds back
 // (ext2's write-back cache) is written out once the locks are dropped.
 func (v *VFS) Unmount(point string, detach bool) error {
+	_, err := v.unmount(point, detach)
+	return err
+}
+
+// unmount is Unmount; with detach the mounts taken stay below the name it
+// returns (Detach, BUG-0229).
+func (v *VFS) unmount(point string, detach bool) (hidden string, err error) {
 	var leaving []Syncer
 	defer func() {
 		for _, s := range leaving {
@@ -199,13 +206,13 @@ func (v *VFS) Unmount(point string, detach bool) error {
 	}
 	switch {
 	case top < 0:
-		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EINVAL}
+		return "", &fs.PathError{Op: "umount", Path: point, Err: syscall.EINVAL}
 	case v.mounts[top].parent == 0:
-		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
+		return "", &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
 	}
 	gone := v.descendants(v.mounts[top].id)
 	if len(gone) > 1 && !detach {
-		return &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
+		return "", &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}
 	}
 	was := v.mounts[top]
 	for _, m := range v.mounts {
@@ -213,11 +220,14 @@ func (v *VFS) Unmount(point string, detach bool) error {
 			leaving = append(leaving, s)
 		}
 	}
-	v.dropLocked(gone)
 	if pm, ok := v.mountByID(was.parent); ok { // W41-S04: its copies below the parent's peers and slaves go too
-		v.spreadRemoveLocked(t, pm, was, detach)
+		defer v.spreadRemoveLocked(t, pm, was, detach)
 	}
-	return nil
+	if detach {
+		return v.hideLocked(gone, was), nil
+	}
+	v.dropLocked(gone)
+	return "", nil
 }
 
 // mountByID is the mount numbered id.

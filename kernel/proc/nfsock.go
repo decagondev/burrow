@@ -25,7 +25,7 @@ func (s *netlinkSock) nfAnswer(b []byte) ([][]byte, error) {
 		comm = s.p.main.nameLocked()
 	}
 	s.p.mu.Unlock()
-	answers, e := nfnl.Handle(nfnl.Request{Stack: s.ns.stack(), Port: s.pid, PID: uint32(s.p.out(s.p.PID)),
+	answers, e := nfnl.Handle(nfnl.Request{Stack: s.ns.stack(), Port: s.pid.Load(), PID: uint32(s.p.out(s.p.PID)),
 		Comm: comm, Admin: c.nsCapable(s.ns.owner, capNetAdmin)}, b) // W41-S08: in the namespace's owner
 	if e != 0 {
 		return nil, syscall.Errno(e)

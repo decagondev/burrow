@@ -23,7 +23,7 @@ const (
 
 // openOOM opens proc/<pid>/oom_score_adj for writing.
 func (p *Process) openOOM(name string) (fs.File, int64, bool) {
-	parts := strings.Split(name, "/")
+	parts := p.procParts(name) // BUG-0229: wherever its /proc is mounted
 	if len(parts) != 3 || parts[0] != "proc" || parts[2] != "oom_score_adj" {
 		return nil, 0, false
 	}

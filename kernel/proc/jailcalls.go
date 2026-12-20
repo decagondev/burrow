@@ -317,15 +317,13 @@ func sysPivotRootFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(-int64(syscall.ENOTDIR))
 		}
 	}
-	if err := v.PivotRoot(vfs.Clean(newRoot), vfs.Clean(putOld)); err != nil {
+	nr, po := vfs.Clean(newRoot), vfs.Clean(putOld)
+	if err := v.PivotRoot(nr, po); err != nil {
 		return ok(errno(err))
 	}
-	p.setRoot("/") // the caller's root and cwd move with the tree, as Linux's
-	p.mu.Lock()
-	if seen, in := seenFrom("/"+vfs.Clean(newRoot), p.cwd); in {
-		p.cwd = seen
-	}
-	p.mu.Unlock()
+	p.setRoot("/") // the caller's root moves with the tree, as Linux's
+	// every cwd and open description in the namespace follows (BUG-0229, pivotpaths.go)
+	p.sys.mapPaths(p.files(), func(name string) (string, bool) { return pivotedName(name, nr, po) })
 	return ok(0)
 }
 

@@ -1,0 +1,22 @@
+# Ordered markers for make alpine-smoke (W52-S04, tests/smoke/keys/alpine.keys,
+# tests/smoke/alpine-session.sh). Append-only.
+alpine: created
+alpine: added 0
+alpine: x socket inside
+alpine: mit-shm queried
+alpine: restarted
+alpine: ristretto up
+alpine: ristretto closed
+alpine: mousepad up
+alpine: mousepad closed
+alpine: galculator up
+alpine: galculator closed
+alpine: qterminal up
+alpine: qterminal closed
+alpine: qalculate-qt up
+alpine: qalculate-qt closed
+alpine: note saved
+alpine: release 3.25
+alpine: no BadAccess
+alpine: session done
+burrow> poweroff

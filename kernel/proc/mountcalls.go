@@ -243,7 +243,13 @@ func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EBUSY))
 	}
 	bound := p.nsBindAt(target)
-	if err := m.Unmount(target, flags&mntDetach != 0); err != nil {
+	if d, isD := m.(detacher); isD && flags&mntDetach != 0 {
+		hidden, err := d.Detach(target)
+		if err != nil {
+			return ok(errno(err))
+		}
+		p.sys.movePaths(p.files(), target, hidden) // BUG-0229: what is open there stays reachable
+	} else if err := m.Unmount(target, flags&mntDetach != 0); err != nil {
 		return ok(errno(err))
 	}
 	if bound != nil {

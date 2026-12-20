@@ -143,5 +143,19 @@ func (e *VethEnd) pump(ctx context.Context, link *channel.Endpoint) {
 	}
 }
 
-// NewLoopback is a network namespace's first stack: lo alone (127.0.0.1/8, ::1).
-func NewLoopback() (*Stack, error) { return New(nil, Config{}) }
+// NewLoopback is a network namespace's first stack: lo alone, down and
+// without addresses, as Linux makes a new namespace's (BUG-0228); LoUp
+// gives it 127.0.0.1/8 and ::1 when it is brought up.
+func NewLoopback() (*Stack, error) {
+	s, err := New(nil, Config{})
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range loopbackAddrs {
+		s.RemoveAddress(LoopbackNIC, Addr(a.Addr()))
+	}
+	if err := s.DisableNIC(LoopbackNIC); err != nil {
+		return nil, fmt.Errorf("lo down: %v", err)
+	}
+	return s, nil
+}

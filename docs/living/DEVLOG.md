@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-19 — W52-S04: GTK and Qt from Alpine in dwm
+Did:       `make alpine-smoke` (in `make test`), four CPUs and one: ristretto, mousepad, galculator, qterminal and qalculate-qt from burrow's keep-id container in dwm, each by window and pixel (`alpine.screen`), the container restarted, MIT-SHM and X's socket checked inside, the saved note read off the root, e2fsck. `burrow-apk run` gives GUI programs a session bus and the runtime directory. Twelve bugs, BUG-0226 to BUG-0237, each with a test written first and seen to fail; BUG-0236 and BUG-0237, a race in apk-smoke's keys file and its htop pixels on one CPU, are proven by that smoke on four CPUs and one.
+Surprise:  The black image and the silent Qt programs both looked like one big cause and were not. Glycin's handoff succeeded at every step, yet the pixels were zero: its client closes the memfd before reading a private mapping of it, and only shared mappings held the object (BUG-0233). The Qt programs were not hung on the W^X refusal they logged: a `wx=log` run showed they carry on without it. Qt was looking up thousands of missing icons, and each miss seven directories deep in the overlay cost 33 ms, because a lookup walked every layer's whole path again per component (BUG-0235). strace could not show the paths until `process_vm_readv` learned pid namespaces (BUG-0234).
+Learned:   Measure before deciding a policy: timing 2,000 misses inside and outside the container settled the W^X question in one boot. A host test that passes may be missing one step the real program takes (here, the close before the read). And an expect line that counts files must move when a slice adds one: go-smoke had failed since S02.
+Next:      S05, sound from Alpine.
+Links:     WAVE-52-alpine-containers.md, BUG-0226..BUG-0242, PIT-214, PIT-215, PIT-219
+
 ## 2026-12-18 — W52-S03: burrow-apk and keep-id
 Did:       `burrow-oci` makes a container's own user namespace (podman's keep-id) and joins it for exec through `burrow-oci-enter`, a small C helper; `/dev/shm` exists in devfs; `burrow-apk` on PODDATA; `make apk-smoke`: mc, htop and ncdu from the host's Alpine mirror, htop on the console as burrow, export, `/dev/shm` shared, rm.
 Surprise:  Keep-id itself worked first time; what broke were two old kernel bugs it walked into. A signalfd read could not be interrupted at all, since signalfd lacked one method of the interface the read path looks for (BUG-0224), and TCP's `MSG_TRUNC` copied to a NULL buffer that passt never meant to be written (BUG-0225). The second was the flaky `pod: outside page` from S02's regression run.

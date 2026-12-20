@@ -318,6 +318,9 @@ func (m *Mem) Protect(va, n uint64, prot Prot, none bool) error {
 	if !m.coveredLocked(va, va+n) { // W44-S03: by area and page, not by address (rangewalk.go)
 		return errNotMapped
 	}
+	if prot&ProtWrite != 0 && m.sealedWriteLocked(va, va+n) { // BUG-0230 (seals.go)
+		return errSealed
+	}
 	m.reprotect(va, va+n, prot, none)
 	for _, p := range m.pagesIn(va, va+n) {
 		pg, ok := m.pages[p]

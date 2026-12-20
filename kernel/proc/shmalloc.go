@@ -24,6 +24,10 @@ const (
 
 // fallocateShm answers fallocate(2) for a shared object's descriptor.
 func fallocateShm(o *shmObj, mode uint64, off, n int64) int64 {
+	switch {
+	case mode == 0 && o.resizeSealed(off+n), mode&fallocPunchHole != 0 && o.sealedAgainstWrites(): // BUG-0230
+		return -int64(syscall.EPERM)
+	}
 	switch mode {
 	case 0, fallocKeepSize:
 		if err := o.commit(off, n, mode == 0); err != nil {

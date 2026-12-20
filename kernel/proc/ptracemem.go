@@ -15,7 +15,6 @@ import (
 	"io"
 	"io/fs"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 )
@@ -54,7 +53,7 @@ func (m *Mem) memRun(va uint64, b []byte, write bool) (int, error) {
 // the time of the open, for a caller that may trace it. A tid must be one of
 // the process's threads, and every thread's memory is the process's.
 func (p *Process) openMem(name string, flags int) (int64, bool) {
-	parts := strings.Split(name, "/")
+	parts := p.procParts(name) // BUG-0229: wherever its /proc is mounted
 	task := len(parts) == 5 && parts[2] == "task"
 	if (len(parts) != 3 && !task) || parts[0] != "proc" || parts[len(parts)-1] != "mem" || p.kindOf(name) != "proc" {
 		return 0, false
@@ -155,13 +154,16 @@ func (f *memFile) Stat() (fs.FileInfo, error) { return anonInfo("mem"), nil }
 
 // process_vm_readv(pid, local, liovcnt, remote, riovcnt, flags) and
 // process_vm_writev: the bytes copied until the first page that fails
-// (EFAULT if none).
+// (EFAULT if none). pid is in the caller's pid namespace (BUG-0234).
 func processVM(write bool) handler {
 	return func(p *Process, a [6]uint64) (int64, bool) {
 		if a[5] != 0 || a[2] > iovMax || a[4] > iovMax {
 			return ok(-int64(syscall.EINVAL))
 		}
-		q := p.sys.threadOf(int(int32(a[0])))
+		var q *Thread
+		if g := p.in(int(int32(a[0]))); g > 0 { // BUG-0234: the caller's number (PIT-161)
+			q = p.sys.threadOf(g)
+		}
 		switch {
 		case q == nil:
 			return ok(-int64(syscall.ESRCH))

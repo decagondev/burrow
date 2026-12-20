@@ -8,18 +8,21 @@
 # reads the same after; then gedit cold and warm under Xorg, timed by
 # xfocus -e from stopwatch's exec. tests/smoke/cache-demo-check.py checks
 # the file's md5 against 1024 chunks and the times against its budgets.
+# BUG-0239: each cold and warm run also prints the sectors the disks read
+# meanwhile (/proc/diskstats, whole disks): a warm run must read almost
+# none, which a speed-up only stood for while the host's disk was slow.
 # The X line is the last typed one: while Xorg runs it has the keyboard.
 wait burrow>
 type run /bin/busybox sh
 key ret
 wait built-in shell
-type D=/proc/sys/vm/drop_caches; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: node $w; time /opt/node/bin/node -e 0; echo cache: python $w; time /opt/python/bin/python3 -c pass; done; echo demo: starts d''one
+type D=/proc/sys/vm/drop_caches; S() { awk '$3 !~ /[0-9]$/ { s += $6 } END { print s }' /proc/diskstats; }; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: node $w; a=$(S); time /opt/node/bin/node -e 0; echo cache: disk node $w $(($(S) - a)); echo cache: python $w; a=$(S); time /opt/python/bin/python3 -c pass; echo cache: disk python $w $(($(S) - a)); done; echo demo: starts d''one
 key ret
 wait demo: starts done
 type echo cache: write on''ce; time sh -c 'for i in $(seq 1024); do cat /mnt/chunk; done > /mnt/big; sync'; ls -l /mnt/big; awk '/^Slab:/ { print ($2 < 262144) ? "demo: kernel held no co" "py" : "demo: kernel holds " $2 " kB" }' /proc/meminfo
 key ret
 wait demo: kernel held no copy
-type for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: read $w; time md5sum /mnt/big; [ $w = cold ] && awk '/^Cached:/ { c = $2 } /^Slab:/ { s = $2 } END { print (c >= 1048576 && s < 262144) ? "demo: cached on" "ce" : "demo: cached " c " kB, kernel " s " kB" }' /proc/meminfo; done; echo demo: reads d''one
+type for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: read $w; a=$(S); time md5sum /mnt/big; echo cache: disk read $w $(($(S) - a)); [ $w = cold ] && awk '/^Cached:/ { c = $2 } /^Slab:/ { s = $2 } END { print (c >= 1048576 && s < 262144) ? "demo: cached on" "ce" : "demo: cached " c " kB, kernel " s " kB" }' /proc/meminfo; done; echo demo: reads d''one
 key ret
 wait demo: cached once
 wait demo: reads done
@@ -27,7 +30,7 @@ type /bin/memtest 1200; awk '/^(MemFree|Cached|Slab):/' /proc/meminfo; echo cach
 key ret
 wait memtest: 1200 MiB ok
 wait demo: hog done
-type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; echo a line > /tmp/b.txt; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: gedit $w; /bin/stopwatch /bin/busybox sh -c '/opt/gtk/bin/gedit --standalone /tmp/b.txt > /tmp/gedit.log 2>&1 & /opt/x11/bin/xfocus -w -e -t 300 gedit; kill $!; wait'; while pidof gedit > /dev/null; do sleep 1; done; sleep 2; done; kill %1; wait; echo demo: x'' stopped
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; echo a line > /tmp/b.txt; for w in cold warm; do [ $w = cold ] && echo 3 > $D; echo cache: gedit $w; a=$(S); /bin/stopwatch /bin/busybox sh -c '/opt/gtk/bin/gedit --standalone /tmp/b.txt > /tmp/gedit.log 2>&1 & /opt/x11/bin/xfocus -w -e -t 300 gedit; kill $!; wait'; echo cache: disk gedit $w $(($(S) - a)); while pidof gedit > /dev/null; do sleep 1; done; sleep 2; done; kill %1; wait; echo demo: x'' stopped
 key ret
 wait demo: x stopped
 type exit

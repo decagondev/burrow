@@ -37,6 +37,7 @@ func makeOverlay(_, data string, by *proc.Process) (fs.FS, error) {
 		return nil, err
 	}
 	c := overlay.Config{XattrPrefix: "trusted.overlay."}
+	c.UID, c.GID = by.Cred().FS() // the work directory is the mounter's (BUG-0226)
 	if opts.UserXattr {
 		c.XattrPrefix = "user.overlay."
 	}

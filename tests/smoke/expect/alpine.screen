@@ -1,0 +1,26 @@
+# Pixels of Alpine's programs in dwm (W52-S04, tests/smoke/keys/alpine.keys,
+# make alpine-smoke). Append-only.
+# ristretto (GTK 3, its image through glycin: BUG-0230, BUG-0233) shows the
+# 800x600 red PNG at 100%, in dwm's focused title colour.
+size  build/screen-alpine-ristretto.ppm 1024 768
+pixel build/screen-alpine-ristretto.ppm 500 300 #ff0000
+pixel build/screen-alpine-ristretto.ppm 200 200 #ff0000
+pixel build/screen-alpine-ristretto.ppm 900 700 #ff0000
+pixel build/screen-alpine-ristretto.ppm 600 10 #005577
+# mousepad (GTK 3) after the typed line: its paper, and the "l" of
+# "changed in alpine" in black.
+size  build/screen-alpine-mousepad.ppm 1024 768
+pixel build/screen-alpine-mousepad.ppm 600 10 #005577
+pixel build/screen-alpine-mousepad.ppm 500 400 #ffffff
+pixel build/screen-alpine-mousepad.ppm 102 69 #000000
+# galculator (GTK 3) after 6*7: its display's paper and the "4" of 42.
+size  build/screen-alpine-galculator.ppm 1024 768
+pixel build/screen-alpine-galculator.ppm 600 10 #005577
+pixel build/screen-alpine-galculator.ppm 300 80 #ffffff
+pixel build/screen-alpine-galculator.ppm 959 82 #000000
+# qalculate-qt (Qt 6, BUG-0235): its history's paper and the "K" of
+# "Keypad (General)".
+size  build/screen-alpine-qalculate.ppm 1024 768
+pixel build/screen-alpine-qalculate.ppm 600 10 #005577
+pixel build/screen-alpine-qalculate.ppm 500 300 #ffffff
+pixel build/screen-alpine-qalculate.ppm 6 603 #282828

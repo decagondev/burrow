@@ -1,0 +1,67 @@
+# Alpine's GTK and Qt programs in dwm (W52-S04, make alpine-smoke;
+# tests/smoke/alpine.sh): burrow logs in and types `startx; exit` (the
+# console's prompt again after X); ~/.xinitrc starts ~/session.sh beside
+# dwm (tests/smoke/alpine-session.sh, its lines on /dev/tty1), which
+# makes the keep-id container, installs the programs from the host's
+# mirror and opens each in turn. Here: a screendump of each
+# window (tests/smoke/expect/alpine.screen), the keys each needs, and
+# Alt+Shift+C (dwm's close) or the program's own quit. ristretto shows the
+# red PNG; mousepad gets a line at the end of the note and saves it;
+# galculator takes 6*7; qterminal's shell writes Alpine's release into the
+# home and exits; qalculate-qt opens. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: ristretto up
+sleep 6
+screendump build/screen-alpine-ristretto.ppm
+key alt-shift-c
+wait alpine: ristretto closed
+wait alpine: mousepad up
+sleep 4
+# echocheck: off (typed into X)
+key ctrl-end
+# keyslint: typed into X
+type changed in alpine
+key ret
+key ctrl-s
+sleep 3
+screendump build/screen-alpine-mousepad.ppm
+key ctrl-q
+wait alpine: mousepad closed
+wait alpine: galculator up
+sleep 4
+# keyslint: typed into X
+type 6*7
+key ret
+sleep 3
+screendump build/screen-alpine-galculator.ppm
+key alt-shift-c
+wait alpine: galculator closed
+wait alpine: qterminal up
+sleep 6
+# keyslint: typed into X
+type cat /etc/alpine-release > ~/release.txt; exit
+key ret
+wait alpine: qterminal closed
+wait alpine: qalculate-qt up
+sleep 6
+screendump build/screen-alpine-qalculate.ppm
+key alt-shift-c
+wait alpine: qalculate-qt closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

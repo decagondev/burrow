@@ -154,6 +154,8 @@ func sysFcntlFn(p *Process, a [6]uint64) (int64, bool) {
 			w.c.mu.Unlock()
 		}
 		return ok(0)
+	case fAddSeals, fGetSeals: // BUG-0230 (seals.go)
+		return ok(fcntlSeals(f, a[1], a[2]))
 	case fGetpipeSz, fSetpipeSz:
 		end, isPipe := f.f.(interface{ pipeOf() *pipe })
 		if !isPipe {

@@ -102,8 +102,11 @@ func (p *Process) netlinkBind(s *netlinkSock, va, n uint64) int64 {
 	if binary.LittleEndian.Uint16(b[:]) != afNetlink {
 		return -int64(syscall.EINVAL)
 	}
-	if pid := binary.LittleEndian.Uint32(b[4:]); pid != 0 && pid != s.pid {
-		return -int64(syscall.EADDRINUSE)
+	// the port id asked for, as Linux binds it (bubblewrap asks for its pid
+	// in its own pid namespace and matches the answers against it, BUG-0227);
+	// 0 keeps the one the socket has
+	if pid := binary.LittleEndian.Uint32(b[4:]); pid != 0 {
+		s.pid.Store(pid)
 	}
 	s.listen(binary.LittleEndian.Uint32(b[8:])) // W42-S02: nl_groups, rtnlnotify.go
 	return 0

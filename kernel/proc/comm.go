@@ -81,7 +81,7 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 // commTarget is the thread a writable comm path names: proc/<pid>/comm
 // (its main thread) or proc/<pid>/task/<tid>/comm; nil if name is not one.
 func (p *Process) commTarget(name string) (*Thread, bool) {
-	parts := strings.Split(name, "/")
+	parts := p.procParts(name) // BUG-0229: wherever its /proc is mounted
 	if len(parts) < 3 || parts[0] != "proc" || parts[len(parts)-1] != "comm" {
 		return nil, false
 	}

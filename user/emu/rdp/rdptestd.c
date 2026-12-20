@@ -10,7 +10,7 @@
  * Since W49-S04 RDPTESTD_BENCH=<seconds> adds make rdp-bench's
  * measurements (rdptestd-bench.c), and since S05 a client asking for an
  * application gets RemoteApp's windows (rdptestd-rail.c), and typed
- * words are logged (rdptestd-keys.c).
+ * words are logged (rdptestd-keys.c). rt_say is in rdptestd-say.c.
  * Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03, S04, S05).
  *
  * Usage: rdptestd <port> <cert.crt> <key.key> */
@@ -38,17 +38,6 @@
 
 static const char* g_cert;
 static const char* g_key;
-
-void rt_say(const char* fmt, ...)
-{
-	va_list ap;
-	va_start(ap, fmt);
-	printf("rdptestd: ");
-	vprintf(fmt, ap);
-	printf("\n");
-	fflush(stdout);
-	va_end(ap);
-}
 
 void rt_frame(RtPeer* p, UINT16 action)
 {

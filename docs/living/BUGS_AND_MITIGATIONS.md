@@ -903,6 +903,140 @@ flowchart LR
 
 ## Closed
 
+### BUG-0242: rtsystem's getcpu check failed once on four CPUs (open)
+- Found: 2026-12-19, W52-S04's suite on the Alienware: `ports-smoke` on four CPUs, run alone: `rtsystem: FAIL getcpu: the system call agrees with the vDSO`.
+- Severity: minor (seen once in eleven runs alone; the ten after it passed).
+- Symptom: the W44 check that the `getcpu` system call and the vDSO name the same CPU failed.
+- Root cause: not found. The check asks 2,000 times and judges only the calls where `sched_getcpu` named the same CPU before and after; it wants at least 100 of those and nine in ten agreeing. A thread that moved within the system call and back could be counted as staying, so it could be the check rather than the kernel.
+- Fix: none yet. `user/rtsystem.c` now prints `rtsystem: getcpu stayed N of 2000, agreed M` before failing, so the next sighting says whether the thread moved or the answers differed.
+- Test: `make ports-smoke` on four CPUs (the check itself).
+
+### BUG-0241: rdptestd's log lines broke when two threads spoke at once
+- Found: 2026-12-19, W52-S04's suite on the Alienware: `rdp-demo-smoke` on one CPU failed alone, twice: `RDP DEMO FAIL: rdptestd never said 'rail: app window 480x320 at 64,48' after 'rail: exec ||rdpdemo'`.
+- Severity: minor (the host's test server; Burrow and FreeRDP did all the demo's steps, and its 19 screen checks passed).
+- Symptom: rdptestd's log had `rdptestd: rdptestd: rail: app window 480x320 at 64,48`, then `drive: the client shares "share"` with no prefix.
+- Root cause: `rt_say` wrote a line in three calls (the prefix, the message, the newline). The drive channel's thread wrote its prefix, the RemoteApp thread its whole line, then the drive thread the rest. stdio locks each call, not the line. W49 never caught it because on rizen the two channels did not reach that moment together.
+- Fix: `rt_say` moved to `user/emu/rdp/rdptestd-say.c` (stdio only) and writes the line under `flockfile(stdout)`; `scripts/rdp-build.sh` builds it in.
+- Test: `tests/regression/bug0241.sh` (in `make keys-lint`): `tests/regression/bug0241.c` has eight threads each say 20,000 lines into a file and wants every line whole; the three-call `rt_say` fails it at once (`line 255 is "rdptestd: rdptestd: t1 0"`). `make rdp-demo-smoke` on one CPU.
+
+### BUG-0240: qol-demo's btop check depended on the host's CPU
+- Found: 2026-12-19, W52-S04's suite on the Alienware: `qol-demo-smoke` on one CPU failed alone, twice: `screen-qol-btop.ppm: pixel (1400,183) is #000000, want #ffffff`.
+- Severity: minor (a test's screen).
+- Root cause: under KVM the guest's CPU is the host's (`-cpu host`), and btop's cpu box prints the CPU's model name in its title, where the check's pixel is. On rizen "Ryzen 7 3700X" reaches x=1400; the Alienware's "i9-8950HK" ends short of it. Everything else on the screen was the same.
+- Fix: the Makefile's `QOL_CPU`: under KVM, qol-demo gives QEMU `-cpu host,model-id=AMD Ryzen 7 3700X 8-Core Processor`, the name the check was made with, so any host draws the same screen (only the name changes; the CPU's features stay the host's). `qol-demo.screen` is unchanged.
+- Test: `make qol-demo-smoke` on the Alienware, one CPU and four.
+
+### BUG-0239: cache-demo judged the page cache by a speed-up the host decides
+- Found: 2026-12-19, W52-S04's suite on the Alienware: `cache-demo-smoke` failed alone on one CPU and four, every warm run within its time budget but under its speed-up floor (the read 1.2x and 1.3x against 1.5x, node 1.6x against 2x).
+- Severity: minor (a test's check; the cache was doing its job).
+- Root cause: a "cold" run is cold only inside Burrow (`drop_caches`): the host still holds the disk images in its own cache, and the Alienware's NVMe is fast, so a cold read costs little more than a warm one. On rizen the images sit on Windows' drive behind WSL, and cold reads were slow, which is what the floors were set on. The floors meant to fail a cache that keeps nothing; they measured the host's storage.
+- Fix: `cache-demo.keys` prints the sectors the disks read during each cold and warm run (`/proc/diskstats`, whole disks: `cache: disk <what> <cold|warm> <sectors>`), and `cache-demo-check.py` wants the cold run to read at least 1 MiB and the warm run at most 5% of that, in place of the floor; the warm time budgets stay, and the speed-up is still printed. A log without the disk lines is judged by the floors as before.
+- Test: `tests/regression/bug0239.py` (in `make keys-lint`): the Alienware's times with a warm run that read 24 sectors pass, one that read the disk again fails, a cold run that read nothing fails, and a log without disk lines under the floors fails; the old check failed the first. `make cache-demo-smoke` on the Alienware, one CPU and four.
+
+### BUG-0238: alpinegaps failed on Linux in a container's /tmp
+- Found: 2026-12-19, W52-S04: `ports-smoke` on the Alienware test machine (Linux 7.2, the suite in a podman container) failed before booting: the Linux run of `alpinegaps` printed `preadv2-position FAIL`.
+- Severity: minor (the test's Linux side; Burrow answers as Linux does on a plain file system).
+- Symptom: `alpinegaps: preadv2-position FAIL`, then `alpinegaps: FAIL`; `make` stops at the host's run.
+- Root cause: the container's `/tmp` is overlayfs, and Linux's overlayfs ignores `pwritev2`'s `RWF_NOAPPEND` on a file opened `O_APPEND`: the two bytes meant for offset 1 were appended, so the read that follows saw `cdefXYZ`, not `YdefZ`. On btrfs the same kernel gives `YdefZ`. On rizen (WSL, Linux before 6.9) the check was already skipped.
+- Fix: `user/alpinegaps.c` asks `statfs` for the work directory's type and on overlayfs skips that check, saying so (`pwritev2-noappend skip (overlayfs ignores it)`), writing the same bytes without it as for Linux before 6.9. Burrow's run is unchanged (`ports.txt` still wants `pwritev2-noappend ok`).
+- Test: `alpinegaps` in the Alienware's container: skipped in its overlay `/tmp`, `ok` in a btrfs directory on Linux 7.2; `make ports-smoke`.
+
+### BUG-0237: apk-smoke's htop pixels held only on four CPUs
+- Found: 2026-12-19, W52-S04: `apk-smoke` on one CPU failed `apk.screen`: htop's column header, its selected row and the Main tab were 60 pixels higher than the checks expected.
+- Severity: minor (the test; S03 had only run on four CPUs, and the parallel suite runs every job on one as well).
+- Symptom: `pixel (185,290) is #1e1e28, want #00cd00` and three more like it.
+- Root cause: htop's default header gives each CPU a meter. On four CPUs the left column has six rows (four CPUs, memory, swap), on one it has three, so everything below moves up three rows.
+- Fix: `tests/smoke/apk-smoke.sh` writes an htoprc into the root (`/etc/apk-smoke-htoprc`): one CPU meter and three blank rows above memory and swap, six rows on any number of CPUs, and the screen tabs (a config without `screen_tabs=1` hides them, moving the rest up a row); `apk.keys` copies it to `~/.config/htop` before htop runs, and presses `M` in htop (sort by memory; a key, since `-s` would lengthen htop's own command line over the checked pixel): sorted by CPU, the selected first row was htop only when htop had used some CPU in its first sample, and otherwise `/run/podman-init`; by resident memory htop, far the largest of the container's three processes, is first on any number of CPUs. `apk.screen` is unchanged.
+- Test: `make apk-smoke` on one CPU and four.
+
+### BUG-0236: apk-smoke typed its next line while podman exec still read the terminal
+- Found: 2026-12-19, W52-S04: `apk-smoke` failed on the test runner (4 CPUs and 1) and on rizen at a load of 1.4. A line reached bash without its first 12 characters (`'stat -f -c %T /dev/shm; ...`, `$A run sh -c` gone), and a later one never arrived, so `wait removed` timed out with bash waiting for input.
+- Severity: minor (the harness; the kernel's checks had passed).
+- Symptom: as above, only for the line after one whose `wait` matched the program's own output: `htop 3` from `htop --version` and `apk: no ncdu` echoed inside the container.
+- Root cause: `burrow-apk run` and an exported launcher run `podman exec -i`, which forwards the terminal's input to the container until the program exits. The keys file waited for text the program printed, so the next line was typed while podman still read the terminal; podman took the keys and sent them to a process that had finished. Linux does the same. BUG-0232's retyping hid it on rizen until now.
+- Fix: `tests/smoke/keys/apk.keys`: each of those lines ends with a marker the shell prints after podman exits (`echo apk: exported`; `$A run sh -c 'command -v ncdu' || echo apk: no ncdu`), and the next line waits for it. The expect file is unchanged.
+- Test: `make apk-smoke` on four CPUs and one (the race showed on both).
+
+### BUG-0235: A lookup in an overlay walked every layer's whole path again for each component
+- Found: 2026-12-19, W52-S04: qterminal and qalculate-qt from the Alpine container made Qt's hidden selection window and then showed nothing in 5 minutes, with W^X enforced or only logged. strace showed Qt checking thousands of missing icons (`access("/usr/share/icons/hicolor/32x32/stock/net/help.png")`), and a timed loop showed 2,000 such misses taking 66 s in the container against under a second outside it.
+- Severity: major (every program in a container was slow at whatever looks names up; Qt's icon search took longer than any wait).
+- Symptom: as above; a miss cost 3.5 ms two directories deep in the container and 33 ms seven deep.
+- Root cause: `overlay.lookup` resolved each component of a name by an `Lstat` of the whole path so far in every layer, plus a read of the `opaque` attribute, and each of those walked the layer's long path (`~/.local/share/containers/storage/overlay/<id>/diff/...`) through the host's VFS again: 16 tree calls for one miss seven deep, the cost growing with the square of the depth. Linux's overlay is spared by the dentry cache.
+- Fix: `kernel/fs/overlay/cache.go`: a directory cache. For each merged directory looked up it keeps the layers holding it and the names each lists; a lookup starts at the deepest cached directory and skips layers that do not list a component, so a miss in a known directory makes no tree call. The tree is wrapped so every change the overlay makes tells the cache: the changed name is added to its directory's names (a name too many only costs a real lookup) and the name and everything below it are forgotten. A lookup that ran during a change stores nothing. Changes made to the layers behind the overlay's back are not seen, as on Linux, where they are undefined.
+- Test: `kernel/fs/overlay`'s `TestBUG0235MissesDeepInAnOverlayCostNoTreeCalls` (100 misses seven deep made 1,600 tree calls; now at most 10, and files made and removed through the overlay are seen at once); `make alpine-smoke` (qterminal and qalculate-qt show their windows).
+
+### BUG-0234: process_vm_readv took its pid as a global one, so strace in a container read another process
+- Found: 2026-12-19, W52-S04: strace in the Alpine container printed every path as an address (`access(0x105c94469570, R_OK)`), and the hang dump showed its `process_vm_readv` (310) answered ESRCH.
+- Severity: major (strace, gdb and any debugger in a pid namespace: they read nothing, or a different process's memory when the number was taken outside).
+- Symptom: as above. Where the namespace's number was also a global one, the call read that other process: the test read the parent's bytes instead of the child's.
+- Root cause: `processVM` looked its pid up with `System.threadOf` directly. Every other call that takes a pid from a program (kill, wait4, ptrace...) brings it in through the caller's pid namespace first (PIT-161); these two did not.
+- Fix: `kernel/proc/ptracemem.go`: `process_vm_readv` and `process_vm_writev` look up `p.in(pid)`, ESRCH for a number the namespace does not have.
+- Test: `kernel/proc`'s `TestBUG0234ProcessVMReadvInAPidNamespace` (a namespace's init reads its child, number 2, while global 2 holds other bytes).
+
+### BUG-0233: A private mapping of a memfd read zeros once its last descriptor closed
+- Found: 2026-12-19, W52-S04: ristretto from the Alpine container showed `red.png` as black at the right size, and `gdk-pixbuf-csource --raw` printed a correct header with every pixel `\0`, with glycin's sandbox and without it.
+- Severity: major (every image GTK 3 or 4 loads through glycin came out blank: icons and pictures).
+- Symptom: as above; every step of glycin's handoff (memfd, seals, the descriptor over D-Bus, the private mapping) succeeded.
+- Root cause: glycin's client maps the decoded image `MAP_PRIVATE`, read-only, and closes the descriptor before it reads. A private file area fills its pages from the file at first touch, but only a `MAP_SHARED` area held the shared object (`shmhold.go`, BUG-0039). At the close the object had no reference left and freed its frames, so the first touches read an empty object: zeros.
+- Fix: `kernel/proc/shmhold.go`: an address space also holds the shared object behind each private area whose file is a shared object's (a memfd or `/dev/shm` file), as Linux's mapping holds its file.
+- Test: `kernel/proc`'s `TestBUG0233PrivateMemfdMappingOutlivesTheDescriptor`; `make alpine-smoke` (ristretto shows the PNG red).
+
+### BUG-0232: echocheck took a typed line that bash wrapped at 80 columns for a garbled one
+- Found: 2026-12-19, W52-S04, on the test runner's `test-par`: `apk-smoke` failed on 4 CPUs and on 1 with `-bash: A: command not found`, and its make.log showed sendkeys retyping every line longer than the console as `echoed garbled`.
+- Severity: minor (the harness; a smoke failed when a key was really lost on a long line, and every long line cost two retypes).
+- Symptom: as above. The lines typed whole ran after the retypes; the one that had lost its first key (`$`) ran without it.
+- Root cause: bash 5.3's readline marks a wrap at the last column with a space and a CR (`echo apk: i \rn''side`). echocheck takes out escapes, CRs and LFs before comparing, so the space stayed and a whole line never matched its echo; it was taken for garbled and retyped, and a line with a key lost was not seen to be a key short, so its Enter was pressed anyway.
+- Fix: `tests/smoke/echocheck.py`: a space followed by a CR, with no line feed after it, is taken out with the CRs. busybox's sh wraps differently, with `\r\r\n` after the last column's key; when that key is a space it is the line's own, and a first version of the fix that took out every ` \r` lost it, so pod-net retyped a whole line until it lost keys.
+- Test: `tests/regression/bug0232.py` (in `make keys-lint`): a wrapped echo is the line; the same echo without its first key is a key short; busybox's wrap after a space in column 80 is the line.
+
+### BUG-0231: The mount table's read lock was held into a file system, and a mount deadlocked
+- Found: 2026-12-19, W52-S04: podman's `mount` of the container's overlay stood still for 13 minutes in `alpine-smoke`. The SysRq dump showed the mount waiting for the table's write lock and a `stat` waiting for its read lock, with no thread making progress.
+- Severity: major (any mount racing a lookup that ends in a file system which looks the table up again: overlay, the views of `/proc`; it hung podman).
+- Symptom: as above; the mounting process and every later path lookup blocked for ever.
+- Root cause: `vfs.below` held the table's `RLock` while it called `fs.Stat` on each file system mounted below a path. A file system that resolves paths through the VFS (overlay over its lower and upper directories) took the read lock again from inside. Go's `RWMutex` lets no new reader in once a writer waits, so with a `Mount` queued between the two the inner `RLock` waited for the writer, and the writer waited for the outer reader.
+- Fix: `kernel/vfs/virtual.go`: `below` copies the names and file systems under the lock, lets it go, then stats them. The VFS never calls into a file system with the table locked.
+- Test: `kernel/vfs`'s `TestBUG0231BelowDoesNotHoldTheLockIntoAFileSystem` (a file system that looks the table up again while a `Mount` is queued; it deadlocked before the fix).
+
+### BUG-0230: memfd had no seals, so glycin could not hand GTK an image
+- Found: 2026-12-19, W52-S04: ristretto from the Alpine container aborted on its first icon, `Gtk:ERROR ... Failed to load /org/gtk/libgtk/icons/24x24/status/image-missing.png: Failed to allocate memory: EINVAL`, once BUG-0227 to BUG-0229 had let glycin's sandbox start.
+- Severity: major (every GTK 3 or 4 program of Alpine 3.25 loads its icons through glycin).
+- Symptom: as above; galculator, which shows no image, ran.
+- Root cause: glycin sends each decoded image in a memfd made with `MFD_ALLOW_SEALING`, seals it (`F_SEAL_SHRINK|F_SEAL_GROW` while it writes, `F_SEAL_WRITE|F_SEAL_SEAL` after) and refuses one without its seals. `fcntl` knew neither `F_ADD_SEALS` nor `F_GET_SEALS` and answered EINVAL.
+- Fix: `kernel/proc/seals.go`. A shared object keeps its seals; `F_ADD_SEALS` and `F_GET_SEALS` work as Linux's do, with EBUSY for `F_SEAL_WRITE` while a writable shared mapping remains. Each seal refuses what Linux's refuses: ftruncate, fallocate, writes, a writable `MAP_SHARED` and `mprotect` to write. An object starts sealed with `F_SEAL_SEAL` unless `memfd_create` had `MFD_ALLOW_SEALING`; `MFD_NOEXEC_SEAL` and `MFD_EXEC` are accepted.
+- Test: `kernel/proc`'s `TestBUG0230MemfdSeals`; `make alpine-smoke` (ristretto shows the PNG).
+
+### BUG-0229: A descriptor's path died with pivot_root and a detached unmount
+- Found: 2026-12-18, W52-S04: bubblewrap (glycin's sandbox) opens `/proc` with `O_PATH` early, then `pivot_root`s, unmounts the old root with `MNT_DETACH` and writes `uid_map` through `openat(proc_fd, "self")`; that failed with `open /proc/self failed`, and once that worked, `setting up uid map: Permission denied`.
+- Severity: major (bubblewrap, so glycin and every GTK program of Alpine 3.25; any sandbox that keeps a descriptor across pivot_root).
+- Symptom: as above.
+- Root cause: an open description keeps its place as a path (`file.getPath`), not a dentry. `pivot_root` moved the mounts but no description's path, and a detached unmount dropped the mount outright, so a descriptor under it named nothing. The `/proc` files that check their caller by path (`uid_map`, `comm`, `oom_score_adj`...) also matched the text `proc/`, which a moved path no longer had.
+- Fix: a detached mount stays in the table under a hidden name that starts with a NUL (`fsattr.DetachedMark`, out of `Mounts()`, pivots and propagation; `kernel/vfs/detach.go`); `umount2(MNT_DETACH)` and `pivot_root` move every description's path to where its file now is (`kernel/proc/pivotpaths.go`, over BUG-0202's `mapPaths`); the `/proc` checks ask the VFS which mount a path is in (`procParts`, `vfs.Within`).
+- Test: `kernel/vfs`'s `TestBUG0229DetachedMountsStayReachable`, `kernel/proc`'s `TestBUG0229DescriptorOutlivesPivotAndDetach`; `make alpine-smoke`.
+
+### BUG-0228: A new network namespace's loopback started up, with its addresses
+- Found: 2026-12-18, W52-S04: bubblewrap's `--unshare-net` failed with `RTM_NEWADDR: No child process`, a stale errno printed for EEXIST.
+- Severity: minor (bubblewrap's network sandbox; `unshare -n` then `ip addr add` too).
+- Symptom: as above.
+- Root cause: Linux makes a new namespace's `lo` down and with no address; it gains 127.0.0.1/8 and ::1 when brought up. Burrow's came up with both, so bubblewrap's `NLM_F_EXCL` add of 127.0.0.1/8 was EEXIST.
+- Fix: `netstack.NewLoopback` removes the addresses and disables the NIC; bringing `lo` up adds the missing ones (`netstack.LoUp`, called from `kernel/proc/netlinkset.go`).
+- Test: `kernel/proc`'s `TestBUG0228NewNamespaceLoStartsEmpty`; `make alpine-smoke`.
+
+### BUG-0227: A netlink socket could not bind the port id it asked for
+- Found: 2026-12-18, W52-S04: bubblewrap binds `NETLINK_ROUTE` to its pid (1 in its pid namespace) and checks each reply's `nlmsg_pid`; Burrow answered EADDRINUSE. On the way: bubblewrap also reads `/proc/sys/kernel/overflowuid` and `overflowgid`, which were missing (added, 65534 each, in `kernel/procfs/format.go`).
+- Severity: minor (bubblewrap's network setup; anything that binds a netlink socket to a chosen id).
+- Symptom: `bwrap: loopback: Failed to bind NETLINK_ROUTE socket`.
+- Root cause: netlink's bind took only 0 or the socket's own pid. Linux takes any free port id.
+- Fix: the socket's port id is settable (`kernel/proc/netlink.go`); bind takes a nonzero one, and replies, `getsockname` and the netfilter socket carry it.
+- Test: `kernel/proc`'s `TestBUG0227NetlinkBindsTheIDAskedFor` (port 4242, the reply's `nlmsg_pid`); `kernel/procfs`'s `TestSystemFiles`.
+
+### BUG-0226: The overlay's work dir belonged to root, so a rootless container could not restart
+- Found: 2026-12-18, W52-S04: after Burrow rebooted, `podman start` of the keep-id container failed with `work/work/incompat: permission denied`.
+- Severity: major (every rootless container after its first start).
+- Symptom: as above.
+- Root cause: the overlay mount makes `work/work` itself, and made it owned by root. Linux's overlayfs makes it as the mounter, so a rootless podman can clean it at its next mount.
+- Fix: the overlay's `Config` carries the mounter's file-system ids and makes the work dir as them (`kernel/fs/overlay/overlay.go`, `Cred.FS`, `kernel/cmd/kernel/overlaymount.go`).
+- Test: `kernel/fs/overlay`'s `TestBUG0226WorkDirOwnedByTheMounter`; `make alpine-smoke` (the container is made, stopped and started).
+
 ### BUG-0225: TCP's MSG_TRUNC copied the bytes, so pasta cut every download short
 - Found: 2026-12-18, W52-S03: apk in a rootless container called Alpine's `APKINDEX.tar.gz` "invalid or inconsistent" although the mirror served it whole; `wget` of the same 539 KB in a container ended with "connection closed prematurely" after 196-216 KB, with and without keep-id, while the same fetch outside a container was whole. Seen once before, unexplained, in pod-smoke's rootless boot (`pod: outside page` missing).
 - Severity: major (every download into a rootless container larger than about one socket buffer: apk, pip, npm, git).
@@ -2097,12 +2231,12 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-211 | W51 | Writing the boot log as the boot runs adds disk writes and locks on the kernel's log path, and a log line written while the root is being mounted is lost or deadlocks | open (S03: lines buffered in memory, written by a goroutine of their own once the root is mounted) |
 | PIT-212 | W51 | UTF-8 decoding on the console changes what existing smokes' screens show (a byte above 0x7F was one box per byte), and a pixel check moves | open (S04: the full suite at the slice's end; expect files stay append-only) |
 | PIT-213 | W52 | Alpine's stable branch keeps only a package's newest build: a locked version is gone from the CDN on a fresh machine, and a relock brings calls the census never saw | open (S01: the cache is the source of truth and is copied between machines; `RELOCK=1` is followed by the census; expect files never name a version) |
-| PIT-214 | W52 | Xorg's MIT-SHM check compares a segment's ids with the client's; Burrow reported zeros, so a container's client is refused or a toolkit quietly falls back to the socket | open (S02: SysV ids recorded and checked; S04: MIT-SHM seen in use from the container) |
-| PIT-215 | W52 | User namespaces three deep (podman's, keep-id's, bwrap's or Firefox's sandbox) meet id translation tested only one or two deep | open (S02: host tests nest three; S04: glycin's sandbox on every GTK program's start) |
+| PIT-214 | W52 | Xorg's MIT-SHM check compares a segment's ids with the client's; Burrow reported zeros, so a container's client is refused or a toolkit quietly falls back to the socket | done in W52-S02 and S04: SysV ids recorded and checked; `xdpyinfo -ext MIT-SHM` answers inside the container, and no program's log has `BadAccess` after ristretto, mousepad, galculator, qterminal and qalculate-qt |
+| PIT-215 | W52 | User namespaces three deep (podman's, keep-id's, bwrap's or Firefox's sandbox) meet id translation tested only one or two deep | done in W52-S02 and S04: host tests nest three; glycin's `bwrap --unshare-all` runs on every GTK program's start in the keep-id container and decodes ristretto's PNG. It found BUG-0227 to BUG-0230 and BUG-0233 on the way, none of them in id translation |
 | PIT-216 | W52 | `/dev/dsp` has one opener: a second program, or ALSA's `pcm_oss` reopening per stream, gets `EBUSY` and looks like silence or a hang | open (S05: the second opener's error checked on the console; the limit written in the guide) |
 | PIT-217 | W52 | Firefox's processes and memory exhaust a smoke's RAM or the Go kernel's frames, killed as W14-S01 kills a process that runs out | open (S06: measured headless first, `MEM` set from it, the cgroup's `memory.peak` recorded) |
 | PIT-218 | W52 | With `--ipc=host` the kernel's `/dev/shm` table answers instead of the tmpfs podman mounts there, and a program that checks `/dev/shm`'s file system or space is surprised | open (S03: `statfs` and a segment made inside and seen outside) |
-| PIT-219 | W52 | Abstract sockets are one table for the whole system (PIT-162), so a container reaches Xorg even when the X socket's bind is missing or wrong, hiding the mistake | open (S04: the smoke checks the socket path inside the container) |
+| PIT-219 | W52 | Abstract sockets are one table for the whole system (PIT-162), so a container reaches Xorg even when the X socket's bind is missing or wrong, hiding the mistake | done in W52-S04: `alpine-session.sh` checks `/tmp/.X11-unix/X0` is a socket inside the container before any program starts (`alpine: x socket inside`) |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

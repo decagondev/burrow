@@ -19,6 +19,7 @@
 #include <freerdp/server/rail.h>
 #include <freerdp/server/rdpsnd.h>
 #include <winpr/synch.h>
+#include "rdptestd-say.h"
 
 /* what the host offers and wants: the smoke's words, nothing else */
 #define RT_HOST_TEXT "host-to-burrow"
@@ -112,7 +113,6 @@ typedef struct
 	BOOL logoff;
 } RtPeer;
 
-void rt_say(const char* fmt, ...);
 void rt_frame(RtPeer* p, UINT16 action);
 UINT32 rt_desk_rgb(const RtPeer* p, UINT32 x);
 void rt_bench_start(RtPeer* p);

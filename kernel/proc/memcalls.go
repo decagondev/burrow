@@ -178,6 +178,8 @@ func sysMprotectFn(p *Process, a [6]uint64) (int64, bool) {
 	switch err := p.mem.Protect(a[0], pageUp(a[1]), pr, a[2]&7 == 0); {
 	case err == errNotMapped:
 		return ok(-int64(syscall.ENOMEM))
+	case err == errSealed: // BUG-0230
+		return ok(-int64(syscall.EACCES))
 	case err != nil:
 		return ok(-int64(syscall.EINVAL))
 	}

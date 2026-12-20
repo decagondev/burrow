@@ -23,7 +23,7 @@ import (
 // openIDMap opens proc/<pid>/uid_map, gid_map or setgroups for writing:
 // its owner or CAP_DAC_OVERRIDE, as the file's mode 0644 asks.
 func (p *Process) openIDMap(name string) (fs.File, int64, bool) {
-	parts := strings.Split(name, "/")
+	parts := p.procParts(name) // BUG-0229: wherever its /proc is mounted
 	if len(parts) != 3 || parts[0] != "proc" || (parts[2] != "uid_map" && parts[2] != "gid_map" && parts[2] != "setgroups") {
 		return nil, 0, false
 	}

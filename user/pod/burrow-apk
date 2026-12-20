@@ -7,7 +7,8 @@
 # container's root; programs run in it as the user.
 #   burrow-apk create             make and start the container
 #   burrow-apk add|del|search|upgrade [args]   apk, as the container's root
-#   burrow-apk run PROGRAM [args] a program, as the user, in the cwd
+#   burrow-apk run PROGRAM [args] a program, as the user, in the cwd (with
+#                                 DISPLAY set, in a dbus-run-session)
 #   burrow-apk export PROGRAM     a launcher in ~/.local/bin
 #   burrow-apk rm                 the container and everything installed
 # Settings: /etc/burrow-apk.conf, else /opt/pod/etc/burrow-apk.conf (the
@@ -45,6 +46,7 @@ create() {
 	set -- --name "$NAME" --label "$LABEL=1" --hostname "$NAME" --userns=keep-id --ipc=host --init \
 		-v "$HOME:$HOME" -e HOME -e LANG -e TERM -e DISPLAY -e XDG_RUNTIME_DIR
 	[ -d /tmp/.X11-unix ] && set -- "$@" -v /tmp/.X11-unix:/tmp/.X11-unix
+	[ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && set -- "$@" -v "$XDG_RUNTIME_DIR:$XDG_RUNTIME_DIR"
 	for d in /dev/dsp /dev/mixer; do
 		[ -c "$d" ] && set -- "$@" --device "$d"
 	done
@@ -53,6 +55,10 @@ create() {
 	printf '%s\n' $REPOS | quiet "repositories" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/apk/repositories' || exit 1
 	printf 'pcm.!default { type oss device /dev/dsp }\nctl.!default { type oss device /dev/mixer }\n' |
 		quiet "asound.conf" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/asound.conf' || exit 1
+	# keep-id copies the user's passwd line, whose shell (bash) Alpine may lack
+	podman exec -u 0 -e U="$(id -un)" "$NAME" sh -c \
+		'sh=$(grep "^$U:" /etc/passwd | cut -d: -f7); [ -x "$sh" ] || sed -i "s#^\($U:.*:\)[^:]*\$#\1/bin/sh#" /etc/passwd' ||
+		die "passwd: cannot give $(id -un) a shell"
 	echo "burrow-apk: $NAME made from $IMAGE"
 }
 
@@ -66,7 +72,14 @@ run() {
 	running
 	t=
 	[ -t 0 ] && [ -t 1 ] && t=-t
-	podman exec -i $t -u "$(id -u):$(id -g)" -w "$PWD" -e DISPLAY -e TERM -e LANG "$NAME" "$@"
+	# a GUI program gets a session bus of its own unless one is given (GTK
+	# and Qt ask for one; the host's is not reachable from the container)
+	if [ -n "${DISPLAY:-}" ] && [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] &&
+		podman exec "$NAME" sh -c 'command -v dbus-run-session' >/dev/null 2>&1; then
+		set -- dbus-run-session -- "$@"
+	fi
+	podman exec -i $t -u "$(id -u):$(id -g)" -w "$PWD" -e DISPLAY -e TERM -e LANG -e DBUS_SESSION_BUS_ADDRESS \
+		-e XDG_RUNTIME_DIR "$NAME" "$@"
 	rc=$?
 	[ $rc -ge 125 ] && [ $rc -le 127 ] && die "run $1: podman exec failed ($rc)"
 	exit $rc

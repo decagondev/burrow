@@ -98,14 +98,16 @@ func (p *Process) linkShm(fromPath, toPath string) int64 {
 
 // memfd_create(name, flags): an object with no name in any directory.
 func sysMemfdCreateFn(p *Process, a [6]uint64) (int64, bool) {
-	if a[1]&^(mfdCloexec|mfdAllowSealing) != 0 {
+	if a[1]&^(mfdCloexec|mfdAllowSealing|mfdNoexecSeal|mfdExec) != 0 || a[1]&(mfdNoexecSeal|mfdExec) == mfdNoexecSeal|mfdExec {
 		return ok(-int64(syscall.EINVAL))
 	}
 	name, err := p.mem.CString(a[0], memfdNameMax+1)
 	if err != nil {
 		return ok(-int64(syscall.EINVAL))
 	}
-	f := newFile(openShm(newShmObj(p.sys.nu, "memfd:"+name, 0)), nil)
+	o := newShmObj(p.sys.nu, "memfd:"+name, 0)
+	o.seals = memfdSeals(a[1]) // BUG-0230
+	f := newFile(openShm(o), nil)
 	f.flags = oRDWR
 	n, err := p.fds.add(f, 0, a[1]&mfdCloexec != 0)
 	if err != nil {
@@ -120,6 +122,9 @@ func sysMemfdCreateFn(p *Process, a [6]uint64) (int64, bool) {
 func (p *Process) mmapShared(o *shmObj, off, n uint64, pr Prot, none, fixed bool, addr uint64) int64 {
 	if off%PageSize != 0 || int64(off) < 0 {
 		return -int64(syscall.EINVAL)
+	}
+	if pr&ProtWrite != 0 && o.sealedAgainstWrites() { // BUG-0230
+		return -int64(syscall.EPERM)
 	}
 	addr, e := p.pickAddr(addr, n, fixed)
 	if e != 0 {

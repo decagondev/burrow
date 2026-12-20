@@ -185,7 +185,9 @@ func setLinkAttrs(st *stack.Stack, nic tcpip.NICID, a map[uint16][]byte) syscall
 func setUp(st *stack.Stack, nic tcpip.NICID, up bool) syscall.Errno {
 	var err tcpip.Error
 	if up {
-		err = st.EnableNIC(nic)
+		if err = st.EnableNIC(nic); err == nil && nic == netstack.LoopbackNIC {
+			netstack.LoUp(st) // 127.0.0.1 and ::1, as Linux gives lo when it comes up (BUG-0228)
+		}
 	} else {
 		err = st.DisableNIC(nic)
 	}

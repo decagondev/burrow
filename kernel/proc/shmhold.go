@@ -15,6 +15,9 @@ package proc
 // contents let go at the close, so the unlink freed the ext2 blocks under
 // the mapping and its first touch was SIGBUS. Held, the unlink reads them
 // into memory first, as for an open descriptor.
+// BUG-0233: a MAP_PRIVATE mapping of a shared object (a memfd) holds it
+// too: its pages fill from the object at first touch, and glycin closes the
+// descriptor before reading, which let the frames go and read zeros.
 // Never frees a frame itself: unref does, when nothing holds the object.
 // Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0039, BUG-0152), WAVE-29-python.md.
 
@@ -26,6 +29,8 @@ func (m *Mem) holdAreasLocked() {
 	for _, a := range m.areas {
 		if a.shm != nil {
 			now[a.shm] = true
+		} else if f, ok := a.file.(*shmFile); ok { // BUG-0233: a private mapping too
+			now[f.o] = true
 		}
 		if w, ok := a.file.(*wfile); ok && w.w != nil {
 			files[w] = true

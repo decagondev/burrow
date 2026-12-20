@@ -24,7 +24,7 @@ var lastSession atomic.Uint32
 
 // loginTarget says whether name is proc/<pid>/loginuid, and for whom.
 func (p *Process) loginTarget(name string) (pid int, is bool) {
-	parts := strings.Split(name, "/")
+	parts := p.procParts(name) // BUG-0229: wherever its /proc is mounted
 	if len(parts) != 3 || parts[0] != "proc" || parts[2] != "loginuid" {
 		return 0, false
 	}

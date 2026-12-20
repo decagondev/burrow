@@ -10,11 +10,18 @@ check wants the md5 of 1024 chunks (the 1 GiB file the guest wrote) beside
 each timed run within its budget per ACCEL (exported by the Makefile):
 node, python3 and gedit cold and warm with the warm run's speed-up, the
 write and the reads. The runs are parsed by tests/smoke/cache-budgets.py's
-runs(). It never boots anything. Docs: docs/04-plan/waves/WAVE-33-file-cache.md.
+runs(). BUG-0239: where the log has each run's disk reads ("cache: disk
+<what> <cold|warm> <sectors>"), the cold run must read at least COLD_MIN
+sectors and the warm one at most WARM_MAX_PART of that, in place of the
+speed-up floor: on a host whose own cache holds the disk images a cold read
+costs little more than a warm one, so the speed-up said more about the host
+than about Burrow's cache. It never boots anything. Docs:
+docs/04-plan/waves/WAVE-33-file-cache.md.
 """
 import hashlib
 import importlib.util
 import os
+import re
 import sys
 
 CHUNK_BYTES = 1 << 20
@@ -26,6 +33,8 @@ CHUNKS = 1024
 # and a warm read 11 s; the budgets leave room for make test-par's load,
 # where four boots share the host (node 650 ms, the write 98 s), and the
 # floors still fail a cache that keeps nothing (warm as slow as cold).
+COLD_MIN_SECTORS = 2048      # 1 MiB: the cold run did read the disk
+WARM_MAX_PART = 0.05         # a warm run reads at most this part of the cold run's sectors
 BUDGETS = {
     'node': ({'kvm': (1500, 2.0), 'tcg': (10000, 1.5)}, 'node -e 0'),
     'python': ({'kvm': (1000, 1.2), 'tcg': (8000, 1.1)}, 'python3 -c pass'),
@@ -48,6 +57,21 @@ def runs(text):
     return mod.runs(text)
 
 
+def disk_reads(text):
+    """{(what, cold|warm): sectors read} from the "cache: disk" lines."""
+    return {(m.group(1), m.group(2)): int(m.group(3))
+            for m in re.finditer(r'cache: disk (\w+) (cold|warm) (\d+)', text)}
+
+
+def cached(what, disk):
+    """ok and the words for a pair's disk reads, or None when the log has none."""
+    dc, dw = disk.get((what, 'cold')), disk.get((what, 'warm'))
+    if dc is None or dw is None:
+        return None
+    ok = dc >= COLD_MIN_SECTORS and dw <= dc * WARM_MAX_PART
+    return ok, f'disk read {dc} sectors cold, {dw} warm (want at least {COLD_MIN_SECTORS}, then at most {WARM_MAX_PART:.0%})'
+
+
 def check(log):
     text = open(log, errors='replace').read()
     c = chunk()
@@ -58,7 +82,7 @@ def check(log):
     seen = text.count(want)
     failed = seen < 3
     print(f"CACHE DEMO {'ok  ' if not failed else 'FAIL'} the 1 GiB file's md5 {want.split()[0]} read {seen} times (want 3)")
-    got, accel = runs(text), os.environ.get('ACCEL', 'tcg')
+    got, accel, disk = runs(text), os.environ.get('ACCEL', 'tcg'), disk_reads(text)
     for what, (per, desc) in BUDGETS.items():
         limit, floor = per.get(accel, per['tcg'])
         once = got.get((what, 'once'))
@@ -68,9 +92,13 @@ def check(log):
             print(f"CACHE DEMO {'ok  ' if ok else 'OVER'} {what} {once:g} ms (budget {limit:g} ms on {accel}: {desc})")
         elif cold is not None and warm is not None:
             up = cold / warm if warm else float('inf')
-            ok = warm <= limit and up >= floor
+            reads = cached(what, disk)
+            if reads is None:
+                ok, why = warm <= limit and up >= floor, f'at least {floor:g}x'
+            else:
+                ok, why = warm <= limit and reads[0], reads[1]
             print(f"CACHE DEMO {'ok  ' if ok else 'OVER'} {what} cold {cold:g} ms, warm {warm:g} ms, {up:.1f}x "
-                  f"(warm budget {limit:g} ms on {accel}, at least {floor:g}x: {desc})")
+                  f"(warm budget {limit:g} ms on {accel}, {why}: {desc})")
         else:
             ok = False
             print(f'CACHE DEMO MISSING {what} ({desc})')

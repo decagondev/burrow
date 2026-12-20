@@ -41,7 +41,7 @@ rdpcc() { # out sources... -- libraries
 }
 rdpcc xclipt "$ROOT/user/emu/rdp/xclipt.c" -lX11
 rdpcc rdptestd "$ROOT/user/emu/rdp/rdptestd.c" "$ROOT/user/emu/rdp/rdptestd-channels.c" "$ROOT/user/emu/rdp/rdptestd-sound.c" "$ROOT/user/emu/rdp/rdptestd-bench.c" \
-  "$ROOT/user/emu/rdp/rdptestd-rail.c" "$ROOT/user/emu/rdp/rdptestd-railwin.c" "$ROOT/user/emu/rdp/rdptestd-keys.c" \
+  "$ROOT/user/emu/rdp/rdptestd-rail.c" "$ROOT/user/emu/rdp/rdptestd-railwin.c" "$ROOT/user/emu/rdp/rdptestd-keys.c" "$ROOT/user/emu/rdp/rdptestd-say.c" \
   -lfreerdp-server3 -lfreerdp3 -lwinpr3 -lm
 
 # The tree: the clients, the host-only servers, winpr-makecert and

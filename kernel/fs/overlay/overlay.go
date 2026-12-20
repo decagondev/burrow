@@ -33,11 +33,14 @@ type Config struct {
 	Lowers      []string // the lower directories, the highest first
 	Upper, Work string   // "" for a read-only overlay; both on one file system
 	XattrPrefix string   // "trusted.overlay." (or "user.overlay." with userxattr)
+	UID, GID    uint32   // the mounter's fs ids: who owns the work directory New makes (BUG-0226)
 }
 
 // FS is a mounted overlay. Safe for concurrent use: changes hold mu.
 type FS struct {
-	t      Tree
+	t      Tree // base, wrapped so that every change tells cache (cache.go)
+	base   Tree
+	cache  dirCache
 	dirs   []string // the layers' directories: the upper first when there is one
 	upper  bool
 	work   string
@@ -47,12 +50,13 @@ type FS struct {
 }
 
 // New makes an overlay of c's layers in t; the work directory gets a
-// "work" directory of its own, as Linux's.
+// "work" directory of its own, as Linux's: mode 0, the mounter's.
 func New(t Tree, c Config) (*FS, error) {
 	if len(c.Lowers) == 0 || (c.Upper == "") != (c.Work == "") {
 		return nil, syscall.EINVAL
 	}
-	o := &FS{t: t, prefix: c.XattrPrefix, upper: c.Upper != ""}
+	o := &FS{base: t, prefix: c.XattrPrefix, upper: c.Upper != ""}
+	o.t = tree{Tree: t, o: o}
 	if o.prefix == "" {
 		o.prefix = "trusted.overlay."
 	}
@@ -60,7 +64,7 @@ func New(t Tree, c Config) (*FS, error) {
 		o.dirs = append(o.dirs, c.Upper)
 		o.work = path.Join(c.Work, "work")
 		if _, err := t.Lstat(o.work); errors.Is(err, fs.ErrNotExist) {
-			if err := t.MkdirAs(o.work, fsattr.New{Mode: 0}); err != nil {
+			if err := t.MkdirAs(o.work, fsattr.New{UID: c.UID, GID: c.GID}); err != nil {
 				return nil, err
 			}
 		}
@@ -100,34 +104,74 @@ type found struct {
 
 func (f found) top() int { return f.layers[0] }
 
-// lookup finds name, never following a final link.
+// lookup finds name, never following a final link. It starts from the
+// deepest directory on name's path that the cache holds, and skips the
+// layers whose cached names lack a component (BUG-0235, cache.go).
 func (o *FS) lookup(name string) (found, error) {
 	if !fsattr.ValidPath(name) {
 		return found{}, fs.ErrInvalid
 	}
-	cur := make([]int, len(o.dirs))
-	for i := range cur {
-		cur[i] = i
+	all := make([]int, len(o.dirs))
+	for i := range all {
+		all[i] = i
 	}
-	info, err := o.t.Lstat(o.dirs[0])
-	if err != nil {
-		return found{}, err
-	}
-	f := found{layers: cur, info: info, lower: true}
 	if name == "." {
-		return f, nil
+		info, err := o.t.Lstat(o.dirs[0])
+		if err != nil {
+			return found{}, err
+		}
+		return found{layers: all, info: info, lower: true}, nil
 	}
+	gen := o.cache.start()
 	parts := strings.Split(name, "/")
-	for i := range parts {
+	dir, layers, i := ".", all, 0
+	for j := len(parts) - 1; j > 0; j-- { // the deepest cached directory
+		sub := strings.Join(parts[:j], "/")
+		if l := o.cache.layersOf(sub); l != nil {
+			dir, layers, i = sub, l, j
+			break
+		}
+	}
+	o.cache.put(gen, ".", all)
+	for ; i < len(parts); i++ {
+		sub := strings.Join(parts[:i+1], "/")
+		f, err := o.step(o.holding(gen, dir, layers, parts[i]), sub)
+		if err != nil {
+			return found{}, err
+		}
+		if i == len(parts)-1 {
+			return f, nil
+		}
 		if !f.info.IsDir() {
 			return found{}, syscall.ENOTDIR
 		}
-		sub := strings.Join(parts[:i+1], "/")
-		if f, err = o.step(f.layers, sub); err != nil {
-			return found{}, err
+		o.cache.put(gen, sub, f.layers)
+		dir, layers = sub, f.layers
+	}
+	panic("overlay: lookup ran past its path")
+}
+
+// holding is those of dir's layers that list name, from the cache (its
+// names read once, BUG-0235); all of layers when they cannot be known.
+func (o *FS) holding(gen uint64, dir string, layers []int, name string) []int {
+	if out, known := o.cache.holding(dir, layers, name); known {
+		return out
+	}
+	if o.cache.layersOf(dir) == nil {
+		return layers // not cached (a change ran): no listing to keep
+	}
+	names, ok := o.listNames(dir, layers)
+	if !ok {
+		return layers
+	}
+	o.cache.putNames(gen, dir, layers, names)
+	var out []int
+	for i, l := range layers {
+		if names[i][name] {
+			out = append(out, l)
 		}
 	}
-	return f, nil
+	return out
 }
 
 // step looks sub up in the directories of layers.

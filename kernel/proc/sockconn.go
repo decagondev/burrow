@@ -180,7 +180,7 @@ func sysGetsocknameFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(p.inetName(is, false, a[1], a[2]))
 	}
 	if ns, _ := p.netlinkFD(a[0]); ns != nil {
-		return ok(p.putAddr(nlSockaddr(ns.pid), a[1], a[2]))
+		return ok(p.putAddr(nlSockaddr(ns.pid.Load()), a[1], a[2]))
 	}
 	s, _, e := p.socket(a[0])
 	if e < 0 {

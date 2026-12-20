@@ -35,10 +35,18 @@ wait apk: wrote
 type echo apk: ow''ner $(stat -c '%U %u' ~/made)
 key ret
 wait apk: owner
+type mkdir -p ~/.config/htop; cp /etc/apk-smoke-htoprc ~/.config/htop/htoprc; echo apk: rc''set
+key ret
+wait apk: rcset
 # echocheck: off (htop takes the screen)
+# BUG-0237: sorted by memory (M), htop itself (far the largest of the three)
+# is the first, selected row; by CPU it was only when it had used some. A key,
+# not -s: the row's command must stay short, clear of the bar's checked pixel
 type $A run htop
 key ret
-sleep 8
+sleep 6
+key shift-m
+sleep 2
 screendump build/screen-apk-htop.ppm
 key q
 sleep 2
@@ -46,16 +54,19 @@ sleep 2
 type echo apk: htop qu''it
 key ret
 wait apk: htop quit
-type $A export htop >/dev/null; ~/.local/bin/htop --version
+# BUG-0236: `burrow-apk run` (podman exec -i) reads the terminal until it
+# exits, so a line typed when the program's own output shows is eaten: each
+# line waits for a marker the shell prints after podman is gone.
+type $A export htop >/dev/null; ~/.local/bin/htop --version; echo apk: ex''ported
 key ret
-wait htop 3
+wait apk: exported
 type $A run sh -c 'stat -f -c %T /dev/shm; echo s > /dev/shm/apk-s'; echo apk: in''side
 key ret
 wait apk: inside
 type echo apk: s''hm $(cat /dev/shm/apk-s)
 key ret
 wait apk: shm
-type $A del ncdu >/dev/null; $A run sh -c 'command -v ncdu || echo apk: no nc''du'
+type $A del ncdu >/dev/null; $A run sh -c 'command -v ncdu' || echo apk: no nc''du
 key ret
 wait apk: no ncdu
 type U1=$(df -k ~ | awk 'NR==2{print $3}'); $A rm

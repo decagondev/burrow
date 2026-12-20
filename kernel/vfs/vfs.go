@@ -123,14 +123,18 @@ func (v *VFS) KindOf(name string) string {
 func (v *VFS) Mounts() []MountInfo {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
-	out := make([]MountInfo, len(v.mounts))
-	for i, m := range v.mounts {
-		out[len(out)-1-i] = MountInfo{Point: "/" + strings.TrimPrefix(m.point, "."), Kind: m.kind,
+	out := make([]MountInfo, 0, len(v.mounts))
+	for i := len(v.mounts) - 1; i >= 0; i-- {
+		m := v.mounts[i]
+		if Detached(m.point) { // BUG-0229: kept for open descriptors, not in the table
+			continue
+		}
+		out = append(out, MountInfo{Point: "/" + strings.TrimPrefix(m.point, "."), Kind: m.kind,
 			ReadOnly: readOnly(m.fsys) || m.flags&ReadOnly != 0, ID: m.id, Parent: m.parent,
 			Root: "/" + strings.TrimPrefix(m.base, "."), Source: m.source, Flags: m.flags,
-			Group: m.group, Master: m.master, Unbindable: m.unbindable, Dev: m.dev}
+			Group: m.group, Master: m.master, Unbindable: m.unbindable, Dev: m.dev})
 		if o, ok := m.fsys.(interface{ MountOptions() string }); ok { // W41-S03: an overlay's layers
-			out[len(out)-1-i].FSOptions = o.MountOptions()
+			out[len(out)-1].FSOptions = o.MountOptions()
 		}
 	} // the shallowest first; at one point, the oldest first
 	return out

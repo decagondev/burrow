@@ -92,7 +92,7 @@ func expandCore(pattern string, vals map[byte]string) string {
 
 // openCoreFilter opens proc/<pid>/coredump_filter of p itself for writing.
 func (p *Process) openCoreFilter(name string) (fs.File, int64, bool) {
-	parts := strings.Split(name, "/")
+	parts := p.procParts(name) // BUG-0229: wherever its /proc is mounted
 	if len(parts) != 3 || parts[0] != "proc" || parts[2] != "coredump_filter" {
 		return nil, 0, false
 	}

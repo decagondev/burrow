@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/uio.h>
+#include <sys/vfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -46,6 +47,7 @@
 #ifndef RWF_NOAPPEND
 #define RWF_NOAPPEND 0x20
 #endif
+#define OVERLAYFS_MAGIC 0x794c7630 /* linux/magic.h's OVERLAYFS_SUPER_MAGIC */
 
 static int failures;
 static char dir[256];
@@ -164,9 +166,13 @@ static void file_cases(void) {
     put(at("v"), "abcdef");
     int fd = open(at("v"), O_RDWR | O_APPEND);
     struct iovec v = {"XY", 2};
-    long n = pwritev2(fd, &v, 1, 1, RWF_NOAPPEND);
-    if (n < 0 && errno == EOPNOTSUPP) {
-        printf("alpinegaps: pwritev2-noappend skip (Linux before 6.9)\n");
+    /* BUG-0238: Linux's overlayfs (a container's /tmp) ignores RWF_NOAPPEND
+     * and appends, so on Linux that one check needs a plain file system */
+    struct statfs sf;
+    int overlay = statfs(at("v"), &sf) == 0 && sf.f_type == OVERLAYFS_MAGIC;
+    long n = overlay ? -1 : pwritev2(fd, &v, 1, 1, RWF_NOAPPEND);
+    if (overlay || (n < 0 && errno == EOPNOTSUPP)) {
+        printf("alpinegaps: pwritev2-noappend skip (%s)\n", overlay ? "overlayfs ignores it" : "Linux before 6.9");
         int w = open(at("v"), O_WRONLY); /* the same bytes, for what follows */
         pwritev(w, &v, 1, 1);
         close(w);

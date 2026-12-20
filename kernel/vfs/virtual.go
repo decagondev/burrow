@@ -7,8 +7,9 @@ package vfs
 // named after the point) and, for a mount further down, the directory on
 // the way to it. A directory that exists only that way opens as a
 // read-only, empty one with those entries, and readlink of it says it is
-// not a link (BUG-0032). Never invents anything where no mount lies below.
-// Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0030, BUG-0032).
+// not a link (BUG-0032). Never invents anything where no mount lies below,
+// and never calls into a file system with the table locked (BUG-0231).
+// Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0030, BUG-0032, BUG-0231).
 
 import (
 	"errors"
@@ -17,15 +18,22 @@ import (
 	"time"
 )
 
-// below is the entries the mounts under dir add to it, by name.
+// below is the entries the mounts under dir add to it, by name. The roots
+// are stat'ed after the lock is dropped: an overlay's reads its layers
+// through this VFS, and a second read lock with a writer queued between
+// deadlocks (BUG-0231).
 func (v *VFS) below(dir string) map[string]fs.FileInfo {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
 	prefix := dir + "/"
 	if dir == "." {
 		prefix = ""
 	}
 	out := map[string]fs.FileInfo{}
+	type root struct {
+		name string
+		fsys fs.FS
+	}
+	var roots []root
+	v.mu.RLock()
 	for _, m := range v.mounts {
 		rest, ok := strings.CutPrefix(m.point, prefix)
 		if m.point == "." || !ok || rest == "" {
@@ -38,8 +46,12 @@ func (v *VFS) below(dir string) map[string]fs.FileInfo {
 			}
 			continue
 		}
-		if st, err := fs.Stat(m.fsys, "."); err == nil {
-			out[name] = namedInfo{st, name}
+		roots = append(roots, root{name, m.fsys})
+	}
+	v.mu.RUnlock()
+	for _, r := range roots {
+		if st, err := fs.Stat(r.fsys, "."); err == nil {
+			out[r.name] = namedInfo{st, r.name}
 		}
 	}
 	return out

@@ -40,7 +40,7 @@ type netlinkSock struct {
 	mu     sync.Mutex
 	queue  [][]byte
 	more   chan struct{} // closed when an answer is queued
-	pid    uint32        // its port id: the process's pid
+	pid    atomic.Uint32 // its port id: the process's pid, or the one bind asked for (BUG-0227)
 	proto  int           // netlinkRoute, or netlinkNetfilter (nfsock.go, W41-S06)
 	groups atomic.Uint32 // W42-S02: the multicast groups it hears (rtnlnotify.go)
 }
@@ -54,7 +54,8 @@ func (p *Process) netlinkSocket(ns *netNS, a [6]uint64) int64 {
 	if a[2] != netlinkRoute && a[2] != netlinkNetfilter {
 		return -int64(syscall.EPROTONOSUPPORT)
 	}
-	s := &netlinkSock{sys: p.sys, p: p, ns: ns, more: make(chan struct{}), pid: uint32(p.PID), proto: int(a[2])}
+	s := &netlinkSock{sys: p.sys, p: p, ns: ns, more: make(chan struct{}), proto: int(a[2])}
+	s.pid.Store(uint32(p.PID))
 	s.ns.enter() // the socket keeps its namespace, as Linux's
 	f := newFile(s, nil)
 	f.flags = oRDWR
@@ -121,7 +122,7 @@ func (s *netlinkSock) WriteCancel(b []byte, _ <-chan struct{}) (int, error) {
 			return 0, err
 		}
 	} else {
-		answers = nlAnswer(b, nlView{nics: s.nics(), routes: s.routes()}, s.pid, s.change)
+		answers = nlAnswer(b, nlView{nics: s.nics(), routes: s.routes()}, s.pid.Load(), s.change)
 	}
 	s.mu.Lock()
 	s.queue = append(s.queue, answers...)

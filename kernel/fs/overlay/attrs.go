@@ -196,7 +196,7 @@ func (d *dirFile) ReadDir(n int) ([]fs.DirEntry, error) {
 // Space is the upper layer's (else the top lower one's) file system's
 // size (fsattr.Sizer), where the tree says it.
 func (o *FS) Space() fsattr.Space {
-	if s, ok := o.t.(interface {
+	if s, ok := o.base.(interface {
 		Space(string) (fsattr.Space, bool)
 	}); ok {
 		sp, _ := s.Space(o.dirs[0])

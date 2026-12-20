@@ -124,6 +124,9 @@ func (x *ids) setFS(id uint32, root bool) uint32 {
 	return old
 }
 
+// FS is c's fs ids, the owner of what it makes in a file system.
+func (c Cred) FS() (uid, gid uint32) { return c.UID[idFS], c.GID[idFS] }
+
 // Cred is a copy of p's credentials.
 func (p *Process) Cred() Cred {
 	p.mu.Lock()

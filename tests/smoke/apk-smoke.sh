@@ -27,8 +27,20 @@ REPOS="http://10.0.2.2:$M/v3.25/main http://10.0.2.2:$M/v3.25/community"
 PULL_FLAGS=--tls-verify=false
 EOF
 echo "host:$R" > "$D/registry"
-printf 'write %s /etc/burrow-apk.conf\nsif /etc/burrow-apk.conf mode 0100644\nwrite %s /etc/pod-registry\n' \
-  "$D/burrow-apk.conf" "$D/registry" | PATH="$PATH:/usr/sbin:/sbin" debugfs -w "$ROOT" >/dev/null 2>&1
+# BUG-0237: htop's header the same height on any number of CPUs (six rows
+# on the left, as four CPUs' default), so apk.screen's pixels hold on one
+# CPU too; the keys copy it to ~/.config/htop before htop runs
+cat > "$D/htoprc" <<EOF
+config_reader_min_version=3
+screen_tabs=1
+header_layout=two_50_50
+column_meters_0=CPU Blank Blank Blank Memory Swap
+column_meter_modes_0=1 2 2 2 1 1
+column_meters_1=Tasks LoadAverage Uptime
+column_meter_modes_1=2 2 2
+EOF
+printf 'write %s /etc/burrow-apk.conf\nsif /etc/burrow-apk.conf mode 0100644\nwrite %s /etc/pod-registry\nwrite %s /etc/apk-smoke-htoprc\nsif /etc/apk-smoke-htoprc mode 0100644\n' \
+  "$D/burrow-apk.conf" "$D/registry" "$D/htoprc" | PATH="$PATH:/usr/sbin:/sbin" debugfs -w "$ROOT" >/dev/null 2>&1
 python3 tests/smoke/oci-registry.py "$R" --images "$HOME/.cache/burrow-pod/images" > "$W/oci-registry.log" 2>&1 &
 REG=$!
 python3 tests/smoke/apk-mirror.py "$M" > "$W/apk-mirror.log" 2>&1 &

@@ -8,7 +8,8 @@ never reaches the guest: python-smoke typed `json.tool` and Burrow saw
 first (see watch), and when the echo is the line with a key or two missing, clears the
 line with Ctrl-U and types it again (a program that draws its own screen,
 like vi, echoes nothing like the line; it gets its Enter as before). The echo is compared with escape sequences, CRs and LFs taken out
-(the console wraps at 80 columns; Python's REPL colours its words).
+(the console wraps at 80 columns, and bash 5.3 marks the wrap with a space and
+a CR, BUG-0232; Python's REPL colours its words).
 
 Lines typed into an X window echo there, not on the serial line: a comment
 with "keyslint: typed into X" before them (keyslint.py's rule) skips the
@@ -27,7 +28,7 @@ import time
 
 EXEMPT = 'keyslint: typed into X'
 OFF, ON = 'echocheck: off', 'echocheck: on'   # comments around lines typed into an editor
-ESCAPES = re.compile(rb'\x1b(\[[0-9;?<=>]*[ -/]*[@-~]|\][^\x07]*\x07|[()][0-9A-Za-z]|[=>78DEHMc])|[\r\n]')
+ESCAPES = re.compile(rb'\x1b(\[[0-9;?<=>]*[ -/]*[@-~]|\][^\x07]*\x07|[()][0-9A-Za-z]|[=>78DEHMc])| \r(?![\r\n])|[\r\n]')   # ` \r` alone: bash's wrap (BUG-0232); busybox's is a real key, `\r\r\n`
 ECHO_WAIT_S = 8.0    # at most this, plus KEY_S a character, for a line's echo
 KEY_S = 0.15         # QEMU holds each key 100 ms, so a long line is still arriving
 QUIET_S = 3.0        # the output unchanged this long: the echo is all there is

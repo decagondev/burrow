@@ -9,12 +9,20 @@ package fsattr
 
 import "strings"
 
+// DetachedMark starts the name the VFS keeps a detached mount at
+// (BUG-0229, kernel/vfs/detach.go): the only place a path may hold a NUL,
+// which no name from user space can (the kernel copies names up to theirs).
+const DetachedMark = "\x00detached"
+
 // ValidPath is fs.ValidPath without the UTF-8 rule: unrooted,
 // slash-separated, no empty, "." or ".." element (except "." itself), no
 // NUL.
 func ValidPath(name string) bool {
 	if name == "." {
 		return true
+	}
+	if strings.HasPrefix(name, DetachedMark) {
+		name = "d" + name[1:]
 	}
 	if strings.IndexByte(name, 0) >= 0 {
 		return false

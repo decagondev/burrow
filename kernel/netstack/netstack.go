@@ -74,12 +74,36 @@ func (s *Stack) loopback() error {
 	if err := s.CreateNICWithOptions(LoopbackNIC, loopback.New(), stack.NICOptions{Name: "lo"}); err != nil {
 		return fmt.Errorf("lo: %v", err)
 	}
-	for _, p := range []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8"), netip.MustParsePrefix("::1/128")} {
+	for _, p := range loopbackAddrs {
 		if err := s.addAddress(LoopbackNIC, p); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// loopbackAddrs are lo's: the initial namespace's from the start, a new
+// one's when it is brought up (LoUp).
+var loopbackAddrs = []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8"), netip.MustParsePrefix("::1/128")}
+
+// LoUp gives lo in st 127.0.0.1/8 and ::1 where it lacks them, as Linux's
+// inetdev_event and addrconf do when a loopback device comes up
+// (BUG-0228: a new namespace's lo starts without them).
+func LoUp(st *stack.Stack) {
+	have := map[tcpip.Address]bool{}
+	for _, a := range st.AllAddresses()[LoopbackNIC] {
+		have[a.AddressWithPrefix.Address] = true
+	}
+	for _, p := range loopbackAddrs {
+		if !have[Addr(p.Addr())] {
+			proto := tcpip.NetworkProtocolNumber(ipv4.ProtocolNumber)
+			if p.Addr().Is6() {
+				proto = ipv6.ProtocolNumber
+			}
+			st.AddProtocolAddress(LoopbackNIC, tcpip.ProtocolAddress{Protocol: proto,
+				AddressWithPrefix: tcpip.AddressWithPrefix{Address: Addr(p.Addr()), PrefixLen: p.Bits()}}, stack.AddressProperties{})
+		}
+	}
 }
 
 func (s *Stack) addAddress(nic tcpip.NICID, p netip.Prefix) error {

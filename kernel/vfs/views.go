@@ -136,6 +136,8 @@ func (v *VFS) PivotRoot(newRoot, putOld string) error {
 		case m.point != newRoot && under(m.point, newRoot):
 			m.point = rel(m.point, newRoot)
 			moved = append(moved, m)
+		case Detached(m.point): // BUG-0229: not in the tree; stays where descriptors find it
+			above = append(above, m)
 		default: // the old tree, below putOld
 			if m.id == oldRoot {
 				m.parent = newID

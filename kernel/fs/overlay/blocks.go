@@ -19,7 +19,7 @@ import (
 // (errors.ErrUnsupported when the tree cannot, so the caller writes the
 // whole file as before).
 func (o *FS) OpenBlocks(name string) (fsattr.BlockFile, error) {
-	bo, ok := o.t.(fsattr.BlockOpener)
+	bo, ok := o.base.(fsattr.BlockOpener)
 	if !ok {
 		return nil, errors.ErrUnsupported
 	}
