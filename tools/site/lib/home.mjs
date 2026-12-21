@@ -9,9 +9,9 @@ import { esc, codeBlock } from './md.mjs';
 // Add each new wave here when it starts, or its layer card never shows it
 // (a wave only appears on the home page through this list).
 const STRATA = [
-  { cls: 's-desk', name: 'Desktop', lang: 'C++, C + musl', waves: ['W14', 'W15', 'W16'], text: 'A mouse, Unix sockets and file mappings below toolkits; then Qt widgets on the framebuffer and an X11 desktop with dwm.' },
-  { cls: 's-user', name: 'User space', lang: 'C, C++, Go, Lua + musl', waves: ['W9', 'W10', 'W11', 'W12', 'W13', 'W19', 'W24', 'W29', 'W30'], text: 'Shell, busybox, DOOM, compilers and editors talking to the kernel through the Linux system-call ABI; users, logins and passwords; ssh, a browser, CPython, and GCC building programs on Burrow itself.' },
-  { cls: 's-go', name: 'Go kernel', lang: 'Go', waves: ['W6', 'W7', 'W8', 'W17', 'W18', 'W22', 'W23', 'W25', 'W27', 'W28'], text: 'The stock Go runtime in ring 0: drivers (sound, virtio, an absolute pointer, AHCI, NVMe, USB, HD Audio), files (FAT32, ext2), processes with copy-on-write fork and shared memory, POSIX policy and a TCP/IP stack.' },
+  { cls: 's-desk', name: 'Desktop', lang: 'C++, C + musl', waves: ['W14', 'W15', 'W16', 'W32', 'W40', 'W49'], text: 'A mouse, Unix sockets and file mappings below toolkits; Qt widgets on the framebuffer, an X11 desktop with dwm, then Xorg with GTK 3, gedit and Qt over xcb; SDL2 games, software OpenGL, and DOSBox, ScummVM, an Amiga and a PC emulated in a window or on the console; remote desktops over RDP.' },
+  { cls: 's-user', name: 'User space', lang: 'C, C++, Go, Lua + musl', waves: ['W9', 'W10', 'W11', 'W12', 'W13', 'W19', 'W24', 'W29', 'W30', 'W31', 'W34', 'W35', 'W41', 'W43', 'W45', 'W46', 'W48', 'W50', 'W51', 'W52'], text: 'Shell, busybox, DOOM, compilers and editors talking to the kernel through the Linux system-call ABI; users, logins and passwords; ssh, a browser, CPython, GCC building programs on Burrow itself, Node.js, git, Neovim, tmux, strace and gdb; podman containers, the Go toolchain rebuilding the kernel, Java with Maven and Swing, bash and GNU\'s tools, .NET with PowerShell and Avalonia; a clock kept by NTP, cron, a screen locker and notifications, btop; and Alpine\'s packages, Firefox among them, in a rootless container.' },
+  { cls: 's-go', name: 'Go kernel', lang: 'Go', waves: ['W6', 'W7', 'W8', 'W17', 'W18', 'W22', 'W23', 'W25', 'W27', 'W28', 'W33', 'W36', 'W37', 'W38', 'W39', 'W42', 'W44', 'W47'], text: 'The stock Go runtime in ring 0: drivers (sound, virtio, an absolute pointer, AHCI, NVMe, USB, HD Audio, Realtek, USB tethering), files (FAT32, ext2, overlayfs) through a page cache, small files on ext2 made fast, processes with copy-on-write fork, shared memory, ptrace, core dumps and /proc, POSIX policy, a TCP/IP stack with nftables, an audit log, sandboxing, namespaces and cgroups.' },
   { cls: 's-nucleus', name: 'Nucleus', lang: 'C + assembly', waves: ['W4', 'W5', 'W20'], text: 'Threads on every CPU, memory, interrupts and the system-call gate that lets Go run, with the CPU\'s own protections on.' },
   { cls: 's-loader', name: 'C loader', lang: 'C', waves: ['W3', 'W26'], text: 'Verifies every input, reads the disk and hands over a description of the machine, from a BIOS or from UEFI.' },
   { cls: 's-stage2', name: 'Stage 2', lang: 'NASM', waves: ['W2', 'W21'], text: 'Memory map, A20, protected mode, paging, long mode, then calls C; a VBE graphics mode from the BIOS.' },
@@ -52,6 +52,11 @@ export function homeBody(pr, shots = []) {
   const gallery = shots.length
     ? `<div><dt>Screenshots</dt><dd><a href="gallery.html">${shots.length} screens from the smoke tests</a>, ${shotWaves[0]} to ${shotWaves[shotWaves.length - 1]}</dd></div>`
     : '';
+  const pick = ['gtk-demo-tiled', 'alpine-demo-firefox', 'emu-demo-amiga', 'java-demo', 'tmux-nvim', 'scummvm-sky'];
+  const show = pick.map((n) => shots.find((x) => x.name === n)).filter(Boolean);
+  const showcase = show.length
+    ? `<section class="home-section showcase"><h2>What it looks like</h2><ul class="showcase-grid">${show.map((x) => `<li><a href="gallery.html#${esc((x.wave || 'other').toLowerCase())}"><img src="${esc(x.thumb)}" alt="${esc(x.caption)}" width="${x.width / 2}" height="${x.height / 2}" loading="lazy"></a><p>${esc(x.caption)}</p></li>`).join('')}</ul><p><a href="gallery.html">All ${shots.length} screenshots</a></p></section>`
+    : '';
   const cur = pr.waves.find((w) => w.status !== 'done') || pr.waves[pr.waves.length - 1];
   const last = pr.devlog[0] || { title: '', date: '' };
   const strata = STRATA.map((s) => stratum(s, pr.waves)).join('\n');
@@ -59,7 +64,7 @@ export function homeBody(pr, shots = []) {
 <section class="hero">
   <div class="hero-text">
     <h1>Burrow</h1>
-    <p class="lede">An educational x86-64 operating system. Our own assembly boots the machine, C prepares it, and a kernel written in Go runs on top: a POSIX-like system that runs DOOM, compiles C, runs an X11 desktop, talks to the network, logs users in, and runs on every CPU of the machine.</p>
+    <p class="lede">An educational x86-64 operating system. Our own assembly boots the machine, C prepares it, and a kernel written in Go runs on top: a POSIX-like system that runs DOOM, compiles C, runs an X11 desktop with GTK and Qt programs, Python, Node.js, Java, .NET, Go, git and gdb, Firefox from Alpine's packages, plays games in emulators, runs podman containers, shows remote desktops, talks to the network, logs users in, audits and sandboxes them, and runs on every CPU of the machine, from QEMU to a real PC.</p>
     <p class="hero-actions"><a class="btn primary" href="docs/02-architecture/ARCHITECTURE.html">Read the architecture</a><a class="btn" href="progress.html">See progress</a>${shots.length ? '<a class="btn" href="gallery.html">See screenshots</a>' : ''}</p>
   </div>
   <div class="strata-wrap">
@@ -71,7 +76,7 @@ ${strata}
     </ol>
   </div>
 </section>
-
+${showcase}
 <section class="home-section status-now">
   <h2>Where things stand</h2>
   <dl class="facts">
@@ -95,6 +100,9 @@ ${strata}
     <li><a href="docs/06-guides/WORKBENCH.html">Working on Burrow</a><span>Edit, compile and run code inside Burrow itself.</span></li>
     <li><a href="docs/06-guides/DEVELOPING.html">Developing on Burrow</a><span>git, Neovim, Geany, tmux and friends: clone, edit, build, push.</span></li>
     <li><a href="docs/06-guides/DEBUGGING.html">Debugging</a><span>Burrow itself with QEMU and gdb, and programs on Burrow with gdb, strace and job control.</span></li>
+    <li><a href="docs/06-guides/CONTAINERS.html">Containers</a><span>podman as root and as a user, over Burrow's jails, sandboxing and audit log.</span></li>
+    <li><a href="docs/06-guides/ALPINE.html">Alpine's packages</a><span>burrow-apk: Firefox, GTK and Qt programs from Alpine in a rootless container.</span></li>
+    <li><a href="docs/06-guides/GAMES.html">Games and emulators</a><span>SDL games, DOSBox, ScummVM and an Amiga, in X or on the console.</span></li>
     <li><a href="${waveUrl(cur)}">The current wave</a><span>Pick the next open slice and start typing.</span></li>
   </ol>
 </section>

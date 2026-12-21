@@ -465,3 +465,11 @@ dialog { color: var(--text); }
   body { background: #fff; color: #000; }
 }
 .unlinked { color: inherit; }
+
+/* Home page: a few screenshots from the gallery (lib/home.mjs). */
+.showcase-grid { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+.showcase-grid li { margin: 0; }
+.showcase-grid a { display: block; line-height: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-s); overflow: hidden; background: #000; }
+.showcase-grid a:hover, .showcase-grid a:focus-visible { border-color: var(--accent); }
+.showcase-grid img { display: block; width: 100%; height: auto; }
+.showcase-grid p { margin: .4rem 0 0; font-size: .9rem; color: var(--muted, inherit); }
