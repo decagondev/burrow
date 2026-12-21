@@ -1,0 +1,47 @@
+# Pixels of the documents and pictures group in dwm (W53-S02,
+# tests/smoke/keys/alpine-docs.keys, make alpine-programs-smoke). Append-only.
+# feh --bg-fill: the root window is wall.png's #2e8b57 under dwm's bar.
+size  build/screen-alpine-docs-wall.ppm 1024 768
+pixel build/screen-alpine-docs-wall.ppm 512 400 #2e8b57
+pixel build/screen-alpine-docs-wall.ppm 100 700 #2e8b57
+pixel build/screen-alpine-docs-wall.ppm 900 100 #2e8b57
+pixel build/screen-alpine-docs-wall.ppm 600 10 #222222
+# zathura (mupdf) fits page 1 to the window: its red block, the paper
+# below it, the black beyond the page, dwm's focused title.
+size  build/screen-alpine-docs-zathura1.ppm 1024 768
+pixel build/screen-alpine-docs-zathura1.ppm 512 240 #ff0000
+pixel build/screen-alpine-docs-zathura1.ppm 320 100 #ff0000
+pixel build/screen-alpine-docs-zathura1.ppm 700 380 #ff0000
+pixel build/screen-alpine-docs-zathura1.ppm 512 600 #ffffff
+pixel build/screen-alpine-docs-zathura1.ppm 100 400 #000000
+pixel build/screen-alpine-docs-zathura1.ppm 600 10 #005577
+# after J, page 2's blue block in the same place
+size  build/screen-alpine-docs-zathura2.ppm 1024 768
+pixel build/screen-alpine-docs-zathura2.ppm 512 240 #0000ff
+pixel build/screen-alpine-docs-zathura2.ppm 320 100 #0000ff
+pixel build/screen-alpine-docs-zathura2.ppm 700 380 #0000ff
+pixel build/screen-alpine-docs-zathura2.ppm 512 600 #ffffff
+# nsxiv -t: four thumbnails in a row (scaled, so #fd), the first framed
+size  build/screen-alpine-docs-nsxiv.ppm 1024 768
+pixel build/screen-alpine-docs-nsxiv.ppm 300 387 #fd0000
+pixel build/screen-alpine-docs-nsxiv.ppm 440 387 #00fd00
+pixel build/screen-alpine-docs-nsxiv.ppm 582 387 #0000fd
+pixel build/screen-alpine-docs-nsxiv.ppm 724 387 #fdfd00
+pixel build/screen-alpine-docs-nsxiv.ppm 232 387 #000000
+pixel build/screen-alpine-docs-nsxiv.ppm 512 150 #ffffff
+# Thunar on ~/Documents: its view's white, its menu bar's grey
+size  build/screen-alpine-docs-thunar.ppm 1024 768
+pixel build/screen-alpine-docs-thunar.ppm 600 400 #ffffff
+pixel build/screen-alpine-docs-thunar.ppm 80 30 #f6f5f4
+pixel build/screen-alpine-docs-thunar.ppm 600 10 #005577
+# Thunar after Escape and Home: doc.pdf selected, its label in GTK's blue
+size  build/screen-alpine-docs-thunar-selected.ppm 1024 768
+pixel build/screen-alpine-docs-thunar-selected.ppm 240 170 #3584e4
+pixel build/screen-alpine-docs-thunar-selected.ppm 600 400 #ffffff
+# Return opened it through mimeapps.list: zathura tiled left of Thunar, on
+# page 2, where it was left (zathura's history in the home)
+size  build/screen-alpine-docs-thunar-zathura.ppm 1024 768
+pixel build/screen-alpine-docs-thunar-zathura.ppm 280 240 #0000ff
+pixel build/screen-alpine-docs-thunar-zathura.ppm 100 100 #0000ff
+pixel build/screen-alpine-docs-thunar-zathura.ppm 280 600 #ffffff
+pixel build/screen-alpine-docs-thunar-zathura.ppm 803 170 #3584e4

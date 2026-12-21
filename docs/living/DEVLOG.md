@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-21 — W53-S02: documents and pictures from Alpine
+Did:       `make alpine-programs-smoke`, a boot per W53 group through `alpine.sh`'s generic parts; the docs part, four CPUs and one: mutool's page off the root, feh's wallpaper, zathura's two pages, nsxiv's thumbnails, and zathura opened from Thunar.
+Surprise:  Every failure was the test's or Alpine's: zathura's window class is `org.pwmt.zathura`; Alpine's zathura declares no PDF type, so nothing opens a PDF by default on Linux either; and Thunar's keys went nowhere until Escape put them in the view. The one kernel gap came from a log line nobody asked for: dbus printing pid -1 (BUG-0260).
+Learned:   Check a surprise on Linux in the same container first: two minutes of podman told Alpine's packaging from Burrow's kernel. And read the logs of a passing program too.
+Next:      S03, LibreOffice and Gnumeric (the root needs more than 3 GiB).
+Links:     WAVE-53-alpine-programs.md, BUG-0260
+
 ## 2026-12-21 — W53-S01: the mirror and the census for everyday programs
 Did:       31 packages in six groups added and relocked (579 packages, 937 MB); the census runs each program on files it writes, headless or on Xvfb: 177 calls, 108 paths. `mlock`, `munlock`, `mlock2`, `mlockall` and `munlockall` added (gpg, KeePassXC); `overcommit_memory`, `pipe-max-size` and `cpuset` in `/proc`; `user/alpinegaps2` checks them on Linux and on Burrow. W52's Alpine smokes pass on the new lock.
 Surprise:  Three bugs, none in the new programs: Fedora's SELinux hid the mirror from the relock's container (BUG-0257), a race in `waitid` showed once under load (BUG-0258), and W52's smoke script had been committed without its executable bit, which only a reset copy showed (BUG-0259).

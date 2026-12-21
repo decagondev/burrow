@@ -24,7 +24,11 @@
 # .xinitrc puts ~/.local/bin first in dwm's PATH (dmenu finds a launcher
 # burrow-apk exported there), and after the boot mpg123's tone must be
 # heard once and e2fsck must accept the root. QEMU_MORE adds drives (the
-# demo's DEVDATA, for btop).
+# demo's DEVDATA, for btop). W53's parts (ALPINE_PART=docs, ...: make
+# alpine-programs-smoke) each have a session, keys and expect file named
+# after the part, and tests/smoke/alpine-<part>-host.sh, sourced here, adds
+# the part's files to the home and defines part_check, run after the boot
+# before e2fsck.
 # Never reaches the internet.
 # Usage: tests/smoke/alpine.sh <img> <root.img> <x11-data.img> <pod-data.img> [timeout]
 # Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S04..S07).
@@ -104,6 +108,14 @@ if [ "$PART" = firefox ]; then
   sed "s/@PORT@/$HP/g; s/@TLSPORT@/$TP/g" "${ALPINE_KEYS:-tests/smoke/keys/alpine-firefox.keys}" > "$W/alpine-firefox.keys"
   KEYS="$W/alpine-firefox.keys"
 fi
+HOOK=tests/smoke/alpine-$PART-host.sh
+if [ -n "$PART" ] && [ -f "$HOOK" ]; then # W53: a group's own part
+  SESSION=${ALPINE_SESSION:-tests/smoke/alpine-$PART-session.sh} EXPECT=tests/smoke/expect/alpine-$PART.txt
+  KEYS=${ALPINE_KEYS:-tests/smoke/keys/alpine-$PART.keys}
+  HOMEFILES="session.sh .xinitrc"
+  cp "$SESSION" "$D/session.sh"
+  . "$HOOK"
+fi
 printf "$XINITRC" > "$D/.xinitrc"
 {
   printf 'rm /etc/burrow-apk.conf\nrm /etc/pod-registry\nwrite %s /etc/burrow-apk.conf\nsif /etc/burrow-apk.conf mode 0100644\nwrite %s /etc/pod-registry\n' "$D/burrow-apk.conf" "$D/registry"
@@ -119,6 +131,12 @@ MIR=$!
 WAV="$W/alpine.wav"
 QEMU_EXTRA="-drive file=$ROOT,format=raw,if=virtio -drive file=$X11,format=raw,if=virtio -drive file=$DATA,format=raw,if=virtio,snapshot=on -nic user,model=${NIC_MODEL:-e1000} -audiodev wav,id=snd0,path=$WAV -device AC97,audiodev=snd0 ${QEMU_MORE:-}" \
   tests/smoke/smoke.sh "$IMG" "${ALPINE_EXPECT:-$EXPECT}" "$TIMEOUT" "$KEYS"
+if [ -n "$PART" ] && [ -f "$HOOK" ]; then
+  part_check || exit 1
+  PATH="$PATH:/usr/sbin:/sbin" e2fsck -fn "$ROOT" >/dev/null || { echo "ALPINE DISK FAIL: e2fsck rejects $ROOT"; exit 1; }
+  echo "ALPINE DISK PASS (e2fsck after the $PART part)"
+  exit 0
+fi
 if [ "$PART" = firefox ]; then
   echo "alpine: the host served $(grep -c 'GET ' "$W/alpine-www.log") requests over HTTP"
   PATH="$PATH:/usr/sbin:/sbin" debugfs -R "dump /home/burrow/ff.png $W/alpine-ff.png" "$ROOT" > /dev/null 2>&1

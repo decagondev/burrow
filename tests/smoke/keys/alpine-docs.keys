@@ -1,0 +1,62 @@
+# Documents and pictures from Alpine in dwm (W53-S02, make
+# alpine-programs-smoke's docs part; tests/smoke/alpine.sh with
+# ALPINE_PART=docs): burrow logs in and types `startx; exit`; ~/.xinitrc
+# starts ~/session.sh beside dwm (tests/smoke/alpine-docs-session.sh, its
+# lines on /dev/tty1). Here: the wallpaper feh set, zathura's page 1 and,
+# after J, page 2, nsxiv's thumbnails, and zathura opened from Thunar, each
+# screendumped (tests/smoke/expect/alpine-docs.screen) and closed. Then
+# dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: wallpaper shown
+sleep 2
+screendump build/screen-alpine-docs-wall.ppm
+wait alpine: zathura up
+sleep 6
+screendump build/screen-alpine-docs-zathura1.ppm
+# echocheck: off (typed into X)
+key shift-j
+sleep 3
+screendump build/screen-alpine-docs-zathura2.ppm
+key q
+wait alpine: zathura closed
+wait alpine: nsxiv up
+sleep 6
+screendump build/screen-alpine-docs-nsxiv.ppm
+key q
+wait alpine: nsxiv closed
+wait alpine: thunar up
+sleep 6
+screendump build/screen-alpine-docs-thunar.ppm
+# the view takes the keys, not the path bar: Escape, then Home selects
+# doc.pdf and Return opens it with the default application
+key esc
+sleep 1
+key home
+sleep 2
+screendump build/screen-alpine-docs-thunar-selected.ppm
+key ret
+wait alpine: zathura from thunar up
+sleep 6
+screendump build/screen-alpine-docs-thunar-zathura.ppm
+key q
+sleep 3
+key ctrl-q
+wait alpine: thunar closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

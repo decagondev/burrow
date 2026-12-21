@@ -1,0 +1,10 @@
+# mutool's page 1 of tests/smoke/alpine_files.py's doc.pdf at 72 dpi
+# (W53-S02, copied off the root by tests/smoke/alpine-docs-host.sh): the
+# page's size in points, its white margin, the red block (x 72..540,
+# y 72..400) and the paper below it. Append-only.
+size  build/screen-alpine-docs-page.ppm 612 792
+pixel build/screen-alpine-docs-page.ppm 20 20 #ffffff
+pixel build/screen-alpine-docs-page.ppm 306 236 #ff0000
+pixel build/screen-alpine-docs-page.ppm 80 80 #ff0000
+pixel build/screen-alpine-docs-page.ppm 530 390 #ff0000
+pixel build/screen-alpine-docs-page.ppm 306 700 #ffffff

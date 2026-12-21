@@ -129,7 +129,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 				o.LockedBytes = mem.LockedBytes()           // W53-S01: VmLck
 				o.Maps = mem.maps(o.Exe, brkStart, brk)
 			}
-			o.Files = p.fds.snapshot()
+			o.Files = p.fds.snapshot(p.out)
 		}
 	}
 	out.TTY, out.TPGID = s.ttyOf(ctty)

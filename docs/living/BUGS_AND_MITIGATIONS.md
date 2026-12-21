@@ -930,6 +930,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0260: dbus-daemon saw every peer's pid as -1
+- Found: 2026-12-21, W53-S02: in the docs part's log, dbus-daemon's activation lines read `[session uid=1000 pid=18446744073709551615 pidfd=5]`.
+- Severity: minor (nothing failed yet; a service that checks its caller by pid, as polkit does, would refuse it).
+- Root cause: dbus 1.16 takes a pidfd for each peer (`SO_PEERPIDFD`, else `pidfd_open` of `SO_PEERCRED`'s pid, which Burrow serves) and reads the pid back from the pidfd's `/proc/self/fdinfo/N`, which on Linux 6.9 has `Pid:` and `NSpid:` lines. Burrow's fdinfo had only `pos`, `flags` and `mnt_id`, so dbus got -1.
+- Fix: `procfs.FD` marks a pidfd and carries its process's number as the owner sees it (`fdTable.snapshot` with the owner's pid namespace); fdinfo adds `Pid:` and `NSpid:`, or `Pid:\t-1` once the process has exited, as Linux does.
+- Test: `TestPidfdFdinfoShowsThePid` (`kernel/proc/pidfdinfo_test.go`): a live child's pidfd shows its pid, an exited one -1, and a plain file's fdinfo no `Pid:`.
+- Lesson: a program's fallback path is still a path; a census of calls does not see what it reads back from a file it opened.
+
 ### BUG-0259: W52's Alpine smokes stopped at "Permission denied" on a fresh clone
 - Found: 2026-12-21, W53-S01: `make alpine-smoke` and `alpine-demo-smoke` on the Alienware ended at once with `/bin/sh: 1: tests/smoke/alpine.sh: Permission denied` (make error 126); both had passed at W52's end on the same machine.
 - Severity: major for anyone else (both W52 smokes, btop's port and census, the GNU suite's image and the Alpine census fail on a fresh clone); nothing in the kernel.

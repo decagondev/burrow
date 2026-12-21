@@ -52,12 +52,16 @@ func target(d *file) string {
 }
 
 // snapshot is every descriptor in number order.
-func (t *fdTable) snapshot() []procfs.FD {
+func (t *fdTable) snapshot(seen func(global int) int) []procfs.FD {
 	t.mu.Lock()
 	out := make([]procfs.FD, 0, len(t.fds))
 	files := make([]*file, 0, len(t.fds))
 	for n, e := range t.fds {
-		out = append(out, procfs.FD{Num: n, Target: target(e.file), Flags: e.file.flags})
+		d := procfs.FD{Num: n, Target: target(e.file), Flags: e.file.flags}
+		if pf, ok := e.file.f.(*pidfd); ok { // W53-S02: dbus reads its peers' pids here
+			d.Pidfd, d.Pid = true, pidfdPID(pf, seen)
+		}
+		out = append(out, d)
 		files = append(files, e.file)
 	}
 	t.mu.Unlock()
@@ -208,4 +212,15 @@ func optionalFields(m vfs.MountInfo) string {
 		f = append(f, "unbindable")
 	}
 	return strings.Join(f, " ")
+}
+
+// pidfdPID is the number of f's process as seen names it, -1 once it has
+// exited (Linux's fdinfo).
+func pidfdPID(f *pidfd, seen func(global int) int) int {
+	select {
+	case <-f.done:
+		return -1
+	default:
+		return seen(f.target.PID)
+	}
 }

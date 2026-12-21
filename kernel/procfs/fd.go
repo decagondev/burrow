@@ -24,6 +24,10 @@ type FD struct {
 	Target string // what fd/N reads as
 	Pos    int64
 	Flags  int // O_ACCMODE and the status flags
+	// Pidfd marks a pidfd (W53-S02): fdinfo shows Pid, the process's number
+	// as its owner sees it, -1 once it has exited (dbus reads it).
+	Pidfd bool
+	Pid   int
 }
 
 // Map is one line of maps: an address range and what is there.
@@ -111,6 +115,9 @@ func (f *FS) fdNode(p *Proc, a fsattr.Attr, kind string, rest []string) (node, e
 		a.Ino = inoFD | uint64(p.PID)<<24 | uint64(fd.Num)<<4 | 3
 		if kind == "fdinfo" {
 			info := fmt.Sprintf("pos:\t%d\nflags:\t0%o\nmnt_id:\t0\n", fd.Pos, fd.Flags)
+			if fd.Pidfd {
+				info += pidfdInfo(fd.Pid)
+			}
 			return f.file(rest[0], fileMode, a, func() []byte { return []byte(info) }), nil
 		}
 		mode := fs.FileMode(0o500)
@@ -177,4 +184,12 @@ func mountinfo(ms []Mount) string {
 			opt, m.Kind, m.Device, strings.SplitN(m.options(), ",", 2)[0])
 	}
 	return b.String()
+}
+
+// pidfdInfo is a pidfd's own fdinfo lines, as Linux 6.9 writes them.
+func pidfdInfo(pid int) string {
+	if pid <= 0 {
+		return "Pid:\t-1\n"
+	}
+	return fmt.Sprintf("Pid:\t%d\nNSpid:\t%d\n", pid, pid)
 }

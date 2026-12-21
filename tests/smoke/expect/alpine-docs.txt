@@ -1,0 +1,19 @@
+# Ordered markers for alpine-programs-smoke's docs part (W53-S02,
+# tests/smoke/keys/alpine-docs.keys, tests/smoke/alpine-docs-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: mutool drew page 1
+alpine: wallpaper set
+alpine: wallpaper shown
+alpine: zathura up
+alpine: zathura closed
+alpine: nsxiv up
+alpine: nsxiv closed
+alpine: pdf opens in zathura
+alpine: thunar up
+alpine: zathura from thunar up
+alpine: thunar closed
+alpine: no BadAccess
+alpine: session done
+burrow> poweroff

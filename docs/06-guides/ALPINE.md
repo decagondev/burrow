@@ -54,6 +54,13 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 - **Alpine moves on.** See Setting up: a fresh machine without the test cache gets newer builds than the tests pinned, and a new build can make a call Burrow lacks; `make alpine-census` is how such a call is found.
 - **Not tried:** Flatpak, Wayland, other distributions (Debian's and Fedora's programs are glibc ones and would need their own census).
 
+## Everyday programs (W53)
+
+W53 tests the everyday programs a desktop is used for, a group at a time, each on its own fresh root (`make alpine-programs-smoke`, `PROGRAM_PARTS` picks the groups):
+
+- **Documents and pictures** (S02, `ALPINE_PART=docs`): `burrow-apk add zathura zathura-pdf-mupdf mupdf-tools nsxiv feh thunar xdg-utils shared-mime-info desktop-file-utils`, about 460 MiB. zathura pages through a PDF (`J` and `K`; it reopens a file at the page it was left on), `mutool draw` renders a page headless, `nsxiv -t <dir>` shows thumbnails, `feh --bg-fill <picture>` sets dwm's wallpaper, and Thunar opens a file with its default program.
+- **Opening a PDF from Thunar:** Alpine's `zathura-pdf-mupdf.desktop` leaves `application/pdf` out of its MimeType, so a PDF has no default program, on Linux as on Burrow. Name zathura once: `mkdir -p ~/.config && burrow-apk run xdg-mime default org.pwmt.zathura.desktop application/pdf`. Thunar and `xdg-open` both read the `~/.config/mimeapps.list` it writes.
+
 ## The M52 demo
 
 `make alpine-demo-smoke` (W52-S07) runs the whole story on a fresh root: the container, then htop, ristretto, qterminal, mpg123 and Firefox ESR from the host's mirror; htop in st beside Burrow's own btop; ristretto and qterminal tiled in dwm; a tone through mpg123, heard in QEMU's recording; Firefox on the host's page; qterminal exported and started from dmenu; and `burrow-apk rm`, after which the root's used space is back where it was before the packages. `make alpine-smoke` tests each GTK and Qt program, sound and Firefox in more depth.
