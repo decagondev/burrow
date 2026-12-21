@@ -3087,16 +3087,19 @@ alpine-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)
 # Calc (a formula typed and saved) and Gnumeric by pixel; its 1 GiB of
 # packages need a 5 GiB root. S04's keys: gpg with its curses pinentry in
 # st, pass, Burrow's git (DEVDATA) signing through Alpine's gpg, KeePassXC
-# and the clipboard. PROGRAM_PARTS picks boots.
-PROGRAM_PARTS ?= docs office keys
+# and the clipboard. S05's files: rsync over ssh to the host's dropbear
+# (build/net-root), restic's backup and restore, rclone to the host's
+# WebDAV (tests/smoke/webdav-server.py) and rclone serve http.
+# PROGRAM_PARTS picks boots.
+PROGRAM_PARTS ?= docs office keys files
 PROGRAM_ROOT_SIZE ?= 5G
 alpine-programs-smoke:
-	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ] && [ -n "$(ROOT_XSERVER)" ] && [ -x $(BUILD)/dev-root/bin/git ]; then \
-		$(MAKE) --no-print-directory alpine-programs-smoke-run; else echo "ALPINE PROGRAMS SMOKE SKIP (make busybox podman x11 git)"; fi
+	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ] && [ -n "$(ROOT_XSERVER)" ] && [ -x $(BUILD)/dev-root/bin/git ] && [ -x $(BUILD)/net-root/bin/dropbear ]; then \
+		$(MAKE) --no-print-directory alpine-programs-smoke-run; else echo "ALPINE PROGRAMS SMOKE SKIP (make busybox podman x11 git net-ports)"; fi
 alpine-programs-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/x11-data.img $(BUILD)/pod-data.img $(BUILD)/dev-data.img pod-images apk-mirror
 	@set -e; for part in $(PROGRAM_PARTS); do \
 		rm -f $(OUT)/alpine-$$part-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/alpine-$$part-root.img $(PROGRAM_ROOT_SIZE); \
-		ALPINE_PART=$$part MEM=4G $(if $(ALPINE_SMP),SMP=$(ALPINE_SMP)) QEMU="$(QEMU)" SMOKE_OUT=$(OUT) DEV_IMG=$(BUILD)/dev-data.img \
+		ALPINE_PART=$$part MEM=4G $(if $(ALPINE_SMP),SMP=$(ALPINE_SMP)) QEMU="$(QEMU)" SMOKE_OUT=$(OUT) DEV_IMG=$(BUILD)/dev-data.img NET_ROOT=$(BUILD)/net-root \
 			tests/smoke/alpine.sh $(BUILD)/go-unix.img $(OUT)/alpine-$$part-root.img $(BUILD)/x11-data.img $(BUILD)/pod-data.img $(ALPINE_TIMEOUT); \
 	done
 # W41-S01: make pod-smoke (in make test): podman on go-unix.img, a fresh

@@ -72,7 +72,7 @@ Design:
   - `ALPINE_PART=keys` smoke: gpg's and pass's output in the log, `git verify-commit`'s good signature, KeePassXC's window by pixel, and the clipboard holding the password and then empty.
 - **Done 2026-12-21:** the keys part of `make alpine-programs-smoke` (now `docs office keys`; DEVDATA attached for Burrow's git), four CPUs and one. GnuPG 2.5 makes an Ed25519/Cv25519 key with a passphrase in batch mode, its agent is stopped, and st runs `gpg --clearsign`: gpg-agent asks through pinentry-curses on st's terminal, where the keys type the passphrase (screendumped). With the passphrase cached, the signature is good, a note is encrypted and decrypted, and `pass init`, `insert` and `show` keep and read a password. Burrow's own git signs a commit with `gpg.program` set to the gpg `burrow-apk export` wrote, and `git verify-commit` reports a good signature; git writes the signature it checks under `TMPDIR`, which must be in the home the container shares (`/tmp` is not). `keepassxc-cli` makes a database with an entry; KeePassXC shows it locked, the keys unlock it and press Ctrl+C on the entry, and Burrow's xclip reads the password from the clipboard, then finds it cleared about 9 s later (12 pixel checks). S01's `mlock` is what gpg and KeePassXC lock their secrets with. No kernel change was needed.
 
-### [ ] W53-S05 Files and backup (E68.F05)
+### [x] W53-S05 Files and backup (E68.F05)
 - **The programs:**
   - `rsync -a` over Burrow's own ssh (dropbear) to a host directory and back, and again after a change, sending only the change (`--stats`);
   - `restic init`, `backup`, `snapshots` and `restore` of a tree on the ext2 root into a local repository;
@@ -83,6 +83,7 @@ Design:
   - the restored tree identical to the original (`diff -r`);
   - rsync's second run moving only the changed file's bytes;
   - the host's copies compared by sha256.
+- **Done 2026-12-21:** the files part of `make alpine-programs-smoke` (now `docs office keys files`), four CPUs and one. rsync 3.5 in the container uses Burrow's own static `dbclient` as its ssh to Burrow's dropbear on the host's loopback (a key made for the boot, under `$HOME`: dropbear refuses keys below a world-writable directory); it sends the tree's 5 files, and after 1234 bytes are appended to one note, the second run moves only that file. restic makes a repository, backs the tree up, lists one snapshot and restores it identical (`diff -r`). rclone syncs to the host over WebDAV rather than sftp (`tests/smoke/webdav-server.py`, a small server with no dependencies; rclone's remote given by `RCLONE_CONFIG_*` variables), `rclone check` finds no differences, and `rclone serve http` hands a note to wget. After the boot the host checks both of its copies against the sums the session wrote. No kernel change was needed.
 
 ### [ ] W53-S06 Video, sound and pictures to draw (E68.F06)
 - **The programs:**

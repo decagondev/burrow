@@ -1,0 +1,26 @@
+# Files and backup from Alpine (W53-S05, make alpine-programs-smoke's files
+# part; tests/smoke/alpine.sh with ALPINE_PART=files): burrow logs in and
+# types `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-files-session.sh, its lines on /dev/tty1), which needs
+# no window: rsync, restic and rclone run on their own. Then dwm quits and
+# Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: session done
+# echocheck: off (typed into X)
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

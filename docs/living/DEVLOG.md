@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-21 — W53-S05: files and backup from Alpine
+Did:       the files part, four CPUs and one: rsync over Burrow's dbclient to the host's dropbear (only the changed file the second time), restic's backup and restore, rclone to a host WebDAV server and rclone serve http; the host's copies checked by sha256.
+Surprise:  Three failures, all in the test: dropbear refused a key below /tmp, rsync 3 prints 1,253 not 1253, and a relative $W after a cd. Burrow needed nothing.
+Learned:   Use a dependency-free WebDAV server instead of sftp for rclone: the host side is one Python file.
+Next:      S06, video, sound and drawing.
+Links:     WAVE-53-alpine-programs.md
+
 ## 2026-12-21 — W53-S04: passwords and keys from Alpine
 Did:       the keys part, four CPUs and one: a GnuPG key, its passphrase typed into pinentry-curses in st, sign, verify, encrypt, decrypt; pass; Burrow's git signing and verifying a commit through Alpine's gpg; KeePassXC unlocked by keys, a password copied, read by xclip and cleared.
 Surprise:  It all passed on the first boot. The one design point was git's verify: it hands gpg a file under TMPDIR, and the container sees only the shared home.

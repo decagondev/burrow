@@ -1,0 +1,17 @@
+# Ordered markers for alpine-programs-smoke's files part (W53-S05,
+# tests/smoke/keys/alpine-files.keys, tests/smoke/alpine-files-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: rsync sent 5 files
+alpine: rsync again moved only note2.txt
+alpine: restic repository made
+alpine: restic backed up
+alpine: restic has 1 snapshot
+alpine: restic restored the tree identical
+alpine: rclone synced to the host
+alpine: rclone check found no differences
+alpine: rclone served note1.txt to wget
+alpine: sums written 5
+alpine: session done
+burrow> poweroff
