@@ -82,6 +82,7 @@ static int map_kstack(struct thread *t) {
 
 static void reset_fields(struct thread *t, const char *name, int pin) {
     t->fs_base = 0;
+    t->gs_base = 0;
     t->cr3 = vmm_kernel()->pt.root;
     t->uspace = 0;
     t->killed = 0;
@@ -162,12 +163,12 @@ struct thread *thread_create_on(const char *name, void (*fn)(void *), void *arg,
 
 struct thread *thread_create_from_frame(const char *name, const struct trap_frame *frame,
                                         uint64_t fs_base) {
-    return thread_create_user(name, frame, fs_base, vmm_kernel()->pt.root, 0, 0, 0);
+    return thread_create_user(name, frame, fs_base, 0, vmm_kernel()->pt.root, 0, 0, 0);
 }
 
 /* Go and user threads run on any CPU since TLB shootdown (W20-S07). */
 struct thread *thread_create_user(const char *name, const struct trap_frame *frame,
-                                  uint64_t fs_base, uint64_t cr3, uint64_t uspace,
+                                  uint64_t fs_base, uint64_t gs_base, uint64_t cr3, uint64_t uspace,
                                   const uint8_t *fx, int held) {
     struct thread *t = thread_alloc(name, PIN_ANY);
     if (!t) return 0;
@@ -185,6 +186,7 @@ struct thread *thread_create_user(const char *name, const struct trap_frame *fra
     *--sp = (uint64_t)(uintptr_t)(held ? thread_start_held : thread_start_frame);
     for (int i = 0; i < 6; i++) *--sp = 0;
     t->fs_base = fs_base;
+    t->gs_base = gs_base;               /* before thread_publish too (BUG-0245) */
     return thread_publish(t, sp);
 }
 
@@ -285,5 +287,14 @@ void thread_set_fs_base(struct thread *t, uint64_t fs) {
     uint64_t f = irq_save();
     t->fs_base = fs;
     if (t == this_cpu()->current) wrmsr(MSR_FS_BASE, fs);
+    irq_restore(f);
+}
+
+/* In ring 0 the user's GS base is the one swapgs parked in KERNEL_GS_BASE
+ * (ADR-0011), so that is the register a running thread's change goes to. */
+void thread_set_gs_base(struct thread *t, uint64_t gs) {
+    uint64_t f = irq_save();
+    t->gs_base = gs;
+    if (t == this_cpu()->current) wrmsr(MSR_KERNEL_GS_BASE, gs);
     irq_restore(f);
 }

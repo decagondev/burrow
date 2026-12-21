@@ -91,6 +91,7 @@ type fdTable struct {
 	fds     map[int]fd
 	max     atomic.Int32 // RLIMIT_NOFILE's soft limit (W41-S05); 0: defaultNofile
 	onClose func(*file)  // run for every descriptor dropped (the owner's locks: locks.go)
+	owner   int          // the pid its record locks belong to, whoever shares it (BUG-0251)
 	sharers atomic.Int32 // processes beyond the first using it (W41-S09: CLONE_FILES, sharevm.go)
 }
 

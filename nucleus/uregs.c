@@ -25,7 +25,7 @@ _Static_assert(FPU_HEADER_BYTES + FPU_AVX_BYTES == UXSTATE_BYTES, "NUCLEUS_ABI n
 static int user_addr(uint64_t a) { return a < USER_VA_TOP; }
 
 static int valid(const struct uregs *r) {
-    return user_addr(r->rip) && user_addr(r->rsp) && user_addr(r->fs_base);
+    return user_addr(r->rip) && user_addr(r->rsp) && user_addr(r->fs_base) && user_addr(r->gs_base);
 }
 
 static uint64_t clean_rflags(uint64_t v) { return (v & RFLAGS_USER) | RFLAGS_IF_ON | RFLAGS_FIXED; }
@@ -67,9 +67,11 @@ long uthread_regs(uint64_t tid, struct uregs *buf, int write) {
         clean_fx(legacy, buf->fx);
         fpu_set_legacy(t->fx, legacy);   /* XRSTOR loads it (W20-S03) */
         thread_set_fs_base(t, buf->fs_base);
+        thread_set_gs_base(t, buf->gs_base);
     } else {
         from_frame(buf, t->uframe);
         buf->fs_base = t->fs_base;
+        buf->gs_base = t->gs_base;
         memcpy(buf->fx, t->fx, sizeof buf->fx);   /* the legacy part, saved when it was switched out */
     }
     uthread_unlock(fl);
@@ -117,7 +119,7 @@ long uthread_create_from(uint64_t as, const struct uregs *buf) {
     static uint8_t fx[512] __attribute__((aligned(16)));   /* serialised by the caller (Go's dispatcher) */
     clean_fx(fx, buf->fx);
     uspace_thread_ref(as, +1);
-    struct thread *t = thread_create_user("user", &f, buf->fs_base, space->pt.root, as, fx,
+    struct thread *t = thread_create_user("user", &f, buf->fs_base, buf->gs_base, space->pt.root, as, fx,
                                           (buf->pad & UREGS_START_HELD) != 0);
     if (!t) {
         uspace_thread_ref(as, -1);

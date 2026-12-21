@@ -9,7 +9,10 @@ package proc
 // connect sends its data after the handshake, as Linux does when the
 // peer has no cookie), SIOCATMARK (0: gVisor keeps no urgent data), and
 // connect(AF_UNSPEC) on TCP as Linux's abortive disconnect, and a TCP
-// connect to a broadcast or multicast address refused.
+// connect to a broadcast or multicast address refused. Since W52-S06
+// IP_RECVERR and IPV6_RECVERR (BUG-0247: pasta sets them on every UDP
+// socket it relays through and quits on ENOPROTOOPT) switch on gVisor's
+// error queue, which MSG_ERRQUEUE reads (inetrecverr.go, BUG-0250).
 // Never changes an option it does not name. Docs: POSIX_COVERAGE.md.
 
 import (
@@ -27,6 +30,9 @@ const (
 	ipv6Pktinfo        = 50
 	tcpFastopen        = 23
 	tcpFastopenConnect = 30
+	ipRecvErr          = 11
+	ipv6RecvErr        = 25
+	msgErrQueue        = 0x2000
 	siocatmark         = 0x8905
 	defaultTTL         = 64 // Linux's ip_default_ttl
 )
@@ -48,6 +54,11 @@ func (s *inetSock) infoOption(level, name uint64) (v int, ok bool) {
 	case level == solTCP && (name == tcpFastopen || name == tcpFastopenConnect) && s.typ == sockStream:
 		defer s.lock()()
 		return int(s.fastOpen[boolInt(name == tcpFastopenConnect)]), true
+	case isRecvErr(s, level, name):
+		if level == solIPv6 {
+			return boolInt(s.ep.SocketOptions().GetIPv6RecvError()), true
+		}
+		return boolInt(s.ep.SocketOptions().GetIPv4RecvError()), true
 	}
 	return 0, false
 }
@@ -60,6 +71,10 @@ func (s *inetSock) setInfoOption(level, name uint64, v uint32) (e int64, ok bool
 		so.SetReceivePacketInfo(v != 0)
 	case level == solIPv6 && name == ipv6RecvPktinfo && s.family == afInet6:
 		so.SetIPv6ReceivePacketInfo(v != 0)
+	case isRecvErr(s, level, name) && level == solIPv6: // BUG-0247, BUG-0250
+		so.SetIPv6RecvError(v != 0)
+	case isRecvErr(s, level, name):
+		so.SetIPv4RecvError(v != 0)
 	case level == solIP && name == ipTTL:
 		ttl := int32(v)
 		if ttl < -1 || ttl == 0 || ttl > 255 {
@@ -188,4 +203,10 @@ func (s *inetSock) setIPOptions(b []byte) int64 {
 	defer s.mu.Unlock()
 	s.ipOptions = append(b, make([]byte, (4-len(b)%4)%4)...)
 	return 0
+}
+
+// isRecvErr: IP_RECVERR (either family, as Linux's), or IPV6_RECVERR on
+// an IPv6 socket.
+func isRecvErr(s *inetSock, level, name uint64) bool {
+	return level == solIP && name == ipRecvErr || level == solIPv6 && name == ipv6RecvErr && s.family == afInet6
 }

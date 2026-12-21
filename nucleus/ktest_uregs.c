@@ -10,6 +10,8 @@
 #include "errno.h"
 #include "lib_string.h"
 #include "spinlock.h"
+#include "percpu.h"
+#include "cpu.h"
 
 #define INTERRUPT 0xFFFF0100ull
 #define MS        (1000ull * 1000)
@@ -164,5 +166,46 @@ int kt_bug0060_regs_of_a_killed_thread(void) {
     KT_CHECK(read == -EBUSY && write == -EBUSY);
     KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);
     KT_CHECK(uproc_free(&p) == 0);
+    return 0;
+}
+
+/* BUG-0245: arch_prctl(ARCH_SET_GS) was -EINVAL, so Firefox's wasm2c
+ * sandboxes ("segue", which reach their memory through gs:) aborted. A
+ * thread's GS base is now in its registers: written while it waits, read
+ * by `mov rax, gs:[0]` once it runs (across thread switches), kept by a
+ * fork child, refused when not a user address; the kernel's own GS base
+ * stays the CPU's (this ktest's this_cpu() would fault otherwise). */
+int kt_bug0245_user_gs_base(void) {
+    static const uint8_t code[] = {
+        0xB8, 39, 0, 0, 0, 0x0F, 0x05,              /* 0x00 getpid: Go holds it here */
+        0x65, 0x48, 0x8B, 0x04, 0x25, 0, 0, 0, 0,   /* 0x07 mov rax, gs:[0]          */
+        0x48, 0x89, 0xC7,                           /*      mov rdi, rax             */
+        0xB8, 60, 0, 0, 0, 0x0F, 0x05, 0xEB, 0xFE,  /*      exit(rdi)                */
+    };
+    struct uproc p, kid;
+    KT_CHECK(uproc_new(&p, code, sizeof code, CODE_VA) == 0);
+    KT_CHECK(uproc_new(&kid, code, sizeof code, CODE_VA) == 0);
+    *(volatile uint64_t *)((uint8_t *)phys_to_virt((uint64_t)p.stack) + 0x800) = 0x5EED;
+    *(volatile uint64_t *)((uint8_t *)phys_to_virt((uint64_t)kid.stack) + 0x800) = 0x6EED;
+    long tid = nu(0x1020, p.as, CODE_VA, STACK_TOP, 0, 0);
+    KT_CHECK(tid > 0);
+    KT_CHECK(next_req() == 1 && g_req[1] == 39);
+    KT_CHECK(regs(tid, 0) == 0 && g_regs.gs_base == 0);
+    g_regs.gs_base = USER_VA_TOP;
+    KT_CHECK(regs(tid, 1) == -EINVAL);                        /* would #GP the wrmsr */
+    g_regs.gs_base = STACK_VA + 0x800;
+    KT_CHECK(regs(tid, 1) == 0);
+    KT_CHECK(regs(tid, 0) == 0 && g_regs.gs_base == STACK_VA + 0x800);
+    g_regs.rip = CODE_VA + 7;                                 /* the fork child skips getpid */
+    long child = nu(0x1026, kid.as, (long)&g_regs, 0, 0, 0);
+    KT_CHECK(child > 0);
+    KT_CHECK(next_req() == 1 && g_req[0] == (uint64_t)child && g_req[1] == 60 && g_req[2] == 0x6EED);
+    KT_CHECK(nu(0x1023, child, 0, 0, 0, 0) == 0);
+    thread_sleep_ns(5 * MS);                                  /* switches while it waits */
+    KT_CHECK(nu(0x1022, tid, 0, 0, 0, 0) == 0);
+    KT_CHECK(next_req() == 1 && g_req[0] == (uint64_t)tid && g_req[1] == 60 && g_req[2] == 0x5EED);
+    KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);
+    KT_CHECK(rdmsr(MSR_KERNEL_GS_BASE) == 0);                 /* this kernel thread's: none */
+    KT_CHECK(uproc_free(&p) == 0 && uproc_free(&kid) == 0);
     return 0;
 }

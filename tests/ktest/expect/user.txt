@@ -24,4 +24,5 @@
 [ktest] uspace_barrier ok
 [ktest] uthread_cpu ok
 [ktest] bug0243_page_below_limit ok
+[ktest] bug0245_user_gs_base ok
 BURROW:KTEST:OK

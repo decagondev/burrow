@@ -6,7 +6,8 @@
  * has mapped its window, they reach the root and are lost; xfocus's line
  * says when typing is safe. Under dwm (S04), which focuses windows itself,
  * -w only waits; -n N waits for the Nth such window, -t S for S seconds
- * (30). Prints "xfocus: <name>" ("xfocus: <name> #N" for N > 1), or
+ * (30). The name may also be the window's _NET_WM_NAME (W52-S06).
+ * Prints "xfocus: <name>" ("xfocus: <name> #N" for N > 1), or
  * "xfocus: no window named <name>" and the windows there are (exit 1).
  * The time limit covers waiting for the server too, so a waiter may start
  * before startx (S06). -e (W32-S06, make gtk-bench) also prints
@@ -26,6 +27,21 @@ enum { TRY_NS = 100000000, TRIES_PER_S = 10, DEFAULT_S = 30 }; /* a look every 0
 /* named: w's WM_NAME (its raw bytes, whatever the encoding) or either half
  * of its WM_CLASS is name. The class needs no locale data: st's title goes
  * through Xutf8TextListToTextProperty, which fails without it on Burrow. */
+/* net_named: w's _NET_WM_NAME (UTF-8) is name. W52-S06: Firefox writes a
+ * title with an em dash into WM_NAME as COMPOUND_TEXT, escape sequences
+ * around it, and the plain UTF-8 only here, as most toolkits now do. */
+static int net_named(Display *d, Window w, const char *name) {
+    Atom type, prop = XInternAtom(d, "_NET_WM_NAME", False);
+    int format, match = 0;
+    unsigned long n, left;
+    unsigned char *v = NULL;
+    if (XGetWindowProperty(d, w, prop, 0, 1024, False, AnyPropertyType, &type, &format, &n, &left, &v) == Success && v)
+        match = format == 8 && n == strlen(name) && memcmp(v, name, n) == 0;
+    if (v)
+        XFree(v);
+    return match;
+}
+
 static int named(Display *d, Window w, const char *name) {
     int match = 0;
     XTextProperty title = {0};
@@ -33,6 +49,8 @@ static int named(Display *d, Window w, const char *name) {
         match = title.nitems == strlen(name) && memcmp(title.value, name, title.nitems) == 0;
     if (title.value)
         XFree(title.value);
+    if (!match)
+        match = net_named(d, w, name);
     XClassHint class = {0};
     if (!match && XGetClassHint(d, w, &class))
         match = (class.res_name && strcmp(class.res_name, name) == 0) ||

@@ -178,7 +178,22 @@ func sysFcntlFn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 // getdents64: struct linux_dirent64 { u64 ino; s64 off; u16 reclen; u8 type; char name[]; }
-func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) {
+func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) { return p.getdents(a, dirent64) }
+
+func dirent64(ino, off uint64, e fs.DirEntry) []byte {
+	rec := (19 + len(e.Name()) + 1 + 7) &^ 7
+	b := make([]byte, rec)
+	binary.LittleEndian.PutUint64(b[0:], ino)
+	binary.LittleEndian.PutUint64(b[8:], off)
+	binary.LittleEndian.PutUint16(b[16:], uint16(rec))
+	b[18] = direntType(e.Type())
+	copy(b[19:], e.Name())
+	return b
+}
+
+// getdents lists the directory a[0] into a[1] (a[2] bytes) from the
+// description's position, each entry as rec makes it.
+func (p *Process) getdents(a [6]uint64, rec func(ino, off uint64, e fs.DirEntry) []byte) (int64, bool) {
 	f := p.fds.get(a[0])
 	if f == nil || f.f == nil {
 		return ok(-int64(syscall.EBADF))
@@ -204,17 +219,10 @@ func sysGetdents64Fn(p *Process, a [6]uint64) (int64, bool) {
 	var out []byte
 	for f.dirPos < len(f.dirents) {
 		e := f.dirents[f.dirPos]
-		rec := 19 + len(e.Name()) + 1
-		rec = (rec + 7) &^ 7
-		if uint64(len(out)+rec) > a[2] {
+		b := rec(p.direntIno(f, e), uint64(f.dirPos+1), e) // d_off: where the next entry is, for lseek
+		if uint64(len(out)+len(b)) > a[2] {
 			break
 		}
-		b := make([]byte, rec)
-		binary.LittleEndian.PutUint64(b[0:], p.direntIno(f, e))
-		binary.LittleEndian.PutUint64(b[8:], uint64(f.dirPos+1)) // d_off: where the next entry is, for lseek
-		binary.LittleEndian.PutUint16(b[16:], uint16(rec))
-		b[18] = direntType(e.Type())
-		copy(b[19:], e.Name())
 		out = append(out, b...)
 		f.dirPos++
 	}

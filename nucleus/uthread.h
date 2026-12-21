@@ -25,8 +25,9 @@ struct uregs {
     uint64_t r15, r14, r13, r12, r11, r10, r9, r8, rbp, rdi, rsi, rdx, rcx, rbx, rax;
     uint64_t rip, rflags, rsp, fs_base, pad;
     uint8_t  fx[512];                     /* FXSAVE layout */
+    uint64_t gs_base;                     /* W52-S06: arch_prctl(ARCH_SET_GS), BUG-0245 */
 };
-_Static_assert(sizeof(struct uregs) == 672, "NUCLEUS_ABI nu_uthread_regs");
+_Static_assert(sizeof(struct uregs) == 680, "NUCLEUS_ABI nu_uthread_regs");
 
 struct trap_frame;
 

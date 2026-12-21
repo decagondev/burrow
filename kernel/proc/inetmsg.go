@@ -56,6 +56,9 @@ func discards(s *inetSock, flags uint64) bool { return s.typ == sockStream && fl
 // recvmsg(fd, msghdr, flags) with h, the msghdr's bytes raw, and its iovecs.
 func (t *Thread) inetRecvmsg(s *inetSock, f *file, a [6]uint64, h msghdr, raw []byte, iov [][2]uint64, n uint64) int64 {
 	p := t.p
+	if a[2]&msgErrQueue != 0 { // BUG-0250
+		return t.inetRecvErr(s, a, h, raw, iov, n)
+	}
 	b, total, from, cm, e := t.inetRecvCM(s, f, n, a[2])
 	if e < 0 {
 		return e

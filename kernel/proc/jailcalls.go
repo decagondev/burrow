@@ -323,7 +323,7 @@ func sysPivotRootFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	p.setRoot("/") // the caller's root moves with the tree, as Linux's
 	// every cwd and open description in the namespace follows (BUG-0229, pivotpaths.go)
-	p.sys.mapPaths(p.files(), func(name string) (string, bool) { return pivotedName(name, nr, po) })
+	p.sys.mapPaths(p.files(), func(name string) (string, bool) { return pivotedName(name, nr, po) }, true)
 	return ok(0)
 }
 

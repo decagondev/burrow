@@ -1,0 +1,20 @@
+# Firefox ESR from the Alpine container in dwm (W52-S06,
+# tests/smoke/keys/alpine-firefox.keys): the host's page over HTTPS (its teal
+# banner on white, so the test CA was trusted: an error page has neither),
+# dwm's bar above it; the long page in a second tab, scrolled to its orange
+# end, the first tab's label in grey left of the selected one's white; and
+# the same after Firefox was closed and started again on its profile (the
+# session restored both tabs). Append-only.
+size  build/screen-alpine-ff-secure.ppm 1024 768
+pixel build/screen-alpine-ff-secure.ppm 600 11 #005577
+pixel build/screen-alpine-ff-secure.ppm 500 200 #208080
+pixel build/screen-alpine-ff-secure.ppm 500 500 #ffffff
+size  build/screen-alpine-ff-long.ppm 1024 768
+pixel build/screen-alpine-ff-long.ppm 500 400 #f08010
+pixel build/screen-alpine-ff-long.ppm 900 700 #f08010
+pixel build/screen-alpine-ff-long.ppm 150 44 #69696d
+pixel build/screen-alpine-ff-long.ppm 380 44 #ffffff
+size  build/screen-alpine-ff-restored.ppm 1024 768
+pixel build/screen-alpine-ff-restored.ppm 500 400 #f08010
+pixel build/screen-alpine-ff-restored.ppm 150 44 #69696d
+pixel build/screen-alpine-ff-restored.ppm 380 44 #ffffff

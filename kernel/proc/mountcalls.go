@@ -248,7 +248,7 @@ func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 		if err != nil {
 			return ok(errno(err))
 		}
-		p.sys.movePaths(p.files(), target, hidden) // BUG-0229: what is open there stays reachable
+		p.sys.mapPaths(p.files(), func(name string) (string, bool) { return movedName(name, target, hidden) }, true) // BUG-0229, BUG-0252
 	} else if err := m.Unmount(target, flags&mntDetach != 0); err != nil {
 		return ok(errno(err))
 	}

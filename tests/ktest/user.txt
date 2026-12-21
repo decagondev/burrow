@@ -31,3 +31,5 @@ uspace_barrier
 uthread_cpu
 # W52-S05: nu_page_alloc's limit, for a device that holds 32-bit addresses
 bug0243_page_below_limit
+# W52-S06: a user thread's GS base (arch_prctl ARCH_SET_GS, Firefox's wasm2c)
+bug0245_user_gs_base

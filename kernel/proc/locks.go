@@ -158,7 +158,7 @@ func (t *Thread) fcntlLock(f *file, cmd, va uint64) int64 {
 	if e < 0 {
 		return e
 	}
-	var owner any = p.PID
+	var owner any = p.fds.owner // BUG-0251: the table's, as Linux's, whoever shares it
 	pid := p.PID
 	if ofd {
 		owner, pid = f, -1

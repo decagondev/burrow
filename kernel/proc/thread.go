@@ -237,8 +237,10 @@ func init() {
 }
 
 const (
+	archSetGS = 0x1001 // W52-S06, BUG-0245: Firefox's wasm2c sandboxes ("segue")
 	archSetFS = 0x1002
 	archGetFS = 0x1003
+	archGetGS = 0x1004
 	prSetName = 15 // prctl options
 	prGetName = 16
 )
@@ -261,6 +263,29 @@ func sysArchPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 		var b [8]byte
 		binary.LittleEndian.PutUint64(b[:], fs)
 		return ok(errno(p.mem.CopyOut(a[1], b[:])))
+	case archSetGS, archGetGS:
+		return ok(t.archGS(a[0] == archSetGS, a[1]))
 	}
 	return ok(-int64(syscall.EINVAL))
+}
+
+// archGS sets the calling thread's GS base to v, or stores it at address
+// v. It is in the thread's registers (struct uregs), so fork, clone and
+// signals keep it and execve clears it, as on Linux; a base that is not a
+// user address is -EPERM, as Linux answers one it cannot load.
+func (t *Thread) archGS(set bool, v uint64) int64 {
+	var r Regs
+	if err := t.p.sys.nu.Regs(t.nt, &r, false); err != nil {
+		return errno(err)
+	}
+	if !set {
+		var b [8]byte
+		binary.LittleEndian.PutUint64(b[:], r.GSBase)
+		return errno(t.p.mem.CopyOut(v, b[:]))
+	}
+	if v >= UserTop {
+		return -int64(syscall.EPERM)
+	}
+	r.GSBase = v
+	return errno(t.p.sys.nu.Regs(t.nt, &r, true))
 }

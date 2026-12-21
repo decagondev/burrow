@@ -125,7 +125,7 @@ func (s *inetSock) Poll() (int16, <-chan struct{}) {
 	if m&waiter.WritableEvents != 0 {
 		rev |= pollOut
 	}
-	if m&waiter.EventErr != 0 {
+	if m&waiter.EventErr != 0 || s.ep.SocketOptions().PeekErr() != nil { // BUG-0250
 		rev |= pollErr
 	}
 	if m&waiter.EventHUp != 0 {
@@ -173,6 +173,9 @@ func (s *inetSock) recv(b []byte, opts tcpip.ReadOptions, block bool, cancel <-c
 				return tcpip.ReadResult{}, err
 			}
 		default:
+			if _, ok := err.(*tcpip.ErrBadBuffer); ok && len(b) == 0 { // BUG-0250: no room
+				return res, nil // reads nothing but the sender and length, as Linux's
+			}
 			return tcpip.ReadResult{}, syscall.Errno(-inetErrno(err))
 		}
 	}

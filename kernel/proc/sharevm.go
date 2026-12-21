@@ -62,7 +62,7 @@ func (p *Process) unshareFiles() {
 	}
 	old := p.fds
 	own := old.clone()
-	own.onClose = p.sys.lockCloser(p.PID)
+	own.onClose, own.owner = p.sys.lockCloser(p.PID), p.PID
 	p.fds = own
 	old.release()
 }

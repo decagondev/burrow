@@ -70,7 +70,7 @@ type coreSeg struct {
 func userRegsOf(r *Regs, orig int64) [27]uint64 {
 	return [27]uint64{r.R15, r.R14, r.R13, r.R12, r.RBP, r.RBX, r.R11, r.R10, r.R9, r.R8,
 		r.RAX, r.RCX, r.RDX, r.RSI, r.RDI, uint64(orig), r.RIP, userCS, r.RFLAGS, r.RSP, userSS,
-		r.FSBase, 0, 0, 0, 0, 0}
+		r.FSBase, r.GSBase, 0, 0, 0, 0}
 }
 
 // note appends one ELF note named "CORE".

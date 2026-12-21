@@ -49,6 +49,7 @@ func (s *System) Dump(w io.Writer) {
 	for _, p := range procs {
 		p.dump(w)
 	}
+	s.locks.dump(w)
 	fmt.Fprintf(w, "[dump] goroutines in kernel/proc:\n")
 	buf := make([]byte, 1<<20)
 	buf = buf[:runtime.Stack(buf, true)]
@@ -86,8 +87,8 @@ func (p *Process) dump(w io.Writer) {
 	if locked {
 		p.mu.Unlock()
 	}
-	fmt.Fprintf(w, "[dump] pid %d ppid %d pgid %d %s %s: %d threads, pending %#x, lock %s\n",
-		p.PID, p.PPID, p.PGID, state, p.Path, len(threads), pending, held(!locked))
+	fmt.Fprintf(w, "[dump] pid %d ppid %d pgid %d %s %s: %d threads, pending %#x, lock %s, fds of %d shared by %d more\n",
+		p.PID, p.PPID, p.PGID, state, p.Path, len(threads), pending, held(!locked), p.fds.owner, p.fds.sharers.Load())
 	sort.Slice(threads, func(i, j int) bool { return threads[i].TID < threads[j].TID })
 	for _, t := range threads {
 		if nr := t.inNr.Load(); nr >= 0 {
@@ -124,4 +125,18 @@ func (t *Thread) recentCallsText() string {
 		fmt.Fprintf(&b, " %d=%d", v>>48, v<<16>>16)
 	}
 	return b.String()
+}
+
+// dump lists the record locks held (W52-S06): a lock that outlives its
+// owner keeps every other process out of the file.
+func (lt *lockTable) dump(w io.Writer) {
+	locked := lt.mu.TryLock()
+	for path, ls := range lt.byPath {
+		for _, l := range ls {
+			fmt.Fprintf(w, "[dump] record lock %s owner %v pid %d [%d, %d) write %v\n", path, l.owner, l.pid, l.start, l.end, l.write)
+		}
+	}
+	if locked {
+		lt.mu.Unlock()
+	}
 }

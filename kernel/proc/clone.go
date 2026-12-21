@@ -195,10 +195,10 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (i
 	if err != nil {
 		return errno(err), nil
 	}
-	closer := fds.onClose
+	closer, owner := fds.onClose, fds.owner
 	c := s.newProcess(p.Path, mem, fds)
 	if share&cloneFiles != 0 {
-		fds.onClose = closer // the table's locks stay its first owner's
+		fds.onClose, fds.owner = closer, owner // the table's locks stay its first owner's (BUG-0251)
 	}
 	if share&cloneVfork != 0 {
 		c.vforkDone = make(chan struct{})

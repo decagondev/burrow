@@ -39,6 +39,7 @@ static const struct ktest g_tests[] = {
     { "bug0050_many_spaces", kt_bug0050_many_spaces },
     { "bug0156_thousands_of_threads", kt_bug0156_thousands_of_threads },
     { "bug0060_regs_of_a_killed_thread", kt_bug0060_regs_of_a_killed_thread },
+    { "bug0245_user_gs_base", kt_bug0245_user_gs_base },
     { "bug0153_second_kill_waits_for_the_count", kt_bug0153_second_kill_waits_for_the_count },
     { "uthread_xstate",     kt_uthread_xstate },
     { "uthread_int3",       kt_uthread_int3 },

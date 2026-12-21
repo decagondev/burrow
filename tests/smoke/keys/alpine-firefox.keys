@@ -1,0 +1,53 @@
+# Firefox ESR from the Alpine container in dwm (W52-S06, make alpine-smoke's
+# second boot; tests/smoke/alpine.sh puts the host's HTTP port in place of
+# @PORT@): burrow logs in and types `startx; exit`; ~/.xinitrc starts
+# ~/session.sh beside dwm (tests/smoke/alpine-firefox-session.sh, its
+# lines on /dev/tty1), which installs Firefox, takes a headless screenshot
+# and opens a window on the host's HTTPS page. Here: a screendump of that
+# page (tests/smoke/expect/alpine-firefox.screen), a second tab (Ctrl+T)
+# on the long page typed into the address bar, End to scroll to its foot,
+# a screendump, and Alt+Shift+C (dwm's close); then the window Firefox
+# opens again on its kept profile, a screendump of the restored tab, and
+# Alt+Shift+C. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: firefox added
+wait alpine: headless shot
+wait alpine: secure page up
+sleep 10
+screendump build/screen-alpine-ff-secure.ppm
+# echocheck: off (typed into X)
+key ctrl-t
+sleep 5
+# keyslint: typed into X
+type http://10.0.2.2:@PORT@/long.html
+key ret
+wait alpine: second tab up
+# End until the page's orange end is drawn: on one CPU Firefox takes seconds to act
+keyuntil end 500 400 #f08010
+sleep 2
+screendump build/screen-alpine-ff-long.ppm
+wait alpine: memory used
+key alt-shift-c
+wait alpine: firefox closed
+wait alpine: session restored
+sleep 10
+screendump build/screen-alpine-ff-restored.ppm
+key alt-shift-c
+wait alpine: firefox closed again
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

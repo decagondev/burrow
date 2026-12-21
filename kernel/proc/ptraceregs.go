@@ -98,10 +98,10 @@ func (st *traceStop) userRegs() [27]uint64 {
 	return v
 }
 
-// setUserRegs takes v (user_regs_struct) into st; the segments and the GS
-// base are not Burrow's to change and are ignored.
+// setUserRegs takes v (user_regs_struct) into st; the segment selectors
+// are not Burrow's to change and are ignored (the GS base is, BUG-0245).
 func (st *traceStop) setUserRegs(v [27]uint64, t *Thread) int64 {
-	if v[16] >= UserTop || v[19] >= UserTop || v[21] >= UserTop {
+	if v[16] >= UserTop || v[19] >= UserTop || v[21] >= UserTop || v[22] >= UserTop {
 		return -int64(syscall.EIO)
 	}
 	r := &st.regs
@@ -114,7 +114,7 @@ func (st *traceStop) setUserRegs(v [27]uint64, t *Thread) int64 {
 		v[18] |= rflagsTF
 	}
 	t.forcedTF = st.forcedTF
-	st.orig, r.RIP, r.RFLAGS, r.RSP, r.FSBase = int64(v[15]), v[16], v[18], v[19], v[21]
+	st.orig, r.RIP, r.RFLAGS, r.RSP, r.FSBase, r.GSBase = int64(v[15]), v[16], v[18], v[19], v[21], v[22]
 	t.fs = r.FSBase // what clone and fork give a child (p.mu held)
 	return 0
 }

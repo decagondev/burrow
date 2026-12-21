@@ -1,0 +1,11 @@
+# Firefox's headless screenshot of the host's script page (W52-S06,
+# tests/smoke/alpine.sh with ALPINE_PART=firefox, which copies ~/ff.png off
+# the root and turns it into this PPM with tests/smoke/png2ppm.py). The
+# page starts red and its script turns it blue, so blue means JavaScript
+# ran (the JIT's W^X setting from burrow-apk); the green block is the page's
+# own. Append-only.
+size  build/screen-alpine-ff-headless.ppm 1366 768
+pixel build/screen-alpine-ff-headless.ppm 100 100 #20c040
+pixel build/screen-alpine-ff-headless.ppm 600 400 #2040c0
+pixel build/screen-alpine-ff-headless.ppm 10 250 #2040c0
+pixel build/screen-alpine-ff-headless.ppm 1300 700 #2040c0

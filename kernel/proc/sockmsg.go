@@ -41,6 +41,9 @@ func (p *Process) iovecs(va, n uint64) ([][2]uint64, int64) {
 	if n > 1024 {
 		return nil, -int64(syscall.EMSGSIZE)
 	}
+	if n == 0 { // BUG-0250: no iovec, whatever va (pasta peeks at names so)
+		return nil, 0
+	}
 	raw := make([]byte, 16*n)
 	if err := p.mem.CopyIn(va, raw); err != nil {
 		return nil, errno(err)

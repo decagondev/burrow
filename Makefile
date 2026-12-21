@@ -3042,14 +3042,25 @@ apk-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/pod-dat
 # PODDATA, the host's registry and mirror; ristretto, mousepad, galculator,
 # qterminal and qalculate-qt by window and pixel (alpine.screen); the note
 # mousepad saved read off the root; e2fsck. ALPINE_SMP=1 for one CPU.
+# W52-S06: a second boot on its own fresh root, Firefox ESR
+# (ALPINE_PART=firefox: alpine-firefox-session.sh, keys/alpine-firefox.keys;
+# the host's pages over HTTP and HTTPS, a headless screenshot, a window,
+# a second tab, the profile's session restored). ALPINE_PARTS picks boots.
 ALPINE_ROOT_SIZE ?= 3G
 ALPINE_TIMEOUT ?= 2400
+ALPINE_PARTS ?= apps firefox
 alpine-smoke:
 	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ] && [ -n "$(ROOT_XSERVER)" ]; then $(MAKE) --no-print-directory alpine-smoke-run; \
 	else echo "ALPINE SMOKE SKIP (make busybox podman x11)"; fi
 alpine-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/x11-data.img $(BUILD)/pod-data.img pod-images apk-mirror
+ifneq ($(filter apps,$(ALPINE_PARTS)),)
 	rm -f $(OUT)/alpine-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/alpine-root.img $(ALPINE_ROOT_SIZE)
 	MEM=4G $(if $(ALPINE_SMP),SMP=$(ALPINE_SMP)) QEMU="$(QEMU)" SMOKE_OUT=$(OUT) tests/smoke/alpine.sh $(BUILD)/go-unix.img $(OUT)/alpine-root.img $(BUILD)/x11-data.img $(BUILD)/pod-data.img $(ALPINE_TIMEOUT)
+endif
+ifneq ($(filter firefox,$(ALPINE_PARTS)),)
+	rm -f $(OUT)/alpine-ff-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/alpine-ff-root.img $(ALPINE_ROOT_SIZE)
+	ALPINE_PART=firefox MEM=4G $(if $(ALPINE_SMP),SMP=$(ALPINE_SMP)) QEMU="$(QEMU)" SMOKE_OUT=$(OUT) tests/smoke/alpine.sh $(BUILD)/go-unix.img $(OUT)/alpine-ff-root.img $(BUILD)/x11-data.img $(BUILD)/pod-data.img $(ALPINE_TIMEOUT)
+endif
 # W41-S01: make pod-smoke (in make test): podman on go-unix.img, a fresh
 # ext2 root and the PODDATA disk on virtio-blk (tests/smoke/keys/pod.keys);
 # W41-S05 a second boot runs containers through burrow-oci (pod-run.keys),

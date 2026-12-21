@@ -110,6 +110,16 @@ func unrefAll(fds []*file) {
 	}
 }
 
+// dropQueued closes the descriptors unread messages carried, with no
+// socket's lock held: one may be the last reference to a socket of the
+// same pair, whose Close takes that lock (BUG-0246: Firefox's sandbox
+// broker hung in close for minutes).
+func dropQueued(unread []chunk) {
+	for _, c := range unread {
+		unrefAll(c.fds)
+	}
+}
+
 // recv takes up to len(b) bytes (peek: leaves them queued). A datagram or
 // seqpacket read takes one message; full is its whole length (more than n
 // when b was too short; the rest is gone). fds are the descriptors that

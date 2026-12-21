@@ -1,0 +1,18 @@
+# Ordered markers for make alpine-smoke's Firefox boot (W52-S06,
+# tests/smoke/keys/alpine-firefox.keys, tests/smoke/alpine-firefox-session.sh).
+# Append-only.
+alpine: created
+alpine: firefox added 0
+alpine: wx setting in place
+alpine: ca policy written
+alpine: headless shot rc 0
+alpine: secure page up
+alpine: second tab up
+alpine: firefox closed 0
+alpine: session restored
+alpine: firefox closed again 0
+alpine: profile kept
+alpine: no BadAccess
+alpine: pasta alive
+alpine: session done
+burrow> poweroff

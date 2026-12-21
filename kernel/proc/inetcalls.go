@@ -258,6 +258,10 @@ func (t *Thread) inetRecv(s *inetSock, f *file, n, flags uint64) ([]byte, int, t
 func (t *Thread) inetRecvCM(s *inetSock, f *file, n, flags uint64) ([]byte, int, tcpip.FullAddress, tcpip.ReceivableControlMessages, int64) {
 	var from tcpip.FullAddress
 	var cm tcpip.ReceivableControlMessages
+	if flags&msgErrQueue != 0 { // BUG-0250: a queued error's datagram (inetrecverr.go)
+		b, total, from, _, e := errQueued(s, n)
+		return b, total, from, cm, e
+	}
 	if n == 0 && s.typ == sockStream { // Linux reads nothing and returns at once (W29-S03)
 		from, _ = s.ep.GetRemoteAddress()
 		return nil, 0, from, cm, 0

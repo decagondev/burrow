@@ -12,9 +12,15 @@
 # go-unix.img with these disks and an AC'97 that QEMU records (S05): the
 # home also gets tone.wav (user/tone.c's 440 Hz, then 880 Hz), which the
 # session plays through mpg123, aplay and sox's play, and checkwav.py must
-# hear the pair three times. Never reaches the internet.
+# hear the pair three times. With ALPINE_PART=firefox (S06, the second
+# boot) the session is tests/smoke/alpine-firefox-session.sh with its keys
+# and expect files, the host also serves browser-pages.py's pages and a
+# script page over HTTP and HTTPS (a certificate for 10.0.2.2; its CA in
+# the home), and after the boot Firefox's headless PNG, copied off the
+# root, must match tests/smoke/expect/alpine-firefox-headless.screen.
+# Never reaches the internet.
 # Usage: tests/smoke/alpine.sh <img> <root.img> <x11-data.img> <pod-data.img> [timeout]
-# Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S04, S05).
+# Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S04, S05, S06).
 set -euo pipefail
 IMG="$1" ROOT="$2" X11="$3" DATA="$4" TIMEOUT="${5:-2400}"
 W="${SMOKE_OUT:-build}"; mkdir -p "$W"
@@ -22,7 +28,13 @@ W="${SMOKE_OUT:-build}"; mkdir -p "$W"
 R=$(free_port)
 M=$(free_port)
 D=$(mktemp -d)
-trap 'rm -rf "$D"; kill $REG $MIR 2>/dev/null || true' EXIT
+PART=${ALPINE_PART:-}
+SESSION=${ALPINE_SESSION:-tests/smoke/alpine-session.sh}
+EXPECT=${ALPINE_EXPECT:-tests/smoke/expect/alpine.txt}
+KEYS=${ALPINE_KEYS:-tests/smoke/keys/alpine.keys}
+HOMEFILES="session.sh .xinitrc red.png note.txt tone.wav"
+SERVERS=
+trap 'rm -rf "$D"; kill $REG $MIR $SERVERS 2>/dev/null || true' EXIT
 DIGEST=$(grep "'alpine325'" scripts/pod-images.py | grep -o 'sha256:[0-9a-f]*') || {
   echo "ALPINE SMOKE FAIL: no alpine325 in scripts/pod-images.py"; exit 1; }
 printf 'IMAGE=host:%s/alpine325@%s\nREPOS="http://10.0.2.2:%s/v3.25/main http://10.0.2.2:%s/v3.25/community"\nPULL_FLAGS=--tls-verify=false\n' \
@@ -49,11 +61,34 @@ fmt = struct.pack('<IHHIIHH', 16, 1, 2, rate, rate * 4, 4, 16)
 open(sys.argv[1], 'wb').write(b'RIFF' + struct.pack('<I', 36 + len(frames)) + b'WAVEfmt ' + fmt + b'data' + struct.pack('<I', len(frames)) + frames)
 EOF
 printf 'a note from Burrow\n' > "$D/note.txt"
-cp "${ALPINE_SESSION:-tests/smoke/alpine-session.sh}" "$D/session.sh"
+cp "$SESSION" "$D/session.sh"
+if [ "$PART" = firefox ]; then
+  SESSION=${ALPINE_SESSION:-tests/smoke/alpine-firefox-session.sh} EXPECT=tests/smoke/expect/alpine-firefox.txt
+  HOMEFILES="session.sh .xinitrc ca.pem"
+  # the pages (NetSurf's, W24) and one whose script turns it from red to blue
+  python3 tests/smoke/browser-pages.py "$D/www"
+  printf '<html><head><title>script page</title></head><body style="margin:0;background:#c02020"><div style="width:200px;height:200px;background:#20c040"></div><script>document.body.style.background="#2040c0"</script></body></html>\n' > "$D/www/script.html"
+  # a CA Firefox is told to trust, and the server's own certificate signed by it (Firefox refuses
+  # a CA certificate used as the server's: MOZILLA_PKIX_ERROR_CA_CERT_USED_AS_END_ENTITY)
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=Burrow test CA" \
+    -keyout "$D/ca.key" -out "$D/ca.pem" 2> /dev/null
+  openssl req -newkey rsa:2048 -nodes -subj /CN=10.0.2.2 -keyout "$D/tls.key" -out "$D/tls.csr" 2> /dev/null
+  printf 'subjectAltName=IP:10.0.2.2\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n' > "$D/tls.ext"
+  openssl x509 -req -in "$D/tls.csr" -CA "$D/ca.pem" -CAkey "$D/ca.key" -CAcreateserial -days 1 \
+    -extfile "$D/tls.ext" -out "$D/tls.pem" 2> /dev/null
+  HP=$(free_port) TP=$(free_port)
+  python3 -m http.server "$HP" --bind 127.0.0.1 --directory "$D/www" > "$W/alpine-www.log" 2>&1 &
+  SERVERS=$!
+  python3 tests/smoke/tls-server.py "$TP" "$D/www" "$D/tls.pem" "$D/tls.key" > "$W/alpine-tls.log" 2>&1 &
+  SERVERS="$SERVERS $!"
+  sed "s/@PORT@/$HP/g; s/@TLSPORT@/$TP/g" "$SESSION" > "$D/session.sh"
+  sed "s/@PORT@/$HP/g; s/@TLSPORT@/$TP/g" "${ALPINE_KEYS:-tests/smoke/keys/alpine-firefox.keys}" > "$W/alpine-firefox.keys"
+  KEYS="$W/alpine-firefox.keys"
+fi
 printf 'sh ~/session.sh > /dev/tty1 2>&1 &\nexec dwm\n' > "$D/.xinitrc"
 {
   printf 'rm /etc/burrow-apk.conf\nrm /etc/pod-registry\nwrite %s /etc/burrow-apk.conf\nsif /etc/burrow-apk.conf mode 0100644\nwrite %s /etc/pod-registry\n' "$D/burrow-apk.conf" "$D/registry"
-  for f in session.sh .xinitrc red.png note.txt tone.wav; do
+  for f in $HOMEFILES; do
     mode=0100644; [ $f = session.sh ] && mode=0100755
     printf 'rm /home/burrow/%s\nwrite %s /home/burrow/%s\nsif /home/burrow/%s uid 1000\nsif /home/burrow/%s gid 1000\nsif /home/burrow/%s mode %s\n' $f "$D/$f" $f $f $f $f $mode
   done
@@ -64,7 +99,18 @@ python3 tests/smoke/apk-mirror.py "$M" > "$W/apk-mirror.log" 2>&1 &
 MIR=$!
 WAV="$W/alpine.wav"
 QEMU_EXTRA="-drive file=$ROOT,format=raw,if=virtio -drive file=$X11,format=raw,if=virtio -drive file=$DATA,format=raw,if=virtio,snapshot=on -nic user,model=${NIC_MODEL:-e1000} -audiodev wav,id=snd0,path=$WAV -device AC97,audiodev=snd0 ${QEMU_MORE:-}" \
-  tests/smoke/smoke.sh "$IMG" "${ALPINE_EXPECT:-tests/smoke/expect/alpine.txt}" "$TIMEOUT" "${ALPINE_KEYS:-tests/smoke/keys/alpine.keys}"
+  tests/smoke/smoke.sh "$IMG" "${ALPINE_EXPECT:-$EXPECT}" "$TIMEOUT" "$KEYS"
+if [ "$PART" = firefox ]; then
+  echo "alpine: the host served $(grep -c 'GET ' "$W/alpine-www.log") requests over HTTP"
+  PATH="$PATH:/usr/sbin:/sbin" debugfs -R "dump /home/burrow/ff.png $W/alpine-ff.png" "$ROOT" > /dev/null 2>&1
+  python3 tests/smoke/png2ppm.py "$W/alpine-ff.png" "$W/screen-alpine-ff-headless.ppm" &&
+    python3 tests/smoke/checkscreen.py tests/smoke/expect/alpine-firefox-headless.screen ||
+    { echo "ALPINE FIREFOX FAIL: the headless screenshot is not the script page"; exit 1; }
+  echo "ALPINE FIREFOX PASS (headless screenshot: the script ran)"
+  PATH="$PATH:/usr/sbin:/sbin" e2fsck -fn "$ROOT" >/dev/null || { echo "ALPINE DISK FAIL: e2fsck rejects $ROOT"; exit 1; }
+  echo "ALPINE DISK PASS (e2fsck after Firefox)"
+  exit 0
+fi
 python3 tests/smoke/checkwav.py "$WAV" tones 3 || { echo "ALPINE SOUND FAIL: mpg123, aplay and play's tones not all heard"; exit 1; }
 echo "ALPINE SOUND PASS (mpg123, aplay and play heard)"
 note=$(PATH="$PATH:/usr/sbin:/sbin" debugfs -R 'cat /home/burrow/note.txt' "$ROOT" 2>/dev/null)

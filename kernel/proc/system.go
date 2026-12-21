@@ -226,7 +226,7 @@ func (s *System) newProcess(file string, mem *Mem, fds *fdTable) *Process {
 	p := &Process{PID: s.newID(), Path: file, sys: s, mem: mem, fds: fds, mmapNext: mmapBase,
 		cwd: "/", umask: defaultUmask, children: map[int]*Process{}, childEvent: make(chan struct{}, 1), childGen: make(chan struct{}), done: make(chan struct{}),
 		threads: map[int]*Thread{}, start: time.Since(bootTime), auid: audit.Unset, ses: audit.Unset}
-	fds.onClose = s.lockCloser(p.PID)
+	fds.onClose, fds.owner = s.lockCloser(p.PID), p.PID
 	return p
 }
 

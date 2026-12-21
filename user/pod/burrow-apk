@@ -14,7 +14,11 @@
 # Settings: /etc/burrow-apk.conf, else /opt/pod/etc/burrow-apk.conf (the
 # image and the repositories); BURROW_APK_NAME names the container
 # (alpine). A failure prints one line and exits non-zero. Never touches a
-# container it did not make, and never runs apk as the user.
+# container it did not make, and never runs apk as the user. After apk, a
+# Firefox in the container gets defaults/pref/burrow-wx.js (W52-S06): its
+# content processes' JIT then writes code first and makes it executable
+# after, as Burrow's W^X wants, instead of mapping it writable and
+# executable at once (refused, and each such process crashes).
 # Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S03).
 set -u
 die() { echo "burrow-apk: $*" >&2; exit 1; }
@@ -65,6 +69,16 @@ create() {
 apk_() {
 	running
 	podman exec -i -u 0 "$NAME" apk "$@" || die "apk $1 failed"
+	firefox_wx
+}
+
+# firefox_wx: the W^X setting in every Firefox's defaults (W52-S06); a
+# package's upgrade keeps the file, which no package owns
+FF_WX='pref("javascript.options.content_process_write_protect_code", true);'
+firefox_wx() {
+	podman exec -u 0 "$NAME" sh -c 'for d in /usr/lib/firefox*/defaults/pref; do
+		[ -d "$d" ] && printf "%s\n" "$1" > "$d/burrow-wx.js"; done; :' sh "$FF_WX" ||
+		die "cannot write Firefox's W^X setting"
 }
 
 run() {

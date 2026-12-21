@@ -49,6 +49,8 @@ fsync 74
 ftruncate 77
 futex 202
 getcwd 79
+# getdents: Firefox on Burrow (W52-S06), not seen in the host's run
+getdents 78
 getdents64 217
 getegid 108
 geteuid 107
@@ -111,6 +113,8 @@ readlinkat 267
 readv 19
 recvfrom 45
 recvmsg 47
+# recvmmsg, sendmmsg: pasta, rootless podman's network, on Burrow (W52-S06, BUG-0249)
+recvmmsg 299
 rename 82
 renameat 264
 restart_syscall 219
@@ -127,6 +131,7 @@ sched_yield 24
 seccomp 317
 select 23
 sendfile 40
+sendmmsg 307
 sendmsg 46
 sendto 44
 setfsgid 123

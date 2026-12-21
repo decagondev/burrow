@@ -13,7 +13,8 @@
 ; Per-CPU data is behind GS (ADR-0011): an entry from ring 3 (saved CS & 3)
 ; swaps to the kernel's GS base first, an exit to ring 3 swaps back last.
 ; #DF and NMI may arrive between a swapgs and its iretq, so they look at
-; GS_BASE itself (kernel bases have bit 63 set; user ones are 0).
+; GS_BASE itself (kernel bases have bit 63 set; user ones, 0 or what
+; arch_prctl(ARCH_SET_GS) gave, never do: BUG-0245).
 bits 64
 default rel
 

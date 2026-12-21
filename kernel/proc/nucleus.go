@@ -70,6 +70,7 @@ type Regs struct {
 	RIP, RFLAGS, RSP, FSBase                                                uint64
 	Flags                                                                   uint64    // StartThreadFrom's (the ABI's pad word)
 	FX                                                                      [512]byte // FXSAVE area
+	GSBase                                                                  uint64    // W52-S06: arch_prctl(ARCH_SET_GS), BUG-0245
 }
 
 // RegsStartHeld in Regs.Flags: StartThreadFrom's thread posts an interrupt
@@ -104,8 +105,8 @@ func (r Request) Vector() uint64 { return r.Nr &^ FaultBase }
 // The nucleus copies requests as 8 little-endian words; Request must match.
 var _ [64]byte = [unsafe.Sizeof(Request{})]byte{}
 
-// ...and Regs the nucleus's 672-byte struct uregs.
-var _ [672]byte = [unsafe.Sizeof(Regs{})]byte{}
+// ...and Regs the nucleus's 680-byte struct uregs.
+var _ [680]byte = [unsafe.Sizeof(Regs{})]byte{}
 
 // InterruptNr is a stop asked for with Nucleus.Interrupt (args: rip).
 const InterruptNr = FaultBase | 0x100

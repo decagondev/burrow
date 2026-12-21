@@ -73,8 +73,8 @@ func (e *sockEnd) Close() error {
 		return nil
 	}
 	sp.mu.Lock()
-	defer sp.mu.Unlock()
 	if e.closed {
+		sp.mu.Unlock()
 		return nil
 	}
 	e.closed = true
@@ -84,11 +84,11 @@ func (e *sockEnd) Close() error {
 			p.err = syscall.ECONNRESET
 		}
 	}
-	for _, c := range e.queue {
-		unrefAll(c.fds)
-	}
+	unread := e.queue
 	e.queue, e.queued = nil, 0
 	sp.notify()
+	sp.mu.Unlock()
+	dropQueued(unread)
 	return nil
 }
 

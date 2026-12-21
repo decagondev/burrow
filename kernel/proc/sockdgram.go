@@ -171,13 +171,12 @@ func (e *sockEnd) closeMailbox() {
 		return
 	}
 	box.mu.Lock()
-	defer box.mu.Unlock()
 	e.closed = true
-	for _, c := range e.queue {
-		unrefAll(c.fds)
-	}
+	unread := e.queue
 	e.queue, e.queued = nil, 0
 	box.notify()
+	box.mu.Unlock()
+	dropQueued(unread) // BUG-0246: with no lock held
 }
 
 // pollMailbox: readable with a datagram waiting; writable always (a send

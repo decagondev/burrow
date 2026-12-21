@@ -67,6 +67,7 @@ static void schedule_locked(void) {
     c->kstack_bottom = next->kstack_bottom;
     tss_set_rsp0(next->kstack_top);
     if (next->fs_base != prev->fs_base) wrmsr(MSR_FS_BASE, next->fs_base);
+    if (next->gs_base != prev->gs_base) wrmsr(MSR_KERNEL_GS_BASE, next->gs_base);   /* ring 3's, after swapgs (BUG-0245) */
     if (next->cr3 != prev->cr3) {
         write_cr3(next->cr3);           /* flushes the TLB's user half */
         tlb_set_loaded(next->cr3);      /* after the flush: shootdowns now include this CPU */

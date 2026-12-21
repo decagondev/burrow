@@ -29,6 +29,7 @@ struct thread {
     uint64_t rsp;               /* +0: saved by switch.asm; keep first */
     uint64_t kstack_bottom, kstack_top;
     uint64_t fs_base;
+    uint64_t gs_base;           /* a user thread's GS base, in KERNEL_GS_BASE while in ring 0 (BUG-0245) */
     uint64_t wake_ns;           /* T_SLEEPING, or a timed T_BLOCKED (0 = no timeout) */
     int      timed_out;         /* set when wake_ns expired a T_BLOCKED wait */
     enum thread_state state;
@@ -81,7 +82,7 @@ struct thread *thread_create_from_frame(const char *name, const struct trap_fram
 /* Like thread_create_from_frame, for ring 3: the thread runs on cr3 and
  * belongs to address space `uspace` (uthread.c). */
 struct thread *thread_create_user(const char *name, const struct trap_frame *frame,
-                                  uint64_t fs_base, uint64_t cr3, uint64_t uspace,
+                                  uint64_t fs_base, uint64_t gs_base, uint64_t cr3, uint64_t uspace,
                                   const uint8_t *fx,    /* 512-byte FXSAVE image, 0 = fresh */
                                   int held);            /* W35-S03: an interrupt request first */
 /* The thread with this id, or 0 (interrupts off while using the result). */
@@ -95,6 +96,7 @@ void thread_join(struct thread *t);            /* waits for T_DEAD, then frees i
 void thread_join_id(struct thread *t, uint32_t id);
 void thread_join_id_then(struct thread *t, uint32_t id, void (*before_free)(uint64_t), uint64_t arg);
 void thread_set_fs_base(struct thread *t, uint64_t fs);
+void thread_set_gs_base(struct thread *t, uint64_t gs);   /* a user thread's (BUG-0245) */
 
 /* For blocking primitives (futex.c). Call with interrupts OFF. */
 void thread_block(uint64_t timeout_ns);        /* 0 = no timeout; sets current->timed_out */
