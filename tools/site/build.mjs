@@ -78,10 +78,19 @@ const nav = {
 const order = groups.flatMap((g) => g.files.map((f) => ({ title: NAV_TITLE[f] || pages.get(f).title, url: pages.get(f).url })));
 
 // resolve turns a link in `from` (a repository path) into a link from its page.
+// Pictures the pages show (![..](x.png)): copied into the output at their
+// repository paths, since they are neither pages nor source files.
+const IMAGE_RE = /\.(png|jpe?g|gif|svg|webp)$/i;
+const images = new Set();
+
 function resolver(from, fromUrl) {
-  return (href) => {
+  return (href, isImage) => {
     const [p, hash] = href.split('#');
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(from), decodeURIComponent(p))).replace(/\/$/, '');
+    if (isImage && IMAGE_RE.test(target) && fs.existsSync(path.join(ROOT, target))) {
+      images.add(target);
+      return rel(fromUrl, target);
+    }
     let url = null;
     if (pages.has(target)) url = pages.get(target).url;
     else if (pages.has(`${target}/README.md`)) url = pages.get(`${target}/README.md`).url;
@@ -158,6 +167,7 @@ for (const p of out) write(p.url, page(site, nav, p));
 fs.cpSync(path.join(HERE, 'assets'), path.join(OUT, 'assets'), { recursive: true });
 fs.copyFileSync(path.join(HERE, 'node_modules/mermaid/dist/mermaid.min.js'), path.join(OUT, 'assets/mermaid.min.js'));
 copyGallery(ROOT, OUT, shots);
+for (const f of images) { fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f)); }
 write('assets/search-index.js', `window.SEARCH_INDEX=${JSON.stringify(search)};\n`);
 write('progress.json', `${JSON.stringify(pr, null, 2)}\n`);
 write('.nojekyll', '');

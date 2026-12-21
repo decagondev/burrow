@@ -41,8 +41,9 @@ function stratum(s, ws) {
     <div class="stratum-title"><h3>${esc(s.name)}</h3><span class="lang">${esc(s.lang)}</span>${here ? '<span class="here-tag">Working here now</span>' : ''}</div>
     <p>${esc(s.text)}</p>
     <div class="stratum-prog">${bar(done, total, `${s.name} progress`)}<span>${done}/${total} slices</span></div>
+    <p class="waves">Wave${mine.length > 1 ? 's' : ''} ${links}</p>
   </div>
-  <div class="stratum-side">${pill(st)}<span class="waves">Wave${mine.length > 1 ? 's' : ''} ${links}</span></div>
+  <div class="stratum-side">${pill(st)}</div>
 </li>`;
 }
 
