@@ -470,20 +470,20 @@ Why: small C programs over the X libraries `make x11` already builds, each a thi
 - [x] E49.F03 As a user, I want `xrandr` against Xorg's fbdev driver (the modes the framebuffer offers) and `xset` for the keyboard's repeat, so that the screen and keys are set from the session.
 
 ## E50 Documents, pictures and files
-*Exit: PDFs, images and a file manager on the desktop.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+*Exit: PDFs, images and a file manager on the desktop.* [W53 (E68) runs these programs from Alpine instead of porting them; a native port stays unscheduled (the user, 2026-12-13); about 1-2 slices]
 
 - [ ] E50.F01 As a user, I want MuPDF (`mupdf` on X, `mutool`) and `zathura` with its MuPDF backend on the GTK stack, so that PDFs and EPUBs read on Burrow.
 - [ ] E50.F02 As a user, I want `nsxiv` (and `feh` for wallpapers), so that photos and screenshots are viewed and browsed.
 - [ ] E50.F03 As a user, I want `nnn` in a terminal and PCManFM on GTK3, with files opened by type through `xdg-open`, so that files are found, moved and opened without typing paths.
 
 ## E51 Video and music
-*Exit: videos and music play with picture and sound, in X and on the console.* [unscheduled (the user, 2026-12-13); about 2 slices; shares FFmpeg with E38]
+*Exit: videos and music play with picture and sound, in X and on the console.* [W53 (E68) runs these programs from Alpine instead of porting them; a native port stays unscheduled (the user, 2026-12-13); about 2 slices; shares FFmpeg with E38]
 
 - [ ] E51.F01 As a user, I want FFmpeg's libraries (dav1d, libvpx, opus, vorbis; the same build E38 uses) and `mpv` with its X11 (XShm), DRM-less framebuffer-through-SDL and OSS outputs, so that films and music play on Burrow.
 - [ ] E51.F02 As a user, I want `mpv` checked by a smoke (a short free test clip: frames by pixel, its sound by `checkwav.py`) and benched (frames dropped at 720p under KVM), so that playback is known to keep up.
 
 ## E52 Office documents
-*Exit: spreadsheets and word-processor documents open, change and save on Burrow, Microsoft's formats included.* [unscheduled (the user, 2026-12-13); about 2 slices; LibreOffice stays later]
+*Exit: spreadsheets and word-processor documents open, change and save on Burrow, Microsoft's formats included.* [W53 (E68) runs these programs from Alpine instead of porting them; a native port stays unscheduled (the user, 2026-12-13); about 2 slices; LibreOffice stays later]
 
 - [ ] E52.F01 As a user, I want Gnumeric (GTK3, goffice, libgsf) opening and saving `.xlsx`, `.ods` and `.csv`, so that spreadsheets work.
 - [ ] E52.F02 As a user, I want AbiWord (GTK3) opening and saving `.docx`, `.odt` and `.rtf`, and printing to PDF, so that letters and documents work.
@@ -499,21 +499,21 @@ Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine 
 - [x] E53.F03 As a user, I want Firefox ESR from Alpine tried this way, with what works and what does not written down, so that the native Firefox port's priority is decided on facts.
 
 ## E54 Files across machines
-*Exit: files copied, backed up and kept in sync with other machines and cloud storage from Burrow.* [unscheduled (the user, 2026-12-13); about 2-3 slices]
+*Exit: files copied, backed up and kept in sync with other machines and cloud storage from Burrow.* [W53 (E68) runs these programs from Alpine instead of porting them; a native port stays unscheduled (the user, 2026-12-13); about 2-3 slices]
 
 - [ ] E54.F01 As a user, I want `rsync` (over dropbear's ssh), `rclone` and `restic` (Go, cross-built as fzf is), so that files go to other machines, OneDrive, Google Drive and S3, and backups are kept and restored.
 - [ ] E54.F02 As a user, I want Syncthing (Go) as an svc service with its web page, so that folders stay in step with my other PCs.
 - [ ] E54.F03 As a user, I want FUSE in the kernel (`/dev/fuse`, Linux's protocol, mounts by users through `fusermount3`) and `sshfs` over it, so that a remote machine's files appear as a folder; FUSE later serves other file systems (exFAT, NTFS-3G).
 
 ## E55 Mail and chat in a terminal
-*Exit: email read, written and sent, and IRC and Matrix chat, from Burrow.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+*Exit: email read, written and sent, and IRC and Matrix chat, from Burrow.* [W53 (E68) runs these programs from Alpine instead of porting them; a native port stays unscheduled (the user, 2026-12-13); about 1-2 slices]
 
 - [ ] E55.F01 As a user, I want `aerc` (Go) or `neomutt` with `isync` and `msmtp` over the TLS libraries already ported, so that IMAP mail is read and SMTP mail sent.
 - [ ] E55.F02 As a user, I want WeeChat with TLS and a Matrix plugin, so that chat works from st.
 - Later: a graphical mail client (Claws Mail on GTK3).
 
 ## E56 Passwords and keys
-*Exit: secrets kept encrypted on Burrow, and git commits signed.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+*Exit: secrets kept encrypted on Burrow, and git commits signed.* [W53 (E68) runs these programs from Alpine instead of porting them; a native port stays unscheduled (the user, 2026-12-13); about 1-2 slices]
 
 - [ ] E56.F01 As a user, I want GnuPG (gpg, gpg-agent with a curses pinentry) and `pass`, with git signing commits through gpg, so that passwords and keys are kept encrypted.
 - [ ] E56.F02 As a user, I want KeePassXC on the Qt stack opening `.kdbx` databases, with its clipboard cleared after a delay, so that the same password file works on Burrow and my other machines.
@@ -596,6 +596,19 @@ Why: each port today is a whole data disk built on the host; updating one means 
 - [ ] E67.F01 As a porter, I want WebKitGTK (GTK3 API, the JavaScriptCore JIT marked for W^X, its sandbox through bubblewrap over W38's and W39's calls, or off; GStreamer left out at first), cross-built with its dependencies onto the GTK disk, with its census, so that the engine starts on Burrow.
 - [ ] E67.F02 As a user, I want a small browser on it (`surf`, then Epiphany) loading the test pages and real sites over HTTPS, its pictures checked by pixel in a smoke, so that I can browse on Burrow itself.
 - [ ] E67.F03 As a user, I want video and sound in pages through GStreamer with FFmpeg's decoders (E51) and OSS, and a bench of page loads against the host, so that the browser is everyday-usable.
+
+## E68 Everyday programs from Alpine
+*Exit: office documents, PDFs and pictures, passwords and keys, files and backups, video, sound and drawing, mail, news and a calendar, all from Alpine's packages through `burrow-apk`, each checked by a smoke opening a real file.* [W53 (the user, 2026-12-21: chosen after W52 over Rust and the native short groups; all six groups, kernel gaps fixed in the wave): `docs/04-plan/waves/WAVE-53-alpine-programs.md`, about 8 slices]
+
+Why: W52 made Alpine's packages run on Burrow. The everyday programs E50, E51, E52, E54, E55 and E56 planned to port natively are in Alpine already, so testing them through `burrow-apk` gets them sooner. A native port stays possible where one is wanted later.
+
+- [ ] E68.F01 As a maintainer, I want the groups' packages in the pinned mirror and each program's census, so that every slice starts knowing its kernel gaps.
+- [ ] E68.F02 As a user, I want PDFs and pictures opened from Alpine (zathura with MuPDF, mutool, nsxiv, feh, Thunar with `xdg-open`), so that documents and photos open with a click.
+- [ ] E68.F03 As a user, I want LibreOffice Writer and Calc and Gnumeric from Alpine opening `.docx` and `.xlsx` and converting to PDF and CSV, so that office documents work on Burrow.
+- [ ] E68.F04 As a user, I want GnuPG, pass and KeePassXC from Alpine, and Burrow's git signing commits with gpg, so that passwords and keys live on Burrow.
+- [ ] E68.F05 As a user, I want rsync, restic and rclone from Alpine copying and backing up the home over ssh and sftp, so that files move between machines and are backed up.
+- [ ] E68.F06 As a user, I want mpv, GIMP and Inkscape from Alpine, with mpv's sound through OSS, so that video plays and pictures are edited on Burrow.
+- [ ] E68.F07 As a user, I want neomutt with msmtp, Thunderbird, newsboat and calcurse from Alpine, so that mail, news and a calendar work on Burrow.
 
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]

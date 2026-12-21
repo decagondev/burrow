@@ -1,0 +1,117 @@
+# W53 Everyday programs from Alpine  (M53)  — status: planned
+
+Goal: the everyday programs a desktop is used for, installed with `burrow-apk` from Alpine 3.25 rather than ported one by one: office documents, PDFs and pictures, passwords and keys, files and backups, video, sound and drawing, mail, news and a calendar. Each one opens a real file in a smoke and is checked by its window's pixels, its output files or its sound, and any kernel gap it finds is fixed in the wave.
+
+Why now (the user, 2026-12-21): chosen after W52 over Rust (E42) and the native short groups, as "a quality of life thing without having to actually rebuild everything for the application". All six groups were picked (office, documents and pictures, passwords and keys, files and backup, media and graphics, mail, news and calendar), and a program that needs a call Burrow lacks is fixed in the wave, not dropped ("Fix it in the wave"). About 8 slices, so nearer two days than one. It covers, through Alpine, what the native epics E50, E51, E52, E54, E55 and E56 planned as ports (E68).
+
+Where we start (after W52):
+- **`burrow-apk`** (`docs/06-guides/ALPINE.md`): a rootless keep-id container from the pinned Alpine 3.25 image, with the home, the X socket, `--ipc=host` shared memory, `/dev/dsp` and `/dev/mixer`. ALSA programs reach OSS through `alsa-plugins`' `pcm_oss` (one opener at a time). `burrow-apk export` writes a launcher to `~/.local/bin`, which dmenu finds.
+- **The mirror:** `user/apk/packages.txt` lists what the tests may install, `scripts/apk-mirror.lock` pins it (266 packages), and `tests/smoke/apk-mirror.py` serves the cache. A package not listed gets a 404. A relock takes Alpine's newest builds of *every* listed package (PIT-213), Firefox ESR and W52's programs among them, so `make alpine-census` and W52's smokes run again after it.
+- **The tests:** `tests/smoke/alpine.sh` parts (`ALPINE_PART`) boot go-alpine.img with a fresh 3 GiB root on virtio, `MEM=4G`, the host's mirror and registry, and a session script typed by a keys file. `make alpine-smoke` and `alpine-demo-smoke` are W52's.
+- **Alpine 3.25 has every program below** (its indexes, read 2026-12-21): LibreOffice 25.8, Gnumeric 1.12, zathura with zathura-pdf-mupdf, mupdf-tools, nsxiv, feh, Thunar, PCManFM, GnuPG 2.5, pass, KeePassXC 2.8, rsync, restic, rclone, mpv 0.42, GIMP 3.2, Inkscape 1.4, Thunderbird 161, neomutt, msmtp, newsboat and calcurse.
+
+Design:
+- **One `ALPINE_PART` per slice.** Each group gets a part in `tests/smoke/alpine.sh`, a session script, a keys file and `.txt` and `.screen` expect files, as W52-S04's GTK and Qt part. A part installs only its own group, so no root holds everything at once.
+- **Checked by what the program makes.** Where a program can write a file, the test checks the file:
+  - LibreOffice's and Inkscape's headless conversions to PDF and PNG;
+  - restic's restore compared with the original;
+  - gpg's signature verified;
+  - msmtp's mail received by the host.
+  
+  Windows are checked by `xfocus` and pixels, and sound by `checkwav.py`.
+- **Censuses first.** S01 runs every new program under strace on the host (`census-alpine.sh`), so each slice starts knowing its kernel gaps. A gap is fixed with Linux's semantics, host-tested and checked by a C program as W52-S02 did. A gap too large for a day is still fixed (the user's choice), and the wave's size is updated here.
+- **Nothing reaches the internet.** Everything comes from the host's mirror, test servers on the host (HTTP, ssh, SMTP), or files the test writes. A real PC against Alpine's CDN is the user's to try by hand.
+
+### [ ] W53-S01 The mirror and the census (E68.F01)
+- **What:**
+  - The groups' packages added to `user/apk/packages.txt`, then `make apk-mirror RELOCK=1` and the cache filled on both build machines.
+  - `census-alpine.sh` extended to each new program doing its test's work headless, or on Xvfb for the windowed ones.
+  - The missing calls marked `later W53-Snn` in `census-alpine.txt`, and the new `/proc` and `/sys` paths in `census-alpine-files.txt`.
+- **The relock moves W52's programs too:** `make alpine-smoke` and `alpine-demo-smoke` run again on the new lock. Anything that broke is fixed here.
+- **Proof:**
+  - `TestCensusAlpine` passes with its `later` notes.
+  - W52's two Alpine smokes pass on the new lock.
+  - The sizes of each group's install are written down.
+
+### [ ] W53-S02 Documents and pictures (E68.F02)
+- **The programs:**
+  - zathura with zathura-pdf-mupdf opens a PDF the test makes, and pages through it by keys;
+  - `mutool draw` renders it headless;
+  - nsxiv shows a directory of pictures as thumbnails;
+  - `feh --bg-fill` sets the root window's wallpaper under dwm;
+  - Thunar opens the home, and a double click opens a PDF in zathura through `xdg-open` and the `.desktop` files exported with the programs.
+- **Proof:**
+  - `ALPINE_PART=docs` smoke, checking the page's pixels in zathura, a thumbnail grid, the wallpaper's colour and zathura opened from Thunar;
+  - mutool's PNG compared with the expected page.
+
+### [ ] W53-S03 Office documents (E68.F03)
+- **The programs:**
+  - LibreOffice Writer opens a `.docx` and Calc an `.xlsx`, both made by the test;
+  - a formula's result is typed and checked;
+  - `soffice --headless --convert-to pdf` and `--convert-to csv` run;
+  - Gnumeric opens the same `.xlsx` and `ssconvert` converts it.
+  
+  LibreOffice's Java parts are left out. Its first start, user profile and fonts (font-dejavu, font-liberation) are set up by the session.
+- **Proof:**
+  - `ALPINE_PART=office` smoke with Writer's and Calc's windows checked by pixel;
+  - the PDF's text read by `mutool draw -F txt`;
+  - the CSV's computed cell matches;
+  - ssconvert's output matches.
+  - The install size and the first start time on 4 CPUs and 1 are written down, as W52's Firefox numbers are.
+
+### [ ] W53-S04 Passwords and keys (E68.F04)
+- **The programs:**
+  - GnuPG makes a key in batch mode, `gpg-agent` runs with a curses pinentry in st, and a file is signed, encrypted and decrypted;
+  - `pass init`, `insert` and `show` keep a password store in the home;
+  - Burrow's own git signs a commit with `gpg.program` pointing at the exported `gpg`, and `git verify-commit` checks it;
+  - KeePassXC (Qt) opens a `.kdbx` made by `keepassxc-cli`, shows an entry, and copies a password to the clipboard, which it clears after its delay (read with W50's `xclip`).
+- **Proof:**
+  - `ALPINE_PART=keys` smoke: gpg's and pass's output in the log, `git verify-commit`'s good signature, KeePassXC's window by pixel, and the clipboard holding the password and then empty.
+
+### [ ] W53-S05 Files and backup (E68.F05)
+- **The programs:**
+  - `rsync -a` over Burrow's own ssh (dropbear) to a host directory and back, and again after a change, sending only the change (`--stats`);
+  - `restic init`, `backup`, `snapshots` and `restore` of a tree on the ext2 root into a local repository;
+  - `rclone sync` to a host directory over sftp, and `rclone serve http` read back by wget;
+  - Syncthing is left to the backlog.
+- **Proof:**
+  - `ALPINE_PART=files` smoke;
+  - the restored tree identical to the original (`diff -r`);
+  - rsync's second run moving only the changed file's bytes;
+  - the host's copies compared by sha256.
+
+### [ ] W53-S06 Video, sound and pictures to draw (E68.F06)
+- **The programs:**
+  - mpv plays a short clip the test makes with the host's ffmpeg (colour bars and a tone), in a window with sound through ALSA's `pcm_oss`. Frames are checked by pixel, the tone by `checkwav.py`, and dropped frames counted on 4 CPUs and 1;
+  - GIMP 3 opens a PNG and exports it as JPEG headless (`gimp -i -b`);
+  - Inkscape exports an SVG to PNG headless, and its window shows the drawing.
+- **Proof:**
+  - `ALPINE_PART=media` smoke: mpv's frame and tone, GIMP's and Inkscape's exported files compared by pixel, and Inkscape's and GIMP's windows by pixel.
+
+### [ ] W53-S07 Mail, news and a calendar (E68.F07)
+- **The test servers:** `tests/smoke/mail-sink.py`, a small SMTP server on the host that keeps each mail as a file and checks its headers, run by `alpine.sh`. The feeds are served by the same HTTP server as the test pages.
+- **The programs:**
+  - neomutt reads a Maildir the test writes and sends a reply through msmtp to the host's sink;
+  - Thunderbird, with a profile the session writes, shows a local folder's messages;
+  - newsboat fetches an RSS feed from the host and lists its items;
+  - calcurse imports an `.ics` file and shows the appointment on its day.
+- **Proof:**
+  - `ALPINE_PART=mail` smoke: the mail the sink received, matched by its subject and body;
+  - neomutt's index and Thunderbird's message list by pixel;
+  - newsboat's items and calcurse's appointment in the log.
+
+### [ ] W53-S08 M53
+- **The demo:** `make alpine-programs-demo-smoke` runs on a fresh root:
+  1. a short story through the groups: a letter written in LibreOffice and saved as PDF;
+  2. the PDF opened from Thunar in zathura;
+  3. it signed with gpg and committed with Burrow's git, signed;
+  4. the home backed up with restic and one file restored;
+  5. a clip played in mpv;
+  6. the PDF mailed through msmtp to the host's sink;
+  7. everything removed with `burrow-apk rm`, and the space given back.
+- **Docs and plan:**
+  - ALPINE.md's table of programs, with what each was checked doing, and their sizes and start times;
+  - ARCHITECTURE §7.38;
+  - ROADMAP, BACKLOG, WAVE_HISTORY, HANDOFF and CLAUDE.md;
+  - the gallery's new screens captioned, and the site deployed.
+- **Proof:** the demo on 4 CPUs and 1, and the full suite (`FULL=1`) with nothing failing.

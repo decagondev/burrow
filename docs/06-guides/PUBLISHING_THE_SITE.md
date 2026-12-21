@@ -45,6 +45,7 @@ Then run `make site` and publish `build/site`.
 
 | Host | How |
 |---|---|
+| Burrow's own site (burrow.vortixwave.com) | A Cloudflare Worker with static assets, `green-recipe-36c1`: `npx wrangler deploy --name green-recipe-36c1 --assets build/site --compatibility-date 2026-12-01`. Only changed files are uploaded. Building with the host's Node (`cd tools/site && node build.mjs ../../build/site && node check-links.mjs ../../build/site`) takes seconds where WSL over `/mnt/c` takes many minutes. |
 | GitHub Pages | Push `build/site` to a `gh-pages` branch, or use an Actions workflow that runs `make site` and uploads `build/site` with `actions/upload-pages-artifact`. A `.nojekyll` file is already included. |
 | Netlify | Build command `make site`, publish directory `build/site`. Or drag the folder onto the Netlify dashboard. |
 | Cloudflare Pages | Same as Netlify. |
