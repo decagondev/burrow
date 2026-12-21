@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-21 — W53-S04: passwords and keys from Alpine
+Did:       the keys part, four CPUs and one: a GnuPG key, its passphrase typed into pinentry-curses in st, sign, verify, encrypt, decrypt; pass; Burrow's git signing and verifying a commit through Alpine's gpg; KeePassXC unlocked by keys, a password copied, read by xclip and cleared.
+Surprise:  It all passed on the first boot. The one design point was git's verify: it hands gpg a file under TMPDIR, and the container sees only the shared home.
+Learned:   S01's census paid off here: mlock was the only call these programs lacked, and it was in before they ran.
+Next:      S05, files and backup.
+Links:     WAVE-53-alpine-programs.md
+
 ## 2026-12-21 — W53-S03: office documents from Alpine
 Did:       the office part, four CPUs and one: LibreOffice and ssconvert convert and compute a .docx and an .xlsx made by hand; Writer, Calc (a formula typed and saved) and Gnumeric by pixel. First start 24 s on four CPUs, 43 s on one.
 Surprise:  Nothing in the kernel: a 1 GiB office suite ran on its first try. The two failures were a format quirk between LibreOffice and Gnumeric, and busybox's df having no -m.

@@ -1,0 +1,52 @@
+# Passwords and keys from Alpine in dwm (W53-S04, make
+# alpine-programs-smoke's keys part; tests/smoke/alpine.sh with
+# ALPINE_PART=keys): burrow logs in and types `startx; exit`; ~/.xinitrc
+# starts ~/session.sh beside dwm (tests/smoke/alpine-keys-session.sh, its
+# lines on /dev/tty1). Here: gpg-agent's curses pinentry in st, screendumped
+# and given the key's passphrase; then KeePassXC's unlock screen, the
+# database's password, its entry list, and Ctrl+C on the entry (its
+# password to the clipboard); once the session saw the clipboard cleared,
+# Ctrl+Q. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: key made
+wait alpine: gpg st up
+sleep 10
+screendump build/screen-alpine-keys-pinentry.ppm
+# echocheck: off (typed into pinentry, which does not echo)
+# keyslint: typed into X
+type burrow pass
+key ret
+wait alpine: note signed
+wait alpine: keepassxc up
+sleep 8
+screendump build/screen-alpine-keys-locked.ppm
+# keyslint: typed into X
+type dbpass
+key ret
+sleep 6
+screendump build/screen-alpine-keys-entries.ppm
+key down
+sleep 1
+key ctrl-c
+wait alpine: clipboard holds
+wait alpine: clipboard cleared
+key ctrl-q
+wait alpine: keepassxc closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

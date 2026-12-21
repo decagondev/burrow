@@ -1,0 +1,18 @@
+# Pixels of the passwords and keys group in dwm (W53-S04,
+# tests/smoke/keys/alpine-keys.keys, make alpine-programs-smoke). Append-only.
+# gpg-agent's pinentry-curses in st: its passphrase line's underline
+# (st's #e5e5e5 on black) and st's black around the box
+size  build/screen-alpine-keys-pinentry.ppm 1024 768
+pixel build/screen-alpine-keys-pinentry.ppm 375 430 #e5e5e5
+pixel build/screen-alpine-keys-pinentry.ppm 100 600 #000000
+pixel build/screen-alpine-keys-pinentry.ppm 600 10 #005577
+# KeePassXC (Qt 6) locked: its page and the green Unlock button
+size  build/screen-alpine-keys-locked.ppm 1024 768
+pixel build/screen-alpine-keys-locked.ppm 645 446 #538320
+pixel build/screen-alpine-keys-locked.ppm 100 600 #f7f7f7
+pixel build/screen-alpine-keys-locked.ppm 600 10 #005577
+# unlocked: the entry "web" selected in the list (its green row)
+size  build/screen-alpine-keys-entries.ppm 1024 768
+pixel build/screen-alpine-keys-entries.ppm 420 152 #a6be8e
+pixel build/screen-alpine-keys-entries.ppm 600 300 #f9f9f9
+pixel build/screen-alpine-keys-entries.ppm 600 10 #005577

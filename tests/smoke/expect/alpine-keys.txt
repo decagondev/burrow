@@ -1,0 +1,22 @@
+# Ordered markers for alpine-programs-smoke's keys part (W53-S04,
+# tests/smoke/keys/alpine-keys.keys, tests/smoke/alpine-keys-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: key made
+alpine: gpg st up
+alpine: note signed
+alpine: signature good
+alpine: note encrypted
+alpine: note decrypted
+alpine: pass show read it back
+alpine: commit signed
+alpine: git verify-commit good
+alpine: database made
+alpine: keepassxc up
+alpine: clipboard holds the password
+alpine: clipboard cleared
+alpine: keepassxc closed
+alpine: no BadAccess
+alpine: session done
+burrow> poweroff
