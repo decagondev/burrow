@@ -31,9 +31,49 @@ alsa-utils
 # Firefox (S06)
 firefox-esr
 
+# W53 (E68): everyday programs, a group per slice
+# documents and pictures (W53-S02)
+zathura
+zathura-pdf-mupdf
+mupdf-tools
+nsxiv
+feh
+thunar
+xdg-utils
+shared-mime-info
+desktop-file-utils
+# office (W53-S03)
+libreoffice-writer
+libreoffice-calc
+font-liberation
+gnumeric
+# passwords and keys (W53-S04)
+gnupg
+pinentry
+pass
+keepassxc
+xclip
+# files and backup (W53-S05)
+rsync
+restic
+rclone
+openssh-client-default
+# video, sound and drawing (W53-S06)
+mpv
+gimp
+inkscape
+# mail, news and a calendar (W53-S07)
+neomutt
+msmtp
+thunderbird
+newsboat
+calcurse
+
 # the census only (tests/regression/census-alpine.sh): strace, script(1),
 # a headless X, and an MP3 encoder for mpg123's tone
 strace
 util-linux-misc
 xvfb
 lame
+# W53-S01: ffmpeg makes the census's video clip for mpv
+ffmpeg

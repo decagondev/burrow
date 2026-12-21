@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-21 — W53-S01: the mirror and the census for everyday programs
+Did:       31 packages in six groups added and relocked (579 packages, 937 MB); the census runs each program on files it writes, headless or on Xvfb: 177 calls, 108 paths. `mlock`, `munlock`, `mlock2`, `mlockall` and `munlockall` added (gpg, KeePassXC); `overcommit_memory`, `pipe-max-size` and `cpuset` in `/proc`; `user/alpinegaps2` checks them on Linux and on Burrow. W52's Alpine smokes pass on the new lock.
+Surprise:  Three bugs, none in the new programs: Fedora's SELinux hid the mirror from the relock's container (BUG-0257), a race in `waitid` showed once under load (BUG-0258), and W52's smoke script had been committed without its executable bit, which only a reset copy showed (BUG-0259).
+Learned:   The census is cheap and decisive: nine minutes named every gap of 31 programs, and only two were calls. And a Windows checkout cannot see file modes, so git's index has to be checked instead.
+Next:      S02, documents and pictures in dwm.
+Links:     WAVE-53-alpine-programs.md, BUG-0257, BUG-0258, BUG-0259
+
 ## 2026-12-21 — W52-S07: M52, Alpine's programs beside Burrow's (wave 52 done)
 Did:       `make alpine-demo-smoke`, four CPUs and one: on a fresh root, htop from Alpine in st beside Burrow's btop, ristretto and qterminal tiled in dwm, mpg123's tone heard, Firefox ESR on the host's page, qterminal exported and started from dmenu, and `burrow-apk rm` giving back the 813 MiB the packages took. `docs/06-guides/ALPINE.md` finished, ARCHITECTURE.md §7.37 and the wave-end docs. BUG-0254 and BUG-0255 logged from the sudo research, at the owner's word. The wave-end suite on the Alienware (`test-par FULL=1 PAR_JOBS=2`, 230 jobs, 3.5 hours) on the cleaned tree: two failures on one CPU, both passed alone: 86box's tone broken up under load, and `alpine-firefox.screen`'s tab check two pixels from its label (BUG-0256, moved clear of it).
 Surprise:  The Alienware's copy of the tree still held a debug file and a debug call deleted here: the sync sent changed and new files but never removed one, and a file put back to HEAD here was never sent again. So S06's suite ran with an extra log line at each process exit (nothing else). The sync now refuses unless both HEADs match, puts every tracked file back to HEAD and removes untracked code files on the Alienware first. "The space comes back" first failed by 38 MiB: the home keeps what the programs wrote, as it should.

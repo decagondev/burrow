@@ -3,10 +3,14 @@
 # package mirror as its only repository and no network: apk adding
 # user/apk/packages.txt, mc, htop, ncdu, mousepad, galculator, ristretto
 # (glycin's bwrap sandbox), qterminal, qalculate-qt, xdpyinfo, mpg123, aplay,
-# sox's play, amixer and Firefox ESR 153.8 (make alpine-census). Paths and
-# ioctls are in census-alpine-files.txt.
+# sox's play, amixer and Firefox ESR (make alpine-census); since W53-S01 also
+# the everyday programs of WAVE-53-alpine-programs.md, each on files
+# census-alpine-work.py writes. Paths and ioctls are in census-alpine-files.txt.
 # Name and Linux x86-64 number; kernel/proc TestCensusAlpine fails if a listed
 # call has no handler, unless its line says "later" and the slice that adds it.
+# getdents: Firefox on Burrow (W52-S06), not seen in the host's run
+# recvmmsg, sendmmsg: pasta, rootless podman's network, on Burrow (W52-S06, BUG-0249)
+accept 43  # W53-S01
 accept4 288
 access 21
 arch_prctl 158
@@ -16,6 +20,7 @@ capget 125
 capset 126
 chdir 80
 chmod 90
+chown 92  # W53-S01
 chroot 161
 clock_getres 229
 clock_gettime 228
@@ -36,6 +41,7 @@ fadvise64 221
 fallocate 285
 fchdir 81
 fchmod 91
+fchmodat 268  # W53-S01
 fchmodat2 452 # apk-tools 3, AT_SYMLINK_NOFOLLOW, served since W52-S02
 fchown 93
 fchownat 260
@@ -43,19 +49,20 @@ fcntl 72
 fdatasync 75
 flock 73
 fork 57
+fsetxattr 190  # W53-S01
 fstat 5
 fstatfs 138
 fsync 74
 ftruncate 77
 futex 202
 getcwd 79
-# getdents: Firefox on Burrow (W52-S06), not seen in the host's run
 getdents 78
 getdents64 217
 getegid 108
 geteuid 107
 getgid 104
 getpeername 52
+getpgid 121  # W53-S01
 getpid 39
 getppid 110
 getpriority 140
@@ -63,6 +70,7 @@ getrandom 318
 getresgid 120
 getresuid 118
 getrusage 98
+getsid 124  # W53-S01
 getsockname 51
 getsockopt 55
 gettid 186
@@ -73,10 +81,13 @@ inotify_init1 294
 inotify_rm_watch 255
 ioctl 16
 kill 62
+lgetxattr 192  # W53-S01
 link 86
 linkat 265
 listen 50
+llistxattr 195  # W53-S01
 lseek 8
+lsetxattr 189  # W53-S01
 lstat 6
 madvise 28
 membarrier 324
@@ -84,11 +95,13 @@ memfd_create 319
 mincore 27
 mkdir 83
 mkdirat 258
+mlock 149  # W53-S01
 mmap 9
 mount 165
 mount_setattr 442 # bwrap (glycin), AT_RECURSIVE read-only binds, served since W52-S02
 mprotect 10
 mremap 25
+munlock 150  # W53-S01
 munmap 11
 nanosleep 35
 newfstatat 262
@@ -104,6 +117,7 @@ ppoll 271
 prctl 157
 pread64 17
 prlimit64 302
+pselect6 270  # W53-S01
 pwrite64 18
 pwritev2 328 # Firefox, RWF_NOAPPEND, served since W52-S02
 read 0
@@ -112,9 +126,8 @@ readlink 89
 readlinkat 267
 readv 19
 recvfrom 45
-recvmsg 47
-# recvmmsg, sendmmsg: pasta, rootless podman's network, on Burrow (W52-S06, BUG-0249)
 recvmmsg 299
+recvmsg 47
 rename 82
 renameat 264
 restart_syscall 219
@@ -122,6 +135,8 @@ rmdir 84
 rt_sigaction 13
 rt_sigprocmask 14
 rt_sigreturn 15
+sched_get_priority_max 146  # W53-S01
+sched_get_priority_min 147  # W53-S01
 sched_getaffinity 204
 sched_getparam 143
 sched_getscheduler 145
@@ -134,13 +149,14 @@ sendfile 40
 sendmmsg 307
 sendmsg 46
 sendto 44
+set_tid_address 218
 setfsgid 123
 setfsuid 122
+setpgid 109  # W53-S01
 setpriority 141
 setresuid 117
 setsid 112
 setsockopt 54
-set_tid_address 218
 setuid 105
 shmat 30
 shmctl 31
@@ -157,8 +173,10 @@ statx 332
 symlink 88
 symlinkat 266
 sysinfo 99
+tgkill 234  # W53-S01
 timerfd_create 283
 timerfd_settime 286
+times 100  # W53-S01
 tkill 200
 umask 95
 umount2 166

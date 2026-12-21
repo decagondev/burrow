@@ -46,6 +46,8 @@ func limit(r uint64) (uint64, uint64) {
 		return threadsMax / 2, threadsMax / 2
 	case rlimitCore: // W44-S05: no core unless asked for, as Linux's default
 		return 0, rlimInfinity
+	case rlimitMemlock: // W53-S01: Linux's default since 5.16 (mlock.go)
+		return defaultMemlockBytes, defaultMemlockBytes
 	}
 	return rlimInfinity, rlimInfinity
 }

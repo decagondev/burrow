@@ -621,4 +621,16 @@ alpinegaps: userns-three-deep ok
 alpinegaps: boot-id ok
 alpinegaps: core-cpus ok
 alpinegaps: ok
+alpinegaps2: mlock-vmlck ok
+alpinegaps2: munlock-vmlck ok
+alpinegaps2: mlock2-onfault ok
+alpinegaps2: mlock2-bad-flag ok
+alpinegaps2: mlockall-no-flag ok
+alpinegaps2: munlockall ok
+alpinegaps2: mlock-unmapped ok
+alpinegaps2: memlock-limit-zero ok
+alpinegaps2: overcommit-memory ok
+alpinegaps2: pipe-max-size ok
+alpinegaps2: cpuset ok
+alpinegaps2: ok
 burrow> poweroff

@@ -930,6 +930,30 @@ flowchart LR
 
 ## Closed
 
+### BUG-0259: W52's Alpine smokes stopped at "Permission denied" on a fresh clone
+- Found: 2026-12-21, W53-S01: `make alpine-smoke` and `alpine-demo-smoke` on the Alienware ended at once with `/bin/sh: 1: tests/smoke/alpine.sh: Permission denied` (make error 126); both had passed at W52's end on the same machine.
+- Severity: major for anyone else (both W52 smokes, btop's port and census, the GNU suite's image and the Alpine census fail on a fresh clone); nothing in the kernel.
+- Root cause: the scripts were committed as mode 100644. This checkout is on Windows, where git's `core.fileMode` is false, so a new script goes in without its executable bit and nothing here shows it. The Alienware's copy passed while the sync tarred files from WSL's `/mnt/c`, where every file looks executable; once the sync put tracked files back to HEAD (W52-S07), git restored 644. `scripts/btop.sh`, `scripts/gnu-suite.sh`, `tests/regression/census-alpine.sh` and `census-btop.sh` had the same mode and are also run by their paths.
+- Fix: `git update-index --chmod=+x` on those five, and on `alpine-firefox-session.sh` and `census-alpine-run.sh` beside them.
+- Test: `tests/regression/bug0259.py` (in `keys-lint`, so in `test-unit`): the first word of every command in the Makefile's recipes that is a tracked file must be 100755 in git's index, and a made-up Makefile naming 644 scripts must be caught. Against HEAD before the fix it names exactly the five.
+- Lesson: on a host that cannot see file modes, git's index is the only place a mode lives; check it there.
+
+### BUG-0258: a wait could miss the child event whose own SIGCHLD interrupted it
+- Found: 2026-12-21, W53-S01: `go test ./kernel/proc` failed once on a busy host: `TestStopSigchldAndWaitid` read an empty siginfo from a `waitid(WSTOPPED)` that returned 0; alone it passed every time.
+- Severity: minor (a lost race: with SA_RESTART the wait restarted and found the child, but a program whose SIGCHLD handler has no SA_RESTART got EINTR where Linux returns the stopped or exited child).
+- Root cause: `waitChild` (`kernel/proc/waitid.go`) scans the children and, finding nothing, waits on two channels: the next child event and a signal for the thread. A child's stop or exit fires both at once (it wakes waiters and sends the parent SIGCHLD), and Go's `select` picks either ready case at random, so half the time the wait gave up although the event it waited for was there. Linux's `do_wait` scans again after a wakeup before it looks at pending signals.
+- Fix: on the signal's case `waitChild` scans once more (without blocking) and returns the child it finds; only an empty scan is EINTR. A test hook (`afterWaitScan`, nil in the kernel) runs between the scan and the wait.
+- Test: `TestBug0258WaitSeesTheEventItsSigchldInterrupts` (`kernel/proc/waitid_bug0258_test.go`): the hook stops the child and waits until both its state and the parent's SIGCHLD are in, 32 rounds with fresh processes; without the fix it fails in the first round with the same empty siginfo.
+- Lesson: a Go `select` over an event and an interruption is a coin toss when both are ready; check the event again before honouring the interruption.
+
+### BUG-0257: the Alpine mirror's relock found "no such package" for every package on Fedora
+- Found: 2026-12-21, W53-S01: `scripts/apk-mirror.py --relock` on the Alienware (Fedora 45, podman, SELinux enforcing) said every name in `user/apk/packages.txt`, zlib included, was "no such package". W52's relock had run on a host without SELinux.
+- Severity: minor (a host tool; the cache and the tests were untouched, but no new package could be pinned on a Fedora host).
+- Root cause: the relock runs apk in the pinned Alpine image with today's indexes bind-mounted at `/idx`. SELinux refuses a container a host directory that carries no container label, so apk saw no index and no packages. The census's container (`tests/regression/census-alpine.sh`) binds the cache and its work directory the same way.
+- Fix: both containers run with `--security-opt label=disable` (read-only binds, no network; Docker accepts the option too), as the Alienware's own build container does.
+- Test: `test_bug_0257_resolve_needs_no_selinux_label` in `tests/smoke/test_apk_mirror.py` (`make apk-tests`) checks the relock's run and the census script carry the option; it fails without the fix. The relock then resolved and pinned 579 packages on the Alienware.
+- Lesson: a container that reads a host directory must be tried on an SELinux host too; the test machine is now one.
+
 ### BUG-0256: alpine-firefox.screen checked the selected tab's white two pixels past its label
 - Found: 2026-12-21, W52's wave-end suite (`test-par FULL=1` on the Alienware): `1/alpine-smoke`'s Firefox boot failed `build/screen-alpine-ff-long.ppm: pixel (380,44) is #323237, want #ffffff`; every marker passed, and the screendump showed the long page scrolled to its end as it should. The same check had passed on one CPU and on four in S06's runs.
 - Severity: minor (a test's own check; nothing wrong in Burrow or Firefox).

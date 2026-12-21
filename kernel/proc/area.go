@@ -35,6 +35,7 @@ type area struct {
 	name       string      // a file mapping's path, for /proc/<pid>/maps (BUG-0115)
 	fork       forkAdvice  // MADV_DONTFORK, WIPEONFORK (W44-S03, madvise.go)
 	noDump     bool        // MADV_DONTDUMP: core dumps leave it out (W44-S03)
+	locked     bool        // mlock: counted against RLIMIT_MEMLOCK (W53-S01, mlock.go)
 }
 
 // slice is the part [lo, hi) of a (inside it), its file offset moved along.

@@ -61,6 +61,27 @@ class LockTest(unittest.TestCase):
         text = mirror.render_lock('img', {'main': A, 'community': B}, pkgs)
         self.assertEqual(mirror.parse_lock(text), ('img', {'main': A, 'community': B}, pkgs))
 
+    def test_bug_0257_resolve_needs_no_selinux_label(self):
+        # BUG-0257: on Fedora, SELinux kept the relock's container from
+        # reading the bound index directory, and every package was "no such
+        # package"; the run must turn labelling off.
+        calls = []
+
+        class Done:
+            returncode, stdout, stderr = 0, '(1/1) Installing musl (1.2.6-r7)\n', ''
+
+        real = mirror.subprocess.run
+        mirror.subprocess.run = lambda args, **kw: calls.append(args) or Done()
+        try:
+            self.assertEqual(mirror.resolve('podman', 'img', '/idx', ['musl']), [('musl', '1.2.6-r7')])
+        finally:
+            mirror.subprocess.run = real
+        run = calls[-1]
+        self.assertIn('label=disable', run)
+        self.assertEqual(run[run.index('label=disable') - 1], '--security-opt')
+        with open(os.path.join(TOP, 'tests/regression/census-alpine.sh'), encoding='utf-8') as f:
+            self.assertIn('--security-opt label=disable', f.read())
+
     def test_installing_lines(self):  # apk pads the counter: "( 2/38)" was missed once
         for line, want in (('( 2/38) Installing musl (1.2.6-r7)', ('musl', '1.2.6-r7')),
                            ('(120/266) Installing qterminal (2.4.0-r0)', ('qterminal', '2.4.0-r0'))):

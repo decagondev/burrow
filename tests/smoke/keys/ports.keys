@@ -265,5 +265,10 @@ type run /bin/alpinegaps /tmp/alpinegaps
 key ret
 wait alpinegaps: ok
 wait burrow>
+# W53-S01: mlock and VmLck, RLIMIT_MEMLOCK, overcommit_memory, pipe-max-size, cpuset (passed on the host's Linux first)
+type run /bin/alpinegaps2 --burrow
+key ret
+wait alpinegaps2: ok
+wait burrow>
 type poweroff
 key ret

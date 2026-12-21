@@ -119,6 +119,9 @@ func (t *Thread) waitChild(match func(c *Process, id int) bool, want uint64, noH
 		}
 		exited := p.childGen // closed by the next exit, stop or continue, which this scan missed
 		s.mu.Unlock()
+		if afterWaitScan != nil && found.c == nil && any && !noHang {
+			afterWaitScan(t) // tests: an event and its SIGCHLD between the scan and the wait
+		}
 		switch {
 		case found.c != nil:
 			if !keep && found.tid == 0 && found.code != cldStopped && found.code != cldContinued {
@@ -133,10 +136,21 @@ func (t *Thread) waitChild(match func(c *Process, id int) bool, want uint64, noH
 		select {
 		case <-exited:
 		case <-t.cancel():
+			// BUG-0258: a child's stop or exit wakes the waiter and sends the
+			// SIGCHLD that interrupts it at once, and select picks either.
+			// Linux looks again before it gives up, so the event is not lost
+			// to an EINTR (or a restart, with SA_RESTART).
+			if w, e := t.waitChild(match, want, true, keep); w.c != nil {
+				return w, e
+			}
 			return waited{}, -int64(syscall.EINTR)
 		}
 	}
 }
+
+// afterWaitScan, when set (tests only), runs between waitChild's scan that
+// found nothing and its wait (BUG-0258).
+var afterWaitScan func(t *Thread)
 
 // readyFor says whether c has something want asks for (s.mu held).
 func (c *Process) readyFor(want uint64) (waited, bool) {

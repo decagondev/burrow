@@ -3,11 +3,14 @@
 # runs of digits made N. A call census does not count these (W15: Qt stopped
 # on a missing file). A new entry fails `make alpine-census`; the notes say
 # which Burrow lacks and which slice adds them (not checked by a test).
+# W53-S01 added the everyday programs (WAVE-53-alpine-programs.md).
 /proc
 /proc/N
 /proc/N/cmdline
 /proc/N/exe
+/proc/N/fd
 /proc/N/maps
+/proc/N/mountinfo
 /proc/N/oom_score_adj
 /proc/N/smaps
 /proc/N/stat
@@ -16,10 +19,12 @@
 /proc/cpuinfo
 /proc/loadavg
 /proc/meminfo
+/proc/mounts
 /proc/pressure/memory
 /proc/self
 /proc/self/cgroup
 /proc/self/cmdline
+/proc/self/cpuset  # served since W53-S01 (restic)
 /proc/self/exe
 /proc/self/fd
 /proc/self/fd/N
@@ -43,21 +48,39 @@
 /proc/spl/kstat/zfs/arcstats
 /proc/stat
 /proc/sys/crypto/fips_enabled  # missing on Burrow (Firefox reads on without it)
+/proc/sys/fs/pipe-max-size  # served since W53-S01 (rclone)
 /proc/sys/kernel/overflowgid
 /proc/sys/kernel/overflowuid
 /proc/sys/kernel/pid_max
 /proc/sys/kernel/random/boot_id  # served since W52-S02 (Qt treats its absence as an error)
+/proc/sys/net/core/somaxconn  # missing on Burrow (rclone serve reads on without it)
 /proc/sys/user/max_user_namespaces
 /proc/sys/vm/memfd_noexec
+/proc/sys/vm/overcommit_memory  # served since W53-S01 (GIMP)
 /proc/tty/drivers
 /proc/uptime
 /proc/version
 /sys
 /sys/block
 /sys/bus/pci
+/sys/bus/usb/devices  # missing on Burrow (KeePassXC reads on without it)
+/sys/bus/usb/devices/N-N/busnum
+/sys/bus/usb/devices/N-N/descriptors
+/sys/bus/usb/devices/N-N/devnum
+/sys/bus/usb/devices/N-N/speed
+/sys/bus/usb/devices/usbN/busnum
+/sys/bus/usb/devices/usbN/descriptors
+/sys/bus/usb/devices/usbN/devnum
+/sys/bus/usb/devices/usbN/speed
+/sys/class/dmi/id/bios_vendor  # missing on Burrow (apk, mpv read on without it)
+/sys/class/dmi/id/board_vendor
+/sys/class/dmi/id/product_name
+/sys/class/dmi/id/sys_vendor
+/sys/dev/block/0:0/queue/rotational  # missing on Burrow (LibreOffice reads on without it)
 /sys/devices/cpu
 /sys/devices/system/cpu
 /sys/devices/system/cpu/cpuN/cache/indexN/size
+/sys/devices/system/cpu/cpuN/cache/indexN/type  # missing on Burrow (Firefox, gpg, Thunderbird read on without it)
 /sys/devices/system/cpu/cpuN/cpu_capacity
 /sys/devices/system/cpu/cpuN/cpufreq/cpuinfo_max_freq
 /sys/devices/system/cpu/cpuN/topology/core_cpus  # served since W52-S02
@@ -66,18 +89,26 @@
 /sys/devices/system/node
 /sys/devices/virtual/dmi/id/product_name  # missing on Burrow (Firefox reads on without it)
 /sys/devices/virtual/dmi/id/product_sku
+/sys/fs/cgroup/cgroup.controllers
 /sys/fs/cgroup/cpu.max
 /sys/kernel/mm/hugepages
 /sys/kernel/mm/hugepages/hugepages-1048576kB/nr_hugepages
 /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
+/sys/kernel/mm/transparent_hugepage/hpage_pmd_size
 /sys/module/user_namespace/parameters/enable
+/sys/module/zswap/parameters/enabled  # missing on Burrow (htop reads on without it)
+ioctl FIOCLEX
 ioctl FIONBIO
 ioctl FIONREAD
 ioctl SIOCGIFINDEX
 ioctl TCGETS
 ioctl TCSETS
 ioctl TCSETSW
+ioctl TIOCGPGRP
 ioctl TIOCGPTN
 ioctl TIOCGWINSZ
 ioctl TIOCLINUX
+ioctl TIOCSCTTY
+ioctl TIOCSPGRP
 ioctl TIOCSPTLCK
+ioctl TIOCSWINSZ

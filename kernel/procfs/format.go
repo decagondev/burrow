@@ -25,6 +25,7 @@ var pidFiles = []struct {
 	{"cmdline", fileMode, func(_ *FS, p *Proc) []byte { return nulList(p.Cmdline) }},
 	{"comm", fileMode, func(_ *FS, p *Proc) []byte { return []byte(p.Comm + "\n") }},
 	{"coredump_filter", 0o644, func(_ *FS, p *Proc) []byte { return []byte(fmt.Sprintf("%08x\n", p.CoredumpFilter)) }}, // W44-S05: written through kernel/proc (corepattern.go)
+	{"cpuset", fileMode, func(*FS, *Proc) []byte { return []byte("/\n") }},                                             // W53-S01: restic reads it; one cpuset, the root
 	{"environ", 0o400, func(_ *FS, p *Proc) []byte { return nulList(p.Environ) }},
 	{"gid_map", 0o644, func(_ *FS, p *Proc) []byte { return []byte(orDefault(p.GIDMap, initialIDMap)) }},           // W41-S08: written through kernel/proc (idmap.go)
 	{"loginuid", 0o644, func(_ *FS, p *Proc) []byte { return []byte(strconv.FormatUint(uint64(p.LoginUID), 10)) }}, // W37-S02: written through kernel/proc (loginuid.go)
@@ -203,6 +204,7 @@ func status(p *Proc, cpus int) string {
 	if p.State != 'Z' && !p.Kernel {
 		line("VmPeak", "%8d kB", p.SizeBytes>>10)
 		line("VmSize", "%8d kB", p.SizeBytes>>10)
+		line("VmLck", "%8d kB", p.LockedBytes>>10) // W53-S01
 		line("VmHWM", "%8d kB", p.RSSBytes>>10)
 		line("VmRSS", "%8d kB", p.RSSBytes>>10)
 		line("VmData", "%8d kB", p.DataBytes>>10) // W48-S04

@@ -1,4 +1,4 @@
-# W53 Everyday programs from Alpine  (M53)  — status: planned
+# W53 Everyday programs from Alpine  (M53)  — status: in progress
 
 Goal: the everyday programs a desktop is used for, installed with `burrow-apk` from Alpine 3.25 rather than ported one by one: office documents, PDFs and pictures, passwords and keys, files and backups, video, sound and drawing, mail, news and a calendar. Each one opens a real file in a smoke and is checked by its window's pixels, its output files or its sound, and any kernel gap it finds is fixed in the wave.
 
@@ -22,7 +22,7 @@ Design:
 - **Censuses first.** S01 runs every new program under strace on the host (`census-alpine.sh`), so each slice starts knowing its kernel gaps. A gap is fixed with Linux's semantics, host-tested and checked by a C program as W52-S02 did. A gap too large for a day is still fixed (the user's choice), and the wave's size is updated here.
 - **Nothing reaches the internet.** Everything comes from the host's mirror, test servers on the host (HTTP, ssh, SMTP), or files the test writes. A real PC against Alpine's CDN is the user's to try by hand.
 
-### [ ] W53-S01 The mirror and the census (E68.F01)
+### [x] W53-S01 The mirror and the census (E68.F01)
 - **What:**
   - The groups' packages added to `user/apk/packages.txt`, then `make apk-mirror RELOCK=1` and the cache filled on both build machines.
   - `census-alpine.sh` extended to each new program doing its test's work headless, or on Xvfb for the windowed ones.
@@ -32,6 +32,7 @@ Design:
   - `TestCensusAlpine` passes with its `later` notes.
   - W52's two Alpine smokes pass on the new lock.
   - The sizes of each group's install are written down.
+- **Done 2026-12-21:** the six groups' 31 packages in `user/apk/packages.txt` (and `ffmpeg`, the census's video maker), relocked: 579 packages, 937 MB, Firefox ESR now 153.9. `census-alpine-run.sh` makes each program do its test's work headless on files `census-alpine-work.py` writes (a PDF, an HTML letter, a CSV, an SVG, a Maildir, a feed, a calendar): zathura, mutool, feh, nsxiv, Thunar, xdg-mime, LibreOffice converting to DOCX, XLSX and PDF and its windows, ssconvert and Gnumeric, gpg making a key, signing and verifying, pass, kpcli and KeePassXC, xclip, rsync, restic's init, backup and restore, rclone and its server, mpv, Inkscape's export and window, GIMP, neomutt, msmtp, Thunderbird, newsboat and calcurse. 177 calls (17 new); 2 were missing, `mlock` and `munlock`, and are served now with `mlock2`, `mlockall` and `munlockall` (`kernel/proc/mlock.go`): an area keeps a lock mark (Burrow never pages out, so a lock is counted, not enforced), `CAP_IPC_LOCK` or `RLIMIT_MEMLOCK` (Linux's 8 MiB default, 0 refusing), `VmLck` in `status`, and fork's child starts unlocked. 108 paths and ioctls (30 new): `/proc/sys/vm/overcommit_memory` (GIMP), `/proc/sys/fs/pipe-max-size` (rclone) and `/proc/<pid>/cpuset` (restic) are served now; USB devices (KeePassXC), DMI (apk, mpv), a block queue (LibreOffice), CPU cache types (Firefox, gpg, Thunderbird), `zswap` (htop) and `net/core/somaxconn` (rclone's server) are noted as missing, each program carrying on without them. Proof: `ALPINE CENSUS PASS` and `TestCensusAlpine`; `TestMlockRanges`, `TestMlockallAndFork`, `TestMlockLimit` and `TestW53ReadOnlySysctls` on the host; `user/alpinegaps2` (11 cases) the same on the host's Linux and on Burrow in `make ports-smoke` (`cpuset` skips on a Linux built without the file, as Fedora's is); `alpine-smoke` (its apps and Firefox boots) and `alpine-demo-smoke` pass on the new lock. Each group installed alone on the image: documents and pictures 222 packages, 461 MiB; office 291, 1015 MiB; passwords and keys 130, 358 MiB; files and backup 16, 176 MiB; video, sound and drawing 295, 659 MiB; mail, news and a calendar 139, 414 MiB, so S03's root needs more than W52's 3 GiB with Firefox. Found on the way: BUG-0257 (the relock on Fedora found no package: SELinux and the bind mount), BUG-0258 (a wait missed the child event its own SIGCHLD interrupted) and BUG-0259 (W52's Alpine smoke script and four others were committed without their executable bit).
 
 ### [ ] W53-S02 Documents and pictures (E68.F02)
 - **The programs:**

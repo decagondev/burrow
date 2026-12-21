@@ -3,7 +3,9 @@ package procfs
 // vm.go - /proc/sys/vm/drop_caches (W33-S01): writing 1, 2 or 3 empties
 // the page cache, as on Linux, so a bench can time a start from the disk
 // again. Since W44-S03 mmap_min_addr too, read-only: Linux's 65536, the
-// lowest address an mmap hint is taken at (proc/mmaphint.go). The only file in /proc that takes a write; every other write,
+// lowest address an mmap hint is taken at (proc/mmaphint.go). Since
+// W53-S01 overcommit_memory, read-only 0 (heuristic), which GIMP's GEGL
+// reads. drop_caches is the only file here that takes a write; every other write,
 // mkdir or remove is EPERM. Docs: docs/04-plan/waves/WAVE-33-file-cache.md.
 
 import (
@@ -21,6 +23,7 @@ const (
 	inoVM          = inoSys + 50 // sys/vm/
 	inoDropCaches  = inoVM + 1
 	inoMmapMinAddr = inoVM + 2
+	inoOvercommit  = inoVM + 3
 	dropCachesMode = 0o644
 	dropCachesPath = "sys/vm/drop_caches"
 )
@@ -29,11 +32,13 @@ const (
 func (f *FS) vmNode(rest []string) (node, error) {
 	switch {
 	case len(rest) == 0:
-		return f.dir("vm", fsattr.Attr{Ino: inoVM}, func() []string { return []string{"drop_caches", "mmap_min_addr"} }), nil
+		return f.dir("vm", fsattr.Attr{Ino: inoVM}, func() []string { return []string{"drop_caches", "mmap_min_addr", "overcommit_memory"} }), nil
 	case len(rest) == 1 && rest[0] == "drop_caches":
 		return f.file("drop_caches", dropCachesMode, fsattr.Attr{Ino: inoDropCaches}, func() []byte { return []byte("0\n") }), nil
 	case len(rest) == 1 && rest[0] == "mmap_min_addr":
 		return f.file("mmap_min_addr", dropCachesMode, fsattr.Attr{Ino: inoMmapMinAddr}, func() []byte { return []byte("65536\n") }), nil
+	case len(rest) == 1 && rest[0] == "overcommit_memory":
+		return f.file("overcommit_memory", dropCachesMode, fsattr.Attr{Ino: inoOvercommit}, func() []byte { return []byte("0\n") }), nil
 	}
 	return node{}, fs.ErrNotExist
 }

@@ -172,7 +172,11 @@ apk add --simulate --root /tmp/r --no-cache --repositories-file /dev/null \
 def resolve(eng, image, idxdir, names):
     """[(name, version)] that apk installs for names into an empty root."""
     subprocess.run([eng, 'pull', '-q', image], check=True, stdout=subprocess.DEVNULL)
-    run = subprocess.run([eng, 'run', '--rm', '--network', 'none', '-v', idxdir + ':/idx:ro',
+    # label=disable: SELinux (Fedora) refuses a container a host directory it
+    # did not label; the bind is read-only and the container has no network
+    # (BUG-0257). Docker accepts the option too.
+    run = subprocess.run([eng, 'run', '--rm', '--network', 'none', '--security-opt', 'label=disable',
+                          '-v', idxdir + ':/idx:ro',
                           image, 'sh', '-c', RESOLVE, 'resolve'] + names, capture_output=True, text=True)
     if run.returncode != 0:
         raise MirrorError('apk could not resolve the packages:\n' + run.stdout + run.stderr)

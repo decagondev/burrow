@@ -23,6 +23,7 @@ IOCTL = re.compile(r'^\d+, ([A-Z_][A-Z0-9_]*|_IOC\([^)]*\))')
 
 def normal(path):
     path = path.rstrip('/') or '/'
+    path = re.sub(r'/\d+-\d+(?:\.\d+)*(?=/|$)', '/N-N', path)  # USB ports: /sys/bus/usb/devices/1-14 (W53-S01)
     path = re.sub(r'/\d+(?=/|$)', '/N', path)                  # /proc/1234, /fd/12
     return re.sub(r'(?<=[a-z])\d+(?=/|$)', 'N', path)         # cpu0, policy3, card1
 

@@ -126,6 +126,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 			if mem != nil {
 				o.SizeBytes, o.RSSBytes = mem.usage()
 				o.DataBytes, o.StackBytes = mem.dataStack() // W48-S04: VmData, VmStk
+				o.LockedBytes = mem.LockedBytes()           // W53-S01: VmLck
 				o.Maps = mem.maps(o.Exe, brkStart, brk)
 			}
 			o.Files = p.fds.snapshot()

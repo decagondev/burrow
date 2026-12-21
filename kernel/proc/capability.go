@@ -27,6 +27,7 @@ const (
 	capLinuxImmutable = 9
 	capNetBindService = 10
 	capNetRaw         = 13
+	capIPCLock        = 14
 	capSysChroot      = 18
 	capSysPtrace      = 19
 	capSysAdmin       = 21

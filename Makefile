@@ -734,6 +734,7 @@ keys-lint:
 	@python3 tests/regression/bug0232.py   # a line bash wraps at 80 columns is its echo
 	@python3 tests/regression/bug0239.py   # cache-demo judges a warm run by its disk reads
 	@sh tests/regression/bug0241.sh   # rdptestd's log lines whole from every thread
+	@python3 tests/regression/bug0259.py   # a script the Makefile runs by its path is executable in git
 
 # Host-testable sources: everything in common/ except serial.c (port I/O),
 # plus the pure modules of the loader and the nucleus.
@@ -843,7 +844,7 @@ mem-smoke-cache: $(BUILD)/go-busybox.img scripts/mkext2.py
 desk-smoke: $(BUILD)/go.img $(BUILD)/data.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(DATA_DRIVE)" tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/desk.txt 120 tests/smoke/keys/desk.keys
 
-ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest $(BUILD)/user/flocktest $(BUILD)/user/rtpatterns $(BUILD)/user/rtmemory $(BUILD)/user/rtsystem $(BUILD)/user/burrowfetch $(BUILD)/user/alpinegaps
+ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/user/socktest $(BUILD)/user/socknames $(BUILD)/user/ptytest $(BUILD)/user/nettest $(BUILD)/user/forkbench $(BUILD)/user/shmtest $(BUILD)/user/dynhello $(BUILD)/user/credtest $(BUILD)/user/permtest $(BUILD)/user/linktest $(BUILD)/user/waitstress $(BUILD)/user/spawntest $(BUILD)/user/proctest $(BUILD)/user/vdsotest $(BUILD)/user/randtest $(BUILD)/user/audittest $(BUILD)/user/auditctl $(BUILD)/user/captest $(BUILD)/user/seccomptest $(BUILD)/user/scload $(BUILD)/user/landlocktest $(BUILD)/user/sandboxer $(BUILD)/user/pledgetest $(BUILD)/user/aslrtest $(BUILD)/user/wxtest-needed $(BUILD)/user/mounttest $(BUILD)/user/nstest $(BUILD)/user/pidnstest $(BUILD)/user/cgtest $(BUILD)/user/cputest $(BUILD)/user/netnstest $(BUILD)/user/padtest $(BUILD)/user/xattrtest $(BUILD)/user/overlaytest $(BUILD)/user/usernstest $(BUILD)/user/flocktest $(BUILD)/user/rtpatterns $(BUILD)/user/rtmemory $(BUILD)/user/rtsystem $(BUILD)/user/burrowfetch $(BUILD)/user/alpinegaps $(BUILD)/user/alpinegaps2
 	$(BUILD)/user/startup > $(OUT)/startup-linux.log  # W14-S03: Linux answers alike
 	$(BUILD)/user/socktest > $(OUT)/socktest-linux.log  # W14-S06
 	$(BUILD)/user/socknames > $(OUT)/socknames-linux.log  # W14-S07
@@ -864,6 +865,7 @@ ports-smoke: $(BUILD)/go.img $(BUILD)/data.img $(BUILD)/user/startup $(BUILD)/us
 	$(BUILD)/user/rtsystem > $(OUT)/rtsystem-linux.log  # W44-S04: the CPUs, caches, getcpu, cgroups and signals as runtimes read them
 	$(BUILD)/user/burrowfetch --check > $(OUT)/burrowfetch-linux.log  # W51-S03: its fields as uname, sysinfo and sysconf say
 	rm -rf /tmp/alpinegaps-linux$(TMP_TAG) && $(BUILD)/user/alpinegaps /tmp/alpinegaps-linux$(TMP_TAG) > $(OUT)/alpinegaps-linux.log  # W52-S02: the calls Alpine's programs need, as Linux answers (RWF_NOAPPEND skipped before 6.9)
+	$(BUILD)/user/alpinegaps2 > $(OUT)/alpinegaps2-linux.log  # W53-S01: mlock, VmLck, RLIMIT_MEMLOCK and the files W53's programs read, as Linux answers
 	rm -rf /tmp/xattrtest-linux$(TMP_TAG) && $(BUILD)/user/xattrtest /tmp/xattrtest-linux$(TMP_TAG) > $(OUT)/xattrtest-linux.log  # W41-S02 (a tmpfs without user attributes says so and passes)
 	unshare -rm $(BUILD)/user/overlaytest /tmp/overlaytest-linux$(TMP_TAG) > $(OUT)/overlaytest-linux.log  # W41-S03: an unprivileged overlay (userxattr), Linux 5.11+
 	rm -rf /tmp/usernstest-linux$(TMP_TAG) && $(BUILD)/user/usernstest /tmp/usernstest-linux$(TMP_TAG) > $(OUT)/usernstest-linux.log  # W41-S08: the same cases as a user on Linux (as root it becomes uid 1000 first)

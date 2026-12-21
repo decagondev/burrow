@@ -131,6 +131,7 @@ func (m *Mem) forkAreasLocked() (areas []area, skip func(va uint64) bool) {
 			marked = true
 		}
 		if a.fork != forkSkip {
+			a.locked = false // fork's child inherits no mlock (W53-S01)
 			areas = append(areas, a)
 		}
 	}

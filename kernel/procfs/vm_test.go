@@ -71,3 +71,26 @@ func TestMeminfoCountsTheCache(t *testing.T) {
 		}
 	}
 }
+
+// TestW53ReadOnlySysctls: the files W53's programs read (W53-S01):
+// GIMP's overcommit_memory, rclone's pipe-max-size, restic's cpuset.
+func TestW53ReadOnlySysctls(t *testing.T) {
+	f, _ := cachedFS()
+	for name, want := range map[string]string{
+		"sys/vm/overcommit_memory": "0\n",
+		"sys/fs/pipe-max-size":     "1048576\n",
+		"self/cpuset":              "/\n",
+	} {
+		if got := read(t, f, name); got != want {
+			t.Errorf("%s reads %q, want %q", name, got, want)
+		}
+	}
+	for _, name := range []string{"sys/vm/overcommit_memory", "sys/fs/pipe-max-size"} {
+		if err := f.WriteFile(name, []byte("1"), 0, time.Time{}); !errors.Is(err, fs.ErrPermission) {
+			t.Errorf("write %s: %v, want EPERM", name, err)
+		}
+	}
+	if err := fstest.TestFS(f, "sys/fs/pipe-max-size", "sys/vm/overcommit_memory"); err != nil {
+		t.Fatal(err)
+	}
+}

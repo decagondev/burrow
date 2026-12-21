@@ -49,6 +49,7 @@ type Proc struct {
 	Umask                 uint32
 	SizeBytes, RSSBytes   uint64 // address space reserved, and pages present
 	DataBytes, StackBytes uint64 // private writable memory but the stack, and the stack (VmData, VmStk)
+	LockedBytes           uint64 // mlock'd memory (VmLck, W53-S01)
 	SigPending            uint64 // process-directed, and the main thread's
 	SigBlocked            uint64 // the main thread's mask
 	SigIgnored            uint64

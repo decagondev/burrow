@@ -117,3 +117,20 @@ func (p *Process) FireTimer(id int32) {
 	p.mu.Unlock()
 	p.timerFire(pt, gen)
 }
+
+// SetAfterWaitScan sets waitChild's hook between a scan that found nothing
+// and the wait (BUG-0258) and returns a function that clears it.
+func SetAfterWaitScan(f func(t *Thread)) (restore func()) {
+	afterWaitScan = f
+	return func() { afterWaitScan = nil }
+}
+
+// SignalWoken says whether a signal has interrupted t's blocking calls.
+func SignalWoken(t *Thread) bool {
+	select {
+	case <-t.cancel():
+		return true
+	default:
+		return false
+	}
+}

@@ -6,7 +6,9 @@
 # apk adds user/apk/packages.txt, then mc, htop, ncdu, mousepad, galculator,
 # ristretto, qterminal, qalculate-qt, xdpyinfo, mpg123, aplay, sox's play,
 # amixer and Firefox ESR (headless and in a window) run under strace
-# (tests/regression/census-alpine-run.sh). Compares the calls' names with
+# (tests/regression/census-alpine-run.sh); since W53-S01 also each W53
+# group's programs doing their test's work on the files
+# tests/regression/census-alpine-work.py writes. Compares the calls' names with
 # tests/regression/census-alpine.txt and the /proc and /sys paths and
 # ioctl requests (tests/regression/census-files.py) with
 # census-alpine-files.txt:
@@ -36,6 +38,7 @@ WORK="$(mktemp -d /tmp/burrow-alpine-census.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/out"
 cp tests/regression/census-alpine-run.sh user/apk/packages.txt "$WORK/"
+python3 tests/regression/census-alpine-work.py "$WORK"
 printf '<html><body style="background:#2040c0"><h1>burrow census</h1></body></html>\n' > "$WORK/page.html"
 python3 - "$WORK/red.png" <<'EOF'
 import struct, sys, zlib
@@ -47,18 +50,21 @@ open(sys.argv[1], 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack(
 EOF
 
 OUT="$B/census-alpine.out"
-"$ENGINE" run --rm --network none --security-opt seccomp=unconfined --cap-add SYS_PTRACE --shm-size 1g \
+"$ENGINE" run --rm --network none --security-opt seccomp=unconfined --security-opt label=disable --cap-add SYS_PTRACE --shm-size 1g \
   -v "$CACHE:/mirror:ro" -v "$WORK:/work:ro" -v "$WORK/out:/out" "$IMAGE" sh /work/census-alpine-run.sh > "$OUT" 2>&1 \
   || { echo "ALPINE CENSUS FAIL: the container failed:"; tail -20 "$OUT"; exit 1; }
 grep -a '^ac: ' "$OUT"
 grep -q '^ac: apk exit 0$' "$OUT" || { echo "ALPINE CENSUS FAIL: apk did not install the list from the mirror:"; tail -20 "$WORK/out/apk.stdout"; exit 1; }
 grep -q '^ac: done$' "$OUT" || { echo "ALPINE CENSUS FAIL: the steps did not finish"; exit 1; }
 [ -s "$WORK/out/ff.png" ] || { echo "ALPINE CENSUS FAIL: Firefox wrote no screenshot:"; tail "$WORK/out/ffheadless.stdout"; exit 1; }
-for n in mc htop ncdu mousepad galculator ristretto qterminal qalculate xdpyinfo mpg123 aplay play amixer ffwindow; do
+for n in mc htop ncdu mousepad galculator ristretto qterminal qalculate xdpyinfo mpg123 aplay play amixer ffwindow \
+         zathura mutool nsxiv feh thunar sodocx soxlsx sopdf writer calc ssconvert gnumeric gpggen gpgsign pass kpcli \
+         keepassxc rsync resticinit resticbackup resticrestore rclone mpv inkscape inkscapewin gimp neomutt msmtp \
+         thunderbird newsboat calimport calquery; do
   [ -s "$WORK/out/$n.strace" ] || { echo "ALPINE CENSUS FAIL: no trace of $n"; exit 1; }
 done
-rm -f "$B"/census-alpine-*.strace   # kept in build/ to read after a failure
-for f in "$WORK"/out/*.strace; do cp "$f" "$B/census-alpine-$(basename "$f")"; done
+rm -f "$B"/census-alpine-*.strace "$B"/census-alpine-*.stdout   # kept in build/ to read after a failure
+for f in "$WORK"/out/*.strace "$WORK"/out/*.stdout; do cp "$f" "$B/census-alpine-$(basename "$f")"; done
 
 for f in "$WORK"/out/*.strace; do python3 tests/regression/census-own.py "$f" /; done | sort -u > "$B/census-alpine.seen"
 { grep -v '^#' "$EXPECT" || true; } | awk 'NF {print $1}' | sort -u > "$B/census-alpine.expected"
