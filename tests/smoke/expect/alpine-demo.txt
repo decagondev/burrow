@@ -1,0 +1,27 @@
+# Ordered markers for the M52 demo (W52-S07, make alpine-demo-smoke;
+# tests/smoke/keys/alpine-demo.keys, tests/smoke/alpine-demo-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: htop up
+alpine: btop up
+alpine: terminals up
+alpine: btop closed
+alpine: htop closed
+alpine: ristretto up
+alpine: qterminal up
+alpine: tiled up
+alpine: qterminal closed
+alpine: ristretto closed
+alpine: mp3 made
+alpine: mpg123 played
+alpine: firefox up
+alpine: firefox closed
+alpine: exported
+alpine: qterminal from dmenu up
+alpine: release 3.25
+alpine: no BadAccess
+alpine: removed
+alpine: space back
+alpine: session done
+burrow> poweroff

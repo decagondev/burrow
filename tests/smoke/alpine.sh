@@ -18,9 +18,16 @@
 # script page over HTTP and HTTPS (a certificate for 10.0.2.2; its CA in
 # the home), and after the boot Firefox's headless PNG, copied off the
 # root, must match tests/smoke/expect/alpine-firefox-headless.screen.
+# With ALPINE_PART=demo (S07, make alpine-demo-smoke: the M52 demo) the
+# session is tests/smoke/alpine-demo-session.sh with keys/alpine-demo.keys
+# and expect/alpine-demo.txt, the host serves the HTTP pages, the
+# .xinitrc puts ~/.local/bin first in dwm's PATH (dmenu finds a launcher
+# burrow-apk exported there), and after the boot mpg123's tone must be
+# heard once and e2fsck must accept the root. QEMU_MORE adds drives (the
+# demo's DEVDATA, for btop).
 # Never reaches the internet.
 # Usage: tests/smoke/alpine.sh <img> <root.img> <x11-data.img> <pod-data.img> [timeout]
-# Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S04, S05, S06).
+# Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S04..S07).
 set -euo pipefail
 IMG="$1" ROOT="$2" X11="$3" DATA="$4" TIMEOUT="${5:-2400}"
 W="${SMOKE_OUT:-build}"; mkdir -p "$W"
@@ -62,6 +69,18 @@ open(sys.argv[1], 'wb').write(b'RIFF' + struct.pack('<I', 36 + len(frames)) + b'
 EOF
 printf 'a note from Burrow\n' > "$D/note.txt"
 cp "$SESSION" "$D/session.sh"
+XINITRC='sh ~/session.sh > /dev/tty1 2>&1 &\nexec dwm\n'
+if [ "$PART" = demo ]; then
+  SESSION=${ALPINE_SESSION:-tests/smoke/alpine-demo-session.sh} EXPECT=tests/smoke/expect/alpine-demo.txt
+  HOMEFILES="session.sh .xinitrc red.png tone.wav"
+  XINITRC='export PATH=$HOME/.local/bin:$PATH\nsh ~/session.sh > /dev/tty1 2>&1 &\nexec dwm\n'
+  python3 tests/smoke/browser-pages.py "$D/www"
+  HP=$(free_port)
+  python3 -m http.server "$HP" --bind 127.0.0.1 --directory "$D/www" > "$W/alpine-www.log" 2>&1 &
+  SERVERS=$!
+  sed "s/@PORT@/$HP/g" "$SESSION" > "$D/session.sh"
+  KEYS=${ALPINE_KEYS:-tests/smoke/keys/alpine-demo.keys}
+fi
 if [ "$PART" = firefox ]; then
   SESSION=${ALPINE_SESSION:-tests/smoke/alpine-firefox-session.sh} EXPECT=tests/smoke/expect/alpine-firefox.txt
   HOMEFILES="session.sh .xinitrc ca.pem"
@@ -85,7 +104,7 @@ if [ "$PART" = firefox ]; then
   sed "s/@PORT@/$HP/g; s/@TLSPORT@/$TP/g" "${ALPINE_KEYS:-tests/smoke/keys/alpine-firefox.keys}" > "$W/alpine-firefox.keys"
   KEYS="$W/alpine-firefox.keys"
 fi
-printf 'sh ~/session.sh > /dev/tty1 2>&1 &\nexec dwm\n' > "$D/.xinitrc"
+printf "$XINITRC" > "$D/.xinitrc"
 {
   printf 'rm /etc/burrow-apk.conf\nrm /etc/pod-registry\nwrite %s /etc/burrow-apk.conf\nsif /etc/burrow-apk.conf mode 0100644\nwrite %s /etc/pod-registry\n' "$D/burrow-apk.conf" "$D/registry"
   for f in $HOMEFILES; do
@@ -109,6 +128,13 @@ if [ "$PART" = firefox ]; then
   echo "ALPINE FIREFOX PASS (headless screenshot: the script ran)"
   PATH="$PATH:/usr/sbin:/sbin" e2fsck -fn "$ROOT" >/dev/null || { echo "ALPINE DISK FAIL: e2fsck rejects $ROOT"; exit 1; }
   echo "ALPINE DISK PASS (e2fsck after Firefox)"
+  exit 0
+fi
+if [ "$PART" = demo ]; then
+  python3 tests/smoke/checkwav.py "$WAV" tones 1 || { echo "ALPINE DEMO FAIL: mpg123's tone not heard"; exit 1; }
+  echo "ALPINE DEMO SOUND PASS (mpg123 heard)"
+  PATH="$PATH:/usr/sbin:/sbin" e2fsck -fn "$ROOT" >/dev/null || { echo "ALPINE DISK FAIL: e2fsck rejects $ROOT"; exit 1; }
+  echo "ALPINE DISK PASS (e2fsck after the demo)"
   exit 0
 fi
 python3 tests/smoke/checkwav.py "$WAV" tones 3 || { echo "ALPINE SOUND FAIL: mpg123, aplay and play's tones not all heard"; exit 1; }

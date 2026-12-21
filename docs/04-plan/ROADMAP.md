@@ -56,7 +56,7 @@
 | M49 | Remote desktop | FreeRDP on Burrow logs in to an RDP server in a dwm window and full-screen on the console, with the clipboard, a shared folder and the remote sound; single Windows programs as their own windows (done in QEMU 2026-12-15, a RemoteApp too; the E73 and RemoteApp against real Windows by hand; E44; `waves/WAVE-49-rdp.md`) | W49 |
 | M50 | Everyday basics | local time in a chosen zone from the network and kept in the PC's clock, cron and log rotation, and in dwm copy and paste, screenshots, a screen lock, notifications and a status bar (done 2026-12-16, E48, E64, E49; `waves/WAVE-50-everyday-basics.md`) | W50 |
 | M51 | Quality of life | the monitor's native resolution with a scaled font, scrollback on the screen console, the last five boots' logs on the root, Doom in X keeping the keyboard, `burrowfetch` and btop (done 2026-12-17, E32; `waves/WAVE-51-quality-of-life.md`) | W51 |
-| M52 | Alpine's programs | `burrow-apk` makes an Alpine 3.25 container sharing the home, the X socket, shared memory and `/dev/dsp`; a terminal program in st, GTK and Qt windows in dwm and sound from Alpine's packages, from a mirror on the host; Firefox ESR tried and written down (planned 2026-12-18, E53; `waves/WAVE-52-alpine-containers.md`) | W52 |
+| M52 | Alpine's programs | `burrow-apk` makes an Alpine 3.25 container sharing the home, the X socket, shared memory and `/dev/dsp`; a terminal program in st, GTK and Qt windows in dwm and sound from Alpine's packages, from a mirror on the host; Firefox ESR tried and written down; `make alpine-demo-smoke` (done 2026-12-21, E53; `waves/WAVE-52-alpine-containers.md`, `docs/06-guides/ALPINE.md`) | W52 |
 
 ```mermaid
 flowchart TB
@@ -80,8 +80,7 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51 done;
-    class W52 next;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52 done;
     class X later;
 ```
 

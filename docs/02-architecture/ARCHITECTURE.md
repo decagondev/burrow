@@ -1180,6 +1180,18 @@ W51 gathered E32's small things a user notices every day.
 
 `make qol-demo-smoke` (M51) boots go-unix-native-uefi.img under OVMF on q35 with QEMU's EDID saying 1600x900: burrowfetch, 300 lines scrolled back, btop killing a busy loop on the console and in st, Doom from st holding the keyboard, a restart by root and the first boot's log read after it.
 
+### 7.37 Alpine's packages in a container (Wave 52)
+
+W52 gave Burrow a distribution's packages without porting each one: Alpine 3.25's musl programs run in a long-lived rootless podman container (W41), as distrobox runs them on Linux. The guide is `docs/06-guides/ALPINE.md`.
+
+- **The mirror and the census** (S01): `alpine325` is pinned by digest in `scripts/pod-images.py`; `scripts/apk-mirror.py` keeps a checked cache of the packages its lock names (`apk-mirror.lock`, 266 packages), and the tests serve it from the host (`tests/smoke/apk-mirror.py`), so no boot reaches the internet. `make alpine-census` runs Alpine's programs under strace on the host and lists their calls (`census-alpine.txt`, `TestCensusAlpine`).
+- **The kernel's gaps** (S02): `openat2` with its resolve flags (`kernel/vfs/resolveflags.go`), `mount_setattr`, `fchmodat2`, `preadv2`/`pwritev2`, SysV ids that MIT-SHM's check can trust, and others (`user/alpinegaps`, run on Linux and Burrow alike).
+- **`burrow-apk` and keep-id** (S03): `user/pod/burrow-apk` (a shell script on PODDATA) makes the container with `--userns=keep-id`; `burrow-oci` makes the user namespace in the init's one clone and writes its maps from outside. The user inside is the user outside, with the home, the X socket, the host's IPC namespace and `/dev/dsp` shared in.
+- **GTK, Qt and sound** (S04, S05): Alpine's ristretto (with glycin's bubblewrap sandbox), mousepad, galculator, qterminal and qalculate-qt in dwm, and mpg123, aplay and sox through OSS and ALSA's `pcm_oss`. Sixteen kernel bugs fell out of S04 alone, among them descriptors dying across `pivot_root` and a detached unmount (BUG-0229), memfd seals and a private mapping of a closed memfd (BUG-0230, BUG-0233), and an overlay lookup that walked every layer per component (BUG-0235).
+- **Firefox ESR** (S06): headless and windowed, HTTPS with a test CA, a restored session, under W^X: burrow-apk turns on Firefox's `content_process_write_protect_code`, so its JIT never asks for writable and executable memory at once. The user GS base is kept per thread (BUG-0245, `struct uregs` 680 bytes); `recvmmsg`/`sendmmsg` and gVisor's UDP error queue serve pasta (BUG-0249, BUG-0250); and a detached unmount in one mount namespace no longer renames descriptions held in another, which had left Firefox's profile lock behind (BUG-0252).
+
+`make alpine-demo-smoke` (M52) runs the whole story on a fresh root: htop in st beside Burrow's own btop, ristretto and qterminal tiled in dwm, mpg123's tone heard in QEMU's recording, Firefox on the host's page, qterminal exported and started from dmenu, and `burrow-apk rm` giving the space back.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

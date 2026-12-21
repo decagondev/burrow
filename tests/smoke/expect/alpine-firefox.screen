@@ -4,7 +4,10 @@
 # dwm's bar above it; the long page in a second tab, scrolled to its orange
 # end, the first tab's label in grey left of the selected one's white; and
 # the same after Firefox was closed and started again on its profile (the
-# session restored both tabs). Append-only.
+# session restored both tabs). Append-only. BUG-0256: the selected tab's
+# white was checked at (380,44), two pixels past its label's end, and on one
+# CPU Firefox drew the label 8 pixels further right; it is checked at
+# (450,36), clear of the label.
 size  build/screen-alpine-ff-secure.ppm 1024 768
 pixel build/screen-alpine-ff-secure.ppm 600 11 #005577
 pixel build/screen-alpine-ff-secure.ppm 500 200 #208080
@@ -13,8 +16,8 @@ size  build/screen-alpine-ff-long.ppm 1024 768
 pixel build/screen-alpine-ff-long.ppm 500 400 #f08010
 pixel build/screen-alpine-ff-long.ppm 900 700 #f08010
 pixel build/screen-alpine-ff-long.ppm 150 44 #69696d
-pixel build/screen-alpine-ff-long.ppm 380 44 #ffffff
+pixel build/screen-alpine-ff-long.ppm 450 36 #ffffff
 size  build/screen-alpine-ff-restored.ppm 1024 768
 pixel build/screen-alpine-ff-restored.ppm 500 400 #f08010
 pixel build/screen-alpine-ff-restored.ppm 150 44 #69696d
-pixel build/screen-alpine-ff-restored.ppm 380 44 #ffffff
+pixel build/screen-alpine-ff-restored.ppm 450 36 #ffffff

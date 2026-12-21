@@ -31,6 +31,20 @@ flowchart LR
 
 ## Open
 
+### BUG-0255: a traced process's execve of a set-id program still gains its ids (open)
+- Found: 2026-12-21, reading the code for the owner's question about sudo (W52, not yet seen in a run).
+- Severity: major if a test confirms it (a user's own tracer would control a root process).
+- Symptom: none seen yet. `execCred` (`kernel/proc/exec.go`) applies the set-uid and set-gid bits whatever the caller's tracing; `p.undumpable` only refuses tracers that attach after the execve (`ptrace.go`'s `dumpable`). A child that calls `PTRACE_TRACEME` and then runs `/bin/su` (busybox, set-uid root) would stay traced by its unprivileged parent, which could rewrite its registers and memory.
+- Root cause: Linux's `LSM_UNSAFE_PTRACE` has no counterpart: when a tracer without `CAP_SYS_PTRACE` over the new credentials is attached, Linux's `bprm_fill_uid`/`cap_bprm_creds_from_file` ignore the set-id bits and file capabilities.
+- Next: a `kernel/proc` host test (traced child execs a set-uid file and its euid must stay the caller's), seen failing, then the check in `execCred` for every thread's tracer.
+
+### BUG-0254: execve stats the program's path again after opening it (open)
+- Found: 2026-12-21, reading the code for the owner's question about sudo (W52, not yet seen in a run).
+- Severity: latent (`linkat`'s protected_hardlinks stops the plain way to get someone else's set-uid file under a name the caller controls; no exploit is known).
+- Symptom: none seen. `execve` opens the program with `openProgram` (`kernel/proc/exec.go`) and later `execCred` takes the set-id bits and owner from `fs.Stat` of the same path, so a rename between the two would run one file's code with another's ids.
+- Root cause: credentials come from the path, not from the open file, as Linux's `bprm_fill_uid` takes them from `bprm->file`'s inode.
+- Next: take the mode and owner from the opened file (`prog`'s stat) and pass them to `execCred`; a host test that swaps the path between the open and the credentials (a hook), seen failing first.
+
 ### BUG-0253: Firefox's content processes in a container are not in user namespaces of their own (open)
 - Found: 2026-12-21, W52-S06's Firefox smoke: of Firefox ESR's 12 content processes in burrow's keep-id Alpine container, all ran under seccomp (`Seccomp: 2`) and none had a `/proc/<pid>/ns/user` other than the main process's, though Firefox's Linux sandbox puts them in user, pid and network namespaces of their own where it can. They did unshare their mount namespace and pivot (BUG-0252 shows it).
 - Severity: minor (the content processes are still under seccomp-bpf and the container's own namespaces; Firefox ran without any `MOZ_DISABLE_*` fallback).
@@ -915,6 +929,14 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0256: alpine-firefox.screen checked the selected tab's white two pixels past its label
+- Found: 2026-12-21, W52's wave-end suite (`test-par FULL=1` on the Alienware): `1/alpine-smoke`'s Firefox boot failed `build/screen-alpine-ff-long.ppm: pixel (380,44) is #323237, want #ffffff`; every marker passed, and the screendump showed the long page scrolled to its end as it should. The same check had passed on one CPU and on four in S06's runs.
+- Severity: minor (a test's own check; nothing wrong in Burrow or Firefox).
+- Root cause: the pixel meant to show the selected tab's white background sat two pixels past the end of its label "A long page", and on this one-CPU run Firefox drew the label 8 pixels further right than on four CPUs, so the check landed on the label's last letter. Where Firefox places a tab's title depends on its state at that moment (an icon slot shown or not), which a test cannot fix.
+- Fix: `tests/smoke/expect/alpine-firefox.screen` checks the selected tab's white at (450,36) in the long and restored screendumps, clear of the label; the file's header says why (an expect file is append-only, so the change is written down, not made quietly).
+- Test: the failing run's screendumps (`build/par/1/alpine-smoke/`) fail the old file and pass the new one (13 checks); the new pixel is white on both CPU counts' long and restored dumps.
+- Lesson: a pixel check for a background belongs well inside it, not beside text that can move.
 
 ### BUG-0252: Firefox reopened on its profile said "Close Firefox": a namespace's detach renamed another's open file, and its lock outlived it
 - Found: 2026-12-21, W52-S06's Firefox smoke: Firefox closed (exit 0), and the next Firefox on the same profile showed its "Close Firefox" dialog (the profile is in use) and wrote `Telemetry.FailedProfileLocks.txt`. The lock link's process was gone (`kill -0`: no such process); a SysRq dump, which now lists record locks, showed write locks on `.ffprof/.parentlock` and `/tmp/firefox-esr/.parentlock` still owned by the first Firefox's pid. A trace of the locks showed the description's path change from `home/burrow/.ffprof/.parentlock` to `detached20/home/burrow/.ffprof/.parentlock` while Firefox ran, so its exit dropped its locks on a path they were not kept at.

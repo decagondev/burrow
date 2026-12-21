@@ -1,0 +1,22 @@
+# The M52 demo (W52-S07, tests/smoke/keys/alpine-demo.keys): Burrow's btop
+# (the newest st, so dwm's master) on the left, its cpu box's grey-green
+# border drawn, and Alpine's htop on the right with its cyan function-key
+# bar along the bottom (the same at any CPU count); ristretto and
+# qterminal tiled in dwm, qterminal (the newest, so dwm's master) on the
+# left with its grey menu bar over its black terminal, ristretto's red PNG
+# on the right, dwm's bar above both; Firefox on the host's test page, its
+# green box and red image on white under dwm's bar. Append-only.
+size  build/screen-alpine-demo-terminals.ppm 1024 768
+pixel build/screen-alpine-demo-terminals.ppm 600 11 #005577
+pixel build/screen-alpine-demo-terminals.ppm 250 264 #485c4b
+pixel build/screen-alpine-demo-terminals.ppm 700 758 #008181
+size  build/screen-alpine-demo-tiled.ppm 1024 768
+pixel build/screen-alpine-demo-tiled.ppm 600 11 #005577
+pixel build/screen-alpine-demo-tiled.ppm 300 30 #efefef
+pixel build/screen-alpine-demo-tiled.ppm 300 400 #000000
+pixel build/screen-alpine-demo-tiled.ppm 800 400 #ff0000
+size  build/screen-alpine-demo-firefox.ppm 1024 768
+pixel build/screen-alpine-demo-firefox.ppm 600 11 #005577
+pixel build/screen-alpine-demo-firefox.ppm 150 290 #20a040
+pixel build/screen-alpine-demo-firefox.ppm 50 370 #d03030
+pixel build/screen-alpine-demo-firefox.ppm 600 500 #ffffff

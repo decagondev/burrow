@@ -2,6 +2,8 @@
 
 Burrow runs OCI containers with real podman: images pulled from a registry, unpacked into the kernel's overlayfs, started by Burrow's own OCI runtime (`burrow-oci`), networked by netavark through the kernel's nftables, and run by root or by an ordinary user in a user namespace. podman's commands work as on Linux; this guide says what is Burrow's and where it differs. The design is in [ADR-0019](../03-decisions/ADR-0019-containers.md) and ARCHITECTURE.md §7.26, the wave in [WAVE-41](../04-plan/waves/WAVE-41-oci-podman.md). Containers are built from the pieces [JAILS.md](JAILS.md) describes, and [SANDBOXING.md](SANDBOXING.md)'s seccomp profiles apply to them.
 
+For Alpine's packages as everyday programs (a long-lived keep-id container that shares the home, X and sound, driven by `burrow-apk`), see [ALPINE.md](ALPINE.md) (W52).
+
 ## 1. Getting podman
 
 ```sh

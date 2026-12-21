@@ -490,13 +490,13 @@ Why: small C programs over the X libraries `make x11` already builds, each a thi
 - Later: LibreOffice (far bigger: Java optional, a huge build).
 
 ## E53 Alpine's packages in a container
-*Exit: `apk add` from Alpine's repositories installs a program into a container and it runs on Burrow, a graphical one in dwm through the X socket.* [W52, chosen after W51 (the user, 2026-12-18): `docs/04-plan/waves/WAVE-52-alpine-containers.md`, about 7 slices; added 2026-12-13]
+*Exit: `apk add` from Alpine's repositories installs a program into a container and it runs on Burrow, a graphical one in dwm through the X socket.* [W52, done 2026-12-21 (`docs/06-guides/ALPINE.md`); chosen after W51 (the user, 2026-12-18): `docs/04-plan/waves/WAVE-52-alpine-containers.md`, about 7 slices; added 2026-12-13]
 
 Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine containers under podman. With the X socket and sound shared into a container, thousands of programs come within reach without a port each, possibly a browser long before a native Firefox. The work is the kernel gaps each program's census finds.
 
-- [ ] E53.F01 As a user, I want a `burrow-apk` helper (a podman container from a pinned Alpine image with `/tmp/.X11-unix`, `/dev/dsp`, `/dev/shm` and the home bound in, as distrobox does on Linux) that installs and runs a package, so that Alpine's programs run beside Burrow's own.
-- [ ] E53.F02 As a user, I want a list of Alpine programs run through it by a smoke (a terminal one, a GTK one, a Qt one, one with sound), each census on the host first and any gap fixed or named, so that the route is proved and its limits known.
-- [ ] E53.F03 As a user, I want Firefox ESR from Alpine tried this way, with what works and what does not written down, so that the native Firefox port's priority is decided on facts.
+- [x] E53.F01 As a user, I want a `burrow-apk` helper (a podman container from a pinned Alpine image with `/tmp/.X11-unix`, `/dev/dsp`, `/dev/shm` and the home bound in, as distrobox does on Linux) that installs and runs a package, so that Alpine's programs run beside Burrow's own.
+- [x] E53.F02 As a user, I want a list of Alpine programs run through it by a smoke (a terminal one, a GTK one, a Qt one, one with sound), each census on the host first and any gap fixed or named, so that the route is proved and its limits known.
+- [x] E53.F03 As a user, I want Firefox ESR from Alpine tried this way, with what works and what does not written down, so that the native Firefox port's priority is decided on facts.
 
 ## E54 Files across machines
 *Exit: files copied, backed up and kept in sync with other machines and cloud storage from Burrow.* [unscheduled (the user, 2026-12-13); about 2-3 slices]

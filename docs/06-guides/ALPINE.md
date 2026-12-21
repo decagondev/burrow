@@ -2,7 +2,61 @@
 
 Burrow runs Alpine Linux's packages in a long-lived rootless container, as distrobox does on Linux: `burrow-apk` makes one per name from the pinned Alpine 3.25 image, with the user inside being the user outside (podman's `--userns=keep-id`), their home, the X socket, shared memory and `/dev/dsp` shared in. apk installs as the container's root; programs run as the user, on Burrow's dwm and Xorg. The wave is [WAVE-52](../04-plan/waves/WAVE-52-alpine-containers.md); containers themselves are [CONTAINERS.md](CONTAINERS.md).
 
-This guide grows with the wave: setting up, the subcommands, what is shared and the limits come with W52-S07. This first part is Firefox (S06).
+```mermaid
+flowchart LR
+    U["burrow (uid 1000)"] -->|burrow-apk run| C["container 'alpine'<br/>Alpine 3.25, keep-id: uid 1000 inside"]
+    C -->|"X socket, MIT-SHM (host IPC)"| X["Burrow's Xorg + dwm"]
+    C -->|"/dev/dsp, /dev/mixer"| S["Burrow's OSS"]
+    C -->|"$HOME bind"| H["/home/burrow"]
+    C -->|"pasta"| N["the network"]
+    A["burrow-apk add"] -->|"apk as the container's root"| C
+```
+
+## Setting up
+
+Burrow needs its podman disk (PODDATA, `make podman`; `/opt/pod`), a root it can write (ext2, `make run-unix`'s kind) and, for windows, the X disk. Then, as an ordinary user:
+
+```sh
+burrow-apk create                  # pull the pinned image, make and start the container
+burrow-apk add htop qterminal      # apk add, as the container's root
+burrow-apk run htop                # as you, in the current directory
+burrow-apk export qterminal        # ~/.local/bin/qterminal starts it from the shell or dmenu
+burrow-apk rm                      # the container and everything installed in it
+```
+
+The settings are `/etc/burrow-apk.conf`, else `/opt/pod/etc/burrow-apk.conf`, in shell syntax: `IMAGE` (Alpine 3.25, pinned by its amd64 digest), `REPOS` (written to the container's `/etc/apk/repositories`) and `PULL_FLAGS`. The shipped file names Docker Hub and Alpine's CDN (`dl-cdn.alpinelinux.org`); the tests name a registry and a mirror on the host instead (`tests/smoke/oci-registry.py`, `apk-mirror.py`) and never reach the internet. `BURROW_APK_NAME` names a second container (the default is `alpine`). A real PC with a network reaches the CDN as any Alpine machine does; that path is not in the suite, and a stable branch keeps only each package's newest build, so what it installs is newer than what the tests pinned.
+
+## The subcommands
+
+| | does | as |
+|---|---|---|
+| `create` | pulls `IMAGE`, makes the container (`--userns=keep-id --ipc=host --init`, the home, X socket, `XDG_RUNTIME_DIR` and sound devices bound in), writes the repositories and an `asound.conf` for OSS, gives the user `/bin/sh` if keep-id copied a shell Alpine lacks | podman, rootless |
+| `add`, `del`, `search`, `upgrade`, `info` | apk with those arguments, then Firefox's W^X preference if Firefox is there | the container's root |
+| `run PROGRAM [args]` | the program in the current directory with `DISPLAY`, `TERM`, `LANG`; a GUI program gets its own `dbus-run-session` when Alpine has one | the user |
+| `export PROGRAM` | a two-line launcher in `~/.local/bin` that runs `burrow-apk run PROGRAM` | the user |
+| `rm` | `podman rm -f`: the container and its packages; the image stays, as podman keeps it | podman |
+
+Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk` only touches containers it labelled itself, and never runs apk as the user.
+
+## What is shared, and why
+
+- **The user.** `--userns=keep-id` makes uid 1000 inside the container uid 1000 outside, so files written in the home are the user's own and Xorg's MIT-SHM check sees the same ids on both sides.
+- **The home**, bound at the same path: documents, dotfiles and profiles are the user's, whatever program writes them, and survive `burrow-apk rm`.
+- **The X socket** (`/tmp/.X11-unix`) and **the host's IPC namespace** (`--ipc=host`): windows go to Burrow's Xorg through the real socket, and images through MIT-SHM rather than over the socket.
+- **`/dev/dsp` and `/dev/mixer`**: OSS directly (mpg123's `-o oss`) and ALSA through `alsa-plugins`' `pcm_oss` and `ctl_oss` (aplay, sox, amixer).
+- **Not shared:** `/usr`, `/etc` and the rest of Burrow's root. Alpine's libraries never shadow Burrow's, and Alpine's programs never run outside the container.
+
+## Limits
+
+- **x86_64 only.** The image is pinned by its amd64 digest; Burrow is x86-64.
+- **One sound opener.** `/dev/dsp` serves one program at a time; a second gets `EBUSY` at once (aplay says "Resource busy", mpg123 "Can't open default sound device"). There is no PulseAudio or PipeWire to mix them.
+- **No GPU.** Burrow has no GPU driver (E41), so every program draws in software.
+- **Alpine moves on.** See Setting up: a fresh machine without the test cache gets newer builds than the tests pinned, and a new build can make a call Burrow lacks; `make alpine-census` is how such a call is found.
+- **Not tried:** Flatpak, Wayland, other distributions (Debian's and Fedora's programs are glibc ones and would need their own census).
+
+## The M52 demo
+
+`make alpine-demo-smoke` (W52-S07) runs the whole story on a fresh root: the container, then htop, ristretto, qterminal, mpg123 and Firefox ESR from the host's mirror; htop in st beside Burrow's own btop; ristretto and qterminal tiled in dwm; a tone through mpg123, heard in QEMU's recording; Firefox on the host's page; qterminal exported and started from dmenu; and `burrow-apk rm`, after which the root's used space is back where it was before the packages. `make alpine-smoke` tests each GTK and Qt program, sound and Firefox in more depth.
 
 ## Firefox ESR
 

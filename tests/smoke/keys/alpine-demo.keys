@@ -1,0 +1,64 @@
+# The M52 demo (W52-S07, make alpine-demo-smoke; tests/smoke/alpine.sh with
+# ALPINE_PART=demo): burrow logs in and types `startx; exit`; ~/.xinitrc
+# starts ~/session.sh beside dwm (tests/smoke/alpine-demo-session.sh, its
+# lines on /dev/tty1). Here: a screendump of htop in st beside btop, then q
+# to each; a screendump of ristretto and qterminal tiled, exit typed into
+# qterminal and Alt+Shift+C for ristretto; a screendump of Firefox on the
+# host's page and Alt+Shift+C; then dmenu (Alt+P) starts the exported
+# qterminal, whose shell writes Alpine's release into the home. Pixels:
+# tests/smoke/expect/alpine-demo.screen. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: packages take
+wait alpine: terminals up
+sleep 8
+screendump build/screen-alpine-demo-terminals.ppm
+# echocheck: off (typed into X)
+key q
+wait alpine: btop closed
+sleep 2
+key q
+wait alpine: htop closed
+wait alpine: tiled up
+sleep 6
+screendump build/screen-alpine-demo-tiled.ppm
+# keyslint: typed into X
+type exit
+key ret
+wait alpine: qterminal closed
+sleep 2
+key alt-shift-c
+wait alpine: ristretto closed
+wait alpine: firefox up
+sleep 10
+screendump build/screen-alpine-demo-firefox.ppm
+key alt-shift-c
+wait alpine: firefox closed
+wait alpine: exported
+sleep 2
+key alt-p
+sleep 3
+# keyslint: typed into X
+type qterminal
+key ret
+wait alpine: qterminal from dmenu up
+sleep 6
+# keyslint: typed into X
+type cat /etc/alpine-release > ~/release.txt; exit
+key ret
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret
