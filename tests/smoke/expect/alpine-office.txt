@@ -1,0 +1,21 @@
+# Ordered markers for alpine-programs-smoke's office part (W53-S03,
+# tests/smoke/keys/alpine-office.keys, tests/smoke/alpine-office-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: letter converted to pdf
+alpine: pdf text read
+alpine: sheet converted to csv
+alpine: libreoffice total 42
+alpine: ssconvert total 42
+alpine: profile set
+alpine: writer up
+alpine: writer closed
+alpine: calc up
+alpine: calc closed
+alpine: calc saved 84
+alpine: gnumeric up
+alpine: gnumeric closed
+alpine: no BadAccess
+alpine: session done
+burrow> poweroff

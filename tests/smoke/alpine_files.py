@@ -9,14 +9,20 @@ can predict:
         wall.png   1024x768 of #2e8b57, feh's wallpaper
         pic1..4.png 320x240 each of red, green, blue and yellow, nsxiv's
                    thumbnails
+  office letter.docx a title, a paragraph shaded #d02020 and a line of
+                   text, as minimal OOXML (W53-S03)
+        sheet.xlsx item/amount rows 20 and 22 and total =B2+B3 with no
+                   cached value, so a program must compute 42
 
 Never writes outside the directory it is given.
 Usage: alpine_files.py <part> <dir>
-Docs: docs/04-plan/waves/WAVE-53-alpine-programs.md (S02).
+Docs: docs/04-plan/waves/WAVE-53-alpine-programs.md (S02, S03).
 """
+import io
 import os
 import struct
 import sys
+import zipfile
 import zlib
 
 PAGE_W, PAGE_H = 612, 792  # US letter in points
@@ -72,7 +78,66 @@ def docs():
     return files
 
 
-PARTS = {'docs': docs}
+CT = 'http://schemas.openxmlformats.org/package/2006/content-types'
+RELS = 'http://schemas.openxmlformats.org/package/2006/relationships'
+OFFDOC = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+SHADE = 'D02020'
+
+
+def ooxml(main_part, main_type, parts):
+    """A zip with the content types, the package's relationship to
+    main_part, and parts ({name: xml})."""
+    over = ''.join('<Override PartName="/%s" ContentType="%s"/>' % (n, t) for n, (t, _) in parts.items())
+    files = {
+        '[Content_Types].xml': '<Types xmlns="%s"><Default Extension="rels" ContentType="application/'
+                               'vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" '
+                               'ContentType="application/xml"/>%s</Types>' % (CT, over),
+        '_rels/.rels': '<Relationships xmlns="%s"><Relationship Id="rId1" Type="%s/%s" Target="%s"/>'
+                       '</Relationships>' % (RELS, OFFDOC, main_type, main_part)}
+    files.update({n: x for n, (_, x) in parts.items()})
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        for name, xml in files.items():
+            z.writestr(name, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml)
+    return out.getvalue()
+
+
+def docx():
+    w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    body = ('<w:p><w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>A letter from Burrow</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="%s"/><w:spacing w:before="240" '
+            'w:after="240"/></w:pPr><w:r><w:rPr><w:sz w:val="96"/></w:rPr><w:t>shaded</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>Written on Burrow, opened by LibreOffice.</w:t></w:r></w:p>') % SHADE
+    doc = '<w:document xmlns:w="%s"><w:body>%s</w:body></w:document>' % (w, body)
+    return ooxml('word/document.xml', 'officeDocument', {
+        'word/document.xml': ('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml', doc)})
+
+
+def xlsx():
+    m = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    def text(ref, t):
+        return '<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, t)
+    rows = [text('A1', 'item') + text('B1', 'amount'),
+            text('A2', 'first') + '<c r="B2"><v>20</v></c>',
+            text('A3', 'second') + '<c r="B3"><v>22</v></c>',
+            text('A4', 'total') + '<c r="B4"><f>B2+B3</f></c>']
+    sheet = '<worksheet xmlns="%s"><sheetData>%s</sheetData></worksheet>' % (
+        m, ''.join('<row r="%d">%s</row>' % (i, r) for i, r in enumerate(rows, 1)))
+    book = ('<workbook xmlns="%s" xmlns:r="%s"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/>'
+            '</sheets></workbook>' % (m, OFFDOC))
+    book_rels = ('<Relationships xmlns="%s"><Relationship Id="rId1" Type="%s/worksheet" '
+                 'Target="worksheets/sheet1.xml"/></Relationships>' % (RELS, OFFDOC))
+    return ooxml('xl/workbook.xml', 'officeDocument', {
+        'xl/workbook.xml': ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml', book),
+        'xl/_rels/workbook.xml.rels': ('application/vnd.openxmlformats-package.relationships+xml', book_rels),
+        'xl/worksheets/sheet1.xml': ('application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml', sheet)})
+
+
+def office():
+    return {'letter.docx': docx(), 'sheet.xlsx': xlsx()}
+
+
+PARTS = {'docs': docs, 'office': office}
 
 
 def main():

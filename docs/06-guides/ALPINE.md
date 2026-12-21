@@ -59,6 +59,7 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 W53 tests the everyday programs a desktop is used for, a group at a time, each on its own fresh root (`make alpine-programs-smoke`, `PROGRAM_PARTS` picks the groups):
 
 - **Documents and pictures** (S02, `ALPINE_PART=docs`): `burrow-apk add zathura zathura-pdf-mupdf mupdf-tools nsxiv feh thunar xdg-utils shared-mime-info desktop-file-utils`, about 460 MiB. zathura pages through a PDF (`J` and `K`; it reopens a file at the page it was left on), `mutool draw` renders a page headless, `nsxiv -t <dir>` shows thumbnails, `feh --bg-fill <picture>` sets dwm's wallpaper, and Thunar opens a file with its default program.
+- **Office** (S03, `ALPINE_PART=office`): `burrow-apk add libreoffice-writer libreoffice-calc font-liberation gnumeric`, about 1 GiB, so give the root room. LibreOffice's first start makes its profile and takes about 25 s on four CPUs (45 s on one); a window then takes 12-15 s. `soffice --headless --convert-to pdf|csv|docx|xlsx` and Gnumeric's `ssconvert` convert without a window. Gnumeric warns of "number format id '42'" in a sheet LibreOffice saved; the sheet is still read.
 - **Opening a PDF from Thunar:** Alpine's `zathura-pdf-mupdf.desktop` leaves `application/pdf` out of its MimeType, so a PDF has no default program, on Linux as on Burrow. Name zathura once: `mkdir -p ~/.config && burrow-apk run xdg-mime default org.pwmt.zathura.desktop application/pdf`. Thunar and `xdg-open` both read the `~/.config/mimeapps.list` it writes.
 
 ## The M52 demo

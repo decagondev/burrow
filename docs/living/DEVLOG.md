@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-21 — W53-S03: office documents from Alpine
+Did:       the office part, four CPUs and one: LibreOffice and ssconvert convert and compute a .docx and an .xlsx made by hand; Writer, Calc (a formula typed and saved) and Gnumeric by pixel. First start 24 s on four CPUs, 43 s on one.
+Surprise:  Nothing in the kernel: a 1 GiB office suite ran on its first try. The two failures were a format quirk between LibreOffice and Gnumeric, and busybox's df having no -m.
+Learned:   Files the test writes itself (minimal OOXML from zipfile, a formula with no cached value) make a stronger check than converting the program's own output back.
+Next:      S04, passwords and keys.
+Links:     WAVE-53-alpine-programs.md
+
 ## 2026-12-21 — W53-S02: documents and pictures from Alpine
 Did:       `make alpine-programs-smoke`, a boot per W53 group through `alpine.sh`'s generic parts; the docs part, four CPUs and one: mutool's page off the root, feh's wallpaper, zathura's two pages, nsxiv's thumbnails, and zathura opened from Thunar.
 Surprise:  Every failure was the test's or Alpine's: zathura's window class is `org.pwmt.zathura`; Alpine's zathura declares no PDF type, so nothing opens a PDF by default on Linux either; and Thunar's keys went nowhere until Escape put them in the view. The one kernel gap came from a log line nobody asked for: dbus printing pid -1 (BUG-0260).

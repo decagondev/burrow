@@ -1,0 +1,54 @@
+# Office documents from Alpine in dwm (W53-S03, make alpine-programs-smoke's
+# office part; tests/smoke/alpine.sh with ALPINE_PART=office): burrow logs
+# in and types `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-office-session.sh, its lines on /dev/tty1), which
+# converts the letter and the sheet headless first. Here: Writer on the
+# letter, Calc on the sheet with =B4*2 typed into C4 and saved, Gnumeric on
+# the sheet, each screendumped (tests/smoke/expect/alpine-office.screen)
+# and closed with Ctrl+Q. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: writer up
+sleep 10
+screendump build/screen-alpine-office-writer.ppm
+# echocheck: off (typed into X)
+key ctrl-q
+wait alpine: writer closed
+wait alpine: calc up
+sleep 10
+screendump build/screen-alpine-office-calc.ppm
+# C4: from A1, three down and two right
+key ctrl-home
+key down 3
+key right 2
+# keyslint: typed into X
+type =B4*2
+key ret
+sleep 2
+screendump build/screen-alpine-office-calc-typed.ppm
+key ctrl-s
+sleep 6
+key ctrl-q
+wait alpine: calc closed
+wait alpine: gnumeric up
+sleep 8
+screendump build/screen-alpine-office-gnumeric.ppm
+key ctrl-q
+wait alpine: gnumeric closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

@@ -3083,14 +3083,17 @@ alpine-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)
 # expect/alpine-<part>.txt and .screen, alpine-<part>-host.sh's files and
 # after-boot check). S02's docs: mutool's page checked off the root, feh's
 # wallpaper, zathura's two pages, nsxiv's thumbnails, zathura from Thunar.
-# PROGRAM_PARTS picks boots.
-PROGRAM_PARTS ?= docs
+# S03's office: LibreOffice's and Gnumeric's conversions checked, Writer,
+# Calc (a formula typed and saved) and Gnumeric by pixel; its 1 GiB of
+# packages need a 5 GiB root. PROGRAM_PARTS picks boots.
+PROGRAM_PARTS ?= docs office
+PROGRAM_ROOT_SIZE ?= 5G
 alpine-programs-smoke:
 	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ] && [ -n "$(ROOT_XSERVER)" ]; then $(MAKE) --no-print-directory alpine-programs-smoke-run; \
 	else echo "ALPINE PROGRAMS SMOKE SKIP (make busybox podman x11)"; fi
 alpine-programs-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/x11-data.img $(BUILD)/pod-data.img pod-images apk-mirror
 	@set -e; for part in $(PROGRAM_PARTS); do \
-		rm -f $(OUT)/alpine-$$part-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/alpine-$$part-root.img $(ALPINE_ROOT_SIZE); \
+		rm -f $(OUT)/alpine-$$part-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/alpine-$$part-root.img $(PROGRAM_ROOT_SIZE); \
 		ALPINE_PART=$$part MEM=4G $(if $(ALPINE_SMP),SMP=$(ALPINE_SMP)) QEMU="$(QEMU)" SMOKE_OUT=$(OUT) \
 			tests/smoke/alpine.sh $(BUILD)/go-unix.img $(OUT)/alpine-$$part-root.img $(BUILD)/x11-data.img $(BUILD)/pod-data.img $(ALPINE_TIMEOUT); \
 	done

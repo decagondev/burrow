@@ -1,0 +1,26 @@
+# Pixels of the office group in dwm (W53-S03,
+# tests/smoke/keys/alpine-office.keys, make alpine-programs-smoke). Append-only.
+# Writer on letter.docx: the paragraph shaded #d02020 (tests/smoke/alpine_files.py),
+# the page's white below it, the grey around the page, dwm's focused title.
+size  build/screen-alpine-office-writer.ppm 1024 768
+pixel build/screen-alpine-office-writer.ppm 600 330 #d02020
+pixel build/screen-alpine-office-writer.ppm 780 300 #d02020
+pixel build/screen-alpine-office-writer.ppm 500 600 #ffffff
+pixel build/screen-alpine-office-writer.ppm 30 400 #dfdfde
+pixel build/screen-alpine-office-writer.ppm 600 10 #005577
+# Calc on sheet.xlsx at A1: column A's and row 1's headers marked in dark
+# red, an empty cell's white, the sheet tab's white
+size  build/screen-alpine-office-calc.ppm 1024 768
+pixel build/screen-alpine-office-calc.ppm 50 133 #800000
+pixel build/screen-alpine-office-calc.ppm 12 150 #800000
+pixel build/screen-alpine-office-calc.ppm 530 430 #ffffff
+pixel build/screen-alpine-office-calc.ppm 130 731 #ffffff
+pixel build/screen-alpine-office-calc.ppm 700 15 #005577
+# after =B4*2 is typed (its value is checked in the saved sheet, 84)
+size  build/screen-alpine-office-calc-typed.ppm 1024 768
+pixel build/screen-alpine-office-calc-typed.ppm 530 430 #ffffff
+# Gnumeric on the sheet as the test made it (42 computed, not drawn here):
+# an empty cell's white, dwm's focused title
+size  build/screen-alpine-office-gnumeric.ppm 1024 768
+pixel build/screen-alpine-office-gnumeric.ppm 600 450 #ffffff
+pixel build/screen-alpine-office-gnumeric.ppm 700 15 #005577
