@@ -1,0 +1,24 @@
+alpine: created
+alpine: added 0
+alpine: letter ready
+alpine: writer up
+alpine: writer closed
+alpine: pdf holds the typed line
+alpine: thunar up
+alpine: zathura up
+alpine: thunar closed
+alpine: key made
+alpine: gpg up
+alpine: signature good
+alpine: commit signed
+alpine: commit verified
+alpine: letters backed up
+alpine: the lost pdf restored
+alpine: clip made
+alpine: mpv up
+alpine: mpv closed
+alpine: letter mailed
+alpine: no BadAccess
+alpine: removed
+alpine: space back
+alpine: session done

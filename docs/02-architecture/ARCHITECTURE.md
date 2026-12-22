@@ -1192,6 +1192,18 @@ W52 gave Burrow a distribution's packages without porting each one: Alpine 3.25'
 
 `make alpine-demo-smoke` (M52) runs the whole story on a fresh root: htop in st beside Burrow's own btop, ristretto and qterminal tiled in dwm, mpg123's tone heard in QEMU's recording, Firefox on the host's page, qterminal exported and started from dmenu, and `burrow-apk rm` giving the space back.
 
+### 7.38 Everyday programs from Alpine (Wave 53)
+
+W53 ran the programs a desktop is used for through W52's `burrow-apk`, a group at a time, and fixed in the kernel what stopped them. No program was changed and none was ported.
+
+- **The census** (S01): the 31 packages in the pinned mirror (579 with what they need), each program doing its test's work under strace on the host; `mlock` and its family were missing (`mlock.go`).
+- **The test's parts** (S02): `tests/smoke/alpine.sh` takes a part name (`ALPINE_PART`) and sources `alpine-<part>-host.sh` for its files, servers and after-boot check; the X session, keys, markers and pixels are files of the same name. `alpine_files.py` makes every document, picture and mail, so nothing is downloaded or stored.
+- **Documents, office, keys, files** (S02-S05): zathura, nsxiv, feh and Thunar; LibreOffice and Gnumeric; GnuPG, pass and KeePassXC, with Burrow's git signing through the exported gpg; rsync, restic and rclone against servers on the host.
+- **Sound, video and drawing** (S06): mpv, GIMP and Inkscape. Futex's priority-inheritance operations (`futexpi.go`, BUG-0261); descriptors listed without the memory map (BUG-0262); path lookups that read nothing the second time, through ext2's inode cache and an overlay that lists a directory only when asked (BUG-0263); and `Mem.placing`, which makes choosing an address and reserving it one step (BUG-0264).
+- **Mail, news and a calendar** (S07): neomutt through msmtp to an SMTP sink (`mail-sink.py`), newsboat, calcurse and Thunderbird. A memfd opened again through `/proc/<pid>/fd` is a description of its own (`memfdopen.go`, BUG-0266), which Mozilla's read-only shared memory rests on.
+
+`make alpine-programs-demo-smoke` (M53) is one story in one container: a line typed into a letter in Writer, its PDF opened from Thunar, signed with gpg and committed with Burrow's git, backed up and restored with restic, a clip in mpv, the letter mailed with its signature and compared on the host, and the space given back.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

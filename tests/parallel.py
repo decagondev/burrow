@@ -47,6 +47,7 @@ GUESS_S = {
     'dotnet-net-smoke': 600,  # W48-S06: two builds and the checks, ~6 min on one CPU
     'pwsh-smoke': 900,  # W48-S07: the host's run, then pwsh on the console and in st
     'avalonia-smoke': 700,  # W48-S09: a build from the feed, then the window in dwm
+    'alpine-programs-smoke': 1350,  # W53-S08: six boots, ~22 min on one CPU
     'dotnet-demo-smoke': 1200,  # W48-S10: tests, a build, the server, PowerShell and the view
 }
 GUESS_DEFAULT_S = 300

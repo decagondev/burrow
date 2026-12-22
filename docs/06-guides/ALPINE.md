@@ -62,9 +62,32 @@ W53 tests the everyday programs a desktop is used for, a group at a time, each o
 - **Office** (S03, `ALPINE_PART=office`): `burrow-apk add libreoffice-writer libreoffice-calc font-liberation gnumeric`, about 1 GiB, so give the root room. LibreOffice's first start makes its profile and takes about 25 s on four CPUs (45 s on one); a window then takes 12-15 s. `soffice --headless --convert-to pdf|csv|docx|xlsx` and Gnumeric's `ssconvert` convert without a window. Gnumeric warns of "number format id '42'" in a sheet LibreOffice saved; the sheet is still read.
 - **Passwords and keys** (S04, `ALPINE_PART=keys`): `burrow-apk add gnupg pinentry pass keepassxc`. gpg-agent asks for a passphrase through pinentry-curses on the terminal gpg runs in (set `GPG_TTY=$(tty)` there). `burrow-apk export gpg` gives Burrow's git a `gpg.program`; give git a `TMPDIR` in your home, since the container cannot see Burrow's `/tmp`. KeePassXC's copied password clears from the clipboard after 10 s, as on Linux.
 - **Files and backup** (S05, `ALPINE_PART=files`): `burrow-apk add rsync restic rclone`. rsync needs an ssh inside the container: copy Burrow's static `dbclient` into your home and pass it with `-e "$HOME/dbclient -i <key>"`. restic's repository and rclone's configuration live in your home as on Linux.
-- **Video, sound and drawing** (S06, `ALPINE_PART=media`): `burrow-apk add mpv gimp inkscape ffmpeg alsa-plugins font-dejavu dbus`. mpv plays in a window with `mpv --vo=x11 --ao=alsa <file>`; `alsa-plugins` carries ALSA's `oss` plugin, which `burrow-apk create` points at `/dev/dsp`. It also tells libpulse not to look for a server to start, since Burrow has none. GIMP 3 and Inkscape take about 40 s to their first full window. Both also export without one: `gimp-console -n -i --batch-interpreter=plug-in-script-fu-eval -b '...'` and `inkscape a.svg --export-filename=a.png`.
+- **Video, sound and drawing** (S06, `ALPINE_PART=media`): `burrow-apk add mpv gimp inkscape ffmpeg alsa-plugins font-dejavu dbus`. mpv plays in a window with `mpv --vo=x11 --ao=alsa <file>`; if the sound breaks up on a busy machine add `--alsa-buffer-time=1000000` (mpv keeps only 85 ms at the card by itself); `alsa-plugins` carries ALSA's `oss` plugin, which `burrow-apk create` points at `/dev/dsp`. It also tells libpulse not to look for a server to start, since Burrow has none. On four CPUs, GIMP 3 and Inkscape with a picture take about 40 s until it is drawn. Both also export without one: `gimp-console -n -i --batch-interpreter=plug-in-script-fu-eval -b '...'` and `inkscape a.svg --export-filename=a.png`.
 - **Mail, news and a calendar** (S07, `ALPINE_PART=mail`): `burrow-apk add neomutt msmtp newsboat calcurse thunderbird font-dejavu dbus`. neomutt, newsboat and calcurse run in st (`st -e burrow-apk run neomutt`) with their usual files in your home, which the container shares; neomutt sends through msmtp (`set sendmail="msmtp"`, `~/.msmtprc` with mode 600). Thunderbird is Firefox's engine and gets the same W^X preference from `burrow-apk add` (below); W^X stays on. Only a local account was tested, no IMAP server.
 - **Opening a PDF from Thunar:** Alpine's `zathura-pdf-mupdf.desktop` leaves `application/pdf` out of its MimeType, so a PDF has no default program, on Linux as on Burrow. Name zathura once: `mkdir -p ~/.config && burrow-apk run xdg-mime default org.pwmt.zathura.desktop application/pdf`. Thunar and `xdg-open` both read the `~/.config/mimeapps.list` it writes.
+
+The programs, each with what a smoke checked it doing. The size is what `burrow-apk add <program>` installs into an empty container; together they share most of it (the M53 demo's 17 packages from five groups take 1.2 GiB, installed in 43 s on four CPUs from a mirror on the host). The time is from `burrow-apk run` to the program's first mapped window, which may still be filling, on its second start under KVM; the programs were started without a document but for zathura, nsxiv and mpv. Writer's first start took 9.9 s and 20.5 s, Thunderbird's 5.7 s and 13.1 s. Between the two starts each program was killed, not closed, so what it keeps only on a clean exit did not help the second:
+
+| Program | Size | Window after (four CPUs, one) | Checked |
+|---|---|---|---|
+| zathura, with zathura-pdf-mupdf | 460 MiB | 1.6 s, 5.0 s | pages through a PDF; opened from Thunar |
+| mutool (mupdf-tools) | 26 MiB | - | draws a page to PNG, reads a PDF's text |
+| nsxiv, feh | 25, 39 MiB | nsxiv 1.2 s, 3.5 s | thumbnails; dwm's wallpaper |
+| Thunar | 74 MiB | 1.8 s, 4.7 s | opens a file with its default program |
+| LibreOffice Writer, Calc | 983, 995 MiB | Writer 5.9 s, 13.6 s; Calc 2.8 s, 7.8 s | a `.docx` and an `.xlsx` opened, changed, saved; PDF and CSV made |
+| Gnumeric | 119 MiB | 2.8 s, 8.3 s | the `.xlsx` opened; `ssconvert` to CSV |
+| GnuPG with pinentry, pass | 26, 25 MiB | - | a key, signatures, encryption, git's signed commits; a password kept and read |
+| KeePassXC | 358 MiB | 2.1 s, 5.6 s | a database unlocked, a password copied and cleared |
+| rsync, restic, rclone | 11, 62, 123 MiB | - | over ssh; backup and restore; WebDAV and an HTTP server |
+| mpv | 392 MiB | 1.4 s, 4.3 s | a clip, seen and heard |
+| GIMP, Inkscape | 313, 177 MiB | 46 s, 95 s; 1.8 s, 5.1 s | an image shown and exported as JPEG; an SVG shown and exported as PNG |
+| neomutt, msmtp | 40, 21 MiB | - | a reply sent over SMTP; a mail with two attachments |
+| newsboat, calcurse | 25, 9 MiB | - | a feed fetched and listed; an `.ics` imported |
+| Thunderbird | 401 MiB | 4.1 s, 10.2 s | a local Inbox, an HTML message |
+
+## The M53 demo
+
+`make alpine-programs-demo-smoke` (W53-S08) is one story in one container: a line typed into a letter in Writer and saved; its PDF opened from Thunar in zathura; signed with gpg, the passphrase asked by pinentry in st; the letters committed with Burrow's own git, signed by the same key; backed up with restic, one lost and restored; a clip in mpv; the PDF and its signature mailed by neomutt, and compared on the host; and `burrow-apk rm`, after which the root's used space is back where it was.
 
 ## The M52 demo
 

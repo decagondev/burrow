@@ -1,5 +1,6 @@
 alpine: created
 alpine: added 0
+alpine: setting there after a failed add
 Lunch with Alice
 newsboat: 2 unread
 alpine: newsboat holds 2 items of 2

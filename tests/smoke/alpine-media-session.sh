@@ -73,7 +73,8 @@ while [ $i -lt 5 ]; do
 done
 say "mpv started $good times of 5"
 t0=$(date +%s)
-window mpv mpv --vo=x11 --ao=alsa --keep-open=yes ~/clip.mkv
+# mpv keeps 85 ms of sound at the card unless told; a busy CPU takes longer (BUG-0271)
+window mpv mpv --vo=x11 --ao=alsa --alsa-buffer-time=1000000 --keep-open=yes ~/clip.mkv
 say "mpv ran $(($(date +%s) - t0)) s"
 grep -a -E 'Assertion|Aborting' ~/mpv.log | sed 's/FAIL/F-AIL/g; s/PANIC/P-ANIC/g'
 # mpv's status line names dropped frames only when there were some

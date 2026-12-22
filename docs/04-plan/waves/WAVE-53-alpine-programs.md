@@ -1,4 +1,4 @@
-# W53 Everyday programs from Alpine  (M53)  — status: in progress
+# W53 Everyday programs from Alpine  (M53)  — status: done
 
 Goal: the everyday programs a desktop is used for, installed with `burrow-apk` from Alpine 3.25 rather than ported one by one: office documents, PDFs and pictures, passwords and keys, files and backups, video, sound and drawing, mail, news and a calendar. Each one opens a real file in a smoke and is checked by its window's pixels, its output files or its sound, and any kernel gap it finds is fixed in the wave.
 
@@ -107,7 +107,7 @@ Design:
   - newsboat's items and calcurse's appointment in the log.
 - **Done 2026-12-22:** the mail part of `make alpine-programs-smoke`, four CPUs and one. calcurse imports an `.ics` file and lists the lunch on its day; newsboat fetches the host's feed and shows its two items; neomutt in st shows a Maildir's three mails, answers the first, and msmtp hands the reply to `mail-sink.py`, where the host checks its headers, body and envelope; Thunderbird opens its local Inbox and Bob's red message by the mouse, and none of its processes may end by a signal. Two bugs: st answered the Linux console's cursor code as if asked what it was, which neomutt read as `?` (BUG-0265, a patch to st); and a memfd opened again through `/proc/self/fd` was refused in a container, on which every child process of Thunderbird crashed behind a window that looked well, and outside one was not read-only when asked to be (BUG-0266). `burrow-apk add` gives Thunderbird Firefox's W^X preference.
 
-### [ ] W53-S08 M53
+### [x] W53-S08 M53
 - **The demo:** `make alpine-programs-demo-smoke` runs on a fresh root:
   1. a short story through the groups: a letter written in LibreOffice and saved as PDF;
   2. the PDF opened from Thunar in zathura;
@@ -122,3 +122,4 @@ Design:
   - ROADMAP, BACKLOG, WAVE_HISTORY, HANDOFF and CLAUDE.md;
   - the gallery's new screens captioned, and the site deployed.
 - **Proof:** the demo on 4 CPUs and 1, and the full suite (`FULL=1`) with nothing failing.
+- **Done 2026-12-22:** `make alpine-programs-demo-smoke` (in `make test`), four CPUs and one. One container of 17 packages asked for (1,184 MiB, installed in 43 s on four CPUs, 77 s on one): a line typed into the letter in Writer and found in its PDF; the PDF opened from Thunar in zathura; signed with the passphrase typed into pinentry; the letters committed and the commit verified by Burrow's git; restic's backup and a deleted PDF brought back byte for byte; mpv's clip seen and heard; the PDF and its signature mailed by neomutt, both compared on the host with what the root holds; and after `burrow-apk rm` the root's use back to what it was, to the MiB. `checkscreen.py` has a `near` check for a video's colours, and S06's media part now checks mpv's frame by pixel too, which its plan asked for and its first version left out. The full suite (234 jobs, 213 min) failed four, none of them the kernel's fault, and each passes since, run again on its own: a test of audit that gave a busy CPU too little time (BUG-0267); `qol-demo-smoke` on both, whose pixels had been recorded with the console wiped by a bug S06 had cured (BUG-0268); and `alpine-programs-smoke` on one CPU, stopped by the suite's 20 minutes for a job it had never timed. With that limit raised it failed again, elsewhere: LibreOffice had dropped the test's Ctrl+Q while it saved (BUG-0269). Measuring start times for ALPINE.md's table found one more, in `burrow-apk`: an add that failed in part left Thunderbird without its W^X setting (BUG-0270). And the demo itself failed once on one CPU beside another job, by a gap of 15 ms in the clip's tone: mpv keeps 85 ms of sound at the card, and is now asked for more (BUG-0271).

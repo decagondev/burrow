@@ -1,0 +1,71 @@
+# The M53 demo in dwm (W53-S08, make alpine-programs-demo-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=programs-demo): burrow logs in and
+# types `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-programs-demo-session.sh, its lines on /dev/tty1).
+# Here: a line typed at the end of the letter in Writer and saved; the PDF
+# opened from Thunar in zathura; the passphrase given to pinentry; mpv's
+# frame. Each is screendumped (tests/smoke/expect/alpine-programs-demo.screen).
+# Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: writer up
+# echocheck: off (typed into X)
+waitpixel 600 330 #d02020
+sleep 5
+key ctrl-end
+key ret
+# keyslint: typed into X
+type Typed in Writer for Alice
+sleep 2
+screendump build/screen-alpine-programs-demo-writer.ppm
+key ctrl-s
+sleep 6
+# LibreOffice drops a Ctrl+Q that arrives while it saves: press until it closes (BUG-0269)
+keyuntil ctrl-q text alpine: writer closed
+wait alpine: pdf holds
+wait alpine: thunar up
+waitpixel 600 400 #ffffff
+sleep 5
+# the view takes the keys: Escape, Home selects the PDF, Return opens it
+key esc
+sleep 1
+key home
+sleep 2
+key ret
+wait alpine: zathura up
+sleep 6
+screendump build/screen-alpine-programs-demo-zathura.ppm
+key q
+sleep 3
+key ctrl-q
+wait alpine: thunar closed
+wait alpine: gpg up
+sleep 10
+screendump build/screen-alpine-programs-demo-pinentry.ppm
+# keyslint: typed into X
+type burrow pass
+key ret
+wait alpine: signature good
+wait alpine: mpv up
+sleep 8
+screendump build/screen-alpine-programs-demo-mpv.ppm
+key q
+wait alpine: mpv closed
+wait alpine: letter mailed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

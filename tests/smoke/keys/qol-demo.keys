@@ -15,7 +15,8 @@ wait Password:
 type burrow
 key ret
 wait 5.3$
-type burrowfetch
+# clear first: burrowfetch's look at /dev/fb0 used to wipe the screen (BUG-0268)
+type printf '\033[H\033[J'; burrowfetch
 key ret
 wait 1600x900, 32 bits
 screendump build/screen-qol-fetch.ppm

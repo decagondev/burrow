@@ -930,6 +930,46 @@ flowchart LR
 
 ## Closed
 
+### BUG-0271: a gap in mpv's tone on a busy CPU
+- Found: 2026-12-22, W53-S08's rerun: `alpine-programs-demo-smoke` on one CPU, beside another job, heard 440 Hz for 0.4 s and 0.5 s with some 15 ms of quiet between, not 0.9 s in one piece. Six more runs, three alone and three beside a second machine, all passed.
+- Severity: minor (the test's choice of settings, not the kernel).
+- Root cause: most likely mpv held up for longer than the sound it had queued. Its default ALSA buffer is 4,096 frames, 85-93 ms, seen with `mpv -v`; `--audio-buffer` sets only a buffer inside mpv. What held it up that once was not caught.
+- Fix: the demo and the media part play with `--alsa-buffer-time=1000000`, which gets 32,768 frames.
+- Test: by hand on one CPU, mpv stopped for 0.4 s in a six-second tone: with the default the tone broke three times of three, with the longer buffer it was whole three times of three. `checkwav.py`'s check is unchanged.
+- Lesson: make the rare fault happen on purpose; the first cure tried (`--audio-buffer`) sounded right and did nothing.
+
+### BUG-0270: an add that failed in part left Thunderbird crashing
+- Found: 2026-12-22, W53-S08, measuring start times: one of 17 packages was not in the mirror, and every one of Thunderbird's content processes was killed (`page fault at 0x0` in libxul).
+- Severity: medium (Firefox and Thunderbird show no page or message; the cure, any later `burrow-apk add` that succeeds, is not obvious).
+- Root cause: `burrow-apk` left at apk's error, before it wrote the W^X setting (`burrow-wx.js`). apk installs what it can and then exits non-zero.
+- Fix: `user/pod/burrow-apk` writes the setting whatever apk said, then fails as before.
+- Test: `alpine-programs-smoke`'s mail part takes the setting away, adds a package that does not exist, and wants the add to fail and the setting back (seen to fail with the old script).
+- Lesson: an error from a tool that does part of its work is not "nothing happened".
+
+### BUG-0269: Calc never closed in the office part
+- Found: 2026-12-22, W53-S08's rerun of `alpine-programs-smoke` on one CPU: `alpine: calc closed` never came, and the boot ended at its 2,400 s. The sheet was saved, 84 and all; Calc sat idle.
+- Severity: minor (the test, not the kernel).
+- Root cause: LibreOffice drops a Ctrl+Q that arrives while it saves. The keys gave the save 6 s after Ctrl+S; on a loaded host Calc was still taking in the typed formula for four of them.
+- Fix: `keyuntil ctrl-q text alpine: calc closed` presses again every 4 s until it closes; the same for Writer in the demo.
+- Test: by hand, Ctrl+Q right behind Ctrl+S on one CPU: 28 s later the window was still there, saved and with no dialog, and the second Ctrl+Q closed it.
+- Lesson: this job had been stopped by the suite's limit in the mail part before, and the longer limit was taken for the whole cure. One explained failure does not explain the next.
+
+### BUG-0268: describing /dev/fb0 wiped the screen
+- Found: 2026-12-22, W53-S08's full suite: `qol-demo-smoke` failed on four CPUs and one with burrowfetch's output ten lines lower than its pixels want, the login and the greeting still above it. The screen was right; the pixels had been recorded with the screen wiped.
+- Severity: minor (any user's `ls -l /dev` or refused open of `/dev/fb0` blanked and repainted the console).
+- Root cause: `vfs.Stat` described a name by opening it, before any permission was asked, and the last close of `/dev/fb0` repaints the splash and starts an empty console. burrowfetch, which `burrow` may not open the framebuffer for, tries it first and falls back to sysfs: the path walk's `Stat` was enough.
+- Fix: BUG-0263's (S06): `Stat` asks the file system first and opens nothing. The demo clears the screen itself before burrowfetch, so its pixels stay as they were.
+- Test: `TestBUG0268StatOpensNoDevice` (`kernel/vfs/bug0268_test.go`; W52's `Stat` opens the device once).
+- Lesson: a screen recorded as expected can record a bug; and a change to how every path is described needs the full suite, not only the slice's own smokes.
+
+### BUG-0267: audit's TestFullDisk failed on Burrow on one CPU
+- Found: 2026-12-22, W53-S08's full suite: `go-kernel-tests` on one CPU, 1 of 1,017 tests: `block: a call went on with the disk full`. It passed on four CPUs.
+- Severity: minor (the test, not the kernel).
+- Root cause: `audit=block` holds recorded calls from the store's first write that fails, and keeps them held until one succeeds. The test gave the store a fixed 100 ms to get there, in which it first makes and seals a key; beside four compilers on one CPU it took longer. Forty busy loops on one of the host's CPUs did not show it; a random source slowed by 80 ms a read did, with the same message.
+- Fix: the test waits, up to 5 s, for the calls to be held, then checks as before that one stays held.
+- Test: `TestFullDisk` (`kernel/audit/store_test.go`), with the slowed source by hand.
+- Lesson: when load is the guess, prove it by slowing the step suspected; a busy host is not the same thing.
+
 ### BUG-0266: every child process of Thunderbird crashed in the container
 - Found: 2026-12-22, W53-S07: the mail part passed with six `[proc] WARN: pid N (thunderbird) killed: page fault at 0x0` lines at one place in libxul. Thunderbird's own log had `IPDL protocol error: Shared memory PlatformHandle is not safe to map`; its window drew, since the main process draws it, and no message could have been shown.
 - Severity: major (programs built on Mozilla's current engine in a pid namespace, and whatever opens a pathless descriptor of its own through `/proc` there as an ordinary user); the read-only half, security: a process handed a "read-only" memfd could write it.

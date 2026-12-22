@@ -39,8 +39,8 @@ sleep 2
 screendump build/screen-alpine-office-calc-typed.ppm
 key ctrl-s
 sleep 6
-key ctrl-q
-wait alpine: calc closed
+# LibreOffice drops a Ctrl+Q that arrives while it saves: press until it closes (BUG-0269)
+keyuntil ctrl-q text alpine: calc closed
 wait alpine: gnumeric up
 sleep 8
 screendump build/screen-alpine-office-gnumeric.ppm

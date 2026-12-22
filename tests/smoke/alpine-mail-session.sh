@@ -25,6 +25,13 @@ $A create > ~/create.log 2>&1 && say created || { say create failed; show ~/crea
 $A add neomutt msmtp newsboat calcurse thunderbird font-dejavu dbus > ~/add.log 2>&1
 say added $?
 tail -2 ~/add.log
+# BUG-0270: an add that fails in part still leaves Thunderbird its W^X
+# setting (without it every content process crashes)
+in_c() { /opt/pod/bin/podman exec -u 0 alpine sh -c "$1"; }
+WX='/usr/lib/thunderbird*/defaults/pref/burrow-wx.js'
+in_c "rm $WX"
+$A add burrow-no-such-package > ~/noadd.log 2>&1 && say "a missing package was added: FAIL"
+in_c "grep -q write_protect_code $WX" && say "setting there after a failed add" || say "no W^X setting after a failed add: FAIL"
 
 # window NAME CLASS command...: start it, wait for its window (CLASS), say
 # so, and wait for it to end (the keys close it)

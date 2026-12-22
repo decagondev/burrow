@@ -1,0 +1,16 @@
+# Pixels of the M53 demo (W53-S08, tests/smoke/keys/alpine-programs-demo.keys,
+# make alpine-programs-demo-smoke). Append-only.
+# Writer on the letter: its shaded paragraph, the page, dwm's title
+size  build/screen-alpine-programs-demo-writer.ppm 1024 768
+pixel build/screen-alpine-programs-demo-writer.ppm 600 330 #d02020
+pixel build/screen-alpine-programs-demo-writer.ppm 500 600 #ffffff
+pixel build/screen-alpine-programs-demo-writer.ppm 600 10 #005577
+# its PDF in zathura (LibreOffice rounds the red), left of Thunar with the
+# file selected
+near  build/screen-alpine-programs-demo-zathura.ppm 280 160 #d02020 2
+pixel build/screen-alpine-programs-demo-zathura.ppm 280 600 #ffffff
+pixel build/screen-alpine-programs-demo-zathura.ppm 803 170 #3584e4
+# the clip's last frame in mpv (#2060d0 before its encoder and scaler)
+near  build/screen-alpine-programs-demo-mpv.ppm 512 400 #2f63d1 3
+near  build/screen-alpine-programs-demo-mpv.ppm 100 400 #2f63d1 3
+pixel build/screen-alpine-programs-demo-mpv.ppm 600 10 #005577

@@ -226,6 +226,13 @@ func TestFullDisk(t *testing.T) {
 				t.Error("halt: never halted")
 			}
 		case Block:
+			// the store makes and seals a key before its first write fails:
+			// on one busy CPU longer than any fixed sleep (BUG-0267)
+			for end := time.Now().Add(5 * time.Second); !st.L.blocked(); time.Sleep(time.Millisecond) {
+				if time.Now().After(end) {
+					t.Fatal("block: the full disk held nothing")
+				}
+			}
 			waited := make(chan struct{})
 			go func() { st.L.Wait(); close(waited) }()
 			select {
@@ -261,4 +268,11 @@ func TestUnsealed(t *testing.T) {
 	if err != nil || res.Sealed {
 		t.Fatalf("%+v %v", res, err)
 	}
+}
+
+// blocked says whether audit=block holds recorded calls now.
+func (l *Log) blocked() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.gate != nil
 }

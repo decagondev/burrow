@@ -6,6 +6,8 @@ Usage: checkscreen.py <spec-file>
 Spec lines (a line starting with '#' is a comment; a colour is #rrggbb):
     size  <ppm> <width> <height>
     pixel <ppm> <x> <y> <colour>
+    near  <ppm> <x> <y> <colour> <off>   each channel within off (a video's
+                                         decoder and scaler round)
 The PPM paths are relative to the current directory (the repo root, where
 smoke.sh runs). Exit 1 with one line per mismatch. Under tests/parallel.py
 (SMOKE_OUT set) a path under build/ is read from SMOKE_OUT, where sendkeys.py
@@ -59,11 +61,12 @@ def main():
             if op == 'size':
                 if (w, h) != (int(words[2]), int(words[3])):
                     failures.append(f'{path}: size {w}x{h}, want {words[2]}x{words[3]}')
-            elif op == 'pixel':
+            elif op in ('pixel', 'near'):
                 x, y, want = int(words[2]), int(words[3]), words[4].lower()
                 i = (y * w + x) * 3
                 got = '#%02x%02x%02x' % tuple(rgb[i:i + 3])
-                if got != want:
+                off = int(words[5]) if op == 'near' else 0
+                if any(abs(a - b) > off for a, b in zip(rgb[i:i + 3], bytes.fromhex(want[1:]))):
                     failures.append(f'{path}: pixel ({x},{y}) is {got}, want {want} (line {n})')
             else:
                 raise SystemExit(f'checkscreen: unknown op {op!r} on line {n}')

@@ -598,17 +598,17 @@ Why: each port today is a whole data disk built on the host; updating one means 
 - [ ] E67.F03 As a user, I want video and sound in pages through GStreamer with FFmpeg's decoders (E51) and OSS, and a bench of page loads against the host, so that the browser is everyday-usable.
 
 ## E68 Everyday programs from Alpine
-*Exit: office documents, PDFs and pictures, passwords and keys, files and backups, video, sound and drawing, mail, news and a calendar, all from Alpine's packages through `burrow-apk`, each checked by a smoke opening a real file.* [W53 (the user, 2026-12-21: chosen after W52 over Rust and the native short groups; all six groups, kernel gaps fixed in the wave): `docs/04-plan/waves/WAVE-53-alpine-programs.md`, about 8 slices]
+*Exit: office documents, PDFs and pictures, passwords and keys, files and backups, video, sound and drawing, mail, news and a calendar, all from Alpine's packages through `burrow-apk`, each checked by a smoke opening a real file.* [W53 (the user, 2026-12-21: chosen after W52 over Rust and the native short groups; all six groups, kernel gaps fixed in the wave): `docs/04-plan/waves/WAVE-53-alpine-programs.md`, done 2026-12-22 in 8 slices]
 
 Why: W52 made Alpine's packages run on Burrow. The everyday programs E50, E51, E52, E54, E55 and E56 planned to port natively are in Alpine already, so testing them through `burrow-apk` gets them sooner. A native port stays possible where one is wanted later.
 
-- [ ] E68.F01 As a maintainer, I want the groups' packages in the pinned mirror and each program's census, so that every slice starts knowing its kernel gaps.
-- [ ] E68.F02 As a user, I want PDFs and pictures opened from Alpine (zathura with MuPDF, mutool, nsxiv, feh, Thunar with `xdg-open`), so that documents and photos open with a click.
-- [ ] E68.F03 As a user, I want LibreOffice Writer and Calc and Gnumeric from Alpine opening `.docx` and `.xlsx` and converting to PDF and CSV, so that office documents work on Burrow.
-- [ ] E68.F04 As a user, I want GnuPG, pass and KeePassXC from Alpine, and Burrow's git signing commits with gpg, so that passwords and keys live on Burrow.
-- [ ] E68.F05 As a user, I want rsync, restic and rclone from Alpine copying and backing up the home over ssh and sftp, so that files move between machines and are backed up.
-- [ ] E68.F06 As a user, I want mpv, GIMP and Inkscape from Alpine, with mpv's sound through OSS, so that video plays and pictures are edited on Burrow.
-- [ ] E68.F07 As a user, I want neomutt with msmtp, Thunderbird, newsboat and calcurse from Alpine, so that mail, news and a calendar work on Burrow.
+- [x] E68.F01 As a maintainer, I want the groups' packages in the pinned mirror and each program's census, so that every slice starts knowing its kernel gaps.
+- [x] E68.F02 As a user, I want PDFs and pictures opened from Alpine (zathura with MuPDF, mutool, nsxiv, feh, Thunar with `xdg-open`), so that documents and photos open with a click.
+- [x] E68.F03 As a user, I want LibreOffice Writer and Calc and Gnumeric from Alpine opening `.docx` and `.xlsx` and converting to PDF and CSV, so that office documents work on Burrow.
+- [x] E68.F04 As a user, I want GnuPG, pass and KeePassXC from Alpine, and Burrow's git signing commits with gpg, so that passwords and keys live on Burrow.
+- [x] E68.F05 As a user, I want rsync, restic and rclone from Alpine copying and backing up the home over ssh and sftp, so that files move between machines and are backed up.
+- [x] E68.F06 As a user, I want mpv, GIMP and Inkscape from Alpine, with mpv's sound through OSS, so that video plays and pictures are edited on Burrow.
+- [x] E68.F07 As a user, I want neomutt with msmtp, Thunderbird, newsboat and calcurse from Alpine, so that mail, news and a calendar work on Burrow.
 
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]

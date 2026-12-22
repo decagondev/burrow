@@ -18,3 +18,10 @@ pixel build/screen-alpine-media-inkscape.ppm 100 200 #2040c0
 pixel build/screen-alpine-media-inkscape.ppm 500 600 #2040c0
 pixel build/screen-alpine-media-inkscape.ppm 800 400 #2d2d2d
 pixel build/screen-alpine-media-inkscape.ppm 600 10 #005577
+# mpv holds the clip's last frame (#2060d0 before its encoder and scaler) to
+# the window's edges, under dwm's title (added in W53-S08)
+size  build/screen-alpine-media-mpv.ppm 1024 768
+near  build/screen-alpine-media-mpv.ppm 512 400 #2f63d1 3
+near  build/screen-alpine-media-mpv.ppm 100 400 #2f63d1 3
+near  build/screen-alpine-media-mpv.ppm 900 600 #2f63d1 3
+pixel build/screen-alpine-media-mpv.ppm 600 10 #005577

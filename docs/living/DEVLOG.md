@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-22 — W53-S08: M53, a letter written, signed and mailed (and W53's end)
+Did:       the M53 demo on four CPUs and one, ALPINE.md's table of programs with sizes and start times, the wave's docs, the gallery and the site. The full suite: 234 jobs, 230 passed, the other four put right and run again, one of them twice. Measuring the start times found BUG-0270 in `burrow-apk`.
+Surprise:  The demo passed on its first boot, with a check that could not fail: the letter already held the words the keys typed. And S06's lookup fix had cured a bug nobody had named, `ls -l /dev` wiping the console, which a demo's expected pixels had been recorded with.
+Learned:   Break a new check once to see it fail, or look at the screen for why it cannot. A change to how every path is described wants the full suite in its own slice, not two slices later. A watcher that greps for FAIL misses HANG. A limit that was too short can hide a second fault behind it: do not call a job explained until it has passed.
+Next:      not chosen; Rust (E42) is the candidate.
+Links:     WAVE-53-alpine-programs.md, BUG-0267 to BUG-0271
+
 ## 2026-12-22 — W53-S07: mail, news and a calendar from Alpine
 Did:       the mail part, four CPUs and one: calcurse's import, newsboat on the host's feed, a reply from neomutt through msmtp checked by an SMTP sink on the host, and a message in Thunderbird. st patched, and a memfd's `/proc/self/fd/N` opens a description of its own, also in a container.
 Surprise:  The first boot that passed had six dead Thunderbird processes in its log. The window is the main process's; only a message needs a content process, and the test had not reached one.

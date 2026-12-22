@@ -72,10 +72,14 @@ create() {
 	echo "burrow-apk: $NAME made from $IMAGE"
 }
 
+# apk_: the setting is written whatever apk said: one package that failed
+# leaves the others installed, a Firefox perhaps among them (BUG-0270)
 apk_() {
 	running
-	podman exec -i -u 0 "$NAME" apk "$@" || die "apk $1 failed"
+	podman exec -i -u 0 "$NAME" apk "$@"
+	rc=$?
 	firefox_wx
+	[ $rc = 0 ] || die "apk $1 failed"
 }
 
 # firefox_wx: the W^X setting in every Firefox's defaults, and
