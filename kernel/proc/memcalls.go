@@ -78,7 +78,7 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(p.mmapDevice(a[4], a[5], n, flags, pr, flags&mapFixed != 0, addr))
 		}
 		if sf, isShm := f.f.(*shmFile); isShm && flags&mapShared != 0 { // W18-S03
-			return ok(p.mmapShared(sf.o, a[5], n, pr, prot&7 == 0, flags&mapFixed != 0, addr))
+			return ok(p.mmapShm(f, sf.o, a[5], n, pr, prot&7 == 0, flags&mapFixed != 0, addr))
 		}
 		return ok(p.mmapFile(f, a[5], n, flags, prot, pr, addr))
 	}

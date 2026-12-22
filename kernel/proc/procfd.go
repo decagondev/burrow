@@ -4,8 +4,8 @@ package proc
 // a descriptor opened at a path reads as that path, and the walker follows
 // it, so opening it reopens the file by its path (a new description, with
 // the permission checks of any open); a pipe, a socket, an eventfd, the
-// console or a memfd has no path, so opening its link gives the caller
-// the same description. Only a process that may trace the owner gets
+// console has no path, so opening its link gives the caller the same
+// description; a memfd's gives a new one (BUG-0266, memfdopen.go). Only a process that may trace the owner gets
 // either. Pseudo-terminals are a table, not files of the tree: stat of
 // /dev/pts/N and /dev/ptmx is answered here, so ttyname's check (stat of
 // the link's target against fstat of the descriptor) holds.
@@ -52,7 +52,14 @@ func (p *Process) openProcFD(dirfd, nameVA uint64, flags int, who vfs.Caller) (r
 	case d == nil:
 		return 0, false
 	}
-	got, err := p.fds.add(d.ref(), 0, flags&oCloexec != 0)
+	if sf, isShm := d.f.(*shmFile); isShm && flags&oPath == 0 {
+		if d, e = reopenMemfd(sf.o, flags); e != 0 {
+			return e, true
+		}
+	} else {
+		d.ref()
+	}
+	got, err := p.fds.add(d, 0, flags&oCloexec != 0)
 	if err != nil {
 		d.unref()
 		return errno(err), true
@@ -81,7 +88,7 @@ func (p *Process) pathlessFD(name string) (*file, int64) {
 	if d == nil || strings.HasPrefix(target(d), "/") && d.console == nil && !strings.HasSuffix(target(d), " (deleted)") {
 		return nil, 0
 	}
-	if !s.MayTrace(p.caller(), pid) {
+	if !s.MayTrace(p.caller(), q.PID) { // BUG-0266: pid is the mount's number
 		return nil, -int64(syscall.EACCES)
 	}
 	return d, 0

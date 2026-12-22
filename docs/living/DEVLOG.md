@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-22 — W53-S07: mail, news and a calendar from Alpine
+Did:       the mail part, four CPUs and one: calcurse's import, newsboat on the host's feed, a reply from neomutt through msmtp checked by an SMTP sink on the host, and a message in Thunderbird. st patched, and a memfd's `/proc/self/fd/N` opens a description of its own, also in a container.
+Surprise:  The first boot that passed had six dead Thunderbird processes in its log. The window is the main process's; only a message needs a content process, and the test had not reached one.
+Learned:   Read the kernel's `killed` lines of a passing boot, and make the test need what the user needs. Work out a GUI program's clicks on Linux first: three minutes there against a boot each.
+Next:      S08, the M53 demo and the wave's end.
+Links:     WAVE-53-alpine-programs.md, BUG-0265, BUG-0266
+
 ## 2026-12-22 — W53-S06: video, sound and drawing from Alpine
 Did:       the media part, four CPUs and one: mpv's clip in a window with its tone heard, GIMP's JPEG and Inkscape's PNG by pixel, and both windows. Futex PI operations, a cheap `/proc/self/fd`, inode and name caches in ext2 with a lazy overlay, and mmap that chooses and reserves in one step. The hang dump says what each futex sleeper waits on, and a fault's line names the library.
 Surprise:  A 0.14 s gap in a tone led to every container lookup listing the container's root, and a window that never came to two threads sharing one mapping. GIMP's "hang" in three dumps was GIMP waiting to be closed by keys that waited for mpv. And go-smoke had been red since S01 added a program to the initrd: only the wave's own parts had been run.

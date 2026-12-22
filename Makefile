@@ -3092,7 +3092,7 @@ alpine-demo-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)
 # WebDAV (tests/smoke/webdav-server.py) and rclone serve http. S06's
 # media: mpv's frame and tone, GIMP's and Inkscape's exports and windows.
 # PROGRAM_PARTS picks boots.
-PROGRAM_PARTS ?= docs office keys files media
+PROGRAM_PARTS ?= docs office keys files media mail
 PROGRAM_ROOT_SIZE ?= 5G
 alpine-programs-smoke:
 	@if [ -x $(BUILD)/pod-root/bin/podman ] && [ -f $(BUILD)/busybox ] && [ -n "$(ROOT_XSERVER)" ] && [ -x $(BUILD)/dev-root/bin/git ] && [ -x $(BUILD)/net-root/bin/dropbear ]; then \

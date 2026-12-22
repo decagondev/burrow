@@ -1,0 +1,16 @@
+st-private-da.patch - st answers only a plain "ESC [ c" as Device
+Attributes (BUG-0265). "ESC [ ? 0 c" is the Linux console's cursor shape,
+part of the linux terminfo entry's cnorm, not a question: st 0.9.2 ignored
+the "?", answered "ESC [ ? 6 c" as if typed, and a full-screen program run
+in it with TERM=linux read the "?" as a key (neomutt opened its help).
+Applied by scripts/x11-apps.sh.
+
+--- a/st.c
++++ b/st.c
+@@ -1639,5 +1639,5 @@
+ 		break;
+ 	case 'c': /* DA -- Device Attributes */
+-		if (csiescseq.arg[0] == 0)
++		if (csiescseq.arg[0] == 0 && !csiescseq.priv)
+ 			ttywrite(vtiden, strlen(vtiden), 0);
+ 		break;

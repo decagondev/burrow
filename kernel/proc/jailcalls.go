@@ -164,7 +164,7 @@ func (p *Process) nsFD(name string) (*file, int64) {
 		if k.name != parts[3] {
 			continue
 		}
-		if q != p && !s.MayTrace(p.caller(), pid) {
+		if q != p && !s.MayTrace(p.caller(), q.PID) { // BUG-0266
 			return nil, -int64(syscall.EACCES)
 		}
 		j := q.jail()

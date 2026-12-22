@@ -94,7 +94,7 @@ Design:
   - `ALPINE_PART=media` smoke: mpv's frame and tone, GIMP's and Inkscape's exported files compared by pixel, and Inkscape's and GIMP's windows by pixel.
 - **Done 2026-12-22:** the media part of `make alpine-programs-smoke`, four CPUs and one. ffmpeg (in the container, not the host's) makes six seconds of blue with a 440 Hz then 880 Hz tone; mpv plays it in a window through ALSA's OSS plugin, the tone heard whole in QEMU's recording, with no frame dropped on four CPUs and one on one. GIMP 3's console exports a PNG as JPEG and Inkscape an SVG as PNG, both checked by pixel off the root, and both windows are. Four kernel bugs, each fixed with a test: futex had no priority-inheritance operations, on which libpulse aborts (BUG-0261); `/proc/self/fd` took 90 ms in a large process (BUG-0262); a path lookup in a container took up to 2 ms (BUG-0263: 20,000 of `/usr/lib` went from 39.4 s to 1.1 s, and lookups outside a container are three times faster); and two threads calling `mmap` at once could be given the same memory (BUG-0264, the worst of them: it broke mpv at its start one time in six). `burrow-apk create` also tells libpulse not to start a server.
 
-### [ ] W53-S07 Mail, news and a calendar (E68.F07)
+### [x] W53-S07 Mail, news and a calendar (E68.F07)
 - **The test servers:** `tests/smoke/mail-sink.py`, a small SMTP server on the host that keeps each mail as a file and checks its headers, run by `alpine.sh`. The feeds are served by the same HTTP server as the test pages.
 - **The programs:**
   - neomutt reads a Maildir the test writes and sends a reply through msmtp to the host's sink;
@@ -105,6 +105,7 @@ Design:
   - `ALPINE_PART=mail` smoke: the mail the sink received, matched by its subject and body;
   - neomutt's index and Thunderbird's message list by pixel;
   - newsboat's items and calcurse's appointment in the log.
+- **Done 2026-12-22:** the mail part of `make alpine-programs-smoke`, four CPUs and one. calcurse imports an `.ics` file and lists the lunch on its day; newsboat fetches the host's feed and shows its two items; neomutt in st shows a Maildir's three mails, answers the first, and msmtp hands the reply to `mail-sink.py`, where the host checks its headers, body and envelope; Thunderbird opens its local Inbox and Bob's red message by the mouse, and none of its processes may end by a signal. Two bugs: st answered the Linux console's cursor code as if asked what it was, which neomutt read as `?` (BUG-0265, a patch to st); and a memfd opened again through `/proc/self/fd` was refused in a container, on which every child process of Thunderbird crashed behind a window that looked well, and outside one was not read-only when asked to be (BUG-0266). `burrow-apk add` gives Thunderbird Firefox's W^X preference.
 
 ### [ ] W53-S08 M53
 - **The demo:** `make alpine-programs-demo-smoke` runs on a fresh root:

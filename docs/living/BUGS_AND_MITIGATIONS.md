@@ -930,6 +930,22 @@ flowchart LR
 
 ## Closed
 
+### BUG-0266: every child process of Thunderbird crashed in the container
+- Found: 2026-12-22, W53-S07: the mail part passed with six `[proc] WARN: pid N (thunderbird) killed: page fault at 0x0` lines at one place in libxul. Thunderbird's own log had `IPDL protocol error: Shared memory PlatformHandle is not safe to map`; its window drew, since the main process draws it, and no message could have been shown.
+- Severity: major (programs built on Mozilla's current engine in a pid namespace, and whatever opens a pathless descriptor of its own through `/proc` there as an ordinary user); the read-only half, security: a process handed a "read-only" memfd could write it.
+- Root cause: Mozilla makes a memfd's read-only copy by opening `/proc/self/fd/N`. `pathlessFD` found the process by the number the container's `/proc` gives it, then asked `MayTrace` about that same number as if it were global: another process, or none, so `EACCES`. The parent then used `/dev/shm` while its children, which do not make that check, use memfds and refuse memory without `F_SEAL_SHRINK`. `/proc/<pid>/ns/<kind>` had the same mistake for another process. Outside a pid namespace the open gave back the read-write description itself, with its position; and a shared mapping never looked at how the descriptor was open.
+- Fix: both ask about the process's own global PID; a memfd's link opens a new description with the access asked for (`memfdopen.go`; `O_TRUNC` against `F_SEAL_SHRINK` is `EPERM`); a writable `MAP_SHARED` of a read-only memfd or `/dev/shm` descriptor is `EACCES`, then and by a later `mprotect`.
+- Test: `TestBUG0266MemfdReopenedInAPidNamespace` and `TestBUG0266MemfdReadOnlyCopy` (`kernel/proc/bug0266_test.go`); the mail part fails if any of Thunderbird's processes ends by a signal, and shows a message a content process draws.
+- Lesson: a window is not proof that a program works; read the kernel's `killed` lines of a boot that passed. A pid from a path is the mount's number until translated, every time it is used.
+
+### BUG-0265: a full-screen program in st could be typed at by st itself
+- Found: 2026-12-22, W53-S07: neomutt opened its help on its own as soon as it hid the cursor, and the mail part's reply was never sent.
+- Severity: minor (curses programs in st whose terminfo entry is the Linux console's; a stray `?`, `6` and `c`).
+- Root cause: st 0.9.2 answers `ESC [ ? 0 c` as Device Attributes (`ESC [ c`), ignoring the `?`. It is the Linux console's cursor shape, the end of terminfo `linux`'s `cnorm`, and no question; the answer `ESC [ ? 6 c` arrives as keys.
+- Fix: `user/x11/patches/st-private-da.patch`: st answers only the plain form.
+- Test: the mail part asks st both ways: `alpine: st answered 5 and 0 bytes`.
+- Lesson: when a program does what no key asked for, log what the terminal sent it.
+
 ### BUG-0264: two threads calling mmap at once could get the same memory
 - Found: 2026-12-22, W53-S06: mpv died at its start in 2 runs of 12, once in musl's allocator (`hlt` on a heap it found broken), once in LuaJIT, at addresses with nothing in common; two earlier boots had seen it and waited out the smoke's deadline for a window that never came (GIMP, next in the session and never closed, looked hung in their dumps and was not).
 - Severity: critical (memory corruption in any multi-threaded program that maps memory from two threads at once with hints, or with MAP_FIXED).

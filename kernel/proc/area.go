@@ -32,6 +32,7 @@ type area struct {
 	off        int64       // the file offset at start
 	program    bool        // a program's segment (execve): faults read around (W18-S02)
 	shm        *shmObj     // MAP_SHARED of a shared object: its frames, from off (W18-S03)
+	readOnly   bool        // shm mapped from a read-only descriptor: never writable (BUG-0266)
 	name       string      // a file mapping's path, for /proc/<pid>/maps (BUG-0115)
 	fork       forkAdvice  // MADV_DONTFORK, WIPEONFORK (W44-S03, madvise.go)
 	noDump     bool        // MADV_DONTDUMP: core dumps leave it out (W44-S03)
@@ -58,8 +59,8 @@ func (m *Mem) ReserveFile(va, n uint64, prot Prot, none bool, file io.ReaderAt, 
 
 // ReserveShared is Reserve for a MAP_SHARED mapping of o from offset off:
 // its pages are o's frames, the same in every process that maps them.
-func (m *Mem) ReserveShared(va, n uint64, prot Prot, none bool, o *shmObj, off int64) error {
-	return m.reserve(area{start: va, end: va + n, prot: prot, none: none, shm: o, off: off})
+func (m *Mem) ReserveShared(va, n uint64, prot Prot, none, readOnly bool, o *shmObj, off int64) error {
+	return m.reserve(area{start: va, end: va + n, prot: prot, none: none, readOnly: readOnly, shm: o, off: off})
 }
 
 // reserveProgram is ReserveFile for a program's segment (execve, elf.go):

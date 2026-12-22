@@ -16,10 +16,13 @@ can predict:
   media photo.png  320x240 of #d02020, which GIMP exports as JPEG (W53-S06)
         drawing.svg 200x200 of #2040c0 with a #d02020 square at 50..150,
                    which Inkscape exports as PNG and shows
+  mail  mail1..3.eml three mails, the last an HTML one on #d02020, and
+        inbox.mbox the same as Thunderbird keeps them; feed.xml, two items;
+        event.ics  a lunch on 24 December 2026 (W53-S07)
 
 Never writes outside the directory it is given.
 Usage: alpine_files.py <part> <dir>
-Docs: docs/04-plan/waves/WAVE-53-alpine-programs.md (S02, S03, S06).
+Docs: docs/04-plan/waves/WAVE-53-alpine-programs.md (S02, S03, S06, S07).
 """
 import io
 import os
@@ -150,7 +153,38 @@ def media():
     return {'photo.png': png(320, 240, PHOTO), 'drawing.svg': svg.encode()}
 
 
-PARTS = {'docs': docs, 'office': office, 'media': media}
+MAILS = [  # (from, subject, date, content type, body): S07's, oldest first
+    ('Alice <alice@example.org>', 'Lunch on Thursday', 'Mon, 21 Dec 2026 09:00:00 +0000', 'text/plain',
+     'Shall we have lunch on Thursday?\n'),
+    ('Carol <carol@example.org>', 'Backups finished', 'Mon, 21 Dec 2026 12:00:00 +0000', 'text/plain',
+     'Every backup finished.\n'),
+    ('Bob <bob@example.org>', 'A red message', 'Tue, 22 Dec 2026 10:00:00 +0000', 'text/html',
+     '<html><body style="background:#d02020;height:2000px"><p style="color:#ffffff">Red from Bob</p></body></html>\n'),
+]
+
+
+def mail_files():
+    """S07's mails, one file each and as Thunderbird's mbox; a feed; a day's appointment."""
+    out, mbox = {}, ''
+    for i, (sender, subject, date, kind, body) in enumerate(MAILS, 1):
+        mail = (f'From: {sender}\nTo: Burrow <burrow@example.org>\nSubject: {subject}\nDate: {date}\n'
+                f'Message-ID: <{i}@example.org>\nMIME-Version: 1.0\nContent-Type: {kind}; charset=utf-8\n\n{body}')
+        out[f'mail{i}.eml'] = mail.encode()
+        mbox += f'From - Tue Dec 22 10:00:00 2026\n{mail}\n'
+    out['inbox.mbox'] = mbox.encode()
+    items = ''.join(f'<item><title>{t}</title><link>http://example.org/{i}</link><guid>{i}</guid>'
+                    f'<pubDate>Tue, 22 Dec 2026 0{i}:00:00 GMT</pubDate><description>{t}.</description></item>'
+                    for i, t in enumerate(('Burrow reads mail', 'Burrow reads the news'), 1))
+    out['feed.xml'] = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Burrow news</title>'
+                       f'<link>http://example.org/</link><description>News.</description>{items}</channel></rss>\n').encode()
+    out['event.ics'] = '\r\n'.join((
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Burrow//test//EN', 'BEGIN:VEVENT', 'UID:1@example.org',
+        'DTSTAMP:20261222T090000Z', 'DTSTART:20261224T123000', 'DTEND:20261224T133000',
+        'SUMMARY:Lunch with Alice', 'END:VEVENT', 'END:VCALENDAR', '')).encode()
+    return out
+
+
+PARTS = {'docs': docs, 'office': office, 'media': media, 'mail': mail_files}
 
 
 def main():

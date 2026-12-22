@@ -120,6 +120,11 @@ func sysMemfdCreateFn(p *Process, a [6]uint64) (int64, bool) {
 // mmapShared maps n bytes of o from offset off at addr (or where there is
 // room), MAP_SHARED: every process mapping o sees the same frames.
 func (p *Process) mmapShared(o *shmObj, off, n uint64, pr Prot, none, fixed bool, addr uint64) int64 {
+	return p.mmapObject(o, off, n, pr, none, fixed, false, addr)
+}
+
+// mmapObject is mmapShared; readOnly keeps mprotect from making it writable.
+func (p *Process) mmapObject(o *shmObj, off, n uint64, pr Prot, none, fixed, readOnly bool, addr uint64) int64 {
 	if off%PageSize != 0 || int64(off) < 0 {
 		return -int64(syscall.EINVAL)
 	}
@@ -130,7 +135,7 @@ func (p *Process) mmapShared(o *shmObj, off, n uint64, pr Prot, none, fixed bool
 	if e != 0 {
 		return e
 	}
-	if err := p.mem.ReserveShared(addr, n, pr, none, o, int64(off)); err != nil {
+	if err := p.mem.ReserveShared(addr, n, pr, none, readOnly, o, int64(off)); err != nil {
 		return -int64(syscall.ENOMEM)
 	}
 	return int64(addr)

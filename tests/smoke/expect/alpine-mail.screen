@@ -1,0 +1,20 @@
+# Mail and news from Alpine in dwm (W53-S07,
+# tests/smoke/keys/alpine-mail.keys, make alpine-programs-smoke). Append-only.
+# neomutt's index: the green indicator on Alice's mail, "Backups" on red,
+# Bob's on blue, black below.
+size  build/screen-alpine-mail-neomutt.ppm 1024 768
+pixel build/screen-alpine-mail-neomutt.ppm 900 49 #00cd00
+pixel build/screen-alpine-mail-neomutt.ppm 900 66 #cd0000
+pixel build/screen-alpine-mail-neomutt.ppm 900 83 #0000ee
+pixel build/screen-alpine-mail-neomutt.ppm 900 400 #000000
+# its compose screen (not its help, BUG-0265): the bars and the reply's part
+pixel build/screen-alpine-mail-compose.ppm 1000 185 #e5e5e5
+pixel build/screen-alpine-mail-compose.ppm 700 202 #00cd00
+pixel build/screen-alpine-mail-compose.ppm 1000 219 #e5e5e5
+# newsboat: the first item under the bar, the second highlighted
+pixel build/screen-alpine-mail-newsboat.ppm 900 49 #0000ee
+pixel build/screen-alpine-mail-newsboat.ppm 320 66 #cd0000
+pixel build/screen-alpine-mail-newsboat.ppm 900 66 #000000
+# Thunderbird: Bob's red message
+pixel build/screen-alpine-mail-tb2.ppm 800 500 #d02020
+pixel build/screen-alpine-mail-tb2.ppm 700 600 #d02020

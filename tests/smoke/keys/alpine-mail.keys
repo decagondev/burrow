@@ -1,0 +1,70 @@
+# Mail, news and a calendar from Alpine in dwm (W53-S07, make
+# alpine-programs-smoke's mail part; tests/smoke/alpine.sh with
+# ALPINE_PART=mail): burrow logs in and types `startx; exit`; ~/.xinitrc
+# starts ~/session.sh beside dwm (tests/smoke/alpine-mail-session.sh, its
+# lines on /dev/tty1). Here: neomutt's index, `r` answers the first mail,
+# `y` sends it, `q` quits; newsboat's item list and `q` twice; then
+# Thunderbird: a click opens the Inbox and one more Bob's red message, which
+# a content process draws; Ctrl+Q. Then dwm quits and
+# Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: newsboat holds
+wait alpine: neomutt up
+# echocheck: off (typed into X)
+waitpixel 900 83 #0000ee
+sleep 1
+screendump build/screen-alpine-mail-neomutt.ppm
+key r
+waitpixel 1000 185 #e5e5e5
+sleep 1
+screendump build/screen-alpine-mail-compose.ppm
+key y
+sleep 5
+key q
+wait alpine: neomutt closed
+wait alpine: newsboat up
+waitpixel 900 32 #0000ee
+sleep 1
+key ret
+waitpixel 320 66 #cd0000
+sleep 1
+screendump build/screen-alpine-mail-newsboat.ppm
+key q
+sleep 1
+key q
+wait alpine: newsboat closed
+wait alpine: thunderbird up
+waitpixel 380 280 #e4e4e7
+sleep 3
+# from the screen's middle to "Read messages", which opens the Inbox; the
+# same place is then its first card, Bob's (xaccel: no acceleration)
+mouse -132 -215
+sleep 1
+click left
+waitpixel 400 280 #ffffff
+sleep 5
+screendump build/screen-alpine-mail-tb1.ppm
+click left
+waitpixel 800 500 #d02020
+sleep 2
+screendump build/screen-alpine-mail-tb2.ppm
+key ctrl-q
+wait alpine: thunderbird closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

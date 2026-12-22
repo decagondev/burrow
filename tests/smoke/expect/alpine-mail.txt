@@ -1,0 +1,16 @@
+alpine: created
+alpine: added 0
+Lunch with Alice
+newsboat: 2 unread
+alpine: newsboat holds 2 items of 2
+alpine: st answered 5 and 0 bytes
+alpine: neomutt up
+alpine: neomutt closed
+msmtp: exitcode=EX_OK
+alpine: newsboat up
+alpine: newsboat closed
+alpine: thunderbird up
+alpine: thunderbird closed
+alpine: thunderbird's processes all lived
+alpine: no BadAccess
+alpine: session done
