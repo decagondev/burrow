@@ -916,6 +916,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0273: a busy kernel thread kept a wake-up's priority for as long as anything woke beside it
+- Found: 2026-12-22, the cleanup slice's reruns: `go-kernel-tests` on one CPU failed `selftest.TestRunOnHost` three times in 11 runs, two of them alone on a quiet host (`sleep: round 2 slept 80.003367ms twice over, want 10ms..60ms`; also 70.0 and 90.0 ms). BUG-0099's sightings were put down to the host pausing the guest, but these times are whole 10 ms turns, which a pause would not give.
+- Severity: major (on one CPU with a busy Go kernel, programs got about 0.2 ms in every 10).
+- Root cause: BUG-0059's rule gives a woken kernel thread priority for one slice (`boost_ticks`). `sched_preempted` put a thread switched out within that slice back through `sched_make_woken`, and `sched_picked` then gave it a whole new slice. Go's sysmon sleeps in short steps and wakes about every millisecond, so it interrupted the busy thread each time and renewed its priority: a log of every switch showed one Go thread running 65 ms with only sysmon and the like between. User threads ran only by the starvation rule, one per 10 ms, in turn: with seven waiting, 70 ms. There since BUG-0059's fix.
+- Fix: `nucleus/sched_pick.c`: a wake-up sets `boost_ticks`; a thread switched out goes on with the ticks it has left.
+- Regression: ktest `bug0273_boost_is_one_slice` in the sched suite: a plain thread beside a busy woken one and a 1 ms ticker had 3% of the CPU before the fix and must have 25%. The load that failed (eight test packages at once on one CPU): 8 of 25 rounds late before, none of 25 after; the first round, which compiles them, went from 239 s to 124 s.
+- Tried and left out: putting a kernel thread whose slice is over level with the least thread waiting, in case it holds Go's only P. It made no difference to the late rounds, and the longest waits were a little longer.
+- Lesson: round numbers in a timing failure are the scheduler's, not the host's. And a debug print from the timer tick on one CPU makes its own stall: keep the log in memory and print a summary.
+
 ### BUG-0272: a process allowed to read another's memory could be handed a set-id program's
 - Found: 2026-12-22, reading the code for BUG-0255; a host test then read 16 bytes of the program's memory as an ordinary user.
 - Severity: major (a user reads, or through `/proc/<pid>/mem` writes, the memory of a root process, if they win a race).
@@ -1330,6 +1339,7 @@ flowchart LR
 - Seen again: W33-S03's suite, the one-shot check twice (gcc-smoke on one CPU, 155.6 ms; q35-full-smoke on four, 135.9 ms); both passed alone.
 - Fix: `selftest.Within` (kernel/selftest/overshoot.go): a timing that comes out over its limit is measured again once, two overshoots fail, an early result fails at once; the irq check (`cmd/kernel/irqcheck.go`) measures its ten one-shots through it and says "measured again" when it did. The tick-rate ktest already measures a short count up to three times (BUG-0057); its failing count was not kept, so if it comes back, record the count first.
 - Regression: `TestWithinMeasuresAnOvershootAgainBug0106`.
+- Seen again: 2026-12-22, the full suite after BUG-0273 on the dedicated test box: virtio-smoke on four CPUs, a boot whose ten one-shots took 163.5 ms twice over (every other boot in some 400 logs: 100-105 ms; the TSC measured as always). Not explained. Not reproduced in 480 boots each of the scheduler before and after BUG-0273 on four CPUs, three and six at once (at most 105.8 ms before, 109.4 ms after).
 
 ### BUG-0103: a lost Shift release garbled the rest of a typed line
 - Found: 2026-11-25, W33-S01's second parallel suite: virtio-smoke's net half on four CPUs typed `wget -q -O /tmp/big.bin http://10.0.2.2:...` and the guest got `http://10.0.2.2)!))?BIG _C ?TMP?BIG>BIN`: after the `:` (Shift+semicolon) Shift's release never arrived, so every later key came shifted; the `md5sum` marker never came and the boot waited out its timeout. Passed alone right after.
@@ -1352,6 +1362,7 @@ flowchart LR
 - Seen again: 2026-11-27, W35-S05's suite, the first with 32 GB: virtio-smoke on four CPUs (the irq check's one-shots took 557 ms twice over, a stall of the whole guest) and gtk-editor-smoke on one (a sleep round of 122.8 ms); both passed alone. Fewer than before (2 against 15), so memory was part of it, but not all: the host pauses whole guests now and then under the suite's load.
 - Seen again: 2026-11-27, W35-S06's suite: reboot-smoke on one CPU (the irq check's one-shots, 141 ms twice over); passed alone.
 - Seen again: 2026-11-27, W36-S02's suite: desktop-smoke on one CPU timed out at 420 s (7.2 min, 2.4-2.6 usually): the whole session ran slow, dropbear never answered the host's ssh in time, and the console's `poweroff` came as the deadline passed; no selftest failed. Alone it passed three times in 130-133 s, so a stalled guest under the suite's load, not S02's quick faults (which made it no slower).
+- Later: BUG-0273 (2026-12-22), a kernel thread keeping its priority, explains late sleeps in whole 10 ms turns on one CPU. Whether it caused any of the sightings above is not known; most were not in whole turns.
 ### BUG-0101: dwm's Alt+Shift+Enter opened no st, on one CPU in the parallel suite
 - Found: 2026-11-25, W32-S04's parallel suite: x11-smoke on one CPU waited out `xfocus: st-256color` after `key alt-shift-ret`; `xfocus: dwm` had come, the dump showed Xorg, dwm and the waiters idle and no st. Seen again in W32-S05's suite (desktop-smoke on one CPU, the same chord after `xfocus: dwm`); both passed alone.
 - Severity: minor (a test's timing).

@@ -14,3 +14,4 @@ bug0156_thousands_of_threads
 bug0053_kprint_guard_waits
 bug0059_wake_runs_at_next_tick
 bug0059_woken_never_starve
+bug0273_boost_is_one_slice

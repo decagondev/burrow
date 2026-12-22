@@ -58,6 +58,7 @@ static const struct ktest g_tests[] = {
     { "bug0061_reserve_scales", kt_bug0061_reserve_scales },
     { "bug0059_wake_runs_at_next_tick", kt_bug0059_wake_runs_at_next_tick },
     { "bug0059_woken_never_starve", kt_bug0059_woken_never_starve },
+    { "bug0273_boost_is_one_slice", kt_bug0273_boost_is_one_slice },
     { "bug0027_fault_in_present", kt_bug0027_fault_in_present },
     { "pat_wc_mapping",     kt_pat_wc_mapping },
     { "screen_gop_text",    kt_screen_gop_text },

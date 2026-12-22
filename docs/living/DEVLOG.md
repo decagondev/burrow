@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-22 — BUG-0273: a wake-up's priority lasted for ever
+Did:       Followed one late sleep in the cleanup slice's reruns to the scheduler: a busy kernel thread got a whole new slice of priority each time sysmon interrupted it, so programs on one busy CPU got a few hundredths of it. One slice is now one slice; the new ktest failed first.
+Surprise:  Forty runs beside plain busy loops showed nothing; the real job did, one time in three once cut down to eight packages. My first log printed from the timer tick and made a 23-minute stall of its own.
+Learned:   Repeat the job that failed, not a guess at its load. Compare each half of a fix: the second half here did nothing and went.
+Next:      the owner's choice of wave. The full suite passed but for one late timer check at boot (BUG-0106, seen again), and that job passed four times after.
+Links:     BUG-0273, BUG-0059, BUG-0099
+
 ## 2026-12-22 — BUG-0255: set-id programs under a tracer (a cleanup slice after W53)
 Did:       The two open security bugs, each confirmed by a host test that failed first: a set-uid program run under its user's own tracer gained root, and execve took the ids from the path instead of the opened file. Both now follow Linux's rules.
 Surprise:  Fixing one showed another beside it (BUG-0272): permission to read a process's memory was asked first and the memory fetched after, so an execve in between handed over a root program's.

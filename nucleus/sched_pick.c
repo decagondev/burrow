@@ -12,8 +12,10 @@
  *  - a kernel thread (Go's or the nucleus's) a wake-up made runnable is
  *    "woken": it goes next, and the next tick of a CPU that may run it
  *    switches to it. Once picked it keeps that priority for one slice
- *    (boost_ticks). User threads are never woken: they wait for the Go kernel
- *    on every system call, so the busiest would be woken the most;
+ *    (boost_ticks), and only one: a thread switched out within it goes on
+ *    with the ticks it has left (BUG-0273). User threads are never woken:
+ *    they wait for the Go kernel on every system call, so the busiest would
+ *    be woken the most;
  *  - else the least virtual run time; a tick switches to a thread more than
  *    GRAN_NS behind the one running, and a slice (10 ticks) ends anyway.
  * W39-S05: a user thread in a cpu cgroup (t->cg, cgsched.h) is compared by
@@ -76,12 +78,16 @@ void sched_new(struct thread *t) {
     place(t, time_monotonic_ns(), 0);
 }
 
+static void mark_woken(struct thread *t) {
+    if (t->uspace || t->woken) return;
+    t->woken = 1;
+    g_woken++;
+}
+
 void sched_make_woken(struct thread *t) {
     place(t, time_monotonic_ns(), SLEEP_CREDIT_NS);
-    if (!t->uspace && !t->woken) {
-        t->woken = 1;
-        g_woken++;
-    }
+    t->boost_ticks = t->uspace ? 0 : TIMESLICE_TICKS;
+    mark_woken(t);
 }
 
 /* A woken runnable thread CPU c may run, or 0; cheap while there is none. */
@@ -148,8 +154,7 @@ void sched_picked(struct thread *t, uint64_t now_ns) {
     t->left_cpu = 0;
     if (t->woken) {
         t->woken = 0;
-        g_woken--;
-        t->boost_ticks = TIMESLICE_TICKS;
+        g_woken--;                  /* boost_ticks: what its wake-up gave it, or what is left */
     } else {
         t->boost_ticks = 0;
     }
@@ -164,12 +169,9 @@ void sched_left(struct thread *t, uint64_t now_ns) {
 }
 
 void sched_preempted(struct thread *t, uint64_t now_ns) {
-    if (t->boost_ticks) {
-        sched_make_woken(t);        /* still within the slice its wake-up gave it */
-    } else {
-        thread_set_state(t, T_RUNNABLE);
-        t->runnable_ns = now_ns;
-    }
+    thread_set_state(t, T_RUNNABLE);
+    t->runnable_ns = now_ns;
+    if (t->boost_ticks) mark_woken(t);   /* the rest of its slice, never a new one (BUG-0273) */
 }
 
 /* BUG-0203: a woken thread c may run is waiting (VEC_RESCHED's check). */

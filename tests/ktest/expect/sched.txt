@@ -20,4 +20,5 @@
 [ktest] bug0053_kprint_guard_waits ok
 [ktest] bug0059_wake_runs_at_next_tick ok
 [ktest] bug0059_woken_never_starve ok
+[ktest] bug0273_boost_is_one_slice ok
 BURROW:KTEST:OK
