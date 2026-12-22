@@ -1,0 +1,12 @@
+# GIMP's and Inkscape's exports (W53-S06, copied off the root by
+# tests/smoke/alpine-media-host.sh): GIMP's photo.jpg (as a PPM ffmpeg
+# made) is photo.png's 320x240 of #d02020; Inkscape's drawing.png is the
+# SVG's #2040c0 ground and its #d02020 square at 50..150. Append-only.
+size  build/screen-alpine-media-jpg.ppm 320 240
+pixel build/screen-alpine-media-jpg.ppm 160 120 #d02020
+pixel build/screen-alpine-media-jpg.ppm 10 10 #d02020
+size  build/screen-alpine-media-svg.ppm 200 200
+pixel build/screen-alpine-media-svg.ppm 10 10 #2040c0
+pixel build/screen-alpine-media-svg.ppm 190 190 #2040c0
+pixel build/screen-alpine-media-svg.ppm 100 100 #d02020
+pixel build/screen-alpine-media-svg.ppm 60 140 #d02020

@@ -63,6 +63,8 @@ type Thread struct {
 	sec     atomic.Pointer[secState] // seccomp's mode and chain (seccomp.go, W38-S02); nil: none
 	inNr    atomic.Int64             // the system call in flight, -1 for none (dump.go)
 	inSince atomic.Int64             // when it began, Unix nanoseconds
+	futexAt atomic.Uint64            // the word a FUTEX_WAIT sleeps on, 0 for none (dump.go)
+	futexIs atomic.Uint32            // the value it slept on
 	calls   atomic.Int64             // calls made so far (dump.go: a thread spinning on one)
 	lastNr  atomic.Int64             // the last call answered and its result
 	lastRes atomic.Int64

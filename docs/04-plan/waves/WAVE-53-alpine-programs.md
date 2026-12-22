@@ -85,13 +85,14 @@ Design:
   - the host's copies compared by sha256.
 - **Done 2026-12-21:** the files part of `make alpine-programs-smoke` (now `docs office keys files`), four CPUs and one. rsync 3.5 in the container uses Burrow's own static `dbclient` as its ssh to Burrow's dropbear on the host's loopback (a key made for the boot, under `$HOME`: dropbear refuses keys below a world-writable directory); it sends the tree's 5 files, and after 1234 bytes are appended to one note, the second run moves only that file. restic makes a repository, backs the tree up, lists one snapshot and restores it identical (`diff -r`). rclone syncs to the host over WebDAV rather than sftp (`tests/smoke/webdav-server.py`, a small server with no dependencies; rclone's remote given by `RCLONE_CONFIG_*` variables), `rclone check` finds no differences, and `rclone serve http` hands a note to wget. After the boot the host checks both of its copies against the sums the session wrote. No kernel change was needed.
 
-### [ ] W53-S06 Video, sound and pictures to draw (E68.F06)
+### [x] W53-S06 Video, sound and pictures to draw (E68.F06)
 - **The programs:**
   - mpv plays a short clip the test makes with the host's ffmpeg (colour bars and a tone), in a window with sound through ALSA's `pcm_oss`. Frames are checked by pixel, the tone by `checkwav.py`, and dropped frames counted on 4 CPUs and 1;
   - GIMP 3 opens a PNG and exports it as JPEG headless (`gimp -i -b`);
   - Inkscape exports an SVG to PNG headless, and its window shows the drawing.
 - **Proof:**
   - `ALPINE_PART=media` smoke: mpv's frame and tone, GIMP's and Inkscape's exported files compared by pixel, and Inkscape's and GIMP's windows by pixel.
+- **Done 2026-12-22:** the media part of `make alpine-programs-smoke`, four CPUs and one. ffmpeg (in the container, not the host's) makes six seconds of blue with a 440 Hz then 880 Hz tone; mpv plays it in a window through ALSA's OSS plugin, the tone heard whole in QEMU's recording, with no frame dropped on four CPUs and one on one. GIMP 3's console exports a PNG as JPEG and Inkscape an SVG as PNG, both checked by pixel off the root, and both windows are. Four kernel bugs, each fixed with a test: futex had no priority-inheritance operations, on which libpulse aborts (BUG-0261); `/proc/self/fd` took 90 ms in a large process (BUG-0262); a path lookup in a container took up to 2 ms (BUG-0263: 20,000 of `/usr/lib` went from 39.4 s to 1.1 s, and lookups outside a container are three times faster); and two threads calling `mmap` at once could be given the same memory (BUG-0264, the worst of them: it broke mpv at its start one time in six). `burrow-apk create` also tells libpulse not to start a server.
 
 ### [ ] W53-S07 Mail, news and a calendar (E68.F07)
 - **The test servers:** `tests/smoke/mail-sink.py`, a small SMTP server on the host that keeps each mail as a file and checks its headers, run by `alpine.sh`. The feeds are served by the same HTTP server as the test pages.

@@ -67,21 +67,11 @@ func (f *FS) readDir(in *inode) ([]dirent, error) {
 
 // child is the inode named name in directory in.
 func (f *FS) child(in *inode, name string) (*inode, error) {
-	if e, indexed, err := f.lookup(in, name); err != nil {
-		return nil, err
-	} else if indexed { // W45-S03: a big directory's index
-		return f.inode(e.ino)
-	}
-	ents, err := f.readDir(in)
+	e, err := f.lookup(in, name) // the directory's index (W45-S03)
 	if err != nil {
 		return nil, err
 	}
-	for _, e := range ents {
-		if e.name == name {
-			return f.inode(e.ino)
-		}
-	}
-	return nil, fs.ErrNotExist
+	return f.inode(e.ino)
 }
 
 // typeOf is an entry's type as fs.FileMode bits, from the filetype byte.

@@ -132,12 +132,18 @@ func (o *FS) lookup(name string) (found, error) {
 			break
 		}
 	}
-	o.cache.put(gen, ".", all)
+	o.cache.put(gen, ".", all, true)
+	if f, ok := o.known(name); ok {
+		return f, nil
+	}
 	for ; i < len(parts); i++ {
 		sub := strings.Join(parts[:i+1], "/")
 		f, err := o.step(o.holding(gen, dir, layers, parts[i]), sub)
 		if err != nil {
 			return found{}, err
+		}
+		if f.info.IsDir() {
+			o.cache.put(gen, sub, f.layers, f.lower)
 		}
 		if i == len(parts)-1 {
 			return f, nil
@@ -145,10 +151,23 @@ func (o *FS) lookup(name string) (found, error) {
 		if !f.info.IsDir() {
 			return found{}, syscall.ENOTDIR
 		}
-		o.cache.put(gen, sub, f.layers)
 		dir, layers = sub, f.layers
 	}
 	panic("overlay: lookup ran past its path")
+}
+
+// known is name's place when the cache holds it (a directory looked up
+// before, BUG-0263): only its top layer is asked, for its info now.
+func (o *FS) known(name string) (found, bool) {
+	layers, lower := o.cache.place(name)
+	if layers == nil {
+		return found{}, false
+	}
+	info, err := o.t.Lstat(o.at(layers[0], name))
+	if err != nil || !info.IsDir() {
+		return found{}, false
+	}
+	return found{layers: layers, info: info, lower: lower}, true
 }
 
 // holding is those of dir's layers that list name, from the cache (its

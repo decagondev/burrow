@@ -13,10 +13,13 @@ can predict:
                    text, as minimal OOXML (W53-S03)
         sheet.xlsx item/amount rows 20 and 22 and total =B2+B3 with no
                    cached value, so a program must compute 42
+  media photo.png  320x240 of #d02020, which GIMP exports as JPEG (W53-S06)
+        drawing.svg 200x200 of #2040c0 with a #d02020 square at 50..150,
+                   which Inkscape exports as PNG and shows
 
 Never writes outside the directory it is given.
 Usage: alpine_files.py <part> <dir>
-Docs: docs/04-plan/waves/WAVE-53-alpine-programs.md (S02, S03).
+Docs: docs/04-plan/waves/WAVE-53-alpine-programs.md (S02, S03, S06).
 """
 import io
 import os
@@ -137,7 +140,17 @@ def office():
     return {'letter.docx': docx(), 'sheet.xlsx': xlsx()}
 
 
-PARTS = {'docs': docs, 'office': office}
+PHOTO = (0xd0, 0x20, 0x20)
+
+
+def media():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">'
+           '<rect width="200" height="200" fill="#2040c0"/>'
+           '<rect x="50" y="50" width="100" height="100" fill="#d02020"/></svg>\n')
+    return {'photo.png': png(320, 240, PHOTO), 'drawing.svg': svg.encode()}
+
+
+PARTS = {'docs': docs, 'office': office, 'media': media}
 
 
 def main():

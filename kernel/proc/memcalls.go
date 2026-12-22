@@ -9,7 +9,10 @@ import (
 
 // brk: grow or shrink the heap that starts after the program's segments.
 // Linux semantics: the result is the (new or unchanged) break, never an error.
+// Growing stops at a mapping (BUG-0264).
 func sysBrkFn(p *Process, a [6]uint64) (int64, bool) {
+	p.mem.placing.Lock()
+	defer p.mem.placing.Unlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	want := a[0]
@@ -19,6 +22,9 @@ func sysBrkFn(p *Process, a [6]uint64) (int64, bool) {
 	oldTop, newTop := pageUp(p.brk), pageUp(want)
 	switch {
 	case newTop > oldTop:
+		if _, busy := p.mem.busyEnd(oldTop, newTop-oldTop); busy {
+			return ok(int64(p.brk))
+		}
 		if err := p.mem.Reserve(oldTop, newTop-oldTop, ProtWrite, false); err != nil {
 			return ok(int64(p.brk))
 		}
@@ -43,6 +49,8 @@ const (
 // (/dev/fb0, W11), private mappings of regular files (W14-S05), and shared
 // anonymous memory and shared objects with MAP_SHARED (W18-S03).
 func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
+	p.mem.placing.Lock() // BUG-0264: the address chosen is the address reserved
+	defer p.mem.placing.Unlock()
 	addr, n, prot, flags := a[0], a[1], a[2], a[3]
 	if n == 0 || n > mmapMaxSize {
 		return ok(-int64(syscall.EINVAL))
@@ -132,7 +140,8 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 
 // pickAddr chooses where n bytes go: addr itself for MAP_FIXED (what was
 // there is unmapped), else a free hint (mmaphint.go), else the next free
-// range above mmapBase.
+// range above mmapBase. The caller holds mem.placing until it has reserved
+// the range (BUG-0264).
 func (p *Process) pickAddr(addr, n uint64, fixed bool) (uint64, int64) {
 	if !fixed && addr != 0 {
 		return p.pickAddrFlags(addr, n, 0)

@@ -15,6 +15,7 @@ import (
 
 // putInode writes in; fresh starts from zeros (a new inode).
 func (f *FS) putInode(in *inode, fresh bool) error {
+	defer f.inodes.forget(in.ino) // BUG-0263: written or not
 	off := f.inodeOffset(in.ino)
 	b := make([]byte, f.sb.inodeSize)
 	if !fresh {

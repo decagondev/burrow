@@ -31,6 +31,7 @@ const maxCachedDirs = 4096 // past this the cache starts again
 // each lists (names[i] for layers[i]; nil until read).
 type cdir struct {
 	layers []int
+	lower  bool // a lower layer holds the name too (found.lower)
 	names  []map[string]bool
 }
 
@@ -58,8 +59,19 @@ func (c *dirCache) layersOf(dir string) []int {
 	return nil
 }
 
+// place is dir's cached layers (nil: not cached) and whether a lower layer
+// holds it too.
+func (c *dirCache) place(dir string) ([]int, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if d := c.dirs[dir]; d != nil {
+		return d.layers, d.lower
+	}
+	return nil, false
+}
+
 // put caches dir's layers if nothing changed since gen.
-func (c *dirCache) put(gen uint64, dir string, layers []int) {
+func (c *dirCache) put(gen uint64, dir string, layers []int, lower bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.gen != gen || c.busy > 0 {
@@ -69,7 +81,7 @@ func (c *dirCache) put(gen uint64, dir string, layers []int) {
 		c.dirs = map[string]*cdir{}
 	}
 	if d := c.dirs[dir]; d == nil || !sameLayers(d.layers, layers) {
-		c.dirs[dir] = &cdir{layers: layers}
+		c.dirs[dir] = &cdir{layers: layers, lower: lower}
 	}
 }
 

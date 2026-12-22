@@ -89,6 +89,8 @@ func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(int64(p.sys.futexWake(p.mem, uaddr, int(val), bitset, private)))
 	case futexRequeue, futexCmpRequeue:
 		return ok(p.sys.futexRequeue(p.mem, uaddr, a[4], int(val), int(a[3]), op == futexCmpRequeue, uint32(a[5]), private))
+	case futexLockPI, futexLockPI2, futexUnlockPI, futexTrylockPI: // futexpi.go (BUG-0261)
+		return ok(futexPI(t, op, a, private))
 	}
 	return ok(-int64(syscall.ENOSYS))
 }
@@ -132,6 +134,9 @@ func (t *Thread) futexWait(uaddr uint64, val, bitset uint32, timeout time.Durati
 	key := keyOf(p.mem, uaddr, private) // after CopyIn: the page is present
 	s.futexes[key] = append(s.futexes[key], w)
 	s.futexMu.Unlock()
+	t.futexAt.Store(uaddr)
+	t.futexIs.Store(val)
+	defer t.futexAt.Store(0)
 
 	var expire <-chan time.Time
 	if timeout >= 0 {

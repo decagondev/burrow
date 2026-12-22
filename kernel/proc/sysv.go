@@ -145,6 +145,8 @@ func sysShmatFn(p *Process, a [6]uint64) (int64, bool) {
 	if flags&shmRdonly != 0 {
 		pr = 0
 	}
+	p.mem.placing.Lock() // BUG-0264
+	defer p.mem.placing.Unlock()
 	at := p.mmapShared(g.obj, 0, pageUp(g.size), pr, false, addr != 0, addr)
 	if at < 0 {
 		return ok(at)

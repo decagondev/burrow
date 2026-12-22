@@ -95,7 +95,7 @@ func (f *FS) procLink(p *Proc, a fsattr.Attr, name string) (node, bool) {
 
 // fdNode is fd/ or fdinfo/ (kind), or one entry in it.
 func (f *FS) fdNode(p *Proc, a fsattr.Attr, kind string, rest []string) (node, error) {
-	p.Full() // its descriptors
+	p.WithFiles() // its descriptors alone (BUG-0262)
 	if len(rest) == 0 {
 		a.Ino = inoFD | uint64(p.PID)<<24 | map[string]uint64{"fd": 1, "fdinfo": 2}[kind]
 		d := f.dir(kind, a, func() []string {

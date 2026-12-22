@@ -369,7 +369,7 @@ func (t *Thread) stopped(fault bool, sig int, info sigInfo, rip uint64) {
 		act, blocked := p.actions[sig], t.sigMask&bit(sig) != 0
 		p.mu.Unlock()
 		if act.handler == sigDFL || act.handler == sigIGN || blocked { // a fault cannot be ignored
-			t.dieOf(sig, info, fmt.Sprintf("%s at %#x (rip %#x)", info.what, info.addr, rip))
+			t.dieOf(sig, info, fmt.Sprintf("%s at %#x (rip %#x%s)", info.what, info.addr, rip, p.mem.codeAt(rip)))
 			return
 		}
 		var r Regs

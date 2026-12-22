@@ -1,0 +1,16 @@
+alpine: created
+alpine: added 0
+alpine: clip made
+alpine: gimp exported photo.jpg
+alpine: inkscape exported drawing.png
+alpine: mpv started 5 times of 5
+alpine: mpv up
+alpine: mpv closed
+alpine: mpv ran
+alpine: mpv dropped
+alpine: gimp up
+alpine: gimp closed
+alpine: inkscape up
+alpine: inkscape closed
+alpine: no BadAccess
+alpine: session done

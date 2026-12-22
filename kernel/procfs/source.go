@@ -70,8 +70,12 @@ type Proc struct {
 	TGID                  int           // in a task's view, the process's pid (0: PID)
 	// More fills the fields that are dear to gather (BUG-0211: the sizes,
 	// Maps, Files, Mounts); nil when they are already there. A walk through
-	// the pid's directory never calls it, a file's text and fd/ do (Full).
-	More                func(*Proc)
+	// the pid's directory never calls it, a file's text does (Full); fd/
+	// gathers only Files (WithFiles).
+	More func(*Proc)
+	// MoreFiles fills Files alone (BUG-0262: /proc/<pid>/fd need not
+	// gather the memory map too); Full runs it as well.
+	MoreFiles           func(*Proc)
 	OOMScoreAdj         int    // W41-S05: kept, chooses nothing (kernel/proc/oomscore.go)
 	CoredumpFilter      uint32 // W44-S05: which mappings a core holds (kernel/proc/corememory.go)
 	LoginUID, SessionID uint32 // audit's login uid and session (W37-S02; 4294967295: unset)
@@ -133,9 +137,20 @@ const (
 
 // Full is p with its dear fields gathered (once).
 func (p *Proc) Full() *Proc {
+	p.WithFiles()
 	if more := p.More; more != nil {
 		p.More = nil
 		more(p)
+	}
+	return p
+}
+
+// WithFiles is p with its descriptors gathered (once), and nothing else
+// dear: what /proc/<pid>/fd and fdinfo show (BUG-0262).
+func (p *Proc) WithFiles() *Proc {
+	if files := p.MoreFiles; files != nil {
+		p.MoreFiles = nil
+		files(p)
 	}
 	return p
 }

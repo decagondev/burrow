@@ -70,7 +70,7 @@ func (f *FS) putBlock(b []byte, blk uint32) error {
 	return err
 }
 
-// addEntry adds name -> in to dir and writes dir. A big directory's index
+// addEntry adds name -> in to dir and writes dir. The directory's index
 // (dirindex.go) says which blocks have room, so only one is read.
 func (f *FS) addEntry(dir *inode, name string, in *inode) error {
 	x, err := f.indexOf(dir)
@@ -79,7 +79,7 @@ func (f *FS) addEntry(dir *inode, name string, in *inode) error {
 	}
 	need, bs := recLen(len(name)), f.sb.blockSize
 	for i := int64(0); i < dir.size/bs; i++ {
-		if x != nil && x.room[i] < need {
+		if x.room[i] < need {
 			continue
 		}
 		b, blk, err := f.dirBlock(dir, i)
@@ -90,9 +90,7 @@ func (f *FS) addEntry(dir *inode, name string, in *inode) error {
 		if err != nil {
 			return fmt.Errorf("inode %d: %w", dir.ino, err)
 		}
-		if x != nil {
-			x.room[i] = f.blockRoom(b)
-		}
+		x.room[i] = f.blockRoom(b)
 		if !placed {
 			continue
 		}
@@ -130,7 +128,7 @@ func (f *FS) placeEntry(b []byte, need int, name string, in *inode) (bool, error
 	return false, nil
 }
 
-// growDir adds a block to dir holding one entry; x is dir's index, or nil.
+// growDir adds a block to dir holding one entry; x is dir's index.
 func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 	bs := f.sb.blockSize
 	saved := dir.ptr
@@ -153,62 +151,48 @@ func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 	}
 	dir.size += bs
 	dir.blocks512 += uint32(1+t.nTable) * uint32(bs/512)
-	if x != nil {
-		x.room = append(x.room, int(bs)-recLen(len(name)))
-		x.add(f, name, in, dir.size/bs-1)
-	}
+	x.room = append(x.room, int(bs)-recLen(len(name)))
+	x.add(f, name, in, dir.size/bs-1)
 	return f.touchDir(dir)
 }
 
-// removeEntry takes name out of dir and writes dir; a big directory's
+// removeEntry takes name out of dir and writes dir; the directory's
 // index names the one block to read.
 func (f *FS) removeEntry(dir *inode, name string) error {
 	x, err := f.indexOf(dir)
 	if err != nil {
 		return err
 	}
-	only := int64(-1)
-	if x != nil {
-		e, ok := x.names[name]
-		if !ok {
-			return fs.ErrNotExist
-		}
-		only = int64(e.blk)
+	e, ok := x.names[name]
+	if !ok {
+		return fs.ErrNotExist
 	}
-	bs := f.sb.blockSize
-	for i := int64(0); i < dir.size/bs; i++ {
-		if only >= 0 && i != only {
-			continue
+	b, blk, err := f.dirBlock(dir, int64(e.blk))
+	if err != nil {
+		return err
+	}
+	prev := -1
+	for off := 0; off+deName <= len(b); {
+		rec := int(le.Uint16(b[off+deRecLen:]))
+		if rec < deName || off+rec > len(b) {
+			return fmt.Errorf("inode %d: a broken directory entry", dir.ino)
 		}
-		b, blk, err := f.dirBlock(dir, i)
-		if err != nil {
-			return err
-		}
-		prev := -1
-		for off := 0; off+deName <= len(b); {
-			rec := int(le.Uint16(b[off+deRecLen:]))
-			if rec < deName || off+rec > len(b) {
-				return fmt.Errorf("inode %d: a broken directory entry", dir.ino)
+		nl := f.nameLenAt(b[off:])
+		if le.Uint32(b[off+deInode:]) != 0 && deName+nl <= rec && string(b[off+deName:off+deName+nl]) == name {
+			if prev >= 0 {
+				le.PutUint16(b[prev+deRecLen:], uint16(off+rec-prev))
+			} else {
+				le.PutUint32(b[off+deInode:], 0)
 			}
-			nl := f.nameLenAt(b[off:])
-			if le.Uint32(b[off+deInode:]) != 0 && deName+nl <= rec && string(b[off+deName:off+deName+nl]) == name {
-				if prev >= 0 {
-					le.PutUint16(b[prev+deRecLen:], uint16(off+rec-prev))
-				} else {
-					le.PutUint32(b[off+deInode:], 0)
-				}
-				if err := f.putBlock(b, blk); err != nil {
-					f.dropIndex(dir.ino)
-					return err
-				}
-				if x != nil {
-					x.room[i] = f.blockRoom(b)
-					delete(x.names, name)
-				}
-				return f.touchDir(dir)
+			if err := f.putBlock(b, blk); err != nil {
+				f.dropIndex(dir.ino)
+				return err
 			}
-			prev, off = off, off+rec
+			x.room[e.blk] = f.blockRoom(b)
+			delete(x.names, name)
+			return f.touchDir(dir)
 		}
+		prev, off = off, off+rec
 	}
 	return fs.ErrNotExist
 }

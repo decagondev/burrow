@@ -1,0 +1,20 @@
+# Video and drawing from Alpine in dwm (W53-S06,
+# tests/smoke/keys/alpine-media.keys, make alpine-programs-smoke). Append-only.
+# GIMP 3 shows photo.png's #d02020 on its canvas and in the layer's
+# thumbnail, in its dark theme.
+size  build/screen-alpine-media-gimp.ppm 1024 768
+pixel build/screen-alpine-media-gimp.ppm 390 310 #d02020
+pixel build/screen-alpine-media-gimp.ppm 300 250 #d02020
+pixel build/screen-alpine-media-gimp.ppm 500 420 #d02020
+pixel build/screen-alpine-media-gimp.ppm 677 510 #d02020
+pixel build/screen-alpine-media-gimp.ppm 100 400 #3c3c3c
+# Inkscape shows drawing.svg: the #2040c0 ground, the #d02020 square,
+# its panel, and dwm's title bar for its window.
+size  build/screen-alpine-media-inkscape.ppm 1024 768
+pixel build/screen-alpine-media-inkscape.ppm 315 415 #d02020
+pixel build/screen-alpine-media-inkscape.ppm 200 300 #d02020
+pixel build/screen-alpine-media-inkscape.ppm 430 530 #d02020
+pixel build/screen-alpine-media-inkscape.ppm 100 200 #2040c0
+pixel build/screen-alpine-media-inkscape.ppm 500 600 #2040c0
+pixel build/screen-alpine-media-inkscape.ppm 800 400 #2d2d2d
+pixel build/screen-alpine-media-inkscape.ppm 600 10 #005577

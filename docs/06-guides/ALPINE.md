@@ -62,6 +62,7 @@ W53 tests the everyday programs a desktop is used for, a group at a time, each o
 - **Office** (S03, `ALPINE_PART=office`): `burrow-apk add libreoffice-writer libreoffice-calc font-liberation gnumeric`, about 1 GiB, so give the root room. LibreOffice's first start makes its profile and takes about 25 s on four CPUs (45 s on one); a window then takes 12-15 s. `soffice --headless --convert-to pdf|csv|docx|xlsx` and Gnumeric's `ssconvert` convert without a window. Gnumeric warns of "number format id '42'" in a sheet LibreOffice saved; the sheet is still read.
 - **Passwords and keys** (S04, `ALPINE_PART=keys`): `burrow-apk add gnupg pinentry pass keepassxc`. gpg-agent asks for a passphrase through pinentry-curses on the terminal gpg runs in (set `GPG_TTY=$(tty)` there). `burrow-apk export gpg` gives Burrow's git a `gpg.program`; give git a `TMPDIR` in your home, since the container cannot see Burrow's `/tmp`. KeePassXC's copied password clears from the clipboard after 10 s, as on Linux.
 - **Files and backup** (S05, `ALPINE_PART=files`): `burrow-apk add rsync restic rclone`. rsync needs an ssh inside the container: copy Burrow's static `dbclient` into your home and pass it with `-e "$HOME/dbclient -i <key>"`. restic's repository and rclone's configuration live in your home as on Linux.
+- **Video, sound and drawing** (S06, `ALPINE_PART=media`): `burrow-apk add mpv gimp inkscape ffmpeg alsa-plugins font-dejavu dbus`. mpv plays in a window with `mpv --vo=x11 --ao=alsa <file>`; `alsa-plugins` carries ALSA's `oss` plugin, which `burrow-apk create` points at `/dev/dsp`. It also tells libpulse not to look for a server to start, since Burrow has none. GIMP 3 and Inkscape take about 40 s to their first full window. Both also export without one: `gimp-console -n -i --batch-interpreter=plug-in-script-fu-eval -b '...'` and `inkscape a.svg --export-filename=a.png`.
 - **Opening a PDF from Thunar:** Alpine's `zathura-pdf-mupdf.desktop` leaves `application/pdf` out of its MimeType, so a PDF has no default program, on Linux as on Burrow. Name zathura once: `mkdir -p ~/.config && burrow-apk run xdg-mime default org.pwmt.zathura.desktop application/pdf`. Thunar and `xdg-open` both read the `~/.config/mimeapps.list` it writes.
 
 ## The M52 demo
@@ -103,7 +104,7 @@ NetSurf, Burrow's native browser (W24), draws its first page in about 2.8 s unde
 ### What does not, and why
 
 - **Content processes are not in user namespaces of their own** inside the container (BUG-0253, open): they unshare their mount namespace, but Firefox did not give them the user, pid and network namespaces it uses on Linux where it can. seccomp and the container still confine them.
-- **Video and sound** were not tried here; they belong with E51 (media). `/dev/dsp` has one opener at a time (S05).
+- **Video and sound in Firefox** were not tried here; they belong with E51 (media). mpv plays both (S06, above). `/dev/dsp` has one opener at a time (S05).
 - **No GPU:** Burrow has no GPU driver, so Firefox draws in software, as every X program on Burrow does.
 - **`strace -f` of Firefox** stops with a kernel error (BUG-0248, open); `strace` of one process works.
 

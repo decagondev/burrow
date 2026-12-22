@@ -6,6 +6,7 @@ package vfs
 
 import (
 	"io/fs"
+	"path"
 
 	"burrow/kernel/fsattr"
 )
@@ -40,20 +41,28 @@ func (v *VFS) DevOf(name string) uint64 {
 	return m.dev
 }
 
-// Stat describes name as opening it would; what cannot be opened (a socket
-// node in devfs, W23-S06) is described by its file system's own Stat.
+// Stat describes name as opening it would: by its file system's own Stat
+// where it has one, so that nothing is opened or listed (BUG-0263: every
+// path walk opened the root, and an overlay's open listed it; W23-S06: a
+// socket node cannot be opened), else by opening it. A name only mounts
+// make is described by opening it too.
 func (v *VFS) Stat(name string) (fs.FileInfo, error) {
-	f, err := v.Open(name)
-	if err == nil {
-		defer f.Close()
-		return f.Stat()
-	}
-	if m, rel, ok := v.resolve(name); ok && rel != "." {
-		if info, serr := fs.Stat(m.fsys, rel); serr == nil {
-			return info, nil
+	if m, rel, ok := v.resolve(name); ok && fsattr.ValidPath(name) {
+		if st, isStat := m.fsys.(fs.StatFS); isStat {
+			if info, err := st.Stat(rel); err == nil {
+				if name == m.point && name != "." && info.IsDir() {
+					info = namedInfo{info, path.Base(name)} // as Open names a mount's root
+				}
+				return info, nil
+			}
 		}
 	}
-	return nil, err
+	f, err := v.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return f.Stat()
 }
 
 // readOnly says whether fsys takes no writes: it says so, or it is not Writable.

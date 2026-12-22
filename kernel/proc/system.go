@@ -71,8 +71,9 @@ type System struct {
 	vethHome  sync.Mutex
 	vethHomes map[*netstack.VethEnd]*netNS // where each veth end is attached
 
-	futexMu sync.Mutex
-	futexes map[futexKey][]*futexWaiter // futex.go
+	futexMu  sync.Mutex
+	futexes  map[futexKey][]*futexWaiter // futex.go
+	futexPIs map[futexKey][]*piWaiter    // futexpi.go: LOCK_PI's sleepers, in order
 }
 
 // NewSystem: programs are read from files; fds 0-2 are the console.
@@ -81,7 +82,7 @@ type System struct {
 func NewSystem(nu Nucleus, files fs.FS, console io.Writer, log *klog.Logger) *System {
 	s := &System{nu: nu, files: files, console: console, log: log, rootJail: newRootJail(files),
 		byTID: map[uint64]*Thread{}, gone: map[uint64]bool{}, byPID: map[int]*Process{}, nextPID: 1, reported: map[uint64]bool{},
-		futexes: map[futexKey][]*futexWaiter{}}
+		futexes: map[futexKey][]*futexWaiter{}, futexPIs: map[futexKey][]*piWaiter{}}
 	if v, err := nu.Vdso(); err == nil {
 		s.vdso = v // W25-S02: mapped into every program (vdso.go)
 	}

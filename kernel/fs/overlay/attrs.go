@@ -166,8 +166,14 @@ func (o *FS) RemoveXattr(name, attr string) error {
 	return o.upperDo("removexattr", name, func(p string) error { return o.t.RemoveXattr(p, attr) })
 }
 
-// dirFile is an open directory: its merged listing taken at open.
+// dirFile is an open directory: its merged listing, taken at the first
+// ReadDir (BUG-0263: at open, describing a directory listed it and read
+// every entry's inode); one removed since it was opened lists nothing, as
+// on Linux.
 type dirFile struct {
+	o       *FS
+	name    string
+	listed  bool
 	info    fs.FileInfo
 	entries []fs.DirEntry
 	off     int
@@ -180,6 +186,13 @@ func (d *dirFile) Read([]byte) (int, error) {
 func (d *dirFile) Close() error { return nil }
 
 func (d *dirFile) ReadDir(n int) ([]fs.DirEntry, error) {
+	if !d.listed {
+		es, err := d.o.ReadDir(d.name)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+			return nil, err
+		}
+		d.entries, d.listed = es, true
+	}
 	rest := d.entries[d.off:]
 	if n <= 0 {
 		d.off = len(d.entries)

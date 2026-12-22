@@ -46,7 +46,8 @@ type FS struct {
 	cache   *pagecache.Cache // regular files read through it (W33-S01), or nil
 	vol     uint64           // this volume in the cache
 	changes atomic.Uint64    // operations through change (BUG-0129, file.go's refresh)
-	dirIdx  dirIndexes       // big directories' names in memory (dirindex.go, W45-S03)
+	dirIdx  dirIndexes       // directories' names in memory (dirindex.go, W45-S03)
+	inodes  inodeCache       // inodes read lately (inodecache.go, BUG-0263)
 	holds   holds            // block files open on each inode (orphan.go, W45-S04)
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.

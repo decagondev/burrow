@@ -1,0 +1,48 @@
+# Video, sound and drawing from Alpine in dwm (W53-S06, make
+# alpine-programs-smoke's media part; tests/smoke/alpine.sh with
+# ALPINE_PART=media): burrow logs in and types `startx; exit`; ~/.xinitrc
+# starts ~/session.sh beside dwm (tests/smoke/alpine-media-session.sh, its
+# lines on /dev/tty1). Here: mpv's frame of the clip, GIMP's window on
+# photo.png and Inkscape's on drawing.svg, each screendumped
+# (tests/smoke/expect/alpine-media.screen) and closed. Then dwm quits and
+# Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: inkscape exported
+wait alpine: mpv up
+sleep 4
+screendump build/screen-alpine-media-mpv.ppm
+# echocheck: off (typed into X)
+key q
+wait alpine: mpv closed
+wait alpine: gimp up
+# GIMP's first window builds its brushes and fonts first (45 s on 4 CPUs)
+waitpixel 677 510 #d02020
+sleep 5
+screendump build/screen-alpine-media-gimp.ppm
+key ctrl-q
+wait alpine: gimp closed
+wait alpine: inkscape up
+waitpixel 430 530 #d02020
+waitpixel 500 600 #2040c0
+sleep 5
+screendump build/screen-alpine-media-inkscape.ppm
+key ctrl-q
+wait alpine: inkscape closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

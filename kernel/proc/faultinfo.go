@@ -9,7 +9,10 @@ package proc
 // decide whether a handler runs (signal.go's stopped does).
 // Docs: docs/04-plan/waves/WAVE-44-runtime-groundwork.md.
 
-import "fmt"
+import (
+	"fmt"
+	"path"
+)
 
 // si_code values for faults (include/uapi/asm-generic/siginfo.h).
 const (
@@ -88,4 +91,17 @@ func (m *Mem) segvCode(va uint64) int32 {
 		return segvAccErr
 	}
 	return segvMapErr
+}
+
+// codeAt says which file the code at va was mapped from, for the line about
+// a killed process: ", in libmpv.so.2 at 0x1234" (the offset in the file),
+// as Linux's segfault line names it, or "" for memory of no named file.
+func (m *Mem) codeAt(va uint64) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.areaAt(va)
+	if !ok || a.name == "" {
+		return ""
+	}
+	return fmt.Sprintf(", in %s at %#x", path.Base(a.name), uint64(a.off)+va-a.start)
 }

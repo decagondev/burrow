@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-22 — W53-S06: video, sound and drawing from Alpine
+Did:       the media part, four CPUs and one: mpv's clip in a window with its tone heard, GIMP's JPEG and Inkscape's PNG by pixel, and both windows. Futex PI operations, a cheap `/proc/self/fd`, inode and name caches in ext2 with a lazy overlay, and mmap that chooses and reserves in one step. The hang dump says what each futex sleeper waits on, and a fault's line names the library.
+Surprise:  A 0.14 s gap in a tone led to every container lookup listing the container's root, and a window that never came to two threads sharing one mapping. GIMP's "hang" in three dumps was GIMP waiting to be closed by keys that waited for mpv. And go-smoke had been red since S01 added a program to the initrd: only the wave's own parts had been run.
+Learned:   Measure one call inside the container and outside it before guessing. A crash that moves about is a race. When a window never comes, fail at once: waiting out the deadline made an innocent program look guilty. Run go-smoke in any slice that adds to the initrd.
+Next:      S07, mail, news and a calendar.
+Links:     WAVE-53-alpine-programs.md, BUG-0261, BUG-0262, BUG-0263, BUG-0264
+
 ## 2026-12-21 — W53-S05: files and backup from Alpine
 Did:       the files part, four CPUs and one: rsync over Burrow's dbclient to the host's dropbear (only the changed file the second time), restic's backup and restore, rclone to a host WebDAV server and rclone serve http; the host's copies checked by sha256.
 Surprise:  Three failures, all in the test: dropbear refused a key below /tmp, rsync 3 prints 1,253 not 1253, and a relative $W after a cd. Burrow needed nothing.

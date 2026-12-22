@@ -930,6 +930,39 @@ flowchart LR
 
 ## Closed
 
+### BUG-0264: two threads calling mmap at once could get the same memory
+- Found: 2026-12-22, W53-S06: mpv died at its start in 2 runs of 12, once in musl's allocator (`hlt` on a heap it found broken), once in LuaJIT, at addresses with nothing in common; two earlier boots had seen it and waited out the smoke's deadline for a window that never came (GIMP, next in the session and never closed, looked hung in their dumps and was not).
+- Severity: critical (memory corruption in any multi-threaded program that maps memory from two threads at once with hints, or with MAP_FIXED).
+- Root cause: `mmap` found an address free (`busyEnd`, under the memory's lock) and reserved it later, under the lock taken again. Two threads with the same hint both found it free, and the second's area replaced the first's: one block for both. mpv starts a LuaJIT in each of its eight script threads at once, and each asks for its code memory at the same hint, near its library. `MAP_FIXED` and `mremap` had the same gap between clearing and reserving, and `brk` grew over a mapping without looking.
+- Fix: `Mem.placing` is held from choosing an address until it is reserved, by `mmap`, `mremap`, `shmat` and `brk`; `brk` stops at a mapping, as Linux's.
+- Test: `TestBUG0264MmapGivesEachThreadItsOwn` (eight threads, one hint; failed by round 67) and `TestBUG0264BrkStopsAtAMapping` (`kernel/proc/placing_test.go`); on Burrow, forty mpv starts in a row.
+- Also: the line about a process a fault killed names the file its code was mapped from and the offset there, as Linux's does (`codeAt`, `faultinfo.go`; `TestCodeAtNamesTheMappedFile`): with it, one boot told a corrupted heap from a bug in one library.
+- Lesson: a check and the act it allows belong under one lock; and a crash that moves about is a kernel race until shown otherwise.
+
+### BUG-0263: looking a path up in a container took 0.6 to 2 ms
+- Found: 2026-12-22, W53-S06: with BUG-0262 fixed, mpv's tone still had a 0.14 s gap. mpv's core thread asks for some 1,200 names just after its sound starts (ALSA's 190 missing devices, a library opened 70 times), and 20,000 `[ -e ]` of a missing name took 12.9 s in the container, 39.4 s of `/usr/lib`, against 1.8 s and 2.1 s outside it and about 0.1 s on Linux.
+- Severity: major (every path lookup of every program in a container; outside one, a twentieth of it).
+- Root cause: three, multiplied. `vfs.Stat` described a name by opening it, and a path walk describes the root first; an overlay's `Open` of a directory listed it and read every entry's inode, so each lookup listed the container's whole root, and one that found `/usr/lib` listed that too. The overlay looked each component up again in every layer, with its `opaque` attribute. And each of those calls walked a dozen directories in ext2, which read and decoded every inode and every small directory on the way again (only directories of 4 blocks or more had W45-S03's index).
+- Fix: `vfs.Stat` asks the file system's own `Stat` first; an overlay's directory is listed at its first `ReadDir`; the overlay's cache (BUG-0235) keeps a directory's place from its first lookup, so one looked up again costs one call, for its top layer's info; every directory in use has ext2's index (up to 4,096 of them or 16,384 blocks), and `fs/ext2/inodecache.go` keeps the last 8,192 inodes decoded, each forgotten when it is written.
+- Test: `TestBUG0263LookupsAgainReadNothing` (`kernel/fs/ext2/bug0263_test.go`: 200 known lookups read the disk 4,500 times before, 0 now, and changes show at once), `TestBUG0263DescribingADirectoryListsNothing` and `TestBUG0263KeptLayersFollowChanges` (`kernel/fs/overlay/bug0263_test.go`); on Burrow, the media part's mpv tone.
+- Lesson: `Stat` by `Open` is only as cheap as the dearest `Open`; time a call in a container as well as outside it.
+
+### BUG-0262: listing /proc/self/fd took 90 ms in a large process
+- Found: 2026-12-22, W53-S06: mpv's tone had a 0.25 s gap half a second in. mpv's core thread looks for PulseAudio as it starts, and libpulse, finding no server, forks to autospawn one; under strace the child spent 21 ms opening `/proc/self/fd` and 70 ms in one `getdents64` of 17 entries before closing what it inherited, while the core thread waited for it and the sound ran dry.
+- Severity: major for sound and start-up times (every fork-then-close-everything: libpulse's autospawn, GLib's spawn, closefrom fallbacks), in proportion to the process's size.
+- Root cause: `/proc/<pid>/fd` and `fdinfo` called the snapshot's `Full`, which gathers the memory map and the sizes (a pass over every page, under the memory's lock) as well as the descriptors, and every entry of a listing is looked up again: 17 entries, 17 passes over mpv's memory.
+- Fix: `procfs.Proc.MoreFiles` gathers the descriptors alone; `fd/` and `fdinfo/` use `WithFiles`, and `Full` runs both.
+- Test: `TestProcFilesWithoutMemoryBUG0262` (`kernel/proc/procsource_test.go`): `WithFiles` fills the descriptors and leaves the map and sizes ungathered; on Burrow, the media part's mpv tone.
+- Lesson: BUG-0211's laziness was per snapshot, but a directory listing makes a snapshot per entry; what a file needs, not what a process has, decides what is gathered.
+
+### BUG-0261: mpv aborted on Burrow as soon as it looked for an audio output
+- Found: 2026-12-22, W53-S06: the media part's mpv played 0.12 s of the clip's tone and its window was gone two seconds later; with `-v` its log ended in `Assertion 'r == 0 || r == 95' failed at ../src/pulsecore/mutex-posix.c:57, function pa_mutex_new(). Aborting.` (exit 134). The same mpv plays the clip in Alpine on Linux.
+- Severity: major (every program that loads libpulse with musl, whatever its output: mpv, and any GTK program that plays an event sound).
+- Root cause: PulseAudio makes its mutexes with `PTHREAD_PRIO_INHERIT` and asserts that the protocol is accepted or `ENOTSUP`. musl's `pthread_mutexattr_setprotocol` asks the kernel once with `FUTEX_LOCK_PI` on a free word on its stack and returns that call's errno; Burrow's futex had no PI operations and said `ENOSYS`.
+- Fix: `kernel/proc/futexpi.go`: `FUTEX_LOCK_PI`, `LOCK_PI2`, `UNLOCK_PI` and `TRYLOCK_PI` with Linux's word (owner TID, `FUTEX_WAITERS`, `FUTEX_OWNER_DIED`), every change an atomic compare-and-swap in the frame under the futex lock, and TIDs as the caller's pid namespace names them (a first version wrote global TIDs, and in podman's container musl, which compares the word with its own gettid, took its own lock for another's: mpv hung before its window); an unlock hands the lock to the first sleeper; a dead owner's PI lock on its robust list goes to the first sleeper with `FUTEX_OWNER_DIED` (`robustexit.go`). Nothing is inherited: Burrow schedules no priorities.
+- Test: `TestBug0261FutexPI` (take a free word, `EDEADLK` on one's own, `EAGAIN` from trylock, `EPERM` from another's unlock, a sleeper woken holding the lock, the word freed) `TestBug0261FutexPIOwnerDied` and `TestBug0261FutexPIInAPidNamespace` (`kernel/proc/futexpi_bug0261_test.go`); on Burrow, the media part's mpv tone heard by `checkwav.py`.
+- Lesson: musl answers some library calls by asking the kernel at once; a call that "nobody uses" can be the answer to a question a library asks at start-up.
+
 ### BUG-0260: dbus-daemon saw every peer's pid as -1
 - Found: 2026-12-21, W53-S02: in the docs part's log, dbus-daemon's activation lines read `[session uid=1000 pid=18446744073709551615 pidfd=5]`.
 - Severity: minor (nothing failed yet; a service that checks its caller by pid, as polkit does, would refuse it).

@@ -129,8 +129,8 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 				o.LockedBytes = mem.LockedBytes()           // W53-S01: VmLck
 				o.Maps = mem.maps(o.Exe, brkStart, brk)
 			}
-			o.Files = p.fds.snapshot(p.out)
 		}
+		out.MoreFiles = func(o *procfs.Proc) { o.Files = p.fds.snapshot(p.out) } // BUG-0262
 	}
 	out.TTY, out.TPGID = s.ttyOf(ctty)
 	out.LoginUID, out.SessionID = p.Login()

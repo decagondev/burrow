@@ -53,11 +53,7 @@ func (o *FS) Open(name string) (fs.File, error) {
 	}
 	info := layerInfo{f.info, path.Base(name), f.top()}
 	if f.info.IsDir() {
-		es, err := o.entries(f, name)
-		if err != nil {
-			return nil, &fs.PathError{Op: "open", Path: name, Err: err}
-		}
-		return &dirFile{info: info, entries: es}, nil
+		return &dirFile{o: o, name: name, info: info}, nil // listed at the first ReadDir (BUG-0263)
 	}
 	file, err := o.t.Open(o.at(f.top(), name))
 	if err != nil {

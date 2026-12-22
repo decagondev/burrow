@@ -128,6 +128,8 @@ func sysMremapFn(p *Process, a [6]uint64) (int64, bool) {
 	case fixed && (to%PageSize != 0 || to < old+oldN && old < to+newN):
 		return ok(-int64(syscall.EINVAL)) // the target must be aligned and apart from the source
 	}
+	p.mem.placing.Lock() // BUG-0264
+	defer p.mem.placing.Unlock()
 	if !fixed {
 		err := p.mem.Resize(old, oldN, newN)
 		switch {

@@ -61,7 +61,7 @@ func (m *Mem) findFree(lo, hi, n uint64) (uint64, bool) {
 
 // pickAddrFlags is pickAddr with mmap's flags: MAP_FIXED replaces, a hint
 // is taken when free, MAP_FIXED_NOREPLACE refuses a busy one, MAP_32BIT
-// stays below 2 GiB (p.mu not held).
+// stays below 2 GiB (mem.placing held, p.mu not).
 func (p *Process) pickAddrFlags(addr, n, flags uint64) (uint64, int64) {
 	if flags&mapFixed != 0 {
 		return p.pickAddr(addr, n, true)

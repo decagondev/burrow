@@ -1,6 +1,8 @@
 package ext2
 
-// dirindex.go - an index in memory of each big directory (W45-S03): its
+// dirindex.go - an index in memory of each directory in use (W45-S03; only
+// big ones before BUG-0263, when a walk read and decoded every small
+// directory on its way again, 12 of them per layer in a container): its
 // names, with the block each lives in, and each block's largest free gap.
 // A plain ext2 directory is a list, so a lookup read and decoded all of it
 // and a create read every block again for room: the n-th file in one
@@ -16,19 +18,20 @@ package ext2
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"sync"
 )
 
 var errBrokenEntry = errors.New("ext2: a broken directory entry")
 
-// Directories smaller than this many blocks are scanned as before: cheap,
-// and most directories are small.
-const indexMinBlocks = 4
-
-// At most this many directories are indexed at once; past it one is
-// dropped (and built again if it is used again).
-const indexMaxDirs = 256
+// At most this many directories, and this many directory blocks (beyond the
+// newest directory's), are indexed at once; past either some are dropped
+// (and built again if they are used again).
+const (
+	indexMaxDirs   = 4096
+	indexMaxBlocks = 16384
+)
 
 // idxEnt is a name's entry: its inode, type and directory block.
 type idxEnt struct {
@@ -41,24 +44,53 @@ type idxEnt struct {
 type dirIndex struct {
 	names map[string]idxEnt
 	room  []int // per block: the largest entry it has room for, in bytes
+	built int   // len(room) when it was put in dirIndexes
 }
 
 // dirIndexes are a volume's indexes; mu guards the map, not an index:
 // an index changes only under FS.mu's write lock, when no reader runs.
 type dirIndexes struct {
-	mu   sync.Mutex
-	dirs map[uint32]*dirIndex
+	mu     sync.Mutex
+	dirs   map[uint32]*dirIndex
+	blocks int // in all of dirs, as each was built
 }
 
-// indexOf is dir's index, built now if need be; nil for a small directory.
+func (d *dirIndexes) get(ino uint32) *dirIndex {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.dirs[ino]
+}
+
+func (d *dirIndexes) put(ino uint32, x *dirIndex) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.dirs == nil {
+		d.dirs = map[uint32]*dirIndex{}
+	}
+	d.dropLocked(ino)
+	for old := range d.dirs { // any ones
+		if len(d.dirs) < indexMaxDirs && d.blocks <= indexMaxBlocks {
+			break
+		}
+		d.dropLocked(old)
+	}
+	x.built = len(x.room)
+	d.blocks += x.built
+	d.dirs[ino] = x
+}
+
+func (d *dirIndexes) dropLocked(ino uint32) {
+	if x := d.dirs[ino]; x != nil {
+		d.blocks -= x.built
+		delete(d.dirs, ino)
+	}
+}
+
+// indexOf is dir's index, built now if need be. f.mu is held: two readers
+// may build the same one, and either is right.
 func (f *FS) indexOf(dir *inode) (*dirIndex, error) {
 	blocks := dir.size / f.sb.blockSize
-	if blocks < indexMinBlocks {
-		return nil, nil
-	}
-	f.dirIdx.mu.Lock()
-	defer f.dirIdx.mu.Unlock()
-	if x := f.dirIdx.dirs[dir.ino]; x != nil && int64(len(x.room)) == blocks {
+	if x := f.dirIdx.get(dir.ino); x != nil && int64(len(x.room)) == blocks {
 		return x, nil
 	}
 	x := &dirIndex{names: map[string]idxEnt{}, room: make([]int, blocks)}
@@ -73,16 +105,7 @@ func (f *FS) indexOf(dir *inode) (*dirIndex, error) {
 		}
 		x.room[i] = room
 	}
-	if f.dirIdx.dirs == nil {
-		f.dirIdx.dirs = map[uint32]*dirIndex{}
-	}
-	if len(f.dirIdx.dirs) >= indexMaxDirs {
-		for ino := range f.dirIdx.dirs { // any one
-			delete(f.dirIdx.dirs, ino)
-			break
-		}
-	}
-	f.dirIdx.dirs[dir.ino] = x
+	f.dirIdx.put(dir.ino, x)
 	return x, nil
 }
 
@@ -131,11 +154,8 @@ func (f *FS) blockRoom(b []byte) int {
 	return room
 }
 
-// add records name -> in in block i of x's directory (x may be nil).
+// add records name -> in in block i of x's directory.
 func (x *dirIndex) add(f *FS, name string, in *inode, i int64) {
-	if x == nil {
-		return
-	}
 	typ := uint8(0)
 	if f.hasType {
 		typ = ftOf(in)
@@ -146,20 +166,19 @@ func (x *dirIndex) add(f *FS, name string, in *inode, i int64) {
 // dropIndex forgets directory ino's index (its inode is freed).
 func (f *FS) dropIndex(ino uint32) {
 	f.dirIdx.mu.Lock()
-	delete(f.dirIdx.dirs, ino)
+	f.dirIdx.dropLocked(ino)
 	f.dirIdx.mu.Unlock()
 }
 
-// lookup is name's entry in dir through its index; ok is false when dir
-// has none (a small directory: scan it).
-func (f *FS) lookup(dir *inode, name string) (idxEnt, bool, error) {
+// lookup is name's entry in dir through its index.
+func (f *FS) lookup(dir *inode, name string) (idxEnt, error) {
 	x, err := f.indexOf(dir)
-	if err != nil || x == nil {
-		return idxEnt{}, false, err
+	if err != nil {
+		return idxEnt{}, fmt.Errorf("inode %d: %w", dir.ino, err)
 	}
 	e, found := x.names[name]
 	if !found {
-		return idxEnt{}, true, fs.ErrNotExist
+		return idxEnt{}, fs.ErrNotExist
 	}
-	return e, true, nil
+	return e, nil
 }

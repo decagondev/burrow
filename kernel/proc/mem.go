@@ -22,14 +22,19 @@ var ErrFault = errors.New("proc: bad user address")
 // with other processes of the family (copy-on-write fork, cow.go). Safe
 // for concurrent use.
 type Mem struct {
-	mu    sync.Mutex
-	cg    atomic.Pointer[cgroup.Group] // whose frames these are (W39-S04, cgcharge.go); nil: nobody's
-	nu    Nucleus
-	as    uint64
-	pages map[uint64]page     // page-aligned va -> its frame
-	areas []area              // sorted, disjoint
-	refs  *frameRefs          // owners of shared frames, one table per family
-	sysv  map[uint64]*sysvSeg // SysV segments attached here, by address (W18-S04)
+	mu sync.Mutex
+	// placing is held from choosing a mapping's address until it is reserved
+	// (BUG-0264: mmap, mremap, shmat, brk), so that two threads never get the
+	// same free range, nor one the range another's MAP_FIXED has just
+	// cleared. Taken before every other lock of proc.
+	placing sync.Mutex
+	cg      atomic.Pointer[cgroup.Group] // whose frames these are (W39-S04, cgcharge.go); nil: nobody's
+	nu      Nucleus
+	as      uint64
+	pages   map[uint64]page     // page-aligned va -> its frame
+	areas   []area              // sorted, disjoint
+	refs    *frameRefs          // owners of shared frames, one table per family
+	sysv    map[uint64]*sysvSeg // SysV segments attached here, by address (W18-S04)
 
 	shmHeld   map[*shmObj]bool // the shared objects its areas map, each held once (shmhold.go)
 	filesHeld map[*wfile]bool  // the written files they map (BUG-0152)

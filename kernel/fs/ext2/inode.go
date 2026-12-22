@@ -39,6 +39,10 @@ func (f *FS) inode(ino uint32) (*inode, error) {
 	if ino == 0 || ino > f.sb.inodes {
 		return nil, fmt.Errorf("inode %d out of range", ino)
 	}
+	kept, gen := f.inodes.get(ino) // BUG-0263
+	if kept != nil {
+		return kept, nil
+	}
 	b := make([]byte, f.sb.inodeSize) // the extra fields too (BUG-0157)
 	if _, err := f.r.ReadAt(b, f.inodeOffset(ino)); err != nil {
 		return nil, fmt.Errorf("inode %d: %w", ino, err)
@@ -63,6 +67,7 @@ func (f *FS) inode(ino uint32) (*inode, error) {
 	if in.size < 0 {
 		return nil, fmt.Errorf("inode %d: size %d", ino, in.size)
 	}
+	f.inodes.put(in, gen)
 	return in, nil
 }
 

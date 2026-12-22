@@ -18,7 +18,9 @@
 # Firefox in the container gets defaults/pref/burrow-wx.js (W52-S06): its
 # content processes' JIT then writes code first and makes it executable
 # after, as Burrow's W^X wants, instead of mapping it writable and
-# executable at once (refused, and each such process crashes).
+# executable at once (refused, and each such process crashes). Sound goes
+# to Burrow's OSS: ALSA through /etc/asound.conf, and libpulse is told not
+# to autospawn a PulseAudio Burrow does not have (W53-S06).
 # Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S03).
 set -u
 die() { echo "burrow-apk: $*" >&2; exit 1; }
@@ -59,6 +61,9 @@ create() {
 	printf '%s\n' $REPOS | quiet "repositories" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/apk/repositories' || exit 1
 	printf 'pcm.!default { type oss device /dev/dsp }\nctl.!default { type oss device /dev/mixer }\n' |
 		quiet "asound.conf" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/asound.conf' || exit 1
+	# no PulseAudio on Burrow: libpulse need not fork to start one (W53-S06)
+	printf 'autospawn = no\n' | quiet "client.conf" podman exec -i -u 0 "$NAME" sh -c \
+		'mkdir -p /etc/pulse/client.conf.d && cat > /etc/pulse/client.conf.d/burrow.conf' || exit 1
 	# keep-id copies the user's passwd line, whose shell (bash) Alpine may lack
 	podman exec -u 0 -e U="$(id -un)" "$NAME" sh -c \
 		'sh=$(grep "^$U:" /etc/passwd | cut -d: -f7); [ -x "$sh" ] || sed -i "s#^\($U:.*:\)[^:]*\$#\1/bin/sh#" /etc/passwd' ||

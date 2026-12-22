@@ -134,3 +134,16 @@ func SignalWoken(t *Thread) bool {
 		return false
 	}
 }
+
+// CodeAt is Mem.codeAt (W53-S06).
+func CodeAt(m *Mem, va uint64) string { return m.codeAt(va) }
+
+// MmapAnon is mmap of private anonymous memory at a hint, for a process
+// whose memory is m, callable from many goroutines (BUG-0264).
+func MmapAnon(m *Mem) func(hint, n uint64) int64 {
+	p := &Process{mem: m, mmapNext: mmapBase}
+	return func(hint, n uint64) int64 {
+		va, _ := sysMmapFn(p, [6]uint64{hint, n, protWrite, mapPrivate | mapAnon})
+		return va
+	}
+}

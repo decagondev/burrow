@@ -12,6 +12,7 @@ package proc
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"runtime"
@@ -95,6 +96,9 @@ func (p *Process) dump(w io.Writer) {
 			since := time.Duration(time.Now().UnixNano() - t.inSince.Load())
 			fmt.Fprintf(w, "[dump]   tid %d in syscall %d for %v; mask %#x pending %#x; %s\n",
 				t.TID, nr, since.Round(time.Millisecond), t.sigMask, t.pending, t.lastCall())
+			if va := t.futexAt.Load(); nr == 202 && va != 0 {
+				fmt.Fprintf(w, "[dump]     futex at %#x: %s\n", va, p.futexState(va, t.futexIs.Load()))
+			}
 		} else {
 			fmt.Fprintf(w, "[dump]   tid %d in user space (or between requests); mask %#x pending %#x; %s\n",
 				t.TID, t.sigMask, t.pending, t.lastCall())
@@ -139,4 +143,27 @@ func (lt *lockTable) dump(w io.Writer) {
 	if locked {
 		lt.mu.Unlock()
 	}
+}
+
+// futexState says what a FUTEX_WAIT sleeper's word holds now against the
+// value it slept on, and how many sleep on it: a word that has changed
+// under a sleeper still queued is a wake-up that was lost.
+func (p *Process) futexState(va uint64, slept uint32) string {
+	var b [4]byte
+	if err := p.mem.CopyIn(va, b[:]); err != nil {
+		return "unreadable"
+	}
+	now := binary.LittleEndian.Uint32(b[:])
+	s := p.sys
+	queued := "?"
+	private, shared := keyOf(p.mem, va, true), keyOf(p.mem, va, false)
+	if s.futexMu.TryLock() {
+		n := len(s.futexes[private])
+		if shared != private {
+			n += len(s.futexes[shared])
+		}
+		s.futexMu.Unlock()
+		queued = fmt.Sprint(n)
+	}
+	return fmt.Sprintf("slept on %#x, holds %#x, %s queued there", slept, now, queued)
 }

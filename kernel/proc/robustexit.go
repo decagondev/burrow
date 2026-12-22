@@ -80,6 +80,9 @@ func (s *System) futexDeath(mem *Mem, va uint64, tid uint32, pi bool) {
 		if !pi && old&futexWaiters != 0 {
 			s.futexWake(mem, va, 1, ^uint32(0), false)
 		}
+		if pi && old&futexWaiters != 0 { // LOCK_PI's sleepers (futexpi.go)
+			s.futexPIOwnerDied(mem, va)
+		}
 		return
 	}
 }
