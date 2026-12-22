@@ -194,7 +194,7 @@ func (s *System) prepare(file string, prog io.ReaderAt, argv, envp []string, id 
 // Spawn loads the program at file (an io/fs path) and starts it as a
 // child of init (which reaps it); Process.Wait reports how it ended.
 func (s *System) Spawn(file string, argv, envp []string) (*Process, error) {
-	prog, _, err := s.openProgram(s.files, file)
+	prog, _, _, err := s.openProgram(s.files, file)
 	if err != nil {
 		return nil, err
 	}
@@ -374,7 +374,7 @@ func (s *System) loadInterp(mem *Mem, img *Image, root string, files fs.FS) erro
 		}
 		name = res
 	}
-	r, _, err := s.openProgram(files, name)
+	r, _, _, err := s.openProgram(files, name)
 	if err != nil { // BUG-0068: a missing loader is ENOENT (as on Linux), not ENOEXEC
 		return fmt.Errorf("elf: interpreter %s: %w", img.Interp, syscall.Errno(-errno(err)))
 	}

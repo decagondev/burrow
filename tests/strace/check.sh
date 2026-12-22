@@ -2,7 +2,8 @@
 # of sh running a pipeline (every process traced, each exit seen), strace -c's
 # summary of fixed (its counts are fixed's), strace -p attaching to a running
 # fixed spin and detaching on SIGINT (the program runs on and finishes), and
-# -e trace= with a name, a class and a negation, and (W38-S02) --seccomp-bpf.
+# -e trace= with a name, a class and a negation, (W38-S02) --seccomp-bpf, and
+# (BUG-0255) a set-uid program traced by its user.
 # One "sx: <name> ok" line, or
 # "sx: <name> FAIL ..." with the evidence, per check; "sx: checks done" last.
 # Runs on Burrow and on the host alike (busybox or the host's tools). It runs
@@ -68,4 +69,13 @@ bw=$(grep -c '^write(' bpf.calls)
 bo=$(grep -vc '^pipe2(\|^write(\|^+++\|^---' bpf.calls)
 if [ "$bp" = 1 ] && [ "$bw" = 5 ] && [ "$bo" = 0 ] && ! grep -qi 'seccomp' bpf.err; then ok seccomp-bpf
 else bad seccomp-bpf "pipe2=$bp write=$bw other=$bo"; cat bpf.err; fi
+
+# BUG-0255: busybox's su, set-uid root, traced by its user stays that user and
+# says so, as on Linux; untraced it is root and only wants a password.
+if su --help 2>&1 | grep -q BusyBox; then
+  traced=$("$S" -o su.tr su -c true root < /dev/null 2>&1)
+  plain=$(su -c true root < /dev/null 2>&1)
+  if echo "$traced" | grep -q 'must be suid' && ! echo "$plain" | grep -q 'must be suid'; then ok set-uid
+  else bad set-uid "traced: $traced; untraced: $plain"; fi
+fi
 echo "sx: checks done"

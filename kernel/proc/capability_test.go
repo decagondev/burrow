@@ -78,7 +78,7 @@ func TestSetfsuidMovesFileCapabilities(t *testing.T) {
 func TestExecCapabilities(t *testing.T) {
 	var root Cred
 	c := root.clone()
-	c.execCaps(&root)
+	c.execCaps(&root, false)
 	if c.Caps.perm() != capAll || c.Caps.eff() != capAll {
 		t.Errorf("root exec: %x %x", c.Caps.perm(), c.Caps.eff())
 	}
@@ -86,7 +86,7 @@ func TestExecCapabilities(t *testing.T) {
 	c = root.clone()
 	c.Caps.setBnd(capAll &^ (1 << capSysBoot))
 	o := c.clone()
-	c.execCaps(&o)
+	c.execCaps(&o, false)
 	if c.capable(capSysBoot) || !c.capable(capKill) {
 		t.Errorf("bounded root: %x", c.Caps.eff())
 	}
@@ -95,7 +95,7 @@ func TestExecCapabilities(t *testing.T) {
 	u.Caps.setPerm(1 << capNetBindService)
 	u.Caps.inh, u.Caps.amb = 1<<capNetBindService, 1<<capNetBindService
 	o = u.clone()
-	u.execCaps(&o)
+	u.execCaps(&o, false)
 	if u.Caps.perm() != 1<<capNetBindService || u.Caps.eff() != 1<<capNetBindService || u.execSecure() {
 		t.Errorf("ambient exec: %x %x", u.Caps.perm(), u.Caps.eff())
 	}
@@ -104,7 +104,7 @@ func TestExecCapabilities(t *testing.T) {
 	u.Caps.amb = 1 << capKill
 	o = u.clone()
 	u.UID[idEff], u.UID[idSaved], u.UID[idFS] = 0, 0, 0
-	u.execCaps(&o)
+	u.execCaps(&o, false)
 	if u.Caps.eff() != capAll || u.Caps.amb != 0 || !u.execSecure() {
 		t.Errorf("set-uid root: %x amb %x", u.Caps.eff(), u.Caps.amb)
 	}
@@ -112,7 +112,7 @@ func TestExecCapabilities(t *testing.T) {
 	c = root.clone()
 	c.Secure = secNoRoot
 	o = c.clone()
-	c.execCaps(&o)
+	c.execCaps(&o, false)
 	if c.Caps.perm() != 0 {
 		t.Errorf("noroot: %x", c.Caps.perm())
 	}
@@ -120,7 +120,7 @@ func TestExecCapabilities(t *testing.T) {
 	c = root.clone()
 	c.Secure = secKeepCaps
 	o = c.clone()
-	c.execCaps(&o)
+	c.execCaps(&o, false)
 	if c.Secure&secKeepCaps != 0 {
 		t.Errorf("keepcaps survived execve")
 	}
@@ -128,16 +128,22 @@ func TestExecCapabilities(t *testing.T) {
 
 func TestNoNewPrivs(t *testing.T) {
 	files := fstest.MapFS{"bin/su": {Mode: 0o755 | fs.ModeSetuid, Data: []byte("x")}} // no owners: root's
+	su, _ := files.Stat("bin/su")
 	u := user(1000)
 	u.NoNewPrivs = true
-	id := execCred(&u, files, "bin/su")
+	id := execCred(&u, su, false, false)
 	if u.UID[idEff] != 1000 || u.Caps.perm() != 0 || id.Secure {
 		t.Errorf("nnp set-uid: euid %d perm %x secure %v", u.UID[idEff], u.Caps.perm(), id.Secure)
 	}
 	u = user(1000)
-	execCred(&u, files, "bin/su")
+	execCred(&u, su, false, false)
 	if u.UID[idEff] != 0 || u.Caps.eff() != capAll {
 		t.Errorf("set-uid without nnp: euid %d eff %x", u.UID[idEff], u.Caps.eff())
+	}
+	u = user(1000) // BUG-0255: under a tracer that may not trace root; AT_SECURE all the same, as Linux
+	id = execCred(&u, su, false, true)
+	if u.UID != (ids{1000, 1000, 1000, 1000}) || u.Caps.perm() != 0 || u.Caps.eff() != 0 || !id.Secure {
+		t.Errorf("set-uid under a user's tracer: uids %v perm %x eff %x secure %v", u.UID, u.Caps.perm(), u.Caps.eff(), id.Secure)
 	}
 }
 

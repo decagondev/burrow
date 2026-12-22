@@ -36,7 +36,7 @@ func (p *Process) script(name, file string, head []byte, argv []string) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	_, ihead, err := p.sys.openProgram(p.files(), ifile)
+	_, ihead, _, err := p.sys.openProgram(p.files(), ifile)
 	switch {
 	case err != nil:
 		return "", nil, err

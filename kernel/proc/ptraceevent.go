@@ -33,6 +33,7 @@ const (
 // follow is how a new child or thread of a traced thread is traced.
 type follow struct {
 	tracer  *Process
+	cred    Cred // the tracer's when it attached (BUG-0255)
 	seized  bool
 	options uint64
 	event   int
@@ -60,7 +61,7 @@ func (t *Thread) followFor(event int) *follow {
 	if t.tracer == nil || event == 0 || t.options&(1<<event) == 0 {
 		return nil
 	}
-	return &follow{tracer: t.tracer, seized: t.seized, options: t.options, event: event}
+	return &follow{tracer: t.tracer, cred: t.tracerCred, seized: t.seized, options: t.options, event: event}
 }
 
 // attachLocked makes c, a new thread started held, a tracee of f's tracer
@@ -69,7 +70,7 @@ func (f *follow) attachLocked(c *Thread) {
 	if f.tracer.exited {
 		return // its first stop is answered at once
 	}
-	c.tracer, c.seized, c.options = f.tracer, f.seized, f.options
+	c.tracer, c.tracerCred, c.seized, c.options = f.tracer, f.cred, f.seized, f.options
 	if f.tracer.tracees == nil {
 		f.tracer.tracees = map[int]*Thread{}
 	}

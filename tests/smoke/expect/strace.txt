@@ -19,5 +19,6 @@ sx: summary ok
 sx: attach ok
 sx: filters ok
 sx: seccomp-bpf ok
+sx: set-uid ok
 sx: checks done
 burrow> poweroff

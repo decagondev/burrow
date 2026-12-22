@@ -41,7 +41,7 @@ func (f *countedFile) ReadAt(b []byte, off int64) (int, error) {
 func TestProgramFileIsClosedBUG0192(t *testing.T) {
 	var opened, closed int
 	files := closeCount{fstest.MapFS{"bin/x": {Data: []byte("#!/bin/sh\nexit 0\n")}}, &opened, &closed}
-	r, head, err := (&System{}).openProgram(files, "bin/x")
+	r, head, _, err := (&System{}).openProgram(files, "bin/x")
 	if err != nil {
 		t.Fatal(err)
 	}

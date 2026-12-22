@@ -59,7 +59,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	if p.mountFlags(file)&vfs.NoExec != 0 { // W39-S01
 		return -int64(syscall.EACCES)
 	}
-	prog, head, err := s.openProgram(p.files(), file)
+	prog, head, info, err := s.openProgram(p.files(), file)
 	if err != nil {
 		return errno(err)
 	}
@@ -74,20 +74,29 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		if !p.llAllow(&cred, run, landlock.Execute) || p.mountFlags(run)&vfs.NoExec != 0 {
 			return -int64(syscall.EACCES)
 		}
-		if prog, _, err = s.openProgram(p.files(), run); err != nil {
+		if prog, _, info, err = s.openProgram(p.files(), run); err != nil {
 			return errno(err)
 		}
 		file = run
 	}
-	id := execCred(&cred, p.files(), file)
+	// From the choice of the ids to the new program in place no tracer may
+	// attach, as under Linux's cred_guard_mutex (BUG-0255; attach waits).
+	p.execMu.Lock()
+	if t.gone() { // another thread's execve went first
+		p.execMu.Unlock()
+		return -int64(syscall.EAGAIN)
+	}
+	id := execCred(&cred, info, p.mountFlags(file)&vfs.NoSuid != 0, t.tracedUnsafe(cred.User))
 	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0, p.root(), p.files())
 	if err != nil {
+		p.execMu.Unlock()
 		s.log.Warnf("pid %d (%s): execve /%s: %v", p.PID, path.Base(p.Path), file, err)
 		return execErrno(err)
 	}
 	t.endOthers()
 	t.netToProcess() // W41-S07 (threadnet.go)
 	if err := s.nu.SetSpace(t.nt, im.mem.Space()); err != nil {
+		p.execMu.Unlock()
 		im.mem.Close()
 		return errno(err)
 	}
@@ -119,8 +128,8 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	p.mem, p.Path, p.cred = im.mem, "/"+file, cred
 	im.mem.cg.Store(p.cg.Load()) // W39-S04: the new image's frames are the group's too
 	soft, _ := p.limits(rlimitAS)
-	im.mem.setASLimit(soft)  // W46-S04: RLIMIT_AS from here on (aslimit.go)
-	p.undumpable = id.Secure // W35-S02: a set-id program may not be traced
+	im.mem.setASLimit(soft)          // W46-S04: RLIMIT_AS from here on (aslimit.go)
+	p.undumpable = cred.execSecure() // W35-S02: a set-id program may not be traced
 	if id.Secure {
 		p.pdeathSig = 0                   // W38-S06, as Linux's set-id execve
 		p.persona &^= personaClearOnSetID // W35-S05, as Linux's bprm->per_clear
@@ -137,6 +146,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		}
 	}
 	p.mu.Unlock()
+	p.execMu.Unlock()
 	p.unshareFiles() // W41-S09: a shared table is the old program's, as Linux's unshare_files
 	p.fds.closeOnExec()
 	old.Close()
@@ -145,20 +155,25 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	return 0            // RAX of the new program's first instruction
 }
 
-// execCred is c after execve of file: the set-user-id bit gives the
+// gone says whether t's process has ended or dropped it.
+func (t *Thread) gone() bool {
+	t.p.mu.Lock()
+	defer t.p.mu.Unlock()
+	return t.exited
+}
+
+// execCred is c after execve of the opened file info describes (never its
+// path again: BUG-0254): the set-user-id bit gives the
 // effective uid the file's owner (root when the file system keeps no
 // owners), the set-group-id bit (with group execute; without it marks
 // locking, as Linux reads it) the effective gid; the saved and fs ids follow
 // the effective ones, and the capabilities follow capability.go's execCaps
-// (no_new_privs ignores the set-id bits). A script's own bits do not
-// count: file is what runs.
-func execCred(c *Cred, files fs.FS, file string) AuxIDs {
+// (no_new_privs and a nosuid mount ignore the set-id bits). A script's own
+// bits do not count: info is what runs. unsafe: t is traced by one who may
+// not trace the new program, which then gains nothing (BUG-0255).
+func execCred(c *Cred, info fs.FileInfo, nosuid, unsafe bool) AuxIDs {
 	old := c.clone()
-	nosuid := false
-	if m, isM := files.(mounter); isM {
-		nosuid = m.FlagsOf(file)&vfs.NoSuid != 0 // W39-S01: a nosuid mount ignores them too
-	}
-	if info, err := fs.Stat(files, file); err == nil && !c.NoNewPrivs && !nosuid { // no_new_privs: set-id bits ignored (W38-S01)
+	if !c.NoNewPrivs && !nosuid { // W38-S01, W39-S01
 		a, _ := vfs.AttrOf(info)
 		m := info.Mode()
 		if ns := c.userNS(); !ns.mapped(a.UID, false) || !ns.mapped(a.GID, true) {
@@ -171,11 +186,11 @@ func execCred(c *Cred, files fs.FS, file string) AuxIDs {
 			c.GID[idEff] = a.GID
 		}
 	}
+	denied := c.execCaps(&old, unsafe)
 	c.UID[idSaved], c.UID[idFS] = c.UID[idEff], c.UID[idEff]
 	c.GID[idSaved], c.GID[idFS] = c.GID[idEff], c.GID[idEff]
-	c.execCaps(&old)
 	return AuxIDs{UID: c.UID[idReal], EUID: c.UID[idEff], GID: c.GID[idReal], EGID: c.GID[idEff],
-		Secure: c.execSecure()}
+		Secure: denied || c.execSecure()}
 }
 
 // endOthers ends every thread of t's process but t (execve).

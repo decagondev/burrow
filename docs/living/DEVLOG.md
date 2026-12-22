@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-22 — BUG-0255: set-id programs under a tracer (a cleanup slice after W53)
+Did:       The two open security bugs, each confirmed by a host test that failed first: a set-uid program run under its user's own tracer gained root, and execve took the ids from the path instead of the opened file. Both now follow Linux's rules.
+Surprise:  Fixing one showed another beside it (BUG-0272): permission to read a process's memory was asked first and the memory fetched after, so an execve in between handed over a root program's.
+Learned:   Read every caller of a permission check when one of them is wrong. Linux's own CVE list is a good checklist: PTRACE_TRACEME must go by the child's credentials, not the parent's (CVE-2019-13272).
+Next:      the owner's choice of wave.
+Links:     BUG-0254, BUG-0255, BUG-0272
+
 ## 2026-12-22 — W53-S08: M53, a letter written, signed and mailed (and W53's end)
 Did:       the M53 demo on four CPUs and one, ALPINE.md's table of programs with sizes and start times, the wave's docs, the gallery and the site. The full suite: 234 jobs, 230 passed, the other four put right and run again, one of them twice. Measuring the start times found BUG-0270 in `burrow-apk`.
 Surprise:  The demo passed on its first boot, with a check that could not fail: the letter already held the words the keys typed. And S06's lookup fix had cured a bug nobody had named, `ls -l /dev` wiping the console, which a demo's expected pixels had been recorded with.

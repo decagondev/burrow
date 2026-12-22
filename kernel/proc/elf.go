@@ -40,14 +40,15 @@ type Image struct {
 // when its file system can read at an offset, as every Burrow one can) and
 // its first scriptLine bytes, for "#!".
 // files is the caller's tree (its mount namespace's view, W39-S02).
-func (s *System) openProgram(files fs.FS, file string) (io.ReaderAt, []byte, error) {
+func (s *System) openProgram(files fs.FS, file string) (io.ReaderAt, []byte, fs.FileInfo, error) {
 	f, err := files.Open(file)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	if st, err := f.Stat(); err != nil || st.IsDir() {
+	st, err := f.Stat()
+	if err != nil || st.IsDir() {
 		f.Close()
-		return nil, nil, fs.ErrPermission // a directory: EACCES, as Linux says
+		return nil, nil, nil, fs.ErrPermission // a directory: EACCES, as Linux says
 	}
 	r, isR := f.(io.ReaderAt)
 	if isR {
@@ -60,16 +61,16 @@ func (s *System) openProgram(files fs.FS, file string) (io.ReaderAt, []byte, err
 		data, err := io.ReadAll(f)
 		f.Close()
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		r = bytes.NewReader(data)
 	}
 	head := make([]byte, scriptLine)
 	n, err := r.ReadAt(head, 0)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return r, head[:n], nil
+	return r, head[:n], st, nil
 }
 
 // LoadELF maps the PT_LOAD segments of an x86-64 executable (ET_EXEC, or

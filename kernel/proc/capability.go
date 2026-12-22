@@ -84,8 +84,10 @@ func (c *Cred) Root() bool { return c.User == nil && c.Caps.eff() == capAll }
 
 // execCaps is cap_bprm_creds_from_file for c after execve, old being the
 // caller's credentials: set-id already applied to c's ids (unless
-// no_new_privs), no file capabilities.
-func (c *Cred) execCaps(old *Cred) {
+// no_new_privs), no file capabilities. unsafe (a tracer that may not trace
+// the result) takes back what the program would gain: the ids too, unless
+// the caller could set them itself; it says whether it did (BUG-0255).
+func (c *Cred) execCaps(old *Cred, unsafe bool) (denied bool) {
 	k := &c.Caps
 	setid := c.UID[idEff] != old.UID[idReal] || c.GID[idEff] != old.GID[idReal]
 	var perm uint64
@@ -95,6 +97,13 @@ func (c *Cred) execCaps(old *Cred) {
 		effective = c.isRoot(c.UID[idEff])
 	}
 	if c.NoNewPrivs && (setid || perm&^old.Caps.perm() != 0) {
+		perm &= old.Caps.perm()
+	}
+	if unsafe && (setid || perm&^old.Caps.perm() != 0) {
+		denied = true
+		if !old.nsCapable(c.User, capSetuid) {
+			c.UID[idEff], c.GID[idEff] = c.UID[idReal], c.GID[idReal]
+		}
 		perm &= old.Caps.perm()
 	}
 	if setid {
@@ -108,6 +117,7 @@ func (c *Cred) execCaps(old *Cred) {
 		k.setEff(k.amb)
 	}
 	c.Secure &^= secKeepCaps
+	return denied
 }
 
 // execSecure says whether the program execve gave c must run as

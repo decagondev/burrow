@@ -55,6 +55,7 @@ type Thread struct {
 	stopGen        chan struct{} // the group stop (p.contCh) its tracer has seen
 	traceExit      int           // s.mu: the wait status of a thread that exited alone
 	tracer         *Process      // nil: not traced
+	tracerCred     Cred          // the tracer's when it attached (BUG-0255)
 	seized         bool          // PTRACE_SEIZE: no SIGSTOP at attach, PTRACE_INTERRUPT works
 	options        uint64        // PTRACE_SETOPTIONS
 	traceNote      int           // a stop's wait status its tracer has not been told (0: none)

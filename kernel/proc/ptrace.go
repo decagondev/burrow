@@ -104,7 +104,9 @@ func (p *Process) putWord(va, v uint64) int64 {
 	return errno(p.mem.CopyOut(va, b[:]))
 }
 
-// traceMe makes t's parent its tracer (PTRACE_TRACEME).
+// traceMe makes t's parent its tracer (PTRACE_TRACEME), on t's own
+// credentials: the parent's would count for it after it dropped them, or
+// for a set-id parent its user controls (Linux's CVE-2019-13272).
 func (t *Thread) traceMe() int64 {
 	p, s := t.p, t.p.sys
 	s.mu.Lock()
@@ -113,7 +115,7 @@ func (t *Thread) traceMe() int64 {
 	if parent == nil || parent.TID() == 0 { // the kernel's init would never answer
 		return -int64(syscall.EPERM)
 	}
-	return parent.link(t, false, 0)
+	return parent.link(t, p.Cred(), false, 0)
 }
 
 // attach makes p the tracer of thread tid: PTRACE_ATTACH sends it SIGSTOP,
@@ -123,13 +125,10 @@ func (p *Process) attach(tid int, seize bool, addr, data uint64) int64 {
 		return -int64(syscall.EIO)
 	}
 	tr := p.sys.threadOf(tid)
-	switch {
-	case tr == nil:
+	if tr == nil {
 		return -int64(syscall.ESRCH)
-	case tr.p == p || !p.sys.mayPtrace(p, tr.p):
-		return -int64(syscall.EPERM)
 	}
-	if e := p.link(tr, seize, data); e != 0 {
+	if e := p.attachTo(tr, seize, data); e != 0 {
 		return e
 	}
 	if !seize {
@@ -138,15 +137,42 @@ func (p *Process) attach(tid int, seize bool, addr, data uint64) int64 {
 	return 0
 }
 
-// link makes p the tracer of tr; EPERM if tr has one.
-func (p *Process) link(tr *Thread, seize bool, options uint64) int64 {
+// attachTo links p to tr if it may trace it, waiting for an execve of tr's
+// process to be over first: the ids asked about are the new program's.
+func (p *Process) attachTo(tr *Thread, seize bool, options uint64) int64 {
+	if tr.p == p {
+		return -int64(syscall.EPERM)
+	}
+	tr.p.execMu.Lock()
+	defer tr.p.execMu.Unlock()
+	if tr.gone() {
+		return -int64(syscall.ESRCH)
+	}
+	if _, may := p.sys.mayPtrace(p, tr.p); !may {
+		return -int64(syscall.EPERM)
+	}
+	return p.link(tr, p.Cred(), seize, options)
+}
+
+// tracedUnsafe says whether t has a tracer whose credentials held no CAP_SYS_PTRACE in
+// ns when it attached: Linux's ptracer_capable, turned round (BUG-0255).
+func (t *Thread) tracedUnsafe(ns *userNS) bool {
+	s := t.p.sys
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return t.tracer != nil && !t.tracerCred.nsCapable(ns, capSysPtrace)
+}
+
+// link makes p the tracer of tr, with cred as what it may trace by
+// (tracedUnsafe); EPERM if tr has one.
+func (p *Process) link(tr *Thread, cred Cred, seize bool, options uint64) int64 {
 	s := p.sys
 	s.mu.Lock()
 	if tr.tracer != nil || p.exited {
 		s.mu.Unlock()
 		return -int64(syscall.EPERM)
 	}
-	tr.tracer, tr.seized, tr.options, tr.traceNote, tr.traceGone = p, seize, options, 0, false
+	tr.tracer, tr.tracerCred, tr.seized, tr.options, tr.traceNote, tr.traceGone = p, cred, seize, options, 0, false
 	if p.tracees == nil {
 		p.tracees = map[int]*Thread{}
 	}
@@ -264,17 +290,19 @@ func (s *System) threadOf(tid int) *Thread {
 
 // mayPtrace is Linux's __ptrace_may_access without Yama: from is root, or
 // its real ids are to's real, effective and saved ones and to is dumpable,
-// or from holds CAP_SYS_PTRACE.
-func (s *System) mayPtrace(from, to *Process) bool {
-	fc, tc := from.Cred(), to.Cred()
-	if fc.nsCapable(tc.User, capSysPtrace) { // W41-S08: in the target's user namespace
-		return true
-	}
+// or from holds CAP_SYS_PTRACE. The memory it answers with is the one the
+// answer is about: read apart, an execve could put a set-id program's in
+// between (BUG-0272).
+func (s *System) mayPtrace(from, to *Process) (*Mem, bool) {
+	fc := from.Cred()
 	to.mu.Lock()
-	dumpable := !to.undumpable
+	tc, dumpable, mem := to.cred.clone(), !to.undumpable, to.mem
 	to.mu.Unlock()
+	if fc.nsCapable(tc.User, capSysPtrace) { // W41-S08: in the target's user namespace
+		return mem, true
+	}
 	u, g := fc.UID[idReal], fc.GID[idReal]
-	return dumpable &&
+	return mem, dumpable &&
 		u == tc.UID[idReal] && u == tc.UID[idEff] && u == tc.UID[idSaved] &&
 		g == tc.GID[idReal] && g == tc.GID[idEff] && g == tc.GID[idSaved]
 }

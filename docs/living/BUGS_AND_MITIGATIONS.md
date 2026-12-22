@@ -31,20 +31,6 @@ flowchart LR
 
 ## Open
 
-### BUG-0255: a traced process's execve of a set-id program still gains its ids (open)
-- Found: 2026-12-21, reading the code for the owner's question about sudo (W52, not yet seen in a run).
-- Severity: major if a test confirms it (a user's own tracer would control a root process).
-- Symptom: none seen yet. `execCred` (`kernel/proc/exec.go`) applies the set-uid and set-gid bits whatever the caller's tracing; `p.undumpable` only refuses tracers that attach after the execve (`ptrace.go`'s `dumpable`). A child that calls `PTRACE_TRACEME` and then runs `/bin/su` (busybox, set-uid root) would stay traced by its unprivileged parent, which could rewrite its registers and memory.
-- Root cause: Linux's `LSM_UNSAFE_PTRACE` has no counterpart: when a tracer without `CAP_SYS_PTRACE` over the new credentials is attached, Linux's `bprm_fill_uid`/`cap_bprm_creds_from_file` ignore the set-id bits and file capabilities.
-- Next: a `kernel/proc` host test (traced child execs a set-uid file and its euid must stay the caller's), seen failing, then the check in `execCred` for every thread's tracer.
-
-### BUG-0254: execve stats the program's path again after opening it (open)
-- Found: 2026-12-21, reading the code for the owner's question about sudo (W52, not yet seen in a run).
-- Severity: latent (`linkat`'s protected_hardlinks stops the plain way to get someone else's set-uid file under a name the caller controls; no exploit is known).
-- Symptom: none seen. `execve` opens the program with `openProgram` (`kernel/proc/exec.go`) and later `execCred` takes the set-id bits and owner from `fs.Stat` of the same path, so a rename between the two would run one file's code with another's ids.
-- Root cause: credentials come from the path, not from the open file, as Linux's `bprm_fill_uid` takes them from `bprm->file`'s inode.
-- Next: take the mode and owner from the opened file (`prog`'s stat) and pass them to `execCred`; a host test that swaps the path between the open and the credentials (a hook), seen failing first.
-
 ### BUG-0253: Firefox's content processes in a container are not in user namespaces of their own (open)
 - Found: 2026-12-21, W52-S06's Firefox smoke: of Firefox ESR's 12 content processes in burrow's keep-id Alpine container, all ran under seccomp (`Seccomp: 2`) and none had a `/proc/<pid>/ns/user` other than the main process's, though Firefox's Linux sandbox puts them in user, pid and network namespaces of their own where it can. They did unshare their mount namespace and pivot (BUG-0252 shows it).
 - Severity: minor (the content processes are still under seccomp-bpf and the container's own namespaces; Firefox ran without any `MOZ_DISABLE_*` fallback).
@@ -929,6 +915,30 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0272: a process allowed to read another's memory could be handed a set-id program's
+- Found: 2026-12-22, reading the code for BUG-0255; a host test then read 16 bytes of the program's memory as an ordinary user.
+- Severity: major (a user reads, or through `/proc/<pid>/mem` writes, the memory of a root process, if they win a race).
+- Root cause: `process_vm_readv`, `process_vm_writev` and the open of `/proc/<pid>/mem` asked `mayPtrace` about the target, then fetched its memory in a step of its own. An `execve` of a set-id program between the two put that program's memory in place of the one asked about. A caller can hold the gap open: its iovecs may lie in a file it mapped.
+- Fix: `mayPtrace` (`kernel/proc/ptrace.go`) reads the credentials, the dumpable flag and the memory under one lock and answers with that memory. After an execve it is the old program's, which is gone (`-EFAULT`).
+- Test: `TestBUG0272MemoryAsAllowed` (`kernel/proc/bug0255_test.go`), the gap held open by a mapped file's read.
+- Lesson: a permission is about an object; hand back the object with the answer.
+
+### BUG-0255: a traced process's execve of a set-id program gained its ids
+- Found: 2026-12-21, reading the code for the owner's question about sudo (W52); confirmed 2026-12-22 by a host test.
+- Severity: major (a user's own tracer controlled a root process: any local user could become root).
+- Root cause: Linux's `LSM_UNSAFE_PTRACE` had no counterpart. `execCred` applied the set-id bits whoever traced the caller; `undumpable` only refused tracers that came later. And a tracer could still attach during the `execve`, after the ids were chosen and before the new program was in place.
+- Fix: as Linux's `cap_bprm_creds_from_file`: with a tracer that held no `CAP_SYS_PTRACE` over the result, the program keeps the caller's ids and gains no capability, with `AT_SECURE` set. What counts is the tracer's credentials when it attached, and for `PTRACE_TRACEME` the child's own (Linux's CVE-2019-13272). `Process.execMu`, Linux's `cred_guard_mutex`, makes an attach wait for the `execve`.
+- Test: `TestBUG0255TracedSetidGainsNothing` (traced by its user, and by root, who may), `TestBUG0255TracemeByTheChild`, `TestBUG0255NoAttachDuringExec`, `TestNoNewPrivs`; on Burrow `strace-smoke`'s `sx: set-uid` (busybox's `su` under a user's strace says it must be suid).
+- Lesson: a check made once needs what it checked held still until it is used.
+
+### BUG-0254: execve took the set-id bits from the program's path, not the opened file
+- Found: 2026-12-21, reading the code for the owner's question about sudo (W52); confirmed 2026-12-22 by a host test.
+- Severity: latent (a rename between the open and the second look ran one file's code with another's ids; the caller must win a race).
+- Root cause: `execCred` asked `fs.Stat` for the path again after `openProgram` had opened it, where Linux's `bprm_fill_uid` asks the open file.
+- Fix: `openProgram` returns what the opened file says of itself and `execCred` takes that.
+- Test: `TestBUG0254IdsOfTheOpenedFile` (`kernel/proc/bug0255_test.go`: a path that becomes a set-uid file as soon as it is opened).
+- Lesson: after an open, ask the file, never its name.
 
 ### BUG-0271: a gap in mpv's tone on a busy CPU
 - Found: 2026-12-22, W53-S08's rerun: `alpine-programs-demo-smoke` on one CPU, beside another job, heard 440 Hz for 0.4 s and 0.5 s with some 15 ms of quiet between, not 0.9 s in one piece. Six more runs, three alone and three beside a second machine, all passed.

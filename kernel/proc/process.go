@@ -94,6 +94,7 @@ type Process struct {
 	// ptrace (W35-S02): the threads it traces, by TID (s.mu); how many of
 	// its own threads are traced, and whether it may be (p.mu)
 	tracees    map[int]*Thread
+	execMu     sync.Mutex // BUG-0255: held while an execve chooses ids and swaps programs; taken before s.mu and p.mu
 	traced     int
 	undumpable bool         // PR_SET_DUMPABLE 0, a set-id execve, or changed ids
 	pdeathSig  int          // PR_SET_PDEATHSIG (W38-S06, pdeath.go): sent when the parent exits

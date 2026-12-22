@@ -72,15 +72,13 @@ func (p *Process) openMem(name string, flags int) (int64, bool) {
 			q = nil
 		}
 	}
-	switch {
-	case err != nil || q == nil || q.TID() == 0:
+	if err != nil || q == nil || q.TID() == 0 {
 		return -int64(syscall.ENOENT), true
-	case !s.mayPtrace(p, q):
+	}
+	mem, may := s.mayPtrace(p, q)
+	if !may {
 		return -int64(syscall.EACCES), true
 	}
-	q.mu.Lock()
-	mem := q.mem
-	q.mu.Unlock()
 	d := newFile(&memFile{mem: mem}, nil)
 	d.setPath(name)
 	d.flags = flags &^ (oCreat | oExcl | oTrunc | oCloexec)
@@ -164,10 +162,11 @@ func processVM(write bool) handler {
 		if g := p.in(int(int32(a[0]))); g > 0 { // BUG-0234: the caller's number (PIT-161)
 			q = p.sys.threadOf(g)
 		}
-		switch {
-		case q == nil:
+		if q == nil {
 			return ok(-int64(syscall.ESRCH))
-		case !p.sys.mayPtrace(p, q.p):
+		}
+		them, may := p.sys.mayPtrace(p, q.p)
+		if !may {
 			return ok(-int64(syscall.EPERM))
 		}
 		local, e1 := p.iovecs(a[1], a[2]) // sockmsg.go's, cut to maxIO
@@ -175,9 +174,6 @@ func processVM(write bool) handler {
 		if e1 != 0 || e2 != 0 {
 			return ok(min(e1, e2))
 		}
-		q.p.mu.Lock()
-		them := q.p.mem
-		q.p.mu.Unlock()
 		return ok(copyVM(p.mem, them, local, remote, write))
 	}
 }
