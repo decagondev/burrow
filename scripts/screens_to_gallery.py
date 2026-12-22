@@ -218,7 +218,7 @@ CAPTIONS = {
     'alpine-docs-thunar-zathura': 'The PDF opened from Thunar: zathura tiled beside it by dwm.',
     'alpine-office-writer': 'LibreOffice Writer from Alpine on a .docx letter.',
     'alpine-office-calc': 'LibreOffice Calc on an .xlsx sheet.',
-    'alpine-office-calc-typed': 'Calc after a formula was typed into the sheet.',
+    'alpine-office-calc-typed': 'Calc with cell C4 open for the formula being typed.',
     'alpine-office-gnumeric': 'Gnumeric from Alpine on the same sheet.',
     'alpine-keys-pinentry': "GnuPG asking for a key's passphrase in st.",
     'alpine-keys-locked': 'KeePassXC from Alpine asking for the database\'s password.',
