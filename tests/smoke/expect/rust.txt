@@ -18,5 +18,10 @@ rs: clippy ok
 rs: workspace built app clib
 rs: cargo done
 rust-smoke: cargo exit 0
+rs: fetched 17 crates
+rs: two builds at once agree
+rs: a changed crate: exit 101
+rs: crates done
+rust-smoke: crates exit 0
 rust-smoke: done
 burrow> poweroff

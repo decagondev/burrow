@@ -2113,10 +2113,18 @@ $(BUILD)/go-data.img: $(BUILD)/go-root/bin/go user/go-env/go.env scripts/mkext2.
 # (tests/regression/census-rust-tools.sh; kernel/proc's TestCensusRust).
 # make rust-smoke (in make test): burrow on go-unix.img (a fresh 2 GiB ext2
 # root; RUSTDATA; GCCDATA; the RUSTTESTS disk of tests/rust at /mnt) runs
-# tests/rust/list.sh and cargo.sh (S02); their "rs: " lines must be those of the host's run with
-# the same release and the same gcc (scripts/rust-host.sh; a new directory
-# under /tmp each time, which it leaves); e2fsck afterwards.
-.PHONY: rust rust-census rust-smoke rust-smoke-run
+# tests/rust/list.sh, cargo.sh (S02) and crates.sh (S03: crates from
+# tests/smoke/crate-registry.py on the host); their "rs: " lines must be
+# those of the host's run with the same release and the same gcc
+# (tests/smoke/rust.sh, scripts/rust-host.sh; a new directory under /tmp each
+# time, which it leaves); e2fsck afterwards.
+# W54-S03: make rust-crates fetches (once, each checked against its lock's
+# checksum, ~/.cache/burrow-rust) tests/rust/crates' and ripgrep's crates
+# (scripts/rust-crates.py): the registry's tree, and build/rust-src, ripgrep
+# at scripts/rust-tools.sh's pin (make rust-tools first), its crates vendored.
+.PHONY: rust rust-census rust-smoke rust-smoke-run rust-crates
+RUST_CACHE ?= $(HOME)/.cache/burrow-rust
+RUST_RG ?= $(HOME)/.cache/burrow-dev/src/ripgrep-16.0.0
 RUST_DATA_SIZE ?= 1G
 RUST_SMOKE_MEM ?= 4G
 rust: $(BUILD)/rust-data.img
@@ -2131,19 +2139,22 @@ $(BUILD)/rust-tests.img: $(RUST_TESTS) $(wildcard kernel/fs/fat/*.go kernel/cmd/
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label rusttests -size 40 ../tests/rust
 RUST_SMOKE_DRIVES = $(call virtio_drive,$(OUT)/rust-test-root.img) $(call virtio_drive,$(BUILD)/rust-data.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/rust-tests.img)
 rust-smoke:
-	@if [ -f $(BUILD)/busybox ] && [ -x $(BUILD)/rust-root/bin/cargo ] && [ -f $(BUILD)/gcc-data.img ]; then \
+	@if [ -f $(BUILD)/busybox ] && [ -x $(BUILD)/rust-root/bin/cargo ] && [ -f $(BUILD)/gcc-data.img ] && [ -d $(RUST_CACHE)/registry/index ]; then \
 		$(MAKE) --no-print-directory rust-smoke-run; \
-	else echo "RUST SMOKE SKIP (make busybox gcc runtimes rust builds what it needs)"; fi
-rust-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-data.img $(BUILD)/gcc-data.img $(BUILD)/rust-tests.img tests/go/compare.py scripts/rust-host.sh
+	else echo "RUST SMOKE SKIP (make busybox gcc runtimes rust rust-crates builds what it needs)"; fi
+rust-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-data.img $(BUILD)/gcc-data.img $(BUILD)/rust-tests.img tests/go/compare.py scripts/rust-host.sh tests/smoke/rust.sh tests/smoke/crate-registry.py
 	$(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rust-test-root.img 2G
-	w=$$(mktemp -d /tmp/burrow-rust.XXXXXX) && scripts/rust-host.sh $(BUILD) sh tests/rust/list.sh $(abspath tests/rust) $$w/list > $(OUT)/rust-list-host.txt 2>&1 && \
-		scripts/rust-host.sh $(BUILD) sh tests/rust/cargo.sh $(abspath tests/rust) $$w/cargo >> $(OUT)/rust-list-host.txt 2>&1
 	MEM=$(RUST_SMOKE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RUST_SMOKE_DRIVES) $(FIXED_RTC)" \
-		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/rust.txt 1800 tests/smoke/keys/rust.keys
-	python3 tests/go/compare.py -prefix rs -label RUST $(OUT)/rust-list-host.txt $(OUT)/smoke-rust.log
+		tests/smoke/rust.sh $(BUILD) $(RUST_CACHE)/registry $(BUILD)/go-unix.img 1800
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/rust-test-root.img >/dev/null \
 		&& echo "RUST DISK PASS (e2fsck after Rust on the root)" \
 		|| { echo "RUST SMOKE FAIL: e2fsck finds errors in rust-test-root.img"; exit 1; }
+rust-crates: | $(BUILD)
+	@[ -f $(RUST_RG)/Cargo.lock ] || { echo "rust-crates: no ripgrep source in $(RUST_RG) (make rust-tools fetches it)"; exit 1; }
+	python3 scripts/rust-crates.py registry $(RUST_CACHE)/registry tests/rust/crates/Cargo.lock
+	mkdir -p $(BUILD)/rust-src/vendor $(BUILD)/rust-src/ripgrep && cp -R $(RUST_RG)/. $(BUILD)/rust-src/ripgrep/
+	python3 scripts/rust-crates.py vendor $(BUILD)/rust-src/vendor $(RUST_RG)/Cargo.lock
+	touch $(BUILD)/rust-src/ready
 # W43-S03: make go-modules pins tests/go/mod's dependencies into a module
 # proxy tree (GO_PROXY_TREE; scripts/go-modules.sh, checked against its
 # go.sum). make golang-smoke: burrow on go-unix.img (a fresh 1 GiB ext2
