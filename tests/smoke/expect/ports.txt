@@ -454,6 +454,8 @@ cgtest: memory ok
 cgtest: kill ok
 cgtest: freeze ok
 cgtest: internal ok
+cgtest: charged ok
+cgtest: late-limit ok
 cgtest: ok
 burrow> run /bin/cputest
 cputest: weights ok
@@ -633,4 +635,12 @@ alpinegaps2: overcommit-memory ok
 alpinegaps2: pipe-max-size ok
 alpinegaps2: cpuset ok
 alpinegaps2: ok
+touchtest: together ok
+touchtest: churn ok
+touchtest: protect ok
+touchtest: dontneed ok
+touchtest: fork ok
+touchtest: mincore ok
+touchtest: resident ok
+touchtest: ok
 burrow> poweroff

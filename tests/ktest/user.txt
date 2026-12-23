@@ -33,3 +33,8 @@ uthread_cpu
 bug0243_page_below_limit
 # W52-S06: a user thread's GS base (arch_prctl ARCH_SET_GS, Firefox's wasm2c)
 bug0245_user_gs_base
+# W55-S02: first touches the nucleus fills by itself (nu_as_quickfill)
+quickfill_walks
+quickfill_sparse
+quickfill_asks_go
+quickfill_beside_unmap

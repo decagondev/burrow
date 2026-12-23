@@ -46,6 +46,12 @@ Linux numbers stop well below 0x1000, so nucleus-private calls live at `0x1000-0
 | 0x1037 | `nu_as_barrier` | as | 0 once every other CPU whose CR3 is space as's (as 0: every other online CPU) has taken an interrupt and answered it, a full barrier that also serialises the core (`tlb_shootdown` of an empty range, `uspace.c`); `-EBADF` for no such space. For membarrier's `PRIVATE_EXPEDITED`, `_SYNC_CORE` and `GLOBAL` (`kernel/proc/membarrier.go`); ktest `uspace_barrier` | W44 |
 | 0x1038 | `nu_uthread_cpu` | tid | the CPU index the thread last ran on (for a thread waiting on Go, the CPU whose gate it entered), or -ESRCH for no thread; `getcpu` | W44 |
 | 0x1039 | `nu_klog_read` | off, buf, len | copies up to len bytes of the nucleus's kept lines (`nucleus/nulog.c`: every byte kprintf wrote, up to 32 KiB) from offset off into buf; the count, 0 at the end. For the Go kernel's `/var/log/boot.log` (`kernel/arch/amd64/klogread.go`) | W51 |
+| 0x103A | `nu_as_quickfill` | as, share_pa, log_pa | 0; from now on the nucleus fills first touches of the ranges in the share by itself (below); `-EEXIST` if the space has a share, `-EINVAL` for a frame not aligned; ktests `quickfill_*` | W55 |
 | 0x102D | `nu_syscall_reply_wait` | tid, result, buf, max | as `nu_syscall_reply` then `nu_syscall_wait` in one crossing (a reply to a thread killed meanwhile is dropped); for the dispatcher after it answered a request itself | W25 |
+
+**The share of `nu_as_quickfill`** (W55-S02, `nucleus/quickfill.h`, `kernel/proc/quickshare.go`, ADR-0020): two frames Go allocates and frees, after `nu_as_destroy`.
+- The first: `u32 owner` (0 nobody's, 1 Go's, 2 the nucleus's), `u32 log_count`, then 128 ranges of `u64 start, end, prot` (`UPROT_*`; start = end is unused). Everything after the owner word belongs to whoever put its number there, with an atomic compare from 0. The nucleus never waits for Go: while the owner is 1, a fault is a request.
+- The second: 256 entries of `u64 va, pa | prot`, the pages the nucleus has filled with zeroed frames since Go last set `log_count` to 0. The frames are Go's, as if it had allocated and mapped them.
+- A fault goes to Go when the page is present, the access is a fetch, or a write the range forbids, no range has it, the log has no room, or only the kernel's reserve of frames is left.
 
 Rules: every new call gets a row here **before** code, a Go wrapper in `kernel/arch/amd64/nucleus.go`, and a nucleus self-test. Numbers are never reused.

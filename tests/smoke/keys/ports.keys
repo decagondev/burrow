@@ -270,5 +270,10 @@ type run /bin/alpinegaps2 --burrow
 key ret
 wait alpinegaps2: ok
 wait burrow>
+# W55-S02: first touches of memory beside mmap, munmap, mprotect and fork (passed on the host's Linux first)
+type run /bin/touchtest
+key ret
+wait touchtest: ok
+wait burrow>
 type poweroff
 key ret

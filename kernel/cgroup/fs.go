@@ -124,6 +124,9 @@ func (f FS) WriteFile(string, []byte, fs.FileMode, time.Time) error { return sys
 
 // Content is a file's text now.
 func (f FS) Content(g *Group, file string) string {
+	if f.Tree.OnMem != nil && strings.HasPrefix(file, "memory.") {
+		f.Tree.OnMem(g, false)
+	}
 	s := g.Stats()
 	switch file {
 	case "cgroup.controllers":
@@ -183,6 +186,9 @@ func (f FS) Control(g *Group, file, text string) (handled bool, err error) {
 			f.Tree.SetMemMax(g, n)
 		} else if err == nil {
 			f.Tree.SetMemHigh(g, n)
+		}
+		if err == nil && f.Tree.OnMem != nil {
+			f.Tree.OnMem(g, true)
 		}
 		return true, err
 	case "memory.oom.group":

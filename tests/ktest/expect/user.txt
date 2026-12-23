@@ -25,4 +25,8 @@
 [ktest] uthread_cpu ok
 [ktest] bug0243_page_below_limit ok
 [ktest] bug0245_user_gs_base ok
+[ktest] quickfill_walks ok
+[ktest] quickfill_sparse ok
+[ktest] quickfill_asks_go ok
+[ktest] quickfill_beside_unmap ok
 BURROW:KTEST:OK

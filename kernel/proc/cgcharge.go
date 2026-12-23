@@ -50,17 +50,67 @@ type chargedBatch struct {
 
 // charging is m's wrapper of nu.
 func charging(nu Nucleus, m *Mem) Nucleus {
-	switch c := nu.(type) {
-	case *chargedNu:
-		nu = c.Nucleus
-	case chargedBatch:
-		nu = c.chargedNu.Nucleus
-	}
+	nu = uncharged(nu)
 	w := &chargedNu{Nucleus: nu, m: m}
 	if b, isB := nu.(BatchMapper); isB {
 		return chargedBatch{w, b}
 	}
 	return w
+}
+
+// uncharged is nu without a Mem's charging.
+func uncharged(nu Nucleus) Nucleus {
+	switch c := nu.(type) {
+	case *chargedNu:
+		return c.Nucleus
+	case chargedBatch:
+		return c.chargedNu.Nucleus
+	}
+	return nu
+}
+
+// chargeFilled charges g with the frames the nucleus filled for a Mem of
+// its (W55-S02, quickshare.go). They are in use, so nothing is refused.
+func chargeFilled(nu Nucleus, g *cgroup.Group, filled []quickLogEntry) {
+	g.Tree().ForceMem(g, int64(len(filled))*PageSize)
+	frameCharges.Lock()
+	for _, e := range filled {
+		frameCharges.m[frameKey{nu, pageDown(e.paProt)}] = g
+	}
+	frameCharges.n.Add(int64(len(filled)))
+	frameCharges.Unlock()
+}
+
+// setCgroup makes g (nil: the root) the group of m's frames from here on.
+func (m *Mem) setCgroup(g *cgroup.Group) {
+	m.askForTouches(false) // what is filled is charged as it was, and g's limits asked for the rest
+	m.cg.Store(g)
+}
+
+// memTouched reads what the nucleus filled for g's processes, before
+// memory.current and the like are shown; with limits, g has new ones and
+// its processes ask for every touch again until these are looked at.
+func (s *System) memTouched(g *cgroup.Group, limits bool) {
+	var mems []*Mem
+	pids := g.Below()
+	s.mu.Lock()
+	for _, pid := range pids {
+		if p := s.byPID[pid]; p != nil && !p.zombie {
+			p.mu.Lock()
+			if p.mem != nil {
+				mems = append(mems, p.mem)
+			}
+			p.mu.Unlock()
+		}
+	}
+	s.mu.Unlock()
+	for _, m := range mems {
+		if limits {
+			m.askForTouches(false)
+		} else if m.mu.TryLock() { // held: its holder has read the log
+			m.mu.Unlock()
+		}
+	}
 }
 
 func (c *chargedNu) PageAlloc() (uint64, error) {
@@ -114,6 +164,7 @@ func (s *System) cgroups() *cgroup.Tree {
 			s.cgTree = cgroup.New()
 		}
 		s.cgTree.OnCPU, s.cgTree.OnRmdir, s.cgTree.CPUStat = s.cpuChanged, s.cpuGone, s.cpuStat // W39-S05
+		s.cgTree.OnMem = s.memTouched                                                           // W55-S02
 	})
 	return s.cgTree
 }
@@ -142,7 +193,7 @@ func (p *Process) joinCgroup(g *cgroup.Group) error {
 	}
 	p.cg.Store(g)
 	if mem != nil {
-		mem.cg.Store(g)
+		mem.setCgroup(g)
 	}
 	p.placeThreads() // W39-S05: its threads in the group's nucleus group
 	return nil

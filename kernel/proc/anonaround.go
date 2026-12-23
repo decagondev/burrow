@@ -24,8 +24,9 @@ func (a area) plainAnon() bool {
 
 // fillAnonLocked fills p, which is in the plain anonymous area a and not
 // backed, and, when its neighbour says the use is sequential, the rest of
-// its window.
+// its window. nucleus/quickfill.c follows the same rule.
 func (m *Mem) fillAnonLocked(p uint64, a area) error {
+	m.quickAllowLocked(a) // W55-S02: the area's next touches need not ask
 	lo, hi := m.anonWindowLocked(p, a)
 	if hi-lo == PageSize {
 		_, err := m.fillLocked(p, a)

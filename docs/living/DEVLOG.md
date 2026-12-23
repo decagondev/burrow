@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — W55-S02: first touches without the Go kernel
+Did:       The nucleus fills first touches of anonymous memory from ranges Go shares with it, and Go reads what was filled whenever it takes the process's memory lock. ripgrep's build: 279 to 245 s on four CPUs.
+Surprise:  The new stress program crashed on Linux first: it unmapped a hole that another thread had already mapped again. Running it there before Burrow saved a hunt in the kernel.
+Learned:   Tie the lock between two sides to a lock that exists. No caller of `Mem` had to change.
+Next:      W55-S03, the futex calls that wait for nothing.
+Links:     ADR-0020, BUG-0276
+
 ## 2026-12-23 — W55-S01: fewer requests are worth a fifth of ripgrep's build
 Did:       A prototype, measured and thrown away: the nucleus answers first touches of anonymous memory and the futex calls that wait for nothing. ripgrep's build on four CPUs goes from 280 s to 220 s, the Go kernel's own from 35.5 to 30.5 s; Java's bench does not change, and one CPU gains 4%.
 Surprise:  Of 4.4 million futex calls only 92,000 sleep. The rest wake nobody or find the word already changed, so the queues can stay in Go. The first run showed no gain at all: programs from a login are in a cgroup, and the prototype skipped those.

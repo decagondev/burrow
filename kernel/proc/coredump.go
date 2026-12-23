@@ -80,6 +80,7 @@ func (p *Process) dumpFirst(sig int) {
 		return
 	}
 	p.dumping.Store(true)
+	p.mem.askForTouches(true) // W55-S02: and asking, they are held
 	name, err := p.writeCore(sig, dying, pattern, soft)
 	if err != nil {
 		p.sys.log.Warnf("pid %d: no core: %v", p.PID, err)

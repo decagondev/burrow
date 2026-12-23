@@ -25,6 +25,7 @@ const (
 	nrASMapBatch    = 0x1018
 	nrASBarrier     = 0x1037 // W44-S03
 	nrUthreadCPU    = 0x1038 // W44-S04
+	nrASQuickFill   = 0x103A // W55-S02
 	nrUThreadCreate = 0x1020
 	nrSyscallWait   = 0x1021
 	nrSyscallReply  = 0x1022
@@ -117,6 +118,13 @@ func (Nucleus) MapBatch(as uint64, e []proc.MapEntry) error {
 	}
 	_, err := raw(nrASMapBatch, uintptr(as), uintptr(unsafe.Pointer(&e[0])), uintptr(len(e)))
 	runtime.KeepAlive(e)
+	return err
+}
+
+// QuickFill has the nucleus fill first touches in as from the share in the
+// frames share and log (W55-S02, nu_as_quickfill; proc/quickshare.go).
+func (Nucleus) QuickFill(as, share, log uint64) error {
+	_, err := raw(nrASQuickFill, uintptr(as), uintptr(share), uintptr(log))
 	return err
 }
 

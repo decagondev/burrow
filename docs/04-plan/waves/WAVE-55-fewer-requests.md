@@ -36,8 +36,13 @@ Done (2026-12-23): **ripgrep's build is 21% faster on four CPUs, so the wave goe
 - What the prototype got wrong, for S02 and S03: it ignored a memory cgroup's limit (`cgtest: memory` failed, `ports-smoke`; 12 of 14 jobs passed), and it answered traced, filtered and audited threads' futex calls itself.
 - Found on the way: `make go-bench` fails its budgets for warm builds (4.7 against 1.5 times, 5.3 against 2.5) with and without the prototype: BUG-0280.
 
-### [ ] W55-S02 First touches in the nucleus
+### [x] W55-S02 First touches in the nucleus
 The path as designed, with its ADR: the areas, the log, the memory cgroup's charge and the out-of-memory path. Proof: ktests for each race (a touch beside `munmap`, `mprotect`, `fork` and an exit), host tests with a fake nucleus, `mincore` and `/proc/<pid>/smaps` as before.
+
+Done (2026-12-23, ADR-0020): ripgrep's build takes 245 s on four CPUs (W54: 279 s).
+- `nucleus/quickfill.c` fills a first touch from the ranges in a shared page (`nu_as_quickfill`, NUCLEUS_ABI.md) and logs it; `kernel/proc/quickshare.go` keeps the ranges equal to the plain anonymous areas and reads the log as it takes `Mem`'s lock, which is now a type of its own (`memLock`). A process gets its share at its first such area, so a fork that goes on to `execve` makes none.
+- A cgroup with `memory.max` or `memory.high` on it or above it asks for each page, as before. Without one, the pages are charged when the log is read, and `memory.current` reads the logs of the group's processes first. A limit set on a running group takes its processes' ranges away.
+- Tests: ktests `quickfill_walks`, `_sparse`, `_asks_go`, `_beside_unmap` (four threads, 3,000 rounds of unmapping under them); `quickshare_test.go` with a fake that fills by itself (`proctest.Quick`); `touchtest` and two new cases in `cgtest`, the same on Linux, in `make ports-smoke`.
 
 ### [ ] W55-S03 Futex calls that wait for nothing
 A private wake with nobody waiting and a private wait whose word has changed (and their bitset forms), with the errors Go gives; the waiters' count kept right through a requeue, a timeout, a signal, a robust list and a thread's death. In S02's ADR. Proof: ktests, the futex tests of `ports-smoke`, and Go's, Java's and .NET's own threading tests.

@@ -102,6 +102,11 @@ int kt_uthread_interrupt(void);
 int kt_uthread_fork_exec(void);
 int kt_bug0060_regs_of_a_killed_thread(void);
 int kt_bug0245_user_gs_base(void);
+/* ktest_quickfill.c (W55-S02) */
+int kt_quickfill_walks(void);
+int kt_quickfill_sparse(void);
+int kt_quickfill_asks_go(void);
+int kt_quickfill_beside_unmap(void);
 int kt_bug0153_second_kill_waits_for_the_count(void);
 int kt_uthread_xstate(void);   /* W35-S02: ktest_xstate.c */
 int kt_uthread_int3(void);

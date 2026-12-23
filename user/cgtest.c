@@ -3,7 +3,8 @@
  * pids.events), a program allocating past memory.max killed alone with
  * oom_kill counted while a sibling group's process lives on, memory.current
  * back near its start once the hog is gone (PIT-164), cgroup.kill, a freeze
- * and a thaw, "no internal processes" (for memory, a domain controller;
+ * and a thaw, memory.current right after a program touched memory and a limit
+ * set while one runs (W55-S02), "no internal processes" (for memory, a domain controller;
  * pids is threaded), /proc/self/cgroup. Each case runs
  * in a child that moves itself into its group. Usage: cgtest (on Linux as
  * root; it makes and removes its own groups). Prints "cgtest: <case>
@@ -200,13 +201,63 @@ static void run(const char *name, int (*fn)(void)) {
 }
 
 static void cleanup(void) {
-    const char *g[] = {"p", "m", "other", "k", "f", "i/x", "i"};
+    const char *g[] = {"p", "m", "other", "k", "f", "i/x", "i", "c", "l"};
     for (size_t i = 0; i < sizeof g / sizeof g[0]; i++) {
         char path[256];
         snprintf(path, sizeof path, CG "/%s", g[i]);
         rmdir(path);
     }
     rmdir(CG);
+}
+
+/* A child in group g touches mb MiB, says so on the pipe, then waits for a
+ * byte and touches another more MiB. */
+static pid_t toucher(const char *g, int mb, int more, int said[2], int go[2]) {
+    if (pipe(said) != 0 || pipe(go) != 0) return -1;
+    pid_t pid = fork();
+    if (pid != 0) return pid;
+    char c = 0;
+    if (join(g) != 0) _exit(1);
+    for (int k = 0; k < 2; k++) {
+        size_t n = (size_t)(k ? more : mb) << 20;
+        char *m = mmap(0, n + 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (m == MAP_FAILED) _exit(2);
+        for (size_t at = 0; at < n; at += 4096) m[at] = 1;
+        write(said[1], &c, 1);
+        if (read(go[0], &c, 1) != 1) _exit(3);
+    }
+    _exit(0);
+}
+
+/* What a program without a limit has touched is counted when asked. */
+static int c_charged(void) {
+    int said[2], go[2];
+    char c = 0;
+    NEED(mkdir(CG "/c", 0755) == 0);
+    pid_t pid = toucher("c", 3, 1, said, go);
+    NEED(pid > 0 && read(said[0], &c, 1) == 1);
+    long at3 = num(CG "/c/memory.current", 0);
+    NEED(at3 >= 3 << 20);
+    NEED(write(go[1], &c, 1) == 1 && read(said[0], &c, 1) == 1);
+    NEED(num(CG "/c/memory.current", 0) >= 4 << 20 && num(CG "/c/memory.peak", 0) >= 4 << 20);
+    NEED(write(go[1], &c, 1) == 1 && status(pid) == 0);
+    return 0;
+}
+
+/* A limit set while the program runs holds for its next touches. */
+static int c_late_limit(void) {
+    int said[2], go[2];
+    char c = 0;
+    NEED(mkdir(CG "/l", 0755) == 0);
+    pid_t pid = toucher("l", 2, 32, said, go);
+    NEED(pid > 0 && read(said[0], &c, 1) == 1);
+    put(CG "/l/memory.swap.max", "0");
+    NEED(put(CG "/l/memory.max", "8M") == 0);
+    NEED(write(go[1], &c, 1) == 1);
+    int st = status(pid);
+    NEED(WIFSIGNALED(st) && WTERMSIG(st) == SIGKILL);
+    NEED(num(CG "/l/memory.events", "oom_kill ") >= 1 && num(CG "/l/memory.peak", 0) <= 8 << 20);
+    return 0;
 }
 
 int main(void) {
@@ -221,6 +272,8 @@ int main(void) {
     run("kill", c_kill);
     run("freeze", c_freeze);
     run("internal", c_internal);
+    run("charged", c_charged);
+    run("late-limit", c_late_limit);
     cleanup();
     printf("cgtest: %s\n", failures ? "FAIL" : "ok");
     return failures != 0;

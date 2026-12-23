@@ -17,6 +17,12 @@ import (
 
 // vfsRig is newRig over the real VFS: a frozen root and a writable /tmp.
 func vfsRig(t *testing.T) (*rig, *vfs.VFS) {
+	nu := proctest.New()
+	return vfsRigOn(t, nu, nu)
+}
+
+// vfsRigOn is vfsRig on nu, which is fake or more than it (W55-S02).
+func vfsRigOn(t *testing.T, nu proc.Nucleus, fake *proctest.Fake) (*rig, *vfs.VFS) {
 	root := memfs.New()
 	root.MkdirAll("bin", 0o755, time.Time{})
 	root.MkdirAll("etc", 0o755, time.Time{})
@@ -27,8 +33,7 @@ func vfsRig(t *testing.T) (*rig, *vfs.VFS) {
 	v := vfs.New()
 	v.Mount(".", root, "memfs")
 	v.Mount("tmp", memfs.New(), "ramfs")
-	nu := proctest.New()
-	r := &rig{t: t, nu: nu, console: &syncBuf{}, log: &syncBuf{}}
+	r := &rig{t: t, nu: fake, console: &syncBuf{}, log: &syncBuf{}}
 	r.sys = proc.NewSystem(nu, v, r.console, klog.New(r.log, klog.Info))
 	go r.sys.Serve()
 	return r, v

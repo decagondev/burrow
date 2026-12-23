@@ -29,6 +29,10 @@ func (m *Mem) replaceAreasLocked(lo, hi uint64, with ...area) {
 // both: an object only the parts under way map would be let go in between
 // (BUG-0199).
 func (m *Mem) spliceAreasLocked(lo, hi uint64, with ...area) (recount bool) {
+	m.quickCutLocked(lo, hi) // W55-S02: what the nucleus may fill follows the areas
+	for _, a := range with {
+		m.quickAllowLocked(a)
+	}
 	i := m.firstAreaLocked(lo)
 	j := i
 	for ; j < len(m.areas) && m.areas[j].start < hi; j++ {

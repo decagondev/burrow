@@ -7,11 +7,14 @@
 #include "spinlock.h"
 #include "tlb.h"
 #include "errno.h"
+#include "boot.h"
+#include "quickfill.h"
 
 struct uspace {
     int used;
     uint32_t threads;          /* user threads whose CR3 this is */
     struct addr_space as;
+    struct quickfill quick;    /* W55-S02: what Go lets the nucleus fill by itself */
 };
 
 static struct uspace g_spaces[USPACE_MAX];
@@ -38,7 +41,7 @@ long uspace_create(void) {
     uint64_t f = spin_lock_irqsave(&g_lock);
     uint64_t h = 0;
     for (uint32_t i = 0; i < USPACE_MAX && !h; i++)
-        if (!g_spaces[i].used) { g_spaces[i].used = 1; g_spaces[i].threads = 0; h = i + 1; }
+        if (!g_spaces[i].used) { g_spaces[i].used = 1; g_spaces[i].threads = 0; g_spaces[i].quick.share = 0; h = i + 1; }
     spin_unlock_irqrestore(&g_lock, f);
     if (!h) return -EMFILE;
     if (vm_as_init_user(&g_spaces[h - 1].as) != 0) {
@@ -66,7 +69,7 @@ static long status(enum pt_status st) {
 
 /* A user page's entry bits; UPROT_WC gives device memory the same cache
  * type as the kernel's own mapping of it (PIT-64), uncached without PAT. */
-static uint64_t pte_flags(uint64_t prot) {
+uint64_t uspace_pte_flags(uint64_t prot) {
     return PTE_U | (prot & UPROT_WRITE ? PTE_W : 0) | (prot & UPROT_EXEC ? 0 : PTE_NX) |
            (prot & UPROT_WC ? pat_wc_flags() : 0);
 }
@@ -75,7 +78,7 @@ long uspace_map(uint64_t h, uint64_t va, uint64_t pa, uint64_t len, uint64_t pro
     struct uspace *u = get(h);
     if (!u) return -EBADF;
     if (!user_range(va, len) || (pa & 0xFFF) || prot & ~(uint64_t)UPROT_ALL) return -EINVAL;
-    return status(vm_map(&u->as, va, pa, len, pte_flags(prot)));
+    return status(vm_map(&u->as, va, pa, len, uspace_pte_flags(prot)));
 }
 
 long uspace_unmap(uint64_t h, uint64_t va, uint64_t len) {
@@ -93,11 +96,11 @@ long uspace_protect(uint64_t h, uint64_t va, uint64_t len, uint64_t prot) {
     struct uspace *u = get(h);
     if (!u) return -EBADF;
     if (!user_range(va, len) || prot & ~(uint64_t)UPROT_ALL) return -EINVAL;
-    if (vm_protect(&u->as, va, len, pte_flags(prot)) == PT_OK) return 0;   /* a run with no holes */
+    if (vm_protect(&u->as, va, len, uspace_pte_flags(prot)) == PT_OK) return 0;   /* a run with no holes */
     for (uint64_t off = 0; off < len; off += 4096) {                        /* holes: page by page */
         uint64_t pa, flags;
         if (vm_translate(&u->as, va + off, &pa, &flags) != PT_OK) continue;
-        enum pt_status st = vm_protect(&u->as, va + off, 4096, pte_flags(prot));
+        enum pt_status st = vm_protect(&u->as, va + off, 4096, uspace_pte_flags(prot));
         if (st != PT_OK) return status(st);
     }
     return 0;
@@ -112,10 +115,27 @@ long uspace_map_batch(uint64_t h, const struct uspace_map_entry *e, uint64_t n) 
     for (uint64_t i = 0; i < n; i++) {
         if (!user_range(e[i].va, 4096) || (e[i].pa & 0xFFF) || e[i].prot & ~(uint64_t)UPROT_ALL)
             return -EINVAL;
-        enum pt_status st = vm_map(&u->as, e[i].va, e[i].pa, 4096, pte_flags(e[i].prot));
+        enum pt_status st = vm_map(&u->as, e[i].va, e[i].pa, 4096, uspace_pte_flags(e[i].prot));
         if (st != PT_OK) return status(st);
     }
     return 0;
+}
+
+/* The two frames stay Go's, which frees them once the space is destroyed. */
+long uspace_quickfill(uint64_t h, uint64_t share_pa, uint64_t log_pa) {
+    struct uspace *u = get(h);
+    if (!u) return -EBADF;
+    if (!share_pa || !log_pa || ((share_pa | log_pa) & 0xFFF)) return -EINVAL;
+    if (u->quick.share) return -EEXIST;
+    u->quick.log = phys_to_virt(log_pa);
+    struct qf_share *s = phys_to_virt(share_pa);
+    __atomic_store_n(&u->quick.share, s, __ATOMIC_RELEASE);   /* threads may run in it already */
+    return 0;
+}
+
+int uspace_quick_fault(uint64_t h, uint64_t va, uint64_t error) {
+    struct uspace *u = get(h);
+    return u && va < USER_VA_TOP && quickfill_fault(&u->as, &u->quick, va, error);
 }
 
 /* A shootdown of nothing: tlb.c interrupts the CPUs whose CR3 is the

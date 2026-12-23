@@ -104,6 +104,33 @@ func (t *Tree) ChargeMem(g *Group, bytes int64) bool {
 	return true
 }
 
+// ForceMem counts bytes more in g and above whatever the limits: memory
+// already in use (W55-S02). memory.high passed counts a high event.
+func (t *Tree) ForceMem(g *Group, bytes int64) {
+	t.mu.Lock()
+	for x := g; x != nil; x = x.parent {
+		x.mem += bytes
+		x.memPeak = max(x.memPeak, x.mem)
+		if x.parent != nil && x.memHigh != Max && x.mem > x.memHigh {
+			x.ev.High++
+		}
+	}
+	t.mu.Unlock()
+}
+
+// MemLimited says whether memory.max or memory.high is set for g or above.
+// (Set and not yet enabled by the parent counts too: it may be any moment.)
+func (t *Tree) MemLimited(g *Group) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for x := g; x != nil; x = x.parent {
+		if x.memMax != Max || x.memHigh != Max {
+			return true
+		}
+	}
+	return false
+}
+
 // UnchargeMem gives back bytes.
 func (t *Tree) UnchargeMem(g *Group, bytes int64) {
 	t.mu.Lock()

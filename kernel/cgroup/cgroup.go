@@ -47,6 +47,9 @@ type Tree struct {
 	OnCPU   func(g *Group)
 	OnRmdir func(g *Group)
 	CPUStat func(g *Group) (usageUsec, throttled, throttledUsec int64)
+	// W55-S02 (kernel/proc's cgcharge.go): called before a memory file of g
+	// is read, for charges not made yet, and after g's limits change
+	OnMem func(g *Group, limits bool)
 }
 
 // Group is one cgroup.

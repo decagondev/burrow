@@ -40,6 +40,11 @@ long uspace_barrier(uint64_t h);
 long uspace_destroy(uint64_t h);                  /* -EBUSY while threads use it */
 long uspace_page_alloc(uint64_t count, uint64_t limit); /* count must be 1; limit 0, or the frame ends at or below it (BUG-0243) */
 long uspace_page_free(uint64_t pa, uint64_t count);
+uint64_t uspace_pte_flags(uint64_t prot);         /* UPROT_* as a page-table entry's bits */
+/* W55-S02 (quickfill.c): the two frames Go shares, and a ring-3 #PF tried
+ * against them: 1 = the page is there now, 0 = ask Go. */
+long uspace_quickfill(uint64_t h, uint64_t share_pa, uint64_t log_pa);
+int  uspace_quick_fault(uint64_t h, uint64_t va, uint64_t error);
 
 struct addr_space;
 /* For uthread.c: the address space behind a handle (0 if none) and its

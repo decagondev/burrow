@@ -148,6 +148,10 @@ void uthread_fault(struct trap_frame *f, uint64_t cr2) {
     struct thread *me = thread_current();
     const uint64_t args[6] = { cr2, f->rip, f->error, 0, 0, 0 };
     lat_gate(me, UREQ_FAULT | f->vector);   /* W36-S01: a fault's steps, traced as a call's */
+    if (f->vector == 14 && !me->lat[LAT_GATE] && uspace_quick_fault(me->uspace, cr2, f->error)) {
+        uthread_return_to_user(f);          /* W55-S02: memory Go lets the nucleus fill (quickfill.c) */
+        return;
+    }
     post_and_wait(f, UREQ_FAULT | f->vector, args);   /* only a syscall's answer is RAX */
     uthread_return_to_user(f);          /* answered: resume (Go fixed the cause or the registers) */
     if (me->lat[LAT_GATE]) lat_out(me);

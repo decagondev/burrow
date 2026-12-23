@@ -22,7 +22,7 @@ var ErrFault = errors.New("proc: bad user address")
 // with other processes of the family (copy-on-write fork, cow.go). Safe
 // for concurrent use.
 type Mem struct {
-	mu sync.Mutex
+	mu memLock // with the nucleus's share, if there is one (quickshare.go)
 	// placing is held from choosing a mapping's address until it is reserved
 	// (BUG-0264: mmap, mremap, shmat, brk), so that two threads never get the
 	// same free range, nor one the range another's MAP_FIXED has just
@@ -56,6 +56,11 @@ type Mem struct {
 	// auxv is the auxiliary vector execve gave the program, AT_NULL last
 	// (W44-S05: a core's NT_AUXV, coredump.go)
 	auxv []uint64
+
+	// quick is what the nucleus may fill by itself (W55-S02, quickshare.go);
+	// noQuick: it has no share and gets none; quickHeld: it is given no range
+	quick              *quickShare
+	noQuick, quickHeld bool
 }
 
 type page struct {
@@ -74,6 +79,7 @@ func NewMem(nu Nucleus) (*Mem, error) {
 		return nil, fmt.Errorf("proc: new address space: %w", err)
 	}
 	m := &Mem{as: as, pages: map[uint64]page{}, refs: newFrameRefs(), Layout: FixedLayout}
+	m.mu.m = m
 	m.nu = charging(nu, m) // W39-S04: frames charged to the Mem's cgroup (cgcharge.go)
 	return m, nil
 }
@@ -338,6 +344,7 @@ func (m *Mem) Close() error {
 	if err := m.nu.DestroySpace(m.as); err != nil {
 		return err
 	}
+	m.stopQuickLocked()
 	own := make([]uint64, 0, len(m.pages))
 	for _, pg := range m.pages {
 		switch {

@@ -166,6 +166,8 @@ static long nu_as_map_batch(struct syscall_frame *f) {
 static long nu_page_alloc(struct syscall_frame *f)   { return uspace_page_alloc(SYSARG0(f), SYSARG1(f)); }
 static long nu_page_free(struct syscall_frame *f)    { return uspace_page_free(SYSARG0(f), SYSARG1(f)); }
 
+static long nu_as_quickfill(struct syscall_frame *f) { return uspace_quickfill(SYSARG0(f), SYSARG1(f), SYSARG2(f)); }
+
 /* User threads and their requests (uthread.c). */
 static long nu_uthread_create(struct syscall_frame *f) {
     return uthread_create(SYSARG0(f), SYSARG1(f), SYSARG2(f), SYSARG3(f));
@@ -245,6 +247,7 @@ static const sys_fn g_nu_table[] = {
     [NU_as_barrier - NU_BASE] = nu_as_barrier,
     [NU_uthread_cpu - NU_BASE] = nu_uthread_cpu,
     [NU_klog_read - NU_BASE] = nu_klog_read,
+    [NU_as_quickfill - NU_BASE] = nu_as_quickfill,
     [NU_bootinfo - NU_BASE] = nu_bootinfo,
     [NU_mmio_map - NU_BASE] = nu_mmio_map,
     [NU_mem_info - NU_BASE] = nu_mem_info,
