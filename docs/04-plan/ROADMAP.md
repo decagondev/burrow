@@ -59,6 +59,7 @@
 | M52 | Alpine's programs | `burrow-apk` makes an Alpine 3.25 container sharing the home, the X socket, shared memory and `/dev/dsp`; a terminal program in st, GTK and Qt windows in dwm and sound from Alpine's packages, from a mirror on the host; Firefox ESR tried and written down; `make alpine-demo-smoke` (done 2026-12-21, E53; `waves/WAVE-52-alpine-containers.md`, `docs/06-guides/ALPINE.md`) | W52 |
 | M53 | Everyday programs from Alpine | documents, office, passwords and keys, files and backup, video, sound and drawing, mail, news and a calendar, each program from `burrow-apk` opening a real file under a smoke, the kernel's gaps fixed; one letter written, signed, backed up and mailed in `make alpine-programs-demo-smoke` (done 2026-12-22, E68; `waves/WAVE-53-alpine-programs.md`, `docs/06-guides/ALPINE.md`) | W53 |
 | M54 | Burrow builds ripgrep | the official Rust release on its own disk; cargo with crates from a registry and a vendored folder; ripgrep built on Burrow byte for byte as on the host, and its own 1,388 tests passing there; `make rust-demo-smoke` (done 2026-12-23, E42; `waves/WAVE-54-rust.md`) | W54 |
+| M55 | Fewer requests | first touches of memory and private futexes served without the Go kernel, if the first slice shows a gain of 15% or more; ripgrep's build clearly under 279 s (E69; `waves/WAVE-55-fewer-requests.md`) | W55 |
 
 ```mermaid
 flowchart TB
@@ -76,13 +77,14 @@ flowchart TB
     end
     subgraph desk["Desktop"]
         direction LR
-        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> W37["W37<br/>audit"] --> W38["W38<br/>sandboxing"] --> W39["W39<br/>jails"] --> W40["W40<br/>SDL, emulators"] --> W41["W41<br/>OCI, podman"] --> W42["W42<br/>USB tethering"] --> W43["W43<br/>Go on Burrow"] --> W44["W44<br/>runtime groundwork"] --> W45["W45<br/>Java"] --> W46["W46<br/>bash, GNU"] --> W47["W47<br/>ext2 speed"] --> W48["W48<br/>.NET"] --> W49["W49<br/>RDP"] --> W50["W50<br/>everyday basics"] --> W51["W51<br/>quality of life"] --> W52["W52<br/>Alpine in a container"] --> W53["W53<br/>programs from Alpine"] --> W54["W54<br/>Rust"] --> X["later: a short backlog group<br/>(chosen after W53); QEMU, KVM"]
+        W14["W14<br/>desktop groundwork"] --> W15["W15<br/>Qt"] --> W16["W16<br/>X11 desktop"] --> W17["W17<br/>networking"] --> W18["W18<br/>foundations"] --> W19["W19<br/>a multi-user Unix"] --> W20["W20<br/>many CPUs, hardened"] --> W21["W21<br/>firmware framebuffer"] --> W22["W22<br/>sound, a tablet"] --> W23["W23<br/>/proc, virtio"] --> W24["W24<br/>ssh, a browser"] --> W25["W25<br/>speed"] --> W26["W26<br/>UEFI"] --> W27["W27<br/>a real PC's devices"] --> W28["W28<br/>more of a real PC"] --> W29["W29<br/>Python"] --> W30["W30<br/>GCC"] --> W31["W31<br/>Node.js"] --> W32["W32<br/>GTK"] --> W33["W33<br/>file cache"] --> W34["W34<br/>dev tools"] --> W35["W35<br/>debugging"] --> W36["W36<br/>bare metal, speed"] --> W37["W37<br/>audit"] --> W38["W38<br/>sandboxing"] --> W39["W39<br/>jails"] --> W40["W40<br/>SDL, emulators"] --> W41["W41<br/>OCI, podman"] --> W42["W42<br/>USB tethering"] --> W43["W43<br/>Go on Burrow"] --> W44["W44<br/>runtime groundwork"] --> W45["W45<br/>Java"] --> W46["W46<br/>bash, GNU"] --> W47["W47<br/>ext2 speed"] --> W48["W48<br/>.NET"] --> W49["W49<br/>RDP"] --> W50["W50<br/>everyday basics"] --> W51["W51<br/>quality of life"] --> W52["W52<br/>Alpine in a container"] --> W53["W53<br/>programs from Alpine"] --> W54["W54<br/>Rust"] --> W55["W55<br/>fewer requests"] --> X["later: everyday pieces; QEMU, KVM"]
     end
     boot --> core --> unix --> desk
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
     class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54 done;
+    class W55 next;
     class X later;
 ```
 

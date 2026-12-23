@@ -306,9 +306,9 @@ Why: GTK programs start eight to ten times slower than on the host because their
 
 Why: a port that fails on Burrow is debugged today by reproducing it on the host; `strace` and `gdb` on Burrow would serve every later port. The nucleus already hands Go a stopped thread's registers (`nu_uthread_regs`), so `ptrace` starts from there.
 
-- [ ] E35.F01 As a kernel dev, I want `ptrace` (attach, stop, registers, memory, system-call stops, single step), so that debuggers and tracers run on Burrow.
-- [ ] E35.F02 As a developer, I want strace on Burrow, so that a failing program's system calls are traced where it fails.
-- [ ] E35.F03 As a developer, I want gdb on Burrow: break, single-step, backtrace and inspect a C program and a threaded one (registers with the FPU and AVX state, another process's memory, threads appearing and leaving, `-g` builds from Burrow's GCC), so that native programs are debugged in place. (A milestone of its own: the base for later debugging and reverse-engineering work; the user, 2026-11-25.)
+- [x] E35.F01 As a kernel dev, I want `ptrace` (attach, stop, registers, memory, system-call stops, single step), so that debuggers and tracers run on Burrow.
+- [x] E35.F02 As a developer, I want strace on Burrow, so that a failing program's system calls are traced where it fails.
+- [x] E35.F03 As a developer, I want gdb on Burrow: break, single-step, backtrace and inspect a C program and a threaded one (registers with the FPU and AVX state, another process's memory, threads appearing and leaving, `-g` builds from Burrow's GCC), so that native programs are debugged in place. (A milestone of its own: the base for later debugging and reverse-engineering work; the user, 2026-11-25.)
 - [ ] E35.F04 As a porter, I want cmake, ninja and pkgconf on Burrow, so that projects that do not use plain make build in place.
 
 
@@ -317,9 +317,9 @@ Why: a port that fails on Burrow is debugged today by reproducing it on the host
 
 Why: two more languages people use, and both shapes are known: OpenJDK has supported musl since JDK 16 (Alpine; Adoptium ships musl builds), .NET is MIT-licensed with an official `linux-musl-x64` target, and Burrow runs dynamic musl programs (W18) with a JIT, many threads and big reservations proved by Node (W31). The prebuilt tarballs on a disk of their own, not built from source.
 
-- [ ] E36.F01 As a kernel dev, I want a page fault delivered to a program's SIGSEGV handler with the fault address and registers it may change before resuming, so that runtimes that use faults (HotSpot's null checks and safepoint polls, CoreCLR's NullReferenceException) work. (The shared hard part: whichever runtime comes first does it.) [moved into E43, W44]
+- [x] E36.F01 As a kernel dev, I want a page fault delivered to a program's SIGSEGV handler with the fault address and registers it may change before resuming, so that runtimes that use faults (HotSpot's null checks and safepoint polls, CoreCLR's NullReferenceException) work. (The shared hard part: whichever runtime comes first does it.) [moved into E43, W44]
 - [x] E36.F02 As a developer, I want the full JDK 25 (Temurin for musl) running, `javac`, `jshell` and Maven building offline on Burrow, every collector, HTTPS out and a server the host fetches from, a Swing program in dwm, and OpenJDK's own jtreg tests from a list chosen for kernel reach compared case by case with the host, so that Java programs run and the JVM tests the kernel. (Decided 2026-12-06: Temurin binaries with Adoptium's test image, not an OpenJDK build; Maven, not Gradle; Swing in the wave's last slices.) [W45, done 2026-12-08]
-- [ ] E36.F03 As a developer, I want the .NET SDK running `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, and a Kestrel server the host fetches from, so that C# programs run. (Needs a shared OpenSSL 3 for HTTPS, ICU or invariant globalization, telemetry off; W^X double mapping over memfd, or `DOTNET_EnableWriteXorExecute=0`. Decided 2026-12-11: dotnet/runtime's library tests built from the release tag and compared with the host's, ICU on the disk, PowerShell, F# and an Avalonia program in dwm in the wave.) [W48, planned 2026-12-11: `docs/04-plan/waves/WAVE-48-dotnet.md`]
+- [x] E36.F03 As a developer, I want the .NET SDK running `dotnet new`, `build` and `run` on Burrow with packages from a local NuGet folder, and a Kestrel server the host fetches from, so that C# programs run. (Needs a shared OpenSSL 3 for HTTPS, ICU or invariant globalization, telemetry off; W^X double mapping over memfd, or `DOTNET_EnableWriteXorExecute=0`. Decided 2026-12-11: dotnet/runtime's library tests built from the release tag and compared with the host's, ICU on the disk, PowerShell, F# and an Avalonia program in dwm in the wave.) [W48, planned 2026-12-11: `docs/04-plan/waves/WAVE-48-dotnet.md`]
 - [x] E36.F04 As a developer, I want the Go toolchain on Burrow (the official linux-amd64 release, static Go binaries, on a `GODATA` disk at `/opt/go`, `CGO_ENABLED=0`), its census, and `go build`, `go test` and `go vet` on a small module compared with the host's, so that Go programs are built on Burrow; then Burrow's own Go kernel (`kernel/cmd/kernel`, vendored) built on Burrow and matching the host's build byte for byte. About one to three slices, the cheapest language here: nothing to build, no C toolchain. (Watch: `flock` is granted, not kept, so two `go` commands sharing the build cache may need real locks; modules offline with `-mod=vendor` or from a local proxy on the host, like W31's npm registry; BUG-0104's fault cost slows builds. Added 2026-11-26.) [W43]
 - Later: Maven or Gradle offline · building either runtime from source.
 
@@ -334,7 +334,7 @@ Why: after gdb (E35.F03) this is the next use of debugging on Burrow; and revers
 - [ ] E37.F04 As a reverser, I want binwalk (version 3, Rust, cross-built static) with its extractors (`unsquashfs`, `7z`, `cpio`, `lzop`, `sasquatch`), so that firmware images (the real PCs' UEFI images among them) are scanned and unpacked on Burrow.
 - [ ] E37.F05 As a reverser, I want gdb with reversing plugins (GEF or pwndbg over gdb's Python), plus `ltrace` and pwntools and ROPgadget in a venv (PYDYN, E27), so that exploitation-style debugging works as on Linux. (After E35.)
 - [ ] E37.F06 As a reverser, I want Ghidra on Burrow: headless analysis first, then its Swing interface on Xorg (AWT over the X client libraries the GTK stack built), with its decompiler's native helper rebuilt for musl, so that the main free decompiler runs here. (After E36's JDK; it wants about 4 GiB of RAM.)
-- [ ] E37.F07 As a kernel dev, I want core dumps (an ELF core file of a process killed by a signal, `RLIMIT_CORE`, `/proc/sys/kernel/core_pattern`) and `/proc/<pid>/mem`, so that a crash on Burrow, a real PC's above all, is examined afterwards in gdb or radare2.
+- [x] E37.F07 As a kernel dev, I want core dumps (an ELF core file of a process killed by a signal, `RLIMIT_CORE`, `/proc/sys/kernel/core_pattern`) and `/proc/<pid>/mem`, so that a crash on Burrow, a real PC's above all, is examined afterwards in gdb or radare2.
 - Later: Java and Android reversing after E36 (jadx, Recaf, Bytecode Viewer) · .NET reversing (ILSpy over Avalonia) · angr (Python with z3 and unicorn) · Frida · RetDec (LLVM, heavy) · ImHex (needs OpenGL, which Burrow lacks).
 
 ## E38 Screen recording
@@ -353,9 +353,9 @@ Why: demos and bug reports from a real PC, where QEMU's screendumps do not reach
 
 Why: the real PCs' onboard Ethernet has no cable to plug into, and a Wi-Fi driver is two waves or more (by chip). A phone sharing its connection over USB looks to Burrow like a USB network card, on the xHCI and USB stack W27 and W28 built (bulk transfers, hubs, hot-plug), with DHCP from W23.
 
-- [ ] E39.F01 As a user, I want the USB CDC network classes (CDC-ECM and CDC-NCM) as `ethN` in `kernel/netdev`, so that phones and adapters that use the standard classes work. QEMU's `usb-net` device tests it.
-- [ ] E39.F02 As a user, I want RNDIS (Microsoft's protocol over USB, what most Android phones use for tethering; the user's phone is Android, 2026-11-25, so this is the feature that matters most), so that an Android phone shares its connection.
-- [ ] E39.F03 As a user, I want the phone plugged in and pulled out while Burrow runs (hot-plug, a new lease on each plug), and `net` and the hardware report to show it, so that it behaves as on a laptop.
+- [x] E39.F01 As a user, I want the USB CDC network classes (CDC-ECM and CDC-NCM) as `ethN` in `kernel/netdev`, so that phones and adapters that use the standard classes work. QEMU's `usb-net` device tests it.
+- [x] E39.F02 As a user, I want RNDIS (Microsoft's protocol over USB, what most Android phones use for tethering; the user's phone is Android, 2026-11-25, so this is the feature that matters most), so that an Android phone shares its connection.
+- [x] E39.F03 As a user, I want the phone plugged in and pulled out while Burrow runs (hot-plug, a new lease on each plug), and `net` and the hardware report to show it, so that it behaves as on a laptop.
 - [ ] E39.F04 As a user, I want it proved on a real PC (an E73 or the AMD A10) with the user's own phone: ssh in, wget and git over HTTPS, pip and npm, so that the real PCs are online.
 - Later: iPhone tethering (Apple's own protocol, `ipheth`, needing the phone's trust pairing) · USB Ethernet adapters (Realtek RTL8153) · real Wi-Fi by chip (a TP-Link dongle: AR9271 is the open, easier one; Realtek ones are harder) with WPA2 through `wpa_supplicant`.
 
@@ -519,7 +519,7 @@ Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine 
 - [ ] E56.F02 As a user, I want KeePassXC on the Qt stack opening `.kdbx` databases, with its clipboard cleared after a delay, so that the same password file works on Burrow and my other machines.
 
 ## E57 Printing
-*Exit: documents print from the command line and the desktop's programs to a network printer.* [unscheduled (the user, 2026-12-13); about 2 slices]
+*Exit: documents print from the command line and the desktop's programs to a network printer.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 2 slices]
 
 - [ ] E57.F01 As a user, I want CUPS as an svc service with driverless printing (IPP Everywhere and AirPrint printers found or named by address; `lp`, `lpstat`, its web page), checked against a virtual IPP printer on the host (`ippeveprinter`) that keeps what it is sent, so that printing works with no drivers.
 - [ ] E57.F02 As a user, I want printing from GTK programs (gedit, the E50 and E52 programs), MuPDF and Qt, so that every program's Print reaches the printer.
@@ -553,13 +553,13 @@ Why: each port today is a whole data disk built on the host; updating one means 
 - [ ] E60.F03 As a user, I want a smoke that installs, upgrades (a newer version from the repository) and removes packages, refuses a badly signed one, and leaves `e2fsck` clean, so that the route is held.
 
 ## E61 exFAT and NTFS
-*Exit: USB sticks, SD cards and Windows disks mount natively: exFAT read and write, NTFS read.* [unscheduled (the user, 2026-12-13); about 2 slices; native, not through E54's FUSE]
+*Exit: USB sticks, SD cards and Windows disks mount natively: exFAT read and write, NTFS read.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 2 slices; native, not through E54's FUSE]
 
 - [ ] E61.F01 As a user, I want `kernel/fs/exfat` (allocation bitmap, up-case table, directory entry sets with their checksums, the FAT only for fragmented files) reading and writing, tested against `mkfs.exfat` and `fsck.exfat` as FAT32 is against dosfstools, and mounted by label like FAT and ext2, so that today's sticks and cards work.
 - [ ] E61.F02 As a user, I want `kernel/fs/ntfs` read-only (the MFT, resident and non-resident attributes, runlists, compressed files read, directories' B+ trees), tested against volumes `mkntfs` and `ntfs-3g` make, so that Windows disks can be read.
 
 ## E62 WireGuard and other VPNs
-*Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [unscheduled (the user, 2026-12-13); about 1 slice]
+*Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 1 slice]
 
 - [ ] E62.F01 As a user, I want `wireguard-go` and `wg` (Go, cross-built) over `/dev/net/tun` (W41), configured by `wg-quick`'s file through busybox `ip`, checked against a WireGuard peer on the host in the smoke, so that my home or work network is reachable.
 - [ ] E62.F02 As a user, I want OpenVPN over the ported OpenSSL on the same tun device, so that networks that only speak OpenVPN are reachable too.
@@ -578,14 +578,14 @@ Why: each port today is a whole data disk built on the host; updating one means 
 - [x] E64.F02 As a user, I want `logrotate` (static for musl) run daily by cron over syslogd's and the services' logs, so that the root never fills with old logs.
 
 ## E65 Fonts, Unicode and locales
-*Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [unscheduled (the user, 2026-12-13); about 1-2 slices]
+*Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 1-2 slices]
 
 - [ ] E65.F01 As a user, I want Noto (Sans, Serif, Mono, CJK as an option) and Noto Color Emoji on the GTK disk with fontconfig's fallbacks, and colour emoji in GTK, Qt and st (Xft with colour glyphs), so that every page and message shows its text.
 - [ ] E65.F02 As a user, I want UTF-8 locales (musl's `LANG`, `LC_*` and its locale files for messages), set by `mkroot.py` and the login, so that programs speak UTF-8 and other languages where they can.
 - [ ] E65.F03 As a user, I want dead keys and Compose on the console and in X, and other keyboard layouts (`loadkeys`-style maps on the console, xkb in X), so that I can type in other languages.
 
 ## E66 Remote access into Burrow
-*Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [unscheduled (the user, 2026-12-13); about 1-2 slices; the reverse of E44]
+*Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 1-2 slices; the reverse of E44]
 
 - [ ] E66.F01 As a user, I want `x11vnc` sharing the running X session and TigerVNC's `Xvnc` as a headless session, as svc services behind a password, so that a test PC without a monitor shows its desktop.
 - [ ] E66.F02 As a user, I want `xrdp` serving a Burrow dwm session to Windows' Remote Desktop Connection (and to E44's FreeRDP in the smoke), so that I reach Burrow from Windows with the client I already use.
@@ -610,13 +610,22 @@ Why: W52 made Alpine's packages run on Burrow. The everyday programs E50, E51, E
 - [x] E68.F06 As a user, I want mpv, GIMP and Inkscape from Alpine, with mpv's sound through OSS, so that video plays and pictures are edited on Burrow.
 - [x] E68.F07 As a user, I want neomutt with msmtp, Thunderbird, newsboat and calcurse from Alpine, so that mail, news and a calendar work on Burrow.
 
+## E69 Fewer requests to the kernel
+*Exit: ripgrep builds on Burrow in clearly less than W54's 279 s, its bytes and every test unchanged.* [W55 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-55-fewer-requests.md`; its first slice measures whether the rest is worth doing]
+
+Why: a build makes about 25 million requests, and each is handed from the program's thread to the Go kernel's and back (BUG-0276). Half of them are first touches of memory and futex calls, which need no decision once Go has said what is allowed.
+
+- [ ] E69.F01 As a kernel dev, I want the first touch of a page in an area Go has described served by the nucleus from a pool of zeroed frames, so that a program that uses fresh memory does not wait for a hand-over a page.
+- [ ] E69.F02 As a kernel dev, I want private futexes' waits and wakes served by the nucleus, so that threads that share a lock do not each wait for the Go kernel.
+- [ ] E69.F03 As a maintainer, I want the builds' times against the host held by budgets, so that the gain stays.
+
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]
 
 - [x] E30.F01 As an operator, I want the Go kernel to keep audit records in a hash chain that root cannot rewrite, shipped off the machine, so that security events meet compliance rules (PCI-DSS 10.2, the STIG audit rules). [W37]
 - [x] E30.F02 As an operator, I want a random number generator fit for cryptography, capabilities, `no_new_privs`, seccomp, `pledge`/`unveil`, Landlock, ASLR and W^X, and a service supervisor, so that services run with only what they need. [W37 the generator; W38]
 - [x] E30.F03 As an operator, I want jails with namespaces and cgroups, so that services are isolated from each other. [W39]
-- [ ] E30.F04 As an operator, I want OCI images run by podman through a Burrow runtime, so that containers deploy as on Linux. [W41]
+- [x] E30.F04 As an operator, I want OCI images run by podman through a Burrow runtime, so that containers deploy as on Linux. [W41]
 - [ ] E30.F05 As an operator, I want signed boot payloads and a verified root, and the kernel fuzzed, so that "secure" is earned.
 - Later: a hypervisor in the nucleus (VT-x/AMD-V, EPT) serving Linux's `/dev/kvm`, so that QEMU runs guests at full speed and microVMs stand beside jails.
 
