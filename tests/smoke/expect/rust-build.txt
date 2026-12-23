@@ -1,0 +1,14 @@
+# Ordered markers for ripgrep built on Burrow (W54-S04, make
+# rust-build-smoke, tests/smoke/keys/rust-build.keys); tests/go/compare.py
+# then compares the "rg: " lines with the host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "RUSTDATA" mounted at /opt/rust
+ext2 volume "RUSTSRC" mounted at /opt/rust-src
+burrow login: burrow
+rg: again 0
+rg: sha256
+rg: ripgrep 16.0.0
+rg: ripgrep done
+rust-build: finished
+rust-build: done
+burrow> poweroff

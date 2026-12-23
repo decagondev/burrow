@@ -1,0 +1,24 @@
+# ripgrep built on Burrow (W54-S04, make rust-build-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root; RUSTDATA at /opt/rust; GCCDATA at /opt/gcc;
+# the RUSTTESTS disk of tests/rust at /mnt; the RUSTSRC disk of ripgrep and
+# its vendored crates at /opt/rust-src) and runs tests/rust/ripgrep.sh in the
+# home. Its "rg: " lines, the binary's sha256 among them, are compared with
+# the host's run. Expect file: tests/smoke/expect/rust-build.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/ripgrep.sh /opt/rust-src $HOME/rg 2>&1 | tee $HOME/rg.out; echo rust-bui''ld: finished
+key ret
+wait rust-build: finished
+type du -sk $HOME/rg | sed 's/^/rust-bui''ld: KiB /'; echo rust-bui''ld: do''ne
+key ret
+wait rust-build: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
