@@ -16,8 +16,10 @@ NAMES = ["rustc-5", "hello-cold", "hello-changed", "ripgrep-cold", "ripgrep-warm
 # accel -> {name: max ratio Burrow/host}: about twice what was measured on
 # 2026-12-23 (i9-8950HK, four CPUs, two runs: 2.4, 4.7-5.0, 4.6-4.8, 3.4,
 # 3.0-6.0, 15). The last two take the host 30 to 100 ms, read in steps of 10.
+# ripgrep-cold is held closer: W55 brought it from 3.4 to 2.6-2.7 by asking the
+# Go kernel less often, and losing that must fail (BUG-0276).
 BUDGETS = {"kvm": {"rustc-5": 5, "hello-cold": 10, "hello-changed": 10,
-                   "ripgrep-cold": 7, "ripgrep-warm": 12, "search": 30}}
+                   "ripgrep-cold": 3.3, "ripgrep-warm": 12, "search": 30}}
 # bash ends its bracketed paste (ESC [ ? 2004 l) in front of the first line
 LINE = re.compile(r"^(?:\x1b\[[0-9;?]*[A-Za-z])*bench: (\S+) (\d+)\s*$")
 

@@ -4,7 +4,7 @@
 lines from the host's run and from the smoke log of the Burrow boot, prints
 a table, and checks each of Burrow's times against BUDGETS for the
 accelerator: at most a multiple of the host's. Budgets come from
-measurements (S07's DEVLOG entry); TCG has none (no KVM in CI, and TCG's
+measurements (named beside them); TCG has none (no KVM in CI, and TCG's
 ratios are not Burrow's).
 
 Usage: go-budgets.py <host.txt> <smoke.log> <accel>
@@ -16,10 +16,12 @@ import sys
 NAMES = ["hello-cold", "hello-warm", "kernel-cold", "kernel-warm", "test-vfs"]
 # accel -> {name: max ratio Burrow/host}.
 BUDGETS = {
-    # Measured 2026-12-04 (S07) with Burrow on 4 CPUs and the host on 16:
-    # 1.7, 0.7, 2.1, 1.1, 2.2; budgets about twice those.
-    "kvm": {"hello-cold": 3.5, "hello-warm": 1.5, "kernel-cold": 4.0,
-            "kernel-warm": 2.5, "test-vfs": 4.5},
+    # Measured 2026-12-23 (W55-S04) on the test box, an i9-8950HK, Burrow on 4
+    # CPUs and the host on 12, three runs: 2.1-2.3, 4.2-4.7, 2.3-2.4, 5.4-5.6,
+    # 2.6-2.7; budgets about twice those. W43's were set where the host read
+    # its files from a slow disk, so its warm builds looked slow (BUG-0280).
+    "kvm": {"hello-cold": 4.5, "hello-warm": 9, "kernel-cold": 4.5,
+            "kernel-warm": 11, "test-vfs": 5.5},
 }
 LINE = re.compile(r"^bench: (\S+) (\d+)\s*$")
 

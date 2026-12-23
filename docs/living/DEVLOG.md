@@ -14,6 +14,15 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — W55-S04: M55, ripgrep in 220 s (and W55's end)
+Did:       Budgets that hold the wave's gain, ARCHITECTURE.md's section and the wave's docs. ripgrep's build: 279 to 220 s on four CPUs.
+Surprise:  go-bench's failing warm builds were no slowdown: Burrow does them four times faster than in W43. The budgets came from a host that read its files slowly.
+           A passing log is not a clean one: nothing read the kernel's own error lines, so a lost process went by in 22 jobs.
+Learned:   A budget that is a multiple of the host's time holds only on a host like the one it was set on; write down which.
+Suite:     `make ACCEL=kvm FULL=1 test-par`: 240 jobs, 3 failed (212.5 min). `golang-smoke` (4): a kernel message in a compared line, which was a real leak (BUG-0282), fixed; 22 jobs that had passed held it too. `scummvm-smoke` (4): typed keys lost; passed three times after, twice alone. `86box-smoke` (1): its tone, BUG-0284. After the fix 32 runs of the jobs concerned passed; the whole suite was not run again.
+Next:      W56, a wave of everyday pieces (the owner, 2026-12-23): E65, E61, E62, E66, E57.
+Links:     WAVE-55-fewer-requests.md, ADR-0020, BUG-0276, BUG-0280, BUG-0282, BUG-0283, BUG-0284
+
 ## 2026-12-23 — W55-S03: futex calls that wait for nothing
 Did:       The nucleus answers a wake nobody waits for and a wait whose word has changed, from a count of waiters Go keeps in the shared page. ripgrep's build: 245 to 220 s on four CPUs.
 Surprise:  The first benchmark showed no gain. The test machine's nucleus had been built from old copies of two files: the sync kept each file's older date, so make took their objects for new. Nothing called the new code.

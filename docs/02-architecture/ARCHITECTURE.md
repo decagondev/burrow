@@ -1216,6 +1216,16 @@ W54 runs the official Rust 1.100.1 for musl, unchanged, from the ext2 `RUSTDATA`
 
 A build still takes several times the host's time under KVM: rustc's allocator and threads make some 80,000 requests a second, and each is handed from the program's thread to the Go kernel's and back (BUG-0276). `make rust-demo-smoke` (M54) runs the three jobs; `make rust-bench` holds the times to a multiple of the host's.
 
+### 7.40 Fewer requests to the kernel (Wave 55)
+
+A request costs a hand-over from the program's thread to the Go kernel's and back. W55 lets the nucleus answer two kinds by itself, from two frames per address space it shares with Go (ADR-0020). Go still decides what is allowed; the nucleus answers or asks, and never refuses.
+
+- **First touches** (S02): Go lists a process's plain anonymous areas in the shared page (`kernel/proc/quickshare.go`). A fault inside one gets a zeroed frame from `nucleus/quickfill.c`, which logs it. Go reads the log as it takes the process's memory lock, so its own list of pages is complete whenever it looks.
+- **Futex calls that wait for nothing** (S03): Go counts waiters by address in the same page (`quickfutex.go`). `nucleus/quickfutex.c` answers a private wake where nobody waits, and a private wait whose word has already changed. The queues stay in Go.
+- **When Go is asked as before**: a memory cgroup with a limit or a core being written, for touches; a tracer, a filter or pledge that does not plainly allow futex, an audit rule, or a second process in the same memory, for futexes.
+
+ripgrep's build went from 279 s to 220 s on four CPUs, 2.6 to 2.7 times the host's time. On one CPU a prototype gained 4%.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

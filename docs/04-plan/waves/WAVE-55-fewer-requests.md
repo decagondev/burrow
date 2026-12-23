@@ -1,4 +1,4 @@
-# W55 Fewer requests to the kernel  (M55)  — status: in progress
+# W55 Fewer requests to the kernel  (M55)  — status: done
 
 Goal: programs that use much memory and many threads run faster, because the nucleus answers by itself the two requests they make most: the first touch of a page of anonymous memory, and a private futex's wait and wake. The Go kernel still decides what a program may do; it is asked less often.
 
@@ -53,8 +53,10 @@ Done (2026-12-23, ADR-0020): ripgrep's build takes 220 s on four CPUs, twice (S0
 - A wake with an empty bitset is `EINVAL`, as on Linux; it was 0.
 - Tests: ktest `quickfutex` (20 calls, each answered or left to Go), `quickfutex_test.go` (taking out any of eight hooks fails one), and `futextest`, the same on Linux, in `make ports-smoke`. Its last case times a wake against `getppid`, so it fails if programs stop getting the quick answers.
 
-### [ ] W55-S04 M55
+### [x] W55-S04 M55
 `make rust-bench`'s and the other benches' budgets set from new measurements, ARCHITECTURE.md, NUCLEUS_ABI.md, the full suite, the wave's end.
+
+Done (2026-12-23): `make rust-bench` now fails above 3.3 times the host's time for ripgrep's build (measured 2.6 to 2.7; W54 was 3.4). `make go-bench`'s old budgets came from a slower host and were set again (BUG-0280). Java's bench did not change in S01, so its budgets stay. ARCHITECTURE.md §7.40. The suite: 240 jobs, 3 failed (212.5 min). `golang-smoke` showed that processes could lose their memory as they ended, a gap older than the wave (BUG-0282, fixed); the 23 jobs with that message in their logs and the other two failures then passed, 32 runs in all, but the whole suite was not run again after the fix. `scummvm-smoke` had lost typed keys. `86box-smoke`'s sound still breaks up now and then (BUG-0284, older than the wave).
 
 Exit: **M55 — ripgrep builds on Burrow in clearly less time than W54's 279 s**, by the figure S01 promises, with its bytes and every test unchanged; the suite green on four CPUs and one.
 

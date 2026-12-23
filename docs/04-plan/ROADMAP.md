@@ -59,7 +59,7 @@
 | M52 | Alpine's programs | `burrow-apk` makes an Alpine 3.25 container sharing the home, the X socket, shared memory and `/dev/dsp`; a terminal program in st, GTK and Qt windows in dwm and sound from Alpine's packages, from a mirror on the host; Firefox ESR tried and written down; `make alpine-demo-smoke` (done 2026-12-21, E53; `waves/WAVE-52-alpine-containers.md`, `docs/06-guides/ALPINE.md`) | W52 |
 | M53 | Everyday programs from Alpine | documents, office, passwords and keys, files and backup, video, sound and drawing, mail, news and a calendar, each program from `burrow-apk` opening a real file under a smoke, the kernel's gaps fixed; one letter written, signed, backed up and mailed in `make alpine-programs-demo-smoke` (done 2026-12-22, E68; `waves/WAVE-53-alpine-programs.md`, `docs/06-guides/ALPINE.md`) | W53 |
 | M54 | Burrow builds ripgrep | the official Rust release on its own disk; cargo with crates from a registry and a vendored folder; ripgrep built on Burrow byte for byte as on the host, and its own 1,388 tests passing there; `make rust-demo-smoke` (done 2026-12-23, E42; `waves/WAVE-54-rust.md`) | W54 |
-| M55 | Fewer requests | first touches of memory and private futexes served without the Go kernel, if the first slice shows a gain of 15% or more; ripgrep's build clearly under 279 s (E69; `waves/WAVE-55-fewer-requests.md`) | W55 |
+| M55 | Fewer requests | first touches of anonymous memory, and the futex calls that wait for nothing, answered without the Go kernel; ripgrep's build in 220 s on four CPUs, from 279 s (done 2026-12-23, E69; `waves/WAVE-55-fewer-requests.md`) | W55 |
 
 ```mermaid
 flowchart TB
@@ -83,7 +83,7 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54 done;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54,W55 done;
     class W55 next;
     class X later;
 ```

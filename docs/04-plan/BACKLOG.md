@@ -611,13 +611,13 @@ Why: W52 made Alpine's packages run on Burrow. The everyday programs E50, E51, E
 - [x] E68.F07 As a user, I want neomutt with msmtp, Thunderbird, newsboat and calcurse from Alpine, so that mail, news and a calendar work on Burrow.
 
 ## E69 Fewer requests to the kernel
-*Exit: ripgrep builds on Burrow in clearly less than W54's 279 s, its bytes and every test unchanged.* [W55 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-55-fewer-requests.md`; its first slice measures whether the rest is worth doing]
+*Exit: ripgrep builds on Burrow in clearly less than W54's 279 s, its bytes and every test unchanged.* [W55 (the user, 2026-12-23), done: `docs/04-plan/waves/WAVE-55-fewer-requests.md`; 220 s. A futex wait that sleeps stays the Go kernel's, being 2% of the calls.]
 
 Why: a build makes about 25 million requests, and each is handed from the program's thread to the Go kernel's and back (BUG-0276). Half of them are first touches of memory and futex calls, which need no decision once Go has said what is allowed.
 
-- [ ] E69.F01 As a kernel dev, I want the first touch of a page in an area Go has described served by the nucleus from a pool of zeroed frames, so that a program that uses fresh memory does not wait for a hand-over a page.
-- [ ] E69.F02 As a kernel dev, I want private futexes' waits and wakes served by the nucleus, so that threads that share a lock do not each wait for the Go kernel.
-- [ ] E69.F03 As a maintainer, I want the builds' times against the host held by budgets, so that the gain stays.
+- [x] E69.F01 As a kernel dev, I want the first touch of a page in an area Go has described served by the nucleus from a pool of zeroed frames, so that a program that uses fresh memory does not wait for a hand-over a page.
+- [x] E69.F02 As a kernel dev, I want private futexes' waits and wakes served by the nucleus, so that threads that share a lock do not each wait for the Go kernel.
+- [x] E69.F03 As a maintainer, I want the builds' times against the host held by budgets, so that the gain stays.
 
 ## E30 A secure server
 *Exit: audit records kept by the kernel, sandboxing, jails and OCI containers, and a trusted boot chain.* [after W36, planned (the user, 2026-11-26: W35 debugging, W36 bare metal and speed first); W37 is F01 with F02's random generator (the user, 2026-11-28; `docs/04-plan/waves/WAVE-37-audit.md`, done), W38 the rest of F02 (the user, 2026-11-28; `docs/04-plan/waves/WAVE-38-sandboxing.md`, done), W39 F03 (the user, 2026-11-29; `docs/04-plan/waves/WAVE-39-jails.md`), W41 F04, OCI and podman, after W40 (pencilled in by the user, 2026-11-30; planned 2026-12-01: Burrow's own runtime, rootful then rootless, podman 6.2's netavark over nftables in the kernel, a kernel overlayfs; `docs/04-plan/waves/WAVE-41-oci-podman.md`), the later waves decided one at a time; `docs/research/SECURITY_AND_SERVER.md`]

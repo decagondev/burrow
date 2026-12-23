@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0284: 86Box's Sound Blaster tones sometimes break up on one CPU
+- Found: 2026-12-23, W55-S04's suite (`86box-smoke`, one CPU). Older than W55: the DEVLOG has it failing alone on 4, 10, 11 and 12 December, each time put down to load.
+- Severity: minor (a short break in an emulator's sound).
+- Symptom: `checkwav: FAIL want 440 Hz for 0.9 s, then 880 Hz for 0.4 s`; one of the two notes is cut short or in pieces. Alone on an idle test box, 1 run of 15 failed.
+- Root cause: not known. 86Box, Xorg, dwm and the kernel share one CPU, so a sound buffer that runs dry is likely.
+- Next: record which of them runs when `/dev/dsp` runs dry. Whether W55 changed how often it happens was not measured.
+
 ### BUG-0283: a blocking call may answer EINTR where Linux restarts it
 - Found: 2026-12-23, W55-S04, by running the host test `TestStopSigchldAndWaitid` 7,200 times on a loaded machine: `waitid` returned `EINTR` once or twice although `SIGCHLD`'s handler has `SA_RESTART`.
 - Severity: minor (seen only on the host under heavy load; a program that takes `EINTR` as an error could stop).
@@ -921,20 +928,6 @@ flowchart LR
 - Mitigation: `python-smoke` runs its files one at a time (`-j1`) again, and the two cases are in `tests/py/skips.txt`.
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
-### BUG-0276: a program's request to the kernel costs a hand-over between threads
-- Found: 2026-12-23, W54, after BUG-0274 and 0275: ripgrep's build still takes 3.8 times the host's (about 290 s against 77 s on four CPUs).
-- Severity: minor (speed; everything passes).
-- Symptom: a build that makes some 80,000 requests a second spends most of its kernel time in the nucleus's hand-over: `lapic_send_ipi`, `post_and_wait`, `on_resched`, `thread_block_unlock`, idle CPUs being woken. What the Go kernel then does for the request hardly shows.
-- Root cause: by design (ADR-0003): a system call or first touch stops the user thread, wakes the dispatcher, often on another CPU, and wakes the thread again with the answer; under KVM each such interrupt also leaves the guest. 8.3 million of the 25 million requests are first touches of anonymous memory, 4.6 million are futex calls.
-- Next: fewer requests rather than faster ones: a pool of zeroed frames the nucleus maps itself at a first touch in an area Go has described to it, and the private futex's wait and wake in the nucleus. Either is a wave's slice with an ADR.
-- Measured (W55-S01): first touches answered by the nucleus take 11% off the build, the futex calls that wait for nothing another 10%: 280 s to 220 s on four CPUs, 801 s to 768 s on one.
-
-### BUG-0280: `make go-bench` fails its budgets for warm builds
-- Found: 2026-12-23, W55-S01, on the test box: `hello-warm` takes 4.7 times the host's time (budget 1.5), `kernel-warm` 5.3 times (budget 2.5). The bench is not part of the full suite, so nobody had seen it.
-- Severity: minor (speed; what is built is right).
-- Symptom: a build with nothing to do takes 700 ms against the host's 150. In absolute terms 0.7 and 2.3 s.
-- Root cause: not known. Either the budgets were set on a host whose own figure was slower, or something since W34 made start-up or file checks slower. W55-S04 finds out which before it sets new budgets.
-
 ## Closed
 
 ### BUG-0282: a process that ended while one of its threads was ending lost its memory
@@ -945,6 +938,24 @@ flowchart LR
 - Mitigation: `smoke.sh` fails a boot whose log has the message.
 - Regression: `TestBug0282ExitWaitsForALeavingThread`, `TestBug0282ExecveWaitsForALeavingThread` (the fake nucleus holds the kill).
 - Lesson: an error in a log that passes is still an error. Make the test runner read it.
+
+### BUG-0280: `make go-bench` fails its budgets for warm builds
+- Found: 2026-12-23, W55-S01, on the test box: `hello-warm` takes 4.7 times the host's time (budget 1.5), `kernel-warm` 5.3 times (budget 2.5). The bench is not part of the full suite, so nobody had seen it.
+- Severity: minor (speed; what is built is right).
+- Symptom: a build with nothing to do takes 700 ms against the host's 150. In absolute terms 0.7 and 2.3 s.
+- Root cause: the budgets, not Burrow. W43 set them on a Windows machine whose WSL reads its files slowly, so the host's own warm build of the kernel took about as long as Burrow's 9 s. Burrow's takes 2.3 s now; the test box's host needs 0.4.
+- Fix: budgets measured on the test box, about twice the ratios of three runs (W55-S04).
+- Regression: `make go-bench` passes with them. A warm build is still 4 to 6 times slower than the host's.
+
+### BUG-0276: a program's request to the kernel costs a hand-over between threads
+- Found: 2026-12-23, W54, after BUG-0274 and 0275: ripgrep's build still takes 3.8 times the host's (about 290 s against 77 s on four CPUs).
+- Severity: minor (speed; everything passes).
+- Symptom: a build that makes some 80,000 requests a second spends most of its kernel time in the nucleus's hand-over: `lapic_send_ipi`, `post_and_wait`, `on_resched`, `thread_block_unlock`, idle CPUs being woken. What the Go kernel then does for the request hardly shows.
+- Root cause: by design (ADR-0003): a system call or first touch stops the user thread, wakes the dispatcher, often on another CPU, and wakes the thread again with the answer; under KVM each such interrupt also leaves the guest. 8.3 million of the 25 million requests are first touches of anonymous memory, 4.6 million are futex calls.
+- Next: fewer requests rather than faster ones: a pool of zeroed frames the nucleus maps itself at a first touch in an area Go has described to it, and the private futex's wait and wake in the nucleus. Either is a wave's slice with an ADR.
+- Measured (W55-S01): first touches answered by the nucleus take 11% off the build, the futex calls that wait for nothing another 10%: 280 s to 220 s on four CPUs, 801 s to 768 s on one.
+- Fix (W55, ADR-0020): the nucleus fills first touches in ranges Go shares with it, and answers the futex calls that wait for nothing. ripgrep's build takes 220 s on four CPUs, 2.6 to 2.7 times the host's time (W54: 279 s, 3.4 times). Every other request is still handed over, which is the design.
+- Regression: `make rust-bench` allows ripgrep's build 3.3 times the host's; `futextest: quick` and the `quickfill_*` ktests fail when the quick answers are off.
 
 ### BUG-0281: `strace-smoke` failed when the host was quick
 - Found: 2026-12-23, W55-S02's test run: one job of 55. The `fork` trace had `SIGCHLD` after `wait4` on Burrow and before it on the host.
@@ -2557,6 +2568,10 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-221 | W54 | A binary's bytes differ for a harmless reason (paths, the linker's build) | done in W54-S04: paths mapped on both sides; one more found, the order gcc finds its own headers in, set with `-isystem` |
 | PIT-222 | W54 | Every rustc maps a 300 MB library: its start is the page cache's speed | done: a fault maps the cached pages around it (BUG-0275); the larger cost was elsewhere (BUG-0274) |
 | PIT-223 | W54 | ripgrep's tests start hundreds of processes and may lean on the host's files | did not happen: all 1,388 pass, `tests/rust/skips.txt` names none |
+| PIT-224 | W55 | Go's list of a process's pages and the page tables disagree between a touch and the log's reading | done in W55-S02: the log is read as `Mem`'s lock is taken (`memLock`), so no caller can miss it |
+| PIT-225 | W55 | The nucleus gives a frame to a page being unmapped | done in W55-S02: one owner word shuts it out while Go holds the lock, and ranges are cut before pages go; ktest `quickfill_beside_unmap` |
+| PIT-226 | W55 | A wake-up is lost between a queue in the nucleus and one in Go | avoided in W55-S03: there is one queue, Go's; a waiter is counted before its word is read (`futextest`) |
+| PIT-227 | W55 | The gain is there only under KVM, where an interrupt to another CPU leaves the guest | open: 4% on one CPU, 21% on four; not measured on a real PC |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |
