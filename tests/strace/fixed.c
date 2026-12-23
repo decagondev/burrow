@@ -7,7 +7,8 @@
  * run the same instructions from execve to exit_group.
  * "fixed spin N" sleeps 50 ms N times and prints a line, for strace -p
  * (it lets any process trace it first, as Yama on the host wants).
- * "fixed fork" forks a child that writes a line, and waits for it.
+ * "fixed fork" forks a child that sleeps 100 ms and writes a line, and waits
+ * for it (asleep in wait4 by then: BUG-0281).
  * It must never read anything outside its working directory or depend on
  * the environment, the time or the user.
  * Docs: docs/04-plan/waves/WAVE-35-debugging.md (S04). */
@@ -38,6 +39,8 @@ static int spin(int count) {
 static int forked(void) {
   pid_t pid = fork();
   if (pid == 0) {
+    struct timespec t = {0, 100000000};
+    nanosleep(&t, 0);
     say("fixed: child\n");
     _exit(3);
   }

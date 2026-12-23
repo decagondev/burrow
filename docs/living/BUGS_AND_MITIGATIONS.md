@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0281: `strace-smoke` failed when the host was quick
+- Found: 2026-12-23, W55-S02's test run: one job of 55. The `fork` trace had `SIGCHLD` after `wait4` on Burrow and before it on the host.
+- Severity: minor (the test only).
+- Root cause: the traced program's child ended at once. If it ended before its parent called `wait4`, the signal came first; that run it was the host's Linux that did so. Either order is right.
+- Fix: the child sleeps 100 ms, so its parent is asleep in `wait4` on both sides.
+- Regression: `strace-smoke` itself; 40 traces on the host gave one order.
+
 ### BUG-0279: a starved thread's turn was over in microseconds on several CPUs
 - Found: 2026-12-23, from CI: `bug0059_woken_never_starve` failed there in two pushes of three (a wait of 100 and 160 ms, 100 allowed) and never on the test box. On two host cores under TCG it failed there too, one run in twelve.
 - Severity: minor (a busy kernel thread beside threads that keep waking each other had 0.3 to 1 ms of CPU in half a second).
