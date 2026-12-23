@@ -18,6 +18,7 @@ Links:     BUG-xxxx, ADR-xxxx
 Did:       Followed a test that failed only in CI to the scheduler. A busy kernel thread that had waited its 30 ms was picked, then interrupted at once by the next wake-up; its turn now lasts to the next tick, and it gets ten to twenty times the CPU time.
 Surprise:  It looked like GitHub's slow machines. Counting the wait in work done, not in time, showed it was as long on a fast one: 80 to 90 ms on every run, just under the limit.
 Learned:   Take the rule out and see the test fail before trusting it. A test that always passes near its limit is worth a look.
+Suite:     `make ACCEL=kvm FULL=1 test-par`: 240 jobs, 0 failed (214 min).
 Next:      W55, fewer requests to the kernel (BUG-0276), then a wave of everyday pieces (the owner, 2026-12-23).
 Links:     BUG-0279, BUG-0203, BUG-0059
 
