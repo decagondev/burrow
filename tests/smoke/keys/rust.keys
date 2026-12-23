@@ -1,0 +1,27 @@
+# Rust on Burrow (W54, make rust-smoke): burrow logs in on go-unix.img (a
+# fresh ext2 root; RUSTDATA at /opt/rust, cargo, rustc and cc in PATH from
+# /etc/profile; GCCDATA at /opt/gcc; the RUSTTESTS disk of tests/rust at
+# /mnt) and runs tests/rust/list.sh in the home. Its "rs: " lines are
+# compared with the host's run (tests/go/compare.py -prefix rs).
+# Expect file: tests/smoke/expect/rust.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type for p in cargo rustc cc; do command -v $p; done; echo rust-smo''ke: paths
+key ret
+wait rust-smoke: paths
+type set -o pipefail; time sh /mnt/list.sh /mnt $HOME/list 2>&1 | tee $HOME/list.out; echo rust-smo''ke: exit $?
+key ret
+wait rust-smoke: exit
+type du -sk $HOME/list | sed 's/^/rust-smo''ke: KiB /'; echo rust-smo''ke: do''ne
+key ret
+wait rust-smoke: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

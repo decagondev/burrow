@@ -80,8 +80,9 @@ SUBIDS = 'burrow:100000:65536\n'
 # W45-S01: the JAVADATA (or JAVAMIN) disk's java.env and /opt/java/jdk/bin;
 # W45-S06: /opt/java/maven/bin (mvn) when the disk has Maven; W48-S01: the
 # DOTNETDATA disk's dotnet.env and /opt/dotnet (the dotnet muxer); W50-S02:
-# /usr/sbin (logrotate) for root, as on Linux.
-PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env /opt/dotnet/dotnet.env; do
+# /usr/sbin (logrotate) for root, as on Linux; W54-S01: the RUSTDATA
+# disk's rust.env and /opt/rust/bin (cargo, rustc and cc).
+PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env /opt/dotnet/dotnet.env /opt/rust/rust.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
 		case "$line" in
@@ -103,6 +104,7 @@ PATH=/bin:/opt/net/bin
 [ -d /opt/java/jdk/bin ] && PATH=$PATH:/opt/java/jdk/bin
 [ -d /opt/java/maven/bin ] && PATH=$PATH:/opt/java/maven/bin
 [ -x /opt/dotnet/dotnet ] && PATH=$PATH:/opt/dotnet
+[ -d /opt/rust/bin ] && PATH=$PATH:/opt/rust/bin
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
 [ "$(id -u)" = 0 ] && PATH=$PATH:/usr/sbin
 export PATH

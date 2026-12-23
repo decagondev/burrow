@@ -104,6 +104,7 @@ var dataDisks = map[string]struct{ point, env string }{
 	"JAVADATA":    {"opt/java", "opt/java/java.env"},                  // W45-S01
 	"JAVASUITE":   {"opt/jtreg", "opt/jtreg/jtreg.env"},               // W45-S02: OpenJDK's tests, no variables
 	"DOTNETDATA":  {"opt/dotnet", "opt/dotnet/dotnet.env"},            // W48-S01
+	"RUSTDATA":    {"opt/rust", "opt/rust/rust.env"},                  // W54-S01
 	"DOTNETSUITE": {"opt/dotnet-tests", "opt/dotnet-tests/suite.env"}, // W48-S04: dotnet/runtime's tests, no variables
 }
 

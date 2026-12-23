@@ -1,0 +1,17 @@
+# Ordered markers for Rust on Burrow (W54, make rust-smoke,
+# tests/smoke/keys/rust.keys): the toolchain found on the RUSTDATA disk and
+# tests/rust/list.sh run to its end; tests/go/compare.py then compares the
+# "rs: " lines with the host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "RUSTDATA" mounted at /opt/rust
+burrow login: burrow
+/opt/rust/bin/cargo
+/opt/rust/bin/rustc
+/opt/rust/bin/cc
+rs: rustc 1.100.1
+rs: hello {"one": 3, "three": 1, "two": 2}
+rs: panic exit 101 1
+rs: list done
+rust-smoke: exit 0
+rust-smoke: done
+burrow> poweroff
