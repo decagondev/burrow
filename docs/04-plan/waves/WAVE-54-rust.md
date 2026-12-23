@@ -11,7 +11,7 @@ Design:
 - **The linker is Burrow's GCC.** rustc runs `cc`, which GCCDATA does not have, so the disk's `bin/cc` is a link to `/opt/gcc/bin/gcc`. The host runs the same static `gcc` from `build/gcc-root`: both sides then link with the same program, and a difference in the output is Burrow's.
 - **Cargo's home is the user's** (`~/.cargo`), and cargo may use the network as anywhere, since only a user's own command makes it fetch. The tests pass `--offline` or name the host's registry.
 - **The list** (`tests/rust/list.sh`) runs on the host and on Burrow, its `rs: ` lines compared by `tests/go/compare.py -prefix rs`.
-- **Crates from the host.** `scripts/rust-crates.sh` pins a small set of crates by their checksums in a checked-in `Cargo.lock` and makes a sparse registry (`config.json`, the index files, the `.crate` files) that `tests/smoke/crate-registry.py` serves; cargo reaches it by source replacement.
+- **Crates from the host.** `scripts/rust-crates.py` pins a small set of crates by their checksums in a checked-in `Cargo.lock` and makes a sparse registry (`config.json`, the index files, the `.crate` files) that `tests/smoke/crate-registry.py` serves; cargo reaches it by source replacement.
 - **ripgrep** at W34's pin, its crates vendored, built with `--release --frozen` and `--remap-path-prefix` on both sides, the binary's sha256 the same.
 
 Slices:
@@ -26,14 +26,20 @@ The list grows: `cargo new`, `run`, `build --release`, `test` with a failing tes
 
 Done: `tests/rust/cargo.sh` (23 more lines): `cargo new` and `run`; unit, ignored-and-failing and documentation tests; `check`, `clippy` passing and finding, `fmt --check` passing and finding; `tests/rust/ws`, a workspace whose library compiles C in its build script and whose program calls it from eight threads; a rebuild that compiles nothing, one that compiles only the changed program, one that follows a changed C file; `tree`, `clean`. The host's lines on four CPUs (27 s; the host 7 s on twelve) and on one (64 s). One call more than W44's census, `rmdir`, served already. No kernel change.
 
-### [ ] W54-S03 Crates
-`scripts/rust-crates.sh`, `tests/smoke/crate-registry.py`, `tests/rust/crates` (serde with its derive macro, among others) built from the registry and from `cargo vendor`'s folder; two builds at once on one `CARGO_HOME`. Proof: the smoke, and the registry's log.
+### [x] W54-S03 Crates
+`scripts/rust-crates.py`, `tests/smoke/crate-registry.py`, `tests/rust/crates` (serde with its derive macro, among others) built from the registry and from `cargo vendor`'s folder; two builds at once on one `CARGO_HOME`. Proof: the smoke, and the registry's log.
 
-### [ ] W54-S04 ripgrep built on Burrow, byte for byte
+Done: `make rust-crates` fetches 17 crates, each its lock's checksum, into a sparse registry that `tests/smoke/crate-registry.py` serves; `tests/rust/crates.sh`: fetched and built (serde's derive macro, serde_json, rayon), the tree, vendored and tested from the folder, two projects built at once on one empty `CARGO_HOME`, and a crate whose bytes were changed refused. The smoke checks that Burrow fetched every crate itself. Surprise: `cargo vendor` ignores the configured registry without `--respect-source-config`; the host's run had gone to crates.io unnoticed, and Burrow's failed there. No kernel change.
+
+### [x] W54-S04 ripgrep built on Burrow, byte for byte
 `make rust-build-smoke`: ripgrep from vendored sources, `sha256sum` the host's; the binary then searches a tree. Proof: the smoke; a difference is a bug with its own test.
 
-### [ ] W54-S05 ripgrep's own tests
+Done: `tests/rust/ripgrep.sh` from the `RUSTSRC` disk (`/opt/rust-src`: ripgrep 16.0.0 and its 54 locked crates): 44 crates and jemalloc's C (configure, make, gcc), the binary's sha256 the host's, debug data included, and its searches the host's. The first run differed in the debug data alone: gcc for musl reads musl's `stddef.h` before its own where it was installed (`/opt/gcc`) and its own first where it was moved to (the host's copy), so the list names the order with `-isystem` (PIT-221). No kernel change.
+
+### [x] W54-S05 ripgrep's own tests
 `make rust-tests`: `cargo test` on both, compared test by test with `tests/rust/skips.txt`. Proof: every host pass passes on Burrow or is named.
+
+Done: `make rust-tests` (in `make test`): `tests/rust/rg-tests.sh` builds and runs the tests of every crate in ripgrep's workspace, 1,388 of them with the documentation tests, one line a test. All passed on Burrow on the first run; `skips.txt` names none. No kernel change.
 
 ### [ ] W54-S06 M54
 `make rust-demo-smoke` (ripgrep cold and warm, its tests, a crate from the registry, a program with a C dependency) and `make rust-bench` with budgets against the host; RUSTDATA on the all-programs stick; ARCHITECTURE.md, PORTING.md, the wave's end.

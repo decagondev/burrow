@@ -1,0 +1,22 @@
+# ripgrep's own tests on Burrow (W54-S05, make rust-tests): burrow logs in on
+# go-unix.img with rust-build.keys' disks and runs tests/rust/rg-tests.sh in
+# the home. Its "rt: " lines, one a test, are compared with the host's run.
+# Expect file: tests/smoke/expect/rust-tests.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/rg-tests.sh /mnt /opt/rust-src $HOME/rt 2>&1 | tee $HOME/rt.out; echo rust-tes''ts: finished
+key ret
+wait rust-tests: finished
+type du -sk $HOME/rt | sed 's/^/rust-tes''ts: KiB /'; echo rust-tes''ts: do''ne
+key ret
+wait rust-tests: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

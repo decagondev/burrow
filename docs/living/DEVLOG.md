@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — W54-S03 to S05: crates, ripgrep byte for byte, and its own tests
+Did:       cargo on Burrow fetches crates from a registry on the host, builds ripgrep byte for byte as the host does, and passes all 1,388 of ripgrep's own tests, on the first run. The build was six times slower than the host's, so the kernel's memory lists were rewritten to change in place (BUG-0274) and pages are let go and mapped in runs (BUG-0275): 473 s to about 290 s.
+Surprise:  The profile named the garbage collector, not the page faults I had blamed. And `cargo vendor` had been fetching from crates.io on the host, past the test's registry, until Burrow failed for want of certificates.
+Learned:   Switch each half of a speed fix off and time it again: answering the allocator's calls on the dispatcher looked obvious and brought nothing, so it went.
+Next:      W54-S06, the demo, the budgets and the full suite. What is left is the cost of a request's hand-over (BUG-0276).
+Links:     BUG-0274, BUG-0275, BUG-0276
+
 ## 2026-12-22 — BUG-0273: a wake-up's priority lasted for ever
 Did:       Followed one late sleep in the cleanup slice's reruns to the scheduler: a busy kernel thread got a whole new slice of priority each time sysmon interrupted it, so programs on one busy CPU got a few hundredths of it. One slice is now one slice; the new ktest failed first.
 Surprise:  Forty runs beside plain busy loops showed nothing; the real job did, one time in three once cut down to eight packages. My first log printed from the timer tick and made a 23-minute stall of its own.

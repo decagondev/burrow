@@ -708,7 +708,7 @@ debug: $(BUILD)/disk.img
 	$(QEMU) $(QEMU_COMMON) -serial mon:stdio -display none -s -S
 
 # ---- tests ------------------------------------------------------------------
-test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke scrollback-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke bash-smoke bash-tests gnu-smoke bash-demo-smoke audit-smoke audit-ship-smoke audit-demo-smoke time-smoke cron-smoke x11-basics-smoke basics-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke btop-smoke qol-demo-smoke strace-smoke util-linux-smoke gdb-smoke core-smoke runtime-groundwork-smoke java-smoke java-net-smoke java-maven-smoke java-swing-smoke java-demo-smoke dotnet-smoke dotnet-net-smoke pwsh-smoke avalonia-smoke dotnet-demo-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke rdp-smoke rdp-demo-smoke pod-smoke pod-demo-smoke apk-smoke alpine-smoke alpine-demo-smoke alpine-programs-smoke alpine-programs-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke golang-smoke self-build-smoke go-kernel-tests rust-smoke rust-build-smoke go-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
+test: test-unit census fat-interop ext2-interop uefi-interop smoke uefi-smoke go-smoke devices-smoke disk-smoke ports-smoke mem-smoke desk-smoke ports-dl-smoke dev-smoke doom-smoke busybox-smoke scrollback-smoke qt-smoke x11-smoke desktop-smoke net-smoke unix-smoke bash-smoke bash-tests gnu-smoke bash-demo-smoke audit-smoke audit-ship-smoke audit-demo-smoke time-smoke cron-smoke x11-basics-smoke basics-demo-smoke acpi-smoke vbe-smoke fb-smoke sound-smoke hda-smoke tablet-smoke proc-smoke virtio-smoke nic-smoke usb-net-smoke tether-demo-smoke storage-smoke q35-smoke usb-smoke usb-desktop-smoke q35-full-smoke python-smoke python-net-smoke python-demo-smoke gcc-smoke gcc-pyext-smoke gcc-demo-smoke node-smoke node-net-smoke node-npm-smoke node-demo-smoke gtk-smoke gtk-editor-smoke qt-x11-smoke gtk-demo-smoke geany-smoke cache-demo-smoke git-smoke nvim-smoke tmux-smoke btop-smoke qol-demo-smoke strace-smoke util-linux-smoke gdb-smoke core-smoke runtime-groundwork-smoke java-smoke java-net-smoke java-maven-smoke java-swing-smoke java-demo-smoke dotnet-smoke dotnet-net-smoke pwsh-smoke avalonia-smoke dotnet-demo-smoke debug-demo-smoke dev-demo-smoke tls-smoke ssh-smoke svc-smoke jail-smoke jail-demo-smoke sdl-smoke sdl-games-smoke mesa-smoke dosbox-smoke scummvm-smoke amiberry-smoke 86box-smoke emu-demo-smoke rdp-smoke rdp-demo-smoke pod-smoke pod-demo-smoke apk-smoke alpine-smoke alpine-demo-smoke alpine-programs-smoke alpine-programs-demo-smoke oci-smoke nft-smoke sandbox-demo-smoke golang-smoke self-build-smoke go-kernel-tests rust-smoke rust-build-smoke rust-tests go-demo-smoke browser-smoke unix-desktop-smoke poweroff-smoke reboot-smoke ktest uefi-ktest regress
 
 # E32.F01: make test-par runs make test's boots side by side (tests/parallel.py,
 # docs/05-testing/PARALLEL_SUITE.md): the quick serial checks first, then every
@@ -2175,6 +2175,26 @@ rust-build-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/rust-build-root.img >/dev/null \
 		&& echo "RUST BUILD DISK PASS (e2fsck after ripgrep's build)" \
 		|| { echo "RUST BUILD SMOKE FAIL: e2fsck finds errors in rust-build-root.img"; exit 1; }
+# W54-S05: make rust-tests (in make test): the tests of every crate in
+# ripgrep's workspace, built and run by tests/rust/rg-tests.sh on Burrow and
+# on the host (build/rust-rt-host.txt, made once per input), compared test by
+# test but for the ones tests/rust/skips.txt names.
+.PHONY: rust-tests rust-tests-run
+$(BUILD)/rust-rt-host.txt: tests/rust/rg-tests.sh tests/rust/skips.txt scripts/rust-host.sh $(BUILD)/rust-root/bin/cargo $(BUILD)/rust-src.img
+	w=$$(mktemp -d /tmp/burrow-rt.XXXXXX) && scripts/rust-host.sh $(BUILD) sh tests/rust/rg-tests.sh $(abspath tests/rust) $(abspath $(BUILD))/rust-src $$w/rt > $@.part 2>&1 && mv $@.part $@
+RUST_TESTS_DRIVES = $(call virtio_drive,$(OUT)/rust-tests-root.img) $(call virtio_drive,$(BUILD)/rust-data.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/rust-tests.img) $(call virtio_drive,$(BUILD)/rust-src.img)
+rust-tests:
+	@if [ -f $(BUILD)/busybox ] && [ -x $(BUILD)/rust-root/bin/cargo ] && [ -f $(BUILD)/gcc-data.img ] && [ -f $(BUILD)/rust-src/ready ]; then \
+		$(MAKE) --no-print-directory rust-tests-run; \
+	else echo "RUST TESTS SKIP (make busybox gcc runtimes rust rust-crates builds what it needs)"; fi
+rust-tests-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-data.img $(BUILD)/gcc-data.img $(BUILD)/rust-tests.img $(BUILD)/rust-src.img $(BUILD)/rust-rt-host.txt tests/go/compare.py
+	$(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rust-tests-root.img 4G
+	MEM=$(RUST_SMOKE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RUST_TESTS_DRIVES)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/rust-tests.txt 3600 tests/smoke/keys/rust-tests.keys
+	python3 tests/go/compare.py -prefix rt -label "RIPGREP TESTS" $(BUILD)/rust-rt-host.txt $(OUT)/smoke-rust-tests.log
+	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/rust-tests-root.img >/dev/null \
+		&& echo "RUST TESTS DISK PASS (e2fsck after ripgrep's tests)" \
+		|| { echo "RUST TESTS FAIL: e2fsck finds errors in rust-tests-root.img"; exit 1; }
 # W43-S03: make go-modules pins tests/go/mod's dependencies into a module
 # proxy tree (GO_PROXY_TREE; scripts/go-modules.sh, checked against its
 # go.sum). make golang-smoke: burrow on go-unix.img (a fresh 1 GiB ext2

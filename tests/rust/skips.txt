@@ -1,0 +1,3 @@
+# skips.txt - ripgrep's tests that tests/rust/rg-tests.sh runs on neither
+# side (W54-S05): the name as libtest's --skip takes it (part of a name
+# matches), then why. A test Burrow fails is a bug, not a line here.

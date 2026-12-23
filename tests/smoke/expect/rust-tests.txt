@@ -1,0 +1,11 @@
+# Ordered markers for ripgrep's own tests on Burrow (W54-S05, make
+# rust-tests, tests/smoke/keys/rust-tests.keys); tests/go/compare.py then
+# compares the "rt: " lines with the host's. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "RUSTDATA" mounted at /opt/rust
+ext2 volume "RUSTSRC" mounted at /opt/rust-src
+burrow login: burrow
+rt: tests done
+rust-tests: finished
+rust-tests: done
+burrow> poweroff
