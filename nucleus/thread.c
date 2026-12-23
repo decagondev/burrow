@@ -94,6 +94,7 @@ static void reset_fields(struct thread *t, const char *name, int pin) {
     t->wait_next = 0;
     t->woken = 0;
     t->boost_ticks = 0;
+    t->starved = 0;
     t->name = name;
     t->pin_cpu = pin;
     t->cpu = 0;

@@ -8,7 +8,8 @@
  * cannot save up a long sleep. The rules, in order:
  *  - an ordinary runnable thread that has waited STARVE_NS goes first, one
  *    such pick per STARVE_GAP_NS, so threads that keep waking each other
- *    never starve it and starving ones never queue ahead of a wake-up;
+ *    never starve it and starving ones never queue ahead of a wake-up; its
+ *    turn lasts to the CPU's next tick (BUG-0279);
  *  - a kernel thread (Go's or the nucleus's) a wake-up made runnable is
  *    "woken": it goes next, and the next tick of a CPU that may run it
  *    switches to it. Once picked it keeps that priority for one slice
@@ -141,7 +142,10 @@ struct thread *sched_pick(struct percpu *c, struct thread *from, uint64_t now_ns
     uint64_t least = from_vr < p.least_vr ? from_vr : p.least_vr;
     if (least != ~0ull && least > g_min_vr) g_min_vr = least;
     struct thread *next = p.starving ? p.starving : p.woken;
-    if (p.starving) g_last_starve = now_ns;
+    if (p.starving) {
+        g_last_starve = now_ns;
+        p.starving->starved = 1;
+    }
     if (!next && from_on && (from->boost_ticks || from_vr <= p.least_vr)) return from;
     if (!next) next = p.least;
     if (!next) return from_on ? from : c->idle;
@@ -156,8 +160,9 @@ void sched_picked(struct thread *t, uint64_t now_ns) {
         t->woken = 0;
         g_woken--;                  /* boost_ticks: what its wake-up gave it, or what is left */
     } else {
-        t->boost_ticks = 0;
+        t->boost_ticks = t->starved;    /* BUG-0279: no wake-up's interrupt ends a starved thread's turn */
     }
+    t->starved = 0;
 }
 
 void sched_left(struct thread *t, uint64_t now_ns) {

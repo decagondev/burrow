@@ -923,6 +923,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0279: a starved thread's turn was over in microseconds on several CPUs
+- Found: 2026-12-23, from CI: `bug0059_woken_never_starve` failed there in two pushes of three (a wait of 100 and 160 ms, 100 allowed) and never on the test box. On two host cores under TCG it failed there too, one run in twelve.
+- Severity: minor (a busy kernel thread beside threads that keep waking each other had 0.3 to 1 ms of CPU in half a second).
+- Root cause: a thread that has waited 30 ms is picked first (BUG-0059), and used to run until the CPU's next tick. Since BUG-0203 a wake-up interrupts a CPU whose thread has no boost, and a starved thread has none: with four CPUs of wakers its turn ended before it did anything, and it waited 30 ms again, two or three times over. The test saw waits of 60 to 90 ms, so a slow host took it past 100.
+- Fix: a thread picked for its long wait keeps the CPU until the next tick (`starved`, `nucleus/sched_pick.c`). It now has 8 to 14 ms in the half second, and waits 30 ms.
+- Regression: `bug0059_woken_never_starve` also wants a millisecond of CPU time for the busy thread, counts its first and last waits, and measures a wait in the wakers' turns, which stop when the host takes the CPUs away. The old scheduler fails it every time (12 of 12), as does one with no starvation rule (6 of 6); the new one passed 38 of 38, 20 of them under TCG on two host cores.
+- Learned: the first guess was a slow host, and a test that measured round it would have hidden this. The first rewrite passed with the starvation rule taken out.
+
 ### BUG-0278: the `smp_migration` ktest passed only if another CPU happened to be quick
 - Found: 2026-12-23, W54's full suite: `ktest` on four CPUs, `moved > 0`. Repeated alone, about one run in six failed, on an idle host as on a busy one, and 7 of 60 with the scheduler from before BUG-0273.
 - Severity: minor (the test only).

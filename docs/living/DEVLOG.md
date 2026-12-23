@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — BUG-0279: a starved thread's turn was over in microseconds
+Did:       Followed a test that failed only in CI to the scheduler. A busy kernel thread that had waited its 30 ms was picked, then interrupted at once by the next wake-up; its turn now lasts to the next tick, and it gets ten to twenty times the CPU time.
+Surprise:  It looked like GitHub's slow machines. Counting the wait in work done, not in time, showed it was as long on a fast one: 80 to 90 ms on every run, just under the limit.
+Learned:   Take the rule out and see the test fail before trusting it. A test that always passes near its limit is worth a look.
+Next:      W55, fewer requests to the kernel (BUG-0276), then a wave of everyday pieces (the owner, 2026-12-23).
+Links:     BUG-0279, BUG-0203, BUG-0059
+
 ## 2026-12-23 — W54-S06: M54, Burrow builds ripgrep (and W54's end)
 Did:       the M54 demo target, Rust on the all-programs stick with a boot that builds a cargo project from it, a benchmark against the host with budgets, and the wave's docs. ripgrep's release build takes 279 s against the host's 81 s.
 Surprise:  The benchmark's search looked 21 times slower than the host's; part of that was files the host already had in memory. Read once beforehand on both sides, it is 15 times.

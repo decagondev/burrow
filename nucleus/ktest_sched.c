@@ -237,20 +237,27 @@ int kt_bug0059_wake_runs_at_next_tick(void) {
  * pairs of wakers per CPU hand the CPU to each other (spin a fifth of a tick,
  * wake the partner, block), so a woken thread is always waiting; a plain
  * spinner must still get the CPU at least every 100 ms over half a second.
+ * The wait is counted in the wakers' turns (BUG-0279): when the host takes
+ * the CPUs away from the whole guest, the clock runs on and the turns do not.
  * A wait is 2 ms at most, so a wake-up lost between the two never stops them. */
 #define STARVE_WAKERS_PER_CPU 4u
 #define STARVE_SPIN_NS        200000ull
 #define STARVE_BLOCK_NS       2000000ull
 #define STARVE_RUN_NS         500000000ull
 #define STARVE_GAP_MAX_NS     100000000ull
-static volatile uint64_t g_starve_gap, g_starve_seen;
-static uint32_t g_wakers_done;
+#define STARVE_STEP_NS        100000ull      /* a longer step of the clock: it was switched out */
+#define STARVE_RAN_MIN_NS     1000000ull
+static volatile uint64_t g_starve_gap, g_starve_seen, g_starve_turns, g_starve_ran, g_starve_from;
+static uint64_t g_waker_turns;
+static uint32_t g_wakers_done, g_wakers_started;
 static struct thread *volatile g_wakers[8 * STARVE_WAKERS_PER_CPU];
 static void waker(void *arg) {
     uint32_t me = (uint32_t)(uintptr_t)arg;
+    __atomic_fetch_add(&g_wakers_started, 1, __ATOMIC_SEQ_CST);
     while (!g_spin_stop) {
         uint64_t until = time_monotonic_ns() + STARVE_SPIN_NS;
         while (time_monotonic_ns() < until) cpu_pause();
+        __atomic_fetch_add(&g_waker_turns, 1, __ATOMIC_RELAXED);
         struct thread *partner = g_wakers[me ^ 1];
         if (partner) thread_wake(partner);
         uint64_t f = irq_save();
@@ -263,13 +270,18 @@ static void waker(void *arg) {
 }
 static void watched(void *arg) {
     (void)arg;
-    uint64_t last = time_monotonic_ns();
-    while (!g_spin_stop) {
-        uint64_t now = time_monotonic_ns();
+    uint64_t last = g_starve_from, last_turns = 0;   /* the wait for its first turn counts */
+    int stop;
+    do {
+        stop = g_spin_stop;             /* once more after it: a wait to the very end counts */
+        uint64_t now = time_monotonic_ns(), turns = __atomic_load_n(&g_waker_turns, __ATOMIC_RELAXED);
         if (now - last > g_starve_gap) g_starve_gap = now - last;
+        if (now - last < STARVE_STEP_NS) g_starve_ran += now - last;
+        if (turns - last_turns > g_starve_turns) g_starve_turns = turns - last_turns;
         last = now;
+        last_turns = turns;
         g_starve_seen++;
-    }
+    } while (!stop);
 }
 
 int kt_bug0059_woken_never_starve(void) {
@@ -279,9 +291,14 @@ int kt_bug0059_woken_never_starve(void) {
     g_spin_stop = 0;
     g_starve_gap = 0;
     g_starve_seen = 0;
-    g_wakers_done = 0;
+    g_starve_turns = g_waker_turns = g_starve_ran = 0;
+    g_wakers_done = g_wakers_started = 0;
     for (uint32_t i = 0; i < n; i++) g_wakers[i] = 0;
     for (uint32_t i = 0; i < n; i++) KT_CHECK((g_wakers[i] = w[i] = thread_create("waker", waker, (void *)(uintptr_t)i)) != 0);
+    /* a new waker waits as the watched thread does: let each have its first turn */
+    while (__atomic_load_n(&g_wakers_started, __ATOMIC_SEQ_CST) < n) thread_sleep_ns(STARVE_BLOCK_NS);
+    g_starve_from = time_monotonic_ns();
+    __atomic_store_n(&g_waker_turns, 0, __ATOMIC_RELAXED);
     struct thread *s = thread_create("watched", watched, 0);
     KT_CHECK(s != 0);
     thread_sleep_ns(STARVE_RUN_NS);
@@ -290,7 +307,10 @@ int kt_bug0059_woken_never_starve(void) {
     while (__atomic_load_n(&g_wakers_done, __ATOMIC_SEQ_CST) < n) thread_sleep_ns(STARVE_BLOCK_NS);
     for (uint32_t i = 0; i < n; i++) thread_join(w[i]);
     for (uint32_t i = 0; i < n; i++) g_wakers[i] = 0;
-    kprintf("[ktest] a busy thread waited at most %u ms beside %u wakers\n", (unsigned)(g_starve_gap / 1000000), n);
-    KT_CHECK(g_starve_seen > 0 && g_starve_gap <= STARVE_GAP_MAX_NS);
+    uint64_t turns_ns = g_starve_turns * STARVE_SPIN_NS / smp_cpu_count();
+    kprintf("[ktest] a busy thread waited at most %u ms beside %u wakers, %u ms of their turns on each CPU, and ran %u us\n",
+            (unsigned)(g_starve_gap / 1000000), n, (unsigned)(turns_ns / 1000000), (unsigned)(g_starve_ran / 1000));
+    KT_CHECK(g_starve_seen > 0 && turns_ns <= STARVE_GAP_MAX_NS);
+    KT_CHECK(g_starve_ran >= STARVE_RAN_MIN_NS);    /* BUG-0279: turns of its own, not glimpses of the CPU */
     return 0;
 }

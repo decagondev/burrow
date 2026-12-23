@@ -51,6 +51,7 @@ struct thread {
     int      pin_cpu;           /* CPU index it may run on, -1 = any (sched_priv.h) */
     int      is_idle;           /* a CPU's idle thread: never picked by the queue */
     int      woken;             /* a kernel thread runnable since a wake-up, not yet run: goes first (sched_pick.c, BUG-0059) */
+    uint8_t  starved;           /* picked for its long wait: this turn lasts to the next tick (BUG-0279) */
     uint32_t boost_ticks;       /* ticks of a woken thread's priority left while it runs */
     uint64_t runnable_ns;       /* when it last became an ordinary runnable thread */
     uint64_t vruntime_ns;       /* CPU time used, placed forward on wake-ups (sched_pick.c) */
