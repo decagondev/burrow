@@ -149,7 +149,9 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 	p.execMu.Unlock()
 	p.unshareFiles() // W41-S09: a shared table is the old program's, as Linux's unshare_files
 	p.fds.closeOnExec()
-	old.Close()
+	if err := old.Close(); err != nil {
+		s.log.Errorf("pid %d: execve: free memory: %v", p.PID, err)
+	}
 	p.endVfork()        // W41-S09: the parent runs again once the child has its own memory
 	t.execEvent(oldTID) // W35-S02: SIGTRAP; S03: or PTRACE_EVENT_EXEC (ptraceevent.go)
 	return 0            // RAX of the new program's first instruction
@@ -222,6 +224,7 @@ func (t *Thread) endOthers() {
 	for _, o := range others {
 		s.nu.Kill(o.nt)
 	}
+	p.leaving.Wait() // BUG-0282: threads that were ending by themselves
 }
 
 // strings reads a NULL-terminated array of string pointers (argv, envp),

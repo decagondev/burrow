@@ -26,6 +26,7 @@ type Fake struct {
 	batchCalls int                         // Protect and MapBatch calls (W18-S06)
 	unmapCalls int                         // Unmap calls (BUG-0275)
 	killCalls  map[uint64]int              // Kill calls per thread, ESRCH ones too (BUG-0023)
+	holdKill   func(tid uint64)            // HoldKill's hook (BUG-0282)
 	times      map[uint64][2]time.Duration // SetTimes: user and system per thread (W23-S02)
 	barriers   []uint64                    // Barrier calls' spaces (W44-S03, barrier.go)
 	cpu        int                         // what CPUOf answers (W44-S04, barrier.go)
@@ -383,6 +384,12 @@ func (f *Fake) Thread(tid uint64) *Thread {
 
 func (f *Fake) Kill(tid uint64) error {
 	f.mu.Lock()
+	hold := f.holdKill
+	f.mu.Unlock()
+	if hold != nil {
+		hold(tid)
+	}
+	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.killCalls[tid]++
 	t, ok := f.threads[tid]
@@ -391,6 +398,14 @@ func (f *Fake) Kill(tid uint64) error {
 	}
 	t.Killed = true
 	return nil
+}
+
+// HoldKill has every Kill call fn first, which may block as the nucleus
+// does until the thread is gone.
+func (f *Fake) HoldKill(fn func(tid uint64)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holdKill = fn
 }
 
 // KillCalls is how many times Kill was asked for tid (BUG-0023: once).

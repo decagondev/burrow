@@ -33,6 +33,7 @@ type Process struct {
 	mu               sync.Mutex
 	threads          map[int]*Thread // by TID
 	main             *Thread         // the thread whose TID is the pid (tests, TID())
+	leaving          sync.WaitGroup  // threads off the list that the nucleus still has (BUG-0282)
 	brkStart, brk    uint64
 	mmapNext         uint64
 	cwd              string
@@ -187,6 +188,7 @@ func (p *Process) exit(code, sig int, reason string) {
 			s.log.Errorf("pid %d tid %d: kill: %v", p.PID, t.TID, err)
 		}
 	}
+	p.leaving.Wait()            // BUG-0282: and those that were ending by themselves
 	for _, t := range threads { // W41-S10: robust mutexes they held, once none runs (robustexit.go)
 		t.exitRobust(p.mem, p.out(t.TID))
 	}

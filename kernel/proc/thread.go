@@ -199,6 +199,10 @@ func (t *Thread) exitThread(code int) {
 	p.mu.Lock()
 	_, held := p.threads[t.TID] // BUG-0147: exit or execve may have taken it, and its pid with it
 	delete(p.threads, t.TID)
+	if held { // BUG-0282: whoever frees the memory waits for the kill below
+		p.leaving.Add(1)
+		defer p.leaving.Done()
+	}
 	p.mu.Unlock()
 	if held && t.TID != p.PID {
 		p.pidSpace().drop(t.TID)                          // W39-S03

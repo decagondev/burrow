@@ -108,10 +108,15 @@ func TestStopSigchldAndWaitid(t *testing.T) {
 	}
 	r.sys.Kill(child, sigTSTP)
 	r.put(p, scratch+400, make([]byte, 128))
-	if e := r.call(p, 247, 1, uint64(child), scratch+400, wUntraced, 0); e != 0 { // waitid(P_PID, WSTOPPED)
-		t.Fatalf("waitid(WSTOPPED) = %d", e)
+	var si []byte
+	for i := 0; i < 2; i++ { // twice if SIGCHLD came while it waited: SA_RESTART has the program ask again
+		if e := r.call(p, 247, 1, uint64(child), scratch+400, wUntraced, 0); e != 0 { // waitid(P_PID, WSTOPPED)
+			t.Fatalf("waitid(WSTOPPED) = %d", e)
+		}
+		if si = read(p, scratch+400, 28); le.Uint32(si[0:]) != 0 {
+			break
+		}
 	}
-	si := read(p, scratch+400, 28)
 	if le.Uint32(si[0:]) != 17 || le.Uint32(si[8:]) != 5 || le.Uint32(si[16:]) != uint32(child) || le.Uint32(si[24:]) != sigTSTP {
 		t.Errorf("waitid siginfo: signo %d code %d pid %d status %d, want SIGCHLD CLD_STOPPED %d SIGTSTP",
 			le.Uint32(si[0:]), le.Uint32(si[8:]), le.Uint32(si[16:]), le.Uint32(si[24:]), child)

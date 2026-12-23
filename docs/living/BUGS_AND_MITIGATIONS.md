@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0283: a blocking call may answer EINTR where Linux restarts it
+- Found: 2026-12-23, W55-S04, by running the host test `TestStopSigchldAndWaitid` 7,200 times on a loaded machine: `waitid` returned `EINTR` once or twice although `SIGCHLD`'s handler has `SA_RESTART`.
+- Severity: minor (seen only on the host under heavy load; a program that takes `EINTR` as an error could stop).
+- Symptom: a wait is woken for a signal, and when the call finishes no signal is left to deliver.
+- Root cause: `finishLeavingReply` (`kernel/proc/signal.go`) answers the call's `EINTR` as it is when `takeSignal` finds nothing. Linux restarts the call then. Which path takes the signal first is not known.
+- Next: restart the call there as `interrupted` does, for the calls Linux restarts. It touches every blocking call, so it wants its own slice.
+
 ### BUG-0253: Firefox's content processes in a container are not in user namespaces of their own (open)
 - Found: 2026-12-21, W52-S06's Firefox smoke: of Firefox ESR's 12 content processes in burrow's keep-id Alpine container, all ran under seccomp (`Seccomp: 2`) and none had a `/proc/<pid>/ns/user` other than the main process's, though Firefox's Linux sandbox puts them in user, pid and network namespaces of their own where it can. They did unshare their mount namespace and pivot (BUG-0252 shows it).
 - Severity: minor (the content processes are still under seccomp-bpf and the container's own namespaces; Firefox ran without any `MOZ_DISABLE_*` fallback).
@@ -929,6 +936,15 @@ flowchart LR
 - Root cause: not known. Either the budgets were set on a host whose own figure was slower, or something since W34 made start-up or file checks slower. W55-S04 finds out which before it sets new budgets.
 
 ## Closed
+
+### BUG-0282: a process that ended while one of its threads was ending lost its memory
+- Found: 2026-12-23, W55-S04's suite: `golang-smoke` failed because `[proc] ERROR: pid 1068: free memory: device or resource busy` was printed into a compared line. Another 22 jobs had the line in their logs and passed, `rust-smoke` on one CPU 55 times.
+- Severity: major (each time all of a process's memory and its address space were lost until the next boot).
+- Root cause: `exitThread` takes the thread off its process's list, then has the nucleus kill it. A process that ended in between found nothing to wait for and asked for its memory back while the nucleus still counted the thread, which it refuses (`EBUSY`). `execve` had the same gap and did not even log it. The gap is older than W55; no earlier suite's logs were kept to say how often it was met. BUG-0153 was another way to the same message.
+- Fix: a process counts its leaving threads (`Process.leaving`), and `exit` and `execve` wait for them before they free the memory. `execve` logs a refusal.
+- Mitigation: `smoke.sh` fails a boot whose log has the message.
+- Regression: `TestBug0282ExitWaitsForALeavingThread`, `TestBug0282ExecveWaitsForALeavingThread` (the fake nucleus holds the kill).
+- Lesson: an error in a log that passes is still an error. Make the test runner read it.
 
 ### BUG-0281: `strace-smoke` failed when the host was quick
 - Found: 2026-12-23, W55-S02's test run: one job of 55. The `fork` trace had `SIGCHLD` after `wait4` on Burrow and before it on the host.

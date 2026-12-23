@@ -27,7 +27,8 @@
 #   2. QEMU exits with status 33 = isa-debug-exit code 0x10 (success), or
 #      with POWEROFF=acpi (W26-S04) there is no debug-exit device and QEMU
 #      must exit 0 by itself: the guest turned the machine off through ACPI;
-#   3. no line containing "PANIC" or "FAIL";
+#   3. no line containing "PANIC" or "FAIL", and no process whose memory was
+#      not given back ("free memory: ...", BUG-0282);
 #   4. if <expect-file> with .screen for .txt exists, its pixel checks pass.
 # The full serial log is kept in build/smoke-<name>.log for the bug tracker
 # (<name> is the expect file's, or SMOKE_NAME's when one expect file serves
@@ -127,6 +128,7 @@ fail() { echo "SMOKE FAIL [$NAME]: $*"; echo "---- serial log ($LOG) ----"; cat 
 tr -d '\r' < "$LOG" | LC_ALL=C perl -pe '1 while s/[^\x08\n]\x08 \x08//' > "$LOG.clean"
 
 if grep -aqE 'PANIC|FAIL' "$LOG.clean"; then fail "panic/fail line found"; fi
+if grep -aqE '\[proc\] ERROR: .*free memory: ' "$LOG.clean"; then fail "a process's memory was lost (BUG-0282)"; fi
 
 line_no=0
 while IFS= read -r want || [ -n "$want" ]; do
