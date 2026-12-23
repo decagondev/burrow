@@ -1204,6 +1204,18 @@ W53 ran the programs a desktop is used for through W52's `burrow-apk`, a group a
 
 `make alpine-programs-demo-smoke` (M53) is one story in one container: a line typed into a letter in Writer, its PDF opened from Thunar, signed with gpg and committed with Burrow's git, backed up and restored with restic, a clip in mpv, the letter mailed with its signature and compared on the host, and the space given back.
 
+### 7.39 Rust (Wave 54)
+
+W54 runs the official Rust 1.100.1 for musl, unchanged, from the ext2 `RUSTDATA` disk at `/opt/rust`. The kernel served every call it makes from the start; what the wave changed there is speed.
+
+- **The toolchain** (S01, S02): `scripts/rust.sh` copies W44's pinned release without LLVM's own tools. rustc links with `cc`, a link to GCCDATA's gcc; the host's reference runs use the same two programs (`scripts/rust-host.sh`), so a difference is Burrow's.
+- **Crates** (S03): `scripts/rust-crates.py` makes a sparse registry of the crates two `Cargo.lock` files pin, `tests/smoke/crate-registry.py` serves it from the host, and cargo reaches it by source replacement. A changed crate is refused.
+- **ripgrep** (S04, S05): built from vendored sources, C allocator included, its sha256 the host's; the 1,388 tests of its workspace pass as on the host.
+- **A process's areas** (`kernel/proc/areaedit.go`, BUG-0274): one place changes the sorted list, in place, and joins anonymous neighbours that are alike. Before, every `mmap` and `munmap` copied the list, and the kernel's garbage collector took most of the machine during a build.
+- **Pages in runs** (BUG-0275): neighbouring pages are unmapped in one call to the nucleus, and a fault on a mapped file maps the pages around it that the page cache holds (`cachemap.go`), read from no disk.
+
+A build still takes several times the host's time under KVM: rustc's allocator and threads make some 80,000 requests a second, and each is handed from the program's thread to the Go kernel's and back (BUG-0276). `make rust-demo-smoke` (M54) runs the three jobs; `make rust-bench` holds the times to a multiple of the host's.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

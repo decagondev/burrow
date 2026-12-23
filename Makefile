@@ -1412,6 +1412,9 @@ USB_ALL_DOTNET := $(if $(wildcard $(BUILD)/dotnet-root/dotnet),$(BUILD)/dotnet-d
 # W49-S04: the EMUDATA disk too when make rdp built it (SDL, the emulators
 # and FreeRDP at /opt/emu, in a login's PATH; free content only).
 USB_ALL_EMU := $(if $(wildcard $(BUILD)/emu-root/bin/xfreerdp),$(BUILD)/emu-data.img)
+# W54-S06: the RUSTDATA disk too when make rust built it (rustc and cargo at
+# /opt/rust, in a login's PATH; it links with GCCDATA's gcc).
+USB_ALL_RUST := $(if $(wildcard $(BUILD)/rust-root/bin/cargo),$(BUILD)/rust-data.img)
 # W36-S04: the stick's own boot partition asks for its address by DHCP (a
 # real PC's network; the kernel reads net.conf before the root is mounted,
 # so it is a kargs word; QEMU's user network answers too, and without an
@@ -1428,10 +1431,10 @@ USB_ALL_PARTS = -part "Burrow root=$(BUILD)/usb-all-root.img" \
 	$(if $(USB_ALL_GCC),-part "Burrow GCC=$(USB_ALL_GCC)") $(if $(USB_ALL_PYDYN),-part "Burrow pydyn=$(USB_ALL_PYDYN)") \
 	$(if $(USB_ALL_NODE),-part "Burrow Node=$(USB_ALL_NODE)") $(if $(USB_ALL_GTK),-part "Burrow GTK=$(USB_ALL_GTK)") \
 	$(if $(USB_ALL_DEV),-part "Burrow dev=$(USB_ALL_DEV)") $(if $(USB_ALL_JAVA),-part "Burrow Java=$(USB_ALL_JAVA)") \
-	$(if $(USB_ALL_DOTNET),-part "Burrow .NET=$(USB_ALL_DOTNET)") $(if $(USB_ALL_EMU),-part "Burrow emu=$(USB_ALL_EMU)")
-$(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_ALL_JAVA) $(USB_ALL_DOTNET) $(USB_ALL_EMU)
+	$(if $(USB_ALL_DOTNET),-part "Burrow .NET=$(USB_ALL_DOTNET)") $(if $(USB_ALL_EMU),-part "Burrow emu=$(USB_ALL_EMU)") $(if $(USB_ALL_RUST),-part "Burrow Rust=$(USB_ALL_RUST)")
+$(USB_ALL_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-all-root.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_ALL_JAVA) $(USB_ALL_DOTNET) $(USB_ALL_EMU) $(USB_ALL_RUST)
 	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat $(USB_ALL_PARTS) -o $@ >/dev/null
-	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)$(if $(USB_ALL_DEV), DEVDATA)$(if $(USB_ALL_JAVA), JAVADATA)$(if $(USB_ALL_DOTNET), DOTNETDATA)$(if $(USB_ALL_EMU), EMUDATA)"
+	@echo "wrote $@ ($$(du -m $@ | cut -f1) MiB): boot, root with every program, NETDATA, X11DATA, PYDATA, QTDATA$(if $(USB_ALL_GCC), GCCDATA)$(if $(USB_ALL_PYDYN), PYDYN)$(if $(USB_ALL_NODE), NODEDATA)$(if $(USB_ALL_GTK), GTKDATA)$(if $(USB_ALL_DEV), DEVDATA)$(if $(USB_ALL_JAVA), JAVADATA)$(if $(USB_ALL_DOTNET), DOTNETDATA)$(if $(USB_ALL_EMU), EMUDATA)$(if $(USB_ALL_RUST), RUSTDATA)"
 usb-all: $(USB_ALL_IMG)
 # W40-S10: the owner's own stick (make usb-mine; never published, never in
 # make test): burrow-all-usb.img's partitions, a root made with --player
@@ -1454,7 +1457,7 @@ $(BUILD)/user-roms-mine.img: $(BUILD)/user-roms.img
 	mkdir -p $(USER_ROMS)/nvr $(USER_ROMS)/whd $(USER_ROMS)/hdf
 	cd $(USER_ROMS) && find nvr whd hdf -print | sed 's|.*|sif "/&" uid 1000\nsif "/&" gid 1000|' > $(abspath $(BUILD))/user-roms-mine.debugfs
 	PATH="$$PATH:/usr/sbin:/sbin" debugfs -w -f $(BUILD)/user-roms-mine.debugfs $@ > /dev/null
-$(USB_MINE_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-mine-root.img $(BUILD)/user-roms-mine.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_ALL_JAVA) $(USB_ALL_DOTNET) $(USB_MINE_EMU) $(USB_MINE_GO) $(USB_MINE_POD)
+$(USB_MINE_IMG): $(BUILD)/go-all-uefi.img $(BUILD)/usb-mine-root.img $(BUILD)/user-roms-mine.img $(USB_ALL_GCC) $(USB_ALL_PYDYN) $(USB_ALL_NODE) $(USB_ALL_GTK) $(USB_ALL_DEV) $(USB_ALL_JAVA) $(USB_ALL_DOTNET) $(USB_ALL_RUST) $(USB_MINE_EMU) $(USB_MINE_GO) $(USB_MINE_POD)
 	$(BUILD)/mkimage -gpt $(BUILD)/esp/go-all-uefi.fat $(subst usb-all-root.img,usb-mine-root.img,$(USB_ALL_PARTS)) \
 		$(if $(USB_MINE_EMU),-part "Burrow emu=$(USB_MINE_EMU)") $(if $(USB_MINE_GO),-part "Burrow Go=$(USB_MINE_GO)") \
 		$(if $(USB_MINE_POD),-part "Burrow podman=$(USB_MINE_POD)") -part "Burrow ROMs=$(BUILD)/user-roms-mine.img" -o $@ >/dev/null
@@ -1477,6 +1480,11 @@ usb-all-smoke: $(USB_ALL_IMG)
 		SMOKE_NAME=usb-all-node MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID) $(STICK_EDID)" \
 		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-node.txt 600 tests/smoke/keys/usb-all-node.keys; \
 	else echo "USB ALL NODE SKIP (make node puts Node on the stick)"; fi
+	@if [ -n "$(USB_ALL_GCC)" ] && [ -n "$(USB_ALL_RUST)" ]; then \
+		cp $(USB_ALL_IMG) $(OUT)/usb-all-test.img && \
+		SMOKE_NAME=usb-all-rust MACHINE=q35,i8042=off BOOT_IF=usb MEM=$(GCC_MEM) POWEROFF=acpi $(OVMF_ENV) QEMU_EXTRA="$(USB_HID) $(STICK_EDID)" \
+		tests/smoke/smoke.sh $(OUT)/usb-all-test.img tests/smoke/expect/usb-all-rust.txt 600 tests/smoke/keys/usb-all-rust.keys; \
+	else echo "USB ALL RUST SKIP (make gcc rust puts Rust on the stick)"; fi
 run-usb-all: $(USB_ALL_IMG) $(BUILD)/run-ovmf-vars.fd
 	$(QEMU) -drive if=pflash,format=raw,unit=0,readonly=on,file=$(OVMF_CODE) -drive if=pflash,format=raw,unit=1,file=$(BUILD)/run-ovmf-vars.fd \
 		$(subst $(BUILD)/disk.img,$(USB_ALL_IMG),$(filter-out $(RUN_NIC),$(QEMU_COMMON))) -m $(RUN_MEM) \
@@ -2195,6 +2203,20 @@ rust-tests-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-d
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/rust-tests-root.img >/dev/null \
 		&& echo "RUST TESTS DISK PASS (e2fsck after ripgrep's tests)" \
 		|| { echo "RUST TESTS FAIL: e2fsck finds errors in rust-tests-root.img"; exit 1; }
+# W54-S06: make rust-demo-smoke is M54's demo: the three jobs above, each in
+# make test on its own (crates from a registry and a program with C in it;
+# ripgrep byte for byte, cold and warm; its own tests). make rust-bench (not
+# in make test): tests/rust/bench.sh on the host's CPUs 0-3 and on Burrow,
+# within tests/smoke/rust-budgets.py's multiples of the host's times.
+.PHONY: rust-demo-smoke rust-bench
+rust-demo-smoke: rust-smoke rust-build-smoke rust-tests
+RUST_BENCH_DRIVES = $(call virtio_drive,$(OUT)/rust-bench-root.img) $(call virtio_drive,$(BUILD)/rust-data.img) $(call virtio_drive,$(BUILD)/gcc-data.img) $(call virtio_drive,$(BUILD)/rust-tests.img) $(call virtio_drive,$(BUILD)/rust-src.img)
+rust-bench: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-data.img $(BUILD)/gcc-data.img $(BUILD)/rust-tests.img $(BUILD)/rust-src.img tests/smoke/rust-budgets.py
+	$(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rust-bench-root.img 2G
+	w=$$(mktemp -d /tmp/burrow-rust-bench.XXXXXX) && taskset -c 0-3 scripts/rust-host.sh $(BUILD) sh tests/rust/bench.sh $(abspath $(BUILD))/rust-src $$w/bench > $(OUT)/rust-bench-host.txt 2>&1
+	MEM=$(RUST_SMOKE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RUST_BENCH_DRIVES)" \
+		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/rust-bench.txt 1800 tests/smoke/keys/rust-bench.keys
+	python3 tests/smoke/rust-budgets.py $(OUT)/rust-bench-host.txt $(OUT)/smoke-rust-bench.log $(ACCEL)
 # W43-S03: make go-modules pins tests/go/mod's dependencies into a module
 # proxy tree (GO_PROXY_TREE; scripts/go-modules.sh, checked against its
 # go.sum). make golang-smoke: burrow on go-unix.img (a fresh 1 GiB ext2

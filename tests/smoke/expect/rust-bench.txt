@@ -1,0 +1,16 @@
+# Ordered markers for make rust-bench's boot (W54-S06,
+# tests/smoke/keys/rust-bench.keys): tests/rust/bench.sh's lines, which
+# tests/smoke/rust-budgets.py reads. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+ext2 volume "RUSTDATA" mounted at /opt/rust
+ext2 volume "RUSTSRC" mounted at /opt/rust-src
+burrow login: burrow
+bench: rustc-5
+bench: hello-cold
+bench: hello-changed
+bench: ripgrep-cold
+bench: ripgrep-warm
+bench: search
+bench: done
+rust-bench: exit 0
+burrow> poweroff

@@ -1,4 +1,4 @@
-# W54 Rust on Burrow  (M54)  — status: in progress
+# W54 Rust on Burrow  (M54)  — status: done
 
 Goal: `rustc` and `cargo` run on Burrow. The official Rust 1.100.1 for musl builds, runs and tests programs in place with Burrow's GCC as its linker, takes crates from a registry or a vendored folder, and builds ripgrep from source byte for byte as the host does with the same tools; ripgrep's own tests then pass on Burrow as on the host, or are named.
 
@@ -41,8 +41,10 @@ Done: `tests/rust/ripgrep.sh` from the `RUSTSRC` disk (`/opt/rust-src`: ripgrep 
 
 Done: `make rust-tests` (in `make test`): `tests/rust/rg-tests.sh` builds and runs the tests of every crate in ripgrep's workspace, 1,388 of them with the documentation tests, one line a test. All passed on Burrow on the first run; `skips.txt` names none. No kernel change.
 
-### [ ] W54-S06 M54
+### [x] W54-S06 M54
 `make rust-demo-smoke` (ripgrep cold and warm, its tests, a crate from the registry, a program with a C dependency) and `make rust-bench` with budgets against the host; RUSTDATA on the all-programs stick; ARCHITECTURE.md, PORTING.md, the wave's end.
+
+Done: `make rust-demo-smoke` runs `rust-smoke`, `rust-build-smoke` and `rust-tests`. `make usb-all` and `usb-mine` carry RUSTDATA (the stick is 5.5 GiB), and `usb-all-smoke` boots it once more to build and run a cargo project. `make rust-bench`, Burrow against the host on four CPUs under KVM: rustc's start 44 ms against 18; hello world 1.5 s against 0.3, after a change 0.8 s against 0.2; ripgrep's release build 279 s against 81; ripgrep with nothing to do 0.30 s against 0.05 to 0.10; a search of its vendored crates 0.45 s against 0.03. `rust-budgets.py` holds each to about twice its ratio. The kernel work of the wave is BUG-0274 and BUG-0275, which took ripgrep's build from 473 s to about 285 s; BUG-0276, a request's hand-over, is most of what remains and is left open.
 
 Exit: **M54 demo — Burrow builds ripgrep**, byte for byte the host's, and its own tests pass; crates come from a registry; the suite green on four CPUs and one.
 

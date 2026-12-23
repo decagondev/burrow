@@ -130,6 +130,8 @@ make rust-smoke   # burrow on go-unix.img (a fresh 2 GiB ext2 root, RUSTDATA, GC
 make rust-crates  # W54-S03: tests/rust/crates' and ripgrep's crates, pinned by their locks' checksums (~/.cache/burrow-rust): a sparse registry, and build/rust-src (ripgrep and its crates vendored; make rust-tools first)
 make rust-build-smoke # burrow builds ripgrep from the RUSTSRC disk with tests/rust/ripgrep.sh; the binary must be the host's byte for byte (W54-S04; in make test)
 make rust-tests   # the 1,388 tests of ripgrep's workspace built and run on Burrow and on the host, compared test by test (tests/rust/rg-tests.sh, skips.txt; W54-S05; in make test)
+make rust-demo-smoke # M54's demo: rust-smoke, rust-build-smoke and rust-tests (each in make test on its own)
+make rust-bench   # tests/rust/bench.sh (rustc's start, hello world, ripgrep cold and warm, a search) on the host's CPUs 0-3 and on Burrow, within tests/smoke/rust-budgets.py's multiples (W54-S06; not in make test)
 make runtimes    # Temurin JDK 25 (musl), the .NET 10 SDK (linux-musl-x64), Rust stable's musl host tools pinned into ~/.cache/burrow-runtimes (build/runtimes-root), OpenSSL shared for .NET (W44-S02; needs make gcc)
 make runtimes-census # tests/runtimes/java.sh, dotnet.sh, rust.sh under the host's strace vs tests/regression/census-java.txt, -dotnet.txt, -rust.txt (kernel/proc TestCensusJava, Dotnet, Rust)
 make dotnet       # the DOTNETDATA ext2 disk (build/dotnet-data.img) at /opt/dotnet: the pinned .NET 10 SDK with OpenSSL 3, ICU 79, musl libstdc++ and IANA's tzdata; dotnet.env (W48-S01; after make runtimes gcc gtk)

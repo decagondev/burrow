@@ -1,0 +1,19 @@
+# Rust build times on Burrow (W54-S06, make rust-bench): burrow logs in on
+# go-unix.img with rust-build.keys' disks and runs tests/rust/bench.sh;
+# tests/smoke/rust-budgets.py compares its "bench:" lines with the host's.
+# Expect file: tests/smoke/expect/rust-bench.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh /mnt/bench.sh /opt/rust-src $HOME/bench; echo rust-ben''ch: exit $?
+key ret
+wait rust-bench: exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

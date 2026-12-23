@@ -2,7 +2,7 @@
 
 This file is for anyone (a person, or a new assistant session on another machine or account) taking over work on Burrow. It says where things stand, how to set up a machine, how work is done, and what is open. It is kept current at each wave's end. `CLAUDE.md` is the shorter working reference; `docs/README.md` is the map of all the docs.
 
-*State as of 2026-12-22: W0-W53 done, last commit W53-S08 (the M53 demo and the wave's docs), pushed to `main`.*
+*State as of 2026-12-23: W0-W54 done, last commit W54-S06 (the M54 demo and the wave's docs).*
 
 ## 1. What Burrow is
 
@@ -25,7 +25,7 @@ The build is Linux-only: on Windows use WSL2 (Ubuntu), never PowerShell's `make`
 2. **KVM:** `/dev/kvm` readable and writable by you, then `make ACCEL=kvm ...` everywhere. `ACCEL=tcg` (the default) is the reference but slow. On a host CPU with AVX-512 set `QEMU_CPU=Broadwell-noTSX-IBRS`.
 3. **First check:** `make clean test-unit smoke go-smoke` should pass in a few minutes.
 4. **The ports.** Each big program is built by a pinned script into a data disk image under `build/`. Downloads are cached in `~/.cache/burrow-*` (one folder per area: ports, busybox, doom, x11, qt, net, python, gcc, node, gtk, dev, emu, java, dotnet, pod, runtimes, go...). **Copy those folders from an existing machine** rather than downloading again; they total tens of GB and some builds take an hour (LLVM, GCC, Qt, CPython's tests). A working order:
-   `make busybox ports doom net-ports x11 xorg gcc python python-dyn node npm-packages gtk qt browser git nvim tmux fzf rust-tools btop strace gdb bash gnu util-linux sdl sdl-games mesa dosbox scummvm amiberry 86box rdp podman pod-images go-toolchain go-modules runtimes javamin java jtreg maven-repo java-xawt dotnet nuget-packages`
+   `make busybox ports doom net-ports x11 xorg gcc python python-dyn node npm-packages gtk qt browser git nvim tmux fzf rust-tools btop strace gdb bash gnu util-linux sdl sdl-games mesa dosbox scummvm amiberry 86box rdp podman pod-images go-toolchain go-modules runtimes rust rust-crates javamin java jtreg maven-repo java-xawt dotnet nuget-packages`
    Each smoke skips cleanly (prints SKIP) when the port it needs is not built, so a partial machine still runs a useful suite.
 5. **Private inputs never in git:** the owner's emulator ROMs (`USER_ROMS`, default `~/.cache/burrow-emu/roms`) and the `usb-mine` stick built from them. Without them `86box-smoke` skips.
 
@@ -48,7 +48,7 @@ The build is Linux-only: on Windows use WSL2 (Ubuntu), never PowerShell's `make`
 
 ## 5. What is open
 
-- **Next wave: not chosen.** W53, everyday programs from Alpine (E68), is done: LibreOffice, zathura, GnuPG, KeePassXC, restic, mpv, GIMP, Inkscape, Thunderbird and more run through `burrow-apk` unchanged, each tested on a real file (`docs/04-plan/waves/WAVE-53-alpine-programs.md`, `docs/06-guides/ALPINE.md`). Rust (E42) is the next candidate; a new wave always needs the owner's decision. The site is deployed with wrangler to the Worker `green-recipe-36c1` (burrow.vortixwave.com; PUBLISHING_THE_SITE.md). The owner wants Firefox offered through `burrow-apk` in released images.
+- **Next wave: not chosen.** W54, Rust (E42), is done: rustc and cargo run on Burrow and build ripgrep byte for byte as the host does (`docs/04-plan/waves/WAVE-54-rust.md`). A build is still several times slower than the host's; BUG-0276 says why and what would help. W53, everyday programs from Alpine (E68), is done: LibreOffice, zathura, GnuPG, KeePassXC, restic, mpv, GIMP, Inkscape, Thunderbird and more run through `burrow-apk` unchanged, each tested on a real file (`docs/04-plan/waves/WAVE-53-alpine-programs.md`, `docs/06-guides/ALPINE.md`). A new wave always needs the owner's decision. The site is deployed with wrangler to the Worker `green-recipe-36c1` (burrow.vortixwave.com; PUBLISHING_THE_SITE.md). The owner wants Firefox offered through `burrow-apk` in released images.
 - **A self-hosted test runner** (`BACKLOG.md` E00.F01.S04): a spare Linux laptop as a GitHub Actions runner that runs `test-par` on each slice's PR under bare-metal KVM. Ready to start; must never run fork PRs (the repo is public).
 - **Open bugs:** none known that are major or security holes (BUG-0254, BUG-0255 and BUG-0272, about set-id programs and ptrace, were fixed after W53, and BUG-0273, in the scheduler, with them). Minor ones: BUG-0223, BUG-0174, BUG-0253 (Firefox's content processes get no user namespaces of their own in a container) and BUG-0248 (`strace -f` of Firefox stops with EBUSY on a thread's registers); BUG-0242 (getcpu against the vDSO, once in eleven runs).
 - **Older open bugs (two cards, both minor, both possibly just a slow host):** BUG-0223 (btop's runner stalls for 30 s on one CPU beside a busy loop; seen twice under load, probably the machine being laggy) and BUG-0174 (multicast receives hang in one whole-part Java run; not understood, so the card stays open).

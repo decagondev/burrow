@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — W54-S06: M54, Burrow builds ripgrep (and W54's end)
+Did:       the M54 demo target, Rust on the all-programs stick with a boot that builds a cargo project from it, a benchmark against the host with budgets, and the wave's docs. ripgrep's release build takes 279 s against the host's 81 s.
+Surprise:  The benchmark's search looked 21 times slower than the host's; part of that was files the host already had in memory. Read once beforehand on both sides, it is 15 times.
+Learned:   Give both sides of a comparison the same warm start.
+Next:      not chosen; BUG-0276 is what would make builds faster.
+Links:     WAVE-54-rust.md, BUG-0276
+
 ## 2026-12-23 — W54-S03 to S05: crates, ripgrep byte for byte, and its own tests
 Did:       cargo on Burrow fetches crates from a registry on the host, builds ripgrep byte for byte as the host does, and passes all 1,388 of ripgrep's own tests, on the first run. The build was six times slower than the host's, so the kernel's memory lists were rewritten to change in place (BUG-0274) and pages are let go and mapped in runs (BUG-0275): 473 s to about 290 s.
 Surprise:  The profile named the garbage collector, not the page faults I had blamed. And `cargo vendor` had been fetching from crates.io on the host, past the test's registry, until Burrow failed for want of certificates.

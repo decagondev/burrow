@@ -1,0 +1,8 @@
+# Ordered markers for Rust on the all-programs stick (W54-S06,
+# tests/smoke/keys/usb-all-rust.keys). Append-only.
+BURROW:EFI:OK
+volume "RUSTDATA" mounted at /opt/rust
+burrow login: burrow
+Hello, world!
+all: rust exit 0
+burrow> poweroff

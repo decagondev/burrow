@@ -56,6 +56,7 @@
 | W51 | Quality of life | M51 | done | [WAVE-51](WAVE-51-quality-of-life.md) |
 | W52 | Alpine's packages in a container | M52 | done | [WAVE-52](WAVE-52-alpine-containers.md) |
 | W53 | Everyday programs from Alpine | M53 | done | [WAVE-53](WAVE-53-alpine-programs.md) |
+| W54 | Rust on Burrow | M54 | done | [WAVE-54](WAVE-54-rust.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 

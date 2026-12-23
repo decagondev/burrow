@@ -1,0 +1,19 @@
+# Rust on the all-programs stick (W54-S06, make usb-all-smoke when make rust
+# built RUSTDATA): burrow logs in on the stick booted by OVMF, and cargo makes
+# a new project, builds it with the stick's gcc and runs it. No network.
+# Expect file: tests/smoke/expect/usb-all-rust.txt.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type cargo new --vcs none hello 2>&1 && cd hello && cargo run --release --offline; echo all: ru''st exit $?
+key ret
+wait all: rust exit
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
