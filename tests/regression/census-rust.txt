@@ -12,6 +12,8 @@
 # that adds it ("later W44-S03", "later W46"). A handler is not a
 # whole answer: what Burrow serves differently is listed in
 # docs/04-plan/waves/WAVE-44-runtime-groundwork.md (S02's gaps).
+# W54: make rust-census runs tests/rust's lists with the RUSTDATA tree and
+# Burrow's gcc against this list too (census-rust-tools.sh); rmdir is cargo's.
 access 21
 arch_prctl 158
 brk 12
@@ -60,6 +62,7 @@ readlink 89
 recvfrom 45
 rename 82
 restart_syscall 219
+rmdir 84
 rt_sigaction 13
 rt_sigprocmask 14
 rt_sigreturn 15

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # census-rust-tools.sh - which system calls do Rust's tools make doing
-# tests/rust's work (W54-S01)? Runs tests/rust/list.sh on the host under
+# tests/rust's work (W54-S01)? Runs tests/rust/list.sh and cargo.sh on the host under
 # strace -f with build/rust-root and Burrow's gcc (scripts/rust-host.sh) and
 # compares the names with tests/regression/census-rust.txt, W44-S02's list:
 # a new one fails until it is added there with its number, and implemented
@@ -17,10 +17,10 @@ command -v strace >/dev/null || { echo "RUST CENSUS FAIL: strace is not installe
 [ -x "$B/rust-root/bin/cargo" ] || { echo "RUST CENSUS SKIP (make rust)"; exit 0; }
 WORK="$(mktemp -d /tmp/burrow-rust-census.XXXXXX)"
 scripts/rust-host.sh "$B" strace -f -qq -o "$B/census-rust-tools.strace" \
-  sh tests/rust/list.sh tests/rust "$WORK/list" > "$B/census-rust-tools.out" 2>&1 \
-  || { echo "RUST CENSUS FAIL: tests/rust/list.sh failed on the host:"; tail -30 "$B/census-rust-tools.out"; exit 1; }
+  sh -c 'sh tests/rust/list.sh "$1" "$2/list" && sh tests/rust/cargo.sh "$1" "$2/cargo"' lists "$PWD/tests/rust" "$WORK" > "$B/census-rust-tools.out" 2>&1 \
+  || { echo "RUST CENSUS FAIL: tests/rust's lists failed on the host:"; tail -30 "$B/census-rust-tools.out"; exit 1; }
 { python3 tests/regression/census-own.py "$B/census-rust-tools.strace" "$B/rust-root/"
-  python3 tests/regression/census-own.py "$B/census-rust-tools.strace" "$WORK/list/"; } | sort -u > "$B/census-rust-tools.seen"
+  python3 tests/regression/census-own.py "$B/census-rust-tools.strace" "$WORK/"; } | sort -u > "$B/census-rust-tools.seen"
 grep -v '^#' "$EXPECT" | awk 'NF {print $1}' | sort -u > "$B/census-rust-tools.expected"
 new=$(comm -23 "$B/census-rust-tools.seen" "$B/census-rust-tools.expected")
 if [ -n "$new" ]; then

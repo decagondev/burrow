@@ -21,8 +21,10 @@ Slices:
 
 Done: `scripts/rust.sh` (`make rust`): W44's release without LLVM's tools, 832 MiB, on the ext2 `RUSTDATA` disk (`build/rust-data.img`, 1 GiB) at `/opt/rust`; `bin/cc` links to GCCDATA's gcc; `/etc/profile` adds `/opt/rust/bin`. `scripts/rust-host.sh` runs a command on the host with the same release and the same gcc. `tests/rust/list.sh`: a program with threads, a panic's exit code, a caught panic, a stack overflow (in a thread: Rust on musl cannot name the main thread's), a type error, a dynamic program. Burrow printed the host's lines on its first boot, in 4.5 s on four CPUs (the host 0.9 s). The list makes 50 calls, all served. No kernel change.
 
-### [ ] W54-S02 cargo
+### [x] W54-S02 cargo
 The list grows: `cargo new`, `run`, `build --release`, `test` with a failing test and a documentation test, `check`, `clippy`, `fmt --check`, a workspace with a path dependency, a build script that compiles C, a rebuild with nothing to do and one after a change. Proof: `make rust-smoke` on four CPUs and one, the host's lines.
+
+Done: `tests/rust/cargo.sh` (23 more lines): `cargo new` and `run`; unit, ignored-and-failing and documentation tests; `check`, `clippy` passing and finding, `fmt --check` passing and finding; `tests/rust/ws`, a workspace whose library compiles C in its build script and whose program calls it from eight threads; a rebuild that compiles nothing, one that compiles only the changed program, one that follows a changed C file; `tree`, `clean`. The host's lines on four CPUs (27 s; the host 7 s on twelve) and on one (64 s). One call more than W44's census, `rmdir`, served already. No kernel change.
 
 ### [ ] W54-S03 Crates
 `scripts/rust-crates.sh`, `tests/smoke/crate-registry.py`, `tests/rust/crates` (serde with its derive macro, among others) built from the registry and from `cargo vendor`'s folder; two builds at once on one `CARGO_HOME`. Proof: the smoke, and the registry's log.

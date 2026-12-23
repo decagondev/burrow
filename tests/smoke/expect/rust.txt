@@ -13,5 +13,10 @@ rs: hello {"one": 3, "three": 1, "two": 2}
 rs: panic exit 101 1
 rs: list done
 rust-smoke: exit 0
+rs: new Hello, world!
+rs: clippy ok
+rs: workspace built app clib
+rs: cargo done
+rust-smoke: cargo exit 0
 rust-smoke: done
 burrow> poweroff

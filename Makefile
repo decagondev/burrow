@@ -2109,11 +2109,11 @@ $(BUILD)/go-data.img: $(BUILD)/go-root/bin/go user/go-env/go.env scripts/mkext2.
 # W54-S01: make rust makes the RUSTDATA disk (build/rust-data.img, ext2, at
 # /opt/rust): W44-S02's pinned Rust release for musl without LLVM's own
 # tools (scripts/rust.sh), bin/cc a link to GCCDATA's gcc, rust.env.
-# make rust-census runs tests/rust/list.sh on the host under strace
+# make rust-census runs tests/rust's lists on the host under strace
 # (tests/regression/census-rust-tools.sh; kernel/proc's TestCensusRust).
 # make rust-smoke (in make test): burrow on go-unix.img (a fresh 2 GiB ext2
 # root; RUSTDATA; GCCDATA; the RUSTTESTS disk of tests/rust at /mnt) runs
-# tests/rust/list.sh; its "rs: " lines must be those of the host's run with
+# tests/rust/list.sh and cargo.sh (S02); their "rs: " lines must be those of the host's run with
 # the same release and the same gcc (scripts/rust-host.sh; a new directory
 # under /tmp each time, which it leaves); e2fsck afterwards.
 .PHONY: rust rust-census rust-smoke rust-smoke-run
@@ -2136,7 +2136,8 @@ rust-smoke:
 	else echo "RUST SMOKE SKIP (make busybox gcc runtimes rust builds what it needs)"; fi
 rust-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-data.img $(BUILD)/gcc-data.img $(BUILD)/rust-tests.img tests/go/compare.py scripts/rust-host.sh
 	$(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rust-test-root.img 2G
-	w=$$(mktemp -d /tmp/burrow-rust.XXXXXX) && scripts/rust-host.sh $(BUILD) sh tests/rust/list.sh $(abspath tests/rust) $$w/list > $(OUT)/rust-list-host.txt 2>&1
+	w=$$(mktemp -d /tmp/burrow-rust.XXXXXX) && scripts/rust-host.sh $(BUILD) sh tests/rust/list.sh $(abspath tests/rust) $$w/list > $(OUT)/rust-list-host.txt 2>&1 && \
+		scripts/rust-host.sh $(BUILD) sh tests/rust/cargo.sh $(abspath tests/rust) $$w/cargo >> $(OUT)/rust-list-host.txt 2>&1
 	MEM=$(RUST_SMOKE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RUST_SMOKE_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/smoke.sh $(BUILD)/go-unix.img tests/smoke/expect/rust.txt 1800 tests/smoke/keys/rust.keys
 	python3 tests/go/compare.py -prefix rs -label RUST $(OUT)/rust-list-host.txt $(OUT)/smoke-rust.log
