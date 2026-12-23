@@ -55,6 +55,11 @@ Option 4, with a lock word.
   the log is read, which reading `memory.current` does first.
 - For futexes (S03) the same page counts the waiters; the nucleus answers
   only the calls that would return at once. Every queue stays Go's.
+  A waiter is counted before its word is read, so a waker that changed the
+  word sees the count or the waiter sees the new word.
+- Where a futex call may be looked at (a tracer, a seccomp filter or pledge
+  that does not plainly allow it, an audit rule, a second process in the
+  same memory), Go switches those answers off.
 
 ## Consequences
 - A first touch costs a fault and a zeroed frame, with no other thread

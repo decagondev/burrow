@@ -45,6 +45,8 @@ uint64_t uspace_pte_flags(uint64_t prot);         /* UPROT_* as a page-table ent
  * against them: 1 = the page is there now, 0 = ask Go. */
 long uspace_quickfill(uint64_t h, uint64_t share_pa, uint64_t log_pa);
 int  uspace_quick_fault(uint64_t h, uint64_t va, uint64_t error);
+struct futex_args;
+int  uspace_quick_futex(uint64_t h, const struct futex_args *a, long *result);   /* W55-S03, quickfutex.c */
 
 struct addr_space;
 /* For uthread.c: the address space behind a handle (0 if none) and its

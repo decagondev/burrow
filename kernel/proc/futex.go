@@ -63,6 +63,9 @@ func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 	if uaddr%4 != 0 {
 		return ok(-int64(syscall.EINVAL))
 	}
+	if private {
+		t.offerFutexes() // W55-S03: the next that waits for nothing need not come here
+	}
 	switch op {
 	case futexWait, futexWaitBitset:
 		bitset := ^uint32(0)
@@ -85,6 +88,9 @@ func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 		bitset := ^uint32(0)
 		if op == futexWakeBitset {
 			bitset = uint32(a[5])
+		}
+		if bitset == 0 {
+			return ok(-int64(syscall.EINVAL)) // as Linux (W55-S03)
 		}
 		return ok(int64(p.sys.futexWake(p.mem, uaddr, int(val), bitset, private)))
 	case futexRequeue, futexCmpRequeue:
@@ -123,15 +129,22 @@ func (t *Thread) futexWait(uaddr uint64, val, bitset uint32, timeout time.Durati
 	w := &futexWaiter{woken: make(chan struct{}), bitset: bitset}
 	var word [4]byte
 	s.futexMu.Lock()
+	mine := futexKey{p.mem, uaddr}
+	countFutex(mine, 1) // before the word is read (quickfutex.go)
 	if err := p.mem.CopyIn(uaddr, word[:]); err != nil {
+		countFutex(mine, -1)
 		s.futexMu.Unlock()
 		return errno(err)
 	}
 	if binary.LittleEndian.Uint32(word[:]) != val {
+		countFutex(mine, -1)
 		s.futexMu.Unlock()
 		return -int64(syscall.EAGAIN)
 	}
 	key := keyOf(p.mem, uaddr, private) // after CopyIn: the page is present
+	if key != mine {
+		countFutex(mine, -1) // a shared page's word: no private call finds it
+	}
 	s.futexes[key] = append(s.futexes[key], w)
 	s.futexMu.Unlock()
 	t.futexAt.Store(uaddr)
@@ -169,6 +182,7 @@ func (s *System) futexRemove(w *futexWaiter) {
 	for k, q := range s.futexes {
 		for i, o := range q {
 			if o == w {
+				countFutex(k, -1)
 				s.futexes[k] = append(q[:i:i], q[i+1:]...)
 				if len(s.futexes[k]) == 0 {
 					delete(s.futexes, k)
@@ -202,6 +216,7 @@ func (s *System) futexWakeLocked(key futexKey, n int, bitset uint32) int {
 	} else {
 		s.futexes[key] = rest
 	}
+	countFutex(key, -woke)
 	return woke
 }
 
@@ -224,6 +239,8 @@ func (s *System) futexRequeue(mem *Mem, uaddr, uaddr2 uint64, n, max int, cmp bo
 	woke := s.futexWakeLocked(from, n, ^uint32(0))
 	q := s.futexes[from]
 	k := min(max, len(q))
+	countFutex(to, k)
+	countFutex(from, -k)
 	s.futexes[to] = append(s.futexes[to], q[:k]...)
 	if k == len(q) {
 		delete(s.futexes, from)
@@ -237,8 +254,9 @@ func (s *System) futexRequeue(mem *Mem, uaddr, uaddr2 uint64, n, max int, cmp bo
 func (s *System) futexDrop(mem *Mem) {
 	s.futexMu.Lock()
 	defer s.futexMu.Unlock()
-	for k := range s.futexes {
+	for k, q := range s.futexes {
 		if k.mem == mem {
+			countFutex(k, -len(q))
 			delete(s.futexes, k)
 		}
 	}

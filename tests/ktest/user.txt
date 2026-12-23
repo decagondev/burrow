@@ -38,3 +38,5 @@ quickfill_walks
 quickfill_sparse
 quickfill_asks_go
 quickfill_beside_unmap
+# W55-S03: futex calls that wait for nothing
+quickfutex

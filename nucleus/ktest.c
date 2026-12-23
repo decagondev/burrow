@@ -44,6 +44,7 @@ static const struct ktest g_tests[] = {
     { "quickfill_sparse", kt_quickfill_sparse },
     { "quickfill_asks_go", kt_quickfill_asks_go },
     { "quickfill_beside_unmap", kt_quickfill_beside_unmap },
+    { "quickfutex", kt_quickfutex },
     { "bug0153_second_kill_waits_for_the_count", kt_bug0153_second_kill_waits_for_the_count },
     { "uthread_xstate",     kt_uthread_xstate },
     { "uthread_int3",       kt_uthread_int3 },

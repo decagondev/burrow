@@ -15,6 +15,7 @@ package proc
 // Share is m for one more process (CLONE_VM).
 func (m *Mem) Share() *Mem {
 	m.sharers.Add(1)
+	m.askForFutexes(false) // W55-S03: who looks at one process's calls is not asked of two
 	return m
 }
 

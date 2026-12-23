@@ -29,6 +29,7 @@ func (s *System) SetAudit(l *audit.Log) {
 	s.audit = l
 	if l != nil {
 		l.Resolve = s.auditTarget
+		l.Changed = s.auditChanged // W55-S03
 	}
 }
 

@@ -44,8 +44,14 @@ Done (2026-12-23, ADR-0020): ripgrep's build takes 245 s on four CPUs (W54: 279 
 - A cgroup with `memory.max` or `memory.high` on it or above it asks for each page, as before. Without one, the pages are charged when the log is read, and `memory.current` reads the logs of the group's processes first. A limit set on a running group takes its processes' ranges away.
 - Tests: ktests `quickfill_walks`, `_sparse`, `_asks_go`, `_beside_unmap` (four threads, 3,000 rounds of unmapping under them); `quickshare_test.go` with a fake that fills by itself (`proctest.Quick`); `touchtest` and two new cases in `cgtest`, the same on Linux, in `make ports-smoke`.
 
-### [ ] W55-S03 Futex calls that wait for nothing
+### [x] W55-S03 Futex calls that wait for nothing
 A private wake with nobody waiting and a private wait whose word has changed (and their bitset forms), with the errors Go gives; the waiters' count kept right through a requeue, a timeout, a signal, a robust list and a thread's death. In S02's ADR. Proof: ktests, the futex tests of `ports-smoke`, and Go's, Java's and .NET's own threading tests.
+
+Done (2026-12-23, ADR-0020): ripgrep's build takes 220 s on four CPUs, twice (S02: 245 s; W54: 279 s), 2.7 times the host's time. A wake nobody waits for takes 0.15 us; a call the Go kernel answers, 4.5 us.
+- `nucleus/quickfutex.c` answers the two calls from the shared page; `kernel/proc/quickfutex.go` counts each waiter there before its word is read, and takes it off when it is woken, moved, gives up or its process ends.
+- The answers are switched on by a futex call whose thread nobody watches, and off by a tracer, a seccomp filter or a pledge that does not plainly allow futex, an audit rule that may match it, or a second process in the same memory.
+- A wake with an empty bitset is `EINVAL`, as on Linux; it was 0.
+- Tests: ktest `quickfutex` (20 calls, each answered or left to Go), `quickfutex_test.go` (taking out any of eight hooks fails one), and `futextest`, the same on Linux, in `make ports-smoke`. Its last case times a wake against `getppid`, so it fails if programs stop getting the quick answers.
 
 ### [ ] W55-S04 M55
 `make rust-bench`'s and the other benches' budgets set from new measurements, ARCHITECTURE.md, NUCLEUS_ABI.md, the full suite, the wave's end.

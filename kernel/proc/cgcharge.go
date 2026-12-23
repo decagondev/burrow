@@ -91,9 +91,20 @@ func (m *Mem) setCgroup(g *cgroup.Group) {
 // memory.current and the like are shown; with limits, g has new ones and
 // its processes ask for every touch again until these are looked at.
 func (s *System) memTouched(g *cgroup.Group, limits bool) {
+	for _, m := range s.memsOf(g.Below()) {
+		if limits {
+			m.askForTouches(false)
+		} else if m.mu.TryLock() { // held: its holder has read the log
+			m.mu.Unlock()
+		}
+	}
+}
+
+// memsOf is the memory of the live processes pids.
+func (s *System) memsOf(pids []int) []*Mem {
 	var mems []*Mem
-	pids := g.Below()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, pid := range pids {
 		if p := s.byPID[pid]; p != nil && !p.zombie {
 			p.mu.Lock()
@@ -103,14 +114,7 @@ func (s *System) memTouched(g *cgroup.Group, limits bool) {
 			p.mu.Unlock()
 		}
 	}
-	s.mu.Unlock()
-	for _, m := range mems {
-		if limits {
-			m.askForTouches(false)
-		} else if m.mu.TryLock() { // held: its holder has read the log
-			m.mu.Unlock()
-		}
-	}
+	return mems
 }
 
 func (c *chargedNu) PageAlloc() (uint64, error) {

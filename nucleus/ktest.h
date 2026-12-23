@@ -107,6 +107,7 @@ int kt_quickfill_walks(void);
 int kt_quickfill_sparse(void);
 int kt_quickfill_asks_go(void);
 int kt_quickfill_beside_unmap(void);
+int kt_quickfutex(void);   /* ktest_quickfutex.c, W55-S03 */
 int kt_bug0153_second_kill_waits_for_the_count(void);
 int kt_uthread_xstate(void);   /* W35-S02: ktest_xstate.c */
 int kt_uthread_int3(void);

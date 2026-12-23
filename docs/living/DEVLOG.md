@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — W55-S03: futex calls that wait for nothing
+Did:       The nucleus answers a wake nobody waits for and a wait whose word has changed, from a count of waiters Go keeps in the shared page. ripgrep's build: 245 to 220 s on four CPUs.
+Surprise:  The first benchmark showed no gain. The test machine's nucleus had been built from old copies of two files: the sync kept each file's older date, so make took their objects for new. Nothing called the new code.
+Learned:   A speed-up needs a test that it happens; every answer was right without it. Files copied to a build machine must get a new date.
+Next:      W55-S04, new budgets, the full suite and the wave's end.
+Links:     ADR-0020, BUG-0276
+
 ## 2026-12-23 — W55-S02: first touches without the Go kernel
 Did:       The nucleus fills first touches of anonymous memory from ranges Go shares with it, and Go reads what was filled whenever it takes the process's memory lock. ripgrep's build: 279 to 245 s on four CPUs.
 Surprise:  The new stress program crashed on Linux first: it unmapped a hole that another thread had already mapped again. Running it there before Burrow saved a hunt in the kernel.

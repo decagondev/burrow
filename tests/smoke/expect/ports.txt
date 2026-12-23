@@ -643,4 +643,12 @@ touchtest: fork ok
 touchtest: mincore ok
 touchtest: resident ok
 touchtest: ok
+futextest: answers ok
+futextest: lock ok
+futextest: ring ok
+futextest: requeue ok
+futextest: given-up ok
+futextest: shared ok
+futextest: quick ok
+futextest: ok
 burrow> poweroff

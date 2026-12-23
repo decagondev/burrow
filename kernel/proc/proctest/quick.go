@@ -90,3 +90,32 @@ func (q *Quick) Touch(as, va uint64, write bool) bool {
 	}
 	return false
 }
+
+// The shared words of W55-S03, by their offsets in the share.
+const (
+	futexOnAt = 8 + 128*24
+	waitersAt = futexOnAt + 8
+)
+
+// FutexOn says whether Go lets the nucleus answer as's futex calls.
+func (q *Quick) FutexOn(as uint64) bool { return q.shareWord(as, futexOnAt) == 1 }
+
+// Waiters is how many threads Go says wait at va, or at an address that
+// shares its count.
+func (q *Quick) Waiters(as, va uint64) int {
+	return int(int32(q.shareWord(as, waitersAt+4*int((va>>2^va>>9)%128))))
+}
+
+func (q *Quick) shareWord(as uint64, off int) uint32 {
+	q.mu.Lock()
+	at, ok := q.shares[as]
+	q.mu.Unlock()
+	if !ok {
+		return 0
+	}
+	share := q.Frame(at[0])
+	if share == nil {
+		return 0 // the space is gone
+	}
+	return atomic.LoadUint32((*uint32)(unsafe.Pointer(&share[off])))
+}

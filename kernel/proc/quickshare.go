@@ -30,6 +30,8 @@ const (
 
 	quickRanges     = 128
 	quickLogEntries = 256
+
+	quickWaiterSlots = 128
 )
 
 type quickRange struct{ start, end, prot uint64 } // start == end: unused
@@ -37,6 +39,8 @@ type quickRange struct{ start, end, prot uint64 } // start == end: unused
 type quickShareFrame struct {
 	owner, logCount uint32
 	ranges          [quickRanges]quickRange
+	futexOn, _      uint32                   // quickfutex.go: the nucleus may answer futex calls
+	waiters         [quickWaiterSlots]uint32 // and how many wait, by quickWaiterSlot
 }
 
 type quickLogEntry struct{ va, paProt uint64 }

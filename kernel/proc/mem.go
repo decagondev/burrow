@@ -61,6 +61,9 @@ type Mem struct {
 	// noQuick: it has no share and gets none; quickHeld: it is given no range
 	quick              *quickShare
 	noQuick, quickHeld bool
+	// futexOffered: the nucleus answers futex calls that wait for nothing;
+	// futexHeld: it never may (W55-S03, quickfutex.go)
+	futexOffered, futexHeld atomic.Bool
 }
 
 type page struct {

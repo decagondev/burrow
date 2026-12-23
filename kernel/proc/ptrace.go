@@ -181,6 +181,7 @@ func (p *Process) link(tr *Thread, cred Cred, seize bool, options uint64) int64 
 	tr.p.mu.Lock()
 	tr.p.traced++
 	tr.p.mu.Unlock()
+	tr.p.mem.askForFutexes(false) // W55-S03: the tracer sees every call
 	return 0
 }
 

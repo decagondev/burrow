@@ -52,6 +52,7 @@ Linux numbers stop well below 0x1000, so nucleus-private calls live at `0x1000-0
 **The share of `nu_as_quickfill`** (W55-S02, `nucleus/quickfill.h`, `kernel/proc/quickshare.go`, ADR-0020): two frames Go allocates and frees, after `nu_as_destroy`.
 - The first: `u32 owner` (0 nobody's, 1 Go's, 2 the nucleus's), `u32 log_count`, then 128 ranges of `u64 start, end, prot` (`UPROT_*`; start = end is unused). Everything after the owner word belongs to whoever put its number there, with an atomic compare from 0. The nucleus never waits for Go: while the owner is 1, a fault is a request.
 - The second: 256 entries of `u64 va, pa | prot`, the pages the nucleus has filled with zeroed frames since Go last set `log_count` to 0. The frames are Go's, as if it had allocated and mapped them.
+- After the ranges, and changed by Go at any time (W55-S03): `u32 futex_on`, 4 bytes unused, and `u32 waiters[128]`, how many threads wait in Go's queues for a word at an address a with `(a >> 2 ^ a >> 9) % 128`. While `futex_on` is 1 the nucleus answers a private `FUTEX_WAKE` or `WAKE_BITSET` whose count is 0 with 0, and a private `FUTEX_WAIT` or `WAIT_BITSET` whose word differs with `-EAGAIN` (`quickfutex.c`), unless Go would refuse the call.
 - A fault goes to Go when the page is present, the access is a fetch, or a write the range forbids, no range has it, the log has no room, or only the kernel's reserve of frames is left.
 
 Rules: every new call gets a row here **before** code, a Go wrapper in `kernel/arch/amd64/nucleus.go`, and a nucleus self-test. Numbers are never reused.

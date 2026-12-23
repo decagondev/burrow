@@ -2,6 +2,8 @@
  * dispatcher and every user thread's request state. */
 #include "uthread.h"
 #include "uspace.h"
+#include "quickfill.h"
+#include "shim.h"
 #include "vmm.h"
 #include "sched.h"
 #include "trap.h"
@@ -138,6 +140,15 @@ void nu_user_syscall(struct trap_frame *f) {
     struct thread *me = thread_current();
     cputime_enter_kernel(me);   /* W23-S02 */
     lat_gate(me, f->rax);       /* W25-S01: stamped only while traced */
+    if (f->rax == SYS_futex && !me->lat[LAT_GATE]) {   /* W55-S03: one that waits for nothing */
+        const struct futex_args a = { f->rdi, f->rsi, (uint32_t)f->rdx, f->r10, f->r9 };
+        long answer;
+        if (uspace_quick_futex(me->uspace, &a, &answer)) {
+            f->rax = (uint64_t)answer;
+            uthread_return_to_user(f);
+            return;
+        }
+    }
     const uint64_t args[6] = { f->rdi, f->rsi, f->rdx, f->r10, f->r8, f->r9 };
     f->rax = (uint64_t)post_and_wait(f, f->rax, args);
     uthread_return_to_user(f);

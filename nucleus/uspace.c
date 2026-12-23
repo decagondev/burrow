@@ -138,6 +138,11 @@ int uspace_quick_fault(uint64_t h, uint64_t va, uint64_t error) {
     return u && va < USER_VA_TOP && quickfill_fault(&u->as, &u->quick, va, error);
 }
 
+int uspace_quick_futex(uint64_t h, const struct futex_args *a, long *result) {
+    struct uspace *u = get(h);
+    return u && quickfutex(&u->quick, a, result);
+}
+
 /* A shootdown of nothing: tlb.c interrupts the CPUs whose CR3 is the
  * space's (every other one for an upper-half address) and waits for each
  * to answer; taking the interrupt and IRETQ serialise, so each such CPU's

@@ -275,5 +275,10 @@ type run /bin/touchtest
 key ret
 wait touchtest: ok
 wait burrow>
+# W55-S03: futex calls that wait for nothing beside those that wait (passed on the host's Linux first)
+type run /bin/futextest
+key ret
+wait futextest: ok
+wait burrow>
 type poweroff
 key ret

@@ -29,4 +29,5 @@
 [ktest] quickfill_sparse ok
 [ktest] quickfill_asks_go ok
 [ktest] quickfill_beside_unmap ok
+[ktest] quickfutex ok
 BURROW:KTEST:OK

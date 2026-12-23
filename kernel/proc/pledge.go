@@ -67,6 +67,7 @@ func sysPledgeFn(p *Process, a [6]uint64) (int64, bool) {
 	if e != 0 {
 		return ok(e)
 	}
+	defer p.main.filterChanged() // W55-S03, after the lock (quickfutex.go)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if cur := p.pledge.Load(); setOn && cur != nil && set&^cur.set != 0 {

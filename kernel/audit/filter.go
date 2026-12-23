@@ -41,6 +41,8 @@ type Filter struct {
 	// Resolve, if set, turns a rule's path into the tree's (links
 	// followed) and says whether it is a directory.
 	Resolve func(path string) (string, bool)
+	// Changed, if set, is called after the rules or -e changed (W55-S03).
+	Changed func()
 
 	mu     sync.Mutex // writers
 	off    bool       // -e 0
@@ -188,6 +190,9 @@ func (f *Filter) set(rs []*Rule) {
 	}
 	f.state.Store(s)
 	f.on.Store(!f.off && len(rs) > 0)
+	if f.Changed != nil {
+		f.Changed()
+	}
 }
 
 // Enabled is -e's state: 0, 1 or 2.
