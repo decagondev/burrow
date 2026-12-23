@@ -920,6 +920,13 @@ flowchart LR
 - Symptom: a build that makes some 80,000 requests a second spends most of its kernel time in the nucleus's hand-over: `lapic_send_ipi`, `post_and_wait`, `on_resched`, `thread_block_unlock`, idle CPUs being woken. What the Go kernel then does for the request hardly shows.
 - Root cause: by design (ADR-0003): a system call or first touch stops the user thread, wakes the dispatcher, often on another CPU, and wakes the thread again with the answer; under KVM each such interrupt also leaves the guest. 8.3 million of the 25 million requests are first touches of anonymous memory, 4.6 million are futex calls.
 - Next: fewer requests rather than faster ones: a pool of zeroed frames the nucleus maps itself at a first touch in an area Go has described to it, and the private futex's wait and wake in the nucleus. Either is a wave's slice with an ADR.
+- Measured (W55-S01): first touches answered by the nucleus take 11% off the build, the futex calls that wait for nothing another 10%: 280 s to 220 s on four CPUs, 801 s to 768 s on one.
+
+### BUG-0280: `make go-bench` fails its budgets for warm builds
+- Found: 2026-12-23, W55-S01, on the test box: `hello-warm` takes 4.7 times the host's time (budget 1.5), `kernel-warm` 5.3 times (budget 2.5). The bench is not part of the full suite, so nobody had seen it.
+- Severity: minor (speed; what is built is right).
+- Symptom: a build with nothing to do takes 700 ms against the host's 150. In absolute terms 0.7 and 2.3 s.
+- Root cause: not known. Either the budgets were set on a host whose own figure was slower, or something since W34 made start-up or file checks slower. W55-S04 finds out which before it sets new budgets.
 
 ## Closed
 

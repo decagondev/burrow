@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-23 — W55-S01: fewer requests are worth a fifth of ripgrep's build
+Did:       A prototype, measured and thrown away: the nucleus answers first touches of anonymous memory and the futex calls that wait for nothing. ripgrep's build on four CPUs goes from 280 s to 220 s, the Go kernel's own from 35.5 to 30.5 s; Java's bench does not change, and one CPU gains 4%.
+Surprise:  Of 4.4 million futex calls only 92,000 sleep. The rest wake nobody or find the word already changed, so the queues can stay in Go. The first run showed no gain at all: programs from a login are in a cgroup, and the prototype skipped those.
+Learned:   Count what the calls do before designing for them. The plan had a whole futex queue in the nucleus.
+Next:      W55-S02, first touches for real: the cgroup's limit, the races, the tests.
+Links:     WAVE-55-fewer-requests.md, BUG-0276, BUG-0280
+
 ## 2026-12-23 — BUG-0279: a starved thread's turn was over in microseconds
 Did:       Followed a test that failed only in CI to the scheduler. A busy kernel thread that had waited its 30 ms was picked, then interrupted at once by the next wake-up; its turn now lasts to the next tick, and it gets ten to twenty times the CPU time.
 Surprise:  It looked like GitHub's slow machines. Counting the wait in work done, not in time, showed it was as long on a fast one: 80 to 90 ms on every run, just under the limit.

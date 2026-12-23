@@ -11,20 +11,36 @@ Where we start:
 - Answering `mmap`, `munmap`, `madvise` and a futex's wake on the dispatcher, without its goroutine, gained nothing (BUG-0275). Cheaper answers do not help; fewer questions may.
 
 Design (each part an ADR if S01 says go):
-- **First touches.** Go describes a process's plain anonymous areas to the nucleus and keeps a pool of zeroed frames filled. A first touch inside a described area takes a frame, maps it and returns to the program, and is written to the space's log. Go reads the log before it looks at or changes that space's pages, so its own list is never behind when it matters. Everything else (files, shared memory, copy-on-write, a refused access, an empty pool) is a request as today.
-- **Private futexes.** The nucleus keeps the queues of private futexes, checks the word and puts the thread to sleep, and wakes it, with no request. Shared, PI and requeue calls stay Go's, on the same queues.
+- **First touches.** Go describes a process's plain anonymous areas to the nucleus. A first touch inside a described area takes a zeroed frame, maps it and returns to the program, and is written to the space's log. Go reads the log before it looks at or changes that space's pages, so its own list is never behind when it matters. Everything else (files, shared memory, copy-on-write, a refused access, no frame to spare) is a request as today.
+- **Private futexes** (changed after S01). The nucleus answers the two calls that wait for nothing: a wake nobody waits for, and a wait whose word has already changed. Go keeps every queue and counts its waiters in the shared page.
 - **Policy stays in Go** (ADR-0003, ADR-0012, which turned down moving calls into the nucleus because it would split a policy over two languages). What moves here is mechanism: a frame in a range Go allowed, a sleep on an address. Signals, limits, accounting, `strace`, seccomp and audit must see what they see today; a traced or filtered thread keeps the old path.
 
 Slices:
 
-### [ ] W55-S01 What it is worth
+### [x] W55-S01 What it is worth
 A prototype of the first-touch path, on a branch of the tree not to be kept, and a count of ripgrep's futex calls by kind (a wait that sleeps, a wait refused, a wake with nobody waiting). `make rust-bench`, a Go build and a Java compile before and after, on four CPUs and one. **The wave goes on if ripgrep's build is at least 15% faster**; if not, BUG-0276 gets the numbers and the wave ends here.
 
-### [ ] W55-S02 First touches in the nucleus
-The path as designed, with its ADR: the areas, the pool, the log, the memory cgroup's charge and the out-of-memory path. Proof: ktests for each race (a touch beside `munmap`, `mprotect`, `fork` and an exit), host tests with a fake nucleus, `mincore` and `/proc/<pid>/smaps` as before.
+Done (2026-12-23): **ripgrep's build is 21% faster on four CPUs, so the wave goes on.** The prototype was measured and thrown away.
 
-### [ ] W55-S03 Private futexes in the nucleus
-Wait, wake and their bitsets, timeouts, a signal's `EINTR`, a thread's death and robust lists, with their ADR. Proof: ktests, the futex tests of `ports-smoke`, and Go's, Java's and .NET's own threading tests.
+| On the test box, KVM | W54 | first touches only | and the futex answers that need no wait |
+|---|---|---|---|
+| ripgrep, cold, 4 CPUs | 279-281 s | 249 s | 219 and 221 s |
+| ripgrep, cold, 1 CPU | 801 s | - | 768 s |
+| Go: the kernel, cold, 4 CPUs | 35.5 s | - | 30.5 s |
+| Go: vfs's tests, 4 CPUs | 17.7 s | - | 15.8 s |
+| Java's bench, 4 CPUs | as before | - | as before (startup 82 ms, 81 ms) |
+
+- One run of each unless two figures are given. On one CPU the gain is 4%: what is saved there is a thread switch, not an interrupt to another CPU.
+- Futexes in ripgrep's build: 92,000 waits that sleep, 1.0 million refused because the word had changed, 3.3 million wakes with nobody waiting. The nucleus can answer the last two from memory; a wait that sleeps is 2% of the calls and stays Go's, which makes S03 much smaller.
+- What changed in the design: no pool of frames (the nucleus allocates them itself, with the reserve it keeps for the kernel), and one owner word in a page shared by both sides in place of a lock in the nucleus. Go holds it with `Mem`'s lock and reads the log as it takes it, so no caller changes.
+- What the prototype got wrong, for S02 and S03: it ignored a memory cgroup's limit (`cgtest: memory` failed, `ports-smoke`; 12 of 14 jobs passed), and it answered traced, filtered and audited threads' futex calls itself.
+- Found on the way: `make go-bench` fails its budgets for warm builds (4.7 against 1.5 times, 5.3 against 2.5) with and without the prototype: BUG-0280.
+
+### [ ] W55-S02 First touches in the nucleus
+The path as designed, with its ADR: the areas, the log, the memory cgroup's charge and the out-of-memory path. Proof: ktests for each race (a touch beside `munmap`, `mprotect`, `fork` and an exit), host tests with a fake nucleus, `mincore` and `/proc/<pid>/smaps` as before.
+
+### [ ] W55-S03 Futex calls that wait for nothing
+A private wake with nobody waiting and a private wait whose word has changed (and their bitset forms), with the errors Go gives; the waiters' count kept right through a requeue, a timeout, a signal, a robust list and a thread's death. In S02's ADR. Proof: ktests, the futex tests of `ports-smoke`, and Go's, Java's and .NET's own threading tests.
 
 ### [ ] W55-S04 M55
 `make rust-bench`'s and the other benches' budgets set from new measurements, ARCHITECTURE.md, NUCLEUS_ABI.md, the full suite, the wave's end.
