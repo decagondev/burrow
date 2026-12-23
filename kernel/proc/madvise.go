@@ -12,10 +12,7 @@ package proc
 // transparent huge pages and no merging. Must never fail a hint Linux takes.
 // Docs: docs/04-plan/waves/WAVE-44-runtime-groundwork.md (S03).
 
-import (
-	"sort"
-	"syscall"
-)
+import "syscall"
 
 const (
 	madvNormal = iota
@@ -107,17 +104,7 @@ func (m *Mem) populate(va, n uint64, write bool) int64 {
 func (m *Mem) adviseAreas(lo, hi uint64, set func(*area)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var inside []area
-	for _, a := range m.areas {
-		if a.end > lo && a.start < hi {
-			part := a.slice(max(a.start, lo), min(a.end, hi))
-			set(&part)
-			inside = append(inside, part)
-		}
-	}
-	m.areas = append(m.areasWithout(lo, hi), inside...) // hold once (BUG-0199)
-	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
-	m.holdAreasLocked()
+	m.changeAreasLocked(lo, hi, set)
 }
 
 // forkAreasLocked is the child's areas: every one but MADV_DONTFORK's.

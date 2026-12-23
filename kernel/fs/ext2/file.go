@@ -106,6 +106,36 @@ func (f *file) CachedPage(off int64) (*pagecache.Cache, uint64, error) {
 	return c, pa, err
 }
 
+// CachedRun pins the pages from off on that the page cache has already
+// (BUG-0275; pagecache.PinPresent). Without wait it gives nil rather than
+// read the inode again after a change on the volume.
+func (f *file) CachedRun(off int64, pas []uint64, wait bool) *pagecache.Cache {
+	c := f.fsys.cache
+	if c == nil {
+		return nil
+	}
+	var in *inode
+	var gen pagecache.Gen
+	if wait {
+		in, _, gen = f.state()
+	} else {
+		if !f.mu.TryLock() {
+			return nil
+		}
+		fresh := f.fsys.changes.Load() == f.seen
+		in, gen = f.in, f.gen
+		f.mu.Unlock()
+		if !fresh {
+			return nil
+		}
+	}
+	if !in.isReg() {
+		return nil
+	}
+	c.PinPresent(f.fsys.cacheFile(in), gen, in.size, off, pas)
+	return c
+}
+
 // readerAt is a block map as an io.ReaderAt, the page cache's source.
 type readerAt struct{ m *blockMap }
 

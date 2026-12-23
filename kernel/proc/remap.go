@@ -8,10 +8,7 @@ package proc
 // address. Never duplicates a mapping (old size 0 is EINVAL: there is no
 // shared memory to duplicate). Docs: POSIX_COVERAGE.md.
 
-import (
-	"sort"
-	"syscall"
-)
+import "syscall"
 
 const (
 	mremapMaymove = 1
@@ -40,24 +37,19 @@ func (m *Mem) extend(end, n uint64) {
 	if !ok {
 		tail.file = nil
 	}
-	m.areas = append(m.areas, tail)
-	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
-	m.holdAreasLocked()
+	m.replaceAreasLocked(end, end+n, tail)
 }
 
 // move shifts [from, from+n) to [to, to+n): areas and backed pages (m.mu held).
 func (m *Mem) move(from, to, n uint64) error {
-	var moved []area
-	for _, a := range m.areas {
-		if a.end > from && a.start < from+n {
-			s := a.slice(max(a.start, from), min(a.end, from+n))
-			s.start, s.end = s.start-from+to, s.end-from+to
-			moved = append(moved, s)
-		}
+	moved := m.areaPartsLocked(from, from+n)
+	for i := range moved {
+		moved[i].start, moved[i].end = moved[i].start-from+to, moved[i].end-from+to
 	}
-	m.areas = append(m.areasWithout(from, from+n), moved...) // hold once (BUG-0199)
-	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
-	m.holdAreasLocked()
+	out := m.spliceAreasLocked(from, from+n)
+	if in := m.spliceAreasLocked(to, to+n, moved...); out || in {
+		m.holdAreasLocked() // once, after both (BUG-0199)
+	}
 	for p := from; p < from+n; p += PageSize {
 		pg, ok := m.pages[p]
 		if !ok {

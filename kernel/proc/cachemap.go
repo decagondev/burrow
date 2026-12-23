@@ -81,3 +81,58 @@ func (m *Mem) copyCachedLocked(va uint64, pg page) (page, error) {
 	pg.cache.Unpin(pg.pa)
 	return own, nil
 }
+
+// presentPager is a file that can also say which of its pages from off on
+// the page cache has already (ext2's and FAT's files): it pins those, puts
+// their frames in pas and 0 for the others, and reads nothing. wait false:
+// the caller may not wait either, and nil is a fine answer.
+type presentPager interface {
+	CachedRun(off int64, pas []uint64, wait bool) *pagecache.Cache
+}
+
+// mapPresentLocked maps the pages of p's fault-around window that the page
+// cache has already and that are not backed yet, in one call (BUG-0275:
+// rustc touches thousands of pages of its 300 MB library at every start, a
+// fault each; Linux maps the cached ones around a fault, too). Nothing is
+// read for it, so a program that looks at a little of many files pays for
+// no more than before. It says whether p itself is mapped now (m.mu held).
+func (m *Mem) mapPresentLocked(p uint64, a area, wait bool) bool {
+	pp, ok := a.file.(presentPager)
+	if !ok || a.off%PageSize != 0 {
+		return false
+	}
+	lo := max(a.start, p&^(faultAround-1))
+	hi := min(a.end, p&^(faultAround-1)+faultAround)
+	var frames [faultAround / PageSize]uint64
+	pas := frames[:(hi-lo)/PageSize]
+	c := pp.CachedRun(a.off+int64(lo-a.start), pas, wait)
+	if c == nil {
+		return false
+	}
+	var room [faultAround / PageSize]MapEntry
+	entries := room[:0]
+	pg := page{prot: a.prot, cow: true, cache: c}
+	for i, pa := range pas {
+		va := lo + uint64(i)*PageSize
+		if pa == 0 {
+			continue
+		}
+		if _, backed := m.pages[va]; backed {
+			c.Unpin(pa)
+			continue
+		}
+		entries = append(entries, MapEntry{VA: va, PA: pa, Prot: uint64(pg.hwProt())})
+	}
+	if len(entries) > 0 && m.mapEntriesLocked(entries) != nil {
+		for _, e := range entries {
+			c.Unpin(e.PA)
+		}
+		return false
+	}
+	for _, e := range entries {
+		pg.pa = e.PA
+		m.pages[e.VA] = pg
+	}
+	_, backed := m.pages[p]
+	return backed
+}

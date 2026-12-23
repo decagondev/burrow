@@ -10,8 +10,9 @@ package proc
 // touch of a page in a plain anonymous area (no file, no shared object, not
 // a program's segment) that allows the access, or (W36-S03, BUG-0105) a
 // write to a copy-on-write page, which only copies memory already there.
-// Anything else (a busy lock, a file or shared page's first touch, a
-// refused access, no frame left) is declined and handled by its own
+// BUG-0275: so does a file's page the page cache already holds, if the file
+// system can say so at once. Anything else (a busy lock, a file page to read,
+// a shared page's first touch, a refused access, no frame left) is declined and handled by its own
 // goroutine as before, which decides the outcome again from the start. Docs:
 // docs/04-plan/waves/WAVE-36-bare-metal-speed.md.
 
@@ -59,7 +60,13 @@ func (m *Mem) quickFill(va uint64, write bool) bool {
 		return true
 	}
 	a, ok := m.areaAt(va)
-	if !ok || !a.plainAnon() || write && a.prot&ProtWrite == 0 {
+	if !ok || a.none || write && a.prot&ProtWrite == 0 {
+		return false
+	}
+	if a.file != nil { // BUG-0275: a page the page cache has already (cachemap.go)
+		return m.mapPresentLocked(p, a, false)
+	}
+	if !a.plainAnon() {
 		return false
 	}
 	return m.fillAnonLocked(p, a) == nil // anonaround.go: a window when sequential

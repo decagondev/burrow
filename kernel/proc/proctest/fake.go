@@ -24,6 +24,7 @@ type Fake struct {
 	nextTID    uint64
 	reqs       chan proc.Request
 	batchCalls int                         // Protect and MapBatch calls (W18-S06)
+	unmapCalls int                         // Unmap calls (BUG-0275)
 	killCalls  map[uint64]int              // Kill calls per thread, ESRCH ones too (BUG-0023)
 	times      map[uint64][2]time.Duration // SetTimes: user and system per thread (W23-S02)
 	barriers   []uint64                    // Barrier calls' spaces (W44-S03, barrier.go)
@@ -162,9 +163,17 @@ func (f *Fake) BatchCalls() int {
 	return f.batchCalls
 }
 
+// UnmapCalls is how many Unmap calls were made (tests).
+func (f *Fake) UnmapCalls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.unmapCalls
+}
+
 func (f *Fake) Unmap(as, va, n uint64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.unmapCalls++
 	s := f.spaces[as]
 	for off := uint64(0); off < n; off += proc.PageSize {
 		if _, ok := s[va+off]; !ok {

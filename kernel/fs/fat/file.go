@@ -70,6 +70,17 @@ func (f *file) CachedPage(off int64) (*pagecache.Cache, uint64, error) {
 	return c, pa, err
 }
 
+// CachedRun pins the pages from off on that the page cache has already
+// (BUG-0275; pagecache.PinPresent); it never waits.
+func (f *file) CachedRun(off int64, pas []uint64, _ bool) *pagecache.Cache {
+	c := f.fsys.cache
+	if c == nil || f.e.first == 0 {
+		return nil
+	}
+	c.PinPresent(f.fsys.cacheFile(f.e), f.gen, f.e.size, off, pas)
+	return c
+}
+
 // diskReader is a file's reads from the disk, the page cache's source.
 type diskReader struct{ f *file }
 

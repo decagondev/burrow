@@ -58,6 +58,29 @@ func (c *Cache) Pin(f File, g Gen, src io.ReaderAt, size, off int64) (uint64, er
 	}
 }
 
+// PinPresent pins the pages of f from off on that are in the cache already,
+// one for each of pas: its frame, or 0 (BUG-0275: fault-around). Reads
+// nothing and waits for no fill.
+func (c *Cache) PinPresent(f File, g Gen, size, off int64, pas []uint64) {
+	clear(pas)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.files[f]
+	if s == nil || off%PageBytes != 0 || off < 0 || c.genLocked(f) != g {
+		return
+	}
+	for i := range pas {
+		at := off + int64(i)*PageBytes
+		if at >= size {
+			return
+		}
+		if pg := s.pages[at/PageBytes]; pg != nil && pg.ok {
+			c.pinLocked(pg)
+			pas[i] = pg.pa
+		}
+	}
+}
+
 func (c *Cache) pinLocked(pg *page) {
 	if pg.pins == 0 {
 		if pg.elem != nil {

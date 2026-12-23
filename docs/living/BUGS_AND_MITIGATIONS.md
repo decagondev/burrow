@@ -914,7 +914,30 @@ flowchart LR
 - Mitigation: `python-smoke` runs its files one at a time (`-j1`) again, and the two cases are in `tests/py/skips.txt`.
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
+### BUG-0276: a program's request to the kernel costs a hand-over between threads
+- Found: 2026-12-23, W54, after BUG-0274 and 0275: ripgrep's build still takes 3.8 times the host's (about 290 s against 77 s on four CPUs).
+- Severity: minor (speed; everything passes).
+- Symptom: a build that makes some 80,000 requests a second spends most of its kernel time in the nucleus's hand-over: `lapic_send_ipi`, `post_and_wait`, `on_resched`, `thread_block_unlock`, idle CPUs being woken. What the Go kernel then does for the request hardly shows.
+- Root cause: by design (ADR-0003): a system call or first touch stops the user thread, wakes the dispatcher, often on another CPU, and wakes the thread again with the answer; under KVM each such interrupt also leaves the guest. 8.3 million of the 25 million requests are first touches of anonymous memory, 4.6 million are futex calls.
+- Next: fewer requests rather than faster ones: a pool of zeroed frames the nucleus maps itself at a first touch in an area Go has described to it, and the private futex's wait and wake in the nucleus. Either is a wave's slice with an ADR.
+
 ## Closed
+
+### BUG-0275: letting pages go interrupted the other CPUs once a page, and a cached library was mapped a page a fault
+- Found: 2026-12-23, W54, reading the memory paths after BUG-0274: building ripgrep makes 25 million requests in five minutes, 3 million `munmap`, 3 million `madvise` and 1.4 million first touches of a mapped file among them.
+- Severity: minor (speed only).
+- Root cause: `munmap` and `MADV_DONTNEED` called the nucleus for each page, and each call shoots the page down on every CPU that may hold it. A first touch of a file mapping mapped that one page, though the page cache held its neighbours; only a program's own segments were mapped in windows (W18-S02), and rustc maps a 300 MB library with `mmap`.
+- Fix: `dropPagesLocked` (`kernel/proc/mem.go`) lets a run of neighbours go in one call. `mapPresentLocked` (`cachemap.go`) maps the pages of the 64 KiB window the cache already holds, reading none, as Linux does; ext2 and FAT files say which (`CachedRun`, `pagecache.PinPresent`), and such a fault is answered on the dispatcher when the file can say so without waiting.
+- Regression: `TestBUG0275*` in `kernel/proc/runs_test.go` and `kernel/fs/ext2/cachedrun_test.go`. ripgrep's build took 302 s with file pages mapped one at a time and 287-292 s with windows.
+- Tried and left out: answering `mmap`, `munmap`, `madvise` and a futex's wake on the dispatcher (287 s without, 290-292 s with: nothing). Filling a small new mapping at once gave 11% (261 s), but `mincore` then says a program touched memory it did not.
+
+### BUG-0274: every change to a process's memory copied the whole list of its areas
+- Found: 2026-12-23, W54-S04: ripgrep's build took 473 s on Burrow and 77 s on the host with as many CPUs, though a Go build takes about twice the host's time.
+- Severity: major (a program with many mappings spent most of the machine on the kernel's garbage collector).
+- Root cause: `mmap`, `munmap`, `mprotect`, `madvise` and `mremap` each built a new list of all areas, sorted it, and recounted every shared object it holds in two new maps. An `munmap` and an `mmap` beside 4,000 areas allocated 3.5 MB. rustc's allocator (musl's) maps and unmaps small blocks all the time. A profile of the four CPUs had the Go kernel's collector and these copies at the top, with 22% of the time in programs.
+- Fix: `kernel/proc/areaedit.go` alone changes the list: a binary search, a splice in place, a recount only when an area that can hold an object came or went. Anonymous neighbours alike in everything become one area, as Linux merges them; `/proc/<pid>/maps` names the area that overlaps the heap `[heap]`, as Linux does.
+- Regression: `TestBUG0274*` in `kernel/proc/areaedit_test.go`: the pair of calls allocates under 4 KiB beside 4,000 areas (3,521,586 bytes before), neighbours merge, and 20,000 random changes agree with a page-by-page model. The build went from 473 s to about 300 s, its binary the same.
+- Lesson: the first suspect (the library's page faults) was the smaller half. Sample the CPUs first: QEMU's monitor (`info registers -a`) and the kernel's own function table are profiler enough.
 
 ### BUG-0273: a busy kernel thread kept a wake-up's priority for as long as anything woke beside it
 - Found: 2026-12-22, the cleanup slice's reruns: `go-kernel-tests` on one CPU failed `selftest.TestRunOnHost` three times in 11 runs, two of them alone on a quiet host (`sleep: round 2 slept 80.003367ms twice over, want 10ms..60ms`; also 70.0 and 90.0 ms). BUG-0099's sightings were put down to the host pausing the guest, but these times are whole 10 ms turns, which a pause would not give.

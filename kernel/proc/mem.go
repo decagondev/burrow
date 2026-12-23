@@ -160,17 +160,29 @@ func (m *Mem) unmapPageLocked(va uint64, pg page) error {
 }
 
 func (m *Mem) unmapLocked(va, n uint64) error {
-	m.cutAreas(pageDown(va), pageUp(va+n))
-	for _, p := range m.pagesIn(va, va+n) {
-		pg, ok := m.pages[p]
-		if !ok {
-			continue
+	m.replaceAreasLocked(pageDown(va), pageUp(va+n))
+	return m.dropPagesLocked(m.pagesIn(va, va+n))
+}
+
+// dropPagesLocked unmaps the backed pages vas (ascending) and lets their
+// frames go, a run of neighbours in one call to the nucleus (BUG-0275: a
+// call a page interrupts every other CPU of the process once a page).
+func (m *Mem) dropPagesLocked(vas []uint64) error {
+	for i := 0; i < len(vas); {
+		none := m.pages[vas[i]].none // PROT_NONE: nothing mapped (W38-S05)
+		j := i + 1
+		for j < len(vas) && vas[j] == vas[j-1]+PageSize && m.pages[vas[j]].none == none {
+			j++
 		}
-		if err := m.unmapPageLocked(p, pg); err != nil {
-			return err
+		if !none {
+			if err := m.nu.Unmap(m.as, vas[i], uint64(j-i)*PageSize); err != nil {
+				return err
+			}
 		}
-		m.releaseLocked(pg)
-		delete(m.pages, p)
+		for ; i < j; i++ {
+			m.releaseLocked(m.pages[vas[i]])
+			delete(m.pages, vas[i])
+		}
 	}
 	return nil
 }

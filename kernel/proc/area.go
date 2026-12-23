@@ -6,7 +6,8 @@ package proc
 // area (answered, the thread resumes) or the kernel copying in or out of
 // it. PROT_NONE areas get no frames: touching them is SIGSEGV. The Go
 // runtime reserves hundreds of MiB it never touches; this is why that
-// works. Areas never overlap and are kept sorted; m.mu guards them.
+// works. Areas never overlap and are kept sorted; m.mu guards them, and
+// areaedit.go alone changes them.
 //
 // An area may have a backing file (W14-S05, mmap of files): its pages
 // fill from the file instead of with zeros, and what lies past the end of
@@ -20,7 +21,6 @@ package proc
 import (
 	"errors"
 	"io"
-	"sort"
 )
 
 // area is [start, end) of lazily backed memory.
@@ -82,44 +82,13 @@ func (m *Mem) reserve(a area) error {
 	if m.overLimitLocked(va, a.end) { // W46-S04: RLIMIT_AS (aslimit.go)
 		return errAS
 	}
-	m.cutAreas(va, a.end)
-	m.areas = append(m.areas, a)
-	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
-	m.holdAreasLocked() // BUG-0039: the new area holds its object
+	m.replaceAreasLocked(va, a.end, a) // BUG-0039: the new area holds its object
 	return nil
-}
-
-// cutAreas removes [lo, hi) from every area, splitting where needed (m.mu held).
-func (m *Mem) cutAreas(lo, hi uint64) {
-	m.areas = m.areasWithout(lo, hi)
-	m.holdAreasLocked() // BUG-0039: an object no area maps any more is let go
-}
-
-// areasWithout is m's areas with [lo, hi) removed, holding nothing yet: a
-// caller putting changed parts back (reprotect, adviseAreas, move) holds
-// once after, or an object its untouched parts alone map would be let go
-// and written back in between, and the parts would map a dead object
-// (BUG-0199: .NET's madvise(MADV_DONTFORK) on a fresh shared mapping).
-func (m *Mem) areasWithout(lo, hi uint64) []area {
-	var out []area
-	for _, a := range m.areas {
-		if a.end <= lo || a.start >= hi {
-			out = append(out, a)
-			continue
-		}
-		if a.start < lo {
-			out = append(out, a.slice(a.start, lo))
-		}
-		if a.end > hi {
-			out = append(out, a.slice(hi, a.end))
-		}
-	}
-	return out
 }
 
 // areaAt is the area holding va (m.mu held).
 func (m *Mem) areaAt(va uint64) (area, bool) {
-	i := sort.Search(len(m.areas), func(i int) bool { return m.areas[i].end > va })
+	i := m.firstAreaLocked(va)
 	if i < len(m.areas) && m.areas[i].start <= va {
 		return m.areas[i], true
 	}
@@ -129,17 +98,7 @@ func (m *Mem) areaAt(va uint64) (area, bool) {
 // reprotect sets prot on the areas inside [lo, hi), splitting at the edges
 // (m.mu held).
 func (m *Mem) reprotect(lo, hi uint64, prot Prot, none bool) {
-	var inside []area
-	for _, a := range m.areas {
-		if a.end > lo && a.start < hi {
-			part := a.slice(max(a.start, lo), min(a.end, hi))
-			part.prot, part.none = prot, none
-			inside = append(inside, part)
-		}
-	}
-	m.areas = append(m.areasWithout(lo, hi), inside...)
-	sort.Slice(m.areas, func(i, j int) bool { return m.areas[i].start < m.areas[j].start })
-	m.holdAreasLocked()
+	m.changeAreasLocked(lo, hi, func(a *area) { a.prot, a.none = prot, none })
 }
 
 // fillLocked backs page p of an accessible area with a frame: zeroed, or
@@ -166,6 +125,7 @@ func (m *Mem) fillLocked(p uint64, a area) (page, error) {
 	}
 	if a.file != nil {
 		if pg, ok := m.mapCachedLocked(p, a); ok { // W33-S02: the cache's own frame
+			m.mapPresentLocked(p, a, true) // BUG-0275: and its neighbours already there
 			return pg, nil
 		}
 	}
@@ -363,14 +323,20 @@ func (e *fileError) Error() string { return "proc: mapped file: " + e.err.Error(
 func (m *Mem) Zero(va, n uint64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	var drop, rest []uint64
 	for _, p := range m.pagesIn(va, va+n) {
+		if _, inArea := m.areaAt(p); inArea && !m.pages[p].device {
+			drop = append(drop, p)
+		} else {
+			rest = append(rest, p)
+		}
+	}
+	if m.dropPagesLocked(drop) != nil {
+		rest = append(rest, drop...) // what is still there is cleared
+	}
+	for _, p := range rest {
 		pg, ok := m.pages[p]
 		if !ok || pg.device {
-			continue
-		}
-		if _, inArea := m.areaAt(p); inArea && m.unmapPageLocked(p, pg) == nil {
-			m.releaseLocked(pg)
-			delete(m.pages, p)
 			continue
 		}
 		if pg.cow { // clearing a shared frame would clear it for its other owners
