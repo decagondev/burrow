@@ -2154,6 +2154,9 @@ rust-smoke:
 		$(MAKE) --no-print-directory rust-smoke-run; \
 	else echo "RUST SMOKE SKIP (make busybox gcc runtimes rust rust-crates builds what it needs)"; fi
 rust-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/rust-data.img $(BUILD)/gcc-data.img $(BUILD)/rust-tests.img tests/go/compare.py scripts/rust-host.sh tests/smoke/rust.sh tests/smoke/crate-registry.py
+	@MAKEFLAGS=k scripts/rust-host.sh $(BUILD) sh -c 'test -z "$${MAKEFLAGS+set}"' \
+		&& echo "BUG-0277 PASS (the host's Rust builds see none of make's flags)" \
+		|| { echo "RUST SMOKE FAIL: BUG-0277, make's flags reach the host's Rust builds"; exit 1; }
 	$(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/rust-test-root.img 2G
 	MEM=$(RUST_SMOKE_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(RUST_SMOKE_DRIVES) $(FIXED_RTC)" \
 		tests/smoke/rust.sh $(BUILD) $(RUST_CACHE)/registry $(BUILD)/go-unix.img 1800

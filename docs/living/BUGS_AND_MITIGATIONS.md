@@ -207,7 +207,7 @@ flowchart LR
 - Severity: major (every wake-up from an interrupt on an idle CPU with no other idle CPU free: disks, network, input).
 - Root cause: `sched_kick` (`nucleus/sched.c`) tells another idle CPU about a woken thread, never the CPU it runs on ("its own idle loop finds t"). But an interrupt that arrives while that CPU's idle loop polls for a kick (`idle_wait`, 200 us) returns into the poll, which looks only at its `kicked` flag; when no other CPU was idle the woken thread waited until the poll ended, the CPU halted, and the next interrupt, the 1 ms tick, came.
 - Fix: `sched_kick` sets its own CPU's `kicked` flag when that CPU is idle and may run the thread, so its idle loop looks again at once, with no IPI; only when the flag was not already set, so when CPU 0's tick wakes several sleepers the others still go to other idle CPUs (the first try kept them all on CPU 0, and `uefi-ktest`'s `smp_migration` on four CPUs failed: no mover ever changed CPU).
-- Regression: as BUG-0197's (with either fix alone virtio's median stayed at 1,001 us); the ktests' `sched` and `smp` suites (`smp_migration`) in `make test`, under SeaBIOS and OVMF.
+- Regression: as BUG-0197's (with either fix alone virtio's median stayed at 1,001 us); the ktests' `sched` and `smp` suites in `make test`, under SeaBIOS and OVMF (`smp_migration` no longer watches for this: BUG-0278).
 
 ### BUG-0195: readlinkat with an empty name did not read an O_PATH descriptor's link
 - Found: 2026-12-09, W46-S05: diffutils' `no-dereference` test; `diff -r --no-dereference` said "No such file or directory" for every symbolic link in the trees where the host's says "Symbolic links 'a' -> 'x' and 'b' -> 'y' differ".
@@ -922,6 +922,21 @@ flowchart LR
 - Next: fewer requests rather than faster ones: a pool of zeroed frames the nucleus maps itself at a first touch in an area Go has described to it, and the private futex's wait and wake in the nucleus. Either is a wave's slice with an ADR.
 
 ## Closed
+
+### BUG-0278: the `smp_migration` ktest passed only if another CPU happened to be quick
+- Found: 2026-12-23, W54's full suite: `ktest` on four CPUs, `moved > 0`. Repeated alone, about one run in six failed, on an idle host as on a busy one, and 7 of 60 with the scheduler from before BUG-0273.
+- Severity: minor (the test only).
+- Root cause: the test's four threads slept a millisecond and then ran for a few microseconds, and it wanted one of them to have changed CPU by itself. In the failing runs all four stayed on CPU 0, whose tick wakes them: it could finish all four before a halted CPU had taken its interrupt. No wake-up is lost: given half a millisecond of work each, the four took exactly a quarter of the turns on CPU 0 in 60 runs of 60.
+- Fix: each thread is now sent to every CPU in turn (`pin_cpu`, then a sleep) and must wake there with its own FS base and xmm0, so the moves the test is about happen in every run.
+- Regression: `smp_migration` itself; 100 runs, 40 of them beside twelve busy loops, without a failure of it.
+- Tried and left out: a test that the threads spread by themselves. It passed with BUG-0196's faulty first fix put back, since the other CPUs' own ticks fetch the threads, and failed on a host with no CPU to spare.
+
+### BUG-0277: the suite's first step could not build ripgrep on the host
+- Found: 2026-12-23, W54's full suite: "some prerequisites did not build", for `build/rust-rg-host.txt` and `build/rust-rt-host.txt`, though the jobs that need them passed.
+- Severity: minor (the test tools only; each job made its file again itself, so no result was wrong).
+- Root cause: `tests/parallel.py` builds the prerequisites with `make -k`. The flag reached cargo in `MAKEFLAGS`, and jemalloc's build script put its own flags in front of it for the `make` it runs, where a bare `k` is a target: "No rule to make target 'k'".
+- Fix: `scripts/rust-host.sh` unsets make's variables, so a build on the host is the same whoever starts it.
+- Regression: the `BUG-0277` line of `make rust-smoke`, which runs `rust-host.sh` with `MAKEFLAGS=k`.
 
 ### BUG-0275: letting pages go interrupted the other CPUs once a page, and a cached library was mapped a page a fault
 - Found: 2026-12-23, W54, reading the memory paths after BUG-0274: building ripgrep makes 25 million requests in five minutes, 3 million `munmap`, 3 million `madvise` and 1.4 million first touches of a mapped file among them.

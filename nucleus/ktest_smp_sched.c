@@ -4,6 +4,7 @@
  * keeps its FS base and its SSE registers (PIT-22's list, per CPU). */
 #include "ktest.h"
 #include "sched.h"
+#include "sched_priv.h"
 #include "smp.h"
 #include "percpu.h"
 #include "futex.h"
@@ -86,28 +87,31 @@ static void mover(void *arg) {
     thread_set_fs_base(thread_current(), fs);
     ktest_set_xmm0(xmm);
     for (uint32_t i = 0; i < MOVER_STEPS; i++) {
-        if (i % 4 == 0) thread_sleep_ns(1000000);   /* woken by CPU 0's tick, run anywhere */
-        else thread_yield();
-        g_mover_cpus[k] |= 1ull << this_cpu()->index;
+        uint32_t cpu = (k + i / 4) % smp_cpu_count();
+        if (i % 4 == 0) {
+            thread_current()->pin_cpu = (int)cpu;   /* the wake-up must bring it there */
+            thread_sleep_ns(1000000);
+        } else thread_yield();
+        if (this_cpu()->index != cpu) return;
+        g_mover_cpus[k] |= 1ull << cpu;
         if (rdmsr(MSR_FS_BASE) != fs || ktest_get_xmm0() != xmm) return;
     }
     g_mover_ok[k] = 1;
 }
 
-/* Threads that sleep and yield move between CPUs, and each keeps its own
- * FS base and xmm0 wherever it lands. */
+/* Threads sent round every CPU, one after another, each keep their own FS
+ * base and xmm0 wherever they are. They are sent (BUG-0278): left to
+ * themselves, CPU 0 could run all their short turns before another woke. */
 int kt_smp_migration(void) {
     struct thread *t[MOVERS];
     for (uint32_t k = 0; k < MOVERS; k++) g_mover_cpus[k] = 0, g_mover_ok[k] = 0;
     for (uint32_t k = 0; k < MOVERS; k++)
         KT_CHECK((t[k] = thread_create("mover", mover, (void *)(uintptr_t)k)) != 0);
     for (uint32_t k = 0; k < MOVERS; k++) thread_join(t[k]);
-    uint32_t moved = 0;
     for (uint32_t k = 0; k < MOVERS; k++) {
         KT_CHECK(g_mover_ok[k]);
-        if (popcount64(g_mover_cpus[k]) > 1) moved++;
+        KT_CHECK(smp_cpu_count() > 1 && g_mover_cpus[k] == all_cpus());
     }
-    KT_CHECK(moved > 0);
     KT_CHECK(rdmsr(MSR_FS_BASE) == 0);      /* main's own FS base is back */
     return 0;
 }
