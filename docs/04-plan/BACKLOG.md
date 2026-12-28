@@ -519,7 +519,7 @@ Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine 
 - [ ] E56.F02 As a user, I want KeePassXC on the Qt stack opening `.kdbx` databases, with its clipboard cleared after a delay, so that the same password file works on Burrow and my other machines.
 
 ## E57 Printing
-*Exit: documents print from the command line and the desktop's programs to a network printer.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 2 slices]
+*Exit: documents print from the command line and the desktop's programs to a network printer.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 2 slices]
 
 - [ ] E57.F01 As a user, I want CUPS as an svc service with driverless printing (IPP Everywhere and AirPrint printers found or named by address; `lp`, `lpstat`, its web page), checked against a virtual IPP printer on the host (`ippeveprinter`) that keeps what it is sent, so that printing works with no drivers.
 - [ ] E57.F02 As a user, I want printing from GTK programs (gedit, the E50 and E52 programs), MuPDF and Qt, so that every program's Print reaches the printer.
@@ -553,13 +553,13 @@ Why: each port today is a whole data disk built on the host; updating one means 
 - [ ] E60.F03 As a user, I want a smoke that installs, upgrades (a newer version from the repository) and removes packages, refuses a badly signed one, and leaves `e2fsck` clean, so that the route is held.
 
 ## E61 exFAT and NTFS
-*Exit: USB sticks, SD cards and Windows disks mount natively: exFAT read and write, NTFS read.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 2 slices; native, not through E54's FUSE]
+*Exit: USB sticks, SD cards and Windows disks mount natively: exFAT read and write, NTFS read.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 2 slices; native, not through E54's FUSE]
 
 - [ ] E61.F01 As a user, I want `kernel/fs/exfat` (allocation bitmap, up-case table, directory entry sets with their checksums, the FAT only for fragmented files) reading and writing, tested against `mkfs.exfat` and `fsck.exfat` as FAT32 is against dosfstools, and mounted by label like FAT and ext2, so that today's sticks and cards work.
 - [ ] E61.F02 As a user, I want `kernel/fs/ntfs` read-only (the MFT, resident and non-resident attributes, runlists, compressed files read, directories' B+ trees), tested against volumes `mkntfs` and `ntfs-3g` make, so that Windows disks can be read.
 
 ## E62 WireGuard and other VPNs
-*Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 1 slice]
+*Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1 slice]
 
 - [ ] E62.F01 As a user, I want `wireguard-go` and `wg` (Go, cross-built) over `/dev/net/tun` (W41), configured by `wg-quick`'s file through busybox `ip`, checked against a WireGuard peer on the host in the smoke, so that my home or work network is reachable.
 - [ ] E62.F02 As a user, I want OpenVPN over the ported OpenSSL on the same tun device, so that networks that only speak OpenVPN are reachable too.
@@ -578,17 +578,17 @@ Why: each port today is a whole data disk built on the host; updating one means 
 - [x] E64.F02 As a user, I want `logrotate` (static for musl) run daily by cron over syslogd's and the services' logs, so that the root never fills with old logs.
 
 ## E65 Fonts, Unicode and locales
-*Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 1-2 slices]
+*Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1-2 slices]
 
 - [ ] E65.F01 As a user, I want Noto (Sans, Serif, Mono, CJK as an option) and Noto Color Emoji on the GTK disk with fontconfig's fallbacks, and colour emoji in GTK, Qt and st (Xft with colour glyphs), so that every page and message shows its text.
 - [ ] E65.F02 As a user, I want UTF-8 locales (musl's `LANG`, `LC_*` and its locale files for messages), set by `mkroot.py` and the login, so that programs speak UTF-8 and other languages where they can.
 - [ ] E65.F03 As a user, I want dead keys and Compose on the console and in X, and other keyboard layouts (`loadkeys`-style maps on the console, xkb in X), so that I can type in other languages.
 
 ## E66 Remote access into Burrow
-*Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [after W55, in one wave of everyday pieces (the user, 2026-12-23); about 1-2 slices; the reverse of E44]
+*Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1-2 slices; the reverse of E44]
 
-- [ ] E66.F01 As a user, I want `x11vnc` sharing the running X session and TigerVNC's `Xvnc` as a headless session, as svc services behind a password, so that a test PC without a monitor shows its desktop.
-- [ ] E66.F02 As a user, I want `xrdp` serving a Burrow dwm session to Windows' Remote Desktop Connection (and to E44's FreeRDP in the smoke), so that I reach Burrow from Windows with the client I already use.
+- [ ] E66.F01 As a user, I want `x11vnc` sharing the running X session, and a headless one (planned in W56 over Xvfb, in place of TigerVNC's `Xvnc`), as svc services behind a password, so that a test PC without a monitor shows its desktop.
+- [ ] E66.F02 As a user, I want an RDP server (planned in W56 as FreeRDP's own shadow server, built since W49, in place of `xrdp`) serving a Burrow dwm session to Windows' Remote Desktop Connection (and to E44's FreeRDP in the smoke), so that I reach Burrow from Windows with the client I already use.
 
 ## E67 A WebKit browser
 *Exit: a modern browser engine renders today's sites on Burrow's desktop, with JavaScript.* [unscheduled (the user, 2026-12-13); about 4-6 slices; an alternative to porting Firefox, needing no Rust]

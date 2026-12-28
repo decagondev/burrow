@@ -2572,6 +2572,12 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-225 | W55 | The nucleus gives a frame to a page being unmapped | done in W55-S02: one owner word shuts it out while Go holds the lock, and ranges are cut before pages go; ktest `quickfill_beside_unmap` |
 | PIT-226 | W55 | A wake-up is lost between a queue in the nucleus and one in Go | avoided in W55-S03: there is one queue, Go's; a waiter is counted before its word is read (`futextest`) |
 | PIT-227 | W55 | The gain is there only under KVM, where an interrupt to another CPU leaves the guest | open: 4% on one CPU, 21% on four; not measured on a real PC |
+| PIT-228 | W56 | An exFAT file kept as one run has no FAT chain; growing out of the run loses its data if the mark goes first | open (S03): the chain is written before the mark is cleared, and a power-cut test |
+| PIT-229 | W56 | NTFS compression has no maker on our machines, so the reader is never tested on it | open (S04): a small fixture made by Windows or by a mount through ntfs-3g |
+| PIT-230 | W56 | A UTF-8 locale changes programs' quotes, sorting and widths, and smokes that compare text | open (S01): smokes keep the locale they were written for |
+| PIT-231 | W56 | QEMU's `sendkey` names US keys, so a smoke with another layout types something else | open (S02): such a smoke names keys, and sets the layout back |
+| PIT-232 | W56 | FreeRDP's shadow server was only ever run on the host: its cost on Burrow and Windows' client are unproven | open (S06): both measured first; `xrdp` is the way back |
+| PIT-233 | W56 | CUPS leans on filters it no longer ships | open (S07): a census of the steps a PDF needs first |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

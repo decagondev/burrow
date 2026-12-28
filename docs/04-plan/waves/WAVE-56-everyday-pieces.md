@@ -1,0 +1,82 @@
+# W56 Everyday pieces  (M56)  — status: planned
+
+Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
+
+Why now (the user, 2026-12-23): agreed with the CI fix and W55 as "the everyday bundle". It takes E65, E61, E62, E66 and E57 from the backlog. The groups do not depend on each other and each ends usable, so the wave can stop after any of them and still be a clean wave.
+
+Where we start (the code, read 2026-12-28):
+- **Text.** The X, GTK and Qt disks each hold DejaVu only. GTK's fontconfig, pango and cairo and st's libXft 2.3.9 are new enough for colour glyphs; Qt 6.12 is built without fontconfig. No program is given a `LANG`.
+- **Keys.** The console's keys are fixed US tables in two places: `kernel/drivers/ps2/decoder.go` (what a key types; USB keyboards use it too) and `kernel/vt/keymap.go` (what `KDGKBENT` reports; `KDSKBENT` is accepted and ignored). The console draws ASCII, boxes and braille; an accented letter is a hollow box. Xorg has every layout on its disk (xkeyboard-config 2.48), and `xorg.conf` says `us`.
+- **Disks.** `openVolume` (`kernel/cmd/kernel/disks.go`) knows ext2 and takes everything else for FAT32.
+- **VPN.** `/dev/net/tun` (W41) refuses `IFF_VNET_HDR`, which wireguard-go always asks for. busybox `ip` sets addresses and routes; there are no policy rules (`ip rule`).
+- **Remote desktop.** W49 already builds FreeRDP's own server, `freerdp-shadow-cli`, which shares a running X display; until now it only ran on the host as a test's other end. Xorg's source tree, built since W32, also holds Xvfb, an X server without a screen (`-Dxvfb=false` today).
+- **Printing.** GTK is built with the `file` print backend only. Alpine's programs already carry `cups-libs`.
+
+Design:
+- **Native, on the disks we have.** Fonts go to the X, GTK and Qt disks, `wireguard-go` and `wg` to the network disk, CUPS and the remote desktop's servers beside the desktop. Alpine's programs reach CUPS through its socket, as they reach X.
+- **Remote desktop from what is built.** `freerdp-shadow-cli` for RDP and `x11vnc` for VNC, both over the running X session or an Xvfb one. That replaces the backlog's `xrdp` and TigerVNC's `Xvnc`: two servers fewer to port, one of them already here. What is lost is a login screen over RDP, and it stays "later".
+- **Checked by the other side.** `fsck.exfat` judges what we write, a WireGuard peer on the host answers, FreeRDP and a VNC client on the host look at the screen, and `ippeveprinter` keeps what it was sent. None of these tools is on the test machine or in CI yet; each slice adds its own, and a check without its tool skips cleanly.
+- **Servers are off until asked for.** cupsd listens on its Unix socket and loopback. The remote desktop's services refuse to start without a password and are not enabled in any image.
+
+## Text and keys (E65)
+
+### [ ] W56-S01 Fonts, emoji and a UTF-8 locale (E65.F01, F02)
+- **What:** Noto Sans, Serif and Mono and Noto Color Emoji on the X, GTK and Qt disks, with fontconfig's fallbacks; Noto CJK as an option, since it is large. `LANG` set at login and for services, with musl's locale files.
+- **Decide first:** the emoji font's format (bitmap CBDT or vector COLRv1), by trying both in GTK, Qt and st. One format for all three.
+- **Proof:** a smoke opens one text of Latin, Greek, Cyrillic, Arabic, Hebrew, Devanagari and emoji in gedit, a Qt window and st. No missing-glyph boxes, and the emoji's own colours, checked by pixel. The disks' growth is written down.
+
+### [ ] W56-S02 Keyboard layouts and accents (E65.F03)
+- **What:** one table drives both of the console's keymaps, with AltGr, dead keys and Compose, sending UTF-8. busybox `loadkmap` loads another through `KDSKBENT`. `/etc/vconsole.conf` names the layout, for the console and for X (`XkbLayout`, `setxkbmap`). The console gets glyphs for Latin-1, Latin Extended-A, Greek and Cyrillic, and the terminal's own line editing erases a whole character (`IUTF8`).
+- **Layouts checked:** UK, German, French and Spanish.
+- **Proof:** host tests for each layout; a smoke types `é ß ñ £ €` on the console, in st and in gedit, and compares the bytes saved. The US layout behaves exactly as before.
+
+## Disks (E61)
+
+### [ ] W56-S03 exFAT, read and write (E61.F01)
+- **What:** `kernel/fs/exfat`: the allocation bitmap, the up-case table, directory entry sets with their checksums, and files whose clusters are in one run or chained by the FAT. Mounted at boot by label and by `mount -t exfat`; files past 4 GiB.
+- **Write order:** data, then bitmap, then the entry set, so a cut in the power loses space at worst; the volume's dirty flag is set while there is something to write.
+- **Proof:** `fstest`, an `exfat-interop` check both ways against exfatprogs (`mkfs.exfat`, `fsck.exfat` clean after our writes), a power-cut test as ext2's, and a stick in QEMU's xHCI.
+
+### [ ] W56-S04 NTFS, read only (E61.F02)
+- **What:** `kernel/fs/ntfs`: the MFT with its fixups, attributes held inside a record and outside, attribute lists, run lists, sparse and LZNT1-compressed files, and directories' B+ trees. Encrypted files and BitLocker volumes are refused with an error that says so. It never writes: no code path does.
+- **Proof:** volumes from `mkntfs` and `ntfscp` read back file by file, a fuzz test over damaged volumes (an error, never a panic or an endless loop), and one volume that Windows itself made.
+
+## Network (E62, E66)
+
+### [ ] W56-S05 WireGuard (E62.F01)
+- **What:** `wireguard-go` and `wg` on the network disk. `/dev/net/tun` takes `IFF_VNET_HDR` (each packet with its 10-byte header, no offloads offered). A `wg-quick` of our own reads the usual file: addresses, MTU, DNS, routes. With `AllowedIPs = 0.0.0.0/0` it adds two half routes and one to the endpoint, as there are no policy rules.
+- **Proof:** a smoke with a WireGuard peer on the host: ping and an HTTP page through the tunnel, nothing in the clear beside it, a full tunnel, and `wg-quick down` leaving routes and `resolv.conf` as they were. Throughput is written down.
+
+### [ ] W56-S06 Remote desktop into Burrow (E66.F01, F02)
+- **What:** `freerdp-shadow-cli` (RDP) and `x11vnc` (VNC) as svc services over the running X session, and over an Xvfb session with dwm for a PC with no monitor. A `remote-desktop` command sets the password, makes the certificate and turns them on and off. RDP uses network-level authentication and TLS; VNC, whose own password is weak and traffic plain, listens on loopback only, for an ssh tunnel.
+- **Proof:** a smoke where the host's FreeRDP and a VNC client each see dwm by pixel and type a line that arrives; a wrong password is refused; neither port is open by default. **By hand (the user):** Windows' Remote Desktop Connection.
+
+## Printing (E57)
+
+### [ ] W56-S07 CUPS and a network printer (E57.F01)
+- **What:** cupsd as an svc service, `lp`, `lpstat`, `lpadmin` and its web page. Printers are driverless and named by address (`ipp://`). A PDF goes unchanged to a printer that takes PDF; for one that takes only PWG raster, which is all IPP Everywhere promises, a filter renders it with MuPDF.
+- **Finding printers by itself** (mDNS, through Avahi) goes in if the census says it is small; otherwise it becomes "later" here.
+- **Proof:** a smoke prints to two `ippeveprinter`s on the host, one PDF and one raster; the page each kept is compared by pixel. A printer that is switched off leaves the job queued, and it prints when the printer returns.
+
+### [ ] W56-S08 Printing from programs (E57.F02)
+- **What:** GTK's CUPS print backend and Qt's, and cupsd's socket inside `burrow-apk`'s container for LibreOffice, Firefox and zathura.
+- **Proof:** gedit, a Qt program and LibreOffice each print a page through their own dialog or command, and the host's printer keeps the right page.
+
+## The end
+
+### [ ] W56-S09 M56
+The demo as one smoke: a German keyboard types a letter with an emoji, it is saved to an exFAT stick, printed to a network printer, and the desktop is watched over RDP through the WireGuard tunnel. Guides (`DESKTOP.md`, `NETWORKING.md`, `REMOTE_DESKTOP.md`, a new `PRINTING.md`), ARCHITECTURE.md, POSIX_COVERAGE.md, the gallery, the full suite and the wave's end.
+
+Exit: **M56 — a letter typed on a German keyboard, with an emoji, is saved to an exFAT stick and printed to a network printer, while the desktop is watched from another machine over RDP through WireGuard**; the suite green on four CPUs and one.
+
+Size: nine slices, the largest S03, S04 and S07.
+
+Not in this wave: OpenVPN (E62.F02) · writing NTFS · USB printers and scanning · a login screen over RDP (`xrdp`) · sound and shared folders over RDP into Burrow · input methods for Chinese, Japanese and Korean · CJK on the text console · translated messages beyond what musl's locale files give.
+
+Risks and pitfalls:
+- **PIT-228: exFAT's two ways to lay a file out.** A file marked as one run has no FAT chain. When it grows and cannot stay in one run, the chain must be written before the mark is cleared, or its data is lost.
+- **PIT-229: NTFS compression has no maker on our machines.** `ntfscp` writes plain files. The compressed test volume must come from Windows, or from a mount through ntfs-3g, and be kept as a small fixture.
+- **PIT-230: a UTF-8 locale changes programs' output.** Quotes, sorting and column widths may move in tests that compare text. The smokes keep the locale they were written for unless they test this.
+- **PIT-231: the tests type on a US keyboard.** QEMU's `sendkey` names keys, not characters, so a smoke with another layout must say which key it means, and must set the layout back.
+- **PIT-232: the shadow server was only ever run on the host.** It polls the screen or uses XDamage and MIT-SHM; its cost on Burrow, and that Windows' client accepts it, are unproven. S06 starts by measuring both. If it fails, `xrdp` is the way back.
+- **PIT-233: CUPS leans on filters it no longer ships.** Driverless queues on Linux normally use the separate cups-filters. S07 starts with a census of which steps a PDF needs, and pulls in cups-filters only if our one filter is not enough.
