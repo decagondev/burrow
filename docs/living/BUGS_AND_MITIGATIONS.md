@@ -2581,7 +2581,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-227 | W55 | The gain is there only under KVM, where an interrupt to another CPU leaves the guest | open: 4% on one CPU, 21% on four; not measured on a real PC |
 | PIT-228 | W56 | An exFAT file kept as one run has no FAT chain; growing out of the run loses its data if the mark goes first | open (S03): the chain is written before the mark is cleared, and a power-cut test |
 | PIT-229 | W56 | NTFS compression has no maker on our machines, so the reader is never tested on it | open (S04): a small fixture made by Windows or by a mount through ntfs-3g |
-| PIT-230 | W56 | A UTF-8 locale changes programs' quotes, sorting and widths, and smokes that compare text | open (S01): smokes keep the locale they were written for |
+| PIT-230 | W56 | A UTF-8 locale changes programs' quotes, sorting and widths, and smokes that compare text | did not happen in S01: `C.UTF-8` keeps English text and byte order; 91 jobs passed with it unchanged |
 | PIT-231 | W56 | QEMU's `sendkey` names US keys, so a smoke with another layout types something else | open (S02): such a smoke names keys, and sets the layout back |
 | PIT-232 | W56 | FreeRDP's shadow server was only ever run on the host: its cost on Burrow and Windows' client are unproven | open (S06): both measured first; `xrdp` is the way back |
 | PIT-233 | W56 | CUPS leans on filters it no longer ships | open (S07): a census of the steps a PDF needs first |

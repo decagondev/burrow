@@ -1,0 +1,152 @@
+# One text of many scripts and a line of emoji (tests/fonts/scripts.txt) in st,
+# gedit and qtpad (W56-S01, make fonts-smoke). A pixel of ink for each line,
+# then one of each emoji's own colours. Without the Noto fonts the scripts
+# DejaVu lacks and every emoji fail here (an empty box, or black on white).
+# st draws a character a cell, so its thumb, flag and heart are parts.
+size build/screen-fonts-st.ppm 1024 768
+# st: Latin
+pixel build/screen-fonts-st.ppm 114 38 #e5e5e5
+# st: Greek
+pixel build/screen-fonts-st.ppm 114 57 #e5e5e5
+# st: Cyrillic
+pixel build/screen-fonts-st.ppm 115 67 #e5e5e5
+# st: Hebrew
+pixel build/screen-fonts-st.ppm 114 87 #e5e5e5
+# st: Arabic
+pixel build/screen-fonts-st.ppm 114 112 #e5e5e5
+# st: Devanagari
+pixel build/screen-fonts-st.ppm 113 124 #e5e5e5
+# st: Bengali
+pixel build/screen-fonts-st.ppm 113 143 #e5e5e5
+# st: Tamil
+pixel build/screen-fonts-st.ppm 115 163 #e5e5e5
+# st: Thai
+pixel build/screen-fonts-st.ppm 115 182 #e5e5e5
+# st: Georgian
+pixel build/screen-fonts-st.ppm 115 204 #e5e5e5
+# st: Armenian
+pixel build/screen-fonts-st.ppm 115 225 #e5e5e5
+# st: Ethiopic
+pixel build/screen-fonts-st.ppm 115 241 #e5e5e5
+# st: Khmer
+pixel build/screen-fonts-st.ppm 115 261 #e5e5e5
+# st: Tibetan
+pixel build/screen-fonts-st.ppm 115 280 #e5e5e5
+# st: Symbols
+pixel build/screen-fonts-st.ppm 115 298 #e5e5e5
+# st: grinning
+pixel build/screen-fonts-st.ppm 123 312 #f9cb2c
+# st: joy
+pixel build/screen-fonts-st.ppm 153 312 #f9cb2c
+# st: rocket
+pixel build/screen-fonts-st.ppm 190 312 #03a7f2
+# st: apple
+pixel build/screen-fonts-st.ppm 217 316 #ff5117
+# st: penguin
+pixel build/screen-fonts-st.ppm 244 314 #ff9700
+# st: globe
+pixel build/screen-fonts-st.ppm 279 320 #1773f5
+# st: thumb
+pixel build/screen-fonts-st.ppm 302 318 #ffca28
+# st: flag
+pixel build/screen-fonts-st.ppm 352 313 #40c0e7
+# st: heart
+pixel build/screen-fonts-st.ppm 378 319 #e5e5e5
+size build/screen-fonts-gedit.ppm 1024 768
+# gedit: Latin
+pixel build/screen-fonts-gedit.ppm 124 79 #000000
+# gedit: Greek
+pixel build/screen-fonts-gedit.ppm 125 100 #000000
+# gedit: Cyrillic
+pixel build/screen-fonts-gedit.ppm 124 119 #000000
+# gedit: Hebrew
+pixel build/screen-fonts-gedit.ppm 124 133 #000000
+# gedit: Arabic
+pixel build/screen-fonts-gedit.ppm 127 157 #000000
+# gedit: Devanagari
+pixel build/screen-fonts-gedit.ppm 124 168 #000000
+# gedit: Bengali
+pixel build/screen-fonts-gedit.ppm 125 188 #000000
+# gedit: Tamil
+pixel build/screen-fonts-gedit.ppm 127 216 #000000
+# gedit: Thai
+pixel build/screen-fonts-gedit.ppm 144 234 #000000
+# gedit: Georgian
+pixel build/screen-fonts-gedit.ppm 131 256 #000000
+# gedit: Armenian
+pixel build/screen-fonts-gedit.ppm 127 269 #000000
+# gedit: Ethiopic
+pixel build/screen-fonts-gedit.ppm 125 289 #000000
+# gedit: Khmer
+pixel build/screen-fonts-gedit.ppm 129 310 #000000
+# gedit: Tibetan
+pixel build/screen-fonts-gedit.ppm 129 336 #000000
+# gedit: Symbols
+pixel build/screen-fonts-gedit.ppm 124 375 #000000
+# gedit: grinning
+pixel build/screen-fonts-gedit.ppm 112 387 #facf2d
+# gedit: joy
+pixel build/screen-fonts-gedit.ppm 135 387 #facf2d
+# gedit: rocket
+pixel build/screen-fonts-gedit.ppm 164 386 #1bb8f8
+# gedit: apple
+pixel build/screen-fonts-gedit.ppm 184 391 #ff5117
+# gedit: penguin
+pixel build/screen-fonts-gedit.ppm 206 389 #ff9801
+# gedit: globe
+pixel build/screen-fonts-gedit.ppm 233 394 #1876f6
+# gedit: thumb
+pixel build/screen-fonts-gedit.ppm 250 392 #ba8d68
+# gedit: flag
+pixel build/screen-fonts-gedit.ppm 273 392 #d0152c
+# gedit: heart
+pixel build/screen-fonts-gedit.ppm 294 389 #f44336
+size build/screen-fonts-qt.ppm 1024 768
+# qt: Latin
+pixel build/screen-fonts-qt.ppm 161 42 #000000
+# qt: Greek
+pixel build/screen-fonts-qt.ppm 161 64 #000000
+# qt: Cyrillic
+pixel build/screen-fonts-qt.ppm 161 76 #000000
+# qt: Hebrew
+pixel build/screen-fonts-qt.ppm 160 106 #000000
+# qt: Arabic
+pixel build/screen-fonts-qt.ppm 161 126 #000000
+# qt: Devanagari
+pixel build/screen-fonts-qt.ppm 159 138 #000000
+# qt: Bengali
+pixel build/screen-fonts-qt.ppm 159 163 #000000
+# qt: Tamil
+pixel build/screen-fonts-qt.ppm 163 198 #000000
+# qt: Thai
+pixel build/screen-fonts-qt.ppm 161 216 #000000
+# qt: Georgian
+pixel build/screen-fonts-qt.ppm 163 242 #000000
+# qt: Armenian
+pixel build/screen-fonts-qt.ppm 160 267 #000000
+# qt: Ethiopic
+pixel build/screen-fonts-qt.ppm 161 287 #000000
+# qt: Khmer
+pixel build/screen-fonts-qt.ppm 161 314 #000000
+# qt: Tibetan
+pixel build/screen-fonts-qt.ppm 168 341 #000000
+# qt: Symbols
+pixel build/screen-fonts-qt.ppm 161 387 #000000
+# qt: grinning
+pixel build/screen-fonts-qt.ppm 167 403 #fad02d
+# qt: joy
+pixel build/screen-fonts-qt.ppm 197 403 #fad02d
+# qt: rocket
+pixel build/screen-fonts-qt.ppm 234 402 #04a9f4
+# qt: apple
+pixel build/screen-fonts-qt.ppm 261 406 #ff5117
+# qt: penguin
+pixel build/screen-fonts-qt.ppm 288 404 #ff9700
+# qt: globe
+pixel build/screen-fonts-qt.ppm 323 410 #1671f4
+# qt: thumb
+pixel build/screen-fonts-qt.ppm 346 408 #ba8d68
+# qt: flag
+pixel build/screen-fonts-qt.ppm 377 408 #cf142b
+# qt: heart
+pixel build/screen-fonts-qt.ppm 404 405 #f44336

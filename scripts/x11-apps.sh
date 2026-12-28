@@ -5,7 +5,7 @@
 # $OUT, the tree for /opt/x11. Never edits the downloaded sources: builds
 # happen in copies of them.
 
-XLIBS="-L$SYS/lib -lXft -lfontconfig -lexpat -lfreetype -lz -lXrender -lXinerama -lXi -lXfixes -lXext -lX11 -lxcb -lXau -lXdmcp"
+XLIBS="-L$SYS/lib -lXft -lfontconfig -lexpat -lfreetype -lpng16 -lz -lXrender -lXinerama -lXi -lXfixes -lXext -lX11 -lxcb -lXau -lXdmcp"
 XINCS="-I$SYS/include -I$SYS/include/freetype2"
 mkdir -p "$OUT/bin" "$OUT/fonts/misc" "$OUT/fonts/ttf" "$OUT/etc/fonts"
 
@@ -28,6 +28,8 @@ DEJAVU="$CACHE/src/dejavu-fonts-ttf-2.37/ttf"
 cp "$DEJAVU/DejaVuSans.ttf" "$DEJAVU/DejaVuSansMono.ttf" "$DEJAVU/DejaVuSans-Bold.ttf" "$DEJAVU/DejaVuSansMono-Bold.ttf" \
   "$DEJAVU/DejaVuSansMono-Oblique.ttf" "$DEJAVU/DejaVuSansMono-BoldOblique.ttf" "$OUT/fonts/ttf/"
 cp "$ROOT/user/x11/fonts.conf" "$OUT/etc/fonts/fonts.conf"
+cp "$ROOT/user/x11/noto.conf" "$OUT/etc/fonts/noto.conf"
+bash "$ROOT/scripts/noto.sh" "$OUT/fonts/noto" # W56-S01
 cp "$ROOT/user/x11/x11.env" "$OUT/x11.env"
 
 # TinyX's Xfbdev: autoreconf in a copy of the tree, then one static link.
@@ -41,7 +43,7 @@ if [ ! -f "$CACHE/stamp/tinyx" ]; then
   (cd "$b" && ./configure --host=x86_64-linux-musl --prefix="$CACHE/tinyx-install" --disable-shared \
     --disable-xvesa --enable-xfbdev --disable-xdmcp --disable-xdm-auth-1 --with-fontdir=/opt/x11/fonts \
     --with-default-font-path=/opt/x11/fonts/misc > configure.log 2>&1) || fail "tinyx configure" "$b/configure.log"
-  make -C "$b" -j"$JOBS" LDFLAGS="-all-static -L$SYS/lib" > "$b/make.log" 2>&1 || fail "tinyx build" "$b/make.log"
+  make -C "$b" -j"$JOBS" LDFLAGS="-all-static -L$SYS/lib" LIBS="-lpng16 -lz" > "$b/make.log" 2>&1 || fail "tinyx build" "$b/make.log"
   touch "$CACHE/stamp/tinyx" && echo "x11: Xfbdev"
 fi
 x86_64-linux-musl-strip -o "$OUT/bin/Xfbdev" "$(find "$CACHE/build/tinyx" -name Xfbdev -type f -perm -u+x | head -1)"

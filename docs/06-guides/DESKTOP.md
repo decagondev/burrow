@@ -71,7 +71,7 @@ With the Qt disk (`QTDATA` at `/opt/qt`), `qtpad` and `qtdemo` run in X as ordin
 
 ## GTK programs (W32)
 
-With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (gedit's preferences last only while it runs; since W50 the session has a D-Bus bus for notifications, not for settings), their fonts are DejaVu, and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.
+With the GTK disk (`make gtk`: `build/gtk-data.img`, label `GTKDATA`, mounted at `/opt/gtk`), GTK 3 programs run in X: `gedit` (since W32-S04), `gtk3-widget-factory` and `gtk3-demo` in `/opt/gtk/bin`, which a login's `PATH` has (`/etc/profile` on the ext2 root, which also reads the disk's `gtk.env`), so dmenu lists them there; on the other images, by their full paths. Their settings live in memory (gedit's preferences last only while it runs; since W50 the session has a D-Bus bus for notifications, not for settings), their fonts are DejaVu and Noto ("Fonts and languages" below), and their icons are Adwaita's, drawn from PNGs made at build time. gedit keeps the cursor's place per file in `~/.local/share/gedit`. `make gtk-smoke` shows the widget factory and the demo in dwm, `make gtk-editor-smoke` edits a file in the ext2 home with gedit across a reboot.
 
 A GTK program takes a few seconds to start (gedit about 4 s under KVM, much longer on TCG: its libraries are read from the disk every time); once up, it draws at an ordinary pace. `make gtk-bench` measures both beside the host.
 
@@ -90,8 +90,19 @@ What is still off:
 - **No GLX or Xvideo.** MIT-SHM works since W18 (SysV shared memory): Doom draws through it at about three quarters of its fbdev frame rate; programs that do not use it send images through the socket, as before: Doom gets about a third of its fbdev frame rate in a window (`make x11-bench`), still above its 35 tics a second.
 - **No XINERAMA.** dmenu says so on start and carries on; one screen is all there is.
 - **One display, one screen** at 1024x768x24, no resizing (RandR) and no display manager; clients connect over the Unix socket `/tmp/.X11-unix/X0` (Burrow has no TCP until W17).
-- **Fonts:** the core font `fixed` (and the cursor font), plus DejaVu through Xft and fontconfig for st, dmenu and dwm's bar.
+- **Fonts:** the core font `fixed` (and the cursor font), plus DejaVu and, since W56, Noto through Xft and fontconfig for st, dmenu and dwm's bar ("Fonts and languages" below).
 - **Input:** under Xorg, the event devices (the keyboard's keymap from XKB); under TinyX, the US keymap read from the console with `KDGKBENT` and the pointer through `/dev/input/mice` (the PS/2 mouse, and since W22 QEMU's tablet as moves; see below).
+
+## Fonts and languages (W56)
+
+Text in most of the world's living scripts, and emoji in colour, show in st, GTK and Qt programs (NetSurf has its own bitmap font). DejaVu draws what it has, as before; the Noto fonts (`scripts/noto.sh`, pinned in `scripts/noto.lock`, 21 MB, OFL) draw the rest. `serif` is Noto Serif. `make x11` and `make qt` copy them; `make fonts` adds them to trees built before W56.
+
+- **Chinese, Japanese and Korean** are an option, 19 MB more on each of the two disks: `make fonts NOTO_CJK=1`, then build the disk images again. `make fonts` without it takes the font off again.
+- **st draws one character per cell.** Arabic letters are not joined, Indian and Khmer vowel signs sit in the wrong place, and a flag, a skin tone or the red heart shows as its parts. GTK and Qt programs draw them properly.
+- **Your own fonts:** GTK and st read `user/x11/noto.conf` on the X disk (`/opt/x11/etc/fonts/noto.conf`). Qt has no fontconfig here and takes every `.ttf` and `.otf` in `/opt/qt/fonts`.
+- **The locale** is `C.UTF-8` for logins and services. A file `/etc/locale.conf` with a line such as `LANG=pt_PT.UTF-8` changes it for the next login; a service can have its own `LANG`. musl has day and month names, date formats and messages in 13 languages (`ls /usr/share/i18n/locales/musl`), but many of the messages are still English upstream: "No such file or directory" is translated only in Czech, European Portuguese, Russian and Serbian. Sorting stays by character code.
+
+`make fonts-smoke` shows one text of 14 scripts, symbols and emoji in st, gedit and qtpad and checks it by pixel.
 
 ## Sound and the pointer (W22)
 

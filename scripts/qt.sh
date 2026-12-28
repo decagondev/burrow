@@ -127,5 +127,6 @@ for app in qthello qtwindow qtdemo qtbench qtpad; do
   echo "qt: $app ($(du -h "$OUT/bin/$app" | cut -f1)) -> $OUT/bin/$app"
 done
 cp "$CACHE/src/dejavu-fonts-ttf-$DEJAVU_VERSION/ttf/"{DejaVuSans.ttf,DejaVuSansMono.ttf} "$OUT/fonts/"
+bash "$ROOT/scripts/noto.sh" "$OUT/fonts" # W56-S01
 cp "$ROOT/user/qt/qt.env" "$OUT/qt.env"
 echo "qt: fonts -> $OUT/fonts"

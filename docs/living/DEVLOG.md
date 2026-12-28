@@ -14,6 +14,15 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-28 — W56-S01: fonts, emoji and a UTF-8 locale
+Did:       Noto and colour emoji on the X, GTK and Qt disks, Chinese, Japanese and Korean as an option, `LANG=C.UTF-8` for logins and services, musl's messages in 13 languages.
+Surprise:  The heart was the hard one: every other emoji had its colours and GTK drew that one black, because DejaVu has the character too. Qt showed boxes for Chinese only because it looks for no file named `.ttc`.
+           A benchmark that failed looked like slow fonts and was not: st opened and closed its window between two looks (BUG-0285).
+Learned:   Run the same smoke without the change and pick the pixels that differ. That gives the checks and shows that they can fail.
+Suite:     not the whole one: 91 jobs on four CPUs and 13 on one, 80 min. One failed, `usb-desktop-smoke`, on the stick's size, which had grown with the X disk; put right and passed.
+Next:      W56-S02, keyboard layouts and accents.
+Links:     WAVE-56-everyday-pieces.md, BUG-0285, PIT-230
+
 ## 2026-12-23 — W55-S04: M55, ripgrep in 220 s (and W55's end)
 Did:       Budgets that hold the wave's gain, ARCHITECTURE.md's section and the wave's docs. ripgrep's build: 279 to 220 s on four CPUs.
 Surprise:  go-bench's failing warm builds were no slowdown: Burrow does them four times faster than in W43. The budgets came from a host that read its files slowly.

@@ -1,4 +1,4 @@
-# W56 Everyday pieces  (M56)  — status: planned
+# W56 Everyday pieces  (M56)  — status: in progress (S01 done)
 
 Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
 
@@ -20,10 +20,19 @@ Design:
 
 ## Text and keys (E65)
 
-### [ ] W56-S01 Fonts, emoji and a UTF-8 locale (E65.F01, F02)
+### [x] W56-S01 Fonts, emoji and a UTF-8 locale (E65.F01, F02)
 - **What:** Noto Sans, Serif and Mono and Noto Color Emoji on the X, GTK and Qt disks, with fontconfig's fallbacks; Noto CJK as an option, since it is large. `LANG` set at login and for services, with musl's locale files.
 - **Decide first:** the emoji font's format (bitmap CBDT or vector COLRv1), by trying both in GTK, Qt and st. One format for all three.
 - **Proof:** a smoke opens one text of Latin, Greek, Cyrillic, Arabic, Hebrew, Devanagari and emoji in gedit, a Qt window and st. No missing-glyph boxes, and the emoji's own colours, checked by pixel. The disks' growth is written down.
+
+Done (2026-12-28):
+- `scripts/noto.sh` with `scripts/noto.lock`: 52 Noto fonts and their licence, 21 MB, pinned by commit and sha256. DejaVu stays first, so existing screens do not move; Noto draws what it lacks, and is `serif`. `NOTO_CJK=1` adds Chinese, Japanese and Korean, 19 MB a disk; tried in all three programs, not part of the smoke.
+- **The emoji are the bitmap build (CBDT).** st's libXft draws no COLRv1. FreeType needed libpng for it (`scripts/x11.sh`).
+- `user/x11/noto.conf` holds fontconfig's rules for the X and GTK disks. GTK drew the red heart black at first: DejaVu has that character too, and an alias binds more weakly than the language asked for (`binding="same"`).
+- `LANG` is `C.UTF-8` at login (`/etc/locale.conf` changes it) and for services (`svc`, unless the service sets its own). `scripts/locales.py` puts musl-locales' files on every root.
+- **Growth:** the X tree 76 to 96 MB, its image 96 to 128 MiB; the Qt tree 84 to 105 MB, its image as before (160 MiB).
+- **A limit:** st draws one character per cell, so Arabic is not joined and flags show as parts (DESKTOP.md).
+- Tests: `make fonts-smoke`, 14 scripts, symbols and nine emoji in st, gedit and qtpad, 75 checks; it fails without the fonts. `launch_test.go` for a service's `LANG`. The 91 jobs that log in or use these disks passed on four CPUs, 13 of them on one too; one needed the USB stick's new size (289 to 321 MiB).
 
 ### [ ] W56-S02 Keyboard layouts and accents (E65.F03)
 - **What:** one table drives both of the console's keymaps, with AltGr, dead keys and Compose, sending UTF-8. busybox `loadkmap` loads another through `KDSKBENT`. `/etc/vconsole.conf` names the layout, for the console and for X (`XkbLayout`, `setxkbmap`). The console gets glyphs for Latin-1, Latin Extended-A, Greek and Cyrillic, and the terminal's own line editing erases a whole character (`IUTF8`).

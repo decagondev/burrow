@@ -30,6 +30,7 @@ TINYX=feab72ca891bc04b18763763e15ee4e532369cdf # tinycorelinux/tinyx master, 202
 # file sha256 url
 SOURCES="
 zlib-1.3.1.tar.gz 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23 https://zlib.net/fossils/zlib-1.3.1.tar.gz
+libpng-1.6.59.tar.xz d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389 https://download.sourceforge.net/libpng/libpng-1.6.59.tar.xz
 expat-2.6.4.tar.xz a695629dae047055b37d50a0ff4776d1d45d0a4c842cf4ccee158441f55ff7ee https://github.com/libexpat/libexpat/releases/download/R_2_6_4/expat-2.6.4.tar.xz
 freetype-2.13.3.tar.xz 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289 https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz
 xorgproto-2024.1.tar.xz 372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59 https://www.x.org/releases/individual/proto/xorgproto-2024.1.tar.xz
@@ -114,7 +115,10 @@ if [ ! -f "$CACHE/stamp/zlib" ]; then
   touch "$CACHE/stamp/zlib" && echo "x11: zlib"
 fi
 auto expat expat-2.6.4 --without-docbook --without-examples --without-tests --without-xmlwf
-auto freetype freetype-2.13.3 --with-zlib=yes --with-png=no --with-bzip2=no --with-harfbuzz=no --with-brotli=no
+# W56-S01: with libpng, which colour emoji are kept as (a stamp of its own:
+# caches from before it hold a FreeType without)
+auto libpng libpng-1.6.59 --disable-tools --disable-tests
+auto freetype-png freetype-2.13.3 --with-zlib=yes --with-png=yes --with-bzip2=no --with-harfbuzz=no --with-brotli=no
 auto xorgproto xorgproto-2024.1
 auto xtrans xtrans-1.5.2
 auto libXau libXau-1.0.12

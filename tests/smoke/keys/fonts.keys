@@ -1,0 +1,54 @@
+# Fonts, emoji and the locale (W56-S01, make fonts-smoke): burrow logs in on
+# go-unix.img (a fresh ext2 root holding tests/fonts/scripts.txt, the X, GTK
+# and Qt disks). The login's LANG is C.UTF-8, and musl's messages come in
+# another language when it says so; /etc/locale.conf names one for the next
+# login shell. Then a session that shows the text, one
+# script a line and a line of emoji, in st, gedit and qtpad one after the
+# other, each full-screen under dwm and ended by its own keys. A program has
+# drawn its text when an emoji of the last line has its colour.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type echo fonts: lan''g $LANG; LANG=pt_PT.UTF-8 bash -c 'cd /nope'; echo fonts: msg''s
+key ret
+wait fonts: msgs
+type su -c 'echo LANG=ru_RU.UTF-8 > /etc/locale.conf'
+key ret
+wait Password:
+type root
+key ret
+wait $
+type env -u LANG bash -lc 'echo fonts: co''nf $LANG'
+key ret
+wait fonts: conf
+type printf '%s\n' 'dwm &' 'exec > /dev/tty1' '(xfocus -w -t 300 stfonts) &' 'st -t stfonts -e sh -c "cat scripts.txt; read x"' '(xfocus -w -t 300 gedit) &' 'gedit scripts.txt 2> /tmp/gedit.log' '(xfocus -w -t 300 qtpad) &' 'exec qtpad scripts.txt 2>&1' > ~/.xinitrc; startx
+key ret
+wait xfocus: stfonts
+waitpixel 279 320 #1773f5
+sleep 1
+screendump build/screen-fonts-st.ppm
+key ret
+wait xfocus: gedit
+waitpixel 294 389 #f44336
+sleep 1
+screendump build/screen-fonts-gedit.ppm
+key ctrl-q
+wait qtpad: opened
+wait xfocus: qtpad
+waitpixel 404 405 #f44336
+sleep 1
+screendump build/screen-fonts-qt.ppm
+key ctrl-q
+wait startx: done
+type grep -q CRITICAL /tmp/gedit.log || echo fonts: log clea''n; echo fonts: do''ne
+key ret
+wait fonts: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

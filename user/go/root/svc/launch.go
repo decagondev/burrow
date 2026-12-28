@@ -83,7 +83,7 @@ func launch(c *Conf) error {
 	if len(c.Jail) > 0 { // W39-S07: the jail is the sandbox; jail run needs root to make it
 		args := append(append([]string{"jail", "run", "--name", c.Name}, c.Jail...), "--")
 		args = append(args, c.Exec...)
-		env := append([]string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "HOME=/", "SVC_NAME=" + c.Name}, c.Env...)
+		env := append([]string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "HOME=/", "SVC_NAME=" + c.Name}, withLang(c.Env)...)
 		return fmt.Errorf("exec /bin/jail: %v", syscall.Exec("/bin/jail", args, env))
 	}
 	if len(c.Landlock) > 0 || c.TCPSet {
@@ -110,8 +110,19 @@ func launch(c *Conf) error {
 			return fmt.Errorf("seccomp: %v", err)
 		}
 	}
-	env := append([]string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "HOME=" + who.home, "SVC_NAME=" + c.Name}, c.Env...)
+	env := append([]string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "HOME=" + who.home, "SVC_NAME=" + c.Name}, withLang(c.Env)...)
 	return fmt.Errorf("exec %s: %v", c.Exec[0], syscall.Exec(c.Exec[0], c.Exec, env))
+}
+
+// withLang is a service's own variables, with the UTF-8 locale a login has
+// (W56-S01) unless they set LANG: libc takes the first of two.
+func withLang(env []string) []string {
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "LANG=") {
+			return env
+		}
+	}
+	return append([]string{"LANG=C.UTF-8"}, env...)
 }
 
 // becomeUser narrows the capabilities and changes ids. Root without a

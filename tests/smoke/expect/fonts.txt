@@ -1,0 +1,18 @@
+# Ordered markers for the fonts and the locale (W56-S01, make fonts-smoke,
+# tests/smoke/keys/fonts.keys): the disks, the login's locale, musl's own
+# message in Portuguese, /etc/locale.conf, the three programs in turn, no GLib CRITICAL.
+# Pixels in fonts.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at /
+mounted at /opt/x11
+fonts: lang C.UTF-8
+Ficheiro ou diretório inexistente
+fonts: msgs
+fonts: conf ru_RU.UTF-8
+xfocus: stfonts
+xfocus: gedit
+qtpad: opened
+xfocus: qtpad
+startx: done
+fonts: log clean
+fonts: done
+burrow> poweroff
