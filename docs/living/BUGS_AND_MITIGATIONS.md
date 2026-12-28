@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0285: `make x11-bench` could miss st's window
+- Found: 2026-12-28, W56-S01: one run of the bench failed with `xbench: FAIL st never mapped its window`, the next passed.
+- Severity: minor (a benchmark that fails for no reason).
+- Root cause: the bench looked at the list of windows every 10 ms. st, running a short command, can open and close its window between two looks.
+- Fix: `xbench` listens for the server's `MapNotify` events, asked for before st starts.
+- Regression: `make x11-bench` itself, 5 runs of 5 passed.
+
 ### BUG-0282: a process that ended while one of its threads was ending lost its memory
 - Found: 2026-12-23, W55-S04's suite: `golang-smoke` failed because `[proc] ERROR: pid 1068: free memory: device or resource busy` was printed into a compared line. Another 22 jobs had the line in their logs and passed, `rust-smoke` on one CPU 55 times.
 - Severity: major (each time all of a process's memory and its address space were lost until the next boot).

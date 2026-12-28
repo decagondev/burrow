@@ -109,24 +109,16 @@ static Display *first_frame(void) {
     return d;
 }
 
-/* st_mapped says whether a top-level st window is viewable. */
+/* st_mapped says whether a top-level window was mapped since the last look
+ * (st's is the only one then). By the event, not by looking at the windows:
+ * a quick st is gone again between two looks (BUG-0285). */
 static int st_mapped(Display *d) {
-    Window root, parent, *kids = NULL;
-    unsigned int n = 0;
     int found = 0;
-    XQueryTree(d, DefaultRootWindow(d), &root, &parent, &kids, &n);
-    for (unsigned int i = 0; i < n && !found; i++) {
-        XClassHint c = {0};
-        XWindowAttributes a;
-        if (XGetClassHint(d, kids[i], &c) && c.res_class && strcmp(c.res_class, "st-256color") == 0)
-            found = XGetWindowAttributes(d, kids[i], &a) && a.map_state == IsViewable;
-        if (c.res_name)
-            XFree(c.res_name);
-        if (c.res_class)
-            XFree(c.res_class);
+    while (XPending(d)) {
+        XEvent e;
+        XNextEvent(d, &e);
+        found |= e.type == MapNotify;
     }
-    if (kids)
-        XFree(kids);
     return found;
 }
 
@@ -139,6 +131,8 @@ static int ignore(Display *d, XErrorEvent *e) { /* windows may vanish mid-query 
 /* time_st prints st-ms (exec to mapped) and st-ls-ms (exec to exit). */
 static void time_st(Display *d) {
     char *st[] = {X11 "/bin/st", "-e", "/bin/busybox", "sh", "-c", "/bin/busybox seq 100", NULL};
+    XSelectInput(d, DefaultRootWindow(d), SubstructureNotifyMask);
+    XSync(d, True); /* the first frame's window is forgotten */
     double t0 = now_ms();
     pid_t pid = start(st, -1);
     int i = 0;
@@ -147,6 +141,7 @@ static void time_st(Display *d) {
     if (i == ST_TRIES)
         fail("st never mapped its window");
     printf("xbench: st-ms %.0f\n", now_ms() - t0);
+    XSelectInput(d, DefaultRootWindow(d), NoEventMask);
     waitpid(pid, NULL, 0);
     printf("xbench: st-ls-ms %.0f\n", now_ms() - t0);
 }
