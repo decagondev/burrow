@@ -104,6 +104,24 @@ Text in most of the world's living scripts, and emoji in colour, show in st, GTK
 
 `make fonts-smoke` shows one text of 14 scripts, symbols and emoji in st, gedit and qtpad and checks it by pixel.
 
+## Keyboard layouts (W56)
+
+The keyboard is US until `/etc/vconsole.conf` says otherwise. As root:
+
+```sh
+echo KEYMAP=de > /etc/vconsole.conf   # the next boot's console, and the next startx
+loadkmap < /usr/share/keymaps/de.bmap # the console now
+```
+
+- **Names** are X's, for the console and X alike: `gb` (or `uk`), `de`, `fr`, `es`, and `<layout>-<variant>` as in `us-intl` or `de-nodeadkeys`; `ls /usr/share/keymaps` lists about 400, made from X's own by `scripts/keymaps.py`. `XKBLAYOUT` and `XKBVARIANT` in the same file give X another one.
+- **In X**, `setxkbmap fr` changes the running session, any of X's layouts included. Greek, Russian and others with no Latin letters are X's only (`setxkbmap us,ru -option grp:alt_shift_toggle`): on the console nobody could log in with them.
+- **AltGr** gives a key's third and fourth characters. On the US layout it is a plain Alt, as before.
+- **Dead keys** wait for a letter: `´` then `e` is é; before a space they type themselves.
+- **Compose** is the Menu key, in every layout, the US one too: Compose `'` `e` is é, `s` `s` ß, `=` `e` €, `-` `L` £, `o` `a` å. The console knows the accents and about 40 signs; X has its whole table.
+- **On the console,** Latin, Greek and Cyrillic letters have pictures; other scripts are hollow boxes. Backspace takes a whole character. The kernel's own `burrow>` prompt takes ASCII only.
+
+`make keymap-smoke` types é ß ñ £ € on the console, in st and in gedit and compares the bytes saved. A Qt program drawn straight on the framebuffer, without X, still reads the keyboard as US.
+
 ## Sound and the pointer (W22)
 
 `make run-desktop` (and every run target) boots with an AC'97 card and QEMU's virtio tablet. The tablet is an absolute pointer: X's pointer sits where the host's is, with no click into the window to grab it and no Ctrl-Alt-G to let go (`startx` runs `xaccel` first, which turns X's acceleration off so the moves stay exact). `TABLET=0 make run-desktop` leaves only the PS/2 mouse, which needs the grab again.

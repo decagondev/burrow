@@ -46,6 +46,9 @@ var extended = map[byte]uint16{
 
 const maxPlain = 0x58 // KEY_F12
 
+// The two keys past F12 that Brazilian and Japanese keyboards have (W56-S02).
+var past = map[byte]uint16{0x73: 89, 0x7D: 124} // RO YEN
+
 // KeyCode is the Linux key code of a set 1 make code (0 if there is none;
 // e0 says the 0xE0 prefix came first).
 func KeyCode(e0 bool, code byte) uint16 {
@@ -53,7 +56,7 @@ func KeyCode(e0 bool, code byte) uint16 {
 		return extended[code]
 	}
 	if code == 0 || code > maxPlain {
-		return 0
+		return past[code]
 	}
 	return uint16(code)
 }
@@ -134,12 +137,14 @@ type Device struct {
 
 // New makes the keyboard; clock gives the time stamped on events.
 func New(clock func() time.Duration) *Device {
-	keys := make([]uint16, 0, maxPlain+len(extended))
+	keys := make([]uint16, 0, maxPlain+len(extended)+len(past))
 	for c := uint16(1); c <= maxPlain; c++ {
 		keys = append(keys, c)
 	}
-	for _, c := range extended {
-		keys = append(keys, c)
+	for _, m := range []map[byte]uint16{extended, past} {
+		for _, c := range m {
+			keys = append(keys, c)
+		}
 	}
 	id := identity{name: keyboardName, phys: "isa0060/serio0/input0", product: 1, keys: keys}
 	return &Device{core: newCore(id, clock)}

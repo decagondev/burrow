@@ -1,0 +1,18 @@
+st-iutf8.patch - st's terminal erases whole characters (W56-S02). st speaks
+UTF-8 only, but it left the pseudo-terminal's IUTF8 flag off, so Backspace
+in a program that reads lines from the terminal (cat, passwd, sh) took one
+byte of an é and left the other. xterm and tmux set the flag, too.
+Applied by scripts/x11-apps.sh.
+
+--- a/st.c
++++ b/st.c
+@@ -780,4 +780,9 @@
+ 	if (openpty(&m, &s, NULL, NULL, NULL) < 0)
+ 		die("openpty failed: %s\n", strerror(errno));
++	struct termios tio;
++	if (tcgetattr(s, &tio) == 0) {
++		tio.c_iflag |= IUTF8;
++		tcsetattr(s, TCSANOW, &tio);
++	}
+ 
+ 	switch (pid = fork()) {

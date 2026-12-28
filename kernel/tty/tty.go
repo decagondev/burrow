@@ -17,8 +17,9 @@ import (
 
 // termios flags (Linux asm-generic/termbits.h).
 const (
-	ICRNL  = 0x100 // iflag: CR -> NL on input
-	OPOST  = 0x1   // oflag
+	ICRNL  = 0x100  // iflag: CR -> NL on input
+	IUTF8  = 0x4000 // iflag: erase takes a whole UTF-8 character
+	OPOST  = 0x1    // oflag
 	ONLCR  = 0x4
 	CS8    = 0x30 // cflag
 	CREAD  = 0x80
@@ -86,8 +87,12 @@ type TTY struct {
 	Signal func(pgrp, sig int)
 }
 
+// New is the console's terminal. Its line editing knows UTF-8, as Linux's
+// console's does; a pseudo-terminal's starts without (NewPair), as there.
 func New(out io.Writer, rows, cols int) *TTY {
-	return &TTY{out: out, termios: Default(), changed: make(chan struct{}), rows: uint16(rows), cols: uint16(cols)}
+	tm := Default()
+	tm.Iflag |= IUTF8
+	return &TTY{out: out, termios: tm, changed: make(chan struct{}), rows: uint16(rows), cols: uint16(cols)}
 }
 
 func (t *TTY) notify() { close(t.changed); t.changed = make(chan struct{}) }
@@ -135,17 +140,13 @@ func (t *TTY) Input(b byte) {
 	}
 	switch {
 	case b == tm.CC[VERASE] || b == '\b':
-		if len(t.line) > 0 {
-			t.line = t.line[:len(t.line)-1]
-			if tm.Lflag&ECHOE != 0 {
-				t.echo('\b', ' ', '\b')
-			}
-		}
-	case b == tm.CC[VKILL]:
-		for range t.line {
+		if t.eraseChar() && tm.Lflag&ECHOE != 0 {
 			t.echo('\b', ' ', '\b')
 		}
-		t.line = t.line[:0]
+	case b == tm.CC[VKILL]:
+		for t.eraseChar() {
+			t.echo('\b', ' ', '\b')
+		}
 	case b == tm.CC[VEOF]:
 		if len(t.line) == 0 {
 			t.eof++
@@ -165,6 +166,21 @@ func (t *TTY) Input(b byte) {
 		t.line = append(t.line, b)
 		t.echo(b)
 	}
+}
+
+// eraseChar takes the last character off the line being edited: with IUTF8
+// all of its bytes, else one. False: the line is empty.
+func (t *TTY) eraseChar() bool {
+	n := len(t.line)
+	if n == 0 {
+		return false
+	}
+	n--
+	for t.termios.Iflag&IUTF8 != 0 && n > 0 && t.line[n]&0xC0 == 0x80 {
+		n-- // a continuation byte: its first one goes too
+	}
+	t.line = t.line[:n]
+	return true
 }
 
 // ReadCancel blocks until input is ready: a whole line in canonical mode

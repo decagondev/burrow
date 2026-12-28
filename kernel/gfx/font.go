@@ -123,16 +123,21 @@ func init() {
 		glyphs[c] = boxGlyph
 	}
 	for c, src := range glyphSource {
-		for r, row := range strings.Fields(src) {
-			var bits uint8
-			for x := 0; x < GlyphW; x++ {
-				if row[x] == '#' {
-					bits |= 1 << (GlyphW - 1 - x)
-				}
+		glyphs[c] = *bitmap(src)
+	}
+}
+
+// bitmap reads a picture's rows; the rows it does not have are empty.
+func bitmap(src string) *[GlyphH]uint8 {
+	var g [GlyphH]uint8
+	for r, row := range strings.Fields(src) {
+		for x := 0; x < GlyphW; x++ {
+			if row[x] == '#' {
+				g[r] |= 1 << (GlyphW - 1 - x)
 			}
-			glyphs[c][r] = bits
 		}
 	}
+	return &g
 }
 
 // glyph returns the bitmap for c.

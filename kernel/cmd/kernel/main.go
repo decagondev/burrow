@@ -198,6 +198,7 @@ func main() {
 	k.audit.Emit(audit.TypeAudit, nil, audit.Fields{"op": "start", "rules": 0})
 	k.startAuditStore(out) // W37-S04: /var/log/audit/audit.log, chained
 	k.loadAuditRules()     // W37-S06: /etc/audit/audit.rules
+	k.loadKeymap()         // W56-S02: /etc/vconsole.conf
 	k.mountProc(log.With("procfs"))
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)

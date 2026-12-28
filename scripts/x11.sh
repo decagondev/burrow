@@ -9,7 +9,7 @@
 # zlib.net's, DejaVu's is W15's), so the pins are the files as first
 # downloaded on 2026-11-03. W50-S03's four (libXrandr, xclip, xsel, slock)
 # match Debian's copies, slock's suckless.org's sha256sums.txt. S04's
-# slstatus matches that list, xset and xrandr Arch's sha512sums.
+# slstatus matches that list, xset, xrandr and W56-S02's setxkbmap Arch's sha512sums.
 # Each package builds once into a sysroot in the cache and leaves a stamp, so
 # a rerun picks up where a failure stopped. Never run inside make test.
 # Output: <out>/bin, fonts/, etc/fonts, the tree for /opt/x11.
@@ -64,6 +64,8 @@ xsel-1.2.1.tar.gz 18487761f5ca626a036d65ef2db8ad9923bf61685e06e7533676c56d7d60eb
 slock-1.5.tar.gz aee1e3fbf6a277fb625a3838073b979b6483e7baca4ce82f56de1ff192db0e4d https://dl.suckless.org/tools/slock-1.5.tar.gz
 slstatus-1.1.tar.gz 7dc7140de5de61fc551c4e0feb6410afd44d78e0cdcaee45d06e5701f34eac14 https://dl.suckless.org/tools/slstatus-1.1.tar.gz
 xset-1.2.6.tar.xz 623837349ea887bc003f01ee2e4b6b8ddd9c2774f632c6d70eead1b56306b695 https://www.x.org/releases/individual/app/xset-1.2.6.tar.xz
+setxkbmap-1.3.5.tar.xz 360193cecc93f906d8383a8fb5c1f3a7eed35e6ced0e118a64ee56ae13c88cac https://www.x.org/releases/individual/app/setxkbmap-1.3.5.tar.xz
+libxkbfile-1.2.0.tar.xz 7f71884e5faf56fb0e823f3848599cf9b5a9afce51c90982baeb64f635233ebf https://www.x.org/releases/individual/lib/libxkbfile-1.2.0.tar.xz
 xrandr-1.5.4.tar.xz 2cafccb2aaf2491a4068676117a0d4f90ab307724b96fffc54cd1da953779400 https://www.x.org/releases/individual/app/xrandr-1.5.4.tar.xz
 "
 

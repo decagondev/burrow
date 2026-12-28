@@ -1,0 +1,7 @@
+dwm &
+exec > /dev/tty1
+touch g.txt
+(xfocus -w -t 300 stkeys) &
+st -t stkeys -e sh -c 'head -n1 > st.txt'
+(xfocus -w -t 300 gedit) &
+exec gedit g.txt 2> /tmp/gedit.log

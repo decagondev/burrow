@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"syscall"
 
+	"burrow/kernel/keymap"
 	"burrow/kernel/vt"
 )
 
@@ -120,19 +121,34 @@ func (p *Process) vtIoctl(req, arg uint64) (res int64, handled bool) {
 		return errno(p.mem.CopyOut(arg, []byte{kb101})), true
 	case kdgetled:
 		return errno(p.mem.CopyOut(arg, []byte{0})), true
-	case kdsetled, vtReldisp, kiocsound, kdmktone, kdskbent, vtDisalloc:
-		return 0, true // no LEDs to light, nothing to hand over, no speaker; the keymap is fixed
+	case kdsetled, vtReldisp, kiocsound, kdmktone, vtDisalloc:
+		return 0, true // no LEDs to light, nothing to hand over, no speaker
 	case kdgkbent: // struct kbentry {u8 table, index; u16 value} (W16-S02: TinyX reads its keymap)
 		b := make([]byte, 4)
 		if err := p.mem.CopyIn(arg, b); err != nil {
 			return errno(err), true
 		}
-		v, okKey := vt.KeymapEntry(b[0], b[1])
-		if !okKey {
+		if b[1] >= keymap.Keys {
 			return -int64(syscall.EINVAL), true
 		}
-		le.PutUint16(b[2:], v)
+		// characters past Latin-1 too, which Linux hides outside K_UNICODE
+		le.PutUint16(b[2:], keymap.Current().Entry(int(b[0]), int(b[1])))
 		return errno(p.mem.CopyOut(arg, b)), true
+	case kdskbent: // the same struct: loadkmap sets the layout a key at a time (W56-S02)
+		b := make([]byte, 4)
+		if err := p.mem.CopyIn(arg, b); err != nil {
+			return errno(err), true
+		}
+		if c := p.Cred(); !c.capable(capSysTTYConfig) {
+			return -int64(syscall.EPERM), true
+		}
+		if b[1] == 0 && b[0] < keymap.Tables {
+			return 0, true // key 0 is no key; loadkmap writes it with the rest
+		}
+		if !keymap.Set(int(b[0]), int(b[1]), le.Uint16(b[2:])) {
+			return -int64(syscall.EINVAL), true
+		}
+		return 0, true
 	case vtOpenqry:
 		return putInt(theVT), true
 	case vtGetstate: // struct vt_stat {active, signal, state}: terminal 1 in use

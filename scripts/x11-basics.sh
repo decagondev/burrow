@@ -3,7 +3,8 @@
 # xclip-no-xmu.patch) and xsel for the clipboard, and slock, the screen
 # lock (user/x11/slock-config.h); since S04 slstatus for dwm's bar
 # (user/x11/slstatus-config.h), xrandr, and xset (user/x11/patches/
-# xset-no-xmu.patch). Each is a few C files built static by hand against the
+# xset-no-xmu.patch); since W56-S02 setxkbmap, with libxkbfile's sources
+# compiled in, which startx sets the keyboard layout with. Each is a few C files built static by hand against the
 # X stage's sysroot (their configure scripts only find X).
 # slock lands in $OUT/bin too; mkroot.py puts a set-user-id copy in an ext2
 # root's /usr/bin, where it can read /etc/shadow. Builds in copies of the
@@ -39,6 +40,17 @@ if [ ! -f "$CACHE/stamp/xbasics4" ]; then # W50-S04
   touch "$CACHE/stamp/xbasics4"
   echo "x11: slstatus, xset, xrandr"
 fi
+b5="$CACHE/build/setxkbmap"
+if [ ! -f "$CACHE/stamp/setxkbmap" ]; then # W56-S02
+  rm -rf "$b5" && mkdir -p "$b5"
+  "$CC" -static -O2 $XINCS -I"$CACHE/src/libxkbfile-1.2.0/include" -I"$CACHE/src/libxkbfile-1.2.0/include/X11/extensions" \
+    -DHAVE_STRNDUP=1 -DPACKAGE_STRING='"setxkbmap 1.3.5"' -DPACKAGE_VERSION='"1.3.5"' -DDFLT_XKB_CONFIG_ROOT='"/opt/x11/share/X11/xkb"' -DDFLT_XKB_RULES_FILE='"evdev"' \
+    -o "$b5/setxkbmap" "$CACHE/src/setxkbmap-1.3.5/setxkbmap.c" "$CACHE"/src/libxkbfile-1.2.0/src/*.c -lXrandr $XLIBS \
+    > "$b5/make.log" 2>&1 || fail setxkbmap "$b5/make.log"
+  touch "$CACHE/stamp/setxkbmap"
+  echo "x11: setxkbmap"
+fi
+cp "$b5/setxkbmap" "$OUT/bin/" && x86_64-linux-musl-strip "$OUT/bin/setxkbmap"
 for p in xclip-0.13/xclip xsel-1.2.1/xsel slock-1.5/slock; do
   cp "$b/$p" "$OUT/bin/" && x86_64-linux-musl-strip "$OUT/bin/$(basename "$p")"
 done

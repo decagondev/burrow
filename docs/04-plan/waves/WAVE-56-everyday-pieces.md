@@ -1,4 +1,4 @@
-# W56 Everyday pieces  (M56)  — status: in progress (S01 done)
+# W56 Everyday pieces  (M56)  — status: in progress (S01, S02 done)
 
 Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
 
@@ -34,10 +34,19 @@ Done (2026-12-28):
 - **A limit:** st draws one character per cell, so Arabic is not joined and flags show as parts (DESKTOP.md).
 - Tests: `make fonts-smoke`, 14 scripts, symbols and nine emoji in st, gedit and qtpad, 75 checks; it fails without the fonts. `launch_test.go` for a service's `LANG`. The 91 jobs that log in or use these disks passed on four CPUs, 13 of them on one too; one needed the USB stick's new size (289 to 321 MiB).
 
-### [ ] W56-S02 Keyboard layouts and accents (E65.F03)
+### [x] W56-S02 Keyboard layouts and accents (E65.F03)
 - **What:** one table drives both of the console's keymaps, with AltGr, dead keys and Compose, sending UTF-8. busybox `loadkmap` loads another through `KDSKBENT`. `/etc/vconsole.conf` names the layout, for the console and for X (`XkbLayout`, `setxkbmap`). The console gets glyphs for Latin-1, Latin Extended-A, Greek and Cyrillic, and the terminal's own line editing erases a whole character (`IUTF8`).
 - **Layouts checked:** UK, German, French and Spanish.
 - **Proof:** host tests for each layout; a smoke types `é ß ñ £ €` on the console, in st and in gedit, and compares the bytes saved. The US layout behaves exactly as before.
+
+Done (2026-12-28):
+- `kernel/keymap` is the one table: what `KDGKBENT` reports and what a PS/2 or USB key types. `KDSKBENT` changes it (root only, as on Linux). The kernel loads the layout `/etc/vconsole.conf` names from `/usr/share/keymaps` at boot.
+- `scripts/keymaps.py` makes 411 layouts, 0.5 MB, from the xkeyboard-config Xorg uses, so a name means the same on the console and in X; busybox's `loadkmap` reads the same files. Only layouts that type a to z: a console cannot switch alphabets.
+- `startx` gives Xorg the console's layout with `setxkbmap` (new on the X disk). Compose is the Menu key in both.
+- The console's font has 410 more characters, drawn by hand: Latin-1, Latin Extended-A, Greek, Cyrillic, punctuation. An accented letter is its base and its accent, from the dead keys' table.
+- `IUTF8`: on for the console, off for a new pseudo-terminal as on Linux; st sets it (`st-iutf8.patch`).
+- Two keys Brazilian and Japanese keyboards have beyond the usual ones are read, too, from PS/2 and USB (host-tested only).
+- Tests: `TestUSAsBefore` types every key under every mix of modifiers on the old decoder and the new; `TestLayouts` for the UK, German, French and Spanish keyboards; `TestLetters` (no letter without a picture, no two alike); `make keymap-smoke`.
 
 ## Disks (E61)
 

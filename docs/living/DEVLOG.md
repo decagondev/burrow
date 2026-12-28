@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-28 — W56-S02: keyboard layouts and accents
+Did:       One table for what the console's keys type and what programs read of it, about 400 layouts made from X's own, dead keys and Compose, letters for Latin, Greek and Cyrillic in the console's font, erasing by whole characters.
+Surprise:  The font was more work than the keys. With accents over them, capitals shrink to the height of the small letters, and Ö and ö came out the same; a test that no two letters look alike found 20 such pairs.
+Learned:   Keep the old code as the test's reference when replacing it: "exactly as before" is then a loop over every key and modifier, not a claim.
+Suite:     not the whole one: 107 jobs on four CPUs and 17 on one, 93 min. Two failed on both, `x11-smoke` and `usb-smoke`, on one screen check: `ls` in that picture lists one program more and the prompt is a row lower. Put right and passed.
+Next:      W56-S03, exFAT.
+Links:     WAVE-56-everyday-pieces.md, PIT-231
+
 ## 2026-12-28 — W56-S01: fonts, emoji and a UTF-8 locale
 Did:       Noto and colour emoji on the X, GTK and Qt disks, Chinese, Japanese and Korean as an option, `LANG=C.UTF-8` for logins and services, musl's messages in 13 languages.
 Surprise:  The heart was the hard one: every other emoji had its colours and GTK drew that one black, because DejaVu has the character too. Qt showed boxes for Chinese only because it looks for no file named `.ttc`.

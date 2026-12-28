@@ -1,6 +1,7 @@
 package tty
 
 import (
+	"bytes"
 	"strings"
 	"sync"
 	"syscall"
@@ -57,6 +58,38 @@ func TestCanonicalLineEditing(t *testing.T) {
 	typeIn(tt, "abcdef\n")
 	if a, b := read(t, tt, 3), read(t, tt, 64); a != "abc" || b != "def\n" {
 		t.Errorf("short reads %q %q", a, b)
+	}
+}
+
+// The console's erase takes a whole character (IUTF8, W56-S02); without the
+// flag, as on a new pseudo-terminal, it takes a byte.
+func TestEraseUTF8(t *testing.T) {
+	for _, c := range []struct {
+		iutf8            bool
+		typed, line, out string
+	}{
+		{true, "aé\x7fb\n", "ab\n", "aé\b \bb\r\n"},
+		{true, "€ß\x7f\x7f\x7f\n", "\n", "€ß\b \b\b \b\r\n"},
+		{true, "é€\x15x\n", "x\n", "é€\b \b\b \bx\r\n"},
+		{false, "é\x7f\n", "\xc3\n", "é\b \b\r\n"},
+	} {
+		var out bytes.Buffer
+		tt := New(&out, 25, 80)
+		if !c.iutf8 {
+			tt.termios.Iflag &^= IUTF8
+		}
+		tt.opost = true
+		for _, b := range []byte(c.typed) {
+			tt.Input(b)
+		}
+		buf := make([]byte, 64)
+		n, _ := tt.Read(buf)
+		if got := string(buf[:n]); got != c.line || out.String() != c.out {
+			t.Errorf("%q: line %q, echo %q; want %q, %q", c.typed, got, out.String(), c.line, c.out)
+		}
+	}
+	if NewPair(25, 80).slave.termios.Iflag&IUTF8 != 0 {
+		t.Error("a new pseudo-terminal has IUTF8")
 	}
 }
 

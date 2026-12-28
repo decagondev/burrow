@@ -124,7 +124,10 @@ func (f *Framebuffer) Gradient(r image.Rectangle, from, to Color) {
 // DrawGlyph draws c with its top-left corner at (x, y), each font pixel a
 // scale x scale square; bg < 0 leaves the cell's background as it is.
 func (f *Framebuffer) DrawGlyph(x, y int, c byte, fg Color, bg int64, scale int) {
-	g := glyph(c)
+	f.drawBitmap(x, y, glyph(c), fg, bg, scale)
+}
+
+func (f *Framebuffer) drawBitmap(x, y int, g *[GlyphH]uint8, fg Color, bg int64, scale int) {
 	for r := 0; r < CellH; r++ {
 		var bits uint8
 		if r < GlyphH {

@@ -211,8 +211,8 @@ func (c *Console) drawCell(col, row int) { c.drawCellValue(col, row, c.cells[row
 // drawCellValue draws cl at a cell of the area (the screen's or the history's).
 func (c *Console) drawCellValue(col, row int, cl cell) {
 	cw, ch := CellW*c.scale, CellH*c.scale
-	if cl.ch < 0x80 {
-		c.fb.DrawGlyph(col*cw, row*ch, byte(cl.ch), cl.fg, int64(cl.bg), c.scale)
+	if g := picture(cl.ch); g != nil { // W56-S02: letters past ASCII, too
+		c.fb.drawBitmap(col*cw, row*ch, g, cl.fg, int64(cl.bg), c.scale)
 	} else { // W51-S04: lines, blocks and dots from the cell, else a box
 		c.fb.drawCellChar(col*cw, row*ch, cw, ch, c.scale, cl.ch, cl.fg, cl.bg)
 	}

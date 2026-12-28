@@ -5,8 +5,8 @@ package gfx
 // light, heavy and double lines from the cell's middle to its edges, block
 // elements (U+2580-259F) as filled parts of the cell, and braille
 // (U+2800-28FF) as dots, so btop's boxes and graphs, tmux's and nvim's
-// borders join from cell to cell at any scale. Any other character past
-// ASCII is one hollow box. Pure: it only draws into a Framebuffer.
+// borders join from cell to cell at any scale. Any other character
+// letters.go has no picture of is one hollow box. Pure: it only draws into a Framebuffer.
 // Docs: docs/04-plan/waves/WAVE-51-quality-of-life.md (S04).
 
 import "image"

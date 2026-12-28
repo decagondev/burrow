@@ -1,0 +1,18 @@
+# Ordered markers for the keyboard layouts (W56-S02, make keymap-smoke,
+# tests/smoke/keys/keymap.keys): the layout the boot loaded, and the bytes
+# of é ß ñ £ € and a newline as each program saved them. A user may not
+# change the layout. Pixels in keymap.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at /
+[console] INFO: keyboard layout de
+keys: german
+keys: console-de c3 a9 c3 9f c3 b1 c2 a3 e2 82 ac 0a
+keys: spanish
+keys: console-es c3 a9 c3 9f c3 b1 c2 a3 e2 82 ac 0a
+startx: keyboard layout de
+xfocus: stkeys
+xfocus: gedit
+startx: done
+keys: st c3 a9 c3 9f c3 b1 c2 a3 e2 82 ac 0a
+keys: gedit c3 a9 c3 9f c3 b1 c2 a3 e2 82 ac 0a
+keys: a user's loadkmap changed nothing
+burrow> poweroff

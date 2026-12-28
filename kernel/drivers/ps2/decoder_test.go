@@ -1,9 +1,6 @@
 package ps2
 
-import (
-	"fmt"
-	"testing"
-)
+import "testing"
 
 func feed(d *Decoder, codes ...byte) string {
 	var out []byte
@@ -58,19 +55,31 @@ func TestEncodeRoundTrip(t *testing.T) {
 	}
 }
 
-// Every letter key maps to its letter in both tables.
-func TestDecoderTablesAgree(t *testing.T) {
-	for code, s := range plain {
-		if len(s) == 1 && s[0] >= 'a' && s[0] <= 'z' {
-			if shifted[code] != string(s[0]-'a'+'A') {
-				t.Errorf("code %#x: plain %q, shifted %q", code, s, shifted[code])
+// The US layout types what it did before W56: every key, plain and after
+// 0xE0, under every mix of Shift, Ctrl, Alt, AltGr and Caps Lock.
+func TestUSAsBefore(t *testing.T) {
+	mods := [][]byte{{0x2A}, {0x36}, {0x1D}, {0xE0, 0x1D}, {0x38}, {0xE0, 0x38}, {0x3A, 0xBA}}
+	for mask := 0; mask < 1<<len(mods); mask++ {
+		var held []byte
+		for i, m := range mods {
+			if mask>>i&1 != 0 {
+				held = append(held, m...)
 			}
 		}
-		if (plain[code] == "") != (shifted[code] == "") {
-			t.Errorf("code %#x: only one table has it", code)
+		for code := byte(1); code < 0x60; code++ {
+			for _, prefix := range [][]byte{nil, {0xE0}} {
+				keys := append(append(append([]byte{}, held...), prefix...), code)
+				keys = append(append(append(keys, prefix...), code|0x80), 0x1E, 0x02)
+				var now Decoder
+				var before usBefore
+				var want []byte
+				for _, sc := range keys {
+					want = append(want, before.Feed(sc)...)
+				}
+				if got := feed(&now, keys...); got != string(want) && !(prefix != nil && (code == 0x5D || code == 0x3A)) { // Menu is Compose; no keyboard sends e0 3a
+					t.Fatalf("% x types %q, before %q", keys, got, want)
+				}
+			}
 		}
-	}
-	if got := fmt.Sprint(len(plain)); got != "58" {
-		t.Errorf("table covers %s codes, want 0x00-0x39", got)
 	}
 }

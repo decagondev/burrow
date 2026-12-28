@@ -1,0 +1,17 @@
+# é ß ñ £ € typed on the console with the German layout (W56-S02, make
+# keymap-smoke), in the console's own font: a pixel of ink in each letter,
+# the accents' first, and the empty cell after the erased and retyped line.
+size build/screen-keymap-console.ppm 1024 768
+# é: its accent, its foot
+pixel build/screen-keymap-console.ppm 6 316 #e6e6e6
+pixel build/screen-keymap-console.ppm 2 328 #e6e6e6
+# ß
+pixel build/screen-keymap-console.ppm 12 322 #e6e6e6
+# ñ: its tilde
+pixel build/screen-keymap-console.ppm 26 316 #e6e6e6
+# £: its foot
+pixel build/screen-keymap-console.ppm 40 328 #e6e6e6
+# €: its top
+pixel build/screen-keymap-console.ppm 54 316 #e6e6e6
+# nothing after it
+pixel build/screen-keymap-console.ppm 78 322 #1e1e28

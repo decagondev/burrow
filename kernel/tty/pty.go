@@ -41,6 +41,7 @@ type Master struct {
 func NewPair(rows, cols int) *Master {
 	m := &Master{changed: make(chan struct{})}
 	m.slave = New(masterSink{m}, rows, cols)
+	m.slave.termios = Default() // no IUTF8 until the terminal program asks, as on Linux
 	m.slave.opost = true
 	return m
 }

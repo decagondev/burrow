@@ -35,6 +35,7 @@ const (
 	capSysNice        = 23
 	capSysResource    = 24
 	capSysTime        = 25
+	capSysTTYConfig   = 26
 	capMknod          = 27
 	capAuditWrite     = 29
 	capAuditControl   = 30

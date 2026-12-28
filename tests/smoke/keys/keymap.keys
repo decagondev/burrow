@@ -1,0 +1,102 @@
+# Keyboard layouts (W56-S02, make keymap-smoke): go-unix.img with an ext2
+# root whose /etc/vconsole.conf says KEYMAP=de. sendkey names the keys of a
+# US keyboard (PIT-231), so what is typed as text here is letters and spaces
+# all three layouts share (no y or z), and tests/keys/*.sh do the rest. On the console in
+# German, then in Spanish after loadkmap, then in st and in gedit in German:
+# é with a dead key, erased and typed again, then é ß ñ £ €, ñ and £ with
+# Compose (the Menu key) where the layout has no key for them.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type sh con
+key ret
+wait keys: german
+# ´e, erased whole; ´e ß, Compose ~ n, Compose - L, AltGr+e
+key equal
+key e
+key backspace
+key equal
+key e
+key minus
+key compose
+key alt_r-bracket_right
+key n
+key compose
+key slash
+key shift-l
+key alt_r-e
+sleep 1
+screendump build/screen-keymap-console.ppm
+key ret
+wait Password:
+type root
+key ret
+wait keys: spanish
+key apostrophe
+key e
+key backspace
+key apostrophe
+key e
+key alt_r-s
+key semicolon
+key compose
+key slash
+key shift-l
+key alt_r-e
+key ret
+wait console-es
+wait $
+type startx
+key ret
+wait startx: keyboard layout de
+wait xfocus: stkeys
+sleep 1
+key equal
+key e
+key backspace
+key equal
+key e
+key minus
+key compose
+key alt_r-bracket_right
+key n
+key compose
+key slash
+key shift-l
+key alt_r-e
+key ret
+wait xfocus: gedit
+sleep 2
+key equal
+key e
+key backspace
+key equal
+key e
+key minus
+key compose
+key alt_r-bracket_right
+key n
+key compose
+key slash
+key shift-l
+key alt_r-e
+sleep 1
+screendump build/screen-keymap-gedit.ppm
+key ctrl-s
+sleep 2
+key ctrl-q
+wait startx: done
+wait $
+type sh after
+key ret
+wait changed nothing
+wait $
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
