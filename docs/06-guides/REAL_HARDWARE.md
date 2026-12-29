@@ -139,7 +139,13 @@ Send back: the Windows PC's edition; photos of each step (the session in dwm, th
 
 The one part of `make remote-smoke` no test can do: Windows' own client. As root on Burrow, `remote-desktop on --headless`, a password, then `remote-desktop status`. On Windows, Remote Desktop Connection to the PC's address (or `localhost:3390` for `make run-unix`), user `burrow`. Check the certificate's thumbprint, that dwm shows, and that Alt+Shift+Return opens a terminal that takes typing.
 
-Send back: a photo or screenshot; on failure, the message Windows gives and Burrow's `/run/remote-desktop/log` (with `svc` at boot, `grep remote-rdp /var/log/messages`).
+Send back: a photo or screenshot; on failure, the message Windows gives and Burrow's `/run/svc.d/log` (with `svc` at boot, `grep remote-rdp /var/log/messages`).
+
+### A real printer (W56-S07)
+
+As root on Burrow: `printing on`, `printing add office <the printer's address>` (its own network menu shows it), then `echo hello | lp` and `lp` of a PDF with colours; on a printer that prints both sides, also `lp -o sides=two-sided-long-edge` of a PDF of three pages.
+
+Send back: the printer's make and model, a photo of the pages (is the second side the right way up?), and on failure `lpstat -t` and `/var/log/cups/error_log`.
 
 ## What to send back
 

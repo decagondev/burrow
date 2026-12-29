@@ -1,0 +1,67 @@
+#!/bin/sh
+# printing - CUPS on Burrow, turned on and off (W56-S07). `on` puts CUPS's
+# first configuration in /etc/cups, makes its user and directories and a
+# svc service of cupsd, which listens on its Unix socket and on this
+# machine's own port 631 (its web page) only. `add` makes a queue for a
+# network printer by address, without a driver. Nothing runs until root
+# asks. The configuration, queues and jobs stay when it is turned off.
+# Never opens cupsd to the network. Docs: docs/06-guides/PRINTING.md.
+#
+# Usage: printing on | off | status
+#        printing add <name> <address or ipp://...> | remove <name>
+EMU=/opt/emu
+PATH=/bin:/usr/bin:$EMU/bin:$EMU/sbin
+die() { echo "printing: $*" >&2; exit 1; }
+usage() { sed -n 's/^# Usage: /usage: /p; s/^#        printing/       printing/p' "$0" >&2; exit 2; }
+. $EMU/share/burrow/services.sh # service, remove, supervisor
+
+folder() { mkdir -p "$1" && chown "root:lp" "$1" && chmod "$2" "$1"; }
+
+on() {
+  [ -x $EMU/sbin/cupsd ] || die "no CUPS at $EMU (make cups)"
+  grep -q '^lp:' /etc/group || addgroup -g 7 -S lp || die "no group lp"
+  grep -q '^lp:' /etc/passwd || adduser -u 4 -S -D -H -h /var/spool/cups -s /bin/false -G lp lp || die "no user lp"
+  folder /etc/cups 755; folder /etc/cups/ppd 755; folder /etc/cups/ssl 700
+  folder /var/spool/cups 710; folder /var/spool/cups/tmp 1770
+  folder /var/cache/cups 770; folder /var/log/cups 755
+  for f in cupsd cups-files snmp; do
+    [ -f /etc/cups/$f.conf ] || { cp $EMU/share/cups/first/$f.conf /etc/cups/ && chown root:lp /etc/cups/$f.conf && chmod 640 /etc/cups/$f.conf; }
+  done
+  supervisor
+  # root, as it starts filters and backends as lp and keeps each user's jobs
+  # apart; what it keeps is that and its port. No landlock_tcp: that would
+  # also name the only ports it may connect to, and printers have any
+  service cupsd << EOF
+exec $EMU/sbin/cupsd -f
+caps chown dac_override fowner kill setgid setuid net_bind_service
+seccomp /etc/seccomp/docker-default.json
+restart always
+EOF
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    lpstat -r 2> /dev/null | grep -q 'is running' && { until_restart; echo "printing: on, http://localhost:631 here"; return; }
+    sleep 1
+  done
+  die "cupsd does not answer: /var/log/cups/error_log"
+}
+
+add() { # <name> <address>
+  [ $# = 2 ] || usage
+  case "$2" in *://*) uri="$2" ;; *) uri="ipp://$2/ipp/print" ;; esac
+  lpstat -r 2> /dev/null | grep -q 'is running' || die "printing on comes first"
+  first=; lpstat -e | grep -q . || first=yes
+  lpadmin -p "$1" -E -v "$uri" -m everywhere || die "no queue for $uri: is the printer on, and does it speak IPP?"
+  # a printer that leaves the choice open got CUPS's first mode, often gray
+  lpoptions -p "$1" -l | grep -q '^ColorModel/.*[ *]RGB\( \|$\)' && lpadmin -p "$1" -o ColorModel=RGB -o print-color-mode-default=color
+  [ -z "$first" ] || lpadmin -d "$1"
+  echo "printing: $1 is $uri${first:+, and where lp prints}"
+}
+
+[ "$(id -u)" = 0 ] || [ "$1" = status ] || die "only root may do that"
+case "$1" in
+  on) on ;;
+  off) remove cupsd; supervisor_off; echo "printing: off" ;;
+  add) shift; add "$@" ;;
+  remove) [ $# = 2 ] || usage; lpadmin -x "$2" && echo "printing: $2 removed" ;;
+  status) if lpstat -r 2> /dev/null | grep -q 'is running'; then lpstat -t; else echo "printing: off"; fi ;;
+  *) usage ;;
+esac

@@ -9,10 +9,10 @@ wait Password:
 type root
 key ret
 wait #
-type remote-desktop status; ls /run/remote-desktop; remote-desktop on --headless 800x600 && echo turned''on
+type remote-desktop status; ls /run/svc.d; remote-desktop on --headless 800x600 && echo turned''on
 key ret
 wait turnedon
-type while ! grep -q ':0D3D .* 0A' /proc/net/tcp /proc/net/tcp6; do sleep 1; done; svc status; head -n 1 /run/remote-desktop/log; echo lis''tens
+type while ! grep -q ':0D3D .* 0A' /proc/net/tcp /proc/net/tcp6; do sleep 1; done; svc status; head -n 1 /run/svc.d/log; echo lis''tens
 key ret
 wait listens
 type remote-desktop off; sleep 1; grep -c ':0D3D .* 0A' /proc/net/tcp; pidof svc freerdp-shadow-cli Xvfb dwm; echo nothing''left

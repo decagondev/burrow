@@ -521,7 +521,7 @@ Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine 
 ## E57 Printing
 *Exit: documents print from the command line and the desktop's programs to a network printer.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 2 slices]
 
-- [ ] E57.F01 As a user, I want CUPS as an svc service with driverless printing (IPP Everywhere and AirPrint printers found or named by address; `lp`, `lpstat`, its web page), checked against a virtual IPP printer on the host (`ippeveprinter`) that keeps what it is sent, so that printing works with no drivers.
+- [x] E57.F01 (W56-S07; printers by address, finding them by mDNS is later) As a user, I want CUPS as an svc service with driverless printing (IPP Everywhere and AirPrint printers found or named by address; `lp`, `lpstat`, its web page), checked against a virtual IPP printer on the host (`ippeveprinter`) that keeps what it is sent, so that printing works with no drivers.
 - [ ] E57.F02 As a user, I want printing from GTK programs (gedit, the E50 and E52 programs), MuPDF and Qt, so that every program's Print reaches the printer.
 - Later: USB printers (the USB printer class) · scanning (SANE with eSCL).
 

@@ -1,0 +1,5 @@
+# Ordered markers of make print-smoke (W56-S07, tests/smoke/print-host.py).
+# Append-only.
+supervises /etc/svc
+print: host checks done
+burrow> poweroff

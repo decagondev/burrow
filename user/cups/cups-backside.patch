@@ -1,0 +1,39 @@
+W56-S07: rastertopwg writes into a page's header how its back side was
+turned for the duplexer. The comparisons were the wrong way round
+(strcasecmp is 0 when equal; libcupsfilters has them right), so each kind of
+printer got another's label, and "Rotated" turns the back for the long
+edge, not the short one (PWG 5102.4, pwg-raster-document-sheet-back).
+Applied by scripts/cups.sh. The pixels are burrowtoraster.c's part.
+diff -u -r a/filter/rastertopwg.c b/filter/rastertopwg.c
+--- a/filter/rastertopwg.c	2026-12-29 04:20:28.763685942 +0000
++++ b/filter/rastertopwg.c	2026-12-29 04:20:28.778811301 +0000
+@@ -298,7 +298,7 @@
+     if (inheader.Duplex && !(page & 1) &&
+         back && _cups_strcasecmp(back->value, "Normal"))
+     {
+-      if (_cups_strcasecmp(back->value, "Flipped"))
++      if (!_cups_strcasecmp(back->value, "Flipped"))
+       {
+         if (inheader.Tumble)
+         {
+@@ -329,7 +329,7 @@
+       					/* ImageBoxBottom */
+         }
+       }
+-      else if (_cups_strcasecmp(back->value, "ManualTumble"))
++      else if (!_cups_strcasecmp(back->value, "ManualTumble"))
+       {
+         if (inheader.Tumble)
+         {
+@@ -361,9 +361,9 @@
+       					/* ImageBoxBottom */
+         }
+       }
+-      else if (_cups_strcasecmp(back->value, "Rotated"))
++      else if (!_cups_strcasecmp(back->value, "Rotated"))
+       {
+-        if (inheader.Tumble)
++        if (!inheader.Tumble)
+         {
+ 	  outheader.cupsInteger[1] = ~0U;/* CrossFeedTransform */
+ 	  outheader.cupsInteger[2] = ~0U;/* FeedTransform */

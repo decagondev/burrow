@@ -1,0 +1,17 @@
+# Printing (W56-S07, run by tests/smoke/print-smoke.sh): the host does
+# everything over ssh; the console shows its report and powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type while [ ! -f /tmp/print-report ]; do sleep 1; done; cat /tmp/print-report
+key ret
+wait print: host checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

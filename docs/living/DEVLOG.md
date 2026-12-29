@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S07: CUPS and a network printer
+Did:       CUPS 2.4 with one filter of ours over MuPDF, a `printing` command, and a smoke with two virtual printers whose pages are read back by pixel.
+Surprise:  Both cross-built at the first try; what took the time was the last tenth. cupsd stopped itself with "Bad address", which was Burrow refusing `epoll_wait` for more than 1024 events (BUG-0288) and cupsd's fallback being broken. A sandbox line meant to say "only port 631" also said "connect to no printer".
+           A colour printer printed gray: CUPS takes the first mode a printer lists when the printer leaves the choice open.
+           CUPS labels the back sides of duplex pages with its comparisons the wrong way round, and has for years.
+Learned:   Read the pages, not the job's state: every gray page was a job "completed".
+Suite:     not the whole one: `make print-smoke` and the remote desktop, svc, RDP, SDL, DOSBox, Node, Go, .NET, ssh, browser and console smokes on four CPUs and on one, 24 jobs, and `make test-unit`, all passed.
+Next:      W56-S08, printing from programs. A real printer is for the user to try (REAL_HARDWARE.md).
+Links:     WAVE-56-everyday-pieces.md, PRINTING.md, BUG-0288, PIT-233
+
 ## 2026-12-29 — W56-S06: remote desktop into Burrow
 Did:       `remote-desktop` turns on FreeRDP's shadow server and x11vnc over startx's screen or an Xvfb of its own, as sandboxed services; svc reads a service's file again at start.
 Surprise:  The first smoke found what reading had not. Root over ssh may not read a user's files, because dropbear's service drops `dac_override`: right for ssh, and the command now reads them as the user. The headless session as a plain svc service had an empty bounding set, so `su` could not work in its terminals.

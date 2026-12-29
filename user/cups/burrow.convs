@@ -1,0 +1,11 @@
+# burrow.convs - what Burrow turns into what for a printer (W56-S07, beside
+# CUPS's mime.convs): a PDF goes unchanged to a printer that takes PDF, and
+# anything else is drawn by burrowtoraster. The costs decide: a PDF
+# printer's way (10) is the cheaper one. Docs: docs/06-guides/PRINTING.md.
+application/pdf	application/vnd.cups-pdf	0	-
+application/pdf	application/vnd.cups-raster	50	burrowtoraster
+text/plain	application/vnd.cups-raster	50	burrowtoraster
+image/png	application/vnd.cups-raster	50	burrowtoraster
+image/jpeg	application/vnd.cups-raster	50	burrowtoraster
+image/gif	application/vnd.cups-raster	50	burrowtoraster
+image/tiff	application/vnd.cups-raster	50	burrowtoraster

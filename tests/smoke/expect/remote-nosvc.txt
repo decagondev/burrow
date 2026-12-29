@@ -2,8 +2,8 @@
 # svc, so remote-desktop runs a svc of its own with two services. Append-only.
 burrow login: root
 remote-desktop: off
-/run/remote-desktop: No such file or directory
-remote-desktop: until this machine restarts
+/run/svc.d: No such file or directory
+until this machine restarts
 remote-desktop: on, port 3389, user burrow, a desktop of its own, 800x600
 turnedon
 remote-session running

@@ -76,4 +76,4 @@ Start at [docs/README.md](docs/README.md). The living documents you update every
 
 ## Licence
 
-Burrow's own code is under the [MIT licence](LICENSE). Code that Burrow ports or vendors keeps its own licence: the Go modules in `kernel/vendor` keep theirs (gVisor is Apache-2.0), Doom's engine (doomgeneric, downloaded by `make doom`) is GPL-2.0 and the Freedoom assets are BSD-3-Clause. Each port is built from its own pinned upstream sources under its own licence.
+Burrow's own code is under the [MIT licence](LICENSE). Code that Burrow ports or vendors keeps its own licence: the Go modules in `kernel/vendor` keep theirs (gVisor is Apache-2.0), Doom's engine (doomgeneric, downloaded by `make doom`) is GPL-2.0 and the Freedoom assets are BSD-3-Clause, and MuPDF, linked into the print filter (`make cups`), is AGPL-3.0, so that built filter is too. Each port is built from its own pinned upstream sources under its own licence.

@@ -95,10 +95,15 @@ Done (2026-12-29):
 
 ## Printing (E57)
 
-### [ ] W56-S07 CUPS and a network printer (E57.F01)
+### [x] W56-S07 CUPS and a network printer (E57.F01)
 - **What:** cupsd as an svc service, `lp`, `lpstat`, `lpadmin` and its web page. Printers are driverless and named by address (`ipp://`). A PDF goes unchanged to a printer that takes PDF; for one that takes only PWG raster, which is all IPP Everywhere promises, a filter renders it with MuPDF.
 - **Finding printers by itself** (mDNS, through Avahi) goes in if the census says it is small; otherwise it becomes "later" here.
 - **Proof:** a smoke prints to two `ippeveprinter`s on the host, one PDF and one raster; the page each kept is compared by pixel. A printer that is switched off leaves the job queued, and it prints when the printer returns.
+- **The census (PIT-233):** CUPS 2.4 has every step but the first, a PDF to its own raster, and driverless queues need no more. So one filter of ours, `burrowtoraster` (`user/cups`), over MuPDF 1.28 built static with its fonts; no cups-filters. It also draws text and pictures, handles page ranges, copies, fitting, turning, and the back sides each kind of duplexer wants. **mDNS is later:** it needs Avahi and D-Bus as services, for the sake of not typing an address.
+- **The command** (`user/cups/printing`): `on`, `off`, `status`, `add <name> <address>`, `remove`. With `remote-desktop` it shares `user/emu/services.sh`, which writes svc's files or, on an image without `svc`, runs one for these services alone. cupsd listens on its Unix socket and loopback.
+- **Found on the way:** `epoll_wait` refused more than 1024 events (BUG-0288), which stopped cupsd. CUPS's `rastertopwg` compares the wrong way round when it labels back sides; patched here (`user/cups/cups-backside.patch`), right in libcupsfilters.
+- **The smoke** (`make print-smoke`): 26 checks with two `ippeveprinter`s on the host.
+- **Limits:** no PostScript, `number-up`, 16-bit, AdobeRGB or CMYK; no USB printers.
 
 ### [ ] W56-S08 Printing from programs (E57.F02)
 - **What:** GTK's CUPS print backend and Qt's, and cupsd's socket inside `burrow-apk`'s container for LibreOffice, Firefox and zathura.
@@ -121,4 +126,4 @@ Risks and pitfalls:
 - **PIT-230: a UTF-8 locale changes programs' output.** Quotes, sorting and column widths may move in tests that compare text. The smokes keep the locale they were written for unless they test this.
 - **PIT-231: the tests type on a US keyboard.** QEMU's `sendkey` names keys, not characters, so a smoke with another layout must say which key it means, and must set the layout back.
 - **PIT-232: the shadow server was only ever run on the host.** It polls the screen or uses XDamage and MIT-SHM; its cost on Burrow, and that Windows' client accepts it, are unproven. S06 starts by measuring both. If it fails, `xrdp` is the way back. *Met in S06: 14% of a CPU at rest, 2% after a patch; Windows' client is still to be tried by hand.*
-- **PIT-233: CUPS leans on filters it no longer ships.** Driverless queues on Linux normally use the separate cups-filters. S07 starts with a census of which steps a PDF needs, and pulls in cups-filters only if our one filter is not enough.
+- **PIT-233: CUPS leans on filters it no longer ships.** Driverless queues on Linux normally use the separate cups-filters. S07 starts with a census of which steps a PDF needs, and pulls in cups-filters only if our one filter is not enough. *Met in S07: it is enough.*

@@ -16,10 +16,8 @@
 EMU=/opt/emu/bin
 X11=/opt/x11/bin
 STATE=/etc/remote-desktop
-OWN=/run/remote-desktop # the services' files when svc is this command's own (supervisor)
-CONF=/etc/svc
-[ ! -d "$OWN" ] || CONF="$OWN"
 PATH=/bin:/usr/bin:$EMU:$X11
+. /opt/emu/share/burrow/services.sh # service, remove, supervisor
 
 die() { echo "remote-desktop: $*" >&2; exit 1; }
 usage() { sed -n 's/^# Usage: /usage: /p; s/^#        remote/       remote/p' "$0" >&2; exit 2; }
@@ -28,36 +26,9 @@ setting() { sed -n "s/^$1=//p" "$STATE/settings" 2> /dev/null; }
 as() { su "$1" -s /bin/sh -c "$2"; }
 socket() { echo "/tmp/.X11-unix/X${1#:}"; }
 
-# supervisor: on an image that boots without kargs svc, a svc of our own
-# that knows only these services, not /etc/svc's (ssh, httpd: not asked
-# for); it is gone at the next boot, as /run is.
-supervisor() {
-  svc status > /dev/null 2>&1 && return
-  mkdir -p "$OWN" && CONF="$OWN"
-  SVC_DIR="$OWN" setsid svc daemon < /dev/null > "$OWN/log" 2>&1 & # where no syslogd takes the services' lines
-  for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; svc status > /dev/null 2>&1 && return; done
-  die "svc did not start"
-}
-
-# service <name> <user> <display> <env and sandbox lines>: writes and starts it
-service() {
-  name="$1"
-  {
-    echo "# written by remote-desktop; remote-desktop off removes it"
-    echo "exec $EMU/remote-desktop run-$name"
-    echo "user $2"
-    echo "env DISPLAY=$3"
-    echo "restart always"
-    cat
-  } > "$CONF/$name.conf"
-  svc restart "$name" > /dev/null || die "svc did not start $name"
-}
-
-remove() { # <name>
-  [ -f "$CONF/$1.conf" ] || return 0
-  svc stop "$1" > /dev/null
-  rm -f "${CONF:?}/${1:?}.conf"
-  svc start "$1" > /dev/null 2>&1 # svc forgets a service whose file is gone
+# run_as <name> <user> <display>, its sandbox on the standard input
+run_as() {
+  { printf 'exec %s\nuser %s\nenv DISPLAY=%s\nrestart always\n' "$EMU/remote-desktop run-$1" "$2" "$3"; cat; } | service "$1"
 }
 
 ask() { # sets PASSWORD
@@ -101,15 +72,15 @@ on() {
   display=:0
   [ -z "$headless" ] || display=:1
   printf 'user=%s\ndisplay=%s\nsize=%s\n' "$user" "$display" "$headless" > "$STATE/settings"
-  [ -z "$headless" ] || service remote-session root "$display" < /dev/null
-  service remote-rdp "$user" "$display" << 'EOF'
+  [ -z "$headless" ] || run_as remote-session root "$display" < /dev/null
+  run_as remote-rdp "$user" "$display" << 'EOF'
 caps none
 no_new_privs yes
 seccomp /etc/seccomp/docker-default.json
 landlock_tcp bind 3389
 EOF
   [ ! -f "$CONF/remote-vnc.conf" ] || vnc_on # on the display chosen now
-  [ "$CONF" = /etc/svc ] || echo "remote-desktop: until this machine restarts (its image has no svc at boot)"
+  until_restart
   echo "remote-desktop: on, port 3389, user $user, $([ -n "$headless" ] && echo "a desktop of its own, $headless" || echo "the screen startx shows")"
 }
 
@@ -121,7 +92,7 @@ vnc_on() {
     (umask 077; tr -dc 'a-km-zA-HJ-NP-Z2-9' < /dev/urandom | head -c 8 > "$STATE/vnc"; echo >> "$STATE/vnc")
   fi
   chown "$user" "$STATE/vnc"
-  service remote-vnc "$user" "$(setting display)" << 'EOF'
+  run_as remote-vnc "$user" "$(setting display)" << 'EOF'
 caps none
 no_new_privs yes
 seccomp /etc/seccomp/docker-default.json
@@ -176,7 +147,7 @@ case "$1" in
   on) shift; on "$@" ;;
   off)
     for s in remote-vnc remote-rdp remote-session; do remove $s; done
-    [ "$CONF" = /etc/svc ] || { pkill -f "^svc daemon"; rm -r "${OWN:?}"; }
+    supervisor_off
     echo "remote-desktop: off" ;;
   password)
     [ -n "$(setting user)" ] || die "remote-desktop on comes first"

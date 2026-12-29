@@ -96,7 +96,7 @@ after syslogd
 | `no_new_privs` | `yes` or `no`; a seccomp profile sets it (seccomp wants it without `CAP_SYS_ADMIN`) |
 | `seccomp` | a profile in Docker's format |
 | `landlock <path> <rights>` | `r` read, `w` write and truncate, `x` execute, `c` make and remove; any line makes the file system handled |
-| `landlock_tcp` | `none`, `bind <port>` or `connect <port>`; any line makes TCP handled |
+| `landlock_tcp` | `none`, `bind <port>` or `connect <port>`; any line makes TCP handled: a service with only `bind` lines can connect nowhere |
 | `rlimit <name> <soft> [hard]` | `nofile`, `nproc`, `as`, `core`, `fsize`, `stack`, `data`, `memlock` |
 | `restart` | `always`, `on-failure` or `never`; restarts back off |
 | `after` | services started first |
