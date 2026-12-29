@@ -19,7 +19,9 @@ user's own stick). W46-S01: when an --extra tree brings bin/bash (the
 Makefile's root-lib), burrow's login shell is /bin/bash and /etc/shells
 names it; root keeps /bin/sh, busybox ash. W50-S01: when an --extra tree
 brings usr/share/zoneinfo, /etc/localtime links to the zone --tz names
-(UTC when none is named) and /etc/timezone names it. Never writes outside
+(UTC when none is named) and /etc/timezone names it. W57-S07: ROOT_FS=ext4 in
+the environment makes an ext4 volume (as mke2fs makes them: extents,
+checksums, a journal) instead of an ext2 one. Never writes outside
 a temporary directory and the output image.
 
 Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] [--tz Area/City] <busybox> <etc-dir> <out.img> [size]
@@ -137,6 +139,14 @@ def tool(name):
         if os.access(p, os.X_OK):
             return p
     sys.exit('mkroot: %s not found (install e2fsprogs and openssl)' % name)
+
+
+def kind(asked='ROOT_FS'):
+    """The file system the environment asks for, for mke2fs -t."""
+    fs = os.environ.get(asked) or 'ext2'
+    if fs not in ('ext2', 'ext3', 'ext4'):
+        sys.exit('%s=%s: ext2, ext3 or ext4' % (asked, fs))
+    return fs
 
 
 def crypt(password):
@@ -303,7 +313,7 @@ def main():
         machine_id(root)
         if os.path.exists(out):
             os.remove(out)
-        subprocess.run([tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', 'BURROWROOT', '-E', 'root_owner=0:0',
+        subprocess.run([tool('mke2fs'), '-q', '-F', '-t', kind(), '-L', 'BURROWROOT', '-E', 'root_owner=0:0',
                         '-d', root, out, size], check=True)
         script = os.path.join(work, 'owners.debugfs')
         with open(script, 'w') as f:

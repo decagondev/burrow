@@ -7,7 +7,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 | Image | Make it with | What it needs from the PC | What you get |
 |---|---|---|---|
 | `build/burrow-initrd-usb.img` (about 100 MiB) | `make busybox doom usb-initrd` | the firmware, the screen and a USB keyboard | the Go console, busybox and Doom, all in the initrd: no disk driver at all. The hardware report is printed on the screen before the prompt. **Try this one first.** |
-| `build/burrow-usb.img` (about 260 MiB) | `make busybox x11 net-ports browser uefi-usb` | the above, and the stick read as a disk (USB storage) | a login on an ext2 root from the stick, the X desktop, the network ports. The hardware report is saved in `/var/log/hw.txt`. |
+| `build/burrow-usb.img` (about 260 MiB) | `make busybox x11 net-ports browser uefi-usb` | the above, and the stick read as a disk (USB storage) | a login on an ext4 root from the stick, the X desktop, the network ports. The hardware report is saved in `/var/log/hw.txt`. |
 | `build/burrow-all-usb.img` (about 930 MiB; about 1.9 GiB with W30's GCCDATA and PYDYN partitions, added when `make gcc python-dyn` built them: `gcc`, `g++` and `make` at `/opt/gcc`, the dynamic `python3` at `/opt/pydyn`; about 2.1 GiB with W31's NODEDATA partition when `make node` built it: `node`, `npm` and `npx` at `/opt/node`) | `make busybox doom ports x11 net-ports browser python qt usb-all` | the same as `burrow-usb.img` | every program on one stick: the root also holds the initrd's programs, Doom with its WAD (`freedoom` runs it on the console, as root), Lua, TinyCC with its C library, kilo; the X desktop (dwm, st, dmenu, NetSurf, Doom in a window), curl, dropbear, Python 3.14 and the Qt programs (`qtpad`) on their own partitions. `make usb-all-smoke` boots it under OVMF as a PC would and runs a little of each. |
 
 `build/burrow-usb.img` is a GPT disk with these partitions:
@@ -15,7 +15,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 | Partition | Label | What it holds |
 |---|---|---|
 | 1, EFI system partition | `BURROWBOOT` (FAT32) | `\EFI\BOOT\BOOTX64.EFI`, the UEFI loader, plus `\burrow\`: the manifest, the nucleus, the Go kernel, the initrd, the kargs (`login`) and the video request |
-| 2 | `BURROWROOT` (ext2) | a fresh root, made by `scripts/mkroot.py`: busybox, `/etc` with the `root` and `burrow` accounts, the set-user-id X server |
+| 2 | `BURROWROOT` (ext4 since W57-S07, so a stick pulled out while Burrow writes mounts again; `ROOT_FS=ext2` for the old kind) | a fresh root, made by `scripts/mkroot.py`: busybox, `/etc` with the `root` and `burrow` accounts, the set-user-id X server |
 | 3 | `NETDATA` (FAT32) | `/opt/net`: curl, dropbear, NetSurf (when `make net-ports browser` ran) |
 | 4 | `X11DATA` (FAT32) | `/opt/x11`: the X server, dwm, st, dmenu (when `make x11` ran) |
 
@@ -150,7 +150,7 @@ Send back: the printer's make and model, a photo of the pages (is the second sid
 ## What to send back
 
 1. **A photo of the screen** where it stopped, or of the hardware report (the initrd stick prints it before `burrow>`; type `hw` to see it again, and scroll with the photo in parts if it is long).
-2. From the full stick, if it booted: **the file `/var/log/hw.txt`** on its `BURROWROOT` partition (any Linux can read the ext2 volume), or a photo of `hw`'s output.
+2. From the full stick, if it booted: **the file `/var/log/hw.txt`** on its `BURROWROOT` partition (any Linux can read the ext4 volume), or a photo of `hw`'s output.
 3. The PC's make and model, and the firmware's version if the setup shows it.
 
 The report names the firmware, the CPUs, the interrupt controller, every PCI function with its driver or "no driver", every USB device and controller, the disks, the mounts and each interrupt line's count. Lines that matter most when something failed are `[efi] PANIC`, `[trap]` or `PANIC`, the last `[nucleus]` line, `[xhci] WARN` lines (a port that did not enumerate), and the report's "no driver" lines.

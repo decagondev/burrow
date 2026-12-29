@@ -21,7 +21,11 @@ BUDGETS = {
     # to ext2, RISKS R-11); about 1.6 times that. W47-S04 (2026-12-11, ext2's
     # metadata written back at the sync, BUG-0196, BUG-0197): 0.97x, 2.21x,
     # 1.85x and 4.88x (tar xzf 2.6 s, 9.3 s before); tar-xzf about twice that.
-    "kvm": {"bash-start": 1.5, "fork-wait": 4, "gnu-pipeline": 4, "tar-xzf": 10},
+    # W57-S07 (2026-12-29) on a bare-metal host, whose own bash starts in
+    # 0.6 ms (the ratios above are to a WSL host): 4.07x, 4.87x, 1.99x and
+    # 4.97x. W47's kernel on the same machine was no faster (354 ms against
+    # 244, 977 against 987, 3125 against 3203, 1296 against 891).
+    "kvm": {"bash-start": 6, "fork-wait": 7, "gnu-pipeline": 4, "tar-xzf": 10},
 }
 LINE = re.compile(r"bench: (\S+) (\d+)\s*$")  # bash may put ESC [ ? 2004 l first
 

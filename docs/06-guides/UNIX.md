@@ -8,7 +8,7 @@ From the repository, in WSL or Linux (it needs e2fsprogs and openssl on the host
 
 ```sh
 make busybox           # once: downloads (pinned) and builds busybox, with the login tools
-make run-unix          # boots in a QEMU window from an ext2 root disk, to a login: prompt
+make run-unix          # boots in a QEMU window from a root disk (ext4 since W57), to a login: prompt
 ```
 
 The first run creates `burrow-root.img` in the repository root (`scripts/mkroot.py`): busybox and a link per applet in `/bin`, `/etc` with two accounts, `/root`, `/home/burrow`. It is git-ignored and `make` never overwrites it; delete it to start again. The kernel mounts it at `/` in the initrd's place because its label is `BURROWROOT`; `/tmp` (mode 1777) and `/dev` stay mounted over it.
@@ -48,7 +48,7 @@ Everything is on the disk at once: after a reboot alice logs in, and burrow's ho
 
 ## Outside Burrow
 
-The root disk is an ordinary ext2 image (with QEMU stopped): `debugfs -R "cat /etc/passwd" burrow-root.img` reads a file, `debugfs -R "ls -l /home" burrow-root.img` lists with owners, and `e2fsck -fn burrow-root.img` checks it. `make unix-smoke` types the session above over two boots on a fresh copy and runs those checks.
+The root disk is an ordinary ext4 image (one made before W57 is ext2 and works as before; `ROOT_FS=ext2 make run-unix` makes a new one so) (with QEMU stopped): `debugfs -R "cat /etc/passwd" burrow-root.img` reads a file, `debugfs -R "ls -l /home" burrow-root.img` lists with owners, and `e2fsck -fn burrow-root.img` checks it. `make unix-smoke` types the session above over two boots on a fresh copy and runs those checks.
 
 ## Limits
 

@@ -100,9 +100,15 @@ Done (2026-12-29):
 - **`make powercut-smoke`:** QEMU killed over an image file loses nothing the guest had sent, so the disks are an NBD server that keeps unflushed writes to itself and at the cut lets a random part of them through (`tests/powercut/lossynbd.py`). Twelve cuts on virtio, NVMe and USB while Burrow unpacks, builds, renames and deletes. After each, `e2fsck` replays a copy and finds nothing more to mend, and Burrow replays the volume and finds all it had synced.
 - **The cut must come from the disk.** Cuts at random moments found it idle: a kernel that wrote metadata before its commit passed 30 of them. Now the disk dies at one of the next 40 writes and flushes. That kernel fails, and so do one without flushes and one that gives out freed blocks at once; the right one passed 60 cuts.
 
-### [ ] W57-S07 Burrow on ext4 (E31.F03)
+### [x] W57-S07 Burrow on ext4 (E31.F03)
 - **What:** `mkroot.py` and `mkext2.py` can make ext4 (`ROOT_FS=ext4`), and `BURROWROOT`, `BURROWHOME` and the data disks mount as either. The unix, dev, podman and GCC smokes run on an ext4 root. **To decide with the numbers:** whether ext4 becomes the default for the USB sticks and `make run-unix`.
 - **Proof:** those smokes; `make fs-bench` and `bash-bench` for ext2 and ext4 side by side, their difference written down.
+
+Done (2026-12-29):
+- **`ROOT_FS=ext4`** for the roots and homes, `DATA_FS=ext4` for the data disks (`scripts/mkroot.py`, `mkext2.py`); `make ext4-root-smoke`, in `make test`, runs the unix, dev, GCC and podman smokes on an ext4 root.
+- **The numbers** (KVM, virtio-blk): `fs-bench`'s small-file steps took 573 ms on ext4 and 577 ms on ext2, since both work in memory between syncs. A sync writes fewer, longer runs (18 writes, not 69), with a second flush. **`fsync` costs twice as much:** 100 files written with one each took 1,463 ms against 774 ms, two flushes a file against one. `bash-bench` shows no difference (`tar xzf` 871 and 885 ms).
+- **Decided: ext4 for the roots people keep**, `make run-unix`'s and the USB sticks', whose plug may be pulled; `ROOT_FS=ext2` asks for the old kind, and a root already made stays as it is. The tests' roots stay ext2, so both are tested.
+- `bash-bench`'s budgets for `bash-start` and `fork-wait` were ratios to a WSL host and failed on a bare-metal one. W47's kernel was run there too and is no faster than today's, so the budgets were raised, not the kernel blamed.
 
 ### [ ] W57-S08 M57
 - **What:** the demo; ARCHITECTURE.md §7.42, UNIX.md and REAL_HARDWARE.md (an E73's own disk, read first, for the owner to try); the full suite; the wave's docs.

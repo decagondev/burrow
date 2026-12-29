@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S07: Burrow on ext4
+Did:       `ROOT_FS=ext4` makes ext4 roots and homes, `make ext4-root-smoke` runs four smokes on them, `fs-bench` sets ext2 and ext4 side by side. `make run-unix` and the USB sticks make ext4 roots from now on.
+Surprise:  small files cost the same on both, since both work in memory between syncs; only `fsync` pays, twice as much. `bash-bench` failed on ext2 too: its budgets were ratios to a slower host. W47's kernel, built and run on the same machine, was no faster than today's.
+Learned:   A budget that is a ratio to the host judges the host too; keep the old kernel's numbers to compare with.
+Next:      W57-S08, M57.
+Links:     ADR-0021, WAVE-57-ext4.md
+
 ## 2026-12-29 — W57-S06: orphans, `fsync` and real power cuts
 Did:       files removed while open stand in Linux's list of orphans; `fsync` commits its own volume alone; a failed commit stops the volume for good; `make powercut-smoke` pulls the plug 12 times on disks that lose what was not flushed.
 Surprise:  the smoke passed at once and was worth little: 30 cuts at random moments missed a kernel that broke the journal's first rule. When the disk itself picked the moment, the right kernel failed too, because the script believed `sync`, which cannot say that it failed.

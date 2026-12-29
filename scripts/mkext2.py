@@ -8,6 +8,8 @@ lived (WSL's /mnt/c keeps no modes). Symbolic links are kept, and names
 that are not UTF-8 (an Amiga program's Latin-1, W40-S10) pass byte for byte. Never writes
 outside a temporary directory and the output image.
 
+With DATA_FS=ext4 in the environment the volume is ext4 (W57-S07).
+
 With --keep-modes the tree's own modes stay (W46-S02: bash's tests, from a
 tree in the Linux cache, run scripts that have no #! line); owners are
 still root's.
@@ -30,7 +32,7 @@ def main():
     tree, label, out, size = args[1:5] if keep_modes else args[0:4]
     if os.path.exists(out):
         os.remove(out)
-    subprocess.run([mkroot.tool('mke2fs'), '-q', '-F', '-t', 'ext2', '-L', label, '-E', 'root_owner=0:0',
+    subprocess.run([mkroot.tool('mke2fs'), '-q', '-F', '-t', mkroot.kind('DATA_FS'), '-L', label, '-E', 'root_owner=0:0',
                     '-d', tree, out, size], check=True)
     with tempfile.NamedTemporaryFile('w', suffix='.debugfs', delete=False, encoding='utf-8', errors='surrogateescape') as f:
         lines = mkroot.debugfs_script(tree).splitlines()

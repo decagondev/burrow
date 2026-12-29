@@ -2,7 +2,8 @@
 # fsbench.sh <work-dir> <lua.tar.gz> <label> [disk] - W47-S01: small-file
 # steps timed in <work-dir>: 500 empty files created, 500 files of 4 KiB
 # written, 500 stats, a chmod and a touch of 500, 200 directories made,
-# all removed, a sync, Lua's source unpacked, listed and removed, a sync.
+# all removed, a sync, Lua's source unpacked and listed, 100 files
+# written with an fsync each (W57-S07), Lua removed, a sync.
 # Each step prints "fsb: <label> <step> <ms> <reads> <writes> <flushes>
 # <disk-ms>", the last four from /sys/block/<disk>/stat's change over the
 # step (zeros without a disk), read by tests/smoke/fs-budgets.py. The same
@@ -39,6 +40,7 @@ begin; rm -f f* g*; rmdir d*; step unlink
 begin; sync; step sync
 begin; tar xzf "$tgz"; step untar
 begin; find lua-* > /dev/null; step find
+begin; for ((i = 0; i < 100; i++)); do dd if=/dev/zero of=h$i bs=4k count=1 conv=fsync 2> /dev/null; done; step fsync
 begin; rm -rf lua-*; step rmtree
 begin; sync; step sync2
 cd / && rm -rf "$dir"

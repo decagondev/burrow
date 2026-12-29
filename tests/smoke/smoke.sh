@@ -133,6 +133,10 @@ if grep -aqE '\[proc\] ERROR: .*free memory: ' "$LOG.clean"; then fail "a proces
 line_no=0
 while IFS= read -r want || [ -n "$want" ]; do
   [[ -z "$want" || "$want" == \#* ]] && continue
+  # W57-S07: ROOT_FS=ext4 makes the root and the homes ext4
+  for label in BURROWROOT BURROWHOME; do
+    want="${want/ext2 volume \"$label\"/${ROOT_FS:-ext2} volume \"$label\"}"
+  done
   found=$(tail -n +"$((line_no + 1))" "$LOG.clean" | grep -anF -m1 -- "$want" | cut -d: -f1 || true)
   [ -z "$found" ] && fail "missing (or out of order): '$want'"
   line_no=$((line_no + found))
