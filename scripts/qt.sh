@@ -101,13 +101,14 @@ set(CMAKE_FIND_ROOT_PATH $CACHE/xcb-sysroot) # W32-S05: the xcb platform's libra
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-static")
 EOF
 . "$ROOT/scripts/qt-xcb.sh" # W32-S05: the xcb platform's libraries in $XCBP
-if [ ! -f "$TARGET/plugins/platforms/libqxcb.a" ]; then # W32-S05: a build without xcb is rebuilt
+# W32-S05, W56-S08: a build without xcb, or without printing, is rebuilt
+if [ ! -f "$TARGET/plugins/platforms/libqxcb.a" ] || [ ! -f "$TARGET/plugins/printsupport/libcupsprintersupport.a" ]; then
   rm -rf "$CACHE/build/target" "$TARGET" && mkdir -p "$CACHE/build/target"
   # pkg-config sees only qt-xcb.sh's sysroot (the rest is bundled), and names paths in it
   (cd "$CACHE/build/target" && PKG_CONFIG_LIBDIR="$XPC" PKG_CONFIG_SYSROOT_DIR="$XROOT" PKG_CONFIG_PATH= "$SRC/configure" -prefix "$TARGET" -static \
     "${COMMON[@]}" -qt-host-path "$HOST" -qpa linuxfb -xcb -xkbcommon -no-feature-xcb-xlib \
     -no-libinput -no-libudev -no-feature-inotify -no-tslib -no-mtdev \
-    -no-feature-gtk3 -- -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" > configure.log 2>&1) ||
+    -no-feature-gtk3 -feature-cups -- -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" > configure.log 2>&1) ||
     { tail -40 "$CACHE/build/target/configure.log"; exit 1; }
   cmake --build "$CACHE/build/target" --parallel "$JOBS" > "$CACHE/build/target.log" 2>&1 || { tail -40 "$CACHE/build/target.log"; exit 1; }
   cmake --install "$CACHE/build/target" > /dev/null
@@ -117,7 +118,8 @@ fi
 # 3. Our programs (user/qt), and the tree that goes on the Qt data disk.
 [ -n "${QT_LIBS_ONLY:-}" ] && exit 0
 # Qt's own toolchain file chains to ours and knows where Qt is.
-PKG_CONFIG_LIBDIR="$XPC" PKG_CONFIG_SYSROOT_DIR="$XROOT" PKG_CONFIG_PATH= cmake -S "$ROOT/user/qt" -B "$CACHE/build/apps" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+# --fresh: the cache may come from another machine, whose checkout lies elsewhere.
+PKG_CONFIG_LIBDIR="$XPC" PKG_CONFIG_SYSROOT_DIR="$XROOT" PKG_CONFIG_PATH= cmake --fresh -S "$ROOT/user/qt" -B "$CACHE/build/apps" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE="$TARGET/lib/cmake/Qt6/qt.toolchain.cmake" > "$CACHE/build/apps.log" 2>&1 ||
   { tail -40 "$CACHE/build/apps.log"; exit 1; }
 cmake --build "$CACHE/build/apps" >> "$CACHE/build/apps.log" 2>&1 || { tail -40 "$CACHE/build/apps.log"; exit 1; }

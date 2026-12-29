@@ -105,9 +105,13 @@ Done (2026-12-29):
 - **The smoke** (`make print-smoke`): 26 checks with two `ippeveprinter`s on the host.
 - **Limits:** no PostScript, `number-up`, 16-bit, AdobeRGB or CMYK; no USB printers.
 
-### [ ] W56-S08 Printing from programs (E57.F02)
+### [x] W56-S08 Printing from programs (E57.F02)
 - **What:** GTK's CUPS print backend and Qt's, and cupsd's socket inside `burrow-apk`'s container for LibreOffice, Firefox and zathura.
 - **Proof:** gedit, a Qt program and LibreOffice each print a page through their own dialog or command, and the host's printer keeps the right page.
+- **The client library:** `scripts/libcups.sh` holds CUPS's pin and builds libcups alone, shared for GTK's CUPS backend and static for Qt's plugin; both talk to cupsd's socket and send a PDF.
+- **The container** sees `/run` read-only at `/run/host` instead of the socket itself, because `printing on` may come after `burrow-apk create`, and CUPS makes the socket anew each time.
+- **qtpad** has Ctrl+P. Its font is set in the screen's pixels, which came out under half a millimetre high on paper, so it prints in 10 points.
+- **The smoke** (`make print-programs-smoke`): one boot, the dialogs of gedit, qtpad, Writer and zathura; the printer's pages are checked for each document's own bars or colours.
 
 ## The end
 

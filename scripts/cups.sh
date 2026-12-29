@@ -20,11 +20,11 @@ JOBS="${JOBS:-$(nproc)}"
 T="$GCCC/build/cross/bin/x86_64-linux-musl"
 P=/opt/emu
 STAGE="$CACHE/emu-stage"
-CUPS=2.4.21
+. "$ROOT/scripts/libcups.sh" # CUPS's version and pin
 MUPDF=1.28.7
 
 SOURCES="
-cups-$CUPS-source.tar.gz 7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f https://github.com/OpenPrinting/cups/releases/download/v$CUPS/cups-$CUPS-source.tar.gz
+cups-$CUPS-source.tar.gz $CUPS_SHA256 $CUPS_URL
 mupdf-$MUPDF-source.tar.gz 4052527c5064dc15033f8c2d842665afd409be520c9f52945ef703e5dec9d3ea https://mupdf.com/downloads/archive/mupdf-$MUPDF-source.tar.gz
 "
 

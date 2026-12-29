@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.25)
 project(burrow_qt LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets PrintSupport)
 qt_standard_project_setup()
 
 qt_add_executable(qthello qthello.cpp)
@@ -24,8 +24,9 @@ target_link_libraries(qtdemo PRIVATE Qt6::Widgets)
 qt_import_plugins(qtdemo INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin Qt6::QXcbIntegrationPlugin)
 
 qt_add_executable(qtpad qtpad.cpp highlight.cpp)
-target_link_libraries(qtpad PRIVATE Qt6::Widgets)
-qt_import_plugins(qtpad INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin Qt6::QXcbIntegrationPlugin)
+target_link_libraries(qtpad PRIVATE Qt6::Widgets Qt6::PrintSupport)
+qt_import_plugins(qtpad INCLUDE Qt6::QLinuxFbIntegrationPlugin Qt6::QOffscreenIntegrationPlugin Qt6::QXcbIntegrationPlugin
+  Qt6::QCupsPrinterSupportPlugin) # W56-S08: Ctrl+P
 
 qt_add_executable(qtbench qtbench.cpp)
 target_link_libraries(qtbench PRIVATE Qt6::Gui)

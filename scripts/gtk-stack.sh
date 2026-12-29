@@ -4,7 +4,8 @@
 # schemas, DejaVu (W15's pinned download) with a fontconfig of its own, and
 # a check that every library a program needs is in the tree or musl's;
 # since W32-S04 also gedit (gtk-gedit.sh) and Adwaita as PNGs (gtk-icons.sh),
-# since W34-S05 Geany (gtk-geany.sh), since W50-S04 notifications
+# since W34-S05 Geany (gtk-geany.sh), since W56-S08 libcups for the print
+# dialog (libcups.sh), since W50-S04 notifications
 # (gtk-notify.sh).
 # Sourced by gtk-libs.sh; never run on its own. Docs: WAVE-32-gtk.md.
 
@@ -27,7 +28,13 @@ if [ ! -f "$CACHE/stamp/gtk-patched" ]; then # each patch says why
   for p in "$ROOT"/user/gtk/patches/gtk3-*.patch; do patch -d "$CACHE/src/gtk-3.24.52" -p1 -s < "$p"; done
   touch "$CACHE/stamp/gtk-patched"
 fi
-mes gtk gtk-3.24.52 -Dx11_backend=true -Dwayland_backend=false -Dbroadway_backend=false -Dprint_backends=file \
+if [ ! -f "$CACHE/stamp/gtk-libcups" ]; then # W56-S08: GTK's print dialog speaks to cupsd; a GTK without it is rebuilt
+  . "$ROOT/scripts/libcups.sh"
+  DSOFLAGS="$LDFLAGS" libcups "$CACHE/dl" "$CACHE/build/gtk-libcups" "$P" "$STAGE" --enable-shared --disable-static || exit 1
+  rm -f "${CACHE:?}/stamp/gtk-gtk"
+  touch "$CACHE/stamp/gtk-libcups" && echo "gtk: libcups"
+fi
+mes gtk gtk-3.24.52 -Dx11_backend=true -Dwayland_backend=false -Dbroadway_backend=false -Dprint_backends=file,cups \
   -Dcolord=no -Dintrospection=false -Ddemos=true -Dexamples=false -Dtests=false -Dinstalled_tests=false \
   -Dgtk_doc=false -Dman=false -Dtracker3=false -Dcloudproviders=false -Dxinerama=yes
 . "$ROOT/scripts/gtk-gedit.sh" # W32-S04

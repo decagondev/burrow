@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S08: printing from programs
+Did:       GTK's CUPS backend and Qt's, over a libcups built alone; cupsd's socket in `burrow-apk`'s container; Ctrl+P in qtpad; a smoke through four programs' own dialogs.
+Surprise:  All four printed on the first boot, and three of the four pages looked right. qtpad's text was under half a millimetre high: its font is in screen pixels, and Qt prints 1200 of those to the inch.
+Learned:   Give a container the folder, not the socket: a socket is replaced each time its server starts.
+Suite:     not the whole one: `make print-programs-smoke` and the printing, GTK, gedit, Geany, fonts, Qt, tablet, Alpine and desktop smokes on four CPUs and on one, 32 jobs, and `make test-unit`, all passed. The GTK and Qt censuses had not been run for some waves: `link`, `symlink` (fontconfig) and `linkat` (QSaveFile) are new in them, all served since W19.
+Next:      W56-S09, the demo and the wave's end.
+Links:     WAVE-56-everyday-pieces.md, PRINTING.md, ALPINE.md
+
 ## 2026-12-29 — W56-S07: CUPS and a network printer
 Did:       CUPS 2.4 with one filter of ours over MuPDF, a `printing` command, and a smoke with two virtual printers whose pages are read back by pixel.
 Surprise:  Both cross-built at the first try; what took the time was the last tenth. cupsd stopped itself with "Bad address", which was Burrow refusing `epoll_wait` for more than 1024 events (BUG-0288) and cupsd's fallback being broken. A sandbox line meant to say "only port 631" also said "connect to no printer".

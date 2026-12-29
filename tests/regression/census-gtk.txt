@@ -45,6 +45,7 @@ inotify_add_watch 254
 inotify_init1 294
 inotify_rm_watch 255
 ioctl 16
+link 86
 lseek 8
 lstat 6
 membarrier 324
@@ -78,6 +79,7 @@ shmget 29
 socket 41
 stat 4
 statfs 137
+symlink 88
 uname 63
 wait4 61
 waitid 247

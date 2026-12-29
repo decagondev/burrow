@@ -1,6 +1,6 @@
 # Alpine's programs on Burrow
 
-Burrow runs Alpine Linux's packages in a long-lived rootless container, as distrobox does on Linux: `burrow-apk` makes one per name from the pinned Alpine 3.25 image, with the user inside being the user outside (podman's `--userns=keep-id`), their home, the X socket, shared memory and `/dev/dsp` shared in. apk installs as the container's root; programs run as the user, on Burrow's dwm and Xorg. The wave is [WAVE-52](../04-plan/waves/WAVE-52-alpine-containers.md); containers themselves are [CONTAINERS.md](CONTAINERS.md).
+Burrow runs Alpine Linux's packages in a long-lived rootless container, as distrobox does on Linux: `burrow-apk` makes one per name from the pinned Alpine 3.25 image, with the user inside being the user outside (podman's `--userns=keep-id`), their home, the X socket, shared memory, `/dev/dsp` and cupsd's socket shared in. apk installs as the container's root; programs run as the user, on Burrow's dwm and Xorg. The wave is [WAVE-52](../04-plan/waves/WAVE-52-alpine-containers.md); containers themselves are [CONTAINERS.md](CONTAINERS.md).
 
 ```mermaid
 flowchart LR
@@ -43,6 +43,7 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 - **The user.** `--userns=keep-id` makes uid 1000 inside the container uid 1000 outside, so files written in the home are the user's own and Xorg's MIT-SHM check sees the same ids on both sides.
 - **The home**, bound at the same path: documents, dotfiles and profiles are the user's, whatever program writes them, and survive `burrow-apk rm`.
 - **The X socket** (`/tmp/.X11-unix`) and **the host's IPC namespace** (`--ipc=host`): windows go to Burrow's Xorg through the real socket, and images through MIT-SHM rather than over the socket.
+- **`/run`**, read-only at `/run/host`: cupsd's socket is there once root runs `printing on`, and `CUPS_SERVER` names it, so Print in LibreOffice, Firefox or zathura reaches Burrow's printers ([PRINTING.md](PRINTING.md), W56-S08).
 - **`/dev/dsp` and `/dev/mixer`**: OSS directly (mpg123's `-o oss`) and ALSA through `alsa-plugins`' `pcm_oss` and `ctl_oss` (aplay, sox, amixer).
 - **Not shared:** `/usr`, `/etc` and the rest of Burrow's root. Alpine's libraries never shadow Burrow's, and Alpine's programs never run outside the container.
 

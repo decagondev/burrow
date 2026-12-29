@@ -1,0 +1,72 @@
+# Printing from programs (W56-S08, make print-programs-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=print): burrow logs in, turns
+# printing on as root, adds the host's printer (@PORT@) and types `startx;
+# exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-print-session.sh, its lines on /dev/tty1). Here each
+# program's own print dialog: Ctrl+P, a screendump of it, and Return.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type su -c 'PATH=$PATH:/opt/emu/bin; printing on && printing add office 10.0.2.2:@PORT@'
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type root
+key ret
+# echocheck: on
+wait where lp prints
+type startx; exit
+key ret
+wait print: gedit up
+sleep 5
+# echocheck: off (typed into X)
+key ctrl-p
+sleep 6
+screendump build/screen-print-gedit.ppm
+key ret
+sleep 8
+key ctrl-q
+wait print: gedit printed
+wait print: qtpad up
+sleep 5
+key ctrl-p
+sleep 6
+screendump build/screen-print-qtpad.ppm
+key ret
+sleep 8
+key ctrl-q
+wait print: qtpad printed
+wait print: created
+wait print: added
+wait print: writer up
+sleep 10
+key ctrl-p
+sleep 10
+screendump build/screen-print-writer.ppm
+key ret
+sleep 12
+key ctrl-q
+wait print: writer printed
+wait print: zathura up
+sleep 5
+# keyslint: typed into X
+type :print
+key ret
+sleep 8
+screendump build/screen-print-zathura.ppm
+key ret
+sleep 10
+key q
+wait print: zathura printed
+wait print: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

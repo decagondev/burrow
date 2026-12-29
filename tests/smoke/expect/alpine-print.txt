@@ -1,0 +1,21 @@
+# Ordered markers of make print-programs-smoke (W56-S08,
+# tests/smoke/keys/alpine-print.keys, tests/smoke/alpine-print-session.sh).
+# Append-only.
+printing: office is ipp://10.0.2.2:
+print: gedit up
+print: gedit closed
+print: gedit printed
+print: qtpad up
+qtpad: printed to office
+print: qtpad closed
+print: qtpad printed
+print: created
+print: added 0
+print: writer up
+print: writer closed
+print: writer printed
+print: zathura up
+print: zathura closed
+print: zathura printed
+print: session done
+burrow> poweroff

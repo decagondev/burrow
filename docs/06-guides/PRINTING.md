@@ -35,9 +35,20 @@ cancel office-12
 - **Text** is set in a typewriter face with fonts for emoji, Chinese, Japanese and Korean.
 - **A printer that is switched off** keeps its jobs waiting, and they print when it is back.
 
+### From programs
+
+With printing on, a program's own Print (Ctrl+P) lists the printers, the default one chosen:
+
+- **gedit, geany and the other GTK programs** of the GTK disk, and **qtpad**, which prints in 10 points.
+- **Alpine's programs** in `burrow-apk`'s container: LibreOffice, zathura (`:print`), Firefox and the rest. The container sees cupsd's socket whether printing was turned on before or after it was made. One made before W56-S08 does not: make it again with `burrow-apk rm` and `create`, which means adding its packages again.
+
+The paper is the program's choice. gedit starts with A4 and LibreOffice with the document's own size; the print dialog changes it.
+
 ## 3. How it works
 
 A PDF goes unchanged to a printer that takes PDF. For any other, and for text and pictures, `burrowtoraster` (`user/cups/burrowtoraster.c`) draws the pages with MuPDF and CUPS's own `rastertopwg` packs them for the printer. That is the only filter of ours; cups-filters is not needed. A small patch corrects how CUPS describes the back sides of two-sided pages (`user/cups/cups-backside.patch`).
+
+GTK and Qt speak to cupsd themselves, through CUPS's client library built without the rest of CUPS (`scripts/libcups.sh`), and send it a PDF. In the container `CUPS_SERVER` names the socket under `/run/host`, which is Burrow's `/run`, read-only.
 
 `cupsd` listens on `/run/cups/cups.sock` and on Burrow's own port 631 only, never on the network. It runs as root with the few capabilities it needs to start filters as the user `lp`, under the docker-default seccomp profile.
 
@@ -59,4 +70,4 @@ A PDF goes unchanged to a printer that takes PDF. For any other, and for text an
 
 ## 6. How it is tested
 
-`make print-smoke`: the host runs two virtual printers (CUPS's `ippeveprinter`), one that takes PDF and one that takes only raster and prints on both sides. The PDF must arrive byte for byte; the raster's pages are read back (`tests/smoke/pwg.py`) and their coloured squares found by pixel, on fronts, turned backs, copies and page ranges. One printer is switched off and gets its job when it returns. A real printer is a hand check (REAL_HARDWARE.md).
+`make print-smoke`: the host runs two virtual printers (CUPS's `ippeveprinter`), one that takes PDF and one that takes only raster and prints on both sides. The PDF must arrive byte for byte; the raster's pages are read back (`tests/smoke/pwg.py`) and their coloured squares found by pixel, on fronts, turned backs, copies and page ranges. One printer is switched off and gets its job when it returns. `make print-programs-smoke` prints from the dialogs of gedit, qtpad, Writer and zathura and finds each document's bars and colours on the printer's pages. A real printer is a hand check (REAL_HARDWARE.md).

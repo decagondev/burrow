@@ -3,7 +3,7 @@
 # does on Linux: one long-lived container per name from the pinned Alpine
 # image, the user inside being the user outside (podman's
 # --userns=keep-id), with their home, the X socket, the host's IPC
-# namespace (MIT-SHM) and /dev/dsp shared in. apk runs in it as the
+# namespace (MIT-SHM), /dev/dsp and cupsd's socket shared in. apk runs in it as the
 # container's root; programs run in it as the user.
 #   burrow-apk create             make and start the container
 #   burrow-apk add|del|search|upgrade [args]   apk, as the container's root
@@ -57,6 +57,9 @@ create() {
 	for d in /dev/dsp /dev/mixer; do
 		[ -c "$d" ] && set -- "$@" --device "$d"
 	done
+	# printing (W56-S08): cupsd's socket is made and removed by `printing on`
+	# and off, whenever that is, so the container sees all of /run, read-only
+	set -- "$@" -v /run:/run/host:ro,bind -e CUPS_SERVER=/run/host/cups/cups.sock
 	quiet "create $NAME" podman create "$@" "$IMAGE" sleep infinity
 	quiet "start $NAME" podman start "$NAME"
 	printf '%s\n' $REPOS | quiet "repositories" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/apk/repositories' || exit 1

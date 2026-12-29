@@ -86,6 +86,13 @@ EOF
   touch "$CACHE/stamp/xcb-xkbcommon" && echo "qt: libxkbcommon"
 fi
 
+if [ ! -f "$CACHE/stamp/xcb-libcups" ]; then # W56-S08: Qt's print dialog
+  . "$ROOT/scripts/libcups.sh"
+  CC="$CROSS/bin/x86_64-linux-musl-gcc" CXX="$CROSS/bin/x86_64-linux-musl-g++" AR="$CROSS/bin/x86_64-linux-musl-ar" \
+    RANLIB="$CROSS/bin/x86_64-linux-musl-ranlib" libcups "$CACHE/dl" "$CACHE/build/libcups" "$XCBP" "" --enable-static --disable-shared
+  touch "$CACHE/stamp/xcb-libcups" && echo "qt: libcups"
+fi
+
 # One sysroot for Qt's CMake (CMAKE_FIND_ROOT_PATH in qt.sh's toolchain):
 # the X sysroot's and the prefix's libraries, headers and pkg-config files,
 # the latter rewritten to name it as /, as CMake looks for every path under

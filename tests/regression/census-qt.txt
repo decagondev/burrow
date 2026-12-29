@@ -21,6 +21,7 @@ geteuid 107
 getrandom 318
 getuid 102
 ioctl 16
+linkat 265
 lstat 6
 madvise 28
 mmap 9

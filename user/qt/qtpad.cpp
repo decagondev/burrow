@@ -3,17 +3,21 @@
 // W32-S05), in DejaVu Sans Mono with line numbers and C or Lua colouring
 // (highlight.h). Ctrl+S saves (QSaveFile: a new file,
 // then a rename), Ctrl+Shift+S saves under another name, Ctrl+F finds and
-// F3 finds the next, Ctrl+Q quits (twice with unsaved changes). Every
+// F3 finds the next, Ctrl+P prints through Qt's dialog and
+// CUPS (W56-S08), Ctrl+Q quits (twice with unsaved changes). Every
 // action prints a "qtpad:" line, which the smoke test waits for. Never
 // writes the file but on a save. Docs: docs/04-plan/waves/WAVE-15-qt.md,
 // docs/06-guides/WORKBENCH.md.
 #include "highlight.h"
 #include <QApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QMainWindow>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QPrintDialog>
+#include <QPrinter>
 #include <QSaveFile>
 #include <QStatusBar>
 #include <QTextBlock>
@@ -83,6 +87,7 @@ public:
         addShortcut("Ctrl+Shift+S", [this] { saveAs(); });
         addShortcut("Ctrl+F", [this] { find(true); });
         addShortcut("F3", [this] { find(false); });
+        addShortcut("Ctrl+P", [this] { print(); });
         addShortcut("Ctrl+Q", [this] { quit(); });
         connect(edit.document(), &QTextDocument::modificationChanged, this, [this] { showName(); });
     }
@@ -131,6 +136,21 @@ private:
         bool found = edit.find(needle) || (edit.moveCursor(QTextCursor::Start), edit.find(needle));
         say(QString("%1 \"%2\" at line %3").arg(found ? "found" : "did not find").arg(needle)
                 .arg(edit.textCursor().blockNumber() + 1));
+    }
+    void print() {
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setDocName(QFileInfo(file).fileName());
+        QPrintDialog ask(&printer, this);
+        ask.setWindowTitle("Print");
+        if (ask.exec() != QDialog::Accepted) return;
+        // the screen's font is in pixels, far too small on paper: 10 points while it prints
+        QFont screen = edit.document()->defaultFont(), paper = screen;
+        paper.setPointSize(10);
+        edit.document()->setDefaultFont(paper);
+        edit.document()->print(&printer);
+        edit.document()->setDefaultFont(screen);
+        QString to = printer.outputFileName().isEmpty() ? printer.printerName() : printer.outputFileName();
+        say(QString(printer.printerState() == QPrinter::Error ? "could not print to %1" : "printed to %1").arg(to));
     }
     void quit() {
         if (edit.document()->isModified() && !warned) {
