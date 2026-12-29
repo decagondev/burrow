@@ -23,6 +23,7 @@ import (
 	"burrow/kernel/fs/exfat"
 	"burrow/kernel/fs/ext2"
 	"burrow/kernel/fs/fat"
+	"burrow/kernel/fs/ntfs"
 )
 
 // namedDisk is a volume and the name the log and the mount table use.
@@ -81,10 +82,10 @@ func bootDisk() (string, block.Device) {
 	return "", nil
 }
 
-// hasFileSystem says whether a whole disk holds ext2, exFAT or FAT itself.
+// hasFileSystem says whether a whole disk holds ext2, exFAT, NTFS or FAT itself.
 func hasFileSystem(d block.Device) bool {
 	r := block.ReaderAt(d)
-	if ext2.Probe(r) || exfat.Probe(r) {
+	if ext2.Probe(r) || exfat.Probe(r) || ntfs.Probe(r) {
 		return true
 	}
 	_, err := fat.Mount(r)

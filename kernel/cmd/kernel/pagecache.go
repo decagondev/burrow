@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"burrow/kernel/arch/amd64"
+	"burrow/kernel/fs/ntfs"
 	"burrow/kernel/klog"
 	"burrow/kernel/pagecache"
 )
@@ -75,12 +76,16 @@ func (k *kernel) watchMemory() {
 	}
 }
 
-// cacheable is a volume that reads through the page cache (ext2, FAT).
+// cacheable is a volume that reads through the page cache (ext2, FAT, exFAT, NTFS).
 type cacheable interface{ UseCache(*pagecache.Cache) }
 
-// useCache puts v's files in the page cache, before v is mounted.
+// useCache puts v's files in the page cache, and its complaints in the
+// log, before v is mounted.
 func (k *kernel) useCache(v volume) {
 	if c, ok := v.fsys.(cacheable); ok && k.cache != nil {
 		c.UseCache(k.cache)
+	}
+	if f, ok := v.fsys.(*ntfs.FS); ok { // W56-S04: why a file is refused
+		f.Warn = func(msg string) { k.log.With("ntfs").Warnf("%q: %s", f.Label, msg) }
 	}
 }

@@ -23,7 +23,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 
 `build/burrow-initrd-usb.img` has only the first partition; its initrd also holds `/bin/busybox`, `/bin/doom` and `/opt/doom/freedoom1.wad`, and its kargs say `hwreport`.
 
-The kernel reads the partitions of every disk it finds, whatever its interface (IDE, SATA, virtio, NVMe or USB), and mounts each volume by its label (`kernel/block/part`, `kernel/cmd/kernel/bootparts.go`). The boot partition, and any disk's EFI system partition, is named in the log and never mounted. **A FAT32, exFAT (since W56) or ext2 volume with any other label is mounted at `/mnt`, read-write**, wherever it is: if the PC has an internal disk with such a volume whose data matters, don't run programs that write to `/mnt` (NTFS and other file systems are not mounted at all).
+The kernel reads the partitions of every disk it finds, whatever its interface (IDE, SATA, virtio, NVMe or USB), and mounts each volume by its label (`kernel/block/part`, `kernel/cmd/kernel/bootparts.go`). The boot partition, and any disk's EFI system partition, is named in the log and never mounted. **A FAT32, exFAT (since W56) or ext2 volume with any other label is mounted at `/mnt`, read-write**, wherever it is: if the PC has an internal disk with such a volume whose data matters, don't run programs that write to `/mnt`. **NTFS volumes, Windows' own, are mounted read-only** (since W56): Burrow has no code that writes one. The largest gets `/mnt` when no other volume did; `mount -t ntfs /dev/<name> <directory>` mounts another (`dmesg` names them). A volume locked with BitLocker, files encrypted by Windows and program files that Windows packed (`compact /exe`) are refused, and `dmesg` says why. Other file systems are not mounted at all.
 
 Try them in QEMU first. `make run-usb` boots `burrow-usb.img` with OVMF in a window: log in as `burrow` (password `burrow`) and run `startx`. `make usb-desktop-smoke` boots both images the way a modern PC would see them: `q35`, the stick on USB storage, a USB keyboard and mouse, no PS/2. They need the `ovmf` package.
 
@@ -68,7 +68,7 @@ What Burrow drives, and what it does not yet:
 | The I/O APIC, MSI and MSI-X | yes: the ISA lines through the I/O APIC (the MADT's overrides), PCI devices by MSI-X or MSI where they have it |
 | A USB keyboard and mouse (xHCI) | yes: HID boot protocol, on the xHCI's root ports or behind USB 2 hubs (W28-S02: a monitor's, a dock's or a keyboard's own ports; five tiers); a USB 3 hub's devices are found through its USB 2 half |
 | The stick, a USB disk | yes: USB mass storage (bulk-only, SCSI), `uba`, `ubb`, ... |
-| SATA through AHCI, NVMe | yes: `sda`.., `nvme0n1`.., their FAT32, exFAT and ext2 volumes mounted by label (see above) |
+| SATA through AHCI, NVMe | yes: `sda`.., `nvme0n1`.., their FAT32, exFAT, ext2 and NTFS (read-only) volumes mounted (see above) |
 | PS/2, IDE | yes, as before |
 | An Intel 82540EM or 82574L network card | yes (W28-S01): `eth0`; the 82574L is the e1000e |
 | A Realtek RTL8111/8168 or RTL8169 network card | yes since W36-S04 (the E73's RTL8111, 2026-11-27): `eth0` (driver `r8169`), on MSI; the all-programs stick asks for its address by DHCP |

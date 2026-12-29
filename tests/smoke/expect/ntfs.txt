@@ -1,0 +1,26 @@
+# Ordered markers of make ntfs-smoke (W56-S04; tests/smoke/keys/ntfs.keys):
+# go-busybox.img with three NTFS disks on usb-storage. Append-only.
+[ntfs] INFO: ubb: NTFS volume "SMALL" mounted at /mnt (read-only)
+[ntfs] INFO: uba: NTFS volume "SMALL" not mounted: /mnt is taken (mount -t ntfs /dev/uba does it)
+[ntfs] WARN: ubc: ntfs: the volume is encrypted with BitLocker; Burrow cannot unlock it
+burrow> run /bin/busybox sh
+ready
+ntfs (ro
+1b9eb2c060fe1ce5a7844df9ae8679b89287bb322938aaff574f3d781bd3d406  -
+sums
+down here
+small
+down here
+/C:/Users/Public
+links
+Not supported
+refused
+Read-only file system
+small
+unwritten
+Invalid argument
+mount=0
+cmp=0
+umount=0
+locked=255
+burrow> poweroff

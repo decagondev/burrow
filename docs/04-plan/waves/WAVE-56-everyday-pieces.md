@@ -1,4 +1,4 @@
-# W56 Everyday pieces  (M56)  — status: in progress (S01 to S03 done)
+# W56 Everyday pieces  (M56)  — status: in progress (S01 to S04 done)
 
 Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
 
@@ -64,9 +64,14 @@ Done (2026-12-29):
 - **Limits:** a volume with two FATs (TexFAT) is read only; Burrow has no `mkfs.exfat` or `fsck.exfat` of its own; the order of writes is what the disk is given, without a flush in between.
 - **Tests:** `TestPowerCut` cuts after every sector of 55 changes, 561 cuts in two cluster sizes; at each the volume is whole but for lost space, and `fsck.exfat -y` puts it right with every file as it was (one cut between a file's entry and its chain adds at most a cluster of padding at its end). `TestRandom` runs exFAT and memfs side by side. `TestDamagedVolumes` mounts 400 damaged volumes. `make exfat-interop`: volumes of `mkfs.exfat` in three cluster sizes, and Linux 6.12's own driver reading our files and writing ones we read and change. `make exfat-smoke`: two cards on USB, one of 6 GiB with a film past 4 GiB, `fsck.exfat` clean after.
 
-### [ ] W56-S04 NTFS, read only (E61.F02)
+### [x] W56-S04 NTFS, read only (E61.F02)
 - **What:** `kernel/fs/ntfs`: the MFT with its fixups, attributes held inside a record and outside, attribute lists, run lists, sparse and LZNT1-compressed files, and directories' B+ trees. Encrypted files and BitLocker volumes are refused with an error that says so. It never writes: no code path does.
 - **Proof:** volumes from `mkntfs` and `ntfscp` read back file by file, a fuzz test over damaged volumes (an error, never a panic or an endless loop), and one volume that Windows itself made.
+- **At boot** NTFS volumes come after all others, because a PC has several (its recovery volumes too): the largest gets `/mnt` if nothing else did, the rest wait for `mount -t ntfs`. Their labels never decide where they go.
+- **Links:** Windows' symbolic links, junctions and WSL's links are links. A target with a drive letter reads as `/C:/Users/...`, which leads nowhere unless someone makes it so.
+- **Refused, with the reason in `dmesg`:** BitLocker volumes; files encrypted by Windows (EFS), packed by `compact /exe`, deduplicated, or kept in the cloud. They are listed, and opening one is an error, never zeros.
+- **Limits:** the journal is not replayed, so after a crash of Windows (the volume is then named "not shut down cleanly") its last changes may be missing; alternate data streams and 8.3 names are not shown; owners and access lists are not read.
+- **Tests:** the package's fixture (`testdata/small.ntfs.gz`, 8 MiB, made by `tests/ntfs/make.py` through ntfs-3g and ntfs3) and 600 damaged copies of it. `make ntfs-interop`: `mkntfs` and `ntfscp` in four cluster sizes, volumes the two Linux drivers filled, and Digital Corpora's public `nps-2009-ntfs1`, which Windows made: the same files plain, compressed and encrypted, one of them 22 MB in thousands of pieces. `make ntfs-smoke`: three disks on USB, unchanged after.
 
 ## Network (E62, E66)
 
@@ -102,7 +107,7 @@ Not in this wave: OpenVPN (E62.F02) · writing NTFS · USB printers and scanning
 
 Risks and pitfalls:
 - **PIT-228: exFAT's two ways to lay a file out.** A file marked as one run has no FAT chain. When it grows and cannot stay in one run, the chain must be written before the mark is cleared, or its data is lost.
-- **PIT-229: NTFS compression has no maker on our machines.** `ntfscp` writes plain files. The compressed test volume must come from Windows, or from a mount through ntfs-3g, and be kept as a small fixture.
+- **PIT-229: NTFS compression has no maker on our machines.** `ntfscp` writes plain files. The compressed test volume must come from Windows, or from a mount through ntfs-3g, and be kept as a small fixture. *Met in S04: both exist; Digital Corpora publishes a volume Windows made, and ntfs-3g compresses when told to.*
 - **PIT-230: a UTF-8 locale changes programs' output.** Quotes, sorting and column widths may move in tests that compare text. The smokes keep the locale they were written for unless they test this.
 - **PIT-231: the tests type on a US keyboard.** QEMU's `sendkey` names keys, not characters, so a smoke with another layout must say which key it means, and must set the layout back.
 - **PIT-232: the shadow server was only ever run on the host.** It polls the screen or uses XDamage and MIT-SHM; its cost on Burrow, and that Windows' client accepts it, are unproven. S06 starts by measuring both. If it fails, `xrdp` is the way back.

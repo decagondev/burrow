@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S04: NTFS, read only
+Did:       Reading Windows' disks: compressed and sparse files, files in thousands of pieces, links; at boot after every other volume, and with `mount -t ntfs`. What cannot be read right is refused and `dmesg` says why.
+Surprise:  The volume made by Windows, which the plan feared would need a Windows PC, is a public download with the same files plain, compressed and encrypted, so one half checks the other.
+           Linux's two drivers disagree on a link's place in a directory: ntfs3 leaves the size of WSL's attributes where the link's kind belongs, and its links first showed as empty files.
+           io/fs's own test took 92 s: it reads a byte at a time, and each byte unpacked 64 KiB again. Keeping the last unpacked unit made it 0.1 s.
+Learned:   A slow test can be a finding. Ask why before making it smaller.
+Suite:     not the whole one: `ntfs-interop`, `ntfs-smoke` and the disk smokes, 24 jobs on four CPUs and one, all passed.
+Next:      W56-S05, WireGuard.
+Links:     WAVE-56-everyday-pieces.md, PIT-229
+
 ## 2026-12-29 — W56-S03: exFAT
 Did:       Reading and writing exFAT, the format of cameras' cards and of sticks past 32 GiB, at boot and with `mount -t exfat`, files past 4 GiB included.
 Surprise:  The driver was quick to get right and its checks were not. exfatprogs makes and judges volumes but puts no files on one, and exfat-fuse mounts only for real root. A stock Linux kernel in a VM of eight seconds does it, and is the better judge.

@@ -555,8 +555,8 @@ Why: each port today is a whole data disk built on the host; updating one means 
 ## E61 exFAT and NTFS
 *Exit: USB sticks, SD cards and Windows disks mount natively: exFAT read and write, NTFS read.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 2 slices; native, not through E54's FUSE]
 
-- [ ] E61.F01 As a user, I want `kernel/fs/exfat` (allocation bitmap, up-case table, directory entry sets with their checksums, the FAT only for fragmented files) reading and writing, tested against `mkfs.exfat` and `fsck.exfat` as FAT32 is against dosfstools, and mounted by label like FAT and ext2, so that today's sticks and cards work.
-- [ ] E61.F02 As a user, I want `kernel/fs/ntfs` read-only (the MFT, resident and non-resident attributes, runlists, compressed files read, directories' B+ trees), tested against volumes `mkntfs` and `ntfs-3g` make, so that Windows disks can be read.
+- [x] E61.F01 As a user, I want `kernel/fs/exfat` (allocation bitmap, up-case table, directory entry sets with their checksums, the FAT only for fragmented files) reading and writing, tested against `mkfs.exfat` and `fsck.exfat` as FAT32 is against dosfstools, and mounted by label like FAT and ext2, so that today's sticks and cards work.
+- [x] E61.F02 As a user, I want `kernel/fs/ntfs` read-only (the MFT, resident and non-resident attributes, runlists, compressed files read, directories' B+ trees), tested against volumes `mkntfs` and `ntfs-3g` make, so that Windows disks can be read.
 
 ## E62 WireGuard and other VPNs
 *Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1 slice]

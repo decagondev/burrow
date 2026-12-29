@@ -16,6 +16,7 @@ import (
 	"burrow/kernel/fs/ext2"
 	"burrow/kernel/fs/fat"
 	"burrow/kernel/fs/memfs"
+	"burrow/kernel/fs/ntfs"
 	"burrow/kernel/klog"
 )
 
@@ -120,12 +121,15 @@ var dataDisks = map[string]struct{ point, env string }{
 // the second time (PIT-81), never mounted twice. Since W26-S05 the GPT boot
 // disk's own data partitions (a USB stick's root and data volumes) come
 // first. Since W27-S02 every disk of every driver is read for partitions
-// (GPT or MBR) and each volume mounted by its label (dataVolumes).
+// (GPT or MBR) and each volume mounted by its label (dataVolumes). NTFS
+// volumes come last (W56-S04, ntfsvolumes.go).
 func (k *kernel) mountData(log *klog.Logger) {
 	seen := map[string]string{}
-	for _, v := range dataVolumes(log.With("block").Warnf) {
+	volumes, windows := takeNTFS(dataVolumes(log.With("block").Warnf))
+	for _, v := range volumes {
 		k.mountDisk(log, v.name, v.dev, seen)
 	}
+	k.mountNTFS(log, windows)
 }
 
 // volume is a data disk's file system and how to report it.
@@ -145,7 +149,7 @@ const (
 )
 
 // openVolume mounts what d holds: ext2 when its superblock says so, exFAT
-// when its boot sector does (W56-S03), else FAT32.
+// or NTFS when its boot sector does (W56-S03, S04), else FAT32.
 func openVolume(d block.Device) (volume, error) {
 	r := block.ReaderAt(d)
 	if ext2.Probe(r) {
@@ -169,6 +173,9 @@ func openVolume(d block.Device) (volume, error) {
 	}
 	if exfat.Probe(r) {
 		return openExfat(d, r)
+	}
+	if ntfs.Probe(r) {
+		return openNTFS(d)
 	}
 	var fsys *fat.FS
 	var err error

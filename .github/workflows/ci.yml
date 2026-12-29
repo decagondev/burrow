@@ -18,7 +18,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 python3 strace dosfstools mtools e2fsprogs exfatprogs musl-tools ovmf
+          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 python3 strace dosfstools mtools e2fsprogs exfatprogs ntfs-3g musl-tools ovmf
       - name: Allow unprivileged user namespaces
         # ports-smoke runs overlaytest and usernstest on the host in
         # unshare -r first; Ubuntu 24.04's AppArmor refuses that by default.
@@ -29,7 +29,7 @@ jobs:
           cache: false
       - name: Fast gate
         run: >
-          make test-unit census fat-interop ext2-interop exfat-interop uefi-interop
+          make test-unit census fat-interop ext2-interop exfat-interop ntfs-interop uefi-interop
           smoke go-smoke devices-smoke disk-smoke ports-smoke
           ktest regress
       - name: Upload serial logs

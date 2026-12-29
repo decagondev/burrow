@@ -40,6 +40,8 @@ var fsMagic = map[string]uint64{
 	"mqueue":  0x19800202, // MQUEUE_MAGIC
 	"vfat":    0x4d44,     // MSDOS_SUPER_MAGIC
 	"exfat":   0x2011bab0, // EXFAT_SUPER_MAGIC (W56-S03)
+	"ntfs":    0x5346544e, // NTFS_SB_MAGIC (W56-S04)
+	"ntfs3":   0x5346544e,
 	"nsfs":    0x6e736673, // NSFS_MAGIC (W41-S07: a namespace bound onto a path)
 }
 

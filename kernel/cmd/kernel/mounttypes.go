@@ -6,8 +6,9 @@ package main
 // tmpfs (a memfs; mode= sets its root's mode, 1777 by default as Linux's;
 // size= is accepted and not enforced), proc (procfs over the processes
 // again), sysfs (the boot's /sys tree again), overlay (W41-S03,
-// overlaymount.go), and ext2, vfat or exfat on a data volume, named
-// as /dev/<name> (vdb, sdb1, ...) and opened once however often it is mounted (heldvolumes.go).
+// overlaymount.go), and ext2, vfat, exfat or ntfs (read only; ntfs3 is
+// Linux's name for it) on a data volume, named as /dev/<name> (vdb, sdb1,
+// ...) and opened once however often it is mounted (heldvolumes.go).
 // Docs: docs/04-plan/waves/WAVE-39-jails.md.
 
 import (
@@ -42,7 +43,7 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	k.procs.AddFSType("cgroup2", func(_, _ string, by *proc.Process) (fs.FS, error) { // W39-S04: from by's cgroup namespace
 		return by.CgroupFS(), nil
 	})
-	for _, kind := range []string{"ext2", "vfat", "exfat"} {
+	for _, kind := range []string{"ext2", "vfat", "exfat", "ntfs", "ntfs3"} {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
 	}
 	k.procs.AddFSType("overlay", makeOverlay) // W41-S03 (overlaymount.go)
@@ -122,7 +123,7 @@ func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 				continue
 			}
 			vol, err := k.sharedVolume(v, func(vol volume) error {
-				if vol.mountName() != kind {
+				if vol.mountName() != strings.TrimSuffix(kind, "3") {
 					return syscall.EINVAL // the volume holds another kind
 				}
 				return nil

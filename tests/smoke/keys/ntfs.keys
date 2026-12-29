@@ -1,0 +1,42 @@
+# NTFS volumes on USB (make ntfs-smoke, W56-S04): the larger of two is
+# mounted at /mnt though it is the second, the first waits for mount -t
+# ntfs, the third is locked with BitLocker. busybox gives the SHA-256 of
+# every file (their sum is that of testdata/small.sums), follows links,
+# finds a name in another case, is refused a program file Windows packed,
+# and cannot write. tests/ntfs/disks.sh checks that no byte changed.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type export PATH=/bin; for i in ls cat cp cmp rm mkdir mount umount df find sort sed sha256sum dmesg grep wc tail readlink; do alias $i="busybox $i"; done; echo re''ady
+key ret
+wait ready
+type mount | grep mnt; df /mnt | tail -n 1
+key ret
+wait ntfs (ro
+type cd /mnt; find . -type f -exec busybox sha256sum {} \; 2>/dev/null | sed 's,  ./,  ,' | sort | sha256sum; echo su''ms
+key ret
+wait sums
+type cat "link to a directory/deepest/file" "dir/link up" DIR/DEEPER/deepest/FILE; readlink junction; echo li''nks
+key ret
+wait links
+type ls many | wc -l; tail -c 82 compressed/text.txt; cat program.exe; echo refu''sed
+key ret
+wait refused
+type echo x > new; rm small.txt; echo x >> big.txt; mkdir d; cat small.txt; echo unwri''tten
+key ret
+wait unwritten
+type mkdir /tmp/one; mount -t exfat /dev/uba /tmp/one; mount -t ntfs3 /dev/uba /tmp/one; echo mou''nt=$?
+key ret
+wait mount=0
+type cmp "/tmp/one/in pieces.txt" "/mnt/in pieces.txt"; echo cm''p=$?; cd /; umount /tmp/one; echo umou''nt=$?
+key ret
+wait umount=0
+type mount -t ntfs /dev/ubc /tmp/one; echo loc''ked=$?
+key ret
+wait locked=255
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

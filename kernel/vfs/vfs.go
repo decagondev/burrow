@@ -218,6 +218,9 @@ func (v *VFS) writable(op, name string) (Writable, string, error) {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
 	}
 	w, ok := m.fsys.(Writable)
+	if s, isS := m.fsys.(fsattr.Sizer); !ok && isS && s.ReadOnly() { // W56-S04: NTFS
+		return nil, "", &fs.PathError{Op: op, Path: name, Err: syscall.EROFS}
+	}
 	if !ok || rel == "." {
 		return nil, "", &fs.PathError{Op: op, Path: name, Err: fs.ErrPermission}
 	}
