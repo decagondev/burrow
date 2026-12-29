@@ -37,8 +37,8 @@ const (
 	epollCtlDel = 2
 	epollCtlMod = 3
 
-	epollEventSize = 12 // struct epoll_event { uint32 events; uint64 data; } packed on x86-64
-	epollMaxEvents = 1024
+	epollEventSize = 12                           // struct epoll_event { uint32 events; uint64 data; } packed on x86-64
+	epollMaxEvents = (1<<31 - 1) / epollEventSize // Linux's EP_MAX_EVENTS (BUG-0288: it was 1024)
 )
 
 type epollItem struct {

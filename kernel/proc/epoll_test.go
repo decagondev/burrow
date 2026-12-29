@@ -166,6 +166,33 @@ func TestBUG0022EpollAddWakesBlockedWait(t *testing.T) {
 	}
 }
 
+// BUG-0288: a program may ask for as many events as its descriptors, more
+// than are ever ready (cupsd: 4096); only a count whose bytes pass an int is
+// refused.
+func TestBUG0288ManyEpollEvents(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	ep := uint64(r.call(p, 291, 0))
+	efd := r.call(p, 290, 1, 0)
+	ev := make([]byte, 12)
+	le.PutUint32(ev, 1) // EPOLLIN
+	r.put(p, scratch, ev)
+	if e := r.call(p, 233, ep, 1, uint64(efd), scratch); e != 0 {
+		t.Fatalf("epoll_ctl = %d", e)
+	}
+	const most = (1<<31 - 1) / 12 // Linux's EP_MAX_EVENTS
+	for _, max := range []uint64{1024, 4096, most} {
+		if n := r.call(p, 232, ep, scratch+64, max, 0); n != 1 {
+			t.Errorf("epoll_wait for %d events = %d, want 1", max, n)
+		}
+	}
+	for _, max := range []uint64{0, most + 1} {
+		if n := r.call(p, 232, ep, scratch+64, max, 0); n != -int64(syscall.EINVAL) {
+			t.Errorf("epoll_wait for %d events = %d, want EINVAL", max, n)
+		}
+	}
+}
+
 func TestMadviseAndLimits(t *testing.T) {
 	r := newRig(t)
 	p := r.spawn()
