@@ -271,6 +271,7 @@ def move(a):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--apply', action='store_true'); ap.add_argument('--stage', default='labels,milestones,project,issues,links,items'); ap.add_argument('--only', default=''); ap.add_argument('--start', default=''); ap.add_argument('--done', default='')
     a = ap.parse_args(); stages = a.stage.split(',')
+    if a.start and a.done: ap.error('--start and --done are one move each: run it twice')
     if a.start or a.done: return move(a)
     ep, waves, slices, bugs, cm, wave_c, first = parse(); items, dropped, wdate = build(ep, waves, slices, bugs, cm, wave_c, first)
     cnt = collections.Counter(i['kind'] for i in items.values()); closed = sum(i['closed'] for i in items.values())
