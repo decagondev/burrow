@@ -12,7 +12,11 @@ package main
 // that is mounted nowhere.
 // Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0286).
 
-import "sync"
+import (
+	"sync"
+
+	"burrow/kernel/klog"
+)
 
 var heldVolumes = struct {
 	sync.Mutex
@@ -41,7 +45,15 @@ func (k *kernel) sharedVolume(v namedDisk, accept func(volume) error) (volume, e
 	if err != nil {
 		return volume{}, err
 	}
+	vol.logReplay(k.log.With("ext2"), v.name)
 	k.useCache(vol)
 	heldVolumes.byName[v.name] = vol
 	return vol, nil
+}
+
+// logReplay says what the volume's journal held (W57-S02).
+func (v volume) logReplay(log *klog.Logger, name string) {
+	if v.replayed != "" {
+		log.Infof("%s: %s volume %q was %s", name, v.shown, v.label, v.replayed)
+	}
 }

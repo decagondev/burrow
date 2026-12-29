@@ -2,7 +2,8 @@ package ext2
 
 // features.go - what a volume's feature words allow (W57-S01, ADR-0021):
 // each feature ext2, ext3 and ext4 know is refused, read only, or kept
-// true when writing. An incompatible one this file does not name is
+// true when writing. A journal to be replayed is journal.go's, before any
+// of this counts. An incompatible one this file does not name is
 // refused, a read-only-compatible one keeps the volume read-only (as
 // Linux does), and every refusal names its feature. Never mounts a volume
 // whose journal still holds changes the rest of the disk lacks. Docs:
@@ -45,11 +46,11 @@ const (
 	roCompatMetadataCsum = 0x0400 // crc32c on all metadata
 	roCompatOrphans      = 0x10000
 
-	readIncompat = incompatFiletype | incompatMetaBG | incompatExtents | incompat64Bit |
+	readIncompat = incompatFiletype | incompatRecover | incompatMetaBG | incompatExtents | incompat64Bit |
 		incompatFlexBG | incompatCsumSeed | incompatLargeDir
 	writtenIncompat = incompatFiletype
 	writtenROCompat = roCompatSparseSuper | roCompatLargeFile
-	ext4Incompat    = readIncompat &^ incompatFiletype
+	ext4Incompat    = readIncompat &^ (incompatFiletype | incompatRecover)
 	ext4ROCompat    = roCompatHugeFile | roCompatGDTCsum | roCompatDirNlink | roCompatExtraIsize |
 		roCompatMetadataCsum | roCompatOrphans
 )
@@ -59,7 +60,6 @@ var refusals = []struct {
 	bit  uint32
 	what string
 }{
-	{incompatRecover, "was not unmounted cleanly, and its journal must be replayed first: Linux's mount or e2fsck does it"},
 	{incompatJournalDev, "holds only another volume's journal"},
 	{incompatMMP, "is protected against being mounted twice (mmp), which Burrow does not do"},
 	{incompatEAInode, "keeps large attributes in inodes of their own (ea_inode)"},
@@ -98,7 +98,7 @@ func (r refusal) Unwrap() error { return syscall.EINVAL }
 
 // writable says whether every feature can be kept true by a writer.
 func (s *super) writable() bool {
-	return s.incompat&^writtenIncompat == 0 && s.roCompat&^writtenROCompat == 0
+	return s.incompat&^(writtenIncompat|incompatRecover) == 0 && s.roCompat&^writtenROCompat == 0
 }
 
 // kind is what Linux's tools call a volume with these features.

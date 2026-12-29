@@ -137,6 +137,7 @@ type volume struct {
 	fsys        fs.FS
 	label, mode string
 	kind, shown string // the mount table's name for it, and the log's
+	replayed    string // W57-S02: what its journal held, or ""
 }
 
 // ext2CacheBytes is the cache of small reads each ext2 volume gets
@@ -170,7 +171,7 @@ func openVolume(d block.Device) (volume, error) {
 		if e.Writable() {
 			mode = "read-write"
 		}
-		return volume{fsys: e, label: e.Label, mode: mode, kind: e.Kind(), shown: e.Kind()}, nil
+		return volume{fsys: e, label: e.Label, mode: mode, kind: e.Kind(), shown: e.Kind(), replayed: e.Replayed.String()}, nil
 	}
 	if exfat.Probe(r) {
 		return openExfat(d, r)
@@ -193,29 +194,6 @@ func openVolume(d block.Device) (volume, error) {
 	return volume{fsys: fsys, label: fsys.Label, mode: mode, kind: "fat32", shown: "FAT32"}, nil
 }
 
-// openExfat mounts an exFAT volume. Its writes go straight to the disk:
-// their order is what a cut in the power leaves whole.
-func openExfat(d block.Device, r io.ReaderAt) (volume, error) {
-	var f *exfat.FS
-	var err error
-	if w, isW := d.(block.Writer); isW {
-		f, err = exfat.MountRW(fatDisk{r, block.WriterAt(w), w})
-	} else {
-		f, err = exfat.Mount(r)
-	}
-	if err != nil {
-		return volume{}, err
-	}
-	mode := "read-write"
-	if f.ReadOnly() {
-		mode = "read-only"
-	}
-	if f.Unclean() {
-		mode += ", not unmounted cleanly last time: fsck.exfat can check it"
-	}
-	return volume{fsys: f, label: f.Label, mode: mode, kind: "exfat", shown: "exFAT"}, nil
-}
-
 func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen map[string]string) {
 	log := base.With("fat")
 	switch r := block.ReaderAt(d); {
@@ -229,6 +207,7 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 		log.Warnf("%s: %v", name, err)
 		return
 	}
+	v.logReplay(log, name)
 	k.useCache(v) // W33-S01
 	if first, dup := seen[v.label]; dup && v.label != "" {
 		log.Errorf("%s: volume %q is on %s too: not mounted twice", name, v.label, first)

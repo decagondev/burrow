@@ -33,11 +33,14 @@ func MountRW(d Disk) (*FS, error) {
 	if d == nil {
 		return nil, errors.New("ext2: no disk")
 	}
-	f, err := Mount(d)
+	f, err := mount(d, d)
 	if err != nil {
 		return nil, err
 	}
 	f.disk = d
+	if err := f.afterReplay(); err != nil { // W57-S02
+		return nil, err
+	}
 	return f, nil
 }
 

@@ -32,9 +32,17 @@ Done (2026-12-29):
 - Tests: ten kinds of volume from `mke2fs`, a tree three levels deep, blocks set aside and not written, a flipped bit in six kinds of metadata, 600 damaged volumes (544 mounted, 33,000 files read, no panic). `make ext4-interop`: 41,375 names on four volumes that Linux 6.12 filled, each with its mode, owner, time, links, attributes and content as Linux shows them; right at the first run. `make ext4-smoke`: three disks on USB, no byte changed on them.
 - BUG-0291: a read-only volume said "Permission denied".
 
-### [ ] W57-S02 Read a journal (E31.F01)
+### [x] W57-S02 Read a journal (E31.F01)
 - **What:** `kernel/fs/jbd2`: the journal's superblock, descriptor, revoke and commit blocks, checksums (v2 and v3), 64-bit tags, escaped blocks. A read-only mount replays into memory and leaves the disk alone; a disk that can be written has it replayed there, then the journal is marked empty. The orphan list and the orphan file are worked off after that.
 - **Proof:** volumes cut off while Linux was writing (a VM killed at many moments), replayed by us and by `e2fsck -fy`, compared file by file; a journal cut inside a transaction; damaged journals.
+
+Done (2026-12-29):
+- `kernel/fs/jbd2` finds the newest committed version of each block; `fs/ext2/journal.go` lays them over the disk in memory, or writes them out: the blocks, a flush, the journal marked empty, a flush, the volume marked whole.
+- **On the disk only where the volume is then written**, so ext3 today. An ext4 volume, read only until S04, has its journal read in memory even on a disk that could be written.
+- **Free counts are added up again after a replay**: Linux keeps the superblock's out of its journal, and `e2fsck -fn` objected to nothing after ours.
+- **The orphan list** is worked off on a writable mount (`orphanlist.go`). **The orphan file is left for S04**: only ext4 volumes have one, and nothing is written there before.
+- Refused with the reason: a damaged journal, one on another disk, fast commits, asynchronous commits without checksums.
+- Tests: transactions written by debugfs in eight formats (ext3, no sums, v2 and v3, 32 and 64 bits) with a revoked block, an escaped one and a last transaction without its commit, compared with `e2fsck`'s replay; our replay cut off at each of its writes; 400 flipped bits; `make ext4-interop`: Linux's driver stopped 48 times while three threads wrote (its shutdown call, which drops what is not on the disk yet, in place of killing the VM: more cuts in less time), 5,022 names as after `e2fsck -fy`. `make ext4-smoke`'s third disk has its newest file only in the journal.
 
 ### [ ] W57-S03 Checksums and descriptors, written (E31.F02)
 - **What:** every checksum kept as metadata changes: superblock, descriptors (`crc16` and `crc32c`), bitmaps, inodes, directory blocks with their tail, extent and attribute blocks. Free counts of 32 bits, groups set up at their first use, `dir_nlink`, huge files. After this an ext3 volume and an ext4 one without extents can be written, still without a journal.

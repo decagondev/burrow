@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # disks.sh - the disks of make ext4-smoke (W57-S01), made by mke2fs -d without
 # root: <prefix>1.img is ext4 as Debian makes it, on a partition of a disk,
-# <prefix>2.img is ext3, and <prefix>3.img an ext4 volume that says its journal
-# must be replayed. "check" fails if a byte of them has changed: Burrow
+# <prefix>2.img is ext3, and <prefix>3.img an ext4 volume whose journal has the
+# newest hello.txt (W57-S02). "check" fails if a byte of them has changed: Burrow
 # only reads ext4.
 #
 # Usage: tests/ext4/disks.sh make|check <prefix>
@@ -36,5 +36,7 @@ dd if="$prefix.vol" of="$prefix"1.img bs=1M seek=1 conv=notrunc status=none
 rm -f "$prefix.vol"
 volume "$prefix"2.img OLDDISK -t ext3
 volume "$prefix"3.img CUTOFF -t ext4
-debugfs -w -R 'feature needs_recovery' "$prefix"3.img >/dev/null 2>&1
+block="$(debugfs -R 'blocks /hello.txt' "$prefix"3.img 2>/dev/null | tr -d ' ')"
+head -c 4096 < <(echo "kept in the journal alone     "; head -c 4096 /dev/zero) > "$tree/newest"
+printf 'jo -c\njw -b %s %s\njc\nq\n' "$block" "$tree/newest" | debugfs -w "$prefix"3.img >/dev/null 2>&1
 sha256sum "$prefix"[123].img > "$prefix.sums"

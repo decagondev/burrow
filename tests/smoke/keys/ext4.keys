@@ -1,6 +1,6 @@
 # Linux's disks on USB (make ext4-smoke, W57-S01): an ext4 partition is
 # mounted at /mnt read only, an ext3 disk waits for mount -t ext3, and a
-# volume whose journal must be replayed is refused with the reason. busybox
+# volume that was cut off shows what only its journal has (W57-S02). busybox
 # reads files, links, an indexed directory and a file in 600 pieces, and
 # cannot write. tests/ext4/disks.sh checks that no byte changed.
 wait burrow>
@@ -25,9 +25,9 @@ wait unwritten
 type mkdir /tmp/old; mount -t ext3 /dev/ubb /tmp/old; mount | grep old; cmp /tmp/old/pieces pieces; echo cm''p=$?
 key ret
 wait cmp=0
-type cd /; umount /tmp/old; mount -t ext4 /dev/ubc /tmp/old; echo jour''nal=$?
+type cd /; umount /tmp/old; mount -t ext4 /dev/ubc /tmp/old; cat /tmp/old/hello.txt; echo jour''nal=$?
 key ret
-wait journal=255
+wait journal=0
 type exit
 key ret
 wait burrow>

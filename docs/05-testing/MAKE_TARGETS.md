@@ -74,7 +74,7 @@ make census       # Go runtime syscalls on the host (strace) vs tests/regression
 make hostsim      # the Go console + drivers on simulated hardware (kernel/hostsim), no QEMU
 make fat-interop  # kernel/fs/fat vs fsck.fat/mkfs.fat/mtools (skips without dosfstools + mtools)
 make exfat-interop # kernel/fs/exfat: its tests with fsck.exfat, volumes of mkfs.exfat, a file past 4 GiB, Linux's own driver on the same volume (sudo, or a VM of a stock kernel with vng) (W56-S03; skips without exfatprogs)
-make ext4-interop # kernel/fs/ext2 on ext3 and ext4: four volumes Linux's own driver filled (sudo, or a VM), 41,000 names with modes, owners, times, attributes and SHA-256s, read by cmd/lsext (W57-S01; part of make test and CI)
+make ext4-interop # kernel/fs/ext2 on ext3 and ext4: four volumes Linux's own driver filled (sudo, or a VM), 41,000 names with modes, owners, times, attributes and SHA-256s, read by cmd/lsext; and 48 volumes the driver was stopped on while writing, their journals replayed by us and by e2fsck, compared file by file (W57-S01, S02; part of make test and CI)
 make ntfs-interop # kernel/fs/ntfs: its tests, volumes of mkntfs and ntfscp in four cluster sizes, volumes Linux's ntfs-3g and ntfs3 filled (sudo, or a VM), and one Windows made (36 MB, downloaded once to ~/.cache/burrow-ntfs) (W56-S04; says which it did without)
 make ext2-interop # kernel/fs/ext2 on volumes mke2fs -d made, owners by debugfs, htree by e2fsck -D (skips without e2fsprogs)
 make devices-smoke # /dev/fb0 (and /dev/input/event0) driven by user programs, pixels checked (part of make test)
@@ -225,7 +225,7 @@ make run-qt       # run-dev plus the Qt disk on hdc: run /opt/qt/bin/qtpad /home
 make qt-smoke     # Qt on Burrow: go.img + qt-data.img (QTDATA, at /opt/qt; its qt.env joins every program's environment) (part of make test; skips without make qt); with busybox and ports also qtpad-smoke: edit, save, tcc, reboot
 make busybox-smoke # busybox ash typed on build/go-busybox.img (part of make test; skips without build/busybox)
 make exfat-smoke  # two exFAT cards on USB (tests/exfat, one of 6 GiB with a film past 4 GiB) read and changed by busybox on go-busybox.img, mount -t exfat, then the host's mkexfat and fsck.exfat (W56-S03; part of make test; skips without make busybox)
-make ext4-smoke   # three Linux disks on USB: ext4 in a partition at /mnt, ext3 with mount -t ext3, a volume whose journal must be replayed refused; read by SHA-256, no byte changed (W57-S01; part of make test; skips without make busybox)
+make ext4-smoke   # three Linux disks on USB: ext4 in a partition at /mnt, ext3 with mount -t ext3, a volume that was cut off, its newest file only in the journal (W57-S02); read by SHA-256, no byte changed (W57-S01; part of make test; skips without make busybox)
 make ntfs-smoke   # three NTFS disks on USB: every file by its SHA-256 on go-busybox.img, mount -t ntfs, writes and a BitLocker volume refused, and no byte of the disks changed (W56-S04; part of make test; skips without make busybox)
 make scrollback-smoke # 300 lines on go-busybox.img's console, Shift+PageUp and PageDown, a typed key back to the bottom, by pixel (W51-S01; part of make test)
 make virtio-smoke # disk-smoke, dev-smoke and unix-smoke with their data disks on virtio-blk (W23-S04), and net-smoke on virtio-net with DHCP (S05; part of make test)

@@ -51,6 +51,7 @@ type FS struct {
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.
 	ReadOnlyFeatures bool
+	Replayed         Replay // what the mount found in the journal (journal.go, W57-S02)
 }
 
 // Probe says whether r starts like an ext2 (or ext3/4) volume.
@@ -61,14 +62,35 @@ func Probe(r io.ReaderAt) bool {
 }
 
 // Mount reads the superblock and the group descriptors of the volume behind r.
-func Mount(r io.ReaderAt) (*FS, error) {
+func Mount(r io.ReaderAt) (*FS, error) { return mount(r, nil) }
+
+func readSuper(r io.ReaderAt) (super, []byte, error) {
 	b := make([]byte, superSize)
 	if _, err := r.ReadAt(b, superOffset); err != nil {
-		return nil, fmt.Errorf("ext2: superblock: %w", err)
+		return super{}, nil, fmt.Errorf("ext2: superblock: %w", err)
 	}
 	sb, err := parseSuper(b)
+	return sb, b, err
+}
+
+// mount is Mount; a journal to be replayed is replayed on disk when there
+// is one and the volume can be written.
+func mount(r io.ReaderAt, disk Disk) (*FS, error) {
+	sb, b, err := readSuper(r)
 	if err != nil {
 		return nil, err
+	}
+	var done Replay
+	if sb.incompat&incompatRecover != 0 { // W57-S02
+		if !sb.writable() {
+			disk = nil
+		}
+		if r, done, err = recovered(r, disk, sb, b); err != nil {
+			return nil, err
+		}
+		if sb, b, err = readSuper(r); err != nil { // the journal had a newer one
+			return nil, err
+		}
 	}
 	gdt, tables, err := sb.readDescs(func(b []byte, off int64) error {
 		_, err := r.ReadAt(b, off)
@@ -78,7 +100,7 @@ func Mount(r io.ReaderAt) (*FS, error) {
 		return nil, err
 	}
 	f := &FS{r: r, sb: sb, tables: tables, hasType: sb.incompat&incompatFiletype != 0, Label: sb.label,
-		ReadOnlyFeatures: !sb.writable(), super: b, gdt: gdt,
+		ReadOnlyFeatures: !sb.writable(), Replayed: done, super: b, gdt: gdt,
 		bitmaps: map[uint32][]byte{}, dirty: map[uint32]bool{}, now: time.Now}
 	root, err := f.inode(rootIno)
 	if err != nil || !root.isDir() {

@@ -1,6 +1,8 @@
 # Ordered markers of make ext4-smoke (W57-S01; tests/smoke/keys/ext4.keys):
-# go-busybox.img with three Linux disks on usb-storage. Append-only.
+# go-busybox.img with three Linux disks on usb-storage. Append-only; W57-S02 replaced
+# its refusal of the third disk, whose journal is read now.
 volume "LINUXDISK" mounted at /mnt (read-only)
+1 transaction read from its journal, the disk left as it is
 burrow> run /bin/busybox sh
 ready
 ext4 (ro
@@ -17,6 +19,6 @@ made by mke2fs, read by Burrow
 unwritten
 ext3 (rw
 cmp=0
-Invalid argument
-journal=255
+kept in the journal alone
+journal=0
 burrow> poweroff

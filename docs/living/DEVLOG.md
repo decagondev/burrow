@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S02: read a journal
+Did:       `kernel/fs/jbd2` reads what a crash left in Linux's journal; ext2's package lays it over the disk in memory, or replays it on an ext3 volume and frees its orphans. `ext4-interop` stops Linux's driver 48 times in the middle of its work.
+Surprise:  debugfs can write journals: revoked blocks, escaped ones, a transaction without its commit. Eight formats agreed with e2fsck's replay at the first run, and so did the 48 cuts.
+Learned:   Give the next journal entry a number the old log cannot hold: the unfinished transaction at its end already has the next one.
+Next:      W57-S03, checksums and descriptors written.
+Links:     ADR-0021, WAVE-57-ext4.md
+
 ## 2026-12-29 — W57-S01: read ext4
 Did:       ext3 and ext4 in `fs/ext2`: extents, 64-byte descriptors, `flex_bg`, `meta_bg`, checksums checked as metadata is read, dates to 2446. ext4 features keep a volume read only; what cannot be read is refused by name. `lsext` on the host, `make ext4-interop`, `make ext4-smoke`.
 Surprise:  41,375 names on four volumes Linux had filled were right at the first run. The smoke found an older mistake: a read-only disk said "Permission denied" (BUG-0291).

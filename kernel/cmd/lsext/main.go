@@ -1,13 +1,15 @@
 // Command lsext reads an ext2, ext3 or ext4 image with the kernel's own
 // code (kernel/fs/ext2, W57-S01). It runs on the host, for
-// tests/regression/ext4_interop.sh. There is no way to write with it.
+// tests/regression/ext4_interop.sh. Only "replay" writes.
 //
 //	lsext all image        every name in byte order, one line each, as
 //	                       tests/ext4/make.py writes them: mode, owner, group,
 //	                       links, size, time, device, name, then the link's
 //	                       target, or the SHA-256 of the content and attributes
 //	lsext cat image path   print one file
-//	lsext info image       kind, label and space
+//	lsext info image       kind, label, space, and what its journal held
+//	lsext replay image     mount it for writing, as the kernel does, which
+//	                       puts its journal's changes in their places
 package main
 
 import (
@@ -37,6 +39,9 @@ func run(out io.Writer, a []string) error {
 	if len(a) != 2 && !(len(a) == 3 && a[0] == "cat") {
 		return errors.New("usage: see the comment in kernel/cmd/lsext/main.go")
 	}
+	if a[0] == "replay" {
+		return replay(out, a[1])
+	}
 	image, err := os.Open(a[1])
 	if err != nil {
 		return err
@@ -53,10 +58,33 @@ func run(out io.Writer, a []string) error {
 		return show(out, f, a[2])
 	case "info":
 		s := f.Space()
-		_, err := fmt.Fprintf(out, "%s, label %q, %d bytes, %d free\n", f.Kind(), f.Label, s.Total, s.Free)
+		_, err := fmt.Fprintf(out, "%s, label %q, %d bytes, %d free, %d transactions to replay\n",
+			f.Kind(), f.Label, s.Total, s.Free, f.Replayed.Transactions)
 		return err
 	}
 	return fmt.Errorf("%q is no command", a[0])
+}
+
+type disk struct{ *os.File }
+
+func (d disk) Flush() error { return d.Sync() }
+
+func replay(out io.Writer, name string) error {
+	image, err := os.OpenFile(name, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	defer image.Close()
+	f, err := ext2.MountRW(disk{image})
+	if err != nil {
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		return err
+	}
+	r := f.Replayed
+	_, err = fmt.Fprintf(out, "%d transactions, %d blocks, %d orphans, written %v\n", r.Transactions, r.Blocks, r.Orphans, r.OnDisk)
+	return err
 }
 
 func all(out io.Writer, f *ext2.FS) error {
