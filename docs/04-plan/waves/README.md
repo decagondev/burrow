@@ -58,7 +58,8 @@
 | W53 | Everyday programs from Alpine | M53 | done | [WAVE-53](WAVE-53-alpine-programs.md) |
 | W54 | Rust on Burrow | M54 | done | [WAVE-54](WAVE-54-rust.md) |
 | W55 | Fewer requests to the kernel | M55 | done | [WAVE-55](WAVE-55-fewer-requests.md) |
-| W56 | Everyday pieces | M56 | planned | [WAVE-56](WAVE-56-everyday-pieces.md) |
+| W56 | Everyday pieces | M56 | done | [WAVE-56](WAVE-56-everyday-pieces.md) |
+| W57 | ext3 and ext4 | M57 | in progress | [WAVE-57](WAVE-57-ext4.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 
