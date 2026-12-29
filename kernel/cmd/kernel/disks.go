@@ -149,7 +149,7 @@ const (
 	ext2DirtyBytes = 4 << 20
 )
 
-// openVolume mounts what d holds: ext2, ext3 or ext4 (W57-S01, read-only
+// openVolume mounts what d holds: ext2, ext3 or ext4 (W57, read-only
 // where it has what fs/ext2 cannot write) when its superblock says so, exFAT
 // or NTFS when its boot sector does (W56-S03, S04), else FAT32.
 func openVolume(d block.Device) (volume, error) {

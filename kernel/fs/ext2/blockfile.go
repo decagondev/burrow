@@ -133,19 +133,19 @@ func (f *FS) writeAt(in *inode, p []byte, off int64) (int, error) {
 	}
 	t := newTree(f, in, f.goal(in))
 	r := run{f: f}
-	done, fresh := 0, 0
+	done := 0
 	for done < len(p) {
 		at := off + int64(done)
 		n := uint64(at / bs)
 		blk, isNew, err := t.ensure(n)
 		if err != nil {
-			if done == 0 {
+			if done == 0 { // BUG-0292: a table or node taken on the way goes back
+				for _, b := range t.taken {
+					f.freeBlock(b)
+				}
 				return 0, err
 			}
 			break // short: the volume is full
-		}
-		if isNew {
-			fresh++
 		}
 		in0 := at % bs
 		k := min(int64(len(p)-done), bs-in0)
@@ -167,7 +167,7 @@ func (f *FS) writeAt(in *inode, p []byte, off int64) (int, error) {
 	if err := t.flush(); err != nil {
 		return done, err
 	}
-	in.blocks512 += uint64(fresh+t.nTable) * uint64(bs/512)
+	in.blocks512 += uint64(len(t.taken)) * uint64(bs/512)
 	if done < len(p) {
 		return done, syscall.ENOSPC
 	}
@@ -193,6 +193,9 @@ func (f *FS) zeroTail(in *inode, to int64) error {
 // ensure is the file's block n: the one it has, or a new one (and the
 // indirect blocks above it), which the caller fills whole.
 func (t *tree) ensure(n uint64) (blk uint32, isNew bool, err error) {
+	if t.in.hasExtents() {
+		return t.extentBlock(n)
+	}
 	root, idx, err := t.f.path(n)
 	if err != nil {
 		return 0, false, err
@@ -205,7 +208,6 @@ func (t *tree) ensure(n uint64) (blk uint32, isNew bool, err error) {
 				return 0, false, err
 			}
 			*p, t.tables[b] = b, make([]uint32, t.f.sb.blockSize/4)
-			t.nTable++
 		}
 		tab, err := t.table(*p)
 		if err != nil {

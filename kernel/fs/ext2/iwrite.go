@@ -10,6 +10,7 @@ package ext2
 
 import (
 	"fmt"
+	"slices"
 	"syscall"
 )
 
@@ -88,8 +89,8 @@ type tree struct {
 	in     *inode
 	goal   uint32
 	tables map[uint32][]uint32
-	taken  []uint32
-	nTable int // indirect blocks allocated
+	taken  []uint32         // every block allocated, the tables' among them
+	nodes  map[uint32]*node // in place of tables, a file with extents (extentwrite.go)
 }
 
 func newTree(f *FS, in *inode, goal uint32) *tree {
@@ -104,6 +105,12 @@ func (t *tree) alloc() (uint32, error) {
 	t.goal = blk + 1
 	t.taken = append(t.taken, blk)
 	return blk, nil
+}
+
+// giveBack frees blk, which alloc has just given.
+func (t *tree) giveBack(blk uint32) {
+	t.taken = slices.DeleteFunc(t.taken, func(b uint32) bool { return b == blk })
+	t.f.freeBlock(blk)
 }
 
 func (t *tree) table(blk uint32) ([]uint32, error) {
@@ -121,6 +128,10 @@ func (t *tree) table(blk uint32) ([]uint32, error) {
 
 // place allocates the file's block n (and the indirect blocks above it).
 func (t *tree) place(n uint64) (uint32, error) {
+	if t.in.hasExtents() {
+		blk, _, err := t.extentBlock(n)
+		return blk, err
+	}
 	root, idx, err := t.f.path(n)
 	if err != nil {
 		return 0, err
@@ -133,7 +144,6 @@ func (t *tree) place(n uint64) (uint32, error) {
 				return 0, err
 			}
 			*p, t.tables[blk] = blk, make([]uint32, t.f.sb.blockSize/4)
-			t.nTable++
 		}
 		tab, err := t.table(*p)
 		if err != nil {
@@ -147,6 +157,9 @@ func (t *tree) place(n uint64) (uint32, error) {
 }
 
 func (t *tree) flush() error {
+	if t.in.hasExtents() {
+		return t.flushNodes()
+	}
 	b := make([]byte, t.f.sb.blockSize)
 	for blk, p := range t.tables {
 		for i, v := range p {
@@ -164,9 +177,18 @@ func (t *tree) undo() {
 	for _, blk := range t.taken {
 		t.f.freeBlock(blk)
 	}
-	t.in.ptr = [nPointers]uint32{}
+	t.nodes = nil
+	t.in.noBlocks()
 	t.in.blocks512 = t.f.aclSectors(t.in)
 	t.in.size = 0
+}
+
+// noBlocks makes in a file without blocks.
+func (in *inode) noBlocks() {
+	in.ptr = [nPointers]uint32{}
+	if in.hasExtents() {
+		in.setRoot(&extentNode{})
+	}
 }
 
 func (f *FS) aclSectors(in *inode) uint64 {
@@ -213,7 +235,7 @@ func (f *FS) setData(in *inode, data []byte) error {
 		return err
 	}
 	in.size = size
-	in.blocks512 = uint64(n+int64(t.nTable))*uint64(bs/512) + f.aclSectors(in)
+	in.blocks512 = uint64(len(t.taken))*uint64(bs/512) + f.aclSectors(in)
 	return nil
 }
 
@@ -229,7 +251,11 @@ func (f *FS) freeData(in *inode) error {
 	if f.cache != nil {
 		f.cache.Invalidate(f.cacheFile(in))
 	}
-	if f.hasBlocks(in) { // W41-S03: a device's pointers hold its number
+	if f.hasBlocks(in) && in.hasExtents() {
+		if err := f.trimExtents(in, 0); err != nil {
+			return fmt.Errorf("inode %d: %w", in.ino, err)
+		}
+	} else if f.hasBlocks(in) { // W41-S03: a device's pointers hold its number
 		for i, p := range in.ptr {
 			if p == 0 {
 				continue

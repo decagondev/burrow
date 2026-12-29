@@ -635,7 +635,7 @@ Why: a build makes about 25 million requests, and each is handed from the progra
 Why (as first written: nice to have, not needed): ext4 is what Linux makes, so Burrow could read and share Linux disks, and a root that lives on an internal disk would want a journal. Nothing waits on it: the first real PC's internal disk (a ThinkCentre E73's, `incompatible features 0x2c0`: extents, 64-bit, flex_bg) is a spare NixOS install that can be wiped and given any file system, and ext2 (ADR-0010) stays the simple default.
 
 - [x] E31.F01 (W57-S01, S02) As a user, I want ext3 and ext4 volumes mounted read-only (extents, 64-bit block numbers, flex_bg; checksums not checked; a journal that needs replaying refused or read as of its last clean state), so that Burrow reads a Linux disk. (About 2-3 slices.)
-- [ ] E31.F02 As a user, I want ext4 written without journal transactions (extents allocated, every crc32c checksum kept, `e2fsck`-clean, the random-operation tests ext2 has), so that Burrow and Linux share a volume. (About 3-4 slices.)
+- [x] E31.F02 (W57-S03, S04) As a user, I want ext4 written without journal transactions (extents allocated, every crc32c checksum kept, `e2fsck`-clean, the random-operation tests ext2 has), so that Burrow and Linux share a volume. (About 3-4 slices.)
 - [ ] E31.F03 As a user, I want jbd2 journaling (transactions, ordered writes, replay at mount, tested by cutting QEMU's power mid-write), so that a root on an internal disk survives a power cut. (About 3-4 slices; the hard part.)
 - Later: installing Burrow onto an internal disk (an installer; ext2 or ext4 without a journal would do for a start, its own ADR).
 

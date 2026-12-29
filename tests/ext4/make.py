@@ -6,6 +6,7 @@ driver shows it after a second mount, in the lines of kernel/cmd/lsext's
 tests/regression/ext4_interop.sh.
 
   make.py <work-dir> <disk or image>...
+  make.py --check <work-dir> <disk or image>...
 
 On each volume: files in thousands of pieces, blocks set aside and never
 written, a sparse file past 4 GiB, a directory with an index of its own,
@@ -13,6 +14,10 @@ long and short links, devices, a pipe and a socket, attributes in the inode
 and in a block, owners past 65535, dates past 2038 and before 1970, and the
 gaps many removed files leave. Leaves <work>/lines-<n> for the n-th volume,
 and <work>/made last.
+
+--check (W57-S04) is for volumes the kernel's writer changed: the lines as
+the driver shows them go to <work>/seen-<n>, then the driver changes files
+itself, and shows them again in <work>/lines-<n>; <work>/checked last.
 """
 import hashlib
 import os
@@ -144,7 +149,48 @@ def unmount(where):
     subprocess.run(['umount', where], check=True)
 
 
+def change():
+    """What the driver does to files somebody else wrote: goes on writing
+    them, cuts them, fills their holes, takes them away."""
+    r = random.Random(4)
+    names = sorted(os.path.join(top, f) for top, _, files in os.walk('churn') for f in files)
+    names = [n for n in names if stat.S_ISREG(os.lstat(n).st_mode)]
+    for i, name in enumerate(names):
+        size = os.path.getsize(name)
+        if i % 5 == 0:
+            write(name, noise(9000, i), 'ab')
+        elif i % 5 == 1:
+            os.truncate(name, r.randrange(size + 1))
+        elif i % 5 == 2:
+            with open(name, 'r+b') as f:
+                f.seek(r.randrange(size + 1))
+                f.write(noise(5000, i))
+        elif i % 5 == 3:
+            os.remove(name)
+    for i in range(200):
+        write(f'churn/by Linux {i}', b'%d\n' % i)
+
+
+def check(work, disks):
+    for n, disk in enumerate(disks):
+        where = tempfile.mkdtemp()
+        for out in ('seen', 'lines'):
+            mount(disk, where)
+            if out == 'lines':
+                change()
+                unmount(where)
+                mount(disk, where)
+            with open(f'{work}/{out}-{n}', 'w', encoding='utf-8') as f:
+                f.write('\n'.join(lines()) + '\n')
+            unmount(where)
+        os.rmdir(where)
+    write(f'{work}/checked', b'')
+
+
 def main():
+    if sys.argv[1] == '--check':
+        check(os.path.abspath(sys.argv[2]), [os.path.abspath(d) for d in sys.argv[3:]])
+        return
     work, disks = os.path.abspath(sys.argv[1]), [os.path.abspath(d) for d in sys.argv[2:]]
     for n, disk in enumerate(disks):
         where = tempfile.mkdtemp()

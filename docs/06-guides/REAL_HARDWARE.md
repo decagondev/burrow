@@ -68,7 +68,7 @@ What Burrow drives, and what it does not yet:
 | The I/O APIC, MSI and MSI-X | yes: the ISA lines through the I/O APIC (the MADT's overrides), PCI devices by MSI-X or MSI where they have it |
 | A USB keyboard and mouse (xHCI) | yes: HID boot protocol, on the xHCI's root ports or behind USB 2 hubs (W28-S02: a monitor's, a dock's or a keyboard's own ports; five tiers); a USB 3 hub's devices are found through its USB 2 half |
 | The stick, a USB disk | yes: USB mass storage (bulk-only, SCSI), `uba`, `ubb`, ... |
-| SATA through AHCI, NVMe | yes: `sda`.., `nvme0n1`.., their FAT32, exFAT, ext2, ext3, and ext4 and NTFS (both read-only) volumes mounted (see above) |
+| SATA through AHCI, NVMe | yes: `sda`.., `nvme0n1`.., their FAT32, exFAT, ext2, ext3, ext4 (W57) and NTFS (read-only) volumes mounted (see above) |
 | PS/2, IDE | yes, as before |
 | An Intel 82540EM or 82574L network card | yes (W28-S01): `eth0`; the 82574L is the e1000e |
 | A Realtek RTL8111/8168 or RTL8169 network card | yes since W36-S04 (the E73's RTL8111, 2026-11-27): `eth0` (driver `r8169`), on MSI; the all-programs stick asks for its address by DHCP |

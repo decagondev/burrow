@@ -1,33 +1,36 @@
 # Linux's disks on USB (make ext4-smoke, W57-S01): an ext4 partition is
-# mounted at /mnt read only, an ext3 disk waits for mount -t ext3, and a
-# volume that was cut off shows what only its journal has (W57-S02). busybox
-# reads files, links, an indexed directory and a file in 600 pieces, and
-# cannot write. tests/ext4/disks.sh checks that no byte changed.
+# mounted at /mnt, an ext3 disk waits for mount -t ext3, and a volume that
+# was cut off shows what only its journal has (W57-S02) and cannot be
+# written. busybox reads files, links, an indexed directory and a file in 600
+# pieces, and changes some (S04). tests/ext4/disks.sh checks the disks after.
 wait burrow>
 type run /bin/busybox sh
 key ret
 wait #
-type export PATH=/bin; for i in ls cat cmp rm mkdir mount umount df sha256sum dmesg grep wc tail readlink; do alias $i="busybox $i"; done; echo re''ady
+type export PATH=/bin; for i in ls cat cmp cp mv sync rm mkdir mount umount df sha256sum dmesg grep wc tail readlink; do alias $i="busybox $i"; done; echo re''ady
 key ret
 wait ready
 type mount | grep mnt; df /mnt | tail -n 1
 key ret
-wait ext4 (ro
+wait ext4 (rw
 type cd /mnt; cat hello.txt deep/er/link; sha256sum numbers pieces; echo su''ms
 key ret
 wait sums
 type ls many | wc -l; cat "many/file number 699"; echo na''mes
 key ret
 wait names
-type echo x > new; rm hello.txt; echo x >> numbers; mkdir d; cat hello.txt; echo unwri''tten
+type echo writ''ten by Burrow > new; rm hello.txt; echo 200001 >> numbers; mkdir d; cp pieces d/copy; mv many moved; ls moved | wc -l; cat hello.txt; sync; echo wri''tten
 key ret
-wait unwritten
+wait written
 type mkdir /tmp/old; mount -t ext3 /dev/ubb /tmp/old; mount | grep old; cmp /tmp/old/pieces pieces; echo cm''p=$?
 key ret
 wait cmp=0
 type cd /; umount /tmp/old; mount -t ext4 /dev/ubc /tmp/old; cat /tmp/old/hello.txt; echo jour''nal=$?
 key ret
 wait journal=0
+type rm /tmp/old/hello.txt; mkdir /tmp/old/d; cat /tmp/old/hello.txt; echo unwri''tten
+key ret
+wait unwritten
 type exit
 key ret
 wait burrow>

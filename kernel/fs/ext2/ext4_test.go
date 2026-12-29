@@ -47,7 +47,7 @@ func TestExt4Volumes(t *testing.T) {
 	for _, tc := range ext4Variants {
 		t.Run(tc.name, func(t *testing.T) {
 			fsys, _ := mount(t, image(t, src, tc.opts...))
-			if fsys.Kind() != tc.kind || fsys.ReadOnlyFeatures != (tc.kind == "ext4") {
+			if fsys.Kind() != tc.kind || fsys.ReadOnlyFeatures {
 				t.Errorf("kind %s, read-only features %v", fsys.Kind(), fsys.ReadOnlyFeatures)
 			}
 			full := tc.name == "ext4 1KiB" || tc.name == "ext4 4KiB" // it reads each file byte by byte

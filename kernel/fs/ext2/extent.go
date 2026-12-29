@@ -6,9 +6,10 @@ package ext2
 // zeros, as a hole does. Every node is checked before it is used: its
 // magic, its depth, its order, its sum where the volume has them, and that
 // nothing points off the volume, so a damaged tree is an error and never a
-// loop. Never writes. Docs: ADR-0021; Linux's fs/ext4/ext4_extents.h.
+// loop. extentwrite.go changes them. Docs: ADR-0021; Linux's fs/ext4/ext4_extents.h.
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -29,6 +30,8 @@ const (
 	extentMaxLen  = 32768 // a longer one is unwritten, and that much shorter
 	extentMaxDeep = 5
 )
+
+var errDepth = errors.New("an extent node of the wrong depth")
 
 // extent is a leaf's entry, or an index's, whose blk is the node below.
 type extent struct {
@@ -149,7 +152,7 @@ func (m *blockMap) extentRun(n uint64) (blk uint32, run uint64, err error) {
 func (m *blockMap) child(up *extentNode, blk uint32) (*extentNode, error) {
 	n, err := m.extentNode(blk)
 	if err == nil && n.depth != up.depth-1 {
-		return nil, fmt.Errorf("an extent node of depth %d under one of %d", n.depth, up.depth)
+		return nil, errDepth
 	}
 	return n, err
 }

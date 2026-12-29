@@ -7,8 +7,10 @@
 # says it did not run. The package's own tests on mke2fs's volumes are in
 # ext2_interop.sh. Then (W57-S02, tests/ext4/cut.py) volumes the driver was
 # stopped on while it wrote: what we read with their journals replayed must
-# be what is there after e2fsck replayed them, and an ext3 volume we replay
-# on the disk must be clean. Skips without e2fsprogs.
+# be what is there after e2fsck replayed them, and a volume we replay
+# on the disk must be clean. Then (S04) the first volumes again: changed by
+# our writer, read and changed by Linux's driver, read and changed by us.
+# Skips without e2fsprogs.
 #
 # Usage: tests/regression/ext4_interop.sh [build-dir]
 set -euo pipefail
@@ -56,6 +58,31 @@ for n in 0 1 2 3; do
   diff "$work/lines-$n" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: not what Linux shows"; }
   sha256sum -c --quiet "$work/before" || fail "reading changed the volume"
 done
+linux() { # <log> <script> <arguments>...: as real root, the four volumes last
+  local log="$1"; shift
+  if sudo -n true 2>/dev/null; then
+    sudo -n python3 -I "$@" "$work"/[0-3].img >"$work/$log" 2>&1 </dev/null || true
+  else
+    timeout 900 vng -r "$kernel" --user root --rw "${disks[@]}" -- \
+      python3 -I "$@" /dev/vda /dev/vdb /dev/vdc /dev/vdd >"$work/$log" 2>&1 </dev/null || true
+  fi
+}
+churn() { # <seed>: our writer on every volume, then e2fsck, then our own reading in ours-<n>
+  for n in 0 1 2 3; do
+    "$work/lsext" churn "$work/$n.img" "$1" || fail "writing ${kinds[$n]}"
+    e2fsck -fn "$work/$n.img" >"$work/fsck" 2>&1 || { head -50 "$work/fsck"; fail "${kinds[$n]}: e2fsck after our writer (seed $1)"; }
+    "$work/lsext" all "$work/$n.img" > "$work/ours-$n" || fail "reading ${kinds[$n]} again"
+  done
+}
+churn 1
+linux check.log "$PWD/tests/ext4/make.py" --check "$work"
+[ -e "$work/checked" ] || { cat "$work/check.log"; fail "Linux's driver could not read what we wrote"; }
+for n in 0 1 2 3; do
+  diff "$work/ours-$n" "$work/seen-$n" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: Linux sees other files than we wrote"; }
+  "$work/lsext" all "$work/$n.img" > "$work/got" || fail "reading ${kinds[$n]} after Linux"
+  diff "$work/lines-$n" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: not what Linux changed"; }
+done
+churn 2
 rm -f "$work"/[0-3].img
 
 rounds=12
@@ -67,15 +94,10 @@ small 0 -t ext3 -b 1024 -J size=1
 small 1 -t ext4 -b 1024 -J size=1 -O metadata_csum,64bit
 small 2 -t ext4 -b 4096 -J size=4
 small 3 -t ext4 -b 1024 -J size=1 -O ^metadata_csum,uninit_bg,^64bit
-if sudo -n true 2>/dev/null; then
-  sudo -n python3 -I tests/ext4/cut.py "$work" $rounds "$work"/[0-3].img >"$work/cut.log" 2>&1 || true
-else
-  timeout 900 vng -r "$kernel" --user root --rw "${disks[@]}" -- \
-    python3 -I "$PWD/tests/ext4/cut.py" "$work" $rounds /dev/vda /dev/vdb /dev/vdc /dev/vdd >"$work/cut.log" 2>&1 </dev/null || true
-fi
+linux cut.log "$PWD/tests/ext4/cut.py" "$work" $rounds
 [ -e "$work/cuts-made" ] || { cat "$work/cut.log"; fail "Linux's driver could not be cut off"; }
 
-replayed=0 names=0
+replayed=0 names=0 orphans=0
 for img in "$work"/cut-*.img; do
   cut="$(basename "$img" .img)"
   "$work/lsext" info "$img" > "$work/info" || fail "$cut: mounting it"
@@ -90,13 +112,12 @@ for img in "$work"/cut-*.img; do
   diff "$work/want" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "$cut: not what e2fsck's replay gives"; }
   sha256sum -c --quiet "$work/before" || fail "$cut: reading changed the volume"
   names=$((names + $(wc -l < "$work/got")))
-  case "$cut" in cut-0-*)
-    "$work/lsext" replay "$img" > "$work/replay" || fail "$cut: replaying it"
-    e2fsck -fn "$img" >"$work/fsck" 2>&1 || { cat "$work/replay" "$work/fsck"; fail "$cut: e2fsck after our replay"; }
-    "$work/lsext" all "$img" > "$work/got"
-    diff "$work/want" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "$cut: replayed on the disk"; }
-  esac
+  "$work/lsext" replay "$img" > "$work/replay" || fail "$cut: replaying it"
+  orphans=$((orphans + $(sed 's/.* \([0-9]*\) orphans.*/\1/' "$work/replay")))
+  e2fsck -fn "$img" >"$work/fsck" 2>&1 || { cat "$work/replay" "$work/fsck"; fail "$cut: e2fsck after our replay"; }
+  "$work/lsext" all "$img" > "$work/got"
+  diff "$work/want" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "$cut: replayed on the disk"; }
 done
 [ "$replayed" -ge $((3 * rounds)) ] || fail "only $replayed of $((4 * rounds)) cut volumes had a journal to replay"
-echo "EXT4 INTEROP PASS ($(cat "$work"/lines-* | wc -l) names on 4 volumes of Linux's driver, ext3 and ext4;" \
-  "$names on $((4 * rounds)) it was cut off on, $replayed with a journal to replay)"
+echo "EXT4 INTEROP PASS ($(cat "$work"/lines-* | wc -l) names on 4 volumes of Linux's driver, ext3 and ext4, then written in turns;" \
+  "$names on $((4 * rounds)) it was cut off on, $replayed with a journal to replay, $orphans orphans)"

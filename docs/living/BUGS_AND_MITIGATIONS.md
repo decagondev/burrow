@@ -938,6 +938,13 @@ flowchart LR
 - **Regression:** `TestBUG0293IndexRootWithAnOldTail` and `TestBUG0293RemovalFirst` make such a root without Linux's driver; `ext4-interop` asks for 4 KiB blocks by name.
 - **Lesson:** a test that says "as the tool makes it" tests something else on each machine. Name the size that matters.
 
+### BUG-0292: a write to a full ext2 volume could lose a block
+- **Found:** 2026-12-29, W57-S04, reading `writeAt` while giving it extents.
+- **Cause:** a write that found room for an indirect block and none for the data returned `ENOSPC` with the indirect block marked used and nothing pointing to it. It took a volume with exactly one block left.
+- **Fix:** such a write gives back every block it took (`fs/ext2/blockfile.go`).
+- **Regression:** `TestBUG0292FullVolumeLosesNoBlocks`, on ext2 and ext4: without the fix `e2fsck` finds the lost block.
+- **Lesson:** a volume that fills in big steps never shows what happens at its last block. Fill it to the last one.
+
 ### BUG-0291: writing to a read-only ext2 or FAT volume said "Permission denied"
 - **Found:** 2026-12-29, W57-S01, the first boot of `make ext4-smoke`: `rm: can't remove 'hello.txt': Permission denied`, as root.
 - **Cause:** both file systems refused a change on a mount that cannot write with `fs.ErrPermission`, which is `EACCES`. Linux says `EROFS`; exFAT and NTFS did already.

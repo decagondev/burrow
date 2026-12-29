@@ -137,7 +137,7 @@ func (f *FS) placeEntry(b []byte, need int, name string, in *inode) (bool, error
 // growDir adds a block to dir holding one entry; x is dir's index.
 func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 	bs := f.sb.blockSize
-	saved := dir.ptr
+	ptr, raw := dir.ptr, dir.raw
 	t := newTree(f, dir, f.goal(dir))
 	blk, err := t.place(uint64(dir.size / bs))
 	if err == nil {
@@ -147,7 +147,7 @@ func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 		for _, b := range t.taken {
 			f.freeBlock(b)
 		}
-		dir.ptr = saved
+		dir.ptr, dir.raw = ptr, raw
 		return err
 	}
 	b := make([]byte, bs)
@@ -156,7 +156,7 @@ func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 		return err
 	}
 	dir.size += bs
-	dir.blocks512 += uint64(1+t.nTable) * uint64(bs/512)
+	dir.blocks512 += uint64(len(t.taken)) * uint64(bs/512)
 	x.room = append(x.room, f.sb.dirRoom()-recLen(len(name)))
 	x.add(f, name, in, dir.size/bs-1)
 	return f.touchDir(dir)

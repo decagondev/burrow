@@ -47,7 +47,7 @@ func linuxRoot(t *testing.T, img string) {
 }
 
 func TestBUG0293IndexRootWithAnOldTail(t *testing.T) {
-	img := blank(t, "-t", "ext4", "-O", "metadata_csum,^64bit,^extent")
+	img := blank(t, "-t", "ext4", "-O", "metadata_csum,64bit")
 	linuxRoot(t, img)
 	r, _ := mount(t, img)
 	if l, err := fs.ReadDir(r, "indexed"); err != nil || len(l) != 300 {
@@ -71,7 +71,7 @@ func TestBUG0293IndexRootWithAnOldTail(t *testing.T) {
 
 // TestBUG0293RemovalFirst: a change that does not touch the root's block.
 func TestBUG0293RemovalFirst(t *testing.T) {
-	img := blank(t, "-t", "ext4", "-O", "metadata_csum,^64bit,^extent")
+	img := blank(t, "-t", "ext4", "-O", "metadata_csum,64bit")
 	linuxRoot(t, img)
 	e, done := mountRW(t, img)
 	if err := e.Remove("indexed/" + name(200)); err != nil {

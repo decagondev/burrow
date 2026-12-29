@@ -31,6 +31,7 @@ func (f *FS) Symlink(target, name string, n fsattr.New) error {
 				in.size = int64(len(target))
 				return nil
 			}
+			f.startExtents(in)
 			return f.setData(in, []byte(target))
 		})
 	})

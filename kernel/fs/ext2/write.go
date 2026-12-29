@@ -120,6 +120,9 @@ func (f *FS) create(dir *inode, base string, typ uint16, n fsattr.New, fill func
 	}
 	t := etimeOf(n.Mtime)
 	in := &inode{seed: f.sb.inodeSeed(ino, 0), ino: ino, mode: typ | unixMode(n.Mode), uid: n.UID, gid: n.GID, links: 1, atime: t, ctime: f.stamp(), mtime: t}
+	if typ == modeReg || typ == modeDir {
+		f.startExtents(in)
+	}
 	if fill != nil {
 		err = fill(in)
 	}
@@ -200,6 +203,9 @@ func (f *FS) initDir(in *inode, parent uint32) error {
 	bs := f.sb.blockSize
 	t := newTree(f, in, f.goal(in))
 	blk, err := t.place(0)
+	if err == nil {
+		err = t.flush()
+	}
 	if err != nil {
 		t.undo()
 		return err

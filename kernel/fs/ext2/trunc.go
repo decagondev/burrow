@@ -8,6 +8,7 @@ package ext2
 // Docs: docs/04-plan/waves/WAVE-33-file-cache.md.
 
 import (
+	"math"
 	"syscall"
 )
 
@@ -26,7 +27,7 @@ func (b *blockFile) Truncate(size int64) error {
 		}
 		bs := b.f.sb.blockSize
 		if size > 0 {
-			if _, _, err := b.f.path(uint64((size - 1) / bs)); err != nil {
+			if _, _, err := b.f.path(uint64((size - 1) / bs)); err != nil && !in.hasExtents() || (size-1)/bs >= math.MaxUint32 {
 				return syscall.EFBIG
 			}
 		}
@@ -53,6 +54,9 @@ func (b *blockFile) Truncate(size int64) error {
 func (f *FS) trim(in *inode, keep uint64) error {
 	if keep == 0 {
 		return f.freeData(in)
+	}
+	if in.hasExtents() {
+		return f.trimExtents(in, keep)
 	}
 	freed := 0
 	for i := keep; i < nDirect; i++ {

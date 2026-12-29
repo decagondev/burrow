@@ -2,17 +2,27 @@
 # disks.sh - the disks of make ext4-smoke (W57-S01), made by mke2fs -d without
 # root: <prefix>1.img is ext4 as Debian makes it, on a partition of a disk,
 # <prefix>2.img is ext3, and <prefix>3.img an ext4 volume whose journal has the
-# newest hello.txt (W57-S02). "check" fails if a byte of them has changed: Burrow
-# only reads ext4.
+# newest hello.txt (W57-S02), with a feature Burrow cannot write. "check" looks
+# at what Burrow wrote to the first (S04) with e2fsck and debugfs, and fails if
+# a byte of the third has changed.
 #
 # Usage: tests/ext4/disks.sh make|check <prefix>
 set -euo pipefail
 prefix="$2"
 PATH="$PATH:/usr/sbin:/sbin"
 if [ "$1" = check ]; then
-  sha256sum -c --quiet "$prefix.sums" || { echo "EXT4 FAIL: Burrow wrote to a disk it may only read"; exit 1; }
-  rm -f "$prefix"[123].img "$prefix.sums"
-  echo "EXT4 DISKS UNCHANGED"
+  fail() { echo "EXT4 FAIL: $*"; exit 1; }
+  sha256sum -c --quiet "$prefix.sums" || fail "Burrow wrote to a disk it may only read"
+  dd if="$prefix"1.img of="$prefix.vol" bs=1M skip=1 status=none
+  e2fsck -fn "$prefix.vol" || fail "e2fsck, after Burrow wrote"
+  show() { debugfs -R "cat $1" "$prefix.vol" 2>/dev/null; }
+  [ "$(show /new)" = "written by Burrow" ] || fail "/new"
+  [ "$(show /numbers | sha256sum)" = "$(seq 1 200001 | sha256sum)" ] || fail "/numbers"
+  [ "$(show /d/copy | sha256sum)" = "$(show /pieces | sha256sum)" ] || fail "/d/copy"
+  [ "$(show "\"/moved/file number 699\"")" = 699 ] || fail "/moved"
+  debugfs -R "stat /hello.txt" "$prefix.vol" 2>&1 | grep -q "not found" || fail "/hello.txt is still there"
+  rm -f "$prefix"[123].img "$prefix.sums" "$prefix.vol"
+  echo "EXT4 DISKS PASS"
   exit 0
 fi
 tree="$(mktemp -d)"
@@ -39,4 +49,5 @@ volume "$prefix"3.img CUTOFF -t ext4
 block="$(debugfs -R 'blocks /hello.txt' "$prefix"3.img 2>/dev/null | tr -d ' ')"
 head -c 4096 < <(echo "kept in the journal alone     "; head -c 4096 /dev/zero) > "$tree/newest"
 printf 'jo -c\njw -b %s %s\njc\nq\n' "$block" "$tree/newest" | debugfs -w "$prefix"3.img >/dev/null 2>&1
-sha256sum "$prefix"[123].img > "$prefix.sums"
+debugfs -w -R 'feature project' "$prefix"3.img >/dev/null 2>&1
+sha256sum "$prefix"3.img > "$prefix.sums"

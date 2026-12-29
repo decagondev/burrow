@@ -1,7 +1,7 @@
 package ext2_test
 
-// ext4write_test.go - the writer on ext3's and ext4's volumes without
-// extents (W57-S03): the tests ext2's writer has, run again on each kind,
+// ext4write_test.go - the writer on ext3's and ext4's volumes (W57-S03,
+// with extents since S04): the tests ext2's writer has, run again on each kind,
 // where e2fsck -fn, which every one of them ends with, checks each
 // checksum and count too; then what only these volumes have. Docs:
 // WAVE-57-ext4.md (S03).
@@ -26,12 +26,14 @@ var writtenVariants = []struct {
 	opts []string
 }{
 	{"ext3", []string{"-t", "ext3"}},
-	{"ext4 1KiB", []string{"-t", "ext4", "-O", "metadata_csum,^64bit,^extent"}},
-	{"ext4 4KiB, no journal", []string{"-t", "ext4", "-b", "4096", "-O", "^has_journal,metadata_csum,^64bit,^extent"}},
-	{"small inodes", []string{"-t", "ext4", "-I", "128", "-O", "metadata_csum,^64bit,^extent"}},
+	{"no extents", []string{"-t", "ext4", "-O", "metadata_csum,^64bit,^extent"}},
+	{"ext4", []string{"-t", "ext4", "-O", "metadata_csum,64bit,orphan_file"}},
+	{"ext4 2KiB", []string{"-t", "ext4", "-b", "2048", "-J", "size=2", "-O", "metadata_csum,64bit"}},
+	{"ext4 4KiB, no journal", []string{"-t", "ext4", "-b", "4096", "-O", "^has_journal,metadata_csum,64bit"}},
+	{"small inodes", []string{"-t", "ext4", "-I", "128", "-O", "metadata_csum,^64bit"}},
 	{"crc16", []string{"-t", "ext4", "-O", "^metadata_csum,uninit_bg,^64bit,^extent"}},
-	{"meta_bg", []string{"-t", "ext4", "-g", "256", "-N", "4096", "-O", "metadata_csum,^64bit,meta_bg,^resize_inode,^extent"}},
-	{"a seed of its own", []string{"-t", "ext4", "-O", "metadata_csum,metadata_csum_seed,^64bit,^extent"}},
+	{"meta_bg", []string{"-t", "ext4", "-g", "256", "-N", "4096", "-O", "metadata_csum,64bit,meta_bg,^resize_inode"}},
+	{"a seed of its own", []string{"-t", "ext4", "-O", "metadata_csum,metadata_csum_seed"}},
 }
 
 func TestExt4Written(t *testing.T) {
@@ -62,10 +64,10 @@ func TestExt4Written(t *testing.T) {
 // bitmaps, until files lie in each.
 func TestGroupsNeverUsed(t *testing.T) {
 	for _, opts := range [][]string{
-		{"-O", "metadata_csum,^64bit,^extent"},
+		{"-O", "metadata_csum,64bit"},
 		{"-O", "^metadata_csum,uninit_bg,^64bit,^extent"},
-		{"-O", "metadata_csum,^64bit,meta_bg,^resize_inode,^extent"},
-		{"-O", "metadata_csum,^64bit,^flex_bg,^extent"},
+		{"-O", "metadata_csum,64bit,meta_bg,^resize_inode"},
+		{"-O", "metadata_csum,64bit,^flex_bg"},
 	} {
 		t.Run(opts[1], func(t *testing.T) {
 			img := filepath.Join(t.TempDir(), "w.img")

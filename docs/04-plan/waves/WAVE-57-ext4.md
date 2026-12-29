@@ -57,9 +57,19 @@ Done (2026-12-29):
 - **64-bit volumes are left for S04:** `mke2fs` makes none without extents. The code for them is here and tested then.
 - Tests: ten of ext2's writing tests on seven kinds of volume; four layouts filled until groups never used are; `e2fsck -fn` after each.
 
-### [ ] W57-S04 Extents, written (E31.F02)
+### [x] W57-S04 Extents, written (E31.F02)
 - **What:** new files and directories get extents: added, joined with their neighbour, split, trimmed, the tree made deeper and shallower. Files with the old block map keep it. Allocation asks for runs instead of single blocks. `fallocate` gets real unwritten extents if it falls out cheaply; if not, it is written down for later.
 - **Proof:** random writes and truncations inside files beside memfs, until trees are three levels deep; `e2fsck -fn`; Linux's driver reads what we wrote and we read what it changed; `make fs-bench` no slower than ext2.
+
+Done (2026-12-29):
+- `extentwrite.go`: a block joins the extent beside it or becomes an entry; a full node is split, and at the end of a file only its last entry moves, so files written in order fill their nodes. `extentcut.go`: a file cut from the right, the tree made shallower while it fits a level up.
+- **Allocation asks for a place, not for runs:** the block where the extent before it would go on, which for files written in order gives runs. Looking for a longer free run waits until a number asks for it.
+- **`fallocate` keeps what it did.** Blocks Linux set aside are written into in place.
+- **The orphan file**, left from S02, is worked off as the orphan list is.
+- 64-bit volumes are written too (S03's code, tested here).
+- BUG-0292: a write to a volume with one block left could lose it, on ext2 too.
+- Tests: ten writing tests on nine kinds of volume; 8,000 separate blocks written forwards, backwards and at random to a tree of three levels, holes filled, cut to nothing; `make ext4-interop`: our writer, Linux's, then ours again on four volumes, each reading what the other wrote; `make ext4-smoke` writes to the disk of a Linux made by `mke2fs`.
+- **Not measured here:** `make fs-bench` against ext2. It needs an ext4 home, so it waits for S07.
 
 ### [ ] W57-S05 Our journal (E31.F03)
 - **What:** between two syncs all changed metadata blocks belong to one transaction in memory. At `Sync`: the data to its place, a flush, the blocks to the journal, a flush, the commit block, a flush. They go to their own places later. The cache keeps data and metadata apart and never sends metadata early; a transaction that grows past a quarter of the journal is committed.

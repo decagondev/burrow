@@ -1,6 +1,6 @@
 // Command lsext reads an ext2, ext3 or ext4 image with the kernel's own
 // code (kernel/fs/ext2, W57-S01). It runs on the host, for
-// tests/regression/ext4_interop.sh. Only "replay" writes.
+// tests/regression/ext4_interop.sh. Only "replay" and "churn" write.
 //
 //	lsext all image        every name in byte order, one line each, as
 //	                       tests/ext4/make.py writes them: mode, owner, group,
@@ -10,6 +10,8 @@
 //	lsext info image       kind, label, space, and what its journal held
 //	lsext replay image     mount it for writing, as the kernel does, which
 //	                       puts its journal's changes in their places
+//	lsext churn image seed 600 random changes through the kernel's writer
+//	                       (churn.go)
 package main
 
 import (
@@ -36,11 +38,14 @@ func main() {
 }
 
 func run(out io.Writer, a []string) error {
-	if len(a) != 2 && !(len(a) == 3 && a[0] == "cat") {
+	if len(a) != 2 && !(len(a) == 3 && (a[0] == "cat" || a[0] == "churn")) {
 		return errors.New("usage: see the comment in kernel/cmd/lsext/main.go")
 	}
-	if a[0] == "replay" {
+	switch a[0] {
+	case "replay":
 		return replay(out, a[1])
+	case "churn":
+		return churn(a[1], a[2])
 	}
 	image, err := os.Open(a[1])
 	if err != nil {

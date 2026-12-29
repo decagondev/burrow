@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S04: extents, written
+Did:       ordinary ext4 volumes are written: extents added, joined, split and cut, Linux's orphan file worked off. `lsext churn` changes a volume through the kernel's writer, for Linux's driver to read and change in turn.
+Surprise:  a new directory lost its first block: with block pointers there had been nothing to flush. Reading the old code for the new found a lost block on full volumes that ext2 had had all along (BUG-0292).
+Learned:   See a regression test fail before believing it: BUG-0292's first two versions passed without the fix.
+Next:      W57-S05, our own journal.
+Links:     ADR-0021, WAVE-57-ext4.md, BUG-0292
+
 ## 2026-12-29 — W57-S03: checksums and descriptors, written
 Did:       every checksum of ext4's metadata kept as it changes, groups set up at their first use, descriptors written one block at a time. ext2's own writing tests run on seven kinds of ext4 volume without extents.
 Surprise:  `mke2fs` makes no 64-bit volume without extents, so those wait for S04. Nothing stopped a file's count of names from wrapping at 65,536; it stops at 65,000 now.

@@ -18,6 +18,7 @@ import (
 const (
 	compatHasJournal   = 0x0004
 	compatExtAttr      = 0x0008 // extended attributes in use (W41-S02, xattrfmt.go)
+	compatOrphanFile   = 0x1000
 	compatSparseSuper2 = 0x0200 // superblock copies in two named groups only
 
 	incompatFiletype   = 0x0002 // directory entries carry the file's type
@@ -43,14 +44,14 @@ const (
 	roCompatDirNlink     = 0x0020
 	roCompatExtraIsize   = 0x0040
 	roCompatBigalloc     = 0x0200
-	roCompatMetadataCsum = 0x0400 // crc32c on all metadata
-	roCompatOrphans      = 0x10000
+	roCompatMetadataCsum = 0x0400  // crc32c on all metadata
+	roCompatOrphans      = 0x10000 // the orphan file has some (orphanlist.go)
 
 	readIncompat = incompatFiletype | incompatRecover | incompatMetaBG | incompatExtents | incompat64Bit |
 		incompatFlexBG | incompatCsumSeed | incompatLargeDir
-	writtenIncompat = incompatFiletype | incompatMetaBG | incompat64Bit | incompatFlexBG | incompatCsumSeed
+	writtenIncompat = incompatFiletype | incompatExtents | incompatMetaBG | incompat64Bit | incompatFlexBG | incompatCsumSeed
 	writtenROCompat = roCompatSparseSuper | roCompatLargeFile | roCompatHugeFile | roCompatGDTCsum |
-		roCompatDirNlink | roCompatExtraIsize | roCompatMetadataCsum
+		roCompatDirNlink | roCompatExtraIsize | roCompatMetadataCsum | roCompatOrphans
 	ext4Incompat = readIncompat &^ (incompatFiletype | incompatRecover)
 	ext4ROCompat = roCompatHugeFile | roCompatGDTCsum | roCompatDirNlink | roCompatExtraIsize |
 		roCompatMetadataCsum | roCompatOrphans
