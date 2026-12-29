@@ -1,0 +1,10 @@
+# Ordered markers of make wireguard-smoke (W56-S05, tests/wg/session.sh).
+# Append-only.
+volume "NETDATA" mounted at /opt/net
+burrow login: root
+wireguard: a split tunnel, IPv4 and IPv6
+wireguard: down left all as it was
+wireguard: a full tunnel with its DNS
+wireguard: a full tunnel down and a failed one left all as it was
+wireguard: session done
+burrow> poweroff

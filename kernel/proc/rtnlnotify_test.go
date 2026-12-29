@@ -114,3 +114,43 @@ func TestRtnetlinkHearsCards(t *testing.T) {
 		t.Errorf("the route group heard %v of a card with no routes", types)
 	}
 }
+
+// W56-S05: a link a program brings up is told to the namespace's listeners,
+// once per change: wireguard-go starts its tunnel on it.
+func TestRtnetlinkHearsALinkBroughtUp(t *testing.T) {
+	r := netRig(t)
+	p := r.spawn()
+	s := r.call(p, 41, afNetlink, 3, 0)
+	sa := make([]byte, 12)
+	binary.LittleEndian.PutUint16(sa, afNetlink)
+	binary.LittleEndian.PutUint32(sa[8:], 0x1) // RTMGRP_LINK
+	r.put(p, scratch, sa)
+	if n := r.call(p, 49, uint64(s), scratch, 12); n != 0 {
+		t.Fatalf("bind = %d", n)
+	}
+	sock := uint64(r.call(p, 41, afInet, 2, 0))
+	flags := func(up uint16) {
+		b := make([]byte, 40)
+		copy(b, "lo")
+		binary.LittleEndian.PutUint16(b[16:], up)
+		r.put(p, scratch, b)
+		if e := r.call(p, 16, sock, 0x8914, scratch); e != 0 { // SIOCSIFFLAGS
+			t.Fatalf("SIOCSIFFLAGS = %d", e)
+		}
+	}
+	for _, up := range []uint16{0, 1} {
+		flags(up)
+		flags(up) // no change: nothing to tell
+		n := r.call(p, 45, uint64(s), scratch+100, 8192, 0x40, 0, 0)
+		if n < 32 {
+			t.Fatalf("up %d: recv = %d, want the link", up, n)
+		}
+		m := read(p, scratch+100, int(n))
+		if typ, f := binary.LittleEndian.Uint16(m[4:]), binary.LittleEndian.Uint32(m[24:]); typ != 16 || f&1 != uint32(up) || f>>6&1 != uint32(up) {
+			t.Errorf("up %d: message %d, flags %#x", up, typ, f)
+		}
+		if n := r.call(p, 45, uint64(s), scratch+100, 8192, 0x40, 0, 0); n != -int64(syscall.EAGAIN) {
+			t.Errorf("up %d: a second message (%d)", up, n)
+		}
+	}
+}

@@ -91,3 +91,31 @@ From the host, `make run-unix` forwards port 2222 (`RUN_SSH_FWD`) to Burrow's 22
 **Speed** (QEMU TCG; `make ssh-bench`): a key login in about 1.2-1.7 s, `scp` at about 1 MB/s each way. That is not the cipher (chacha20-poly1305 and aes128-ctr are alike, and Burrow hashes 14 MB/s) nor dropbear's window: it is what each of dropbear's blocking calls costs in Burrow (RISKS.md R-09).
 
 **Tests:** `make tls-smoke` (busybox `wget` and `curl` over TLS from the host, `curl` refusing a wrong name and an unknown CA), `make ssh-smoke` (the host's OpenSSH logs in by password and key, two interactive shells, `scp` both ways, `dbclient` over loopback), `make browser-smoke` (NetSurf over HTTP, HTTPS and loopback); the censuses `make net-census`, `ssh-census`, `browser-census`.
+
+## WireGuard
+
+Burrow joins a WireGuard network with the file your provider, router or server gives you (W56-S05). The programs are on the network disk (`make net-ports`): `wireguard-go` is the tunnel, `wg` shows it, and `wg-quick` brings it up and down.
+
+```sh
+su                                        # only root may
+mkdir -p /etc/wireguard
+cp /mnt/home.conf /etc/wireguard/         # the name of the file is the tunnel's name
+chmod 600 /etc/wireguard/home.conf        # it holds your private key
+wg-quick up home
+wg show                                   # "latest handshake" says it works
+wg-quick down home
+```
+
+No file yet? `wg genkey | tee key | wg pubkey` makes a key pair; the other end needs the public one.
+
+`wg-quick` is Burrow's own and reads the usual file: `Address`, `MTU`, `DNS`, `Table` (`auto` or `off`), `PreUp`, `PostUp`, `PreDown`, `PostDown` (with `%i`), and everything `wg` itself knows. `down` puts the routes and `/etc/resolv.conf` back as they were, and so does an `up` that fails.
+
+**Everything through the tunnel** (`AllowedIPs = 0.0.0.0/0, ::/0`): Burrow has one routing table and no rules, so this becomes two routes that each cover half of all addresses, plus one that keeps the way to the server outside. Three things to know:
+
+- Machines on your own network stay reachable directly.
+- There is no kill switch: if the tunnel ends, traffic goes out the usual way again.
+- If you change networks while the tunnel is up (another cable, a phone), take it down and up again. A new lease may also replace the tunnel's DNS server with the network's own.
+
+`SaveConfig` is not supported, and nothing starts a tunnel at boot.
+
+**Speed:** on the test machine, with QEMU's emulated e1000 on four CPUs, 125 Mbit/s in and 40 out, where the card alone does 352 and 112. Every packet passes through a program twice; that is the price of a tunnel that is not in the kernel.

@@ -561,7 +561,7 @@ Why: each port today is a whole data disk built on the host; updating one means 
 ## E62 WireGuard and other VPNs
 *Exit: Burrow joins a WireGuard or OpenVPN network and reaches machines behind it.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1 slice]
 
-- [ ] E62.F01 As a user, I want `wireguard-go` and `wg` (Go, cross-built) over `/dev/net/tun` (W41), configured by `wg-quick`'s file through busybox `ip`, checked against a WireGuard peer on the host in the smoke, so that my home or work network is reachable.
+- [x] E62.F01 As a user, I want `wireguard-go` and `wg` (Go, cross-built) over `/dev/net/tun` (W41), configured by `wg-quick`'s file through busybox `ip`, checked against a WireGuard peer on the host in the smoke, so that my home or work network is reachable.
 - [ ] E62.F02 As a user, I want OpenVPN over the ported OpenSSL on the same tun device, so that networks that only speak OpenVPN are reachable too.
 
 ## E63 Swap and zram

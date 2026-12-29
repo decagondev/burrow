@@ -5,8 +5,10 @@ package proc
 // (netstack/tun.go) with CAP_NET_ADMIN in the namespace's owner, as Linux
 // asks, and the file then reads what the device's stack sends and writes
 // what it receives. pasta, rootless podman's network, opens it in the
-// container's namespaces. Only IFF_TUN, IFF_TAP, IFF_NO_PI and
-// IFF_ONE_QUEUE; no persistent or multi-queue devices, no vnet header.
+// container's namespaces. IFF_TUN, IFF_TAP, IFF_NO_PI, IFF_ONE_QUEUE and
+// (W56-S05, for wireguard-go) IFF_VNET_HDR, whose header on what is written
+// netstack/tunoffload.go obeys and on what is read is empty; no persistent
+// or multi-queue devices.
 // Never keeps a device past its file. Docs: WAVE-41-oci-podman.md (S09).
 
 import (
@@ -40,10 +42,17 @@ const (
 	tunGetFeatures = 0x800454cf
 	tunSetOffload  = 0x400454d0
 	tunGetIff      = 0x800454d2
+	tunGetVnetSize = 0x800454d7
+	tunSetVnetSize = 0x400454d8
+
+	// what a reader can take (TUNSETOFFLOAD): sums to finish and big TCP
+	// packets. It is offered none, so taking these changes nothing; UDP's
+	// (TUN_F_USO4, USO6) are refused, as before Linux 6.2.
+	tunOffloads = 0x01 | 0x02 | 0x04 | 0x08 // TUN_F_CSUM, TSO4, TSO6, TSO_ECN
 
 	ifreqBytes   = 40
 	tunPIBytes   = 4
-	tunFeatures  = iffTun | iffTap | iffNoPI | iffOneQueue
+	tunFeatures  = iffTun | iffTap | iffNoPI | iffOneQueue | iffVnetHdr
 	tunMaxFrames = 65535
 )
 
@@ -87,8 +96,24 @@ func (f *tunFile) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error
 		copy(r[:ifNameBytes-1], dev.Name)
 		binary.LittleEndian.PutUint16(r[ifNameBytes:], flags)
 		return 0, out(arg, r[:])
-	case tunSetPersist, tunSetOffload:
-		if arg != 0 { // no persistent devices, no offloads
+	case tunSetPersist:
+		if arg != 0 { // no persistent devices
+			return 0, syscall.EINVAL
+		}
+		return 0, nil
+	case tunSetOffload:
+		if arg&^tunOffloads != 0 {
+			return 0, syscall.EINVAL
+		}
+		return 0, nil
+	case tunGetVnetSize:
+		return 0, out(arg, binary.LittleEndian.AppendUint32(nil, netstack.VnetHdrBytes))
+	case tunSetVnetSize: // only the one Linux starts with
+		var b [4]byte
+		if err := in(arg, b[:]); err != nil {
+			return 0, err
+		}
+		if binary.LittleEndian.Uint32(b[:]) != netstack.VnetHdrBytes {
 			return 0, syscall.EINVAL
 		}
 		return 0, nil
@@ -109,7 +134,7 @@ func (f *tunFile) setIff(arg uint64, in, out func(va uint64, b []byte) error) (i
 	kind := flags & (iffTun | iffTap)
 	switch {
 	case kind != iffTun && kind != iffTap, flags&^tunFeatures != 0:
-		return 0, syscall.EINVAL // IFF_VNET_HDR, IFF_MULTI_QUEUE and the rest
+		return 0, syscall.EINVAL // IFF_MULTI_QUEUE and the rest
 	case f.device() != nil:
 		return 0, syscall.EINVAL // one device per file
 	case !f.cred.nsCapable(f.ns.owner, capNetAdmin):
@@ -166,7 +191,7 @@ func (f *tunFile) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 	}
 	for {
 		if frame := dev.Next(); frame != nil {
-			return f.withInfo(b, frame), nil
+			return f.withHeaders(b, frame), nil
 		}
 		ready, gone, ch := dev.Ready()
 		switch {
@@ -183,18 +208,28 @@ func (f *tunFile) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 	}
 }
 
-// withInfo copies frame into b after the packet information header (flags
-// 0, the protocol in network order) when the file has one.
-func (f *tunFile) withInfo(b, frame []byte) int {
+// headers says which of the two headers stand before each packet.
+func (f *tunFile) headers() (pi, vnet bool) {
 	f.mu.Lock()
-	pi := f.flags&iffNoPI == 0
-	f.mu.Unlock()
-	if !pi {
-		return copy(b, frame)
+	defer f.mu.Unlock()
+	return f.flags&iffNoPI == 0, f.flags&iffVnetHdr != 0
+}
+
+// withHeaders copies frame into b after the headers the file has: the
+// packet information (flags 0, the protocol in network order), then an
+// empty vnet header.
+func (f *tunFile) withHeaders(b, frame []byte) int {
+	var h [tunPIBytes + netstack.VnetHdrBytes]byte
+	n := 0
+	pi, vnet := f.headers()
+	if pi {
+		binary.BigEndian.PutUint16(h[2:], uint16(f.protoOf(frame)))
+		n = tunPIBytes
 	}
-	var h [tunPIBytes]byte
-	binary.BigEndian.PutUint16(h[2:], uint16(f.protoOf(frame)))
-	n := copy(b, h[:])
+	if vnet {
+		n += netstack.VnetHdrBytes
+	}
+	n = copy(b, h[:n])
 	return n + copy(b[n:], frame)
 }
 
@@ -211,16 +246,18 @@ func (f *tunFile) protoOf(frame []byte) tcpip.NetworkProtocolNumber {
 	return 0x0800
 }
 
-// Write gives the device's stack one frame (all of b), after the packet
-// information header unless IFF_NO_PI.
+// Write gives the device's stack one frame (all of b), after the headers
+// the file has. EIO while the device is down, before b is looked at:
+// wireguard-go writes nothing at all to learn whether it is up.
 func (f *tunFile) Write(b []byte) (int, error) {
 	dev := f.device()
 	if dev == nil {
 		return 0, syscall.EBADFD
 	}
-	f.mu.Lock()
-	pi := f.flags&iffNoPI == 0
-	f.mu.Unlock()
+	if !dev.Up() {
+		return 0, syscall.EIO
+	}
+	pi, vnet := f.headers()
 	frame, proto := b, tcpip.NetworkProtocolNumber(0)
 	if pi {
 		if len(b) < tunPIBytes {
@@ -228,7 +265,11 @@ func (f *tunFile) Write(b []byte) (int, error) {
 		}
 		frame, proto = b[tunPIBytes:], tcpip.NetworkProtocolNumber(binary.BigEndian.Uint16(b[2:]))
 	}
-	if len(frame) > tunMaxFrames || !dev.Deliver(frame, proto) {
+	deliver, most := dev.Deliver, tunMaxFrames
+	if vnet {
+		deliver, most = dev.DeliverOffloaded, tunMaxFrames+netstack.VnetHdrBytes
+	}
+	if len(frame) > most || !deliver(frame, proto) {
 		return 0, syscall.EINVAL
 	}
 	return len(b), nil

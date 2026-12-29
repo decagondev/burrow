@@ -1,4 +1,4 @@
-# W56 Everyday pieces  (M56)  — status: in progress (S01 to S04 done)
+# W56 Everyday pieces  (M56)  — status: in progress (S01 to S05 done)
 
 Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
 
@@ -75,9 +75,13 @@ Done (2026-12-29):
 
 ## Network (E62, E66)
 
-### [ ] W56-S05 WireGuard (E62.F01)
+### [x] W56-S05 WireGuard (E62.F01)
 - **What:** `wireguard-go` and `wg` on the network disk. `/dev/net/tun` takes `IFF_VNET_HDR` (each packet with its 10-byte header, no offloads offered). A `wg-quick` of our own reads the usual file: addresses, MTU, DNS, routes. With `AllowedIPs = 0.0.0.0/0` it adds two half routes and one to the endpoint, as there are no policy rules.
 - **Proof:** a smoke with a WireGuard peer on the host: ping and an HTTP page through the tunnel, nothing in the clear beside it, a full tunnel, and `wg-quick down` leaving routes and `resolv.conf` as they were. Throughput is written down.
+- **The device** (`kernel/proc/tun.go`, `kernel/netstack/tunoffload.go`): wireguard-go will not start unless the TCP offloads are accepted, so what it writes may be one packet of up to 64 KiB with an unfinished checksum. It is handed over whole to Burrow's own addresses and cut into segments for any other. `ip link set up` and an MTU are now told to netlink's listeners, `ip route get` is answered, and `SIOCSIFMTU` is served.
+- **The smoke** (`make wireguard-smoke`): the peer is a program without root (`tests/wg/peer`) with keys made for each run. It is reached at the host's own address, behind Burrow's gateway, so that a full tunnel needs its route to the endpoint. QEMU keeps every packet that crossed the card and `tests/wg/clear.py` looks for anything that belongs inside.
+- **Speed:** 125 Mbit/s in and 40 out on an e1000 that does 352 and 112 without the tunnel (KVM, four CPUs).
+- **Limits:** one routing table, so no kill switch; `Table` is `auto` or `off`; no `SaveConfig`; nothing at boot; a change of network while a tunnel is up needs it taken down and up.
 
 ### [ ] W56-S06 Remote desktop into Burrow (E66.F01, F02)
 - **What:** `freerdp-shadow-cli` (RDP) and `x11vnc` (VNC) as svc services over the running X session, and over an Xvfb session with dwm for a PC with no monitor. A `remote-desktop` command sets the password, makes the certificate and turns them on and off. RDP uses network-level authentication and TLS; VNC, whose own password is weak and traffic plain, listens on loopback only, for an ssh tunnel.

@@ -14,6 +14,15 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S05: WireGuard
+Did:       wireguard-go and `wg` on the network disk and a `wg-quick` of our own; `/dev/net/tun` takes packets with offloads; `ip route get`; a link brought up is told to who listens.
+Surprise:  It worked on its first boot, a full tunnel with DNS and IPv6 included. What was left were two lines of ping's output: the first packet lost, because wireguard-go learned a second late that its device was up, and `ttl=-1` (BUG-0287).
+           A download server under load answered with an empty file and no error. The pinned checksum caught it, but the empty file stayed in the cache; now a download is checked before it is kept.
+Learned:   Read a passing test's output once as a user would.
+Suite:     not the whole one: the network, container, jail and login smokes on four CPUs and one, the USB network ones on four, 21 jobs, and `make test-unit`, all passed.
+Next:      W56-S06, remote desktop into Burrow.
+Links:     WAVE-56-everyday-pieces.md, BUG-0287
+
 ## 2026-12-29 — W56-S04: NTFS, read only
 Did:       Reading Windows' disks: compressed and sparse files, files in thousands of pieces, links; at boot after every other volume, and with `mount -t ntfs`. What cannot be read right is refused and `dmesg` says why.
 Surprise:  The volume made by Windows, which the plan feared would need a Windows PC, is a public download with the same files plain, compressed and encrypted, so one half checks the other.

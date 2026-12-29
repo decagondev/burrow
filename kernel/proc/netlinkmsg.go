@@ -227,6 +227,14 @@ func nlAnswer(req []byte, v nlView, pid uint32, change func(typ, flags uint16, b
 			out = append(out, addrDump(v.nics, family, indexOf(req[nlmsgHdrBytes:l]), seq, pid))
 		case typ == rtmGetroute && flags&nlmFDump == nlmFDump: // W41-S07
 			out = append(out, routeDump(v.routes, family, seq, pid))
+		case typ == rtmGetroute: // W56-S05: the route to one address (routeget.go)
+			m, e := routeGet(v, req[nlmsgHdrBytes:l], seq, pid)
+			if e != 0 {
+				out = append(out, nlError(req[:l], e, pid))
+				flags &^= nlmFAck
+			} else {
+				out = append(out, m)
+			}
 		case change != nil && isChange(typ):
 			if e := change(typ, flags, req[nlmsgHdrBytes:l]); e != 0 {
 				out = append(out, nlError(req[:l], e, pid))

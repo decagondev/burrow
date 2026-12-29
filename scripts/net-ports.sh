@@ -111,3 +111,6 @@ cp -R "$PREFIX/include/." "$OUT/include/"
 cp "$PREFIX"/lib/libmbed*.a "$OUT/lib/"
 cp "$ROOT/user/net/net.env" "$OUT/net.env"
 echo "net-ports: CA bundle $CACERT, mbedTLS headers and libraries, net.env -> $OUT"
+
+# WireGuard (W56-S05): wireguard-go, wg and Burrow's wg-quick.
+"$ROOT/scripts/wireguard.sh" "$OUT"

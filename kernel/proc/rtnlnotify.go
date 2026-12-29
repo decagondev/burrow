@@ -7,15 +7,21 @@ package proc
 // down, RTM_DELLINK when it leaves, RTM_NEWADDR and RTM_DELADDR for its
 // address, RTM_NEWROUTE and RTM_DELROUTE (with RTA_PRIORITY, the metric)
 // as its routes come and go, each as its own datagram with sequence 0
-// and port 0, as Linux's. Changes made through rtnetlink itself are not
-// told yet. Never blocks the stack: a message is queued and the reader
+// and port 0, as Linux's. A link a program brings up or down or gives an
+// MTU or address, over rtnetlink or by ioctl, is told in its own namespace
+// (W56-S05: wireguard-go starts its tunnel when it hears its device come
+// up); links, addresses and routes a program adds are not told yet. Never blocks the stack: a message is queued and the reader
 // woken. Docs: docs/04-plan/waves/WAVE-42-usb-tethering.md (S02).
 
 import (
+	"bytes"
 	"encoding/binary"
 	"net/netip"
+	"syscall"
 
 	"burrow/kernel/netstack"
+
+	"gvisor.dev/gvisor/pkg/tcpip"
 )
 
 const (
@@ -82,11 +88,8 @@ func (s *System) cardChanged(c netstack.Change) {
 	n := nicView{index: int32(c.NIC), name: c.Name}
 	switch c.Kind {
 	case netstack.LinkNew:
-		probe := &netlinkSock{sys: s, ns: ns}
-		for _, v := range probe.nics() {
-			if v.index == n.index {
-				ns.tell(rtmgrpLink, linkMsg(v, 0, 0, 0))
-			}
+		if msg := s.linkNow(ns, c.NIC); msg != nil {
+			ns.tell(rtmgrpLink, msg)
 		}
 	case netstack.LinkGone:
 		ns.tell(rtmgrpLink, retype(linkMsg(n, 0, 0, 0), rtmDellink))
@@ -112,6 +115,28 @@ func (s *System) cardChanged(c netstack.Change) {
 		}
 		ns.tell(rtmgrpIPv4Route, routeMsg(typ, r, 0, 0, 0))
 	}
+}
+
+// linkNow is the RTM_NEWLINK that describes nic of ns, nil for none.
+func (s *System) linkNow(ns *netNS, nic tcpip.NICID) []byte {
+	probe := &netlinkSock{sys: s, ns: ns}
+	for _, v := range probe.nics() {
+		if v.index == int32(nic) {
+			return linkMsg(v, 0, 0, 0)
+		}
+	}
+	return nil
+}
+
+// changeLink runs change on nic of ns and tells the namespace's listeners
+// if the link is another one after it.
+func (s *System) changeLink(ns *netNS, nic tcpip.NICID, change func() syscall.Errno) syscall.Errno {
+	before := s.linkNow(ns, nic)
+	e := change()
+	if after := s.linkNow(ns, nic); after != nil && !bytes.Equal(before, after) {
+		ns.tell(rtmgrpLink, after)
+	}
+	return e
 }
 
 // retype sets a message's type.

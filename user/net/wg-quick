@@ -1,0 +1,188 @@
+#!/bin/sh
+# wg-quick - bring a WireGuard tunnel up or down from its file (W56-S05),
+# as wireguard-tools' script of that name does, for busybox's sh. The file
+# is /etc/wireguard/<name>.conf, or a path that ends in <name>.conf.
+# Understood in [Interface] beside wg's own keys: Address, MTU, DNS (servers
+# and search names), Table (auto or off), PreUp, PostUp, PreDown, PostDown.
+#
+# Burrow has one routing table and no rules, so a default route
+# (AllowedIPs = 0.0.0.0/0) becomes two half ones, which win over the real
+# default without touching it, and the way to the other end is pinned
+# outside the tunnel. What `up` changed is kept in /run/wg-quick/<name> and
+# undone by `down`. Never prints a key.
+# Docs: docs/06-guides/NETWORKING.md, docs/04-plan/waves/WAVE-56-everyday-pieces.md.
+#
+# Usage: wg-quick up|down|strip <name or file>
+set -e
+PATH="$(dirname "$(readlink -f "$0")"):$PATH"
+STATE=/run/wg-quick
+SOCKETS=/var/run/wireguard # wireguard-go's: removing one ends its tunnel
+NL='
+'
+
+die() { echo "wg-quick: $*" >&2; exit 1; }
+cmd() { echo "[#] $*" >&2; "$@"; }
+trim() { T="${1#"${1%%[![:space:]]*}"}"; T="${T%"${T##*[![:space:]]}"}"; }
+
+read_config() { # <name or file>: sets NAME, CONF (what wg reads) and the rest
+  case "$1" in
+    */*|*.conf) FILE="$1" ;;
+    *) FILE="/etc/wireguard/$1.conf" ;;
+  esac
+  [ -r "$FILE" ] || die "cannot read $FILE"
+  NAME="${FILE##*/}"; NAME="${NAME%.conf}"
+  case "$NAME" in
+    ''|.|..|*[!a-zA-Z0-9_=+.-]*|????????????????*) die "'$NAME' cannot be an interface's name (at most 15 letters, digits and _=+.-)" ;;
+  esac
+  case "$(stat -c %a "$FILE")" in
+    *0) ;;
+    *) echo "Warning: everyone can read $FILE, which holds a private key (chmod 600)" >&2 ;;
+  esac
+  CONF= ADDRESSES= MTU= DNS= SEARCH= TABLE=auto PREUP= POSTUP= PREDOWN= POSTDOWN= section=
+  while IFS= read -r line || [ -n "$line" ]; do
+    trim "${line%%#*}"; bare="$T"
+    trim "${bare%%=*}"; key="$(printf %s "$T" | tr A-Z a-z)"
+    trim "${bare#*=}"; value="$T"
+    trim "${line#*=}"; whole="$T" # a hook may hold a '#'
+    case "$key" in "["*) section="$key" ;; esac
+    if [ "$section" = "[interface]" ]; then
+      case "$key" in
+        address) ADDRESSES="$ADDRESSES $(echo "$value" | tr , ' ')"; continue ;;
+        mtu) MTU="$value"; continue ;;
+        dns)
+          for v in $(echo "$value" | tr , ' '); do
+            case "$v" in
+              *:*) DNS="$DNS $v" ;;
+              *[!0-9.]*) SEARCH="$SEARCH $v" ;;
+              *) DNS="$DNS $v" ;;
+            esac
+          done
+          continue ;;
+        table) TABLE="$value"; continue ;;
+        preup) PREUP="$PREUP$whole$NL"; continue ;;
+        postup) POSTUP="$POSTUP$whole$NL"; continue ;;
+        predown) PREDOWN="$PREDOWN$whole$NL"; continue ;;
+        postdown) POSTDOWN="$POSTDOWN$whole$NL"; continue ;;
+        saveconfig)
+          [ "$value" = false ] || echo "Warning: SaveConfig is not supported; $FILE stays as it is" >&2
+          continue ;;
+      esac
+    fi
+    CONF="$CONF$line$NL"
+  done < "$FILE"
+  case "$TABLE" in auto|off) ;; *) die "Table = $TABLE: Burrow has one routing table (auto or off)" ;; esac
+}
+
+hooks() { # <lines>: each is run by sh, %i the interface
+  [ -n "$1" ] || return 0
+  printf %s "$1" | sed "s/%i/$NAME/g" | while IFS= read -r hook; do
+    echo "[#] $hook" >&2
+    sh -c "$hook" </dev/null || exit 1
+  done
+}
+
+exists() { ip link show dev "$NAME" >/dev/null 2>&1; }
+
+family() { case "$1" in *:*) echo -6 ;; *) echo -4 ;; esac; }
+
+# pin <address>: the way to the tunnel's other end as it is now, kept while
+# the half routes are there. One on the same network needs nothing.
+pin() {
+  f="$(family "$1")"
+  route="$(ip $f route get "$1" 2>/dev/null | head -n 1)"
+  via="$(echo "$route" | sed -n 's/.* via \([^ ]*\).*/\1/p')"
+  dev="$(echo "$route" | sed -n 's/.* dev \([^ ]*\).*/\1/p')"
+  [ -n "$via" ] || return 0
+  bits=32; [ "$f" = -6 ] && bits=128
+  grep -qxF -- "$f $1/$bits via $via dev $dev" "$STATE/$NAME/pins" 2>/dev/null && return 0
+  cmd ip $f route add "$1/$bits" via "$via" dev "$dev"
+  echo "$f $1/$bits via $via dev $dev" >> "$STATE/$NAME/pins"
+}
+
+endpoints() { # the other ends' addresses, without ports and brackets
+  wg show "$NAME" endpoints | cut -f 2 | grep : | sed 's/:[0-9]*$//; s/[][]//g'
+}
+
+add_routes() {
+  nets="$(wg show "$NAME" allowed-ips | cut -f 2- | tr '\t ' '\n\n' | grep / | sort -u)"
+  case "$NL$nets$NL" in
+    *"/0$NL"*) for e in $(endpoints); do pin "$e"; done ;;
+  esac
+  for net in $nets; do
+    case "$net" in
+      0.0.0.0/0) halves="0.0.0.0/1 128.0.0.0/1" ;;
+      ::/0) halves="::/1 8000::/1" ;;
+      *) halves="$net" ;;
+    esac
+    for r in $halves; do cmd ip "$(family "$r")" route add "$r" dev "$NAME"; done
+  done
+}
+
+set_dns() {
+  [ -n "$DNS$SEARCH" ] || return 0
+  cp /etc/resolv.conf "$STATE/$NAME/resolv.conf" 2>/dev/null || : > "$STATE/$NAME/resolv.conf"
+  {
+    echo "# wg-quick up $NAME; wg-quick down $NAME puts back what was here"
+    for d in $DNS; do echo "nameserver $d"; done
+    [ -z "$SEARCH" ] || echo "search$SEARCH"
+  } > "$STATE/$NAME/resolv.mine"
+  echo "[#] DNS:$DNS$SEARCH" >&2
+  cat "$STATE/$NAME/resolv.mine" > /etc/resolv.conf
+}
+
+# undo takes back what `up` did, as far as it got.
+undo() {
+  rm -f "${SOCKETS:?}/${NAME:?}.sock"
+  n=0
+  while exists; do # its routes and addresses go with it
+    n=$((n + 1))
+    [ "$n" -le 50 ] || die "wireguard-go does not end"
+    sleep 0.1
+  done
+  if [ -f "$STATE/$NAME/pins" ]; then
+    while read -r f route; do cmd ip "$f" route del $route || true; done < "$STATE/$NAME/pins"
+  fi
+  # a lease that came meanwhile wrote its own file: that one stays
+  if [ -f "$STATE/$NAME/resolv.mine" ] && cmp -s "$STATE/$NAME/resolv.mine" /etc/resolv.conf; then
+    cat "$STATE/$NAME/resolv.conf" > /etc/resolv.conf
+  fi
+  rm -rf "${STATE:?}/${NAME:?}"
+}
+
+up() {
+  ! exists || die "$NAME is up already"
+  rm -rf "${STATE:?}/${NAME:?}"
+  (umask 077; mkdir -p "$STATE/$NAME")
+  trap 'trap - EXIT; undo; echo "wg-quick: $NAME did not come up" >&2; exit 1' INT TERM EXIT
+  echo "[#] wireguard-go $NAME" >&2
+  # its own words only when it fails: on any Linux it says to use the kernel's
+  wireguard-go "$NAME" 2> "$STATE/$NAME/log" || { cat "$STATE/$NAME/log" >&2; exit 1; }
+  hooks "$PREUP"
+  echo "[#] wg setconf $NAME" >&2
+  printf %s "$CONF" | wg setconf "$NAME" /dev/stdin
+  for a in $ADDRESSES; do cmd ip "$(family "$a")" addr add "$a" dev "$NAME"; done
+  cmd ip link set dev "$NAME" ${MTU:+mtu "$MTU"} up
+  set_dns
+  [ "$TABLE" = off ] || add_routes
+  hooks "$POSTUP"
+  trap - INT TERM EXIT
+}
+
+down() {
+  [ -S "$SOCKETS/$NAME.sock" ] || die "$NAME is not up"
+  hooks "$PREDOWN"
+  undo
+  hooks "$POSTDOWN"
+}
+
+[ $# -eq 2 ] || { echo "usage: wg-quick up|down|strip <name or file.conf>" >&2; exit 1; }
+case "$1" in
+  up|down) [ "$(id -u)" = 0 ] || die "only root may do that" ;;
+  strip) ;;
+  *) die "'$1' is not up, down or strip" ;;
+esac
+read_config "$2"
+case "$1" in
+  strip) printf %s "$CONF" ;;
+  *) "$1" ;;
+esac

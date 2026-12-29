@@ -141,13 +141,15 @@ func (s *netlinkSock) link(ns *netNS, st *stack.Stack, typ, reqFlags uint16, bod
 	if fd, ok := a[iflaNetNsFd]; ok && len(fd) >= 4 {
 		return s.moveVeth(ns, end, s.nsOfFd(uint64(le.Uint32(fd))))
 	}
-	if e := setLinkAttrs(st, nic, a); e != 0 { // W41-S09: pasta sets its tap's address and MTU
-		return e
-	}
-	if chg&iffUp != 0 || (typ == rtmNewlink && chg == 0 && flags&iffUp != 0) {
-		return setUp(st, nic, flags&iffUp != 0)
-	}
-	return 0
+	return s.sys.changeLink(ns, nic, func() syscall.Errno {
+		if e := setLinkAttrs(st, nic, a); e != 0 { // W41-S09: pasta sets its tap's address and MTU
+			return e
+		}
+		if chg&iffUp != 0 || (typ == rtmNewlink && chg == 0 && flags&iffUp != 0) {
+			return setUp(st, nic, flags&iffUp != 0)
+		}
+		return 0
+	})
 }
 
 // setLinkAttrs applies IFLA_ADDRESS and IFLA_MTU to nic (W41-S09). An
@@ -382,7 +384,9 @@ func (p *Process) flagsIoctlNIC(st *stack.Stack, req uint64, name string, arg ui
 	if err := p.mem.CopyIn(arg+ifNameBytes, b[:]); err != nil {
 		return -int64(syscall.EFAULT)
 	}
-	return -int64(setUp(st, nic, binary.LittleEndian.Uint16(b[:])&iffUp != 0))
+	return -int64(p.sys.changeLink(p.netNS(), nic, func() syscall.Errno {
+		return setUp(st, nic, binary.LittleEndian.Uint16(b[:])&iffUp != 0)
+	}))
 }
 
 // makeBridge makes bridge name in ns (W39-S07), down.

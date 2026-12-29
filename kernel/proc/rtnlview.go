@@ -5,7 +5,7 @@ package proc
 // "bridge"), a veth's peer (IFLA_LINK), a port's bridge (IFLA_MASTER) and
 // IFLA_OPERSTATE; RTM_GETLINK for one link by index or name (ENODEV when
 // there is none); a link dump filtered by IFLA_MASTER and an address dump
-// by ifa_index, as Linux's; and RTM_GETROUTE dumps of the main table.
+// by ifa_index, as Linux's; and RTM_GETROUTE dumps of the main table (for one address: routeget.go).
 // Reads only; changes are netlinkset.go's and rtnlveth.go's. Docs:
 // docs/04-plan/waves/WAVE-41-oci-podman.md (S07).
 

@@ -6,7 +6,9 @@ package proc
 // SIOCGIFADDR, SIOCGIFNETMASK and SIOCGIFBRDADDR (its first IPv4 address),
 // SIOCGIFMTU and SIOCGIFHWADDR, on any socket, in the caller's network
 // namespace, as Linux answers them. OpenJDK's java/net tests listed the
-// interfaces this way and failed on ENOTTY. Never changes an interface.
+// interfaces this way and failed on ENOTTY. The one change made here is
+// SIOCSIFMTU (W56-S05: wireguard-go sets its device's), as rtnetlink's
+// IFLA_MTU does it and with the same right.
 // Docs: docs/04-plan/waves/WAVE-45-java.md (S04); POSIX_COVERAGE.md.
 
 import (
@@ -24,6 +26,7 @@ const (
 	siocgifbrdaddr = 0x8919
 	siocgifnetmask = 0x891b
 	siocgifmtu     = 0x8921
+	siocsifmtu     = 0x8922
 	siocgifhwaddr  = 0x8927
 
 	ifconfBytes     = 16 // struct ifconf: int ifc_len, a pointer
@@ -33,7 +36,7 @@ const (
 // isIfAddrIoctl says whether req is one of this file's.
 func isIfAddrIoctl(req uint64) bool {
 	switch req {
-	case siocgifconf, siocgifaddr, siocgifbrdaddr, siocgifnetmask, siocgifmtu, siocgifhwaddr:
+	case siocgifconf, siocgifaddr, siocgifbrdaddr, siocgifnetmask, siocgifmtu, siocsifmtu, siocgifhwaddr:
 		return true
 	}
 	return false
@@ -124,6 +127,17 @@ func (p *Process) ifAddrIoctl(st *stack.Stack, req uint64, name string, arg uint
 	info := st.NICInfo()[nic]
 	var u []byte
 	switch req {
+	case siocsifmtu:
+		if c := p.Cred(); !c.nsCapable(p.netNS().owner, capNetAdmin) {
+			return -int64(syscall.EPERM)
+		}
+		mtu := make([]byte, 4)
+		if err := p.mem.CopyIn(arg+ifNameBytes, mtu); err != nil {
+			return -int64(syscall.EFAULT)
+		}
+		return -int64(p.sys.changeLink(p.netNS(), nic, func() syscall.Errno {
+			return setLinkAttrs(st, nic, map[uint16][]byte{iflaMtu: mtu})
+		}))
 	case siocgifmtu:
 		u = binary.LittleEndian.AppendUint32(nil, info.MTU)
 	case siocgifhwaddr:

@@ -1,0 +1,17 @@
+# WireGuard (W56-S05, run by tests/smoke/wireguard-smoke.sh): root logs in
+# and runs tests/wg/session.sh from the FAT disk at /mnt.
+wait login: 
+type root
+key ret
+wait Password:
+type root
+key ret
+wait # 
+type sh /mnt/session.sh
+key ret
+wait wireguard: session done
+type exit
+key ret
+wait burrow> 
+type poweroff
+key ret
