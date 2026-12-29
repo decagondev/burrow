@@ -19,7 +19,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 | 3 | `NETDATA` (FAT32) | `/opt/net`: curl, dropbear, NetSurf (when `make net-ports browser` ran) |
 | 4 | `X11DATA` (FAT32) | `/opt/x11`: the X server, dwm, st, dmenu (when `make x11` ran) |
 
-`build/burrow-all-usb.img` has the same four, a 512 MiB root with every program, and two more: 5, `PYDATA` (`/opt/python`), and 6, `QTDATA` (`/opt/qt`). Use a stick of 1 GB or more for it. Doom on the console needs root (`/dev/fb0` is root's): log in as `root` and run `freedoom`, or as `burrow` run `startx` and start `doom` from dmenu (Alt+p).
+`build/burrow-all-usb.img` has the same four, a 512 MiB root with every program, and two more: 5, `PYDATA` (`/opt/python`), and 6, `QTDATA` (`/opt/qt`). Use a stick of 1 GB or more for it, or of 8 GB once every optional port is built (6.0 GB at W56). Doom on the console needs root (`/dev/fb0` is root's): log in as `root` and run `freedoom`, or as `burrow` run `startx` and start `doom` from dmenu (Alt+p).
 
 `build/burrow-initrd-usb.img` has only the first partition; its initrd also holds `/bin/busybox`, `/bin/doom` and `/opt/doom/freedoom1.wad`, and its kargs say `hwreport`.
 

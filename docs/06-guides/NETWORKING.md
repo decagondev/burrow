@@ -116,6 +116,8 @@ No file yet? `wg genkey | tee key | wg pubkey` makes a key pair; the other end n
 - There is no kill switch: if the tunnel ends, traffic goes out the usual way again.
 - If you change networks while the tunnel is up (another cable, a phone), take it down and up again. A new lease may also replace the tunnel's DNS server with the network's own.
 
+**This desktop through the tunnel:** `remote-desktop on` (REMOTE_DESKTOP.md, section 7) answers on the tunnel's address like on any other, so the far end connects to the `Address` in Burrow's file.
+
 `SaveConfig` is not supported, and nothing starts a tunnel at boot.
 
 **Speed:** on the test machine, with QEMU's emulated e1000 on four CPUs, 125 Mbit/s in and 40 out, where the card alone does 352 and 112. Every packet passes through a program twice; that is the price of a tunnel that is not in the kernel.

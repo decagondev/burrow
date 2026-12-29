@@ -1,0 +1,13 @@
+# Ordered markers of the M56 demo (W56-S09, make everyday-demo-smoke,
+# tests/smoke/keys/everyday-demo.keys, tests/smoke/everyday-host.py).
+# Append-only.
+demo: the tunnel is up
+printing: office is ipp://10.0.2.2:
+demo: the stick is burrow's
+demo: ready
+startx: keyboard layout de
+demo: the desktop is watched
+demo: printed
+demo: the letter was seen
+demo: host checks done
+burrow> poweroff

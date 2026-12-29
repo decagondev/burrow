@@ -1,0 +1,56 @@
+# The M56 demo (W56-S09, make everyday-demo-smoke; tests/everyday,
+# tests/smoke/everyday-host.py): burrow, on a German keyboard, runs
+# ready.sh, starts X, and once the host watches the desktop over RDP
+# through the WireGuard tunnel types a letter into gedit, saves it to the
+# exFAT stick and prints it. sendkey names a US keyboard's keys (PIT-231):
+# [ is the key of ü, - of ß, and y of z.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+# echocheck: off (German: what is typed as text here is not what appears)
+type sh readz.sh
+key ret
+wait Password:
+type root
+key ret
+wait demo: ready
+wait $
+type startx
+key ret
+wait startx: keyboard layout de
+wait xfocus: gedit
+wait demo: the desktop is watched
+# keyslint: typed into X: Grüße aus Zürich 😀
+type Gr[-e aus Y[rich
+key spc
+key ctrl-shift-u
+type 1f600
+key spc
+sleep 2
+key ctrl-s
+sleep 3
+screendump build/screen-everyday-letter.ppm
+key ctrl-p
+sleep 6
+screendump build/screen-everyday-print.ppm
+key ret
+wait demo: printed
+wait demo: the letter was seen
+key ctrl-q
+wait startx: done
+wait $
+type sh done.sh
+key ret
+wait demo: host checks done
+wait $
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

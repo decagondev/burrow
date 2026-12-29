@@ -86,6 +86,7 @@ It asks for a password of at least 8 characters, used only for this, and keeps a
 - **From Linux or another Burrow:** `xfreerdp /v:<the PC> /u:burrow`.
 - **From the machine that runs QEMU:** `make run-unix` forwards port 3390 (`RUN_RDP_FWD`) to it: connect to `localhost:3390`.
 - **Without `--headless`** the servers wait until burrow runs `startx`, and share that screen: both sides see and type into the same desktop.
+- **From outside your network:** do not open port 3389 to the internet. Bring up a WireGuard tunnel (NETWORKING.md) and connect to Burrow's address in it; `make everyday-demo-smoke` works that way.
 - **It lasts** across restarts on an image that boots with `svc` (SANDBOXING.md). On the others, `make run-unix` and the USB sticks among them, it says so and lasts until the machine restarts; the password is kept.
 
 **VNC**, for a client without RDP: `remote-desktop vnc on` prints a password made for it. VNC's own protection is weak, so it answers on Burrow itself only, and ssh carries it: `ssh -L 5900:127.0.0.1:5900 burrow@<the PC>`, then a VNC viewer on `localhost:5900`.

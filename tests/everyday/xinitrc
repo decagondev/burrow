@@ -1,0 +1,8 @@
+dwm &
+exec > /dev/tty1
+# the host says over ssh what it saw; the keys wait for these lines
+(until [ -f /tmp/demo-watched ]; do sleep 1; done; echo "demo: the desktop is watched") &
+(until /opt/emu/bin/lpstat -W completed -o | grep -q office; do sleep 1; done; echo "demo: printed"
+ until [ -f /tmp/demo-seen ]; do sleep 1; done; echo "demo: the letter was seen") &
+(xfocus -w -t 300 gedit) &
+exec gedit stick/brief.txt 2> /tmp/gedit.log

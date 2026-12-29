@@ -1226,6 +1226,20 @@ A request costs a hand-over from the program's thread to the Go kernel's and bac
 
 ripgrep's build went from 279 s to 220 s on four CPUs, 2.6 to 2.7 times the host's time. On one CPU a prototype gained 4%.
 
+### 7.41 Everyday pieces (Wave 56)
+
+W56 added five things a desktop is expected to do. Most of it is programs and glue; the kernel changed where they met it.
+
+- **Text and keys** (S01, S02): Noto and its colour emoji on the X, GTK and Qt disks (`scripts/noto.sh`), `C.UTF-8` for logins and services. A keymap is one table for the console, `KDGKBENT` and `/etc/vconsole.conf`, with dead keys and Compose (`kernel/vt`); X reads the same file.
+- **Disks** (S03, S04): `kernel/fs/exfat` reads and writes, in an order that a power cut leaves whole; `kernel/fs/ntfs` only reads. A volume is opened once however often it is mounted (`heldvolumes.go`, BUG-0286), and FAT and exFAT take their owner from `mount`'s options (`fsattr.Owned`, BUG-0289).
+- **WireGuard** (S05): wireguard-go over `/dev/net/tun`, which now passes packets with offloads (`IFF_VNET_HDR`), and a `wg-quick` for busybox. Burrow has one routing table, so a full tunnel is two half routes and a pinned way to its far end.
+- **Remote desktop** (S06): `remote-desktop` makes svc services of FreeRDP's shadow server and x11vnc over startx's screen or an Xvfb. They run as the desktop's user, sandboxed; VNC answers on loopback only.
+- **Printing** (S07, S08): CUPS without drivers. One filter of ours, `burrowtoraster`, draws PDF, text and pictures with MuPDF for printers that take only raster. GTK, Qt and Alpine's programs speak to cupsd's socket; the container sees it through `/run/host`.
+
+`remote-desktop` and `printing` share `user/emu/services.sh`: a service file in `/etc/svc`, or, on an image without `svc`, a supervisor of their own. Nothing listens until root turns it on.
+
+`make everyday-demo-smoke` (M56) uses all of it at once: a letter with an emoji typed on a German keyboard, saved to an exFAT stick, printed, and watched from another machine over RDP through the tunnel.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

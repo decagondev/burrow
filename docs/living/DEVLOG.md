@@ -14,6 +14,15 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S09: M56, and the end of the wave
+Did:       `make everyday-demo-smoke`, the whole wave in one session: a letter with an emoji on a German keyboard, an exFAT stick, a printer, and RDP through a WireGuard tunnel; the docs, the gallery and the site's front page.
+Surprise:  Writing down what the demo's user would type found what five slices of tests had not: nobody but root could write to a stick (BUG-0289). Every exFAT test had been root.
+           The first run hung for ten minutes: the host switched its printer off the moment it had the page, before cupsd heard that the job was done.
+Learned:   Run a demo as the person it is for.
+Suite:     `make ACCEL=kvm FULL=1 test-par`: 258 jobs, 1 failed (224.8 min). `86box-smoke` (1): its tone, BUG-0284; it passed alone twice after. `make usb-all-smoke`, which the suite leaves out, passed too.
+Next:      nothing is planned; BACKLOG.md has what is left. For the user to try: Windows' Remote Desktop into Burrow, and a real printer (REAL_HARDWARE.md).
+Links:     WAVE-56-everyday-pieces.md, ARCHITECTURE.md §7.41, BUG-0289
+
 ## 2026-12-29 — W56-S08: printing from programs
 Did:       GTK's CUPS backend and Qt's, over a libcups built alone; cupsd's socket in `burrow-apk`'s container; Ctrl+P in qtpad; a smoke through four programs' own dialogs.
 Surprise:  All four printed on the first boot, and three of the four pages looked right. qtpad's text was under half a millimetre high: its font is in screen pixels, and Qt prints 1200 of those to the inch.

@@ -122,6 +122,15 @@ loadkmap < /usr/share/keymaps/de.bmap # the console now
 
 `make keymap-smoke` types é ß ñ £ € on the console, in st and in gedit and compares the bytes saved. A Qt program drawn straight on the framebuffer, without X, still reads the keyboard as US.
 
+## Sticks, printers and other machines (W56)
+
+- **A USB stick** is mounted at `/mnt` as root's. To save to it from a program, have root mount it as yours: `mount -t exfat -o uid=1000 /dev/uba1 /home/burrow/stick` (UNIX.md; `cat /proc/partitions` names it).
+- **Print** (Ctrl+P) in gedit, qtpad and Alpine's programs lists the printers once root has run `printing on` and `printing add` (PRINTING.md).
+- **An emoji** in a GTK program: Ctrl+Shift+U, its number (`1f600`), then a space.
+- **This desktop from another machine:** `remote-desktop on` (REMOTE_DESKTOP.md, section 7), through a WireGuard tunnel if you like (NETWORKING.md).
+
+`make everyday-demo-smoke` does all of it in one session.
+
 ## Sound and the pointer (W22)
 
 `make run-desktop` (and every run target) boots with an AC'97 card and QEMU's virtio tablet. The tablet is an absolute pointer: X's pointer sits where the host's is, with no click into the window to grab it and no Ctrl-Alt-G to let go (`startx` runs `xaccel` first, which turns X's acceleration off so the moves stay exact). `TABLET=0 make run-desktop` leaves only the PS/2 mouse, which needs the grab again.

@@ -6,7 +6,10 @@
 // stream of zeros to measure with (that one on the host's loopback too). Never forwards anything to the host's
 // own network.
 //
-//	peer <udp-port> <address-burrow-reaches-it-at> <dir>
+//	peer <udp-port> <address-burrow-reaches-it-at> <dir> [<tcp-port>]
+//
+// With a TCP port, a connection to it on the host's loopback goes through the
+// tunnel to Burrow's remote desktop, 10.77.0.2:3389 (W56-S09).
 //
 // It makes both ends' keys afresh and writes Burrow's files into dir:
 // split.conf (the tunnel's own networks) and full.conf (everything, and the
@@ -23,6 +26,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	stdnet "net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -46,8 +50,8 @@ var (
 )
 
 func main() {
-	if len(os.Args) != 4 {
-		log.Fatal("usage: peer <udp-port> <address-burrow-reaches-it-at> <dir>")
+	if len(os.Args) != 4 && len(os.Args) != 5 {
+		log.Fatal("usage: peer <udp-port> <address-burrow-reaches-it-at> <dir> [<tcp-port>]")
 	}
 	port, dir := os.Args[1], os.Args[3]
 	mine, theirs := newKey(), newKey()
@@ -67,6 +71,13 @@ func main() {
 		log.Fatal(err)
 	}
 	go serveDNS(net)
+	if len(os.Args) == 5 {
+		l, err := stdnet.Listen("tcp", "127.0.0.1:"+os.Args[4])
+		if err != nil {
+			log.Fatal(err)
+		}
+		go relay(l, net)
+	}
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		log.Printf("page for %s asked at %s", r.RemoteAddr, r.Host)
 		fmt.Fprintf(w, "through-the-tunnel to %s from %s\n", r.Host, r.RemoteAddr)
@@ -89,6 +100,31 @@ func main() {
 	go func() { log.Fatal(http.ListenAndServe("127.0.0.1:"+port, nil)) }()
 	log.Print("listening")
 	log.Fatal(http.Serve(l, nil))
+}
+
+// desktop is Burrow's RDP server inside the tunnel.
+var desktop = netip.MustParseAddrPort("10.77.0.2:3389")
+
+// relay carries each connection to l through the tunnel to the desktop.
+func relay(l stdnet.Listener, net *netstack.Net) {
+	for {
+		a, err := l.Accept()
+		if err != nil {
+			return
+		}
+		go func() {
+			defer a.Close()
+			b, err := net.DialTCPAddrPort(desktop)
+			if err != nil {
+				log.Printf("no desktop in the tunnel: %v", err)
+				return
+			}
+			defer b.Close()
+			log.Printf("the desktop at %s through the tunnel", desktop)
+			go func() { io.Copy(b, a); b.CloseWrite() }()
+			io.Copy(a, b)
+		}()
+	}
 }
 
 func newKey() *ecdh.PrivateKey {

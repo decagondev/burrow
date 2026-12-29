@@ -1,4 +1,4 @@
-# W56 Everyday pieces  (M56)  — status: in progress (S01 to S05 done)
+# W56 Everyday pieces  (M56)  — status: done (2026-12-29)
 
 Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
 
@@ -115,8 +115,11 @@ Done (2026-12-29):
 
 ## The end
 
-### [ ] W56-S09 M56
+### [x] W56-S09 M56
 The demo as one smoke: a German keyboard types a letter with an emoji, it is saved to an exFAT stick, printed to a network printer, and the desktop is watched over RDP through the WireGuard tunnel. Guides (`DESKTOP.md`, `NETWORKING.md`, `REMOTE_DESKTOP.md`, a new `PRINTING.md`), ARCHITECTURE.md, POSIX_COVERAGE.md, the gallery, the full suite and the wave's end.
+
+- **The demo** (`make everyday-demo-smoke`, `tests/smoke/everyday-demo.sh`, `tests/everyday`): burrow's `ready.sh` brings up the tunnel, printing, the remote desktop and the stick with the guides' own commands. The host runs the tunnel's far end, the printer and an RDP client, whose only way in is the tunnel. It sees an empty desktop, then the letter and its emoji appear; the page the printer kept has the same yellow face; the stick, read on the host, holds `Grüße aus Zürich 😀`.
+- **Found by planning it:** a user could not write to a stick at all. FAT and exFAT keep no owners, and `mount` ignored `uid=` (BUG-0289).
 
 Exit: **M56 — a letter typed on a German keyboard, with an emoji, is saved to an exFAT stick and printed to a network printer, while the desktop is watched from another machine over RDP through WireGuard**; the suite green on four CPUs and one.
 

@@ -242,6 +242,17 @@ CAPTIONS = {
     'x11-doom-title': "Doom started from dmenu, floating at its fixed 640x400 inside dwm's focused border: the title.",
     'x11-doom-e1m1': 'Doom in its window: E1M1 with the status bar.',
     'x11-doom-gone': 'After Quit Game the terminals are back, with the focus on the one it was on before.',
+    'fonts-st': "Sixteen lines in as many scripts, and emoji, in st: a terminal puts each character in its own cell, so scripts that join letters look apart here.",
+    'fonts-gedit': "The same file in gedit: Pango shapes Devanagari, Arabic and Khmer and orders Hebrew from the right, from the Noto fonts; the emoji are in colour.",
+    'fonts-qt': "And in qtpad, Qt's side of it: the same fonts, found by the same fontconfig.",
+    'keymap-console': "A German keyboard on the console: a dead accent and e give é, a Compose sequence gives ñ, and AltGr gives €.",
+    'keymap-gedit': "The same keys in gedit under Xorg, which reads the layout from the same /etc/vconsole.conf.",
+    'print-gedit': "Ctrl+P in gedit: GTK's dialog lists the network printer that `printing add` set up. The black blocks are what the test looks for on the printed page.",
+    'print-qtpad': "Qt's own print dialog in qtpad, with the same printer.",
+    'print-writer': "LibreOffice Writer from Alpine's packages, in its container: the printer comes through cupsd's socket.",
+    'print-zathura': "zathura, also in the container, about to print a PDF with a red page.",
+    'everyday-letter': "The M56 demo: a letter typed on a German keyboard in gedit and saved to an exFAT stick, while another machine watches this screen over RDP through a WireGuard tunnel.",
+    'everyday-print': "The same letter on its way to the network printer; its page came out with the emoji in colour.",
 }
 
 

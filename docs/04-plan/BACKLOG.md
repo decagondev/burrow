@@ -580,9 +580,9 @@ Why: each port today is a whole data disk built on the host; updating one means 
 ## E65 Fonts, Unicode and locales
 *Exit: text in any script and emoji draw properly everywhere, and the keyboard types accented letters and other layouts.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1-2 slices]
 
-- [ ] E65.F01 As a user, I want Noto (Sans, Serif, Mono, CJK as an option) and Noto Color Emoji on the GTK disk with fontconfig's fallbacks, and colour emoji in GTK, Qt and st (Xft with colour glyphs), so that every page and message shows its text.
-- [ ] E65.F02 As a user, I want UTF-8 locales (musl's `LANG`, `LC_*` and its locale files for messages), set by `mkroot.py` and the login, so that programs speak UTF-8 and other languages where they can.
-- [ ] E65.F03 As a user, I want dead keys and Compose on the console and in X, and other keyboard layouts (`loadkeys`-style maps on the console, xkb in X), so that I can type in other languages.
+- [x] E65.F01 (W56-S01) As a user, I want Noto (Sans, Serif, Mono, CJK as an option) and Noto Color Emoji on the GTK disk with fontconfig's fallbacks, and colour emoji in GTK, Qt and st (Xft with colour glyphs), so that every page and message shows its text.
+- [x] E65.F02 (W56-S01) As a user, I want UTF-8 locales (musl's `LANG`, `LC_*` and its locale files for messages), set by `mkroot.py` and the login, so that programs speak UTF-8 and other languages where they can.
+- [x] E65.F03 (W56-S02) As a user, I want dead keys and Compose on the console and in X, and other keyboard layouts (`loadkeys`-style maps on the console, xkb in X), so that I can type in other languages.
 
 ## E66 Remote access into Burrow
 *Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1-2 slices; the reverse of E44]
