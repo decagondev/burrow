@@ -71,10 +71,20 @@ Done (2026-12-29):
 - Tests: ten writing tests on nine kinds of volume; 8,000 separate blocks written forwards, backwards and at random to a tree of three levels, holes filled, cut to nothing; `make ext4-interop`: our writer, Linux's, then ours again on four volumes, each reading what the other wrote; `make ext4-smoke` writes to the disk of a Linux made by `mke2fs`.
 - **Not measured here:** `make fs-bench` against ext2. It needs an ext4 home, so it waits for S07.
 
-### [ ] W57-S05 Our journal (E31.F03)
+### [x] W57-S05 Our journal (E31.F03)
 - **What:** between two syncs all changed metadata blocks belong to one transaction in memory. At `Sync`: the data to its place, a flush, the blocks to the journal, a flush, the commit block, a flush. They go to their own places later. The cache keeps data and metadata apart and never sends metadata early; a transaction that grows past a quarter of the journal is committed.
 - **The two traps:** a freed block must not be given out again before its freeing is committed, or old metadata could point at new data; and a freed metadata block needs a revoke record, or a replay writes over whatever lives there now.
 - **Proof:** a disk that loses, at every flush, any subset of the writes since the last one: at each cut the volume replays (ours and `e2fsck`'s replay agree), `e2fsck -fn` is clean, and everything synced before is there.
+
+Done (2026-12-29):
+- `kernel/fs/jbd2/write.go` writes the log in the six formats `mke2fs` and Linux's driver choose among; `kernel/fs/ext2/txn.go` holds the running transaction, shown over the disk to whoever reads.
+- **Two flushes a commit, not three.** The files' data and the log's blocks may reach the disk in any order between them, as long as both are there before the commit block; one flush does for both.
+- **Home places:** committed blocks go to the write-back cache at once and to the disk when it likes. Room in the log is taken again only when it is full: a flush, the new start, a flush.
+- **No room:** blocks freed since the last commit are not given out, so a nearly full volume commits early and tries once more before it says `ENOSPC`.
+- **An unmount, a restart and a power-off empty the journal** (`Quiesce`), so Linux finds a clean volume.
+- A journal with fast or asynchronous commits, or of version 1, is replayed but not written: the volume stays read only and the log says why.
+- **Not mended by any journal:** a superblock of which one sector was written and the other not. It is written in place, by Linux too; `e2fsck` takes a copy of it.
+- Tests: `TestPowerCutAtAnyWrite`, on ext3, ext4 and ext4 with crc16: 80 syncs a run, about 600 cuts with writes lost whole, in sectors or from some point on, each replayed (a quarter of them by `e2fsck` first), clean, and equal to the last sync or the one under way. Taking out either flush, the revokes, the held blocks, the flag or the first flush of a full log makes it fail; the flush after a full log's new start is missed at that length, and was caught in 1 of 32 runs of 500 syncs. `ext4-interop`: volumes our writer was stopped on, replayed by `e2fsck` and by Linux's driver.
 
 ### [ ] W57-S06 Orphans, `fsync` and real power cuts (E31.F03)
 - **What:** a file removed while open, and a long truncation, are recorded so that the next mount finishes them. `fsync` on one file costs one commit, and several callers share it. A write error stops the journal and makes the volume read only, as Linux's `errors=remount-ro`.

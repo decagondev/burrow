@@ -4,7 +4,8 @@ package main
 // kernel's own writer, for Linux's driver to read afterwards: files whole
 // and in place, cut and grown, directories, links, attributes, renames and
 // removals, below churn/, and files that were on the volume already changed
-// too. The same seed makes the same changes. Never stops at an error a full
+// too. The same seed makes the same changes. lsext cut (S05) stops in the
+// middle of it, with the last commit in the journal alone. Never stops at an error a full
 // volume or a missing name explains.
 
 import (
@@ -54,7 +55,7 @@ func (d cached) ReadAt(p []byte, off int64) (int, error)  { return block.ReaderA
 func (d cached) WriteAt(p []byte, off int64) (int, error) { return block.WriterAt(d.c).WriteAt(p, off) }
 func (d cached) Flush() error                             { return d.c.Flush() }
 
-func churn(name, seed string) error {
+func churn(name, seed string, cut bool) error {
 	n, err := strconv.ParseInt(seed, 10, 64)
 	if err != nil {
 		return err
@@ -75,7 +76,11 @@ func churn(name, seed string) error {
 	if err := f.MkdirAs("churn", who(r, 0o755)); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	for i := range 600 {
+	changes := 600
+	if cut {
+		changes = 560 // well past the last Sync
+	}
+	for i := range changes {
 		err := step(f, r)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrExist) && !errors.Is(err, syscall.ENOTEMPTY) &&
 			!errors.Is(err, syscall.EISDIR) && !errors.Is(err, syscall.ENOTDIR) && !errors.Is(err, syscall.EINVAL) &&
@@ -88,7 +93,10 @@ func churn(name, seed string) error {
 			}
 		}
 	}
-	return f.Sync()
+	if cut { // what the cache still holds is lost with the process
+		return nil
+	}
+	return f.Quiesce()
 }
 
 func who(r *rand.Rand, mode fs.FileMode) fsattr.New {

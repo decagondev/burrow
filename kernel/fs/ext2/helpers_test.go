@@ -238,8 +238,8 @@ func mountRW(t *testing.T, img string) (*ext2.FS, func()) {
 		t.Fatalf("MountRW: %v", err)
 	}
 	return fsys, func() { // an unmount: what Sync holds back goes out first
-		if err := fsys.Sync(); err != nil {
-			t.Errorf("Sync: %v", err)
+		if err := fsys.Quiesce(); err != nil {
+			t.Errorf("Quiesce: %v", err)
 		}
 		f.Close()
 	}

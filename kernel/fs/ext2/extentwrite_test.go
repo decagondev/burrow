@@ -71,7 +71,7 @@ func TestExtentTreeGrowsAndShrinks(t *testing.T) {
 			if got := readAll(t, b); !bytes.Equal(got, model) {
 				t.Fatalf("order %d: %s: the file differs", seed, what)
 			}
-			if err := e.Sync(); err != nil {
+			if err := e.Quiesce(); err != nil {
 				t.Fatal(err)
 			}
 			fsck(t, img, what)

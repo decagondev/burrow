@@ -59,8 +59,7 @@ func (f *FS) putInode(in *inode, fresh bool) error {
 // putRawInode writes inode ino's bytes b, with their sum.
 func (f *FS) putRawInode(ino uint32, b []byte) error {
 	f.sb.sealInode(ino, b)
-	_, err := f.disk.WriteAt(b, f.inodeOffset(ino))
-	return err
+	return f.putMeta(b, f.inodeOffset(ino))
 }
 
 // path is where a file's block n hangs: the pointer in the inode, then the
@@ -165,7 +164,7 @@ func (t *tree) flush() error {
 		for i, v := range p {
 			le.PutUint32(b[4*i:], v)
 		}
-		if _, err := t.f.disk.WriteAt(b, int64(blk)*t.f.sb.blockSize); err != nil {
+		if err := t.f.putBlock(b, blk); err != nil {
 			return err
 		}
 	}

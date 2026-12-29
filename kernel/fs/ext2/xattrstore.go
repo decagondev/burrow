@@ -57,12 +57,13 @@ func (f *FS) writeXattrBlock(in *inode, b []byte) error {
 		if _, refs, err := decodeBlock(old); err == nil && refs <= 1 {
 			return f.putXattrBlock(b, in.fileACL)
 		}
-		if err := f.releaseXattrBlock(in); err != nil {
-			return err
-		}
 	}
-	blk, err := f.allocBlock(f.goal(in))
+	blk, err := f.allocBlock(f.goal(in)) // before the shared one is let go: this may fail, and be tried again
 	if err != nil {
+		return err
+	}
+	if err := f.releaseXattrBlock(in); err != nil {
+		f.freeBlock(blk)
 		return err
 	}
 	if err := f.putXattrBlock(b, blk); err != nil {

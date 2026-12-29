@@ -56,4 +56,7 @@ func (v volume) logReplay(log *klog.Logger, name string) {
 	if v.replayed != "" {
 		log.Infof("%s: %s volume %q was %s", name, v.shown, v.label, v.replayed)
 	}
+	if v.noJournal != nil {
+		log.Warnf("%s: %s volume %q is read-only: %v", name, v.shown, v.label, v.noJournal)
+	}
 }

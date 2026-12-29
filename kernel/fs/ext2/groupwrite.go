@@ -252,7 +252,7 @@ func (f *FS) writeGroups() error {
 	for i := range blocks {
 		from := i * f.sb.blockSize
 		part := f.gdt[from:min(from+f.sb.blockSize, int64(len(f.gdt)))]
-		if _, err := f.disk.WriteAt(part, f.sb.descBlock(i)*f.sb.blockSize); err != nil {
+		if err := f.putMeta(part, f.sb.descBlock(i)*f.sb.blockSize); err != nil {
 			return err
 		}
 	}

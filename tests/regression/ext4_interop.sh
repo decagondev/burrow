@@ -74,15 +74,38 @@ churn() { # <seed>: our writer on every volume, then e2fsck, then our own readin
     "$work/lsext" all "$work/$n.img" > "$work/ours-$n" || fail "reading ${kinds[$n]} again"
   done
 }
+ours_then_linux() { # Linux's driver sees in every volume what we do, and changes it
+  rm -f "$work/checked"
+  linux check.log "$PWD/tests/ext4/make.py" --check "$work"
+  [ -e "$work/checked" ] || { cat "$work/check.log"; fail "Linux's driver could not read what we wrote"; }
+  for n in 0 1 2 3; do
+    diff "$work/ours-$n" "$work/seen-$n" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: Linux sees other files than we wrote"; }
+    "$work/lsext" all "$work/$n.img" > "$work/got" || fail "reading ${kinds[$n]} after Linux"
+    diff "$work/lines-$n" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: not what Linux changed"; }
+  done
+}
 churn 1
-linux check.log "$PWD/tests/ext4/make.py" --check "$work"
-[ -e "$work/checked" ] || { cat "$work/check.log"; fail "Linux's driver could not read what we wrote"; }
-for n in 0 1 2 3; do
-  diff "$work/ours-$n" "$work/seen-$n" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: Linux sees other files than we wrote"; }
-  "$work/lsext" all "$work/$n.img" > "$work/got" || fail "reading ${kinds[$n]} after Linux"
-  diff "$work/lines-$n" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: not what Linux changed"; }
-done
+ours_then_linux
 churn 2
+# W57-S05: our writer stopped as if the power went, its last commit in the
+# journal alone: e2fsck and Linux's driver each replay it, and see what we do.
+for n in 0 1 2 3; do
+  "$work/lsext" cut "$work/$n.img" 3 || fail "writing ${kinds[$n]} until the cut"
+  "$work/lsext" info "$work/$n.img" > "$work/info"
+  grep -q ', [1-9][0-9]* transactions to replay$' "$work/info" || { cat "$work/info"; fail "${kinds[$n]}: nothing in our journal"; }
+  "$work/lsext" all "$work/$n.img" > "$work/ours-$n" || fail "reading ${kinds[$n]} after the cut"
+  cp --sparse=always "$work/$n.img" "$work/judged.img"
+  rc=0; e2fsck -y -E journal_only "$work/judged.img" >"$work/fsck" 2>&1 || rc=$?
+  [ "$rc" -le 1 ] || { cat "$work/fsck"; fail "${kinds[$n]}: e2fsck cannot replay our journal"; }
+  e2fsck -fn "$work/judged.img" >"$work/fsck" 2>&1 || { head -50 "$work/fsck"; fail "${kinds[$n]}: e2fsck after replaying our journal"; }
+  "$work/lsext" all "$work/judged.img" > "$work/got" || fail "reading ${kinds[$n]} after e2fsck's replay"
+  diff "$work/ours-$n" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "${kinds[$n]}: e2fsck's replay gives other files"; }
+done
+rm -f "$work/judged.img"
+ours_then_linux
+for n in 0 1 2 3; do
+  e2fsck -fn "$work/$n.img" >"$work/fsck" 2>&1 || { head -50 "$work/fsck"; fail "${kinds[$n]}: e2fsck after Linux replayed our journal"; }
+done
 rm -f "$work"/[0-3].img
 
 rounds=12
@@ -119,5 +142,5 @@ for img in "$work"/cut-*.img; do
   diff "$work/want" "$work/got" > "$work/diff" || { head -c 3000 "$work/diff"; fail "$cut: replayed on the disk"; }
 done
 [ "$replayed" -ge $((3 * rounds)) ] || fail "only $replayed of $((4 * rounds)) cut volumes had a journal to replay"
-echo "EXT4 INTEROP PASS ($(cat "$work"/lines-* | wc -l) names on 4 volumes of Linux's driver, ext3 and ext4, then written in turns;" \
+echo "EXT4 INTEROP PASS ($(cat "$work"/lines-* | wc -l) names on 4 volumes of Linux's driver, ext3 and ext4, then written in turns, our journal replayed by both;" \
   "$names on $((4 * rounds)) it was cut off on, $replayed with a journal to replay, $orphans orphans)"

@@ -6,8 +6,9 @@ package ext2
 // the write lock and writes its inodes, directories and data at once; the
 // bitmaps it changed, the group descriptors and the superblock (free
 // counts, write time) wait for Sync (sync.go), which writes them and
-// flushes the disk (R-11: before, every operation did). There is no
-// journal: a crash between syncs can leave work for e2fsck (ADR-0010).
+// flushes the disk (R-11: before, every operation did). On ext2 there is no
+// journal: a crash between syncs can leave work for e2fsck (ADR-0010); with
+// one, all metadata waits for Sync and counts at once (txn.go).
 // New files get the owner and mode the caller gives (W19-S04). Never
 // writes when mounted with Mount, or when the volume has a read-only-
 // compatible feature it does not know. Docs: WAVE-19-unix.md.
@@ -38,6 +39,7 @@ func MountRW(d Disk) (*FS, error) {
 		return nil, err
 	}
 	f.disk = d
+	f.startJournal()                        // W57-S05
 	if err := f.afterReplay(); err != nil { // W57-S02
 		return nil, err
 	}
@@ -45,24 +47,8 @@ func MountRW(d Disk) (*FS, error) {
 }
 
 // Writable says whether writes can work: MountRW, and nothing unknown.
-func (f *FS) Writable() bool { return f.disk != nil && !f.ReadOnlyFeatures }
-
-// commit writes what Sync held back: the changed bitmaps, the group
-// descriptors and the superblock, then flushes the disk. f.mu is held.
-func (f *FS) commit() error {
-	if err := f.writeGroups(); err != nil {
-		return err
-	}
-	le.PutUint32(f.super[sWtime:], f.stamp().s)
-	sealSuper(f.super)
-	if _, err := f.disk.WriteAt(f.super, superOffset); err != nil {
-		return err
-	}
-	if err := f.disk.Flush(); err != nil {
-		return err
-	}
-	f.pending = false
-	return nil
+func (f *FS) Writable() bool {
+	return f.disk != nil && !f.ReadOnlyFeatures && !f.stopped.Load()
 }
 
 // change runs op under the write lock, as one operation; what it leaves
@@ -75,6 +61,18 @@ func (f *FS) change(opName, name string, op func() error) error {
 	}
 	err := op()
 	f.pending = true
+	if f.noRoom(err) { // blocks freed since the last commit wait for the next: make it, and try again
+		if cerr := f.commit(); cerr != nil {
+			return pathErr(opName, name, cerr)
+		}
+		err = op()
+		f.pending = true
+	}
+	if f.log != nil && len(f.log.running) > f.log.max {
+		if cerr := f.commit(); err == nil {
+			err = cerr
+		}
+	}
 	f.changes.Add(1) // BUG-0129: open readers look at their inode again
 	if err != nil {
 		return pathErr(opName, name, err)

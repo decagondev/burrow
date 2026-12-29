@@ -12,12 +12,32 @@ type Syncer interface {
 	Sync() error
 }
 
+// Quiescer is a Syncer that can also leave its disk as an unmount does
+// (W57-S05: a journal emptied). It may be written again after.
+type Quiescer interface {
+	Quiesce() error
+}
+
+// settle is what a file system does that is unmounted, or whose machine
+// goes away.
+func settle(s Syncer) error {
+	if q, ok := s.(Quiescer); ok {
+		return q.Quiesce()
+	}
+	return s.Sync()
+}
+
+// Quiesce is Sync before a restart or a power-off.
+func (v *VFS) Quiesce() error { return v.syncEach(settle) }
+
 // Sync syncs every mounted Syncer and returns the first error; since
 // W39-S02 every Syncer mounted in any view of v's family (views.go), once.
-func (v *VFS) Sync() error {
+func (v *VFS) Sync() error { return v.syncEach(Syncer.Sync) }
+
+func (v *VFS) syncEach(do func(Syncer) error) error {
 	var first error
 	for _, s := range v.syncers() {
-		if err := s.Sync(); err != nil && first == nil {
+		if err := do(s); err != nil && first == nil {
 			first = err
 		}
 	}

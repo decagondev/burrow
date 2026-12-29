@@ -1,6 +1,6 @@
 // Command lsext reads an ext2, ext3 or ext4 image with the kernel's own
 // code (kernel/fs/ext2, W57-S01). It runs on the host, for
-// tests/regression/ext4_interop.sh. Only "replay" and "churn" write.
+// tests/regression/ext4_interop.sh. Only "replay", "churn" and "cut" write.
 //
 //	lsext all image        every name in byte order, one line each, as
 //	                       tests/ext4/make.py writes them: mode, owner, group,
@@ -12,6 +12,7 @@
 //	                       puts its journal's changes in their places
 //	lsext churn image seed 600 random changes through the kernel's writer
 //	                       (churn.go)
+//	lsext cut image seed   churn, stopped as if the power went (W57-S05)
 package main
 
 import (
@@ -38,14 +39,14 @@ func main() {
 }
 
 func run(out io.Writer, a []string) error {
-	if len(a) != 2 && !(len(a) == 3 && (a[0] == "cat" || a[0] == "churn")) {
+	if len(a) != 2 && !(len(a) == 3 && (a[0] == "cat" || a[0] == "churn" || a[0] == "cut")) {
 		return errors.New("usage: see the comment in kernel/cmd/lsext/main.go")
 	}
 	switch a[0] {
 	case "replay":
 		return replay(out, a[1])
-	case "churn":
-		return churn(a[1], a[2])
+	case "churn", "cut":
+		return churn(a[1], a[2], a[0] == "cut")
 	}
 	image, err := os.Open(a[1])
 	if err != nil {
@@ -84,7 +85,7 @@ func replay(out io.Writer, name string) error {
 	if err != nil {
 		return err
 	}
-	if err := f.Sync(); err != nil {
+	if err := f.Quiesce(); err != nil {
 		return err
 	}
 	r := f.Replayed

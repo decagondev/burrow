@@ -72,8 +72,7 @@ func (f *FS) dirBlock(dir *inode, i int64) ([]byte, uint32, error) {
 }
 
 func (f *FS) putBlock(b []byte, blk uint32) error {
-	_, err := f.disk.WriteAt(b, int64(blk)*f.sb.blockSize)
-	return err
+	return f.putMeta(b, int64(blk)*f.sb.blockSize)
 }
 
 // addEntry adds name -> in to dir and writes dir. The directory's index

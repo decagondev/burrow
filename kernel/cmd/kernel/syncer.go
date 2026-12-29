@@ -3,7 +3,8 @@
 // syncer.go - the file tree written out every few seconds (R-11): ext2
 // holds its bitmaps, group descriptors and superblock until a sync
 // (fs/ext2/sync.go), so a crash or a pulled stick loses at most this long
-// of them, and e2fsck mends the rest (ADR-0010). Also before a restart or a
+// of them, and e2fsck mends the rest (ADR-0010); on a volume with a journal
+// (W57-S05) it loses that long and nothing needs mending. Also before a restart or a
 // power-off. Never panics: a failed sync is logged and tried again.
 package main
 
@@ -36,7 +37,7 @@ func (k *kernel) syncNow() {
 			k.log.With("sync").Warnf("flush: %v", err)
 		}
 	}
-	if err := k.fs.Sync(); err != nil {
+	if err := k.fs.Quiesce(); err != nil {
 		k.log.With("sync").Warnf("sync: %v", err)
 	}
 }

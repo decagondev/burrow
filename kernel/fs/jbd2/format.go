@@ -40,12 +40,10 @@ const (
 	sFirst        = 20
 	sSequence     = 24
 	sStart        = 28 // 0: the journal is empty
-	sErrno        = 32
 	sIncompat     = 40
 	sUUID         = 48
 	uuidLen       = 16
 	sChecksumType = 80
-	sNumFC        = 84
 	sChecksum     = 252
 	superSize     = 1024
 	csumCRC32C    = 4
@@ -93,18 +91,7 @@ type tag struct {
 
 // tags decodes a descriptor block; ok is false when they run off its end.
 func (j *Journal) tags(b []byte) (out []tag, ok bool) {
-	end, size := len(b), 8
-	switch {
-	case j.incompat&incompatCsumV3 != 0:
-		size = 16
-	default:
-		if j.incompat&incompatCsumV2 != 0 {
-			size += 2
-		}
-		if j.incompat&incompat64Bit != 0 {
-			size += 4
-		}
-	}
+	end, size := len(b), j.tagSize()
 	if j.hasSums() {
 		end -= tailSize
 	}
@@ -138,10 +125,7 @@ func (j *Journal) tags(b []byte) (out []tag, ok bool) {
 // revoked decodes a revoke block: blocks whose older versions in the log
 // must not be written back.
 func (j *Journal) revoked(b []byte) ([]uint64, bool) {
-	n, size, end := int(be.Uint32(b[revokeCount:])), 4, len(b)
-	if j.incompat&incompat64Bit != 0 {
-		size = 8
-	}
+	n, size, end := int(be.Uint32(b[revokeCount:])), j.revokeSize(), len(b)
 	if j.hasSums() {
 		end -= tailSize
 	}

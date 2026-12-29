@@ -81,7 +81,7 @@ func (l journalLog) ReadLog(n uint32, b []byte) error {
 func openLog(r io.ReaderAt, sb super, b []byte) (journalLog, *jbd2.Journal, error) {
 	ino := le.Uint32(b[sJournalInum:])
 	if sb.compat&compatHasJournal == 0 || ino == 0 || ino >= sb.firstIno || ino > sb.inodesPerGroup {
-		return journalLog{}, nil, refusal("ext2: the volume was not unmounted cleanly, and its journal is not on it")
+		return journalLog{}, nil, refusal("ext2: the volume's journal is not on it")
 	}
 	first := sb
 	first.groups = 1

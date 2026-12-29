@@ -17,3 +17,25 @@ func (f *FS) Sync() error {
 	}
 	return f.commit()
 }
+
+// commit writes what Sync held back: the changed bitmaps, the group
+// descriptors and the superblock, then flushes the disk. f.mu is held.
+func (f *FS) commit() error {
+	if err := f.writeGroups(); err != nil {
+		return err
+	}
+	le.PutUint32(f.super[sWtime:], f.stamp().s)
+	sealSuper(f.super)
+	if err := f.putMeta(f.super, superOffset); err != nil {
+		return err
+	}
+	if f.log != nil {
+		if err := f.stop(f.commitLog()); err != nil {
+			return err
+		}
+	} else if err := f.disk.Flush(); err != nil {
+		return err
+	}
+	f.pending = false
+	return nil
+}

@@ -110,8 +110,7 @@ func (f *FS) writeTable(blk uint32, t []uint32) error {
 	for i, v := range t {
 		le.PutUint32(b[4*i:], v)
 	}
-	_, err := f.disk.WriteAt(b, int64(blk)*f.sb.blockSize)
-	return err
+	return f.putBlock(b, blk)
 }
 
 // freeTree frees indirect block blk, levels deep, and all below it,

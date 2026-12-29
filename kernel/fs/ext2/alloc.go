@@ -46,7 +46,7 @@ func (f *FS) allocBlock(goal uint32) (uint32, error) {
 			return 0, err
 		}
 		for i := start; i < f.groupBlocks(g); i++ {
-			if !bit(bm, i) {
+			if !bit(bm, i) && !f.held(first+g*per+i) {
 				bm[i/8] |= 1 << (i % 8)
 				f.blocksChanged(g)
 				f.add(g, bgFreeBlocks, sFreeBlocks, -1)
@@ -70,6 +70,9 @@ func (f *FS) freeBlock(blk uint32) error {
 		return fmt.Errorf("block %d freed twice", blk)
 	}
 	bm[i/8] &^= 1 << (i % 8)
+	if f.log != nil {
+		f.log.free(blk)
+	}
 	f.blocksChanged(g)
 	f.add(g, bgFreeBlocks, sFreeBlocks, 1)
 	return nil

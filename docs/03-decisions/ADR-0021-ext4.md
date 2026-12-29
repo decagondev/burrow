@@ -17,7 +17,7 @@ ADR-0010 chose ext2 and left ext3 and ext4 for later, because a journal needs an
 Option 2, with jbd2's on-disk format in a package of its own (`fs/jbd2`). Linux did the same: its ext4 driver serves ext2 and ext3.
 
 - A volume's features decide: written, read only, or refused with the feature's name. The default for an unknown one is as ADR-0010 has it.
-- Metadata only is journalled, and data is written before the commit that refers to it (`data=ordered`).
+- Metadata only is journalled, and data is written before the commit that refers to it (`data=ordered`). A commit is two flushes: one for the data and the log's blocks together, one for the commit block (W57-S05).
 - Volumes stay below 2^32 blocks (16 TiB with 4 KiB blocks), so block numbers stay 32 bits in memory.
 - ext2 remains what Burrow makes until W57-S07 has numbers for both.
 

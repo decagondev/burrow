@@ -189,7 +189,7 @@ func (v *VFS) unmount(point string, detach bool) (hidden string, err error) {
 	var leaving []Syncer
 	defer func() {
 		for _, s := range leaving {
-			s.Sync()
+			settle(s)
 		}
 	}()
 	t := v.family()

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S05: our journal
+Did:       metadata waits in one transaction between syncs and goes through Linux's journal: `fs/jbd2/write.go`, `fs/ext2/txn.go`. A test disk loses any part of what was not flushed; every cut leaves the last sync or the one under way.
+Surprise:  it passed at the second run, so the journal was broken on purpose in eight ways to see the test fail. Seven did at once; the eighth, a cut just after a full log starts anew, took 32 long runs to fail once. CI found more than the box: large directories on 4 KiB volumes could not be read (BUG-0293).
+Learned:   A crash test that passes at once has proved nothing until it has failed.
+Next:      W57-S06, orphans, `fsync` and real power cuts.
+Links:     ADR-0021, WAVE-57-ext4.md, BUG-0293
+
 ## 2026-12-29 — W57-S04: extents, written
 Did:       ordinary ext4 volumes are written: extents added, joined, split and cut, Linux's orphan file worked off. `lsext churn` changes a volume through the kernel's writer, for Linux's driver to read and change in turn.
 Surprise:  a new directory lost its first block: with block pointers there had been nothing to flush. Reading the old code for the new found a lost block on full volumes that ext2 had had all along (BUG-0292).
