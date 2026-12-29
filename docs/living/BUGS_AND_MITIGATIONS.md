@@ -930,6 +930,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0287: `ping` over IPv6 showed `ttl=-1`
+- Found: 2026-12-29, W56-S05: in the output of the first ping through a tunnel.
+- Severity: minor (a wrong number on the screen).
+- Symptom: `64 bytes from fd77::1: seq=0 ttl=-1`; the same busybox on Linux says `ttl=64`.
+- Root cause: busybox asks for the hop limit with RFC 2292's old option (`IPV6_2292HOPLIMIT`, 8). Burrow knew only its successor, `IPV6_RECVHOPLIMIT`, and answered `ENOPROTOOPT`, which busybox does not look at.
+- Fix: both options, each with its own control message, as on Linux (`kernel/proc/inetcmsg.go`).
+- Regression: `TestBUG0287OldHopLimitOption`; `make wireguard-smoke` wants the hop limit in ping's reply.
+- Lesson: a test that greps for "0% packet loss" does not read the line above it.
+
 ### BUG-0286: a volume could not be mounted a second time
 - Found: 2026-12-29, W56-S03: reading the mount code for exFAT sticks; `exfat-smoke` then showed it.
 - Severity: major for sticks (unmounted once, a stick could not be mounted again until the next boot).

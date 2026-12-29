@@ -18,6 +18,7 @@ import (
 
 const (
 	ipv6UnicastHops  = 16
+	ipv6OldHoplimit  = 8 // IPV6_2292HOPLIMIT: the option and its message (BUG-0287)
 	ipv6RecvHoplimit = 51
 	ipv6RecvTclass   = 66
 	ipv6Tclass       = 67
@@ -60,21 +61,44 @@ func intData(v int32) []byte {
 // inetControl is recvmsg's control messages for one datagram in at most
 // room bytes, in Linux's order: packet info (inetinfo.go, W48-S05; v6info
 // for IPV6_RECVPKTINFO on an AF_INET6 socket), the hop limit, then the
-// traffic class.
-func inetControl(cm tcpip.ReceivableControlMessages, room uint64, v6info bool) ([]byte, bool) {
+// traffic class; the hop limit under each of the names hop asks for.
+func inetControl(cm tcpip.ReceivableControlMessages, room uint64, v6info bool, hop hopNames) ([]byte, bool) {
 	out, ctrunc := pktinfoControl(cm, v6info, nil, &room)
 	put := func(typ uint32, v int32) {
 		var c bool
 		out, c = putCmsg(out, &room, solIPv6, typ, intData(v))
 		ctrunc = ctrunc || c
 	}
-	if cm.HasHopLimit {
+	if cm.HasHopLimit && hop.now {
 		put(ipv6Hoplimit, int32(cm.HopLimit))
 	}
 	if cm.HasTClass {
 		put(ipv6Tclass, int32(cm.TClass))
 	}
+	if cm.HasHopLimit && hop.old {
+		put(ipv6OldHoplimit, int32(cm.HopLimit))
+	}
 	return out, ctrunc
+}
+
+// hopNames says which options asked for the hop limit: IPV6_RECVHOPLIMIT
+// and RFC 2292's, which busybox's ping still sets (BUG-0287).
+type hopNames struct{ now, old bool }
+
+// setHop sets one of them; gVisor reports the limit while either is on.
+func (s *inetSock) setHop(name uint64, on bool) {
+	defer s.lock()()
+	if name == ipv6OldHoplimit {
+		s.hop.old = on
+	} else {
+		s.hop.now = on
+	}
+	s.ep.SocketOptions().SetReceiveHopLimit(s.hop.now || s.hop.old)
+}
+
+func (s *inetSock) hopNames() hopNames {
+	defer s.lock()()
+	return s.hop
 }
 
 // sendControl reads sendmsg's control messages for an inet socket: the

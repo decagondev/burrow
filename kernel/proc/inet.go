@@ -51,6 +51,7 @@ type inetSock struct {
 	noMcastAll bool           // IP_MULTICAST_ALL 0
 	tmo        sockTimeouts   // SO_RCVTIMEO, SO_SNDTIMEO (sockwait.go, W48-S05)
 	fastOpen   [2]int32       // TCP_FASTOPEN, TCP_FASTOPEN_CONNECT as set (inetinfo.go)
+	hop        hopNames       // who asked for the hop limit (inetcmsg.go)
 	ipOptions  []byte         // IP_OPTIONS as set, kept and not sent (inetinfo.go)
 }
 

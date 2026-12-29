@@ -143,7 +143,9 @@ func (s *inetSock) option(level, name uint64) ([]byte, int64) {
 	case level == solTCP && name == tcpQuickack && s.typ == sockStream:
 		v = boolInt(so.GetQuickAck())
 	case level == solIPv6 && name == ipv6RecvHoplimit && s.family == afInet6:
-		v = boolInt(so.GetReceiveHopLimit())
+		v = boolInt(s.hopNames().now)
+	case level == solIPv6 && name == ipv6OldHoplimit && s.family == afInet6:
+		v = boolInt(s.hopNames().old)
 	case level == solIPv6 && name == ipv6RecvTclass && s.family == afInet6:
 		v = boolInt(so.GetReceiveTClass())
 	case level == solIPv6 && name == ipv6Tclass && s.family == afInet6:
@@ -210,8 +212,8 @@ func (s *inetSock) setOption(level, name uint64, v uint32) int64 {
 		so.SetV6Only(v != 0)
 	case level == solTCP && name == tcpQuickack && s.typ == sockStream: // W29-S04
 		so.SetQuickAck(v != 0)
-	case level == solIPv6 && name == ipv6RecvHoplimit && s.family == afInet6:
-		so.SetReceiveHopLimit(v != 0)
+	case level == solIPv6 && (name == ipv6RecvHoplimit || name == ipv6OldHoplimit) && s.family == afInet6:
+		s.setHop(name, v != 0)
 	case level == solIPv6 && name == ipv6RecvTclass && s.family == afInet6:
 		so.SetReceiveTClass(v != 0)
 	case level == solIPv6 && name == ipv6Tclass && s.family == afInet6:

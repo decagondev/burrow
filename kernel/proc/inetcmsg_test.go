@@ -96,3 +96,37 @@ func TestInetQuickack(t *testing.T) {
 		t.Errorf("TCP_QUICKACK = %d, want 1", v)
 	}
 }
+
+// BUG-0287: RFC 2292's IPV6_HOPLIMIT, which busybox's ping sets, was
+// refused, and its replies said ttl=-1.
+func TestBUG0287OldHopLimitOption(t *testing.T) {
+	r := netRig(t)
+	p := r.spawn()
+	lo6 := [16]byte{15: 1}
+	u := uint64(r.call(p, 41, afInet6, sockDgram, 0))
+	if e := r.call(p, 49, u, scratch+3100, r.in6(p, scratch+3100, lo6, 7301)); e != 0 {
+		t.Fatalf("bind = %d", e)
+	}
+	r.put(p, scratch+3000, []byte{1, 0, 0, 0})
+	want := cmsgInt(41, 8, 64)
+	for _, opt := range []uint64{8, 51} { // IPV6_2292HOPLIMIT, then IPV6_RECVHOPLIMIT beside it
+		if e := r.call(p, 54, u, 41, opt, scratch+3000, 4); e != 0 {
+			t.Fatalf("setsockopt(IPPROTO_IPV6, %d) = %d", opt, e)
+		}
+		if opt == 51 {
+			want = append(cmsgInt(41, 52, 64), want...)
+		}
+		r.str(p, scratch, "hello")
+		if n := r.call(p, 44, u, scratch, 5, 0, scratch+3200, r.in6(p, scratch+3200, lo6, 7301)); n != 5 {
+			t.Fatalf("sendto = %d", n)
+		}
+		r.msghdr(p, scratch+1200, 0, 0, scratch+100, 64, scratch+1400, 96)
+		if n := r.call(p, 47, u, scratch+1200, 0); n != 5 {
+			t.Fatalf("recvmsg = %d", n)
+		}
+		got := binary.LittleEndian.Uint64(read(p, scratch+1240, 8))
+		if ctl := read(p, scratch+1400, int(got)); string(ctl) != string(want) {
+			t.Errorf("after option %d: control % x, want % x", opt, ctl, want)
+		}
+	}
+}
