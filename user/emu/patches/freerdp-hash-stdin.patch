@@ -1,0 +1,22 @@
+W56-S06: winpr-hash took the password only as an argument, where every user
+sees it in ps. Without -p it reads one line from its standard input.
+Applied by scripts/rdp-build.sh. Docs: docs/06-guides/REMOTE_DESKTOP.md.
+diff -u -r a/winpr/tools/hash-cli/hash.c b/winpr/tools/hash-cli/hash.c
+--- a/winpr/tools/hash-cli/hash.c	2026-12-29 02:57:37.147556073 +0000
++++ b/winpr/tools/hash-cli/hash.c	2026-12-29 02:57:37.172707331 +0000
+@@ -148,6 +148,15 @@
+ 		index++;
+ 	}
+ 
++	/* Burrow (W56-S06): without -p the password is the first line of the
++	 * standard input, where ps does not show it. */
++	char line[512] = WINPR_C_ARRAY_INIT;
++	if (User && !Password && fgets(line, sizeof(line), stdin))
++	{
++		line[strcspn(line, "\r\n")] = '\0';
++		Password = line;
++	}
++
+ 	if ((!User) || (!Password))
+ 	{
+ 		printf("missing username or password\n\n");

@@ -1,0 +1,6 @@
+# Ordered markers of make remote-smoke (W56-S06, tests/smoke/remote-host.py).
+# Append-only.
+supervises /etc/svc
+startx: done
+remote: host checks done
+burrow> poweroff

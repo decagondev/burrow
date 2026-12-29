@@ -1,11 +1,11 @@
 # xorg-server.sh - the last steps of scripts/xorg.sh (W32-S01): the X.Org
-# server (only the Xorg DDX, with no GL, DRM, udev, logind or
-# XDMCP), xkbcomp and xkeyboard-config into $STAGE under /opt/x11, then the
+# server (the Xorg DDX, and since W56-S06 Xvfb, a screen in memory for a
+# desktop without a monitor; no GL, DRM, udev, logind or XDMCP), xkbcomp and xkeyboard-config into $STAGE under /opt/x11, then the
 # fbdev and evdev drivers against the staged server, and the result copied
 # into the X tree with user/x11/xorg/xorg.conf. Sourced by xorg-build.sh;
 # never run on its own. Docs: docs/04-plan/waves/WAVE-32-gtk.md.
 
-mes stage xserver xorg-server-21.1.26 -Dxorg=true -Dxvfb=false -Dxnest=false -Dxwin=false -Dxquartz=false \
+mes stage xserver-xvfb xorg-server-21.1.26 -Dxorg=true -Dxvfb=true -Dxnest=false -Dxwin=false -Dxquartz=false \
   -Dxephyr=false -Dglamor=false -Dglx=false -Ddri1=false -Ddri2=false -Ddri3=false -Ddrm=false \
   -Dudev=false -Dudev_kms=false -Dhal=false -Dsystemd_logind=false -Dpciaccess=true -Dint10=false \
   -Dvgahw=false -Ddga=true -Dagp=false -Dxdmcp=false -Dxdm-auth-1=false -Dsecure-rpc=false \
@@ -44,16 +44,18 @@ mes stage xkeyboard-config xkeyboard-config-2.48 -Dxorg-rules-symlinks=false -Dc
 
 # Into the X tree: the server, xkbcomp, the drivers, the keyboard data.
 mkdir -p "$OUT/bin" "$OUT/lib/xorg" "$OUT/share/X11" "$OUT/etc/X11"
-cp "$STAGE$P/bin/Xorg" "$STAGE$P/bin/xkbcomp" "$OUT/bin/"
-"$STRIP" "$OUT/bin/Xorg" "$OUT/bin/xkbcomp"
+cp "$STAGE$P/bin/Xorg" "$STAGE$P/bin/Xvfb" "$STAGE$P/bin/xkbcomp" "$OUT/bin/"
+"$STRIP" "$OUT/bin/Xorg" "$OUT/bin/Xvfb" "$OUT/bin/xkbcomp"
 rm -rf "$OUT/lib/xorg/modules" "$OUT/share/X11/xkb"
 cp -R "$STAGE$P/lib/xorg/modules" "$OUT/lib/xorg/"
 find "$OUT/lib/xorg/modules" -name '*.la' -delete
 find "$OUT/lib/xorg/modules" -name '*.so' -exec "$STRIP" --strip-unneeded {} +
 cp -R "$STAGE$P/share/xkeyboard-config-2" "$OUT/share/X11/xkb" # its X11/xkb link is absolute
 cp "$ROOT/user/x11/xorg/xorg.conf" "$OUT/etc/X11/xorg.conf"
-interp=$("$T-readelf" -l "$OUT/bin/Xorg" | grep -o '/lib/ld-musl-x86_64.so.1' || true)
-[ -n "$interp" ] || { echo "xorg: Xorg does not run through musl's loader"; exit 1; }
-needed=$("$T-readelf" -d "$OUT/bin/Xorg" | grep NEEDED | grep -v 'libc.so' || true)
-[ -z "$needed" ] || { echo "xorg: Xorg needs more than libc.so:"; echo "$needed"; exit 1; }
+for x in Xorg Xvfb; do
+  interp=$("$T-readelf" -l "$OUT/bin/$x" | grep -o '/lib/ld-musl-x86_64.so.1' || true)
+  [ -n "$interp" ] || { echo "xorg: $x does not run through musl's loader"; exit 1; }
+  needed=$("$T-readelf" -d "$OUT/bin/$x" | grep NEEDED | grep -v 'libc.so' || true)
+  [ -z "$needed" ] || { echo "xorg: $x needs more than libc.so:"; echo "$needed"; exit 1; }
+done
 echo "xorg: $OUT/bin/Xorg ($(du -k "$OUT/bin/Xorg" | cut -f1) KiB), modules: $(cd "$OUT/lib/xorg/modules" && find . -name '*.so' | sort | tr '\n' ' ')"

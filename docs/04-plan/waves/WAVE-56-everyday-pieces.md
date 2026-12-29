@@ -83,9 +83,15 @@ Done (2026-12-29):
 - **Speed:** 125 Mbit/s in and 40 out on an e1000 that does 352 and 112 without the tunnel (KVM, four CPUs).
 - **Limits:** one routing table, so no kill switch; `Table` is `auto` or `off`; no `SaveConfig`; nothing at boot; a change of network while a tunnel is up needs it taken down and up.
 
-### [ ] W56-S06 Remote desktop into Burrow (E66.F01, F02)
+### [x] W56-S06 Remote desktop into Burrow (E66.F01, F02)
 - **What:** `freerdp-shadow-cli` (RDP) and `x11vnc` (VNC) as svc services over the running X session, and over an Xvfb session with dwm for a PC with no monitor. A `remote-desktop` command sets the password, makes the certificate and turns them on and off. RDP uses network-level authentication and TLS; VNC, whose own password is weak and traffic plain, listens on loopback only, for an ssh tunnel.
 - **Proof:** a smoke where the host's FreeRDP and a VNC client each see dwm by pixel and type a line that arrives; a wrong password is refused; neither port is open by default. **By hand (the user):** Windows' Remote Desktop Connection.
+- **The command** (`user/emu/remote-desktop`, on the EMUDATA disk): `on [--headless [WxH]] [user]`, `off`, `password`, `status`, `vnc on|off`. It writes svc's files when asked, so nothing is installed or listens before. The servers run as the desktop's user with no capabilities, `no_new_privs`, the docker-default seccomp profile and one port each through Landlock. The headless session is a login of that user, so that `su` and `sudo` work in it. On an image that boots without `svc`, the command runs one that knows only these services, until the next boot.
+- **Passwords:** RDP's is asked for, at least 8 characters, and kept as NTLM's hash; VNC gets a random one of its own. `status` shows the certificate's SHA-1 thumbprint as Windows does.
+- **svc** reads a service's file again at `start` and `restart` (`user/go/root/svc/sup.go`).
+- **Cost:** the shadow server copied and compared the whole screen 16 times a second. Two patches (`user/emu/patches/freerdp-shadow-damage.patch`) make it ask XDamage first and fetch by shared memory: a still 1024x768 screen went from 14% of a CPU to 2%. A key shows on the other side in about 0.17 s, and the last of 60 quick ones in 0.3 s (KVM, four CPUs, loopback).
+- **The smoke** (`make remote-smoke`, `tests/smoke/remote-host.py`): 20 checks over ssh, RDP and VNC against the headless desktop, then `startx`'s; a second boot without `svc`.
+- **Limits:** no sound, clipboard or shared folders into Burrow, no login screen, one desktop at a time, and the desktop keeps its size whatever the client's window is.
 
 ## Printing (E57)
 
@@ -114,5 +120,5 @@ Risks and pitfalls:
 - **PIT-229: NTFS compression has no maker on our machines.** `ntfscp` writes plain files. The compressed test volume must come from Windows, or from a mount through ntfs-3g, and be kept as a small fixture. *Met in S04: both exist; Digital Corpora publishes a volume Windows made, and ntfs-3g compresses when told to.*
 - **PIT-230: a UTF-8 locale changes programs' output.** Quotes, sorting and column widths may move in tests that compare text. The smokes keep the locale they were written for unless they test this.
 - **PIT-231: the tests type on a US keyboard.** QEMU's `sendkey` names keys, not characters, so a smoke with another layout must say which key it means, and must set the layout back.
-- **PIT-232: the shadow server was only ever run on the host.** It polls the screen or uses XDamage and MIT-SHM; its cost on Burrow, and that Windows' client accepts it, are unproven. S06 starts by measuring both. If it fails, `xrdp` is the way back.
+- **PIT-232: the shadow server was only ever run on the host.** It polls the screen or uses XDamage and MIT-SHM; its cost on Burrow, and that Windows' client accepts it, are unproven. S06 starts by measuring both. If it fails, `xrdp` is the way back. *Met in S06: 14% of a CPU at rest, 2% after a patch; Windows' client is still to be tried by hand.*
 - **PIT-233: CUPS leans on filters it no longer ships.** Driverless queues on Linux normally use the separate cups-filters. S07 starts with a census of which steps a PDF needs, and pulls in cups-filters only if our one filter is not enough.

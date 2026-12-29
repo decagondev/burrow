@@ -1,7 +1,8 @@
 package main
 
 // ctl.go - svc's control socket, /run/svc.sock (W38-S06): a client sends
-// one line, "status [name]", "start name", "stop name" or "restart name",
+// one line, "status [name]", "start name", "stop name" or "restart name"
+// (start and restart read the service's file again, sup.go),
 // and reads the answer until svc closes the connection; the last line is
 // "ok" or "error: ...". Only root, or a process whose effective set holds
 // CAP_SYS_ADMIN, may ask (SO_PEERCRED's pid, its /proc status). Never
@@ -80,10 +81,16 @@ func (s *Sup) do(f []string) ([]string, error) {
 	case "status":
 		return s.Status(name)
 	case "start":
+		if err := s.Reload(name); err != nil {
+			return nil, err
+		}
 		return nil, s.Start(name)
 	case "stop":
 		return nil, s.Stop(name)
 	case "restart":
+		if err := s.Reload(name); err != nil {
+			return nil, err
+		}
 		if err := s.Stop(name); err != nil {
 			return nil, err
 		}

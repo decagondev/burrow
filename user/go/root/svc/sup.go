@@ -12,6 +12,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -78,6 +80,40 @@ func (s *Sup) waitFor(names []string) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
+}
+
+// Reload reads name's file again (W56-S06), so that start and restart run
+// what it says now: a new file is a new service, one that is gone takes
+// its stopped service with it.
+func (s *Sup) Reload(name string) error {
+	if name != filepath.Base(name) {
+		return fmt.Errorf("no service %q", name)
+	}
+	b, err := os.ReadFile(filepath.Join(confDir, name+".conf"))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sv, known := s.services[name]
+	if os.IsNotExist(err) {
+		if known && sv.pid == 0 {
+			delete(s.services, name)
+			s.order = slices.DeleteFunc(s.order, func(n string) bool { return n == name })
+		}
+		return fmt.Errorf("no service %q", name)
+	}
+	if err != nil {
+		return err
+	}
+	c, err := ParseConf(name, string(b))
+	switch {
+	case err != nil:
+		return err
+	case known:
+		sv.conf = c
+	default:
+		s.services[name] = &service{conf: c, state: "stopped", backoff: backoffFirst}
+		s.order = append(s.order, name)
+	}
+	return nil
 }
 
 // Start starts name if it is not running.

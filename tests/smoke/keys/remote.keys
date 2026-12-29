@@ -1,0 +1,19 @@
+# The remote desktop (W56-S06, run by tests/smoke/remote-smoke.sh): burrow
+# logs in and waits for the host to ask for a startx session, whose screen
+# the host then looks at over RDP and ends (pkill dwm); then the host's
+# report.
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type while [ ! -f /tmp/rd-startx ]; do sleep 1; done; startx; while [ ! -f /tmp/rd-done ]; do sleep 1; done; cat /tmp/rd-report
+key ret
+wait remote: host checks done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

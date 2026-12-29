@@ -587,8 +587,8 @@ Why: each port today is a whole data disk built on the host; updating one means 
 ## E66 Remote access into Burrow
 *Exit: Burrow's desktop is reached from another machine over VNC and RDP.* [W56 (the user, 2026-12-23): `docs/04-plan/waves/WAVE-56-everyday-pieces.md`; about 1-2 slices; the reverse of E44]
 
-- [ ] E66.F01 As a user, I want `x11vnc` sharing the running X session, and a headless one (planned in W56 over Xvfb, in place of TigerVNC's `Xvnc`), as svc services behind a password, so that a test PC without a monitor shows its desktop.
-- [ ] E66.F02 As a user, I want an RDP server (planned in W56 as FreeRDP's own shadow server, built since W49, in place of `xrdp`) serving a Burrow dwm session to Windows' Remote Desktop Connection (and to E44's FreeRDP in the smoke), so that I reach Burrow from Windows with the client I already use.
+- [x] E66.F01 (W56-S06) As a user, I want `x11vnc` sharing the running X session, and a headless one (planned in W56 over Xvfb, in place of TigerVNC's `Xvnc`), as svc services behind a password, so that a test PC without a monitor shows its desktop.
+- [x] E66.F02 (W56-S06; Windows' client still to be tried by hand) As a user, I want an RDP server (planned in W56 as FreeRDP's own shadow server, built since W49, in place of `xrdp`) serving a Burrow dwm session to Windows' Remote Desktop Connection (and to E44's FreeRDP in the smoke), so that I reach Burrow from Windows with the client I already use.
 
 ## E67 A WebKit browser
 *Exit: a modern browser engine renders today's sites on Burrow's desktop, with JavaScript.* [unscheduled (the user, 2026-12-13); about 4-6 slices; an alternative to porting Firefox, needing no Rust]

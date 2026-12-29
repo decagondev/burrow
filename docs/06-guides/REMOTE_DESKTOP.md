@@ -1,6 +1,6 @@
-# Remote desktops from Burrow
+# Remote desktops from Burrow, and into it
 
-Burrow reaches a Windows PC (or any RDP server) with FreeRDP 3: `xfreerdp` in an X window under dwm, or `sdl-freerdp` full screen on the console with no X. A session can share the clipboard, a folder of Burrow's as a drive, and the remote PC's sound, and can show a single remote program as Burrow windows (RemoteApp). This guide is for whoever connects. The wave is [WAVE-49](../04-plan/waves/WAVE-49-rdp.md) and the design ARCHITECTURE.md §7.34; porting notes are in PORTING.md's RDP section.
+Burrow reaches a Windows PC (or any RDP server) with FreeRDP 3: `xfreerdp` in an X window under dwm, or `sdl-freerdp` full screen on the console with no X. A session can share the clipboard, a folder of Burrow's as a drive, and the remote PC's sound, and can show a single remote program as Burrow windows (RemoteApp). The other way round, Burrow's own desktop is reached from another machine: section 7. This guide is for whoever connects. The wave is [WAVE-49](../04-plan/waves/WAVE-49-rdp.md) and the design ARCHITECTURE.md §7.34; porting notes are in PORTING.md's RDP section.
 
 ## 1. What is where
 
@@ -69,6 +69,29 @@ Each remote window is an X window whose class is `RAIL:<window id>`. dwm tiles t
 
 `/log-level:INFO` (or `DEBUG`) makes FreeRDP say what it is doing; its lines go to standard error.
 
-## 7. How it is tested
+## 7. Burrow's desktop from another machine
 
-Tests never reach a Windows PC: the host runs FreeRDP's own shadow server and Burrow's test server `rdptestd` (`user/emu/rdp`, built on FreeRDP's server library, never shipped to Burrow), which draws a known picture, offers clipboard text, asks for a drive's files, plays a tone and serves a RemoteApp with a dialog. `make rdp-smoke` checks certificates, passwords, every channel, resizing and both clients; `make rdp-demo-smoke` is M49's session; `make rdp-bench` times frames and keys. A real Windows PC is a hand check, in REAL_HARDWARE.md's "A remote desktop".
+Since W56, root turns this on with `remote-desktop` (on the EMUDATA disk; nothing listens until then):
+
+```sh
+remote-desktop on                       # the screen startx shows, for the user burrow
+remote-desktop on --headless 1280x800   # a desktop of its own, for a PC with no monitor
+remote-desktop status                   # what runs, and the certificate's thumbprint
+remote-desktop off
+```
+
+It asks for a password of at least 8 characters, used only for this, and keeps a hash of it. `remote-desktop password` changes it. Name a user at the end (`remote-desktop on alice`) for another than burrow; root's desktop is refused.
+
+- **From Windows:** Remote Desktop Connection (`mstsc`), the PC's address, user `burrow` and that password. Windows warns that it cannot verify the certificate, which Burrow made itself: *View certificate*, Details, Thumbprint must be the one `remote-desktop status` shows. The certificate is made at the first start.
+- **From Linux or another Burrow:** `xfreerdp /v:<the PC> /u:burrow`.
+- **From the machine that runs QEMU:** `make run-unix` forwards port 3390 (`RUN_RDP_FWD`) to it: connect to `localhost:3390`.
+- **Without `--headless`** the servers wait until burrow runs `startx`, and share that screen: both sides see and type into the same desktop.
+- **It lasts** across restarts on an image that boots with `svc` (SANDBOXING.md). On the others, `make run-unix` and the USB sticks among them, it says so and lasts until the machine restarts; the password is kept.
+
+**VNC**, for a client without RDP: `remote-desktop vnc on` prints a password made for it. VNC's own protection is weak, so it answers on Burrow itself only, and ssh carries it: `ssh -L 5900:127.0.0.1:5900 burrow@<the PC>`, then a VNC viewer on `localhost:5900`.
+
+Neither carries sound, the clipboard or folders into Burrow, and the desktop keeps its size whatever the client's window is.
+
+## 8. How it is tested
+
+Tests never reach a Windows PC: the host runs FreeRDP's own shadow server and Burrow's test server `rdptestd` (`user/emu/rdp`, built on FreeRDP's server library, never shipped to Burrow), which draws a known picture, offers clipboard text, asks for a drive's files, plays a tone and serves a RemoteApp with a dialog. `make rdp-smoke` checks certificates, passwords, every channel, resizing and both clients; `make rdp-demo-smoke` is M49's session; `make rdp-bench` times frames and keys. `make remote-smoke` is section 7: the host connects to Burrow over RDP and VNC, types a line at each desktop, and is refused with a wrong password. A real Windows PC is a hand check, in REAL_HARDWARE.md's "A remote desktop".

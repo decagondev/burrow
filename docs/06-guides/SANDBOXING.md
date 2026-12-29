@@ -105,7 +105,7 @@ after syslogd
 
 Each service is launched by a short-lived `svc -launch`. It applies the steps in Linux's order, so no step undoes another: rlimits, Landlock (still root), the bounding set, the ids, capabilities and the ambient set, `PR_SET_PDEATHSIG`, `no_new_privs`, seccomp, then `execve`. A service's output goes to `syslogd`.
 
-`svc status [name]` and `svc start|stop|restart <name>` talk to `/run/svc.sock`, which answers root or a holder of `CAP_SYS_ADMIN` only. When svc itself is killed, `PR_SET_PDEATHSIG` takes its services with it, and the kernel starts svc again with all of them.
+`svc status [name]` and `svc start|stop|restart <name>` talk to `/run/svc.sock`, which answers root or a holder of `CAP_SYS_ADMIN` only. `start` and `restart` read the service's file again (W56-S06), so a new or changed one needs no reboot; a stopped service whose file is gone is forgotten at the next `start`. When svc itself is killed, `PR_SET_PDEATHSIG` takes its services with it, and the kernel starts svc again with all of them.
 
 The root disk ships `syslogd`, `httpd`, `dropbear` and `auditshipd` (when `/etc/audit/auditshipd.conf` exists) as services (`user/go/root/svc/etc`).
 

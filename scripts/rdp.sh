@@ -7,7 +7,9 @@
 # EMUDATA disk; the user, 2026-12-14): bin/xfreerdp, bin/sdl-freerdp,
 # lib/libfreerdp3 and friends, libssl and libcrypto, and FreeRDP's own
 # servers, freerdp-shadow-cli and sfreerdp-server, which the smokes and the census run on the host through
-# musl's loader as test servers (never on Burrow, never the host's Windows).
+# musl's loader as test servers. The shadow server also serves Burrow's own
+# desktop, turned on by remote-desktop (W56-S06), as does x11vnc
+# (vnc-build.sh).
 # Sound is OSS; FFmpeg, PulseAudio, ALSA, CUPS, smart cards, USB redirection,
 # Kerberos and Azure AD are left out. Downloads go once into $EMU_CACHE/dl
 # (~/.cache/burrow-emu) and are refused unless their sha256 matches the pin
@@ -28,10 +30,14 @@ T="$GCCC/build/cross/bin/x86_64-linux-musl"
 P=/opt/emu
 STAGE="$CACHE/emu-stage"
 FREERDP=3.34.2
+LIBVNC=0.9.15
+X11VNC=0.9.17
 
 # from file sha256 url (G: the GTK cache's, R: the runtimes cache's, pinned there)
 SOURCES="
 - freerdp-$FREERDP.tar.gz 190007b45a08cccc9a46cd1f792e7e67680a2c545398a3a9a3e99b142e64ba94 https://github.com/FreeRDP/FreeRDP/releases/download/$FREERDP/freerdp-$FREERDP.tar.gz
+- LibVNCServer-$LIBVNC.tar.gz 62352c7795e231dfce044beb96156065a05a05c974e5de9e023d688d8ff675d7 https://github.com/LibVNC/libvncserver/archive/refs/tags/LibVNCServer-$LIBVNC.tar.gz
+- x11vnc-$X11VNC.tar.gz 3ab47c042bc1c33f00c7e9273ab674665b85ab10592a8e0425589fe7f3eb1a69 https://github.com/LibVNC/x11vnc/archive/refs/tags/$X11VNC.tar.gz
 G libXtst-1.2.6.tar.xz f94f0b37c07d80d877f3eda2c2405cc7e62aa9842f6310354aa349e3d66a4fe5 -
 G libXdamage-1.1.7.tar.xz 127067f521d3ee467b97bcb145aeba1078e2454d448e8748eb984d5b397bde24 -
 R openssl-3.5.9.tar.gz 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a -
@@ -51,6 +57,7 @@ while read -r from file sum url; do
   fi
   echo "$sum  $src" | sha256sum -c --quiet - || { echo "rdp: $file does not match the pinned sha256"; exit 1; }
   dir="${file%.tar.*}"
+  [ "${dir#LibVNC}" = "$dir" ] || dir="libvncserver-$dir" # as GitHub names the folder
   [ -d "$CACHE/src/$dir" ] || tar -xf "$src" -C "$CACHE/src" --no-same-owner
 done <<< "$SOURCES"
 
@@ -72,3 +79,4 @@ if [ ! -f "$CACHE/stamp/emu-openssl" ]; then
 fi
 
 . "$ROOT/scripts/rdp-build.sh"
+. "$ROOT/scripts/vnc-build.sh" # W56-S06: x11vnc

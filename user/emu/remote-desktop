@@ -1,0 +1,188 @@
+#!/bin/sh
+# remote-desktop - reach Burrow's desktop from another machine (W56-S06).
+# `on` makes a svc service of FreeRDP's shadow server (RDP, port 3389,
+# network-level authentication), which shares the screen startx uses;
+# with --headless also one of Xvfb and the usual session, for a PC with no
+# monitor. `vnc on` adds x11vnc on loopback, for an ssh tunnel. Nothing is
+# installed or listens until root asks. The servers run as the desktop's
+# user, never as root; the headless session is a login of that user (su), so
+# that su and sudo work in its terminals. The RDP password is kept as NTLM's hash and read
+# from the terminal or the standard input, never from an argument; VNC gets
+# a password of its own, made here, as it must be kept readable.
+# Docs: docs/06-guides/REMOTE_DESKTOP.md, WAVE-56-everyday-pieces.md.
+#
+# Usage: remote-desktop on [--headless [WxH]] [user] | off | password | status
+#        remote-desktop vnc on | vnc off
+EMU=/opt/emu/bin
+X11=/opt/x11/bin
+STATE=/etc/remote-desktop
+OWN=/run/remote-desktop # the services' files when svc is this command's own (supervisor)
+CONF=/etc/svc
+[ ! -d "$OWN" ] || CONF="$OWN"
+PATH=/bin:/usr/bin:$EMU:$X11
+
+die() { echo "remote-desktop: $*" >&2; exit 1; }
+usage() { sed -n 's/^# Usage: /usage: /p; s/^#        remote/       remote/p' "$0" >&2; exit 2; }
+setting() { sed -n "s/^$1=//p" "$STATE/settings" 2> /dev/null; }
+# as <user> <command>: root over ssh may not read another user's files (dropbear.conf)
+as() { su "$1" -s /bin/sh -c "$2"; }
+socket() { echo "/tmp/.X11-unix/X${1#:}"; }
+
+# supervisor: on an image that boots without kargs svc, a svc of our own
+# that knows only these services, not /etc/svc's (ssh, httpd: not asked
+# for); it is gone at the next boot, as /run is.
+supervisor() {
+  svc status > /dev/null 2>&1 && return
+  mkdir -p "$OWN" && CONF="$OWN"
+  SVC_DIR="$OWN" setsid svc daemon < /dev/null > "$OWN/log" 2>&1 & # where no syslogd takes the services' lines
+  for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; svc status > /dev/null 2>&1 && return; done
+  die "svc did not start"
+}
+
+# service <name> <user> <display> <env and sandbox lines>: writes and starts it
+service() {
+  name="$1"
+  {
+    echo "# written by remote-desktop; remote-desktop off removes it"
+    echo "exec $EMU/remote-desktop run-$name"
+    echo "user $2"
+    echo "env DISPLAY=$3"
+    echo "restart always"
+    cat
+  } > "$CONF/$name.conf"
+  svc restart "$name" > /dev/null || die "svc did not start $name"
+}
+
+remove() { # <name>
+  [ -f "$CONF/$1.conf" ] || return 0
+  svc stop "$1" > /dev/null
+  rm -f "${CONF:?}/${1:?}.conf"
+  svc start "$1" > /dev/null 2>&1 # svc forgets a service whose file is gone
+}
+
+ask() { # sets PASSWORD
+  if [ -t 0 ]; then
+    printf 'Password for %s over RDP: ' "$1" >&2; read -rs PASSWORD; echo >&2
+    printf 'Again: ' >&2; read -rs again; echo >&2
+    [ "$PASSWORD" = "$again" ] || die "the two differ"
+  else
+    read -r PASSWORD
+  fi
+  [ "${#PASSWORD}" -ge 8 ] || die "at least 8 characters, please: this door is on the network"
+}
+
+password() { # <user>
+  ask "$1"
+  (umask 077; printf '%s\n' "$PASSWORD" | winpr-hash -u "$1" -f sam > "$STATE/sam.new") && grep -q ':::$' "$STATE/sam.new" ||
+    die "winpr-hash made no hash"
+  chown "$1" "$STATE/sam.new" && mv "$STATE/sam.new" "$STATE/sam"
+}
+
+on() {
+  headless= user=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --headless) headless=1280x800 ;;
+      [0-9]*x[0-9]*) [ -n "$headless" ] || usage; headless="$1" ;;
+      -*) usage ;;
+      *) user="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$user" ] || user="$(setting user)"; [ -n "$user" ] || user=burrow
+  id "$user" > /dev/null 2>&1 || die "no user $user"
+  [ "$(id -u "$user")" != 0 ] || die "not root's desktop: name a user"
+  [ -x "$EMU/freerdp-shadow-cli" ] || die "no FreeRDP at $EMU (make rdp)"
+  [ -z "$headless" ] || [ -x "$X11/Xvfb" ] || die "no Xvfb at $X11 (make xorg)"
+  mkdir -p "$STATE"
+  as "$user" "grep -q '^$user:' $STATE/sam" 2> /dev/null || password "$user"
+  supervisor
+  remove remote-session
+  display=:0
+  [ -z "$headless" ] || display=:1
+  printf 'user=%s\ndisplay=%s\nsize=%s\n' "$user" "$display" "$headless" > "$STATE/settings"
+  [ -z "$headless" ] || service remote-session root "$display" < /dev/null
+  service remote-rdp "$user" "$display" << 'EOF'
+caps none
+no_new_privs yes
+seccomp /etc/seccomp/docker-default.json
+landlock_tcp bind 3389
+EOF
+  [ ! -f "$CONF/remote-vnc.conf" ] || vnc_on # on the display chosen now
+  [ "$CONF" = /etc/svc ] || echo "remote-desktop: until this machine restarts (its image has no svc at boot)"
+  echo "remote-desktop: on, port 3389, user $user, $([ -n "$headless" ] && echo "a desktop of its own, $headless" || echo "the screen startx shows")"
+}
+
+vnc_on() {
+  user="$(setting user)"
+  [ -n "$user" ] || die "remote-desktop on comes first"
+  [ -x "$EMU/x11vnc" ] || die "no x11vnc at $EMU (make rdp)"
+  if [ ! -s "$STATE/vnc" ]; then
+    (umask 077; tr -dc 'a-km-zA-HJ-NP-Z2-9' < /dev/urandom | head -c 8 > "$STATE/vnc"; echo >> "$STATE/vnc")
+  fi
+  chown "$user" "$STATE/vnc"
+  service remote-vnc "$user" "$(setting display)" << 'EOF'
+caps none
+no_new_privs yes
+seccomp /etc/seccomp/docker-default.json
+landlock_tcp bind 5900
+EOF
+  echo "remote-desktop: VNC on 127.0.0.1:5900, password $(as "$user" "cat $STATE/vnc")"
+}
+
+status() {
+  for s in remote-rdp remote-session remote-vnc; do
+    [ ! -f "$CONF/$s.conf" ] || svc status "$s" | grep -v '^ok$'
+  done
+  [ -f "$CONF/remote-rdp.conf" ] || { echo "remote-desktop: off"; return; }
+  user="$(setting user)"
+  crt="$(as "$user" 'cat ~/.config/freerdp/shadow/shadow.crt' 2> /dev/null)"
+  # the thumbprint Windows shows: SHA-1 of the certificate
+  [ -z "$crt" ] || echo "certificate $(echo "$crt" | sed '/^-----END/q; /^-----/d' | grep -v '^-----' | base64 -d | sha1sum | cut -c 1-40)"
+  [ ! -f "$CONF/remote-vnc.conf" ] || echo "VNC on 127.0.0.1:5900, password $(as "$user" "cat $STATE/vnc")"
+}
+
+# --- what the services run, as the user ---
+wait_x() { while [ ! -S "$(socket "$DISPLAY")" ]; do sleep 1; done; }
+
+run_session() {
+  . /etc/profile
+  export DISPLAY=:1 QT_QPA_PLATFORM=xcb
+  cd "$HOME" || exit 1
+  "$X11/Xvfb" :1 -screen 0 "${SIZE}x24" -nolisten tcp -noreset &
+  server=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$(socket :1)" ] && break; sleep 1; done
+  for rc in "$HOME/.xinitrc" /home/.xinitrc "${X11%/bin}/etc/xinitrc"; do [ -f "$rc" ] && break; done
+  bus=
+  [ -x /opt/gtk/bin/dbus-run-session ] && bus=/opt/gtk/bin/dbus-run-session
+  $bus sh "$rc"
+  kill $server; wait $server
+}
+
+case "$1" in
+  run-remote-rdp)
+    wait_x
+    exec "$EMU/freerdp-shadow-cli" /port:3389 /sec:nla "/sam-file:$STATE/sam" /log-level:WARN ;;
+  run-remote-vnc)
+    wait_x
+    exec "$EMU/x11vnc" -display "$DISPLAY" -localhost -rfbport 5900 -no6 -passwdfile "$STATE/vnc" -forever -shared -quiet -norc ;;
+  run-remote-session)
+    [ "$(id -u)" = 0 ] || { run_session; exit; }
+    rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+    SIZE="$(setting size)" exec su "$(setting user)" -s /bin/sh -c "exec $EMU/remote-desktop run-remote-session" ;;
+esac
+[ "$(id -u)" = 0 ] || die "only root may do that"
+case "$1" in
+  on) shift; on "$@" ;;
+  off)
+    for s in remote-vnc remote-rdp remote-session; do remove $s; done
+    [ "$CONF" = /etc/svc ] || { pkill -f "^svc daemon"; rm -r "${OWN:?}"; }
+    echo "remote-desktop: off" ;;
+  password)
+    [ -n "$(setting user)" ] || die "remote-desktop on comes first"
+    password "$(setting user)"
+    svc restart remote-rdp > /dev/null; echo "remote-desktop: password changed" ;;
+  status) status ;;
+  vnc) case "$2" in on) vnc_on ;; off) remove remote-vnc; echo "remote-desktop: VNC off" ;; *) usage ;; esac ;;
+  *) usage ;;
+esac

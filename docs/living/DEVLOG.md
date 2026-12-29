@@ -14,6 +14,16 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S06: remote desktop into Burrow
+Did:       `remote-desktop` turns on FreeRDP's shadow server and x11vnc over startx's screen or an Xvfb of its own, as sandboxed services; svc reads a service's file again at start.
+Surprise:  The first smoke found what reading had not. Root over ssh may not read a user's files, because dropbear's service drops `dac_override`: right for ssh, and the command now reads them as the user. The headless session as a plain svc service had an empty bounding set, so `su` could not work in its terminals.
+           x11vnc refused every password, the right one too: LibVNCServer asks OpenSSL for DES, and ours is built without its legacy provider. A test of the wrong password alone would have passed.
+Learned:   Test the refusal and the acceptance together; either alone can pass for the wrong reason.
+           Measure before calling something slow: a half-typed line in a screenshot looked like lag and was 0.3 s.
+Suite:     not the whole one: `make remote-smoke` and the ssh, svc, RDP, X11, GTK, desktop, Alpine, login, busybox and /proc smokes on four CPUs and on one, 24 jobs, and `make test-unit`, all passed.
+Next:      W56-S07, CUPS and a network printer. Windows' client is for the user to try (REAL_HARDWARE.md).
+Links:     WAVE-56-everyday-pieces.md, REMOTE_DESKTOP.md, PIT-232
+
 ## 2026-12-29 — W56-S05: WireGuard
 Did:       wireguard-go and `wg` on the network disk and a `wg-quick` of our own; `/dev/net/tun` takes packets with offloads; `ip route get`; a link brought up is told to who listens.
 Surprise:  It worked on its first boot, a full tunnel with DNS and IPv6 included. What was left were two lines of ping's output: the first packet lost, because wireguard-go learned a second late that its device was up, and `ttl=-1` (BUG-0287).

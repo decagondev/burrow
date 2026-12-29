@@ -1,0 +1,25 @@
+# The remote desktop on an image without kargs svc (W56-S06, make
+# remote-smoke's second boot; the root is the first one's, whose password
+# is kept): root turns it on, svc runs only its services, and off leaves
+# nothing listening and no svc.
+wait login:
+type root
+key ret
+wait Password:
+type root
+key ret
+wait #
+type remote-desktop status; ls /run/remote-desktop; remote-desktop on --headless 800x600 && echo turned''on
+key ret
+wait turnedon
+type while ! grep -q ':0D3D .* 0A' /proc/net/tcp /proc/net/tcp6; do sleep 1; done; svc status; head -n 1 /run/remote-desktop/log; echo lis''tens
+key ret
+wait listens
+type remote-desktop off; sleep 1; grep -c ':0D3D .* 0A' /proc/net/tcp; pidof svc freerdp-shadow-cli Xvfb dwm; echo nothing''left
+key ret
+wait nothingleft
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

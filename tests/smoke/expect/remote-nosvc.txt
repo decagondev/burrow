@@ -1,0 +1,15 @@
+# Ordered markers of make remote-smoke's second boot (W56-S06): no kargs
+# svc, so remote-desktop runs a svc of its own with two services. Append-only.
+burrow login: root
+remote-desktop: off
+/run/remote-desktop: No such file or directory
+remote-desktop: until this machine restarts
+remote-desktop: on, port 3389, user burrow, a desktop of its own, 800x600
+turnedon
+remote-session running
+remote-rdp running
+svc: starting
+listens
+remote-desktop: off
+nothingleft
+burrow> poweroff

@@ -135,6 +135,12 @@ M49's real proof: the E73 on the home network shows a Windows PC's desktop over 
 
 Send back: the Windows PC's edition; photos of each step (the session in dwm, the pasted text, the copied files, the resized desktop, the console session); and `~/.config/freerdp`'s absence of anything you did not mean to keep (FreeRDP remembers the certificate there, never the password).
 
+### Burrow's desktop from Windows (W56-S06)
+
+The one part of `make remote-smoke` no test can do: Windows' own client. As root on Burrow, `remote-desktop on --headless`, a password, then `remote-desktop status`. On Windows, Remote Desktop Connection to the PC's address (or `localhost:3390` for `make run-unix`), user `burrow`. Check the certificate's thumbprint, that dwm shows, and that Alt+Shift+Return opens a terminal that takes typing.
+
+Send back: a photo or screenshot; on failure, the message Windows gives and Burrow's `/run/remote-desktop/log` (with `svc` at boot, `grep remote-rdp /var/log/messages`).
+
 ## What to send back
 
 1. **A photo of the screen** where it stopped, or of the hardware report (the initrd stick prints it before `burrow>`; type `hw` to see it again, and scroll with the photo in parts if it is long).

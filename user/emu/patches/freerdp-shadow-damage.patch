@@ -1,0 +1,174 @@
+W56-S06: FreeRDP's shadow server copied and compared the whole screen 16
+times a second: 14% of a CPU on Burrow for a 1024x768 screen on which nothing
+moves, 2% with this patch. Upstream has
+XDamage and shared memory in it, both switched off. Ask XDamage whether
+anything was drawn and capture only then (and once a second regardless);
+fetch the picture through shared memory with XShmGetImage, in place of a
+copy to a pixmap that was read before it was made, one row too low.
+Applied by scripts/rdp-build.sh. Docs: docs/06-guides/REMOTE_DESKTOP.md.
+diff -u -r a/server/shadow/X11/x11_shadow.c b/server/shadow/X11/x11_shadow.c
+--- a/server/shadow/X11/x11_shadow.c	2026-12-29 02:57:37.142858999 +0000
++++ b/server/shadow/X11/x11_shadow.c	2026-12-29 02:57:37.172554911 +0000
+@@ -1005,6 +1005,10 @@
+ 	}
+ 
+ #endif
++#ifdef WITH_XDAMAGE
++	else if (subsystem->use_xdamage && (xevent->type == subsystem->xdamage_notify_event))
++		subsystem->damaged = TRUE;
++#endif
+ 	else
+ 	{
+ 	}
+@@ -1012,6 +1016,44 @@
+ 	return 1;
+ }
+ 
++/* Burrow (W56-S06): whether the screen may differ from the last capture. An
++ * idle screen was copied and compared 16 times a second for nothing.
++ * XDamage says once that something was drawn, and again only after
++ * XDamageSubtract, which is asked for before the capture so that nothing
++ * drawn during it is missed. Once a second it is looked at regardless, for
++ * what no damage tells of (a compositor's windows). */
++static BOOL x11_shadow_screen_changed(x11ShadowSubsystem* subsystem)
++{
++#ifdef WITH_XDAMAGE
++	const UINT64 now = GetTickCount64();
++	BOOL changed = FALSE;
++	XEvent xevent;
++
++	if (!subsystem->use_xdamage)
++		return TRUE;
++
++	XLockDisplay(subsystem->display);
++	while (XPending(subsystem->display))
++	{
++		XNextEvent(subsystem->display, &xevent);
++		(void)x11_shadow_handle_xevent(subsystem, &xevent);
++	}
++	changed = subsystem->damaged || (now - subsystem->captured >= 1000);
++	if (subsystem->damaged)
++		XDamageSubtract(subsystem->display, subsystem->xdamage, None, None);
++	XUnlockDisplay(subsystem->display);
++
++	if (changed)
++	{
++		subsystem->damaged = FALSE;
++		subsystem->captured = now;
++	}
++	return changed;
++#else
++	return TRUE;
++#endif
++}
++
+ #if defined(USE_SHADOW_BLEND_CURSOR)
+ WINPR_ATTR_NODISCARD
+ static int x11_shadow_blend_cursor(x11ShadowSubsystem* subsystem)
+@@ -1183,24 +1225,26 @@
+ 
+ 	int status = -1;
+ 
+-#if defined(WITH_XDAMAGE)
+-	if (subsystem->use_xshm)
++	/* Burrow (W56-S06): the server copies the screen into the shared image and
++	 * answers when it has (upstream copied to a pixmap without waiting and
++	 * then compared from its second row on). An image of another size than
++	 * the surface's, after a resize, is not used. */
++	if (subsystem->use_xshm && (subsystem->fb_image->width == (int)surface->width) &&
++	    (subsystem->fb_image->height == (int)surface->height) &&
++	    XShmGetImage(subsystem->display, subsystem->root_window, subsystem->fb_image, surface->x,
++	                 surface->y, AllPlanes))
+ 	{
+ 		XImage* image = subsystem->fb_image;
+ 		*ppimage = image;
+ 
+-		XCopyArea(subsystem->display, subsystem->root_window, subsystem->fb_pixmap,
+-		          subsystem->xshm_gc, 0, 0, subsystem->width, subsystem->height, 0, 0);
+-
+ 		EnterCriticalSection(&surface->lock);
+ 		status = shadow_capture_compare_with_format(
+ 		    surface->data, surface->format, surface->scanline, surface->width, surface->height,
+-		    (BYTE*)&(image->data[surface->width * 4ull]), subsystem->format,
++		    (BYTE*)image->data, subsystem->format,
+ 		    WINPR_ASSERTING_INT_CAST(UINT32, image->bytes_per_line), invalidRect);
+ 		LeaveCriticalSection(&surface->lock);
+ 	}
+ 	else
+-#endif
+ 	{
+ 		EnterCriticalSection(&surface->lock);
+ 		XImage* image = XGetImage(subsystem->display, subsystem->root_window, surface->x,
+@@ -1268,6 +1312,9 @@
+ }
+ 
+ WINPR_ATTR_NODISCARD
++static BOOL x11_shadow_screen_changed(x11ShadowSubsystem* subsystem);
++
++WINPR_ATTR_NODISCARD
+ static int x11_shadow_screen_grab(x11ShadowSubsystem* subsystem)
+ {
+ 	int rc = 0;
+@@ -1286,6 +1333,9 @@
+ 	if (count < 1)
+ 		return 1;
+ 
++	if (!x11_shadow_screen_changed(subsystem))
++		return 1;
++
+ 	{
+ 		EnterCriticalSection(&surface->lock);
+ 		surfaceRect.right = WINPR_ASSERTING_INT_CAST(UINT16, surface->width);
+@@ -1354,7 +1404,7 @@
+ 
+ 	rc = 1;
+ fail_capture:
+-	if (!subsystem->use_xshm && image)
++	if (image && (image != subsystem->fb_image))
+ 		XDestroyImage(image);
+ 
+ 	return rc;
+@@ -1593,7 +1643,7 @@
+ 
+ 	subsystem->xdamage_notify_event = damage_event + XDamageNotify;
+ 	subsystem->xdamage =
+-	    XDamageCreate(subsystem->display, subsystem->root_window, XDamageReportDeltaRectangles);
++	    XDamageCreate(subsystem->display, subsystem->root_window, XDamageReportNonEmpty);
+ 
+ 	if (!subsystem->xdamage)
+ 		return -1;
+@@ -1886,9 +1936,6 @@
+ 		XFreeExtensionList(extensions);
+ 	}
+ 
+-	if (subsystem->composite)
+-		subsystem->use_xdamage = FALSE;
+-
+ 	{
+ 		XPixmapFormatValues* pfs = XListPixmapFormats(subsystem->display, &pf_count);
+ 
+@@ -2127,9 +2174,10 @@
+ 	subsystem->composite = FALSE;
+ 	subsystem->fb_shm_info.shmid = -1;
+ 	subsystem->fb_shm_info.shmaddr = (char*)-1;
+-	subsystem->use_xshm = FALSE; /* temporarily disabled */
++	subsystem->use_xshm = TRUE;
+ 	subsystem->use_xfixes = TRUE;
+-	subsystem->use_xdamage = FALSE;
++	subsystem->use_xdamage = TRUE;
++	subsystem->damaged = TRUE;
+ 	subsystem->use_xinerama = TRUE;
+ 	return &subsystem->common;
+ }
+diff -u -r a/server/shadow/X11/x11_shadow.h b/server/shadow/X11/x11_shadow.h
+--- a/server/shadow/X11/x11_shadow.h	2026-12-29 02:57:37.145214148 +0000
++++ b/server/shadow/X11/x11_shadow.h	2026-12-29 02:57:37.172640760 +0000
+@@ -97,6 +97,8 @@
+ 	GC xshm_gc;
+ 	Damage xdamage;
+ 	int xdamage_notify_event;
++	BOOL damaged;    /* something was drawn since the last capture */
++	UINT64 captured; /* when that was, GetTickCount64 */
+ 	XserverRegion xdamage_region;
+ #endif
+ 
