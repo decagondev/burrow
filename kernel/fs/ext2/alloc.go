@@ -1,8 +1,8 @@
 package ext2
 
-// alloc.go - allocation (W19-S02): the block and inode bitmaps of each
-// group, read once and written back at commit, and the free counts in the
-// group descriptors and the superblock kept in step with them. Blocks are
+// alloc.go - allocation (W19-S02): from the block and inode bitmaps of each
+// group (groupwrite.go), the free counts in the group descriptors and the
+// superblock kept in step with them. Blocks are
 // taken from a goal onwards (the block after the last one a file got, so a
 // file written in one go lies in a row); a directory's inode goes to the
 // group with the most free inodes, a file's to its directory's group.
@@ -17,32 +17,6 @@ import (
 
 // gd is group g's descriptor, as stored.
 func (f *FS) gd(g uint32) []byte { return f.gdt[int64(g)*f.sb.descSize : int64(g+1)*f.sb.descSize] }
-
-// add changes a 16-bit count in a group descriptor and the superblock's
-// 32-bit count beside it.
-func (f *FS) add(g uint32, gdOff, sbOff int, delta int) {
-	d := f.gd(g)
-	le.PutUint16(d[gdOff:], uint16(int(le.Uint16(d[gdOff:]))+delta))
-	if sbOff >= 0 {
-		le.PutUint32(f.super[sbOff:], uint32(int(le.Uint32(f.super[sbOff:]))+delta))
-	}
-}
-
-// bitmap is the content of bitmap block blk, read once.
-func (f *FS) bitmap(blk uint32) ([]byte, error) {
-	if b, ok := f.bitmaps[blk]; ok {
-		return b, nil
-	}
-	if blk == 0 || blk >= f.sb.blocks {
-		return nil, fmt.Errorf("a bitmap at block %d", blk)
-	}
-	b := make([]byte, f.sb.blockSize)
-	if _, err := f.r.ReadAt(b, int64(blk)*f.sb.blockSize); err != nil {
-		return nil, err
-	}
-	f.bitmaps[blk] = b
-	return b, nil
-}
 
 func bit(b []byte, i uint32) bool { return b[i/8]&(1<<(i%8)) != 0 }
 
@@ -64,18 +38,17 @@ func (f *FS) allocBlock(goal uint32) (uint32, error) {
 		if k == 0 {
 			start = (goal - first) % per
 		}
-		if le.Uint16(f.gd(g)[bgFreeBlocks:]) == 0 {
+		if f.count(g, bgFreeBlocks) == 0 {
 			continue
 		}
-		bmBlk := le.Uint32(f.gd(g)[bgBlockBitmap:])
-		bm, err := f.bitmap(bmBlk)
+		bm, err := f.blockBitmap(g)
 		if err != nil {
 			return 0, err
 		}
 		for i := start; i < f.groupBlocks(g); i++ {
 			if !bit(bm, i) {
 				bm[i/8] |= 1 << (i % 8)
-				f.dirty[bmBlk] = true
+				f.blocksChanged(g)
 				f.add(g, bgFreeBlocks, sFreeBlocks, -1)
 				return first + g*per + i, nil
 			}
@@ -89,8 +62,7 @@ func (f *FS) freeBlock(blk uint32) error {
 		return fmt.Errorf("freeing block %d, past the volume", blk)
 	}
 	g, i := (blk-f.sb.firstDataBlock)/f.sb.blocksPerGroup, (blk-f.sb.firstDataBlock)%f.sb.blocksPerGroup
-	bmBlk := le.Uint32(f.gd(g)[bgBlockBitmap:])
-	bm, err := f.bitmap(bmBlk)
+	bm, err := f.blockBitmap(g)
 	if err != nil {
 		return err
 	}
@@ -98,7 +70,7 @@ func (f *FS) freeBlock(blk uint32) error {
 		return fmt.Errorf("block %d freed twice", blk)
 	}
 	bm[i/8] &^= 1 << (i % 8)
-	f.dirty[bmBlk] = true
+	f.blocksChanged(g)
 	f.add(g, bgFreeBlocks, sFreeBlocks, 1)
 	return nil
 }
@@ -110,18 +82,17 @@ func (f *FS) allocInode(dir bool, parent uint32) (uint32, error) {
 	g0 := (parent - 1) / f.sb.inodesPerGroup
 	if dir {
 		for g := range f.sb.groups {
-			if le.Uint16(f.gd(g)[bgFreeInodes:]) > le.Uint16(f.gd(g0)[bgFreeInodes:]) {
+			if f.count(g, bgFreeInodes) > f.count(g0, bgFreeInodes) {
 				g0 = g
 			}
 		}
 	}
 	for k := range f.sb.groups {
 		g := (g0 + k) % f.sb.groups
-		if le.Uint16(f.gd(g)[bgFreeInodes:]) == 0 {
+		if f.count(g, bgFreeInodes) == 0 {
 			continue
 		}
-		bmBlk := le.Uint32(f.gd(g)[bgInodeBitmap:])
-		bm, err := f.bitmap(bmBlk)
+		bm, err := f.inodeBitmap(g)
 		if err != nil {
 			return 0, err
 		}
@@ -130,8 +101,11 @@ func (f *FS) allocInode(dir bool, parent uint32) (uint32, error) {
 			if bit(bm, i) || ino < f.sb.firstIno || ino > f.sb.inodes {
 				continue
 			}
+			if err := f.useInode(g, i); err != nil {
+				return 0, err
+			}
 			bm[i/8] |= 1 << (i % 8)
-			f.dirty[bmBlk] = true
+			f.inodesChanged(g)
 			f.add(g, bgFreeInodes, sFreeInodes, -1)
 			if dir {
 				f.add(g, bgUsedDirs, -1, 1)
@@ -142,6 +116,26 @@ func (f *FS) allocInode(dir bool, parent uint32) (uint32, error) {
 	return 0, syscall.ENOSPC
 }
 
+// useInode notes, before group g's inode i is taken, that its table is in
+// use up to there: Linux and e2fsck never look at the rest, which mke2fs
+// may have left unwritten. The block bitmap is set up with the inodes', as
+// Linux does.
+func (f *FS) useInode(g, i uint32) error {
+	if !f.sb.groupSums() {
+		return nil
+	}
+	if f.uninit(g, bgBlockUninit) {
+		if _, err := f.blockBitmap(g); err != nil {
+			return err
+		}
+		f.blocksChanged(g)
+	}
+	if per := f.sb.inodesPerGroup; i >= per-min(per, f.count(g, bgItableUnused)) {
+		f.setCount(g, bgItableUnused, per-i-1)
+	}
+	return nil
+}
+
 func (f *FS) freeInode(ino uint32, dir bool) error {
 	if dir {
 		f.dropIndex(ino) // W45-S03: the number may name another directory next
@@ -150,8 +144,7 @@ func (f *FS) freeInode(ino uint32, dir bool) error {
 	if ino < f.sb.firstIno || ino > f.sb.inodes {
 		return fmt.Errorf("freeing inode %d, reserved or past the volume", ino)
 	}
-	bmBlk := le.Uint32(f.gd(g)[bgInodeBitmap:])
-	bm, err := f.bitmap(bmBlk)
+	bm, err := f.inodeBitmap(g)
 	if err != nil {
 		return err
 	}
@@ -159,7 +152,7 @@ func (f *FS) freeInode(ino uint32, dir bool) error {
 		return fmt.Errorf("inode %d freed twice", ino)
 	}
 	bm[i/8] &^= 1 << (i % 8)
-	f.dirty[bmBlk] = true
+	f.inodesChanged(g)
 	f.add(g, bgFreeInodes, sFreeInodes, 1)
 	if dir {
 		f.add(g, bgUsedDirs, -1, -1)

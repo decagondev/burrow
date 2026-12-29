@@ -48,10 +48,11 @@ const (
 
 	readIncompat = incompatFiletype | incompatRecover | incompatMetaBG | incompatExtents | incompat64Bit |
 		incompatFlexBG | incompatCsumSeed | incompatLargeDir
-	writtenIncompat = incompatFiletype
-	writtenROCompat = roCompatSparseSuper | roCompatLargeFile
-	ext4Incompat    = readIncompat &^ (incompatFiletype | incompatRecover)
-	ext4ROCompat    = roCompatHugeFile | roCompatGDTCsum | roCompatDirNlink | roCompatExtraIsize |
+	writtenIncompat = incompatFiletype | incompatMetaBG | incompat64Bit | incompatFlexBG | incompatCsumSeed
+	writtenROCompat = roCompatSparseSuper | roCompatLargeFile | roCompatHugeFile | roCompatGDTCsum |
+		roCompatDirNlink | roCompatExtraIsize | roCompatMetadataCsum
+	ext4Incompat = readIncompat &^ (incompatFiletype | incompatRecover)
+	ext4ROCompat = roCompatHugeFile | roCompatGDTCsum | roCompatDirNlink | roCompatExtraIsize |
 		roCompatMetadataCsum | roCompatOrphans
 )
 

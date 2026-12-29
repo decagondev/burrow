@@ -44,10 +44,18 @@ Done (2026-12-29):
 - Refused with the reason: a damaged journal, one on another disk, fast commits, asynchronous commits without checksums.
 - Tests: transactions written by debugfs in eight formats (ext3, no sums, v2 and v3, 32 and 64 bits) with a revoked block, an escaped one and a last transaction without its commit, compared with `e2fsck`'s replay; our replay cut off at each of its writes; 400 flipped bits; `make ext4-interop`: Linux's driver stopped 48 times while three threads wrote (its shutdown call, which drops what is not on the disk yet, in place of killing the VM: more cuts in less time), 5,022 names as after `e2fsck -fy`. `make ext4-smoke`'s third disk has its newest file only in the journal.
 
-### [ ] W57-S03 Checksums and descriptors, written (E31.F02)
+### [x] W57-S03 Checksums and descriptors, written (E31.F02)
 - **What:** every checksum kept as metadata changes: superblock, descriptors (`crc16` and `crc32c`), bitmaps, inodes, directory blocks with their tail, extent and attribute blocks. Free counts of 32 bits, groups set up at their first use, `dir_nlink`, huge files. After this an ext3 volume and an ext4 one without extents can be written, still without a journal.
 - **A directory's index:** dropped at a change, as today, which ext4 allows; its blocks must then carry a leaf's tail.
 - **Proof:** the writing tests and the random operations on those volumes, `e2fsck -fn` after each.
+
+Done (2026-12-29):
+- Each kind of metadata is written in one place, which adds its sum: `putRawInode`, `putDirBlock` (`dirtail.go`), `putXattrBlock`, `writeGroups` (`groupwrite.go`: bitmaps and descriptors), `sealSuper`.
+- **A group never used** gets its bitmaps made at first use, and their count must agree with the descriptor's. **A bitmap whose sum is wrong is never used**: the write fails, reading goes on.
+- Only descriptors that changed are written now, each block to its place, with `meta_bg` too; before, the whole table went out at every sync.
+- A dropped index's blocks get a tail each. Directories count past 65,000 with `dir_nlink`; an inode's names stop there with `EMLINK` (before, the count could wrap).
+- **64-bit volumes are left for S04:** `mke2fs` makes none without extents. The code for them is here and tested then.
+- Tests: ten of ext2's writing tests on seven kinds of volume; four layouts filled until groups never used are; `e2fsck -fn` after each.
 
 ### [ ] W57-S04 Extents, written (E31.F02)
 - **What:** new files and directories get extents: added, joined with their neighbour, split, trimmed, the tree made deeper and shallower. Files with the old block map keep it. Allocation asks for runs instead of single blocks. `fallocate` gets real unwritten extents if it falls out cheaply; if not, it is written down for later.

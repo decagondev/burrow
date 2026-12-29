@@ -34,8 +34,8 @@ func (f *FS) recount() {
 	defer f.mu.Unlock()
 	var blocks, inodes uint32
 	for g := range f.sb.groups {
-		blocks += uint32(le.Uint16(f.gd(g)[bgFreeBlocks:]))
-		inodes += uint32(le.Uint16(f.gd(g)[bgFreeInodes:]))
+		blocks += f.count(g, bgFreeBlocks)
+		inodes += f.count(g, bgFreeInodes)
 	}
 	le.PutUint32(f.super[sFreeBlocks:], blocks)
 	le.PutUint32(f.super[sFreeInodes:], inodes)

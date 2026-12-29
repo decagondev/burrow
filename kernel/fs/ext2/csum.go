@@ -1,7 +1,7 @@
 package ext2
 
 // csum.go - the checksums of ext4's metadata, checked as it is read
-// (W57-S01): crc32c over a seed made from the volume's UUID (metadata_csum),
+// (W57-S01) and made as it is written (S03, the seal functions): crc32c over a seed made from the volume's UUID (metadata_csum),
 // or the older crc16 of the group descriptors alone (gdt_csum). What each
 // sum covers is written beside its function. A sum that does not match is
 // an error, never repaired or ignored. Pure functions over byte slices.
@@ -100,43 +100,70 @@ func (s *super) checkDesc(g uint32, d []byte) error {
 	return nil
 }
 
-// inodeSeed starts every sum that belongs to inode ino, whose bytes are b.
-func (s *super) inodeSeed(ino uint32, b []byte) uint32 {
-	return crc32c(crc32cLE(s.seed, ino), b[iGeneration:iGeneration+4])
+// sealSuper gives superblock b its sum, where the volume has them.
+func sealSuper(b []byte) {
+	if le.Uint32(b[sFeatureROCompat:])&roCompatMetadataCsum != 0 {
+		le.PutUint32(b[sChecksum:], crc32c(^uint32(0), b[:sChecksum]))
+	}
 }
 
-// checkInode checks inode b's sum: 32 bits where the inode has room for
-// the upper half, else 16.
-func (s *super) checkInode(seed uint32, b []byte) error {
-	if !s.hasCsum() {
-		return nil
-	}
+// inodeSeed starts every sum that belongs to inode ino of generation gen.
+func (s *super) inodeSeed(ino, gen uint32) uint32 {
+	return crc32cLE(crc32cLE(s.seed, ino), gen)
+}
+
+// inodeSum is inode b's sum and whether all 32 bits of it are kept: where
+// the inode has room for the upper half, else 16.
+func inodeSum(seed uint32, b []byte) (sum uint32, whole bool) {
 	zero := []byte{0, 0}
-	want, mask := uint32(le.Uint16(b[iChecksumLo:])), uint32(0xFFFF)
 	c := crc32c(crc32c(seed, b[:iChecksumLo]), zero)
 	c = crc32c(c, b[iChecksumLo+2:oldInodeSize])
 	if len(b) > oldInodeSize {
 		rest := b[oldInodeSize:]
 		if le.Uint16(b[iExtraIsize:]) >= iChecksumHi+2-oldInodeSize {
-			want |= uint32(le.Uint16(b[iChecksumHi:])) << 16
-			mask = ^uint32(0)
+			whole = true
 			c = crc32c(crc32c(c, b[oldInodeSize:iChecksumHi]), zero)
 			rest = b[iChecksumHi+2:]
 		}
 		c = crc32c(c, rest)
 	}
-	if c&mask != want {
+	return c, whole
+}
+
+func (s *super) checkInode(seed uint32, b []byte) error {
+	if !s.hasCsum() {
+		return nil
+	}
+	sum, whole := inodeSum(seed, b)
+	if uint16(sum) != le.Uint16(b[iChecksumLo:]) || whole && uint16(sum>>16) != le.Uint16(b[iChecksumHi:]) {
 		return errChecksum
 	}
 	return nil
+}
+
+func (s *super) sealInode(ino uint32, b []byte) {
+	if !s.hasCsum() {
+		return
+	}
+	sum, whole := inodeSum(s.inodeSeed(ino, le.Uint32(b[iGeneration:])), b)
+	le.PutUint16(b[iChecksumLo:], uint16(sum))
+	if whole {
+		le.PutUint16(b[iChecksumHi:], uint16(sum>>16))
+	}
+}
+
+// hasDirTail says whether directory block b ends in an entry for its sum.
+func hasDirTail(b []byte) bool {
+	t := len(b) - dirTailSize
+	return t >= 0 && le.Uint32(b[t:]) == 0 && le.Uint16(b[t+deRecLen:]) == dirTailSize &&
+		b[t+deNameLen] == 0 && b[t+deFileType] == dirTailType
 }
 
 // checkDirBlock checks a directory's block b by its tail. A block of its
 // index has none and is not checked: a linear reader takes no name from it.
 func (s *super) checkDirBlock(in *inode, b []byte) error {
 	t := len(b) - dirTailSize
-	if !s.hasCsum() || t < 0 || le.Uint32(b[t:]) != 0 || le.Uint16(b[t+deRecLen:]) != dirTailSize ||
-		b[t+deNameLen] != 0 || b[t+deFileType] != dirTailType {
+	if !s.hasCsum() || !hasDirTail(b) {
 		return nil
 	}
 	if crc32c(in.seed, b[:t]) != le.Uint32(b[t+dirTailCsum:]) {
@@ -150,10 +177,19 @@ func (s *super) checkXattrBlock(blk uint32, b []byte) error {
 	if !s.hasCsum() {
 		return nil
 	}
-	c := crc32c(crc32c(s.seed, le.AppendUint64(nil, uint64(blk))), b[:xhChecksum])
-	c = crc32c(crc32c(c, []byte{0, 0, 0, 0}), b[xhChecksum+4:])
-	if c != le.Uint32(b[xhChecksum:]) {
+	if s.xattrSum(blk, b) != le.Uint32(b[xhChecksum:]) {
 		return fmt.Errorf("the attribute block %d has %w", blk, errChecksum)
 	}
 	return nil
+}
+
+func (s *super) xattrSum(blk uint32, b []byte) uint32 {
+	c := crc32c(crc32c(s.seed, le.AppendUint64(nil, uint64(blk))), b[:xhChecksum])
+	return crc32c(crc32c(c, []byte{0, 0, 0, 0}), b[xhChecksum+4:])
+}
+
+func (s *super) sealXattrBlock(blk uint32, b []byte) {
+	if s.hasCsum() {
+		le.PutUint32(b[xhChecksum:], s.xattrSum(blk, b))
+	}
 }

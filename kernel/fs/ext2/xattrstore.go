@@ -29,7 +29,7 @@ func (f *FS) storeXattrs(in *inode, xs []xattr) error {
 		case had || fits:
 			clear(area) // empty, or every attribute goes to the block
 		}
-		if _, err := f.disk.WriteAt(area, f.inodeOffset(in.ino)+int64(start)); err != nil {
+		if err := f.putRawInode(in.ino, raw); err != nil {
 			return err
 		}
 		if fits {
@@ -55,8 +55,7 @@ func (f *FS) writeXattrBlock(in *inode, b []byte) error {
 			return err
 		}
 		if _, refs, err := decodeBlock(old); err == nil && refs <= 1 {
-			_, err := f.disk.WriteAt(b, int64(in.fileACL)*f.sb.blockSize)
-			return err
+			return f.putXattrBlock(b, in.fileACL)
 		}
 		if err := f.releaseXattrBlock(in); err != nil {
 			return err
@@ -66,7 +65,7 @@ func (f *FS) writeXattrBlock(in *inode, b []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.disk.WriteAt(b, int64(blk)*f.sb.blockSize); err != nil {
+	if err := f.putXattrBlock(b, blk); err != nil {
 		f.freeBlock(blk)
 		return err
 	}
@@ -74,6 +73,11 @@ func (f *FS) writeXattrBlock(in *inode, b []byte) error {
 	in.blocks512 += uint64(f.sb.blockSize / 512)
 	le.PutUint32(f.super[sFeatureCompat:], le.Uint32(f.super[sFeatureCompat:])|compatExtAttr)
 	return nil
+}
+
+func (f *FS) putXattrBlock(b []byte, blk uint32) error {
+	f.sb.sealXattrBlock(blk, b)
+	return f.putBlock(b, blk)
 }
 
 // releaseXattrBlock drops in's hold on its attribute block: the block's
@@ -89,7 +93,7 @@ func (f *FS) releaseXattrBlock(in *inode) error {
 	}
 	if _, refs, err := decodeBlock(b); err == nil && refs > 1 {
 		le.PutUint32(b[xhRefcount:], refs-1)
-		if _, err := f.disk.WriteAt(b, int64(blk)*f.sb.blockSize); err != nil {
+		if err := f.putXattrBlock(b, blk); err != nil {
 			return err
 		}
 	} else if err := f.freeBlock(blk); err != nil {

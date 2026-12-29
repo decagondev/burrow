@@ -36,6 +36,10 @@ func (f *FS) putInode(in *inode, fresh bool) error {
 	}
 	le.PutUint16(b[iLinks:], in.links)
 	le.PutUint32(b[iBlocks:], uint32(in.blocks512))
+	if f.sb.roCompat&roCompatHugeFile != 0 {
+		in.flags &^= hugeFileFlag // counted in 512 bytes, for which 48 bits do
+		le.PutUint16(b[iBlocksHigh:], uint16(in.blocks512>>32))
+	}
 	le.PutUint32(b[iFlags:], in.flags)
 	le.PutUint32(b[iFileACL:], in.fileACL) // W41-S02: the attribute block
 	for o, v := range map[int]uint32{iAtime: in.atime.s, iCtime: in.ctime.s, iMtime: in.mtime.s, iDtime: in.dtime} {
@@ -48,7 +52,13 @@ func (f *FS) putInode(in *inode, fresh bool) error {
 		}
 	}
 	copy(b[iBlock:], in.raw[:])
-	_, err := f.disk.WriteAt(b, off)
+	return f.putRawInode(in.ino, b)
+}
+
+// putRawInode writes inode ino's bytes b, with their sum.
+func (f *FS) putRawInode(ino uint32, b []byte) error {
+	f.sb.sealInode(ino, b)
+	_, err := f.disk.WriteAt(b, f.inodeOffset(ino))
 	return err
 }
 

@@ -59,13 +59,41 @@ func (f *FS) Link(oldname, newname string) error {
 		if _, err := f.child(dir, base); err == nil {
 			return fs.ErrExist
 		}
-		in.links++
+		if err := f.moreLinks(in); err != nil {
+			return err
+		}
 		in.ctime = f.stamp()
 		if err := f.putInode(in, false); err != nil {
 			return err
 		}
 		return f.addEntry(dir, base, in)
 	})
+}
+
+// maxHardLinks is what one inode's count may reach, as in Linux's driver.
+const maxHardLinks = 65000
+
+// moreLinks counts one more name of in, or one more directory in it. A
+// directory past the most there may be has the count 1, which says
+// "many" (dir_nlink), from then on.
+func (f *FS) moreLinks(in *inode) error {
+	switch {
+	case in.isDir() && in.links == 1:
+	case in.links < maxHardLinks:
+		in.links++
+	case in.isDir() && f.sb.roCompat&roCompatDirNlink != 0:
+		in.links = 1
+	default:
+		return syscall.EMLINK
+	}
+	return nil
+}
+
+// fewerLinks counts one directory less in dir.
+func fewerLinks(dir *inode) {
+	if dir.links > 2 {
+		dir.links--
+	}
 }
 
 // Lchown sets name's own owner and group, a link's included.

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,6 +107,7 @@ func image(t *testing.T, src string, opts ...string) string {
 	ext := "root_owner=0:0" // mke2fs keeps only its last -E: merge them
 	kind := "ext2"
 	args := []string{"-q", "-F", "-L", "BURROWTEST"}
+	opts = append(opts, blankOpts...)
 	for i := 0; i < len(opts); i++ {
 		if opts[i] == "-t" && i+1 < len(opts) { // W57-S01: ext3 and ext4
 			kind = opts[i+1]
@@ -183,7 +185,12 @@ func blank(t *testing.T, opts ...string) string {
 	}
 	mke2fs, e2fsck := tool(t, "mke2fs"), tool(t, "e2fsck")
 	img := filepath.Join(t.TempDir(), "w.img")
-	args := append([]string{"-q", "-F", "-t", "ext2", "-L", "WRITE", "-E", "root_owner=0:0", "-b", "1024", "-g", "2048", "-N", "2048"}, opts...)
+	kind := "ext2"
+	opts = append(opts, blankOpts...)
+	if i := slices.Index(opts, "-t"); i >= 0 { // mke2fs takes it once
+		kind, opts = opts[i+1], slices.Delete(slices.Clone(opts), i, i+2)
+	}
+	args := append([]string{"-q", "-F", "-t", kind, "-L", "WRITE", "-E", "root_owner=0:0", "-b", "1024", "-g", "2048", "-N", "2048"}, opts...)
 	run(t, mke2fs, append(args, "-d", src, img, "8M")...)
 	exec.Command(e2fsck, "-fyD", img).Run()
 	run(t, e2fsck, "-fn", img)

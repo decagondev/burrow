@@ -50,7 +50,7 @@ func (f *FS) inode(ino uint32) (*inode, error) {
 	}
 	var seed uint32
 	if f.sb.hasCsum() {
-		seed = f.sb.inodeSeed(ino, b)
+		seed = f.sb.inodeSeed(ino, le.Uint32(b[iGeneration:]))
 		if err := f.sb.checkInode(seed, b); err != nil {
 			return nil, fmt.Errorf("inode %d: %w", ino, err)
 		}

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S03: checksums and descriptors, written
+Did:       every checksum of ext4's metadata kept as it changes, groups set up at their first use, descriptors written one block at a time. ext2's own writing tests run on seven kinds of ext4 volume without extents.
+Surprise:  `mke2fs` makes no 64-bit volume without extents, so those wait for S04. Nothing stopped a file's count of names from wrapping at 65,536; it stops at 65,000 now.
+Learned:   Write each kind of metadata in one place, and its checksum cannot be forgotten.
+Next:      W57-S04, extents written.
+Links:     ADR-0021, WAVE-57-ext4.md
+
 ## 2026-12-29 — W57-S02: read a journal
 Did:       `kernel/fs/jbd2` reads what a crash left in Linux's journal; ext2's package lays it over the disk in memory, or replays it on an ext3 volume and frees its orphans. `ext4-interop` stops Linux's driver 48 times in the middle of its work.
 Surprise:  debugfs can write journals: revoked blocks, escaped ones, a transaction without its commit. Eight formats agreed with e2fsck's replay at the first run, and so did the 48 cuts.

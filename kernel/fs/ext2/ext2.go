@@ -40,6 +40,7 @@ type FS struct {
 	gdt     []byte            // the group descriptors as read, kept current
 	bitmaps map[uint32][]byte // bitmap blocks read so far, by block number
 	dirty   map[uint32]bool   // bitmap blocks changed since the last commit
+	touched map[uint32]bool   // groups whose descriptor changed since then
 	pending bool              // an operation since the last Sync (sync.go)
 	now     func() time.Time
 	cache   *pagecache.Cache // regular files read through it (W33-S01), or nil
@@ -101,7 +102,7 @@ func mount(r io.ReaderAt, disk Disk) (*FS, error) {
 	}
 	f := &FS{r: r, sb: sb, tables: tables, hasType: sb.incompat&incompatFiletype != 0, Label: sb.label,
 		ReadOnlyFeatures: !sb.writable(), Replayed: done, super: b, gdt: gdt,
-		bitmaps: map[uint32][]byte{}, dirty: map[uint32]bool{}, now: time.Now}
+		bitmaps: map[uint32][]byte{}, dirty: map[uint32]bool{}, touched: map[uint32]bool{}, now: time.Now}
 	root, err := f.inode(rootIno)
 	if err != nil || !root.isDir() {
 		return nil, fmt.Errorf("ext2: the root is not a directory (%v)", err)

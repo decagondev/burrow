@@ -54,7 +54,8 @@ func ftOf(in *inode) uint8 {
 	return ftReg
 }
 
-// dirBlock reads directory block i: its contents and where it lives.
+// dirBlock reads directory block i: its entries and where it lives. The
+// entry for its sum is not among them (dirtail.go).
 func (f *FS) dirBlock(dir *inode, i int64) ([]byte, uint32, error) {
 	blk, err := newBlockMap(f, dir).lookup(uint64(i))
 	if err != nil || blk == 0 {
@@ -63,6 +64,9 @@ func (f *FS) dirBlock(dir *inode, i int64) ([]byte, uint32, error) {
 	b := make([]byte, f.sb.blockSize)
 	if _, err = f.r.ReadAt(b, int64(blk)*f.sb.blockSize); err == nil {
 		err = f.sb.checkDirBlock(dir, b)
+	}
+	if err == nil {
+		b, err = f.sb.dirEntries(b)
 	}
 	return b, blk, err
 }
@@ -96,7 +100,7 @@ func (f *FS) addEntry(dir *inode, name string, in *inode) error {
 		if !placed {
 			continue
 		}
-		if err := f.putBlock(b, blk); err != nil {
+		if err := f.putDirBlock(dir, b, blk); err != nil {
 			f.dropIndex(dir.ino)
 			return err
 		}
@@ -147,13 +151,13 @@ func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 		return err
 	}
 	b := make([]byte, bs)
-	f.putEntry(b, in.ino, int(bs), name, ftOf(in))
-	if err := f.putBlock(b, blk); err != nil {
+	f.putEntry(b, in.ino, f.sb.dirRoom(), name, ftOf(in))
+	if err := f.putDirBlock(dir, b, blk); err != nil {
 		return err
 	}
 	dir.size += bs
 	dir.blocks512 += uint64(1+t.nTable) * uint64(bs/512)
-	x.room = append(x.room, int(bs)-recLen(len(name)))
+	x.room = append(x.room, f.sb.dirRoom()-recLen(len(name)))
 	x.add(f, name, in, dir.size/bs-1)
 	return f.touchDir(dir)
 }
@@ -186,7 +190,7 @@ func (f *FS) removeEntry(dir *inode, name string) error {
 			} else {
 				le.PutUint32(b[off+deInode:], 0)
 			}
-			if err := f.putBlock(b, blk); err != nil {
+			if err := f.putDirBlock(dir, b, blk); err != nil {
 				f.dropIndex(dir.ino)
 				return err
 			}
@@ -210,12 +214,14 @@ func (f *FS) setDotDot(dir *inode, parent uint32) error {
 		return fmt.Errorf("inode %d: no \"..\" where it belongs", dir.ino)
 	}
 	le.PutUint32(b[off+deInode:], parent)
-	return f.putBlock(b, blk)
+	return f.putDirBlock(dir, b, blk)
 }
 
 // touchDir marks dir changed (and no longer indexed) and writes it.
 func (f *FS) touchDir(dir *inode) error {
-	dir.flags &^= indexFlag
+	if err := f.dropHtree(dir); err != nil {
+		return err
+	}
 	dir.mtime = f.stamp()
 	dir.ctime = dir.mtime
 	return f.putInode(dir, false)

@@ -79,18 +79,20 @@ func (f *FS) move(sp *inode, sbase string, src, dp *inode, dbase string) error {
 	if err := mayAdd(dp); err != nil {
 		return err
 	}
-	moved := src.isDir() && dp != sp
+	moved, was := src.isDir() && dp != sp, dp.links
 	if moved {
-		dp.links++ // src's ".." will name it; addEntry writes dp
+		if err := f.moreLinks(dp); err != nil { // src's ".." will name it; addEntry writes dp
+			return err
+		}
 	}
 	if err := f.addEntry(dp, dbase, src); err != nil {
 		if moved {
-			dp.links--
+			dp.links = was
 		}
 		return err
 	}
 	if moved {
-		sp.links-- // removeEntry writes sp
+		fewerLinks(sp) // removeEntry writes sp
 		if err := f.setDotDot(src, dp.ino); err != nil {
 			return err
 		}

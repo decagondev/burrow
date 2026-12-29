@@ -205,9 +205,7 @@ func (o *overlay) writeOut(disk Disk, l journalLog, j *jbd2.Journal) error {
 		return err
 	}
 	le.PutUint32(sb[sFeatureIncompat:], le.Uint32(sb[sFeatureIncompat:])&^incompatRecover)
-	if le.Uint32(sb[sFeatureROCompat:])&roCompatMetadataCsum != 0 {
-		le.PutUint32(sb[sChecksum:], crc32c(^uint32(0), sb[:sChecksum]))
-	}
+	sealSuper(sb)
 	if _, err := disk.WriteAt(sb, superOffset); err != nil {
 		return err
 	}

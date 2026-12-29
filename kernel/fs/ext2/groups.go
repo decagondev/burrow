@@ -35,15 +35,10 @@ func (s *super) readDescs(read func(b []byte, off int64) error) (gdt []byte, tab
 	if err := read(gdt[:inRow], first*s.blockSize); err != nil {
 		return nil, nil, fmt.Errorf("ext2: group descriptors: %w", err)
 	}
-	perBlock := uint32(s.blockSize / s.descSize)
-	for off := inRow; off < size; off += s.blockSize { // each block of them in the first group it describes
-		g := uint32(off/s.blockSize) * perBlock
-		blk := int64(s.firstDataBlock) + int64(g)*int64(s.blocksPerGroup)
-		if s.hasSuper(g) {
-			blk++
-		}
-		if err := read(gdt[off:min(off+s.blockSize, size)], blk*s.blockSize); err != nil {
-			return nil, nil, fmt.Errorf("ext2: group descriptors from group %d: %w", g, err)
+	for off := inRow; off < size; off += s.blockSize {
+		i := off / s.blockSize
+		if err := read(gdt[off:min(off+s.blockSize, size)], s.descBlock(i)*s.blockSize); err != nil {
+			return nil, nil, fmt.Errorf("ext2: block %d of the group descriptors: %w", i, err)
 		}
 	}
 	itable := (int64(s.inodesPerGroup)*s.inodeSize + s.blockSize - 1) / s.blockSize
@@ -62,6 +57,20 @@ func (s *super) readDescs(read func(b []byte, off int64) error) (gdt []byte, tab
 		tables = append(tables, blk*s.blockSize)
 	}
 	return gdt, tables, nil
+}
+
+// descBlock is the disk block with block i of the descriptors: in a row
+// after the superblock, or with meta_bg in the first group it describes.
+func (s *super) descBlock(i int64) int64 {
+	if s.incompat&incompatMetaBG == 0 || i < int64(s.firstMetaBG) {
+		return int64(s.firstDataBlock) + 1 + i
+	}
+	g := i * (s.blockSize / s.descSize)
+	blk := int64(s.firstDataBlock) + g*int64(s.blocksPerGroup)
+	if s.hasSuper(uint32(g)) {
+		blk++
+	}
+	return blk
 }
 
 // hasSuper says whether group g starts with a copy of the superblock.

@@ -50,16 +50,11 @@ func (f *FS) Writable() bool { return f.disk != nil && !f.ReadOnlyFeatures }
 // commit writes what Sync held back: the changed bitmaps, the group
 // descriptors and the superblock, then flushes the disk. f.mu is held.
 func (f *FS) commit() error {
-	for blk := range f.dirty {
-		if _, err := f.disk.WriteAt(f.bitmaps[blk], int64(blk)*f.sb.blockSize); err != nil {
-			return err
-		}
-		delete(f.dirty, blk)
-	}
-	if _, err := f.disk.WriteAt(f.gdt, int64(f.sb.firstDataBlock+1)*f.sb.blockSize); err != nil {
+	if err := f.writeGroups(); err != nil {
 		return err
 	}
 	le.PutUint32(f.super[sWtime:], f.stamp().s)
+	sealSuper(f.super)
 	if _, err := f.disk.WriteAt(f.super, superOffset); err != nil {
 		return err
 	}
@@ -124,7 +119,7 @@ func (f *FS) create(dir *inode, base string, typ uint16, n fsattr.New, fill func
 		return err
 	}
 	t := etimeOf(n.Mtime)
-	in := &inode{ino: ino, mode: typ | unixMode(n.Mode), uid: n.UID, gid: n.GID, links: 1, atime: t, ctime: f.stamp(), mtime: t}
+	in := &inode{seed: f.sb.inodeSeed(ino, 0), ino: ino, mode: typ | unixMode(n.Mode), uid: n.UID, gid: n.GID, links: 1, atime: t, ctime: f.stamp(), mtime: t}
 	if fill != nil {
 		err = fill(in)
 	}
@@ -185,13 +180,16 @@ func (f *FS) MkdirAs(name string, n fsattr.New) error {
 		if err != nil {
 			return err
 		}
-		dir.links++
+		was := dir.links
+		if err := f.moreLinks(dir); err != nil {
+			return err
+		}
 		err = f.create(dir, base, modeDir, n, func(in *inode) error {
 			in.links = 2
 			return f.initDir(in, dir.ino)
 		})
 		if err != nil {
-			dir.links--
+			dir.links = was
 		}
 		return err
 	})
@@ -208,8 +206,8 @@ func (f *FS) initDir(in *inode, parent uint32) error {
 	}
 	b := make([]byte, bs)
 	f.putEntry(b, in.ino, recLen(1), ".", ftDir)
-	f.putEntry(b[recLen(1):], parent, int(bs)-recLen(1), "..", ftDir)
-	if err := f.putBlock(b, blk); err != nil {
+	f.putEntry(b[recLen(1):], parent, f.sb.dirRoom()-recLen(1), "..", ftDir)
+	if err := f.putDirBlock(in, b, blk); err != nil {
 		t.undo()
 		return err
 	}
@@ -268,7 +266,7 @@ func (f *FS) unlink(dir *inode, base string, in *inode) error {
 		if len(ents) > 0 {
 			return syscall.ENOTEMPTY
 		}
-		dir.links-- // its ".."; removeEntry writes dir
+		fewerLinks(dir) // its ".."; removeEntry writes dir
 		in.links = 1
 	}
 	if err := f.removeEntry(dir, base); err != nil {
