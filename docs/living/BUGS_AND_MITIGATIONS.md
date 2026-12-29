@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0289: a user could not write to a FAT or exFAT stick
+- **Found:** 2026-12-29, W56-S09, planning the demo: a letter saved to a stick from the desktop.
+- **Cause:** these file systems keep no owners, so root owns every file. On Linux the one who mounts names the owner (`mount -o uid=1000`); Burrow's `mount` took `uid=`, `gid=`, `umask=`, `fmask=` and `dmask=` for `vfat` and `exfat` and ignored them without a word.
+- **Fix:** the options work, and `/proc/mounts` shows them (`kernel/fsattr/owned.go`; `As` in `fs/exfat` and `fs/fat`). They belong to the mount: the same volume mounted elsewhere without them is still root's. A value that is no number is `EINVAL`.
+- **Regression:** `TestBUG0289ParseOwned`, `TestBUG0289OwnedInfo`, `TestBUG0289OwnedVolume` (FAT and exFAT); `make exfat-smoke`.
+- **Lesson:** an option accepted and ignored is worse than one refused: nothing says why the write fails later.
+
 ### BUG-0288: `epoll_wait` refused to wait for more than 1024 events
 - **Found:** 2026-12-29, W56-S07. cupsd shut itself down after a few seconds: "cupsdDoSelect() failed - Bad address".
 - **Cause:** `epollWait` answered `-EINVAL` for a `maxevents` above 1024, a number of our own. Linux's limit is only that the bytes fit an int. cupsd asks for as many events as it may have descriptors (4096 here); refused, it fell back to `poll` with a list it had never filled in, which is where the message came from.

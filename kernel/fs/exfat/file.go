@@ -83,6 +83,7 @@ func (f *FS) Open(name string) (fs.File, error) {
 
 // handle is one open file, for reading (file) or in place (blockFile).
 type handle struct {
+	own  *fsattr.Owned // BUG-0289: as mount(2) named them, nil for root's
 	f    *FS
 	n    *node
 	once sync.Once
@@ -97,7 +98,7 @@ func (h *handle) Close() (err error) {
 func (h *handle) Stat() (fs.FileInfo, error) {
 	h.f.mu.Lock()
 	defer h.f.mu.Unlock()
-	return h.f.info(h.n), nil
+	return shown(h.f.info(h.n), h.own), nil
 }
 
 // view is a file's clusters at one moment, the page cache's source.
@@ -204,6 +205,7 @@ func (h *file) Seek(offset int64, whence int) (int64, error) {
 
 // dir is an open directory.
 type dir struct {
+	own    *fsattr.Owned
 	f      *FS
 	n      *node
 	once   sync.Once
@@ -220,7 +222,7 @@ func (d *dir) Close() (err error) {
 func (d *dir) Stat() (fs.FileInfo, error) {
 	d.f.mu.Lock()
 	defer d.f.mu.Unlock()
-	return d.f.info(d.n), nil
+	return shown(d.f.info(d.n), d.own), nil
 }
 
 func (d *dir) Read([]byte) (int, error) { return 0, pathErr("read", d.n.name, fs.ErrInvalid) }
@@ -237,7 +239,7 @@ func (d *dir) list() error {
 		return err
 	}
 	for _, n := range st.ents {
-		d.ents = append(d.ents, fs.FileInfoToDirEntry(d.f.info(n)))
+		d.ents = append(d.ents, fs.FileInfoToDirEntry(shown(d.f.info(n), d.own)))
 	}
 	return nil
 }

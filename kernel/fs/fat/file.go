@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"time"
 
+	"burrow/kernel/fsattr"
 	"burrow/kernel/pagecache"
 )
 
@@ -29,6 +30,7 @@ func (i fileInfo) Mode() fs.FileMode {
 
 // file reads through the cluster chain it resolved at Open.
 type file struct {
+	own      *fsattr.Owned // BUG-0289: as mount(2) named them, nil for root's
 	fsys     *FS
 	e        *entry
 	clusters []uint32
@@ -36,7 +38,7 @@ type file struct {
 	gen      pagecache.Gen // the volume's generation in the page cache at open (W33-S01)
 }
 
-func (f *file) Stat() (fs.FileInfo, error) { return f.e.info(), nil }
+func (f *file) Stat() (fs.FileInfo, error) { return shown(f.e.info(), f.own), nil }
 func (f *file) Close() error               { return nil }
 
 func (f *file) Read(p []byte) (int, error) {
@@ -129,12 +131,13 @@ func (f *file) Seek(offset int64, whence int) (int64, error) {
 }
 
 type dir struct {
+	own  *fsattr.Owned // BUG-0289: as mount(2) named them, nil for root's
 	e    *entry
 	ents []*entry
 	next int
 }
 
-func (d *dir) Stat() (fs.FileInfo, error) { return d.e.info(), nil }
+func (d *dir) Stat() (fs.FileInfo, error) { return shown(d.e.info(), d.own), nil }
 func (d *dir) Close() error               { return nil }
 func (d *dir) Read([]byte) (int, error) {
 	return 0, &fs.PathError{Op: "read", Path: d.e.name, Err: fs.ErrInvalid}
@@ -151,7 +154,7 @@ func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
 	}
 	out := make([]fs.DirEntry, n)
 	for i, e := range left[:n] {
-		out[i] = fs.FileInfoToDirEntry(e.info())
+		out[i] = fs.FileInfoToDirEntry(shown(e.info(), d.own))
 	}
 	d.next += n
 	return out, nil

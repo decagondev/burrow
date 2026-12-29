@@ -18,6 +18,7 @@ import (
 	"syscall"
 
 	"burrow/kernel/fs/memfs"
+	"burrow/kernel/fsattr"
 	"burrow/kernel/proc"
 	"burrow/kernel/procfs"
 )
@@ -116,7 +117,7 @@ func (v volume) mountName() string {
 
 // volumeMaker opens a data volume named by source as kind.
 func (k *kernel) volumeMaker(kind string) proc.FSMaker {
-	return func(source, _ string, _ *proc.Process) (fs.FS, error) {
+	return func(source, data string, _ *proc.Process) (fs.FS, error) {
 		name, _ := strings.CutPrefix(source, "/dev/")
 		for _, v := range dataVolumes(k.log.With("block").Warnf) {
 			if v.name != name {
@@ -131,8 +132,22 @@ func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 			if err != nil {
 				return nil, err
 			}
-			return vol.fsys, nil
+			return ownedVolume(vol.fsys, data)
 		}
 		return nil, syscall.ENOTBLK
 	}
+}
+
+// ownedVolume is fsys with the owners mount's options name (BUG-0289), on a
+// volume that keeps none; ext2 has its own, and NTFS is only read.
+func ownedVolume(fsys fs.FS, data string) (fs.FS, error) {
+	v, isOwnable := fsys.(fsattr.Ownable)
+	if !isOwnable {
+		return fsys, nil
+	}
+	o, err := fsattr.ParseOwned(data, fsattr.PlainOwned)
+	if err != nil || o == fsattr.PlainOwned {
+		return fsys, err
+	}
+	return v.As(o), nil
 }

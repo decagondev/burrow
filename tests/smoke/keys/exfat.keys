@@ -59,6 +59,10 @@ wait #
 type mount -t exfat /dev/ubc /tmp/card; cat /tmp/card/hello.txt; umount /tmp/card; echo th''ird
 key ret
 wait third
+# BUG-0289: a user's card
+type mount -t exfat -o uid=1000,umask=077 /dev/ubc /tmp/card; grep card /proc/mounts; busybox stat -c '%u %a own''ed' /tmp/card/hello.txt; umount /tmp/card
+key ret
+wait 1000 700 owned
 type sync; exit
 key ret
 wait burrow>
