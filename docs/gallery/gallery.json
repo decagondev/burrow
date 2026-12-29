@@ -4691,13 +4691,13 @@
       "wave": "W56",
       "wave_title": "Everyday pieces",
       "wave_file": "docs/04-plan/waves/WAVE-56-everyday-pieces.md",
-      "slice": null,
-      "slice_label": null,
-      "slice_title": null,
-      "slice_link": null,
-      "commit": null,
-      "date": null,
-      "subject": null
+      "slice": "W56-S09",
+      "slice_label": "W56-S09",
+      "slice_title": "W56-S09 M56",
+      "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s09-m56",
+      "commit": "13af38a",
+      "date": "2026-12-29",
+      "subject": "W56-S09: M56, the everyday demo, and the wave's docs"
     },
     {
       "name": "everyday-print",
@@ -4714,13 +4714,13 @@
       "wave": "W56",
       "wave_title": "Everyday pieces",
       "wave_file": "docs/04-plan/waves/WAVE-56-everyday-pieces.md",
-      "slice": null,
-      "slice_label": null,
-      "slice_title": null,
-      "slice_link": null,
-      "commit": null,
-      "date": null,
-      "subject": null
+      "slice": "W56-S09",
+      "slice_label": "W56-S09",
+      "slice_title": "W56-S09 M56",
+      "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s09-m56",
+      "commit": "13af38a",
+      "date": "2026-12-29",
+      "subject": "W56-S09: M56, the everyday demo, and the wave's docs"
     }
   ]
 }
