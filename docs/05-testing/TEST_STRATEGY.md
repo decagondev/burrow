@@ -24,6 +24,7 @@ flowchart TB
 | ktest (W5+) | `make ktest` | QEMU, one image per suite | ~0.5 s per suite | `tests/ktest/trap.txt` |
 | Go boot (W6+) | `make go-smoke` | QEMU, `build/go.img` | ~10 s | `boot_to_go.txt`: hello, `kernel/selftest`, drivers, then the console typed into by `tests/smoke/keys/boot_to_go.keys` (QEMU monitor `sendkey`, `tests/smoke/sendkeys.py`) until `poweroff` |
 | FAT interop (W8+) | `make fat-interop` | host: `fsck.fat`, `mkfs.fat`, mtools | seconds | our FAT32 images vs Linux's tools, both ways; skips if they are missing |
+| exFAT interop (W56+) | `make exfat-interop` | host: `fsck.exfat`, `mkfs.exfat`, Linux's driver (sudo, or `vng` with a kernel in `/boot`) | ~40 s | the kernel's exFAT vs exfatprogs and Linux, both ways; skips without exfatprogs, says when Linux's driver was not tried |
 | hostsim (W7+) | `go test ./hostsim` (part of `make test-go`) | host, simulated 8042/16550/IRQ lines | <1 s | the driver stack and console without QEMU; `make hostsim` runs it interactively |
 | Census (W6+) | `make census` | host strace | seconds | Go upgrade adds a syscall (`tests/regression/census.sh`) |
 | Memory (W14+) | `make mem-smoke` | QEMU, `build/go.img` on a 2 GiB guest | ~2.5 min | `mem.txt`: `syslat` (BUG-0014), 1.5 GiB touched and checked, a program killed for running out of memory, and the memory back afterwards |

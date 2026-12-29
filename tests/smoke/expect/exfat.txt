@@ -1,0 +1,24 @@
+# Ordered markers of make exfat-smoke (W56-S03; tests/smoke/keys/exfat.keys):
+# go-busybox.img with two exFAT cards on usb-storage. Append-only.
+[exfat] INFO: uba: exFAT volume "CARD" mounted at /mnt (read-write)
+[exfat] ERROR: ubb: volume "CARD" is on uba too: not mounted twice
+burrow> run /bin/busybox sh
+ready
+exfat (rw
+in the summer
+4831838216
+the end
+film-end
+the end
+and more
+film-grown
+cmp=0
+9
+names-done
+No such file or directory
+old-gone
+Invalid argument
+mount=0
+hello from the second card
+umount=0
+burrow> poweroff

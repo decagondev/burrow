@@ -1,0 +1,48 @@
+# Two exFAT cards on USB (make exfat-smoke, W56-S03), both labelled CARD:
+# the first is mounted at /mnt, the second left alone (two disks of one
+# name) and mounted by mount -t exfat. busybox reads a photo folder with
+# names no ASCII font spells and the end of a file past 4 GiB, appends to
+# it, copies, renames and removes; the host's fsck.exfat and mkexfat read
+# both cards after.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type export PATH=/bin; for i in ls cat dd cp mv rm cmp mkdir mount umount df sync tail wc grep; do alias $i="busybox $i"; done; echo re''ady
+key ret
+wait ready
+type mount | grep mnt
+key ret
+wait exfat (rw
+type cat /mnt/DCIM/*/n*
+key ret
+wait in the summer
+type ls -l /mnt/film.mov
+key ret
+wait 4831838216
+type dd if=/mnt/film.mov bs=1M skip=4608 2>/dev/null; echo film-e''nd
+key ret
+wait film-end
+type echo and more >> /mnt/film.mov; dd if=/mnt/FILM.MOV bs=1M skip=4608 2>/dev/null; echo film-gr''own
+key ret
+wait film-grown
+type mkdir /mnt/new; cp /bin/busybox /mnt/new/bb; cmp /bin/busybox /mnt/new/bb; echo cmp''=$?
+key ret
+wait cmp=0
+type for i in 1 2 3 4 5 6 7 8 9; do echo $i > "/mnt/new/a file with a longer name $i"; done; rm /mnt/new/*3; mv /mnt/new/*4 /mnt/moved; ls /mnt/new | wc -l; echo names''-done
+key ret
+wait names-done
+type rm -r /mnt/old; ls /mnt/old; echo old''-gone
+key ret
+wait old-gone
+type mkdir /tmp/card; mount -t vfat /dev/ubb /tmp/card; mount -t exfat /dev/ubb /tmp/card; echo mou''nt=$?
+key ret
+wait mount=0
+type cat /tmp/card/hello.txt; cp -r /mnt/DCIM /tmp/card/; df /tmp/card | tail -n 1; umount /tmp/card; echo umou''nt=$?
+key ret
+wait umount=0
+type sync; exit
+key ret
+wait burrow>
+type poweroff
+key ret

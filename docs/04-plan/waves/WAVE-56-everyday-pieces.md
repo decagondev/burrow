@@ -1,4 +1,4 @@
-# W56 Everyday pieces  (M56)  — status: in progress (S01, S02 done)
+# W56 Everyday pieces  (M56)  — status: in progress (S01 to S03 done)
 
 Goal: five everyday things a desktop is expected to do and Burrow does not: show any text and emoji and type on any keyboard, open today's USB sticks and Windows disks, join a private network, be reached from another machine, and print.
 
@@ -50,10 +50,19 @@ Done (2026-12-28):
 
 ## Disks (E61)
 
-### [ ] W56-S03 exFAT, read and write (E61.F01)
+### [x] W56-S03 exFAT, read and write (E61.F01)
 - **What:** `kernel/fs/exfat`: the allocation bitmap, the up-case table, directory entry sets with their checksums, and files whose clusters are in one run or chained by the FAT. Mounted at boot by label and by `mount -t exfat`; files past 4 GiB.
 - **Write order:** data, then bitmap, then the entry set, so a cut in the power loses space at worst; the volume's dirty flag is set while there is something to write.
 - **Proof:** `fstest`, an `exfat-interop` check both ways against exfatprogs (`mkfs.exfat`, `fsck.exfat` clean after our writes), a power-cut test as ext2's, and a stick in QEMU's xHCI.
+
+Done (2026-12-29):
+- `kernel/fs/exfat`, about 2,000 lines. A volume is found by its boot sector, on a whole disk or a partition, and mounted by its label like FAT32 and ext2, or with `mount -t exfat`. Names are matched through the volume's own up-case table; times are kept in UTC; everything is root's and 0755, as on FAT.
+- **Files are written in place** (`fsattr.BlockFile`, as ext2's), so a file past 4 GiB costs no memory. exFAT has no holes: a file made longer has all its clusters at once and reads as zeros past what was written.
+- **A file open when it is removed** stays readable and writable until it is closed.
+- **The order on the disk** is the data, the FAT chain, the bitmap, then the entry set. A new content goes to new clusters, so after a cut a file holds the old or the new. A file's entry and its stream entry are always put in one sector, which a disk writes whole; a set another system laid across two is moved before it is changed.
+- **The dirty flag** is set at the first write and cleared at the next sync, at most five seconds later. A volume found dirty is mounted, named in the log, and keeps its flag: only `fsck.exfat` clears it. After a failed write the volume takes no more.
+- **Limits:** a volume with two FATs (TexFAT) is read only; Burrow has no `mkfs.exfat` or `fsck.exfat` of its own; the order of writes is what the disk is given, without a flush in between.
+- **Tests:** `TestPowerCut` cuts after every sector of 55 changes, 561 cuts in two cluster sizes; at each the volume is whole but for lost space, and `fsck.exfat -y` puts it right with every file as it was (one cut between a file's entry and its chain adds at most a cluster of padding at its end). `TestRandom` runs exFAT and memfs side by side. `TestDamagedVolumes` mounts 400 damaged volumes. `make exfat-interop`: volumes of `mkfs.exfat` in three cluster sizes, and Linux 6.12's own driver reading our files and writing ones we read and change. `make exfat-smoke`: two cards on USB, one of 6 GiB with a film past 4 GiB, `fsck.exfat` clean after.
 
 ### [ ] W56-S04 NTFS, read only (E61.F02)
 - **What:** `kernel/fs/ntfs`: the MFT with its fixups, attributes held inside a record and outside, attribute lists, run lists, sparse and LZNT1-compressed files, and directories' B+ trees. Encrypted files and BitLocker volumes are refused with an error that says so. It never writes: no code path does.

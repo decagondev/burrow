@@ -5,11 +5,11 @@ package main
 // mounttypes.go - the kinds of file system mount(2) may make (W39-S01):
 // tmpfs (a memfs; mode= sets its root's mode, 1777 by default as Linux's;
 // size= is accepted and not enforced), proc (procfs over the processes
-// again), sysfs (the boot's /sys tree again) and ext2 or vfat on a data
+// again), sysfs (the boot's /sys tree again) and ext2, vfat or exfat on a data
 // volume the boot left unmounted, named as /dev/<name> (vdb, sdb1, ...),
 // and overlay (W41-S03, overlaymount.go).
 // Never opens a volume twice: one the boot or an earlier mount(2) holds is
-// EBUSY, since two ext2 or FAT instances on one disk would each overwrite
+// EBUSY, since two instances of a file system on one disk would each overwrite
 // the other's metadata. Docs: docs/04-plan/waves/WAVE-39-jails.md.
 
 import (
@@ -62,7 +62,7 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	k.procs.AddFSType("cgroup2", func(_, _ string, by *proc.Process) (fs.FS, error) { // W39-S04: from by's cgroup namespace
 		return by.CgroupFS(), nil
 	})
-	for _, kind := range []string{"ext2", "vfat"} {
+	for _, kind := range []string{"ext2", "vfat", "exfat"} {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
 	}
 	k.procs.AddFSType("overlay", makeOverlay) // W41-S03 (overlaymount.go)
@@ -125,6 +125,14 @@ func tmpfsMode(data string) fs.FileMode {
 	return mode
 }
 
+// mountName is the kind mount(2) calls the volume's: Linux's.
+func (v volume) mountName() string {
+	if v.kind == "fat32" {
+		return "vfat"
+	}
+	return v.kind
+}
+
 // volumeMaker opens a data volume named by source as kind.
 func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 	return func(source, _ string, _ *proc.Process) (fs.FS, error) {
@@ -137,8 +145,8 @@ func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 				return nil, syscall.EBUSY
 			}
 			vol, err := openVolume(v.dev)
-			if err == nil && kind == "vfat" != (vol.kind == "fat32") {
-				err = syscall.EINVAL // the volume holds the other kind
+			if err == nil && vol.mountName() != kind {
+				err = syscall.EINVAL // the volume holds another kind
 			}
 			if err != nil {
 				heldVolumes.Lock()

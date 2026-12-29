@@ -30,7 +30,7 @@ import parskip
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAR = os.path.join(ROOT, 'build', 'par')
 TIMES = os.path.join(PAR, 'times.json')
-SERIAL = ['test-unit', 'census', 'fat-interop', 'ext2-interop', 'uefi-interop']
+SERIAL = ['test-unit', 'census', 'fat-interop', 'ext2-interop', 'exfat-interop', 'uefi-interop']
 PASSES = os.path.join(PAR, 'passes.json')
 PORT_FIRST, PORT_BLOCK = 20000, 100
 # Seconds when no run was timed yet: the sums of each target's smoke timeouts

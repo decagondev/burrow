@@ -14,6 +14,15 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W56-S03: exFAT
+Did:       Reading and writing exFAT, the format of cameras' cards and of sticks past 32 GiB, at boot and with `mount -t exfat`, files past 4 GiB included.
+Surprise:  The driver was quick to get right and its checks were not. exfatprogs makes and judges volumes but puts no files on one, and exfat-fuse mounts only for real root. A stock Linux kernel in a VM of eight seconds does it, and is the better judge.
+           A cut between a file's entry and its chain leaves nothing lost, but `fsck.exfat` then gives the file up to a cluster of padding. Linux's driver writes in the same order.
+Learned:   Cutting the power after every sector instead of at a few moments costs a few seconds and leaves no moment to argue about.
+Suite:     not the whole one: `exfat-interop`, `exfat-smoke` and the disk smokes, 14 jobs on four CPUs and one, all passed.
+Next:      BUG-0286, a volume that cannot be mounted twice; then W56-S04, NTFS.
+Links:     WAVE-56-everyday-pieces.md, PIT-228
+
 ## 2026-12-28 — W56-S02: keyboard layouts and accents
 Did:       One table for what the console's keys type and what programs read of it, about 400 layouts made from X's own, dead keys and Compose, letters for Latin, Greek and Cyrillic in the console's font, erasing by whole characters.
 Surprise:  The font was more work than the keys. With accents over them, capitals shrink to the height of the small letters, and Ö and ö came out the same; a test that no two letters look alike found 20 such pairs.

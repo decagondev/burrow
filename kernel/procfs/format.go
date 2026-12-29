@@ -108,7 +108,7 @@ var kernelFiles = []struct {
 }
 
 // the kinds of file system the VFS mounts (the mount table's names)
-const filesystems = "nodev\ttarfs\nnodev\tramfs\nnodev\tdevfs\nnodev\tproc\n\tfat32\n\text2\n"
+const filesystems = "nodev\ttarfs\nnodev\tramfs\nnodev\tdevfs\nnodev\tproc\n\tfat32\n\text2\n\texfat\n"
 
 // auxv is the vector as Linux's /proc/<pid>/auxv gives it: each word in
 // the machine's order, (type, value) pairs ending with AT_NULL's.

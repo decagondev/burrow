@@ -12,6 +12,7 @@ import (
 
 	"burrow/kernel/block"
 	"burrow/kernel/block/gpt"
+	"burrow/kernel/fs/exfat"
 	"burrow/kernel/fs/ext2"
 	"burrow/kernel/fs/fat"
 	"burrow/kernel/fs/memfs"
@@ -143,7 +144,8 @@ const (
 	ext2DirtyBytes = 4 << 20
 )
 
-// openVolume mounts what d holds: ext2 when its superblock says so, else FAT32.
+// openVolume mounts what d holds: ext2 when its superblock says so, exFAT
+// when its boot sector does (W56-S03), else FAT32.
 func openVolume(d block.Device) (volume, error) {
 	r := block.ReaderAt(d)
 	if ext2.Probe(r) {
@@ -165,6 +167,9 @@ func openVolume(d block.Device) (volume, error) {
 		}
 		return volume{fsys: e, label: e.Label, mode: mode, kind: "ext2", shown: "ext2"}, nil
 	}
+	if exfat.Probe(r) {
+		return openExfat(d, r)
+	}
 	var fsys *fat.FS
 	var err error
 	mode := "read-only"
@@ -180,10 +185,36 @@ func openVolume(d block.Device) (volume, error) {
 	return volume{fsys: fsys, label: fsys.Label, mode: mode, kind: "fat32", shown: "FAT32"}, nil
 }
 
+// openExfat mounts an exFAT volume. Its writes go straight to the disk:
+// their order is what a cut in the power leaves whole.
+func openExfat(d block.Device, r io.ReaderAt) (volume, error) {
+	var f *exfat.FS
+	var err error
+	if w, isW := d.(block.Writer); isW {
+		f, err = exfat.MountRW(fatDisk{r, block.WriterAt(w), w})
+	} else {
+		f, err = exfat.Mount(r)
+	}
+	if err != nil {
+		return volume{}, err
+	}
+	mode := "read-write"
+	if f.ReadOnly() {
+		mode = "read-only"
+	}
+	if f.Unclean() {
+		mode += ", not unmounted cleanly last time: fsck.exfat can check it"
+	}
+	return volume{fsys: f, label: f.Label, mode: mode, kind: "exfat", shown: "exFAT"}, nil
+}
+
 func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen map[string]string) {
 	log := base.With("fat")
-	if ext2.Probe(block.ReaderAt(d)) {
+	switch r := block.ReaderAt(d); {
+	case ext2.Probe(r):
 		log = base.With("ext2")
+	case exfat.Probe(r):
+		log = base.With("exfat")
 	}
 	v, err := openVolume(d)
 	if err != nil {
@@ -252,7 +283,7 @@ func readEnv(fsys fs.FS, name string) []string {
 }
 
 // fatDisk is a block.Writer as the Disk a writable mount needs (fat.Disk,
-// and ext2.Disk since W19-S02).
+// ext2.Disk since W19-S02, exfat.Disk since W56-S03).
 type fatDisk struct {
 	io.ReaderAt
 	io.WriterAt

@@ -20,6 +20,7 @@ import (
 	"burrow/kernel/block"
 	"burrow/kernel/block/gpt"
 	"burrow/kernel/block/part"
+	"burrow/kernel/fs/exfat"
 	"burrow/kernel/fs/ext2"
 	"burrow/kernel/fs/fat"
 )
@@ -80,10 +81,10 @@ func bootDisk() (string, block.Device) {
 	return "", nil
 }
 
-// hasFileSystem says whether a whole disk holds ext2 or FAT itself.
+// hasFileSystem says whether a whole disk holds ext2, exFAT or FAT itself.
 func hasFileSystem(d block.Device) bool {
 	r := block.ReaderAt(d)
-	if ext2.Probe(r) {
+	if ext2.Probe(r) || exfat.Probe(r) {
 		return true
 	}
 	_, err := fat.Mount(r)
