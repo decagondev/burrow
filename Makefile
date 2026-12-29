@@ -1646,7 +1646,8 @@ scrollback-smoke-run: $(BUILD)/go-busybox.img
 EXFAT_CARD = $(OUT)/exfat-card
 EXFAT_DRIVES = -device qemu-xhci,id=xhci \
 	-drive file=$(EXFAT_CARD)1.img,format=raw,if=none,id=card1 -device usb-storage,bus=xhci.0,port=1,drive=card1 \
-	-drive file=$(EXFAT_CARD)2.img,format=raw,if=none,id=card2 -device usb-storage,bus=xhci.0,port=2,drive=card2
+	-drive file=$(EXFAT_CARD)2.img,format=raw,if=none,id=card2 -device usb-storage,bus=xhci.0,port=2,drive=card2,id=stick2 \
+	-drive file=$(EXFAT_CARD)3.img,format=raw,if=none,id=card3
 $(BUILD)/mkexfat: $(wildcard kernel/fs/exfat/*.go kernel/cmd/mkexfat/*.go) | $(BUILD)
 	cd kernel && $(GO) build -o ../$@ ./cmd/mkexfat
 exfat-smoke:
@@ -1657,7 +1658,7 @@ exfat-smoke-run: $(BUILD)/go-busybox.img $(BUILD)/mkexfat
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(EXFAT_DRIVES)" \
 		tests/smoke/smoke.sh $(BUILD)/go-busybox.img tests/smoke/expect/exfat.txt 180 tests/smoke/keys/exfat.keys
 	tests/exfat/check.sh $(BUILD)/mkexfat $(EXFAT_CARD)
-	rm -f $(EXFAT_CARD)1.img $(EXFAT_CARD)2.img
+	rm -f $(EXFAT_CARD)1.img $(EXFAT_CARD)2.img $(EXFAT_CARD)3.img
 
 # /proc (W23-S01): busybox's process tools typed on go-busybox.img: ps,
 # free, uptime, pidof and pkill on a spinning program (skips without make

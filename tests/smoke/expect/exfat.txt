@@ -21,4 +21,13 @@ Invalid argument
 mount=0
 hello from the second card
 umount=0
+again=0
+twice=0
+in the summer
+both
+remounted
+[xhci] INFO: ubb: gone
+[xhci] INFO: ubc: 32 MiB in 512-byte blocks, "QEMU QEMU HARDDISK"
+hello from the third card
+third
 burrow> poweroff

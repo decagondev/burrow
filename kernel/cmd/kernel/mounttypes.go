@@ -5,41 +5,21 @@ package main
 // mounttypes.go - the kinds of file system mount(2) may make (W39-S01):
 // tmpfs (a memfs; mode= sets its root's mode, 1777 by default as Linux's;
 // size= is accepted and not enforced), proc (procfs over the processes
-// again), sysfs (the boot's /sys tree again) and ext2, vfat or exfat on a data
-// volume the boot left unmounted, named as /dev/<name> (vdb, sdb1, ...),
-// and overlay (W41-S03, overlaymount.go).
-// Never opens a volume twice: one the boot or an earlier mount(2) holds is
-// EBUSY, since two instances of a file system on one disk would each overwrite
-// the other's metadata. Docs: docs/04-plan/waves/WAVE-39-jails.md.
+// again), sysfs (the boot's /sys tree again), overlay (W41-S03,
+// overlaymount.go), and ext2, vfat or exfat on a data volume, named
+// as /dev/<name> (vdb, sdb1, ...) and opened once however often it is mounted (heldvolumes.go).
+// Docs: docs/04-plan/waves/WAVE-39-jails.md.
 
 import (
 	"io/fs"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 
 	"burrow/kernel/fs/memfs"
 	"burrow/kernel/proc"
 	"burrow/kernel/procfs"
 )
-
-// heldVolumes are the volumes a file system is open on (mountDisk and mount(2)).
-var heldVolumes = struct {
-	sync.Mutex
-	names map[string]bool
-}{names: map[string]bool{}}
-
-// holdVolume marks name open; false when it already was.
-func holdVolume(name string) bool {
-	heldVolumes.Lock()
-	defer heldVolumes.Unlock()
-	if heldVolumes.names[name] {
-		return false
-	}
-	heldVolumes.names[name] = true
-	return true
-}
 
 func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	k.procs.AddFSType("tmpfs", func(_, data string, by *proc.Process) (fs.FS, error) {
@@ -141,20 +121,15 @@ func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 			if v.name != name {
 				continue
 			}
-			if !holdVolume(name) {
-				return nil, syscall.EBUSY
-			}
-			vol, err := openVolume(v.dev)
-			if err == nil && vol.mountName() != kind {
-				err = syscall.EINVAL // the volume holds another kind
-			}
+			vol, err := k.sharedVolume(v, func(vol volume) error {
+				if vol.mountName() != kind {
+					return syscall.EINVAL // the volume holds another kind
+				}
+				return nil
+			})
 			if err != nil {
-				heldVolumes.Lock()
-				delete(heldVolumes.names, name)
-				heldVolumes.Unlock()
 				return nil, err
 			}
-			k.useCache(vol)
 			return vol.fsys, nil
 		}
 		return nil, syscall.ENOTBLK

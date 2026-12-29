@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check.sh - the cards of make exfat-smoke after the boot (W56-S03): what
-# Burrow wrote, read on the host, and fsck.exfat's word on both volumes
+# Burrow wrote, read on the host, and fsck.exfat's word on every volume
 # where it is installed: clean, and unmounted cleanly.
 #
 # Usage: tests/exfat/check.sh <mkexfat> <prefix>
@@ -14,7 +14,7 @@ fail() { echo "EXFAT DISK FAIL: $*"; exit 1; }
 [ "$("$mk" cat "${2}2.img" "dcim/été 2026/notes, 日本 😀.txt")" = "in the summer" ] || fail "the copied folder"
 judged="no fsck.exfat here"
 if command -v fsck.exfat >/dev/null; then
-  for n in 1 2; do
+  for n in 1 2 3; do
     out=$(fsck.exfat -n "${2}$n.img" 2>&1) || { echo "$out"; fail "fsck.exfat rejects card $n"; }
     grep -q "clean" <<<"$out" || { echo "$out"; fail "card $n is not clean"; }
   done

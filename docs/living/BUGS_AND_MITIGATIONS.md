@@ -930,6 +930,16 @@ flowchart LR
 
 ## Closed
 
+### BUG-0286: a volume could not be mounted a second time
+- Found: 2026-12-29, W56-S03: reading the mount code for exFAT sticks; `exfat-smoke` then showed it.
+- Severity: major for sticks (unmounted once, a stick could not be mounted again until the next boot).
+- Symptom: `mount: mounting /dev/ubb on /tmp/card failed: Resource busy` after `umount /tmp/card`.
+- Root cause: since W39 the kernel kept the names of the volumes a file system was open on, so that no disk is ever opened twice, and nothing took a name off that list. (A stick plugged in later was not affected: it gets a new name.)
+- Fix: the list keeps the file system (`kernel/cmd/kernel/heldvolumes.go`). Mounting an open volume gives the same file system again, at a second place too, as Linux does.
+- Mitigation: there is still one instance of a file system per disk, by construction and not by refusing.
+- Regression: `make exfat-smoke` mounts a card again after its umount, mounts another at two places, and mounts a third card plugged in while Burrow runs. It failed before the fix.
+- Lesson: a list of what is in use needs someone to take things off it.
+
 ### BUG-0285: `make x11-bench` could miss st's window
 - Found: 2026-12-28, W56-S01: one run of the bench failed with `xbench: FAIL st never mapped its window`, the next passed.
 - Severity: minor (a benchmark that fails for no reason).

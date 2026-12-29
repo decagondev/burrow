@@ -3,7 +3,9 @@
 # name) and mounted by mount -t exfat. busybox reads a photo folder with
 # names no ASCII font spells and the end of a file past 4 GiB, appends to
 # it, copies, renames and removes; the host's fsck.exfat and mkexfat read
-# both cards after.
+# both cards after. BUG-0286: a volume is mounted again after its umount,
+# and at a second place while mounted, and a third card put where the
+# second was is mounted too, under a name of its own.
 wait burrow>
 type run /bin/busybox sh
 key ret
@@ -41,6 +43,22 @@ wait mount=0
 type cat /tmp/card/hello.txt; cp -r /mnt/DCIM /tmp/card/; df /tmp/card | tail -n 1; umount /tmp/card; echo umou''nt=$?
 key ret
 wait umount=0
+type mount -t exfat /dev/ubb /tmp/card; echo aga''in=$?; mkdir /tmp/twice; mount -t exfat /dev/uba /tmp/twice; echo twi''ce=$?
+key ret
+wait twice=0
+type cat /tmp/card/DCIM/*/n*; echo both > /tmp/twice/both; cat /mnt/both; rm /mnt/both; umount /tmp/twice; umount /tmp/card; echo rem''ounted
+key ret
+wait remounted
+monitor device_del stick2
+wait ubb: gone
+monitor device_add usb-storage,bus=xhci.0,port=2,drive=card3
+wait 32 MiB in 512-byte blocks
+wait storage ubc
+key ret
+wait #
+type mount -t exfat /dev/ubc /tmp/card; cat /tmp/card/hello.txt; umount /tmp/card; echo th''ird
+key ret
+wait third
 type sync; exit
 key ret
 wait burrow>
