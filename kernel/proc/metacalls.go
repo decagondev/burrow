@@ -92,8 +92,10 @@ func sysRenameat2Fn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 // fsync, fdatasync: the descriptor must be open; a file that keeps writes
-// back (wfile) writes them now, and then the file systems what they hold
-// back (ext2's metadata: syncFiles, reboot.go).
+// back (wfile) writes them now, also when another descriptor wrote them,
+// and then the file system it is on (W57-S06; before, every one) what it
+// holds back: one commit of its journal, which callers waiting for the same
+// one share.
 func sysFsyncFn(p *Process, a [6]uint64) (int64, bool) {
 	f := p.fds.get(a[0])
 	if f == nil {
@@ -104,7 +106,15 @@ func sysFsyncFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(errno(err))
 		}
 	}
-	return ok(errno(p.sys.syncFiles()))
+	at := f.getPath()
+	one, can := p.files().(interface{ SyncAt(string) error })
+	if at == "" || !can {
+		return ok(errno(p.sys.syncFiles()))
+	}
+	if err := p.sys.written.flushName(at); err != nil {
+		return ok(errno(err))
+	}
+	return ok(errno(one.SyncAt(at)))
 }
 
 // pathExists answers the metadata calls that take a path: 0 if it exists.

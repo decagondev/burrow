@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S06: orphans, `fsync` and real power cuts
+Did:       files removed while open stand in Linux's list of orphans; `fsync` commits its own volume alone; a failed commit stops the volume for good; `make powercut-smoke` pulls the plug 12 times on disks that lose what was not flushed.
+Surprise:  the smoke passed at once and was worth little: 30 cuts at random moments missed a kernel that broke the journal's first rule. When the disk itself picked the moment, the right kernel failed too, because the script believed `sync`, which cannot say that it failed.
+Learned:   Cut where the writes are, not where the clock is.
+Next:      W57-S07, Burrow on ext4.
+Links:     ADR-0021, WAVE-57-ext4.md
+
 ## 2026-12-29 — W57-S05: our journal
 Did:       metadata waits in one transaction between syncs and goes through Linux's journal: `fs/jbd2/write.go`, `fs/ext2/txn.go`. A test disk loses any part of what was not flushed; every cut leaves the last sync or the one under way.
 Surprise:  it passed at the second run, so the journal was broken on purpose in eight ways to see the test fail. Seven did at once; the eighth, a cut just after a full log starts anew, took 32 long runs to fail once. CI found more than the box: large directories on 4 KiB volumes could not be read (BUG-0293).

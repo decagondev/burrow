@@ -8,7 +8,11 @@
 // power-off. Never panics: a failed sync is logged and tried again.
 package main
 
-import "time"
+import (
+	"time"
+
+	"burrow/kernel/klog"
+)
 
 // syncInterval: how long ext2's metadata may wait in memory.
 const syncInterval = 5 * time.Second
@@ -16,6 +20,7 @@ const syncInterval = 5 * time.Second
 // syncEvery syncs the file tree every syncInterval, for ever.
 func (k *kernel) syncEvery() {
 	log := k.log.With("sync")
+	said := ""
 	for range time.Tick(syncInterval) {
 		k.flushBootLog() // W51-S03
 		if k.procs != nil {
@@ -23,10 +28,21 @@ func (k *kernel) syncEvery() {
 				log.Warnf("flush: %v", err)
 			}
 		}
-		if err := k.fs.Sync(); err != nil {
-			log.Warnf("sync: %v", err)
-		}
+		said = k.syncOnce(log, said)
 	}
+}
+
+// syncOnce syncs and names an error unless it is said, the last one named:
+// a volume whose disk is gone has the same one every time.
+func (k *kernel) syncOnce(log *klog.Logger, said string) string {
+	err := k.fs.Sync()
+	if err == nil {
+		return ""
+	}
+	if now := err.Error(); now != said {
+		log.Warnf("sync: %v", err)
+	}
+	return err.Error()
 }
 
 // syncNow writes the file tree out before the machine goes away.

@@ -42,6 +42,7 @@ type FS struct {
 	dirty   map[uint32]bool   // bitmap blocks changed since the last commit
 	touched map[uint32]bool   // groups whose descriptor changed since then
 	log     *journal          // the volume's own, when it is written and has one (txn.go, W57-S05)
+	lost    error             // why stopped (txn.go; f.mu)
 	stopped atomic.Bool       // the journal could not be written: no more changes
 	pending bool              // an operation since the last Sync (sync.go)
 	now     func() time.Time
@@ -54,8 +55,9 @@ type FS struct {
 	// ReadOnlyFeatures: the volume uses a feature this package could not
 	// keep consistent when writing; it must stay read-only.
 	ReadOnlyFeatures bool
-	NoJournal        error  // why a volume with a journal is read-only (txn.go)
-	Replayed         Replay // what the mount found in the journal (journal.go, W57-S02)
+	orphans          []uint32 // removed while open, the newest last (orphan.go; f.mu)
+	NoJournal        error    // why a volume with a journal is read-only (txn.go)
+	Replayed         Replay   // what the mount found in the journal (journal.go, W57-S02)
 }
 
 // Probe says whether r starts like an ext2 (or ext3/4) volume.

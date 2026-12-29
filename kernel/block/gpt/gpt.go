@@ -157,6 +157,9 @@ type slice struct {
 func (s *slice) SectorSize() int { return s.d.SectorSize() }
 func (s *slice) Sectors() uint64 { return s.n }
 
+// Under is the disk the partition is on (block.FlushRefused).
+func (s *slice) Under() block.Device { return s.d }
+
 func (s *slice) ReadSectors(lba uint64, buf []byte) error {
 	if err := block.CheckRange(s, lba, buf); err != nil {
 		return err

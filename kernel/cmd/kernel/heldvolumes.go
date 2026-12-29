@@ -59,4 +59,7 @@ func (v volume) logReplay(log *klog.Logger, name string) {
 	if v.noJournal != nil {
 		log.Warnf("%s: %s volume %q is read-only: %v", name, v.shown, v.label, v.noJournal)
 	}
+	if v.noFlush {
+		log.Warnf("%s: the disk takes no flush command: if it keeps writes in a cache of its own, a power cut can lose synced files", name)
+	}
 }

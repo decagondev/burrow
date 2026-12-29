@@ -253,6 +253,9 @@ func (d *Disk) WriteSectors(lba uint64, buf []byte) error {
 	return d.each(reqOut, lba, buf)
 }
 
+// FlushRefused: the device offered no flush (block.FlushRefused).
+func (d *Disk) FlushRefused() bool { return !d.CanFlush }
+
 // Flush returns once the device has every earlier write on its medium
 // (nothing to do for a device without a write cache to flush).
 func (d *Disk) Flush() error {

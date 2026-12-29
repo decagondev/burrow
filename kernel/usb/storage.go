@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"burrow/kernel/block"
@@ -69,7 +70,8 @@ type Disk struct {
 	tag       uint32
 	blockSize int
 	blocks    uint64
-	Model     string // INQUIRY's vendor and product
+	noFlush   atomic.Bool // it refused to flush
+	Model     string      // INQUIRY's vendor and product
 }
 
 // Removable says a stick can be pulled out (W42-S06: /sys/block's removable).
@@ -149,11 +151,16 @@ func (k *Disk) waitReady() error {
 
 func (k *Disk) SectorSize() int { return k.blockSize }
 func (k *Disk) Sectors() uint64 { return k.blocks }
+
+// FlushRefused says whether the stick refused a Flush (block.FlushRefused).
+func (k *Disk) FlushRefused() bool { return k.noFlush.Load() }
+
 func (k *Disk) Flush() error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	err := k.command([]byte{scsiSyncCache, 0, 0, 0, 0, 0, 0, 0, 0, 0}, nil, false)
 	if errors.Is(err, errCommand) {
+		k.noFlush.Store(true)
 		return nil // a stick with no cache to flush may refuse the command
 	}
 	return err

@@ -51,7 +51,7 @@ func (b *blockFile) inode() (*inode, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !in.isReg() || in.dtime != 0 {
+	if !in.isReg() || b.f.gone(in) {
 		return nil, syscall.ESTALE
 	}
 	return in, nil

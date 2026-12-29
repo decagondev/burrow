@@ -15,6 +15,7 @@ package ext2
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"sync"
@@ -53,6 +54,9 @@ func (f *FS) startJournal() {
 	var w *jbd2.Writer
 	l, j, err := openLog(f.disk, f.sb, f.super)
 	if err == nil {
+		err = f.disk.Flush() // also to hear whether the disk takes it (block.FlushRefused)
+	}
+	if err == nil {
 		w, err = jbd2.NewWriter(j, f.sb.hasCsum(), f.sb.incompat&incompat64Bit != 0)
 	}
 	if err != nil {
@@ -63,6 +67,9 @@ func (f *FS) startJournal() {
 		revoke: map[uint32]bool{}, freed: map[uint32]bool{}, logged: map[uint32]bool{}, running: map[uint32][]byte{}}
 	f.r = f.log
 }
+
+// Journaled says whether changes go through a journal of the volume's.
+func (f *FS) Journaled() bool { return f.log != nil }
 
 // ReadAt shows the disk with the running transaction's blocks over it.
 func (j *journal) ReadAt(p []byte, off int64) (int, error) {
@@ -214,76 +221,14 @@ func (j *journal) emptyLog(done bool) error {
 	return j.disk.Flush()
 }
 
-// activate makes the volume say that its journal is in use, before the
-// first commit block since it was at rest.
-func (j *journal) activate(f *FS) error {
-	if j.active {
-		return nil
-	}
-	if err := j.emptyLog(false); err != nil {
-		return err
-	}
-	if err := j.setRecover(f, true); err != nil {
-		return err
-	}
-	j.active = true
-	return j.disk.Flush()
-}
-
-// setRecover changes the flag on the disk's superblock, the last committed
-// one, and in the one to be committed next.
-func (j *journal) setRecover(f *FS, on bool) error {
-	b := make([]byte, superSize)
-	if _, err := j.disk.ReadAt(b, superOffset); err != nil {
-		return err
-	}
-	for _, sb := range [][]byte{b, f.super} {
-		flags := le.Uint32(sb[sFeatureIncompat:]) &^ incompatRecover
-		if on {
-			flags |= incompatRecover
-		}
-		le.PutUint32(sb[sFeatureIncompat:], flags)
-	}
-	sealSuper(b)
-	if _, err := j.disk.WriteAt(b, superOffset); err != nil {
-		return err
-	}
-	if block := j.running[uint32(superOffset/j.bs)]; block != nil { // it waits there too
-		at := superOffset % j.bs
-		copy(block[at+sFeatureIncompat:], f.super[sFeatureIncompat:sFeatureIncompat+4])
-		sealSuper(block[at : at+superSize])
-	}
-	return nil
-}
-
-// Quiesce is Sync, and leaves a volume with a journal as an unmount does:
-// everything in its place, the journal empty, the volume whole without
-// it. The next change takes the journal into use again.
-func (f *FS) Quiesce() error {
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.log == nil || !f.log.active || f.pending || !f.Writable() {
-		return nil
-	}
-	if err := f.log.emptyLog(true); err != nil {
-		return f.stop(err)
-	}
-	if err := f.log.setRecover(f, false); err != nil {
-		return f.stop(err)
-	}
-	f.log.active = false
-	return f.stop(f.disk.Flush())
-}
-
 // stop ends all writing to a volume whose journal could not be written:
-// what it has on the disk is whole, and more changes could not be. A nil err
-// is no reason.
+// what it has on the disk is whole, and more changes could not be. The first
+// err is what every later Sync says too; nil is no reason.
 func (f *FS) stop(err error) error {
-	if err != nil && f.log != nil {
+	if err != nil && f.log != nil && !f.stopped.Load() {
+		f.lost = fmt.Errorf("ext2: the journal cannot be written, so the volume is read-only from here on: %w (%v)", syscall.EIO, err)
 		f.stopped.Store(true)
+		return f.lost
 	}
 	return err
 }

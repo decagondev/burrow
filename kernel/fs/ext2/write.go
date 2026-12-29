@@ -276,7 +276,12 @@ func (f *FS) unlink(dir *inode, base string, in *inode) error {
 	if err := f.removeEntry(dir, base); err != nil {
 		return err
 	}
-	if in.links--; in.links > 0 || !in.isDir() && f.holds.held(in.ino) { // open: freed at its last close (orphan.go)
+	in.links--
+	open := in.links == 0 && !in.isDir() && f.holds.held(in.ino)
+	if open { // freed at its last close (orphan.go)
+		f.addOrphan(in)
+	}
+	if in.links > 0 || open {
 		in.ctime = f.stamp()
 		return f.putInode(in, false)
 	}

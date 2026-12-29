@@ -12,7 +12,10 @@ package ext2
 func (f *FS) Sync() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.pending || !f.Writable() {
+	switch {
+	case f.log != nil && f.stopped.Load() && f.pending: // for ever: these changes are lost
+		return f.lost
+	case !f.pending || !f.Writable():
 		return nil
 	}
 	return f.commit()

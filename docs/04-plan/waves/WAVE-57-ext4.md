@@ -86,10 +86,19 @@ Done (2026-12-29):
 - **Not mended by any journal:** a superblock of which one sector was written and the other not. It is written in place, by Linux too; `e2fsck` takes a copy of it.
 - Tests: `TestPowerCutAtAnyWrite`, on ext3, ext4 and ext4 with crc16: 80 syncs a run, about 600 cuts with writes lost whole, in sectors or from some point on, each replayed (a quarter of them by `e2fsck` first), clean, and equal to the last sync or the one under way. Taking out either flush, the revokes, the held blocks, the flag or the first flush of a full log makes it fail; the flush after a full log's new start is missed at that length, and was caught in 1 of 32 runs of 500 syncs. `ext4-interop`: volumes our writer was stopped on, replayed by `e2fsck` and by Linux's driver.
 
-### [ ] W57-S06 Orphans, `fsync` and real power cuts (E31.F03)
+### [x] W57-S06 Orphans, `fsync` and real power cuts (E31.F03)
 - **What:** a file removed while open, and a long truncation, are recorded so that the next mount finishes them. `fsync` on one file costs one commit, and several callers share it. A write error stops the journal and makes the volume read only, as Linux's `errors=remount-ro`.
 - **The disk that lies:** a virtio disk without flush or a stick that refuses it is named in the log at mount, since no journal helps there.
 - **Proof:** `make powercut-smoke`: QEMU killed at random moments while Burrow unpacks, builds and deletes, on virtio, NVMe and USB; then a boot, `e2fsck -fn` clean, and every file synced before the cut whole.
+
+Done (2026-12-29):
+- **Removed while open:** such a file stands in Linux's list of orphans until its last close (`orphan.go`); after a cut the next mount frees it, Burrow's or Linux's.
+- **A long truncation needs no entry there.** Linux splits one over several transactions; here an operation is always one, so it is done or not done.
+- **`fsync` syncs one file system, the file's own** (`VFS.SyncAt`), where it synced every one. It costs one commit, and callers that wait for the same one share it. A file in an overlay still syncs all.
+- **A commit that fails** stops the volume: changes are `EROFS`, reading goes on, and every sync says `EIO`, not the first alone. The kernel's 5-second sync logs it once.
+- **A disk that takes no flush** is named in the log when its volume has a journal: a virtio disk that offers none, a USB stick that refuses it. Most such disks have no cache to lose, and the message says "if".
+- **`make powercut-smoke`:** QEMU killed over an image file loses nothing the guest had sent, so the disks are an NBD server that keeps unflushed writes to itself and at the cut lets a random part of them through (`tests/powercut/lossynbd.py`). Twelve cuts on virtio, NVMe and USB while Burrow unpacks, builds, renames and deletes. After each, `e2fsck` replays a copy and finds nothing more to mend, and Burrow replays the volume and finds all it had synced.
+- **The cut must come from the disk.** Cuts at random moments found it idle: a kernel that wrote metadata before its commit passed 30 of them. Now the disk dies at one of the next 40 writes and flushes. That kernel fails, and so do one without flushes and one that gives out freed blocks at once; the right one passed 60 cuts.
 
 ### [ ] W57-S07 Burrow on ext4 (E31.F03)
 - **What:** `mkroot.py` and `mkext2.py` can make ext4 (`ROOT_FS=ext4`), and `BURROWROOT`, `BURROWHOME` and the data disks mount as either. The unix, dev, podman and GCC smokes run on an ext4 root. **To decide with the numbers:** whether ext4 becomes the default for the USB sticks and `make run-unix`.
