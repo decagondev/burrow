@@ -44,7 +44,7 @@ func (f *FS) readDir(in *inode) ([]dirent, error) {
 	bs := int(f.sb.blockSize)
 	for blk := 0; blk < len(data); blk += bs {
 		b := data[blk:min(blk+bs, len(data))]
-		if err := f.sb.checkDirBlock(in, b); err != nil {
+		if err := f.sb.checkDirBlock(in, int64(blk/bs), b); err != nil {
 			return nil, err
 		}
 		for off := 0; off < len(b); {

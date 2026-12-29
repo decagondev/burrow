@@ -930,6 +930,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0293: a large directory of an ext4 volume could not be read
+- **Found:** 2026-12-29, the CI run of W57-S02's push, `ext4-interop`: `readdir many: inode 25601: a directory block with a wrong checksum`, on a volume `e2fsck` found nothing wrong with.
+- **Severity:** major. On a volume with checksums and 4 KiB blocks, which is what `mke2fs` makes on a real disk, nearly every directory that Linux had given an index was unreadable.
+- **Cause:** when a directory gets an index, Linux makes its first block the index's root and leaves the entry that held the block's checksum where it was, with the index's own sum written into it. We took it for a block of entries with a wrong sum. Once the root has been full an entry of the index covers it, and that is all the test box saw: `mke2fs` chose 1 KiB blocks for our 400 MB volumes there, where roots fill up, and 4 KiB on GitHub's Ubuntu 26.04.
+- **Fix:** in the root of an index that entry counts only if its sum is right (`dirTailOf`, `kernel/fs/ext2/csum.go`), for reading and for the writer, which must give the block a real one when it drops the index.
+- **Regression:** `TestBUG0293IndexRootWithAnOldTail` and `TestBUG0293RemovalFirst` make such a root without Linux's driver; `ext4-interop` asks for 4 KiB blocks by name.
+- **Lesson:** a test that says "as the tool makes it" tests something else on each machine. Name the size that matters.
+
 ### BUG-0291: writing to a read-only ext2 or FAT volume said "Permission denied"
 - **Found:** 2026-12-29, W57-S01, the first boot of `make ext4-smoke`: `rm: can't remove 'hello.txt': Permission denied`, as root.
 - **Cause:** both file systems refused a change on a mount that cannot write with `fs.ErrPermission`, which is `EACCES`. Linux says `EROFS`; exFAT and NTFS did already.

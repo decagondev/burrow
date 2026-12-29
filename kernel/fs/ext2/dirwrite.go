@@ -63,10 +63,10 @@ func (f *FS) dirBlock(dir *inode, i int64) ([]byte, uint32, error) {
 	}
 	b := make([]byte, f.sb.blockSize)
 	if _, err = f.r.ReadAt(b, int64(blk)*f.sb.blockSize); err == nil {
-		err = f.sb.checkDirBlock(dir, b)
+		err = f.sb.checkDirBlock(dir, i, b)
 	}
 	if err == nil {
-		b, err = f.sb.dirEntries(b)
+		b, err = f.sb.dirEntries(b, dirTailOf(dir, i, b))
 	}
 	return b, blk, err
 }

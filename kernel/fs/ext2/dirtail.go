@@ -20,9 +20,9 @@ func (s *super) dirRoom() int {
 
 // dirEntries is block b without its tail; an index's block, which has none,
 // is made to end before it, taking the room from its last entry.
-func (s *super) dirEntries(b []byte) ([]byte, error) {
+func (s *super) dirEntries(b []byte, tail bool) ([]byte, error) {
 	room := s.dirRoom()
-	if room == len(b) || hasDirTail(b) {
+	if room == len(b) || tail {
 		return b[:room], nil
 	}
 	for off := 0; off+deName <= len(b); {
@@ -64,9 +64,9 @@ func (f *FS) dropHtree(dir *inode) error {
 	if dir.flags&indexFlag == 0 {
 		return nil
 	}
-	dir.flags &^= indexFlag
 	if !f.sb.hasCsum() {
-		return nil // the index's blocks read as empty ones
+		dir.flags &^= indexFlag // the index's blocks read as empty ones
+		return nil
 	}
 	raw := make([]byte, f.sb.blockSize)
 	m := newBlockMap(f, dir)
@@ -78,10 +78,10 @@ func (f *FS) dropHtree(dir *inode) error {
 		if _, err := f.r.ReadAt(raw, int64(blk)*f.sb.blockSize); err != nil {
 			return err
 		}
-		if hasDirTail(raw) {
+		if dirTailOf(dir, int64(i), raw) {
 			continue
 		}
-		b, err := f.sb.dirEntries(raw)
+		b, err := f.sb.dirEntries(raw, false)
 		if err != nil {
 			return fmt.Errorf("inode %d: %w", dir.ino, err)
 		}
@@ -89,5 +89,6 @@ func (f *FS) dropHtree(dir *inode) error {
 			return err
 		}
 	}
+	dir.flags &^= indexFlag
 	return nil
 }

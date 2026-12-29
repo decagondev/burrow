@@ -159,14 +159,22 @@ func hasDirTail(b []byte) bool {
 		b[t+deNameLen] == 0 && b[t+deFileType] == dirTailType
 }
 
-// checkDirBlock checks a directory's block b by its tail. A block of its
-// index has none and is not checked: a linear reader takes no name from it.
-func (s *super) checkDirBlock(in *inode, b []byte) error {
+func dirSumRight(in *inode, b []byte) bool {
 	t := len(b) - dirTailSize
-	if !s.hasCsum() || !hasDirTail(b) {
-		return nil
-	}
-	if crc32c(in.seed, b[:t]) != le.Uint32(b[t+dirTailCsum:]) {
+	return crc32c(in.seed, b[:t]) == le.Uint32(b[t+dirTailCsum:])
+}
+
+// dirTailOf is hasDirTail for block i of directory in. The root of an
+// index often ends in what was the block's tail before it became the root,
+// with the index's own sum in it (BUG-0293): there only a right sum counts.
+func dirTailOf(in *inode, i int64, b []byte) bool {
+	return hasDirTail(b) && (i > 0 || in.flags&indexFlag == 0 || dirSumRight(in, b))
+}
+
+// checkDirBlock checks a directory's block i, b, by its tail. A block of its
+// index has none and is not checked: a linear reader takes no name from it.
+func (s *super) checkDirBlock(in *inode, i int64, b []byte) error {
+	if s.hasCsum() && dirTailOf(in, i, b) && !dirSumRight(in, b) {
 		return fmt.Errorf("inode %d: a directory block with %w", in.ino, errChecksum)
 	}
 	return nil

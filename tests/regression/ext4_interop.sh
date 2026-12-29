@@ -32,7 +32,7 @@ make() { # <number> <mke2fs options>
 }
 make 0 -t ext3 -b 1024
 make 1 -t ext4 -b 1024 -O metadata_csum,64bit
-make 2 -t ext4
+make 2 -t ext4 -b 4096 # which mke2fs picks by size, and Ubuntu's even at this one (BUG-0293)
 make 3 -t ext4 -b 4096 -O ^metadata_csum,uninit_bg,^64bit
 
 kernel="$(tests/regression/newest_kernel.sh)"
