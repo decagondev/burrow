@@ -1,0 +1,64 @@
+# W57 ext3 and ext4  (M57)  — status: next, planned 2026-12-29
+
+Goal: Burrow reads and writes the disks Linux makes, and a Burrow root on ext4 survives a power cut without `e2fsck`. It takes E31 from the backlog.
+
+Why now (the owner, 2026-12-29): agreed as the wave after W56, with Burrow's manual (E47) as W58. The ThinkCentre E73s have ext4 on their own disks, and a root on an internal disk needs a journal before anyone should trust it.
+
+Where we start (the code, read 2026-12-29):
+- **`kernel/fs/ext2`** (3,900 lines without its tests) reads and writes ext2. `parseSuper` refuses every incompatible feature but `filetype`. Block numbers and pointers are `uint32`, group descriptors 32 bytes, and a file's blocks are the indirect tree only: `blocks.go` to read, `iwrite.go`, `trunc.go` and `blockfile.go` to write.
+- **Volumes tested** are all `mke2fs`'s and judged by `e2fsck -fn`; random operations run beside memfs. That harness carries over with other `mke2fs` options.
+- **What a new ext4 volume has** (`mke2fs` 1.47.2, as Debian 13 ships it): a journal, extents, 64-bit descriptors, flexible groups, huge files, `dir_nlink`, extra inode size, checksums on all metadata with their own seed, and an orphan file. Older ones have `gdt_csum` in the checksums' place. An indexed directory can already be read: its index looks like empty entries.
+- **Writes wait** in `block.Cache`'s write-back half (W47) until `Sync`, at most 5 s, but it writes early past 4 MiB, in disk order, and does not know data from metadata. A journal cannot work above that as it is.
+- **`Flush` reaches the disk** on every driver (ATA, AHCI, NVMe, virtio, USB), which ADR-0010 still names as missing. Two exceptions are taken as success: a virtio disk without the flush feature, and a USB stick that refuses SYNCHRONIZE CACHE.
+
+Design (ADR-0021):
+- **One package.** ext3 and ext4 are additions to ext2, so `kernel/fs/ext2` learns them and an ext2 volume goes on working as it does. `mount -t ext2`, `ext3` and `ext4` all lead there; `/proc/mounts` says which it is by the volume's features, as Linux's one driver does.
+- **Never write what we cannot keep whole.** Each feature is in one of three lists: written, read only, refused. A volume moves from "read only" to "written" in the slice that can keep all of its features true.
+- **Up to 16 TiB.** 64-bit descriptors are read and kept, but a volume with 2^32 blocks or more is refused, so a block number stays 32 bits.
+- **The journal is jbd2's**, so Linux can replay ours and we can replay Linux's. Metadata only, data written before the commit that points to it (Linux's default, `data=ordered`).
+- **Judged by others:** `e2fsck -fn` after everything, `debugfs`'s journal dump, and Linux's own driver in a VM both ways, as W56 did for exFAT.
+
+### [ ] W57-S01 Read ext4 (E31.F01)
+- **What:** extents (the tree, unwritten extents as zeros), 64-byte descriptors, flexible groups and `meta_bg`, groups whose bitmaps or inodes were never set up, huge files' block counts, checksums verified where the volume has them. A volume whose journal needs replaying is refused with an error that says so, until S02. Mounted read only, by label, by hand and with `mount -t ext4`.
+- **Refused by name:** encrypted, case-folded, `bigalloc`, inline data, large extended attributes, an external journal, multi-mount protection.
+- **Proof:** the package's reading tests on volumes of `mke2fs -t ext3` and `-t ext4` in three block sizes; a deep extent tree (a file in thousands of pieces); volumes Linux's driver filled; 600 damaged copies, an error each time and never a panic; `make ext4-smoke`.
+
+### [ ] W57-S02 Read a journal (E31.F01)
+- **What:** `kernel/fs/jbd2`: the journal's superblock, descriptor, revoke and commit blocks, checksums (v2 and v3), 64-bit tags, escaped blocks. A read-only mount replays into memory and leaves the disk alone; a disk that can be written has it replayed there, then the journal is marked empty. The orphan list and the orphan file are worked off after that.
+- **Proof:** volumes cut off while Linux was writing (a VM killed at many moments), replayed by us and by `e2fsck -fy`, compared file by file; a journal cut inside a transaction; damaged journals.
+
+### [ ] W57-S03 Checksums and descriptors, written (E31.F02)
+- **What:** every checksum kept as metadata changes: superblock, descriptors (`crc16` and `crc32c`), bitmaps, inodes, directory blocks with their tail, extent and attribute blocks. Free counts of 32 bits, groups set up at their first use, `dir_nlink`, huge files. After this an ext3 volume and an ext4 one without extents can be written, still without a journal.
+- **A directory's index:** dropped at a change, as today, which ext4 allows; its blocks must then carry a leaf's tail.
+- **Proof:** the writing tests and the random operations on those volumes, `e2fsck -fn` after each.
+
+### [ ] W57-S04 Extents, written (E31.F02)
+- **What:** new files and directories get extents: added, joined with their neighbour, split, trimmed, the tree made deeper and shallower. Files with the old block map keep it. Allocation asks for runs instead of single blocks. `fallocate` gets real unwritten extents if it falls out cheaply; if not, it is written down for later.
+- **Proof:** random writes and truncations inside files beside memfs, until trees are three levels deep; `e2fsck -fn`; Linux's driver reads what we wrote and we read what it changed; `make fs-bench` no slower than ext2.
+
+### [ ] W57-S05 Our journal (E31.F03)
+- **What:** between two syncs all changed metadata blocks belong to one transaction in memory. At `Sync`: the data to its place, a flush, the blocks to the journal, a flush, the commit block, a flush. They go to their own places later. The cache keeps data and metadata apart and never sends metadata early; a transaction that grows past a quarter of the journal is committed.
+- **The two traps:** a freed block must not be given out again before its freeing is committed, or old metadata could point at new data; and a freed metadata block needs a revoke record, or a replay writes over whatever lives there now.
+- **Proof:** a disk that loses, at every flush, any subset of the writes since the last one: at each cut the volume replays (ours and `e2fsck`'s replay agree), `e2fsck -fn` is clean, and everything synced before is there.
+
+### [ ] W57-S06 Orphans, `fsync` and real power cuts (E31.F03)
+- **What:** a file removed while open, and a long truncation, are recorded so that the next mount finishes them. `fsync` on one file costs one commit, and several callers share it. A write error stops the journal and makes the volume read only, as Linux's `errors=remount-ro`.
+- **The disk that lies:** a virtio disk without flush or a stick that refuses it is named in the log at mount, since no journal helps there.
+- **Proof:** `make powercut-smoke`: QEMU killed at random moments while Burrow unpacks, builds and deletes, on virtio, NVMe and USB; then a boot, `e2fsck -fn` clean, and every file synced before the cut whole.
+
+### [ ] W57-S07 Burrow on ext4 (E31.F03)
+- **What:** `mkroot.py` and `mkext2.py` can make ext4 (`ROOT_FS=ext4`), and `BURROWROOT`, `BURROWHOME` and the data disks mount as either. The unix, dev, podman and GCC smokes run on an ext4 root. **To decide with the numbers:** whether ext4 becomes the default for the USB sticks and `make run-unix`.
+- **Proof:** those smokes; `make fs-bench` and `bash-bench` for ext2 and ext4 side by side, their difference written down.
+
+### [ ] W57-S08 M57
+- **What:** the demo; ARCHITECTURE.md §7.42, UNIX.md and REAL_HARDWARE.md (an E73's own disk, read first, for the owner to try); the full suite; the wave's docs.
+
+Exit: **M57 demo — a Linux disk, and a pulled plug.** `make ext4-demo-smoke`: Burrow boots from an ext4 root and builds a program; the power is cut in the middle; it boots again without `e2fsck`, and everything synced is there. The disk then goes to Linux, which mounts it, adds files, and is cut off too; Burrow replays Linux's journal and reads them.
+
+Not in this wave: an installer onto an internal disk (its own ADR), `mkfs.ext4` and `e2fsck` on Burrow (Alpine's `e2fsprogs` may do), delayed allocation, indexed directories written, quotas, `data=journal`, fast commits, online resizing.
+
+Risks:
+- **Losing a user's files.** This is the first time Burrow writes to disks other systems own. Hence read only first, refusal by default, and three judges (`e2fsck`, Linux's driver, the cut-off disk). The guide says to back up first.
+- **Every root uses this package.** A mistake for ext4 can break ext2; ext2's own tests stay as they are and run in every slice.
+- **Speed.** A commit costs three flushes where ext2's sync has one, felt most by programs that `fsync` often.
+- **It can stop early.** After S02 Burrow reads any ordinary Linux disk; after S04 it writes them. Both are clean ends.

@@ -439,7 +439,7 @@ Why: measured 2026-12-10 under KVM, about 90% of a small file's time on ext2 is 
 - Later: a journal (E31.F03) · delayed allocation of file blocks · FAT's metadata the same way (E33's Later).
 
 ## E47 Burrow's manual: man pages for Burrow
-*Exit: `man` works on the console and in st, every page reads as Burrow's (no stray mention of Linux), every system call the kernel serves has a section 2 page saying what Burrow does, and each page credits the text it was adapted from.* [no wave yet (the user, 2026-12-12: "definitely add it to the backlog"); about 8-10 slices, one wave]
+*Exit: `man` works on the console and in st, every page reads as Burrow's (no stray mention of Linux), every system call the kernel serves has a section 2 page saying what Burrow does, and each page credits the text it was adapted from.* [W58, after W57 (the owner, 2026-12-29); first asked for on 2026-12-12; about 8-10 slices, one wave]
 
 Why: Burrow ships Linux programs and serves Linux's system calls, but where it differs (its own flags and errors, `pledge`, `unveil`, the NAT call, `/dev/audit`, svc, jails, kargs) nothing on the system says so; Linux's pages describe Linux. The licences of the Linux man-pages project, GNU's pages and the ports' own pages allow changed copies if the copyright and permission notices stay and the page says it was changed.
 
@@ -630,9 +630,9 @@ Why: a build makes about 25 million requests, and each is handed from the progra
 - Later: a hypervisor in the nucleus (VT-x/AMD-V, EPT) serving Linux's `/dev/kvm`, so that QEMU runs guests at full speed and microVMs stand beside jails.
 
 ## E31 ext3 and ext4
-*Exit: Burrow reads and writes the ext4 volumes Linux makes, and its own root survives a power cut.* [later, unscheduled: maybe after W31, maybe not]
+*Exit: Burrow reads and writes the ext4 volumes Linux makes, and its own root survives a power cut.* [W57 (the owner, 2026-12-29: `waves/WAVE-57-ext4.md`)]
 
-Why: nice to have, not needed. ext4 is what Linux makes, so Burrow could read and share Linux disks, and a root that lives on an internal disk would want a journal. Nothing waits on it: the first real PC's internal disk (a ThinkCentre E73's, `incompatible features 0x2c0`: extents, 64-bit, flex_bg) is a spare NixOS install that can be wiped and given any file system, and ext2 (ADR-0010) stays the simple default.
+Why (as first written: nice to have, not needed): ext4 is what Linux makes, so Burrow could read and share Linux disks, and a root that lives on an internal disk would want a journal. Nothing waits on it: the first real PC's internal disk (a ThinkCentre E73's, `incompatible features 0x2c0`: extents, 64-bit, flex_bg) is a spare NixOS install that can be wiped and given any file system, and ext2 (ADR-0010) stays the simple default.
 
 - [ ] E31.F01 As a user, I want ext3 and ext4 volumes mounted read-only (extents, 64-bit block numbers, flex_bg; checksums not checked; a journal that needs replaying refused or read as of its last clean state), so that Burrow reads a Linux disk. (About 2-3 slices.)
 - [ ] E31.F02 As a user, I want ext4 written without journal transactions (extents allocated, every crc32c checksum kept, `e2fsck`-clean, the random-operation tests ext2 has), so that Burrow and Linux share a volume. (About 3-4 slices.)
