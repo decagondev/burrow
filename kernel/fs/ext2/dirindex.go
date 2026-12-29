@@ -93,6 +93,9 @@ func (f *FS) indexOf(dir *inode) (*dirIndex, error) {
 	if x := f.dirIdx.get(dir.ino); x != nil && int64(len(x.room)) == blocks {
 		return x, nil
 	}
+	if err := f.plausibleDir(dir); err != nil {
+		return nil, err
+	}
 	x := &dirIndex{names: map[string]idxEnt{}, room: make([]int, blocks)}
 	for i := int64(0); i < blocks; i++ {
 		b, _, err := f.dirBlock(dir, i)

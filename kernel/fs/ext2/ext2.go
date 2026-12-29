@@ -1,13 +1,12 @@
 // Package ext2 reads the second extended file system (W19-S01): a Unix
 // file system with owners, modes, symbolic and hard links and sparse
 // files, which e2fsprogs creates, checks and repairs on the host. It is an
-// io/fs.FS and an fs.ReadLinkFS; fs.FileInfo.Sys() is an fsattr.Attr. Revision
-// 0 and 1 volumes without a journal or extents; an unknown incompatible
-// feature is refused, an unknown read-only-compatible one is reported in
-// ReadOnlyFeatures and keeps it read-only. Mounted with MountRW it writes
+// io/fs.FS and an fs.ReadLinkFS; fs.FileInfo.Sys() is an fsattr.Attr. Since
+// W57 it reads ext3 and ext4 volumes too (ADR-0021): features.go says what
+// is refused and what keeps a volume read-only (ReadOnlyFeatures). Mounted with MountRW it writes
 // (W19-S02, write.go); Mount never writes. Never decides permissions: it
 // reports owners, kernel/proc checks them.
-// Docs: docs/03-decisions/ADR-0010-ext2.md, WAVE-19-unix.md.
+// Docs: docs/03-decisions/ADR-0010-ext2.md, ADR-0021-ext4.md, WAVE-19-unix.md.
 package ext2
 
 import (
@@ -71,20 +70,16 @@ func Mount(r io.ReaderAt) (*FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	gdt := make([]byte, int64(sb.groups)*groupDescSize)
-	if _, err := r.ReadAt(gdt, int64(sb.firstDataBlock+1)*sb.blockSize); err != nil {
-		return nil, fmt.Errorf("ext2: group descriptors: %w", err)
+	gdt, tables, err := sb.readDescs(func(b []byte, off int64) error {
+		_, err := r.ReadAt(b, off)
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
-	f := &FS{r: r, sb: sb, hasType: sb.incompat&incompatFiletype != 0, Label: sb.label,
-		ReadOnlyFeatures: sb.roCompat&^knownROCompat != 0, super: b, gdt: gdt,
+	f := &FS{r: r, sb: sb, tables: tables, hasType: sb.incompat&incompatFiletype != 0, Label: sb.label,
+		ReadOnlyFeatures: !sb.writable(), super: b, gdt: gdt,
 		bitmaps: map[uint32][]byte{}, dirty: map[uint32]bool{}, now: time.Now}
-	for g := range sb.groups {
-		blk := le.Uint32(gdt[g*groupDescSize+bgInodeTable:])
-		if blk == 0 || blk >= sb.blocks {
-			return nil, fmt.Errorf("ext2: group %d: inode table at block %d", g, blk)
-		}
-		f.tables = append(f.tables, int64(blk)*sb.blockSize)
-	}
 	root, err := f.inode(rootIno)
 	if err != nil || !root.isDir() {
 		return nil, fmt.Errorf("ext2: the root is not a directory (%v)", err)

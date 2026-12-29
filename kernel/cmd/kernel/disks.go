@@ -148,7 +148,8 @@ const (
 	ext2DirtyBytes = 4 << 20
 )
 
-// openVolume mounts what d holds: ext2 when its superblock says so, exFAT
+// openVolume mounts what d holds: ext2, ext3 or ext4 (W57-S01, read-only
+// where it has what fs/ext2 cannot write) when its superblock says so, exFAT
 // or NTFS when its boot sector does (W56-S03, S04), else FAT32.
 func openVolume(d block.Device) (volume, error) {
 	r := block.ReaderAt(d)
@@ -169,7 +170,7 @@ func openVolume(d block.Device) (volume, error) {
 		if e.Writable() {
 			mode = "read-write"
 		}
-		return volume{fsys: e, label: e.Label, mode: mode, kind: "ext2", shown: "ext2"}, nil
+		return volume{fsys: e, label: e.Label, mode: mode, kind: e.Kind(), shown: e.Kind()}, nil
 	}
 	if exfat.Probe(r) {
 		return openExfat(d, r)
@@ -238,7 +239,7 @@ func (k *kernel) mountDisk(base *klog.Logger, name string, d block.Device, seen 
 	point := "mnt"
 	disk, isData := dataDisks[v.label]
 	switch {
-	case v.label == rootLabel && v.kind == "ext2": // W19-S06: the root disk, in the initrd's place
+	case v.label == rootLabel && strings.HasPrefix(v.kind, "ext"): // W19-S06: the root disk, in the initrd's place
 		if err := k.fs.Remount(".", v.fsys, v.kind); err != nil {
 			log.Errorf("%s: mount /: %v", name, err)
 			return

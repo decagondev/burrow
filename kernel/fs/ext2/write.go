@@ -73,7 +73,7 @@ func (f *FS) change(opName, name string, op func() error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.Writable() {
-		return &fs.PathError{Op: opName, Path: name, Err: fs.ErrPermission}
+		return &fs.PathError{Op: opName, Path: name, Err: syscall.EROFS}
 	}
 	err := op()
 	f.pending = true
@@ -210,7 +210,7 @@ func (f *FS) initDir(in *inode, parent uint32) error {
 		t.undo()
 		return err
 	}
-	in.size, in.blocks512 = bs, uint32(bs/512)
+	in.size, in.blocks512 = bs, uint64(bs/512)
 	return nil
 }
 

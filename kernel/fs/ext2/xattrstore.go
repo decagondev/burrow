@@ -71,7 +71,7 @@ func (f *FS) writeXattrBlock(in *inode, b []byte) error {
 		return err
 	}
 	in.fileACL = blk
-	in.blocks512 += uint32(f.sb.blockSize / 512)
+	in.blocks512 += uint64(f.sb.blockSize / 512)
 	le.PutUint32(f.super[sFeatureCompat:], le.Uint32(f.super[sFeatureCompat:])|compatExtAttr)
 	return nil
 }
@@ -96,6 +96,6 @@ func (f *FS) releaseXattrBlock(in *inode) error {
 		return err
 	}
 	in.fileACL = 0
-	in.blocks512 -= min(in.blocks512, uint32(f.sb.blockSize/512))
+	in.blocks512 -= min(in.blocks512, uint64(f.sb.blockSize/512))
 	return nil
 }

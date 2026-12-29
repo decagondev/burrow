@@ -1,0 +1,35 @@
+# Linux's disks on USB (make ext4-smoke, W57-S01): an ext4 partition is
+# mounted at /mnt read only, an ext3 disk waits for mount -t ext3, and a
+# volume whose journal must be replayed is refused with the reason. busybox
+# reads files, links, an indexed directory and a file in 600 pieces, and
+# cannot write. tests/ext4/disks.sh checks that no byte changed.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait #
+type export PATH=/bin; for i in ls cat cmp rm mkdir mount umount df sha256sum dmesg grep wc tail readlink; do alias $i="busybox $i"; done; echo re''ady
+key ret
+wait ready
+type mount | grep mnt; df /mnt | tail -n 1
+key ret
+wait ext4 (ro
+type cd /mnt; cat hello.txt deep/er/link; sha256sum numbers pieces; echo su''ms
+key ret
+wait sums
+type ls many | wc -l; cat "many/file number 699"; echo na''mes
+key ret
+wait names
+type echo x > new; rm hello.txt; echo x >> numbers; mkdir d; cat hello.txt; echo unwri''tten
+key ret
+wait unwritten
+type mkdir /tmp/old; mount -t ext3 /dev/ubb /tmp/old; mount | grep old; cmp /tmp/old/pieces pieces; echo cm''p=$?
+key ret
+wait cmp=0
+type cd /; umount /tmp/old; mount -t ext4 /dev/ubc /tmp/old; echo jour''nal=$?
+key ret
+wait journal=255
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

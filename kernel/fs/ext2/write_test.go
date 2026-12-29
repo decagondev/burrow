@@ -275,7 +275,7 @@ func TestHardLinksShareNewContents(t *testing.T) {
 func TestReadOnlyRefusesWrites(t *testing.T) {
 	img := blank(t)
 	fsys, _ := mount(t, img)
-	if err := fsys.WriteFile("x", nil, 0o644, when); !errors.Is(err, fs.ErrPermission) {
+	if err := fsys.WriteFile("x", nil, 0o644, when); !errors.Is(err, syscall.EROFS) {
 		t.Errorf("write on a read-only mount: %v", err)
 	}
 	b, _ := os.ReadFile(img)
@@ -286,7 +286,7 @@ func TestReadOnlyRefusesWrites(t *testing.T) {
 	}
 	e, done := mountRW(t, img)
 	defer done()
-	if err := e.Mkdir("x", 0o755, when); !errors.Is(err, fs.ErrPermission) {
+	if err := e.Mkdir("x", 0o755, when); !errors.Is(err, syscall.EROFS) {
 		t.Errorf("write with an unknown ro_compat feature: %v", err)
 	}
 }

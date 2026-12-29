@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0291: writing to a read-only ext2 or FAT volume said "Permission denied"
+- **Found:** 2026-12-29, W57-S01, the first boot of `make ext4-smoke`: `rm: can't remove 'hello.txt': Permission denied`, as root.
+- **Cause:** both file systems refused a change on a mount that cannot write with `fs.ErrPermission`, which is `EACCES`. Linux says `EROFS`; exFAT and NTFS did already.
+- **Fix:** `EROFS` in `fs/ext2/write.go` and `fs/fat/write.go`.
+- **Regression:** `TestReadOnlyRefusesWrites` (ext2), the read-only case of FAT's writing test, `make ext4-smoke`.
+- **Lesson:** a wrong error sends the user after the wrong thing: here, after rights instead of the disk.
+
 ### BUG-0290: the exFAT and NTFS interop checks ended without a word on GitHub's machines
 - **Found:** 2026-12-29, the CI run of W56's push: `exfat-interop` failed with no message, just before Linux's own driver.
 - **Cause:** the scripts look for a kernel with `find /boot ... 2>/dev/null | sort | tail`. Part of GitHub's `/boot` is root's alone, so `find` returns 1; with `pipefail` and `set -e` the script ends there, and the message that would say why went to `/dev/null`. The machines used before could read all of `/boot`.

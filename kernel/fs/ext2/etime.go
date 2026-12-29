@@ -25,18 +25,21 @@ const (
 // etime is one of an inode's times: the seconds of the base inode and the
 // nanoseconds of its extra field (0 where there is none).
 type etime struct {
-	s  uint32
-	ns uint32
+	s     uint32
+	ns    uint32
+	epoch uint32 // how many times 2^32 seconds later, 0 to 3
 }
 
-// etimeOf is t as an inode keeps it (dates from 1901 to 2038, as before).
+// etimeOf is t as an inode keeps it: 1901 to 2446 where it has the extra
+// fields, else to 2038.
 func etimeOf(t time.Time) etime {
-	return etime{s: uint32(int32(t.Unix())), ns: uint32(t.Nanosecond())}
+	s := t.Unix()
+	return etime{s: uint32(s), ns: uint32(t.Nanosecond()), epoch: uint32((s-int64(int32(s)))>>32) & 3}
 }
 
 // unix is the time an inode's field says.
 func unix(t etime) time.Time {
-	return time.Unix(int64(int32(t.s)), int64(t.ns)).UTC()
+	return time.Unix(int64(int32(t.s))+int64(t.epoch)<<32, int64(t.ns)).UTC()
 }
 
 // extraCovers says whether an inode b of its full size, whose i_extra_isize
@@ -54,7 +57,7 @@ func readExtraTimes(in *inode, b []byte) {
 	for off, t := range map[int]*etime{iCtimeExtra: &in.ctime, iMtimeExtra: &in.mtime, iAtimeExtra: &in.atime} {
 		if extraCovers(b, off) {
 			x := binary.LittleEndian.Uint32(b[off:])
-			t.ns = x >> 2
+			t.ns, t.epoch = x>>2, x&3
 			if t.ns >= 1e9 { // not a time e2fsck would keep: whole seconds
 				t.ns = 0
 			}
@@ -66,7 +69,7 @@ func readExtraTimes(in *inode, b []byte) {
 func putExtraTimes(in *inode, b []byte) {
 	for off, t := range map[int]etime{iCtimeExtra: in.ctime, iMtimeExtra: in.mtime, iAtimeExtra: in.atime} {
 		if extraCovers(b, off) {
-			binary.LittleEndian.PutUint32(b[off:], t.ns<<2) // epoch 0: seconds are signed 32 bits here
+			binary.LittleEndian.PutUint32(b[off:], t.ns<<2|t.epoch)
 		}
 	}
 }

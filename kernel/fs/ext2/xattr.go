@@ -192,6 +192,8 @@ func (f *FS) xattrBlock(blk uint32) ([]byte, error) {
 		return nil, errBadXattr
 	}
 	b := make([]byte, f.sb.blockSize)
-	_, err := f.r.ReadAt(b, int64(blk)*f.sb.blockSize)
-	return b, err
+	if _, err := f.r.ReadAt(b, int64(blk)*f.sb.blockSize); err != nil {
+		return nil, err
+	}
+	return b, f.sb.checkXattrBlock(blk, b)
 }

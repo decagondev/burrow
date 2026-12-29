@@ -6,7 +6,7 @@ package main
 // tmpfs (a memfs; mode= sets its root's mode, 1777 by default as Linux's;
 // size= is accepted and not enforced), proc (procfs over the processes
 // again), sysfs (the boot's /sys tree again), overlay (W41-S03,
-// overlaymount.go), and ext2, vfat, exfat or ntfs (read only; ntfs3 is
+// overlaymount.go), and ext2, ext3, ext4, vfat, exfat or ntfs (read only; ntfs3 is
 // Linux's name for it) on a data volume, named as /dev/<name> (vdb, sdb1,
 // ...) and opened once however often it is mounted (heldvolumes.go).
 // Docs: docs/04-plan/waves/WAVE-39-jails.md.
@@ -44,7 +44,7 @@ func (k *kernel) addFSTypes(st procfs.Static, sys fs.FS) {
 	k.procs.AddFSType("cgroup2", func(_, _ string, by *proc.Process) (fs.FS, error) { // W39-S04: from by's cgroup namespace
 		return by.CgroupFS(), nil
 	})
-	for _, kind := range []string{"ext2", "vfat", "exfat", "ntfs", "ntfs3"} {
+	for _, kind := range []string{"ext2", "ext3", "ext4", "vfat", "exfat", "ntfs", "ntfs3"} {
 		k.procs.AddFSType(kind, k.volumeMaker(kind))
 	}
 	k.procs.AddFSType("overlay", makeOverlay) // W41-S03 (overlaymount.go)
@@ -115,6 +115,16 @@ func (v volume) mountName() string {
 	return v.kind
 }
 
+// sameKind says whether a volume of kind have may be mounted by the name
+// asked. One driver has ext2, ext3 and ext4, and the volume says which it
+// is, so any of the three names will do; ntfs3 is NTFS.
+func sameKind(have, asked string) bool {
+	if strings.HasPrefix(have, "ext") {
+		return strings.HasPrefix(asked, "ext")
+	}
+	return have == strings.TrimSuffix(asked, "3")
+}
+
 // volumeMaker opens a data volume named by source as kind.
 func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 	return func(source, data string, _ *proc.Process) (fs.FS, error) {
@@ -124,12 +134,13 @@ func (k *kernel) volumeMaker(kind string) proc.FSMaker {
 				continue
 			}
 			vol, err := k.sharedVolume(v, func(vol volume) error {
-				if vol.mountName() != strings.TrimSuffix(kind, "3") {
+				if !sameKind(vol.mountName(), kind) {
 					return syscall.EINVAL // the volume holds another kind
 				}
 				return nil
 			})
 			if err != nil {
+				k.log.With(kind).Warnf("%s: %v", name, err)
 				return nil, err
 			}
 			return ownedVolume(vol.fsys, data)

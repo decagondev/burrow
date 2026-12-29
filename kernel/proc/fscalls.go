@@ -31,6 +31,8 @@ var fsMagic = map[string]uint64{
 	"overlay": 0x794c7630, // OVERLAYFS_SUPER_MAGIC (W41-S03)
 	"fat32":   0x4d44,     // MSDOS_SUPER_MAGIC
 	"ext2":    0xef53,     // EXT2_SUPER_MAGIC
+	"ext3":    0xef53,
+	"ext4":    0xef53,
 	"proc":    0x9fa0,     // PROC_SUPER_MAGIC
 	// W41-S01: the kinds W39 mounts; podman wants cgroup2 at /sys/fs/cgroup
 	"tmpfs":   0x01021994, // TMPFS_MAGIC

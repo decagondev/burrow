@@ -167,7 +167,7 @@ func (f *FS) writeAt(in *inode, p []byte, off int64) (int, error) {
 	if err := t.flush(); err != nil {
 		return done, err
 	}
-	in.blocks512 += uint32(fresh+t.nTable) * uint32(bs/512)
+	in.blocks512 += uint64(fresh+t.nTable) * uint64(bs/512)
 	if done < len(p) {
 		return done, syscall.ENOSPC
 	}

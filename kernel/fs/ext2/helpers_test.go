@@ -97,14 +97,21 @@ func name(i int) string { return fmt.Sprintf("file-with-a-longish-name-%03d", i)
 
 // image makes an ext2 volume of src with mke2fs (extra options appended),
 // gives hello.txt an owner nobody on the build machine has, and indexes the
-// long directory with e2fsck -D when the volume has dir_index.
+// long directory with e2fsck -D when the volume has dir_index. "-t" in opts
+// makes it ext3 or ext4.
 func image(t *testing.T, src string, opts ...string) string {
 	t.Helper()
 	mke2fs, debugfs, e2fsck := tool(t, "mke2fs"), tool(t, "debugfs"), tool(t, "e2fsck")
 	img := filepath.Join(t.TempDir(), "ext2.img")
 	ext := "root_owner=0:0" // mke2fs keeps only its last -E: merge them
-	args := []string{"-q", "-F", "-t", "ext2", "-L", "BURROWTEST"}
+	kind := "ext2"
+	args := []string{"-q", "-F", "-L", "BURROWTEST"}
 	for i := 0; i < len(opts); i++ {
+		if opts[i] == "-t" && i+1 < len(opts) { // W57-S01: ext3 and ext4
+			kind = opts[i+1]
+			i++
+			continue
+		}
 		if opts[i] == "-E" && i+1 < len(opts) {
 			ext += "," + opts[i+1]
 			i++
@@ -112,7 +119,7 @@ func image(t *testing.T, src string, opts ...string) string {
 		}
 		args = append(args, opts[i])
 	}
-	run(t, mke2fs, append(args, "-E", ext, "-d", src, img, "16M")...)
+	run(t, mke2fs, append(args, "-t", kind, "-E", ext, "-d", src, img, "16M")...)
 	run(t, debugfs, "-w", "-R", "sif /hello.txt uid 1234", img)
 	run(t, debugfs, "-w", "-R", "sif /hello.txt gid 77", img)
 	exec.Command(e2fsck, "-fyD", img).Run() // exit 1: it optimised directories

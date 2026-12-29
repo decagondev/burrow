@@ -85,7 +85,7 @@ func (f *FS) trim(in *inode, keep uint64) error {
 		}
 		start, span = start+span, span*per
 	}
-	in.blocks512 -= uint32(freed) * uint32(f.sb.blockSize/512)
+	in.blocks512 -= uint64(freed) * uint64(f.sb.blockSize/512)
 	return nil
 }
 

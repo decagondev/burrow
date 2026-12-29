@@ -14,6 +14,15 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-29 — W57-S01: read ext4
+Did:       ext3 and ext4 in `fs/ext2`: extents, 64-byte descriptors, `flex_bg`, `meta_bg`, checksums checked as metadata is read, dates to 2446. ext4 features keep a volume read only; what cannot be read is refused by name. `lsext` on the host, `make ext4-interop`, `make ext4-smoke`.
+Surprise:  41,375 names on four volumes Linux had filled were right at the first run. The smoke found an older mistake: a read-only disk said "Permission denied" (BUG-0291).
+           The first regression run failed all 36 jobs in seconds: the new files had not reached the test box, because `git add` ran while they were being copied.
+Learned:   One thing at a time with the working tree: a copy lists its files first.
+Suite:     unit tests, and the 18 smokes that touch disks, processes or programs from a data disk, on 4 CPUs and on 1.
+Next:      W57-S02, reading a journal.
+Links:     ADR-0021, WAVE-57-ext4.md, BUG-0291
+
 ## 2026-12-29 — W56-S09: M56, and the end of the wave
 Did:       `make everyday-demo-smoke`, the whole wave in one session: a letter with an emoji on a German keyboard, an exFAT stick, a printer, and RDP through a WireGuard tunnel; the docs, the gallery and the site's front page.
 Surprise:  Writing down what the demo's user would type found what five slices of tests had not: nobody but root could write to a stick (BUG-0289). Every exFAT test had been root.

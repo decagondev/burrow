@@ -218,7 +218,10 @@ func TestMountRejects(t *testing.T) {
 		want  string
 	}{
 		{"no magic", func(b []byte) { b[1080] = 0 }, "not ext2"},
-		{"extents", func(b []byte) { b[1024+96] |= 0x40 }, "incompatible"},
+		{"a journal to replay", func(b []byte) { b[1024+96] |= 0x04 }, "journal must be replayed"},
+		{"encrypted files", func(b []byte) { b[1024+98] |= 0x01 }, "encrypted files"},
+		{"clusters", func(b []byte) { b[1024+101] |= 0x02 }, "bigalloc"},
+		{"a feature of the future", func(b []byte) { b[1024+99] |= 0x40 }, "0x40000000"},
 		{"huge blocks", func(b []byte) { b[1024+24] = 9 }, "block size"},
 		{"no inodes", func(b []byte) { copy(b[1024+40:1024+44], []byte{0, 0, 0, 0}) }, "implausible"},
 	} {

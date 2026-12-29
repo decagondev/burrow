@@ -185,7 +185,7 @@ func (f *FS) writeFSInfo() error {
 // writable checks the mount can write (f.mu held).
 func (f *FS) writable(op, name string) error {
 	if f.disk == nil {
-		return &fs.PathError{Op: op, Path: name, Err: fs.ErrPermission}
+		return &fs.PathError{Op: op, Path: name, Err: syscall.EROFS}
 	}
 	if !fs.ValidPath(name) || name == "." {
 		return &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}

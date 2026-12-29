@@ -61,7 +61,9 @@ func (f *FS) dirBlock(dir *inode, i int64) ([]byte, uint32, error) {
 		return nil, 0, fmt.Errorf("inode %d: directory block %d missing (%v)", dir.ino, i, err)
 	}
 	b := make([]byte, f.sb.blockSize)
-	_, err = f.r.ReadAt(b, int64(blk)*f.sb.blockSize)
+	if _, err = f.r.ReadAt(b, int64(blk)*f.sb.blockSize); err == nil {
+		err = f.sb.checkDirBlock(dir, b)
+	}
 	return b, blk, err
 }
 
@@ -150,7 +152,7 @@ func (f *FS) growDir(dir *inode, name string, in *inode, x *dirIndex) error {
 		return err
 	}
 	dir.size += bs
-	dir.blocks512 += uint32(1+t.nTable) * uint32(bs/512)
+	dir.blocks512 += uint64(1+t.nTable) * uint64(bs/512)
 	x.room = append(x.room, int(bs)-recLen(len(name)))
 	x.add(f, name, in, dir.size/bs-1)
 	return f.touchDir(dir)

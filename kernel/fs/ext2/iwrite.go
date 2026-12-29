@@ -35,7 +35,7 @@ func (f *FS) putInode(in *inode, fresh bool) error {
 		le.PutUint32(b[iSizeHigh:], uint32(in.size>>32))
 	}
 	le.PutUint16(b[iLinks:], in.links)
-	le.PutUint32(b[iBlocks:], in.blocks512)
+	le.PutUint32(b[iBlocks:], uint32(in.blocks512))
 	le.PutUint32(b[iFlags:], in.flags)
 	le.PutUint32(b[iFileACL:], in.fileACL) // W41-S02: the attribute block
 	for o, v := range map[int]uint32{iAtime: in.atime.s, iCtime: in.ctime.s, iMtime: in.mtime.s, iDtime: in.dtime} {
@@ -159,9 +159,9 @@ func (t *tree) undo() {
 	t.in.size = 0
 }
 
-func (f *FS) aclSectors(in *inode) uint32 {
+func (f *FS) aclSectors(in *inode) uint64 {
 	if in.fileACL != 0 {
-		return uint32(f.sb.blockSize / 512)
+		return uint64(f.sb.blockSize / 512)
 	}
 	return 0
 }
@@ -203,7 +203,7 @@ func (f *FS) setData(in *inode, data []byte) error {
 		return err
 	}
 	in.size = size
-	in.blocks512 = uint32(n+int64(t.nTable))*uint32(bs/512) + f.aclSectors(in)
+	in.blocks512 = uint64(n+int64(t.nTable))*uint64(bs/512) + f.aclSectors(in)
 	return nil
 }
 

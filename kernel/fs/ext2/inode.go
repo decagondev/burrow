@@ -20,7 +20,7 @@ type inode struct {
 	uid, gid     uint32
 	size         int64
 	links        uint16
-	blocks512    uint32 // storage used, in 512-byte units
+	blocks512    uint64 // storage used, in 512-byte units
 	fileACL      uint32 // an extended attribute block, counted in blocks512
 	ptr          [nPointers]uint32
 	raw          [nPointers * 4]byte // the pointers as stored: a fast link's target
@@ -28,6 +28,7 @@ type inode struct {
 	mtime        etime
 	dtime        uint32
 	flags        uint32
+	seed         uint32 // of the checksums of what is this inode's (csum.go)
 }
 
 func (in *inode) isDir() bool  { return in.mode&modeType == modeDir }
@@ -47,17 +48,30 @@ func (f *FS) inode(ino uint32) (*inode, error) {
 	if _, err := f.r.ReadAt(b, f.inodeOffset(ino)); err != nil {
 		return nil, fmt.Errorf("inode %d: %w", ino, err)
 	}
-	in := &inode{
+	var seed uint32
+	if f.sb.hasCsum() {
+		seed = f.sb.inodeSeed(ino, b)
+		if err := f.sb.checkInode(seed, b); err != nil {
+			return nil, fmt.Errorf("inode %d: %w", ino, err)
+		}
+	}
+	in := &inode{seed: seed,
 		ino: ino, mode: le.Uint16(b[iMode:]),
 		uid:  uint32(le.Uint16(b[iUID:])) | uint32(le.Uint16(b[iUIDHigh:]))<<16,
 		gid:  uint32(le.Uint16(b[iGID:])) | uint32(le.Uint16(b[iGIDHigh:]))<<16,
 		size: int64(le.Uint32(b[iSize:])), links: le.Uint16(b[iLinks:]),
-		blocks512: le.Uint32(b[iBlocks:]), fileACL: le.Uint32(b[iFileACL:]),
+		blocks512: uint64(le.Uint32(b[iBlocks:])), fileACL: le.Uint32(b[iFileACL:]),
 		atime: etime{s: le.Uint32(b[iAtime:])}, ctime: etime{s: le.Uint32(b[iCtime:])}, mtime: etime{s: le.Uint32(b[iMtime:])},
 		dtime: le.Uint32(b[iDtime:]), flags: le.Uint32(b[iFlags:]),
 	}
 	if in.isReg() && f.sb.roCompat&roCompatLargeFile != 0 { // directories keep i_dir_acl there
 		in.size |= int64(le.Uint32(b[iSizeHigh:])) << 32
+	}
+	if f.sb.roCompat&roCompatHugeFile != 0 {
+		in.blocks512 |= uint64(le.Uint16(b[iBlocksHigh:])) << 32
+		if in.flags&hugeFileFlag != 0 {
+			in.blocks512 *= uint64(f.sb.blockSize / 512)
+		}
 	}
 	readExtraTimes(in, b)
 	copy(in.raw[:], b[iBlock:iBlock+len(in.raw)])
@@ -81,7 +95,7 @@ func (f *FS) inodeOffset(ino uint32) int64 {
 func (f *FS) fastLink(in *inode) bool {
 	data := in.blocks512
 	if in.fileACL != 0 {
-		data -= uint32(f.sb.blockSize / 512)
+		data -= uint64(f.sb.blockSize / 512)
 	}
 	return in.isLink() && in.size < fastLinkMax && data == 0
 }
@@ -118,15 +132,13 @@ func (i fileInfo) Mode() fs.FileMode  { return fileMode(i.in.mode) }
 
 func (i fileInfo) Sys() any {
 	a := fsattr.Attr{UID: i.in.uid, GID: i.in.gid, Nlink: uint32(i.in.links), Ino: uint64(i.in.ino),
-		Atime: unix(i.in.atime), Ctime: unix(i.in.ctime), Blocks: uint64(i.in.blocks512), HasBlocks: true}
+		Atime: unix(i.in.atime), Ctime: unix(i.in.ctime), Blocks: i.in.blocks512, HasBlocks: true}
 	if i.in.isDevice() { // W41-S03 (device.go)
 		a.Rdev = decodeDev(i.in.ptr[0], i.in.ptr[1])
 	}
 	return a
 }
 
-// unix is an inode time: seconds since 1970, signed 32 bits (ext2's 128-byte
-// inode has nothing finer).
 // fileMode is i_mode as an fs.FileMode.
 func fileMode(m uint16) fs.FileMode {
 	mode := fs.FileMode(m & 0o777)

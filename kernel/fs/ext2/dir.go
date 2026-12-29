@@ -33,6 +33,9 @@ const (
 
 // readDir lists a directory's entries, "." and ".." left out.
 func (f *FS) readDir(in *inode) ([]dirent, error) {
+	if err := f.plausibleDir(in); err != nil {
+		return nil, err
+	}
 	data := make([]byte, in.size)
 	if _, err := newBlockMap(f, in).readAt(data, 0); err != nil && err != io.EOF {
 		return nil, err
@@ -41,6 +44,9 @@ func (f *FS) readDir(in *inode) ([]dirent, error) {
 	bs := int(f.sb.blockSize)
 	for blk := 0; blk < len(data); blk += bs {
 		b := data[blk:min(blk+bs, len(data))]
+		if err := f.sb.checkDirBlock(in, b); err != nil {
+			return nil, err
+		}
 		for off := 0; off < len(b); {
 			if off+deName > len(b) {
 				return nil, fmt.Errorf("inode %d: a directory entry crosses its block", in.ino)
@@ -63,6 +69,15 @@ func (f *FS) readDir(in *inode) ([]dirent, error) {
 		}
 	}
 	return out, nil
+}
+
+// plausibleDir refuses a directory larger than the volume (a damaged size),
+// before memory is set aside for it.
+func (f *FS) plausibleDir(in *inode) error {
+	if in.size > int64(f.sb.blocks)*f.sb.blockSize {
+		return fmt.Errorf("inode %d: a directory of %d bytes", in.ino, in.size)
+	}
+	return nil
 }
 
 // child is the inode named name in directory in.

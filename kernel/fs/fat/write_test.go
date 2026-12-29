@@ -189,7 +189,7 @@ func TestRemove(t *testing.T) {
 
 func TestReadOnlyMountRefusesWrites(t *testing.T) {
 	f := remount(t, &memDisk{b: image(t)})
-	if err := f.WriteFile("x", nil, 0o644, mt); !errors.Is(err, fs.ErrPermission) {
+	if err := f.WriteFile("x", nil, 0o644, mt); !errors.Is(err, syscall.EROFS) {
 		t.Errorf("WriteFile on a read-only mount = %v", err)
 	}
 }

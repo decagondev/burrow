@@ -16,7 +16,7 @@ import (
 )
 
 // gd is group g's descriptor, as stored.
-func (f *FS) gd(g uint32) []byte { return f.gdt[g*groupDescSize : (g+1)*groupDescSize] }
+func (f *FS) gd(g uint32) []byte { return f.gdt[int64(g)*f.sb.descSize : int64(g+1)*f.sb.descSize] }
 
 // add changes a 16-bit count in a group descriptor and the superblock's
 // 32-bit count beside it.

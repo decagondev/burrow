@@ -1,4 +1,4 @@
-# W57 ext3 and ext4  (M57)  — status: next, planned 2026-12-29
+# W57 ext3 and ext4  (M57)  — status: in progress (S01 done)
 
 Goal: Burrow reads and writes the disks Linux makes, and a Burrow root on ext4 survives a power cut without `e2fsck`. It takes E31 from the backlog.
 
@@ -18,10 +18,19 @@ Design (ADR-0021):
 - **The journal is jbd2's**, so Linux can replay ours and we can replay Linux's. Metadata only, data written before the commit that points to it (Linux's default, `data=ordered`).
 - **Judged by others:** `e2fsck -fn` after everything, `debugfs`'s journal dump, and Linux's own driver in a VM both ways, as W56 did for exFAT.
 
-### [ ] W57-S01 Read ext4 (E31.F01)
+### [x] W57-S01 Read ext4 (E31.F01)
 - **What:** extents (the tree, unwritten extents as zeros), 64-byte descriptors, flexible groups and `meta_bg`, groups whose bitmaps or inodes were never set up, huge files' block counts, checksums verified where the volume has them. A volume whose journal needs replaying is refused with an error that says so, until S02. Mounted read only, by label, by hand and with `mount -t ext4`.
 - **Refused by name:** encrypted, case-folded, `bigalloc`, inline data, large extended attributes, an external journal, multi-mount protection.
 - **Proof:** the package's reading tests on volumes of `mke2fs -t ext3` and `-t ext4` in three block sizes; a deep extent tree (a file in thousands of pieces); volumes Linux's driver filled; 600 damaged copies, an error each time and never a panic; `make ext4-smoke`.
+
+Done (2026-12-29):
+- `features.go` says what each feature word allows, `extent.go` reads the trees, `groups.go` the descriptors (32 or 64 bytes, in a row or with `meta_bg`), `csum.go` checks what it reads: superblock, descriptors, inodes, directory blocks, extent nodes, attribute blocks. A sum that does not match is an error for that file, or for the mount.
+- **An ext3 volume that was unmounted cleanly is written**, as before this wave: its journal is empty, and without one it is ext2. Everything with an ext4 feature is read only.
+- A volume is called what its features make it: `ext4 volume "..."` in the log, `ext4` in `/proc/mounts`; `mount` takes any of the three names.
+- Dates run to 2446 where the inode has room, on ext2 too.
+- Bitmaps are not checked yet: reading never looks at them (S03).
+- Tests: ten kinds of volume from `mke2fs`, a tree three levels deep, blocks set aside and not written, a flipped bit in six kinds of metadata, 600 damaged volumes (544 mounted, 33,000 files read, no panic). `make ext4-interop`: 41,375 names on four volumes that Linux 6.12 filled, each with its mode, owner, time, links, attributes and content as Linux shows them; right at the first run. `make ext4-smoke`: three disks on USB, no byte changed on them.
+- BUG-0291: a read-only volume said "Permission denied".
 
 ### [ ] W57-S02 Read a journal (E31.F01)
 - **What:** `kernel/fs/jbd2`: the journal's superblock, descriptor, revoke and commit blocks, checksums (v2 and v3), 64-bit tags, escaped blocks. A read-only mount replays into memory and leaves the disk alone; a disk that can be written has it replayed there, then the journal is marked empty. The orphan list and the orphan file are worked off after that.
