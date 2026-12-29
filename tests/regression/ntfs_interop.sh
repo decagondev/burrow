@@ -51,7 +51,7 @@ if command -v mkntfs >/dev/null && command -v ntfscp >/dev/null; then
   done
   copied="ntfscp's files in 4 cluster sizes"
 
-  kernel="$(find /boot -name 'vmlinuz-*' 2>/dev/null | sort | tail -n 1)"
+  kernel="$(tests/regression/newest_kernel.sh)"
   for cluster in 4096 1024; do
     img="$work/linux-$cluster.img"
     truncate -s 300M "$img"

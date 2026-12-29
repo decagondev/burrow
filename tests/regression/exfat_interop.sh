@@ -66,7 +66,7 @@ judge "$ours" "a volume the kernel's code formatted"
 
 img="$work/mkfs-4K.img"
 linux="Linux's driver not tried: it needs sudo, or vng and a kernel in /boot"
-kernel="$(find /boot -name 'vmlinuz-*' 2>/dev/null | sort | tail -n 1)"
+kernel="$(tests/regression/newest_kernel.sh)"
 if sudo -n true 2>/dev/null; then
   sudo -n tests/exfat/theirs.sh "$img" "$work" || fail "Linux's driver and our volume"
 elif [ -n "$kernel" ] && command -v vng >/dev/null; then

@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0290: the exFAT and NTFS interop checks ended without a word on GitHub's machines
+- **Found:** 2026-12-29, the CI run of W56's push: `exfat-interop` failed with no message, just before Linux's own driver.
+- **Cause:** the scripts look for a kernel with `find /boot ... 2>/dev/null | sort | tail`. Part of GitHub's `/boot` is root's alone, so `find` returns 1; with `pipefail` and `set -e` the script ends there, and the message that would say why went to `/dev/null`. The machines used before could read all of `/boot`.
+- **Fix:** `tests/regression/newest_kernel.sh`, used by both, prints what it finds and never fails.
+- **Regression:** `tests/regression/bug0290.sh` (in `make test-unit`), with a closed folder.
+- **Lesson:** `2>/dev/null` under `pipefail` hides the reason but not the failure.
+
 ### BUG-0289: a user could not write to a FAT or exFAT stick
 - **Found:** 2026-12-29, W56-S09, planning the demo: a letter saved to a stick from the desktop.
 - **Cause:** these file systems keep no owners, so root owns every file. On Linux the one who mounts names the owner (`mount -o uid=1000`); Burrow's `mount` took `uid=`, `gid=`, `umask=`, `fmask=` and `dmask=` for `vfat` and `exfat` and ignored them without a word.

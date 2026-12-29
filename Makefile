@@ -734,6 +734,7 @@ keys-lint:
 	@python3 tests/regression/bug0232.py   # a line bash wraps at 80 columns is its echo
 	@python3 tests/regression/bug0239.py   # cache-demo judges a warm run by its disk reads
 	@sh tests/regression/bug0241.sh   # rdptestd's log lines whole from every thread
+	@bash tests/regression/bug0290.sh   # the interop checks' kernel, with a part of /boot closed
 	@python3 tests/regression/bug0259.py   # a script the Makefile runs by its path is executable in git
 
 # Host-testable sources: everything in common/ except serial.c (port I/O),
