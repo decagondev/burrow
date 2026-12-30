@@ -1,0 +1,81 @@
+.\" wg-quick.8 - WireGuard tunnels from a file. Written for Burrow, whose
+.\" wg-quick is a script of its own (user/net/wg-quick).
+.Dd December 30, 2026
+.Dt WG-QUICK 8
+.Os
+.Sh NAME
+.Nm wg-quick
+.Nd turn a WireGuard tunnel on and off
+.Sh SYNOPSIS
+.Nm wg-quick
+.Cm up | down | strip
+.Ar name | file
+.Sh DESCRIPTION
+A tunnel is described by
+.Pa /etc/wireguard/ Ns Ar name Ns Pa .conf ,
+or by another
+.Ar file
+that ends in
+.Pa .conf .
+.Bl -tag -width strip
+.It Cm up
+Make the card
+.Ar name ,
+give it its addresses and routes, and connect.
+.It Cm down
+Undo all of that.
+.It Cm strip
+Show the file without the lines that only
+.Nm
+understands, as
+.Ic wg setconf
+wants it.
+.El
+.Pp
+Besides the lines of
+.Ic wg
+the part
+.Li [Interface]
+may have:
+.Bl -tag -width "PostDown"
+.It Li Address
+The card's own addresses.
+.It Li DNS
+Servers of names, and domains to look in, while the tunnel is up.
+.It Li MTU
+The largest packet.
+.It Li Table
+.Li off
+adds no routes;
+.Li auto
+is what happens without this line.
+.It Li PreUp , PostUp , PreDown , PostDown
+Commands to run before and after.
+.El
+.Pp
+Only root may use
+.Nm .
+.Sh FILES
+.Bl -tag -width "/etc/wireguard/name.conf" -compact
+.It Pa /etc/wireguard/ Ns Ar name Ns Pa .conf
+a tunnel; it holds a secret key, so only root should read it
+.It Pa /run/wg-quick/ Ns Ar name
+what
+.Cm up
+changed
+.El
+.Sh SEE ALSO
+.Xr tun 4 ,
+.Xr networking 7
+.Sh STANDARDS
+On Linux
+.Li Table
+also takes the number of a table, and
+.Li SaveConfig
+is understood.
+Burrow has one table of routes: a tunnel for everything becomes two routes, each
+for half of it, and one to the other end.
+.Sh HISTORY
+In Burrow since W56.
+.Sh BUGS
+If the tunnel ends by itself its traffic goes the usual way again.

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W58-S07: the programs' pages
+Did:       1,069 pages of other people's, on the disk of the program each belongs to; `make man-pages`, and a root disk that refuses a program without a page.
+Surprise:  `mandoc` was linked dynamically, since its `STATIC` setting is for one of its programs only; it worked because the root has musl's loader.
+Learned:   The licences differ more than the pages do. Those of gcc, binutils and gdb are left word for word as they are.
+Next:      W58-S08, M58.
+Links:     WAVE-58-manual.md
+
 ## 2026-12-30 — W58-S06: Burrow's own pieces
 Did:       34 pages for devices, files, overviews and programs; `make man-lint` finds in the source what no page mentions.
 Surprise:  the kernel reads `/etc/net.conf` before there is a disk, so changing it on the disk never did anything (BUG-0314). A jail had the machine's whole `/dev` (BUG-0311).

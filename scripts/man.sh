@@ -88,6 +88,7 @@ for p in mandoc less; do
 done
 ln -sf mandoc "$OUT/bin/makewhatis"
 install -m 644 "$M/man.1" "$M/apropos.1" "$M/mandoc.1" "$OUT/pages/man1/"
+echo '.so man1/apropos.1' > "$OUT/pages/man1/whatis.1"
 install -m 644 "$B/less-$LESS/less.nro" "$OUT/pages/man1/less.1"
 install -m 644 "$M/man.conf.5" "$M/mandoc.db.5" "$OUT/pages/man5/"
 install -m 644 "$M/man.7" "$M/mdoc.7" "$M/roff.7" "$M/tbl.7" "$M/eqn.7" "$M/mandoc_char.7" "$OUT/pages/man7/"

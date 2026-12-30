@@ -3,7 +3,8 @@
 # it, q; a page through a pipe; apropos and whatis over the database made on
 # the host; a page that is not there; nothing left in /tmp (mandoc's files,
 # made and removed under its pledge). root adds a page of its own and
-# indexes it with makewhatis. Then the same page in st under dwm, looked at
+# indexes it with makewhatis. S07: the programs' own pages, busybox's,
+# bash's and, on the X disk, dwm's, each with its colophon, Burrow's footer. Then the same page in st under dwm, looked at
 # by pixel (expect/man.screen).
 wait login:
 type burrow
@@ -40,6 +41,12 @@ wait man-smoke: disk group disk
 type man svc.conf | grep -c 'landlock_tcp' | sed 's/^/man-smo''ke: section 5: /'
 key ret
 wait man-smoke: section 5:
+type for p in ls bash dwm logrotate; do man $p | tail -n 7 | tr -s '\n ' ' ' | grep -o 'comes with [a-z]*' | sed "s/^/man-smo""ke: $p /"; done
+key ret
+wait man-smoke: logrotate comes with logrotate
+type man dwm | tail -n 1 | sed 's/^/man-smo''ke: footer: /'
+key ret
+wait man-smoke: footer:
 type man no-such-page; echo man-smo''ke: missing status $?
 key ret
 wait man-smoke: missing status

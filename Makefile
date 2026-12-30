@@ -154,7 +154,7 @@ QEMU_COMMON := -machine pc -cpu $(QEMU_CPU) -m 128M -smp $(RUN_SMP) $(QEMU_ACCEL
 	-drive file=$(BUILD)/disk.img,format=raw,if=ide,index=0,media=disk \
 	-no-reboot
 
-.PHONY: man man-lint man-smoke man-smoke-run ext4-demo-smoke ext4-demo-smoke-run ext4-root-smoke ext4-interop ext4-smoke ext4-smoke-run powercut-smoke powercut-smoke-run everyday-demo-smoke everyday-demo-smoke-run cups print-smoke print-smoke-run print-programs-smoke print-programs-smoke-run remote-smoke remote-smoke-run wireguard-smoke wireguard-smoke-run ntfs-interop ntfs-smoke ntfs-smoke-run exfat-interop exfat-smoke exfat-smoke-run keymap-smoke keymap-smoke-run fonts fonts-smoke fonts-smoke-run fs-bench bash bash-census bash-smoke bash-smoke-run bash-demo-smoke bash-demo-smoke-run bash-bench bash-host-tests bash-tests bash-tests-run gnu gnu-census gnu-smoke gnu-smoke-run gnu-smoke-suite gnu-host-tests gnu-tests gnu-tests-run runtimes runtimes-census avalonia-census dotnet nuget-packages dotnet-tests-build dotnet-host-tests dotnet-smoke dotnet-smoke-run dotnet-net-smoke dotnet-net-smoke-run pwsh-smoke pwsh-smoke-run avalonia-smoke avalonia-smoke-run dotnet-demo-smoke dotnet-demo-smoke-run dotnet-bench dotnet-tests dotnet-tests-run java jtreg java-host-tests java-smoke java-smoke-run java-tests java-net-smoke java-net-smoke-run maven-repo java-xawt java-maven-smoke java-maven-smoke-run java-swing-smoke java-swing-smoke-run java-demo-smoke java-demo-smoke-run java-bench go-toolchain go-census go-modules golang-smoke golang-smoke-run golang-smoke-cgo self-build-smoke self-build-smoke-run go-kernel-host-tests go-kernel-tests go-kernel-tests-run go-demo-smoke go-demo-smoke-run go-bench audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run core-smoke core-smoke-run javamin runtime-groundwork-smoke runtime-groundwork-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run btop btop-census btop-smoke btop-smoke-run qol-demo-smoke qol-demo-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run scrollback-smoke scrollback-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run time-smoke time-smoke-run cron-smoke cron-smoke-run x11-basics-smoke x11-basics-smoke-run basics-demo-smoke basics-demo-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run rdp rdp-census rdp-smoke rdp-smoke-run rdp-demo-smoke rdp-demo-smoke-run rdp-bench amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census apk-mirror alpine-census apk-tests apk-smoke apk-smoke-run alpine-smoke alpine-smoke-run alpine-demo-smoke alpine-demo-smoke-run alpine-programs-smoke alpine-programs-demo-smoke alpine-programs-smoke-run oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
+.PHONY: man man-pages man-lint man-smoke man-smoke-run ext4-demo-smoke ext4-demo-smoke-run ext4-root-smoke ext4-interop ext4-smoke ext4-smoke-run powercut-smoke powercut-smoke-run everyday-demo-smoke everyday-demo-smoke-run cups print-smoke print-smoke-run print-programs-smoke print-programs-smoke-run remote-smoke remote-smoke-run wireguard-smoke wireguard-smoke-run ntfs-interop ntfs-smoke ntfs-smoke-run exfat-interop exfat-smoke exfat-smoke-run keymap-smoke keymap-smoke-run fonts fonts-smoke fonts-smoke-run fs-bench bash bash-census bash-smoke bash-smoke-run bash-demo-smoke bash-demo-smoke-run bash-bench bash-host-tests bash-tests bash-tests-run gnu gnu-census gnu-smoke gnu-smoke-run gnu-smoke-suite gnu-host-tests gnu-tests gnu-tests-run runtimes runtimes-census avalonia-census dotnet nuget-packages dotnet-tests-build dotnet-host-tests dotnet-smoke dotnet-smoke-run dotnet-net-smoke dotnet-net-smoke-run pwsh-smoke pwsh-smoke-run avalonia-smoke avalonia-smoke-run dotnet-demo-smoke dotnet-demo-smoke-run dotnet-bench dotnet-tests dotnet-tests-run java jtreg java-host-tests java-smoke java-smoke-run java-tests java-net-smoke java-net-smoke-run maven-repo java-xawt java-maven-smoke java-maven-smoke-run java-swing-smoke java-swing-smoke-run java-demo-smoke java-demo-smoke-run java-bench go-toolchain go-census go-modules golang-smoke golang-smoke-run golang-smoke-cgo self-build-smoke self-build-smoke-run go-kernel-host-tests go-kernel-tests go-kernel-tests-run go-demo-smoke go-demo-smoke-run go-bench audit-smoke audit-smoke-run audit-ship-smoke audit-ship-smoke-run audit-demo-smoke audit-demo-smoke-run audit-bench gdb gdb-census gdb-smoke gdb-smoke-run core-smoke core-smoke-run javamin runtime-groundwork-smoke runtime-groundwork-smoke-run debug-demo-smoke debug-demo-smoke-run debug-bench strace strace-census strace-smoke strace-smoke-run btop btop-census btop-smoke btop-smoke-run qol-demo-smoke qol-demo-smoke-run util-linux util-linux-census util-linux-smoke util-linux-smoke-run dev-demo-smoke dev-demo-smoke-run tmux fzf rust-tools tmux-census tmux-smoke tmux-smoke-run geany-smoke geany-smoke-run git git-census nvim nvim-census nvim-smoke nvim-smoke-run git-smoke git-smoke-run git-host-tests git-tests test-par xorg gtk gtk-census gtk-smoke gtk-smoke-run gtk-bench cache-bench mem-smoke-cache cache-demo-smoke cache-demo-smoke-run gtk-demo-smoke gtk-demo-smoke-run gtk-editor-smoke gtk-editor-smoke-run qt-x11-smoke qt-x11-smoke-run node node-census node-smoke node-smoke-run node-net-smoke node-net-smoke-run node-npm-smoke node-npm-smoke-run npm-packages node-demo-smoke node-demo-smoke-run node-bench node-host-tests node-tests gcc gcc-census gcc-smoke gcc-smoke-run gcc-demo-smoke gcc-demo-smoke-run gcc-bench gcc-pyext-smoke gcc-pyext-smoke-run python-dyn gcc-ports-smoke gcc-ports-smoke-run usb-all usb-all-smoke run-usb-all python python-census python-smoke python-smoke-run python-smoke-st python-net-smoke python-net-smoke-run python-demo-smoke python-demo-smoke-run python-bench python-host-tests python-tests nic-smoke nic-smoke-run usb-net-smoke usb-net-smoke-run tether-demo-smoke tether-demo-smoke-run tether-bench usb-smoke-hub q35-full-smoke q35-full-smoke-run reboot-smoke reboot-smoke-pc hda-smoke hda-smoke-doom hda-smoke-doom-run storage-smoke q35-smoke usb-smoke usb-desktop-smoke usb-desktop-smoke-run usb-initrd usb-initrd-smoke usb-smoke-x11 usb-smoke-storage uefi-smoke uefi-smoke-doom uefi-smoke-doom-run uefi-smoke-net uefi-smoke-net-run uefi-smoke-usb uefi-smoke-usb-run uefi-usb run-usb uefi-interop uefi-ktest boot-bench all run run-go run-busybox run-doom hostsim debug test test-unit test-c test-go census fat-interop ext2-interop acpi-smoke vbe-smoke fb-smoke fb-smoke-doom fb-smoke-x11 sound-smoke tablet-smoke tablet-smoke-x11 tablet-smoke-qt poweroff-smoke smoke go-smoke devices-smoke desk-smoke disk-smoke run-dev dev-smoke dev-smoke-run ports-smoke mem-smoke ports x11 x11-census x11-smoke x11-smoke-run x11-bench run-desktop desktop-smoke desktop-smoke-run net-smoke net-smoke-run unix-smoke unix-smoke-run run-unix net-bench run-net mem-bench smp-bench fb-bench qt qt-census qt-bench qt-smoke qt-smoke-run qtpad-smoke run-qt ports-dl-smoke ports-dl-smoke-run doom doom-smoke doom-smoke-run doom-bench busybox busybox-smoke busybox-smoke-run scrollback-smoke scrollback-smoke-run proc-smoke proc-smoke-run virtio-smoke virtio-net-smoke disk-bench net-ports net-census tls-smoke tls-smoke-run ssh-census ssh-smoke ssh-smoke-run svc-smoke svc-smoke-run time-smoke time-smoke-run cron-smoke cron-smoke-run x11-basics-smoke x11-basics-smoke-run basics-demo-smoke basics-demo-smoke-run jail-smoke jail-smoke-run jail-demo-smoke jail-demo-smoke-run jail-bench sdl sdl-census sdl-smoke sdl-smoke-run sdl-games sdl-games-smoke sdl-games-smoke-run dosbox dosbox-smoke dosbox-smoke-run scummvm scummvm-smoke scummvm-smoke-run rdp rdp-census rdp-smoke rdp-smoke-run rdp-demo-smoke rdp-demo-smoke-run rdp-bench amiberry amiberry-smoke amiberry-smoke-run 86box 86box-smoke 86box-smoke-run pc-roms user-roms emu-demo-smoke emu-demo-smoke-run emu-demo-smoke-pc emu-bench usb-mine podman pod-smoke pod-smoke-run pod-demo-smoke pod-demo-smoke-run pod-bench pod-images pod-census apk-mirror alpine-census apk-tests apk-smoke apk-smoke-run alpine-smoke alpine-smoke-run alpine-demo-smoke alpine-demo-smoke-run alpine-programs-smoke alpine-programs-demo-smoke alpine-programs-smoke-run oci-tests oci-smoke oci-smoke-run nft-smoke nft-smoke-run mesa mesa-smoke mesa-smoke-run mesa-bench sandbox-demo-smoke sandbox-demo-smoke-run sandbox-bench ssh-bench browser browser-census browser-smoke browser-smoke-run browser-bench unix-desktop-smoke unix-desktop-smoke-run lat-bench lat-linux fault-bench keys-lint ktest regress sizes docs-check site gallery clean
 all: $(BUILD)/disk.img
 
 # ---- boot sectors -----------------------------------------------------------
@@ -740,6 +740,7 @@ test-unit: test-c test-go keys-lint man-lint apk-tests
 man-lint:
 	python3 scripts/man-lint.py --mandoc $(BUILD)/man/bin/mandoc --pages $(BUILD)/man/pages docs/man
 	@python3 tests/regression/man-lint.py
+	@python3 tests/regression/man-brand.py
 	@python3 scripts/man-examples.py docs/man # W58-S05
 
 # BUG-0033 (W25-S04): no keys file's wait may be satisfied by the echo of the
@@ -963,7 +964,7 @@ $(X11_NOTO): scripts/noto.sh scripts/noto.lock $(BUILD)/x11-root/bin/Xfbdev
 X11_DATA_SIZE ?= $(if $(filter 1,$(NOTO_CJK))$(wildcard $(BUILD)/x11-root/fonts/noto/NotoSansCJK-Regular.otf),160,128)
 fonts:
 	scripts/noto.sh $(if $(wildcard $(BUILD)/x11-root/bin),$(BUILD)/x11-root/fonts/noto) $(if $(wildcard $(BUILD)/qt-root/bin),$(BUILD)/qt-root/fonts)
-$(BUILD)/x11-data.img: $(BUILD)/x11-root/bin/Xfbdev $(X11_NOTO) $(X11_DOOM) $(X11_XORG) user/x11/fonts.conf user/x11/noto.conf user/x11/x11.env user/x11/X user/x11/startx user/x11/xinitrc $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
+$(BUILD)/x11-data.img: $(wildcard $(BUILD)/x11-root/share/man/mandoc.db) $(BUILD)/x11-root/bin/Xfbdev $(X11_NOTO) $(X11_DOOM) $(X11_XORG) user/x11/fonts.conf user/x11/noto.conf user/x11/x11.env user/x11/X user/x11/startx user/x11/xinitrc $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
 	cp user/x11/x11.env $(BUILD)/x11-root/x11.env
 	cp user/x11/fonts.conf user/x11/noto.conf $(BUILD)/x11-root/etc/fonts/
 	cp user/x11/startx $(BUILD)/x11-root/bin/startx && chmod 755 $(BUILD)/x11-root/bin/startx
@@ -1278,7 +1279,7 @@ BASH_SUITE_DRIVES = $(call virtio_drive,$(OUT)/bash-suite-root.img) $(call virti
 bash-tests:
 	@if [ -f $(BUILD)/busybox ]; then $(MAKE) --no-print-directory bash-tests-run; \
 		else echo "BASH TESTS SKIP (make busybox)"; fi
-bash-tests-run: $(BUILD)/go-unix.img $(BUILD)/busybox scripts/mkroot.py $(ROOT_LIB) $(ROOT_BASH) $(BUILD)/man/bin/mandoc $(BUILD)/bash-suite.img tests/bash/compare.py tests/bash/skips.txt
+bash-tests-run: $(BUILD)/go-unix.img $(BUILD)/busybox scripts/mkroot.py $(ROOT_LIB) $(ROOT_BASH) $(MAN_PROGRAMS) $(BUILD)/bash-suite.img tests/bash/compare.py tests/bash/skips.txt
 	@[ -d $(BUILD)/bash-tests-host ] || $(MAKE) --no-print-directory bash-host-tests
 	rm -f $(OUT)/bash-suite-root.img && $(MKROOT) $(BUILD)/busybox initrd/etc $(OUT)/bash-suite-root.img 256M
 	MEM=$(GO_MEM) SMP=4 QEMU="$(QEMU)" QEMU_EXTRA="$(BASH_SUITE_DRIVES)" \
@@ -1289,7 +1290,7 @@ bash-tests-run: $(BUILD)/go-unix.img $(BUILD)/busybox scripts/mkroot.py $(ROOT_L
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/bash-suite-root.img >/dev/null \
 		&& echo "BASH TESTS DISK PASS (e2fsck after bash's tests)" \
 		|| { echo "BASH TESTS FAIL: e2fsck rejects $(OUT)/bash-suite-root.img"; exit 1; }
-ROOT_SRC = $(BUILD)/busybox scripts/mkroot.py scripts/manpages.py $(ROOT_MAN) $(MAN_PAGES) $(wildcard initrd/etc/*) $(wildcard initrd/etc/audit/*) $(ROOT_LIB) $(ROOT_AUDITCTL) $(ROOT_AUDITSHIPD) $(ROOT_SVC) $(ROOT_SVC_CONFS) $(ROOT_JAIL) $(ROOT_BURROWOCI) $(ROOT_OCIENTER) $(ROOT_NEWIDMAP) $(ROOT_BASH) $(ROOT_OSRELEASE) $(ROOT_ZONEINFO) $(ROOT_LOCALES) $(ROOT_KEYMAPS) $(ROOT_SCRIPTS) $(ROOT_LOGROTATE) $(ROOT_SLOCK) $(ROOT_BURROWFETCH)
+ROOT_SRC = $(BUILD)/busybox scripts/mkroot.py scripts/manpages.py $(ROOT_MAN) $(MAN_PROGRAMS) $(MAN_PAGES) $(wildcard initrd/etc/*) $(wildcard initrd/etc/audit/*) $(ROOT_LIB) $(ROOT_AUDITCTL) $(ROOT_AUDITSHIPD) $(ROOT_SVC) $(ROOT_SVC_CONFS) $(ROOT_JAIL) $(ROOT_BURROWOCI) $(ROOT_OCIENTER) $(ROOT_NEWIDMAP) $(ROOT_BASH) $(ROOT_OSRELEASE) $(ROOT_ZONEINFO) $(ROOT_LOCALES) $(ROOT_KEYMAPS) $(ROOT_SCRIPTS) $(ROOT_LOGROTATE) $(ROOT_SLOCK) $(ROOT_BURROWFETCH)
 # W25-S05: the set-user-id X server when the X disk is built
 ROOT_XSERVER := $(wildcard $(BUILD)/x11-root/bin/Xorg)
 # W58-S01: man, less and the manual on every ext2 root: mandoc and less
@@ -1298,7 +1299,16 @@ ROOT_XSERVER := $(wildcard $(BUILD)/x11-root/bin/Xorg)
 ROOT_MAN := $(BUILD)/man/bin/mandoc
 $(ROOT_MAN): scripts/man.sh user/mandoc/burrow-pledge.h $(BUILD)/bash/bash
 	bash scripts/man.sh $(BUILD)/man
-man: $(ROOT_MAN)
+man: $(ROOT_MAN) $(MAN_PROGRAMS)
+# W58-S07: the programs' own pages (scripts/man-brand.py): the root's into
+# build/man/programs; `make man-pages`, after the ports, also each program
+# disk's into its tree (build/<disk>-root/share/man)
+MAN_BRAND = scripts/man-brand.py scripts/man_made.py scripts/man_sources.py scripts/manpages.py
+MAN_PROGRAMS := $(BUILD)/man/programs/mandoc.db
+$(MAN_PROGRAMS): $(MAN_BRAND) $(ROOT_MAN) $(BUILD)/busybox $(ROOT_LOGROTATE) $(ROOT_SLOCK) $(ROOT_NEWIDMAP)
+	python3 scripts/man-brand.py --build $(BUILD) root
+man-pages: $(MAN_BRAND) $(ROOT_MAN) $(BUILD)/busybox
+	python3 scripts/man-brand.py --build $(BUILD)
 MAN_PAGES := $(shell find docs/man -name '*.[1-8]')
 MKROOT = python3 scripts/mkroot.py $(if $(ROOT_XSERVER),--xserver $(ROOT_XSERVER)) --extra $(BUILD)/root-lib --man $(BUILD)/man
 GO_UNIX_PAYLOADS = -payload kernel=$(BUILD)/kernel.elf -payload initrd=$(BUILD)/initrd.tar -payload kargs=$(BUILD)/kargs-unix.txt
@@ -1784,7 +1794,7 @@ net-ports: | $(BUILD)
 net-census: $(BUILD)/busybox
 	tests/regression/census-net.sh $(BUILD)
 NET_DRIVE := -drive file=$(BUILD)/net-data.img,format=raw,if=ide,index=1,media=disk
-$(BUILD)/net-data.img: $(BUILD)/net-root/bin/curl $(wildcard $(BUILD)/net-root/bin/netsurf $(BUILD)/net-root/bin/wireguard-go) user/net/net.env user/net/wg-quick $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
+$(BUILD)/net-data.img: $(wildcard $(BUILD)/net-root/share/man/mandoc.db) $(BUILD)/net-root/bin/curl $(wildcard $(BUILD)/net-root/bin/netsurf $(BUILD)/net-root/bin/wireguard-go) user/net/net.env user/net/wg-quick $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
 	cp user/net/net.env $(BUILD)/net-root/net.env
 	cp user/net/wg-quick $(BUILD)/net-root/bin/wg-quick
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label netdata -size 64 ../$(BUILD)/net-root
@@ -1829,7 +1839,7 @@ gcc: | $(BUILD)
 gcc-census:
 	tests/regression/census-gcc.sh $(BUILD)
 GCC_DATA_SIZE ?= 512M
-$(BUILD)/gcc-data.img: $(BUILD)/gcc-root/bin/gcc user/gcc/gcc.env scripts/mkext2.py
+$(BUILD)/gcc-data.img: $(wildcard $(BUILD)/gcc-root/share/man/mandoc.db) $(BUILD)/gcc-root/bin/gcc user/gcc/gcc.env scripts/mkext2.py
 	cp user/gcc/gcc.env $(BUILD)/gcc-root/gcc.env
 	python3 scripts/mkext2.py $$(realpath $(BUILD)/gcc-root) GCCDATA $@ $(GCC_DATA_SIZE)
 # W31-S01: make node fetches (once, pinned, ~/.cache/burrow-node) Node 24 LTS
@@ -2016,7 +2026,7 @@ dotnet: $(BUILD)/dotnet-data.img
 $(BUILD)/dotnet-root/dotnet: scripts/dotnet.sh | $(BUILD)
 	scripts/dotnet.sh $(BUILD)/runtimes-root $(DOTNET_GTK_LIB) $(BUILD)/gcc-root $(DOTNET_CACHE)/root
 	ln -sfn $(DOTNET_CACHE)/root $(BUILD)/dotnet-root
-$(BUILD)/dotnet-data.img: $(BUILD)/dotnet-root/dotnet scripts/mkext2.py
+$(BUILD)/dotnet-data.img: $(wildcard $(BUILD)/dotnet-root/share/man/mandoc.db) $(BUILD)/dotnet-root/dotnet scripts/mkext2.py
 	python3 scripts/mkext2.py $(BUILD)/dotnet-root DOTNETDATA $@ $(DOTNET_DATA_SIZE)
 nuget-packages: $(BUILD)/dotnet-root/dotnet
 	scripts/nuget-packages.sh $(BUILD)/dotnet-root $(BUILD)/gcc-root
@@ -2302,7 +2312,7 @@ RUST_SMOKE_MEM ?= 4G
 rust: $(BUILD)/rust-data.img
 $(BUILD)/rust-root/bin/cargo: scripts/rust.sh user/rust-env/rust.env | $(BUILD)
 	scripts/rust.sh $(BUILD)/runtimes-root $(BUILD)/rust-root
-$(BUILD)/rust-data.img: $(BUILD)/rust-root/bin/cargo scripts/mkext2.py
+$(BUILD)/rust-data.img: $(wildcard $(BUILD)/rust-root/share/man/mandoc.db) $(BUILD)/rust-root/bin/cargo scripts/mkext2.py
 	python3 scripts/mkext2.py $(BUILD)/rust-root RUSTDATA $@ $(RUST_DATA_SIZE)
 rust-census:
 	tests/regression/census-rust-tools.sh $(BUILD)
@@ -2851,7 +2861,7 @@ JAVAMIN_ROOT_SIZE ?= 512M
 javamin: $(BUILD)/javamin-data.img
 $(BUILD)/javamin-root/jdk/bin/java: scripts/javamin.sh | $(BUILD)
 	scripts/javamin.sh $(BUILD)/runtimes-root $(BUILD)/javamin-root $(OBJCOPY)
-$(BUILD)/javamin-data.img: $(BUILD)/javamin-root/jdk/bin/java scripts/mkext2.py
+$(BUILD)/javamin-data.img: $(wildcard $(BUILD)/javamin-root/jdk/man/mandoc.db) $(BUILD)/javamin-root/jdk/bin/java scripts/mkext2.py
 	python3 scripts/mkext2.py $(BUILD)/javamin-root JAVAMIN $@ $(JAVAMIN_SIZE)
 JAVAMIN_TESTS := tests/javamin/Hello.java tests/javamin/Hoard.java tests/javamin/check.sh
 $(BUILD)/javamin-tests.img: $(JAVAMIN_TESTS) $(BUILD)/javamin-root/jdk/bin/java $(BUILD)/user/rtpatterns $(BUILD)/user/rtmemory \
@@ -2899,7 +2909,7 @@ JAVA_CACHE ?= $(HOME)/.cache/burrow-java
 $(BUILD)/java-root/jdk/bin/java: scripts/java.sh $(wildcard $(JAVA_CACHE)/maven/bin/mvn) \
 		$(wildcard $(JAVA_CACHE)/xawt/libawt_xawt.so) | $(BUILD)
 	scripts/java.sh $(BUILD)/runtimes-root $(BUILD)/java-root
-$(BUILD)/java-data.img: $(BUILD)/java-root/jdk/bin/java scripts/mkext2.py scripts/paxmark.sh
+$(BUILD)/java-data.img: $(wildcard $(BUILD)/java-root/jdk/man/mandoc.db) $(BUILD)/java-root/jdk/bin/java scripts/mkext2.py scripts/paxmark.sh
 	python3 scripts/mkext2.py $(BUILD)/java-root JAVADATA $@ $(JAVA_DATA_SIZE)
 	scripts/paxmark.sh $@ /jdk/bin $(BUILD)/java-root/jdk/bin
 jtreg: | $(BUILD)
@@ -3201,7 +3211,7 @@ nvim-smoke-run: $(BUILD)/go-unix.img $(ROOT_TEST) $(BUILD)/dev-data.img $(BUILD)
 		&& echo "NVIM DISK PASS (e2fsck after nvim on the root)" \
 		|| { echo "NVIM SMOKE FAIL: e2fsck rejects $(OUT)/nvim-root.img"; exit 1; }
 DEV_DATA_SIZE ?= 160M
-$(BUILD)/dev-data.img: $(BUILD)/dev-root/bin/git $(wildcard $(BUILD)/dev-root/bin/nvim $(BUILD)/dev-root/bin/tmux $(BUILD)/dev-root/bin/fzf $(BUILD)/dev-root/bin/rg $(BUILD)/dev-root/bin/fd $(BUILD)/dev-root/bin/less $(BUILD)/dev-root/bin/strace $(BUILD)/dev-root/bin/gdb $(BUILD)/dev-root/bin/lsblk $(BUILD)/dev-root/bin/gawk $(BUILD)/dev-root/bin/btop) user/dev/dev.env scripts/mkext2.py
+$(BUILD)/dev-data.img: $(wildcard $(BUILD)/dev-root/share/man/mandoc.db) $(BUILD)/dev-root/bin/git $(wildcard $(BUILD)/dev-root/bin/nvim $(BUILD)/dev-root/bin/tmux $(BUILD)/dev-root/bin/fzf $(BUILD)/dev-root/bin/rg $(BUILD)/dev-root/bin/fd $(BUILD)/dev-root/bin/less $(BUILD)/dev-root/bin/strace $(BUILD)/dev-root/bin/gdb $(BUILD)/dev-root/bin/lsblk $(BUILD)/dev-root/bin/gawk $(BUILD)/dev-root/bin/btop) user/dev/dev.env scripts/mkext2.py
 	cp user/dev/dev.env $(BUILD)/dev-root/dev.env
 	python3 scripts/mkext2.py $(BUILD)/dev-root DEVDATA $@ $(DEV_DATA_SIZE)
 # W34-S02: make git-smoke: burrow on go-unix.img (a fresh ext2 root, DEVDATA,
@@ -3273,7 +3283,7 @@ sdl-census:
 POD_DATA_SIZE ?= 256M
 podman: | $(BUILD)
 	scripts/podman.sh $(BUILD)/pod-root
-$(BUILD)/pod-data.img: $(wildcard $(BUILD)/pod-root/bin/* $(BUILD)/pod-root/libexec/podman/*) $(wildcard user/pod/etc/containers/*) user/pod/pod.env user/pod/burrow-apk user/pod/etc/burrow-apk.conf scripts/mkext2.py
+$(BUILD)/pod-data.img: $(wildcard $(BUILD)/pod-root/share/man/mandoc.db) $(wildcard $(BUILD)/pod-root/bin/* $(BUILD)/pod-root/libexec/podman/*) $(wildcard user/pod/etc/containers/*) user/pod/pod.env user/pod/burrow-apk user/pod/etc/burrow-apk.conf scripts/mkext2.py
 	cp user/pod/pod.env $(BUILD)/pod-root/pod.env
 	# W52-S03: burrow-apk and its default settings
 	mkdir -p $(BUILD)/pod-root/bin $(BUILD)/pod-root/etc && install -m 755 user/pod/burrow-apk $(BUILD)/pod-root/bin/burrow-apk && cp user/pod/etc/burrow-apk.conf $(BUILD)/pod-root/etc/burrow-apk.conf
@@ -3505,7 +3515,7 @@ EMU_DATA_SIZE ?= 768M # W40-S05: Mesa (libGL with LLVM, 74 MiB), the games; W40-
 # W40-S10: padtest on EMUDATA too, a pad through uinput on any root
 $(BUILD)/emu-root/bin/padtest: $(BUILD)/user/padtest
 	cp $< $@
-$(BUILD)/emu-data.img: $(BUILD)/emu-root/bin/sdltest $(wildcard $(BUILD)/emu-root/bin/*) $(wildcard $(BUILD)/emu-root/share/dos/*) $(wildcard $(BUILD)/emu-root/share/games/*) $(wildcard $(BUILD)/emu-root/share/amiga/*) $(wildcard $(BUILD)/emu-root/share/pc/*) user/emu/emu.env user/emu/remote-desktop user/emu/services.sh user/cups/printing $(wildcard $(BUILD)/emu-root/lib/cups/filter/*) scripts/mkext2.py $(BUILD)/emu-root/bin/padtest \
+$(BUILD)/emu-data.img: $(wildcard $(BUILD)/emu-root/share/man/mandoc.db) $(BUILD)/emu-root/bin/sdltest $(wildcard $(BUILD)/emu-root/bin/*) $(wildcard $(BUILD)/emu-root/share/dos/*) $(wildcard $(BUILD)/emu-root/share/games/*) $(wildcard $(BUILD)/emu-root/share/amiga/*) $(wildcard $(BUILD)/emu-root/share/pc/*) user/emu/emu.env user/emu/remote-desktop user/emu/services.sh user/cups/printing $(wildcard $(BUILD)/emu-root/lib/cups/filter/*) scripts/mkext2.py $(BUILD)/emu-root/bin/padtest \
 	$(if $(wildcard $(BUILD)/emu-root/bin/dosbox),$(patsubst tests/emu/dos/%.asm,$(BUILD)/emu-root/share/dos/%.com,$(wildcard tests/emu/dos/*.asm)))
 	cp user/emu/emu.env $(BUILD)/emu-root/emu.env
 	install -m 755 user/emu/remote-desktop user/cups/printing $(BUILD)/emu-root/bin/
@@ -3798,7 +3808,7 @@ gtk: | $(BUILD)
 gtk-census:
 	tests/regression/census-gtk.sh $(BUILD)
 GTK_DATA_SIZE ?= 256M # W32-S04: gedit, ICU (31 MB of data) and Adwaita
-$(BUILD)/gtk-data.img: $(BUILD)/gtk-root/bin/gtk3-widget-factory $(wildcard $(BUILD)/gtk-root/bin/geany $(BUILD)/gtk-root/lib/libSM.so.6 $(BUILD)/gtk-root/bin/dunst) user/gtk/gtk.env user/gtk/fonts.conf scripts/mkext2.py
+$(BUILD)/gtk-data.img: $(wildcard $(BUILD)/gtk-root/share/man/mandoc.db) $(BUILD)/gtk-root/bin/gtk3-widget-factory $(wildcard $(BUILD)/gtk-root/bin/geany $(BUILD)/gtk-root/lib/libSM.so.6 $(BUILD)/gtk-root/bin/dunst) user/gtk/gtk.env user/gtk/fonts.conf scripts/mkext2.py
 	cp user/gtk/gtk.env $(BUILD)/gtk-root/gtk.env
 	cp user/gtk/fonts.conf $(BUILD)/gtk-root/etc/fonts/fonts.conf
 	python3 scripts/mkext2.py $(BUILD)/gtk-root GTKDATA $@ $(GTK_DATA_SIZE)
@@ -3989,7 +3999,7 @@ cache-demo-smoke-run: $(BUILD)/go-dev.img $(BUILD)/x11-data.img $(BUILD)/gtk-dat
 node-census:
 	tests/regression/census-node.sh $(BUILD)
 NODE_DATA_SIZE ?= 256M
-$(BUILD)/node-data.img: $(BUILD)/node-root/bin/node user/node/node.env scripts/mkext2.py
+$(BUILD)/node-data.img: $(wildcard $(BUILD)/node-root/share/man/mandoc.db) $(BUILD)/node-root/bin/node user/node/node.env scripts/mkext2.py
 	cp user/node/node.env $(BUILD)/node-root/node.env
 	$(call wx_exempt,$(BUILD)/node-root/bin/node)
 	python3 scripts/mkext2.py $(BUILD)/node-root NODEDATA $@ $(NODE_DATA_SIZE)
@@ -4175,7 +4185,7 @@ gcc-ports-smoke-run: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/g
 # lines; e2fsck afterwards (skips without make busybox gcc python-dyn).
 python-dyn: | $(BUILD)
 	scripts/python-dyn.sh $(BUILD)/pydyn-root
-$(BUILD)/pydyn-data.img: $(BUILD)/pydyn-root/bin/python3 user/python/pydyn.env scripts/mkext2.py
+$(BUILD)/pydyn-data.img: $(wildcard $(BUILD)/pydyn-root/share/man/mandoc.db) $(BUILD)/pydyn-root/bin/python3 user/python/pydyn.env scripts/mkext2.py
 	cp user/python/pydyn.env $(BUILD)/pydyn-root/pydyn.env
 	python3 scripts/mkext2.py $(BUILD)/pydyn-root PYDYN $@ 192M
 GCC_PYEXT_DRIVES = $(GCC_DRIVES) $(call virtio_drive,$(BUILD)/pydyn-data.img)
@@ -4219,7 +4229,7 @@ gcc-bench: $(BUILD)/go-unix.img $(ROOT_SRC) $(ROOT_XSERVER) $(BUILD)/gcc-data.im
 	python3 tests/smoke/gcc-budgets.py $(OUT)/gcc-bench-host.txt $(OUT)/smoke-gcc-bench.log $(ACCEL)
 python-census:
 	tests/regression/census-python.sh $(BUILD)
-$(BUILD)/python-data.img: $(BUILD)/python-root/bin/python3 user/python/python.env $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
+$(BUILD)/python-data.img: $(wildcard $(BUILD)/python-root/share/man/mandoc.db) $(BUILD)/python-root/bin/python3 user/python/python.env $(wildcard kernel/fs/fat/*.go kernel/cmd/mkfat/*.go)
 	cp user/python/python.env $(BUILD)/python-root/python.env
 	cd kernel && $(GO) run ./cmd/mkfat -o ../$@ -label pydata -size 64 ../$(BUILD)/python-root
 

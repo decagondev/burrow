@@ -1,0 +1,57 @@
+.\" startx.1 - start the X Window System. Written for Burrow (user/x11/startx).
+.Dd December 30, 2026
+.Dt STARTX 1
+.Os
+.Sh NAME
+.Nm startx
+.Nd start the graphical screen
+.Sh SYNOPSIS
+.Nm startx
+.Sh DESCRIPTION
+.Nm
+starts the X server on display
+.Li :0 ,
+waits until it answers, and runs a script that starts the programs.
+When the script ends the server is stopped, and the terminal is back.
+.Pp
+The script is the first there is of
+.Pa ~/.xinitrc ,
+.Pa /home/.xinitrc
+and
+.Pa /opt/x11/etc/xinitrc .
+The last starts the window manager
+.Sy dwm ,
+where Alt with Shift and Return opens a terminal, Alt with p finds a program,
+and Alt with Shift and q ends it all.
+.Pp
+The keyboard layout is that of
+.Pa /etc/vconsole.conf .
+The lines
+.Li XKBLAYOUT=
+and
+.Li XKBVARIANT=
+in it give X another one.
+.Sh FILES
+.Bl -tag -width "/etc/vconsole.conf" -compact
+.It Pa ~/.xinitrc
+a user's own script
+.It Pa /etc/vconsole.conf
+the keyboard layout; see
+.Xr etc 5
+.It Pa /tmp/x.log
+what the server says
+.El
+.Sh EXAMPLES
+A session of one's own; the last program decides how long it lasts:
+.Bd -literal -offset indent
+echo 'slstatus &' > ~/.xinitrc
+echo 'exec dwm' >> ~/.xinitrc
+startx
+.Ed
+.Sh SEE ALSO
+.Xr fb 4 ,
+.Xr input 4 ,
+.Xr etc 5 ,
+.Xr remote-desktop 8
+.Sh HISTORY
+In Burrow since W16.
