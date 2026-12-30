@@ -936,6 +936,12 @@ flowchart LR
 
 ## Closed
 
+### BUG-0315: rtsystem's getcpu check failed on a busy host
+- **Found:** 2026-12-30, W58-S06's `ports-smoke` on four CPUs beside other jobs: `getcpu stayed 97 of 2000, agreed 97`, then `FAIL getcpu: the system call agrees with the vDSO`.
+- **Cause:** the test compares the call with the vDSO only where the thread stayed on its CPU, wants 100 such calls, and made just 2,000. All 97 agreed; there were too few of them.
+- **Fix:** it goes on until 100 stayed, up to 100,000 calls (`user/rtsystem.c`).
+- **Regression:** `ports-smoke`.
+
 ### BUG-0313: `/etc/hostname` had no effect
 - **Found:** 2026-12-30, W58-S06, as BUG-0309.
 - **Symptom:** the machine was `burrow` whatever the file said.

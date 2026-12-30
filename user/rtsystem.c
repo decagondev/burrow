@@ -126,14 +126,14 @@ static void caches(void) {
 
 static void getcpu_case(void) {
     unsigned c, node;
-    int stayed = 0, agree = 0; /* a thread often wakes on another CPU after a call: judge those that stayed */
-    for (int i = 0; i < 2000; i++) {
+    int calls = 0, stayed = 0, agree = 0; /* a thread often wakes on another CPU after a call: judge those that stayed */
+    for (; calls < 2000 || (stayed < 100 && calls < 100000); calls++) { /* on a busy host few stay */
         int before = sched_getcpu();
         if (syscall(SYS_getcpu, &c, &node, 0) || (int)c >= ncpu || node) fail("getcpu: an online CPU, node 0");
         if (sched_getcpu() == before) stayed++, agree += before == (int)c;
     }
     if (stayed < 100 || agree * 10 < stayed * 9) {
-        printf("rtsystem: getcpu stayed %d of 2000, agreed %d\n", stayed, agree);
+        printf("rtsystem: getcpu stayed %d of %d, agreed %d\n", stayed, calls, agree);
         fail("getcpu: the system call agrees with the vDSO");
     }
     if (syscall(SYS_getcpu, (void *)8, 0, 0) != -1 || errno != EFAULT) fail("getcpu: a bad pointer is EFAULT");
