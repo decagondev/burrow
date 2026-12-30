@@ -654,6 +654,14 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 - [x] E32.F08 As a user, I want htop and btop, so that I can watch and kill processes and see CPU, memory, disk and network use at a glance. htop (about one slice): ncurses for musl (which Neovim and tmux will want too), then htop itself; `/proc` already serves what its default screen reads (`stat`, `meminfo`, `loadavg`, `uptime`, each process's `stat`, `statm`, `status`, `cmdline`, `io`, `task/`). btop (one to two slices): C++20 with W30's cross GCC, no ncurses; its network and disk panels want `/proc/net/dev` and `/proc/diskstats` in `kernel/procfs` (also useful to busybox and psutil), temperatures want `/sys/class/hwmon` (optional); best in st under X, the screen console wanting `--low-color` or `-t`. (Small to medium; added 2026-11-25; not in W34.) btop done in W51-S04 (the user chose btop only; htop not planned). E32 closed with W51 (2026-12-16).
 - Later: a boot menu in the UEFI loader (normal, hardware report, one CPU, no login) · a Realtek RTL8111 driver for the E73 (ssh and `scp` into a real PC) · an installer to an internal disk (E31's later list).
 
+## E70 Loose ends
+*Exit: a closed terminal ends what ran in it, a machine keeps the address its disk gives it, and no wait ends for a signal that somebody else took.* [W59: `docs/04-plan/waves/WAVE-59-loose-ends.md`, five slices (the owner, 2026-12-30)]
+
+- [ ] E70.F01 (W59-S01) As a porter, I want a call to run again when the signal that woke it is gone (BUG-0283), so that programs do not take a stray `EINTR` for an error.
+- [ ] E70.F02 (W59-S02) As a user, I want sessions as on Linux (a leader's controlling terminal, `SIGHUP` at its end or when the terminal closes, stopped groups left alone ended; BUG-0328), so that nothing is left behind by a closed window or a lost ssh connection.
+- [ ] E70.F03 (W59-S03) As a user, I want `/etc/net.conf` on the root to set the cards' addresses and DNS servers (BUG-0314), so that a PC keeps the address I gave it.
+- [ ] E70.F04 (W59-S04) As a porter, I want the small answers of BUG-0329 that take little, so that sockets and seccomp answer as on Linux.
+
 ## E12 Hardening & Evolution
 *Exit: a platform worth extending.* [W20, then later]
 - [x] E12.F01 As a kernel dev, I want a hang to leave evidence (every process and thread with what it waits on) and BUG-0023 found, so that races are fixed before more CPUs make them worse. [W20]
