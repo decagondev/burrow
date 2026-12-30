@@ -236,6 +236,9 @@ func sysLstatFn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 func sysNewfstatatFn(p *Process, a [6]uint64) (int64, bool) {
+	if uint32(a[3])&^(atEmptyPath|atSymlinkNofollw|atNoAutomount|atStatxSyncType) != 0 { // BUG-0298
+		return ok(-int64(syscall.EINVAL))
+	}
 	st, e := p.statOf(a[0], a[1], a[3])
 	return ok(p.copyStat(st, e, a[2]))
 }

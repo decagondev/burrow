@@ -930,6 +930,12 @@ flowchart LR
 
 ## Closed
 
+### BUG-0298: five calls ignored flags they do not know
+- **Found:** 2026-12-30, W58-S03, writing the manual's pages from the handlers.
+- **Symptom:** `dup3`, `pipe2`, `unlinkat`, `fchownat` and `newfstatat` went on as if an unknown flag had not been given, where Linux says `EINVAL`. `pipe2(O_DIRECT)`, a pipe that keeps each write apart, gave a plain pipe, which does not.
+- **Fix:** each checks its flags first. `pipe2(O_DIRECT)` is `EINVAL`: Burrow has no such pipes, and a program can now tell.
+- Regression: `TestBUG0298UnknownFlags`.
+
 ### BUG-0297: a program pledged to `stdio` was killed at its first `printf`
 - **Found:** 2026-12-30, W58-S01: `man burrow | grep` died with `pledge: call 16 wants "tty"`. mandoc, once it knows it needs no pager, pledges `stdio rpath` and then writes.
 - **Cause:** `stdio` allowed no terminal request. musl's stdio asks for the window size at the first write to stdout, to see whether it is a terminal, and `isatty` asks the same way. `pledgetest` missed it: it turns buffering off and had printed before it pledged.

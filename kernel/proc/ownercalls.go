@@ -151,6 +151,9 @@ func init() {
 			return ok(orErr(err, func() int64 { return p.chownAt(name, uint32(a[1]), uint32(a[2]), true) }))
 		},
 		260: func(p *Process, a [6]uint64) (int64, bool) { // fchownat(dirfd, path, uid, gid, flags)
+			if uint32(a[4])&^(atSymlinkNofollw|atEmptyPath) != 0 { // BUG-0298
+				return ok(-int64(syscall.EINVAL))
+			}
 			name, _ := p.mem.CString(a[1], 4096)
 			follow := a[4]&atSymlinkNofollw == 0
 			name, err := p.targetFollow(a[0], a[1], name == "" && a[4]&atEmptyPath != 0, follow)

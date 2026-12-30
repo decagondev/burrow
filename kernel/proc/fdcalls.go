@@ -46,7 +46,7 @@ func sysDup2Fn(p *Process, a [6]uint64) (int64, bool) {
 }
 
 func sysDup3Fn(p *Process, a [6]uint64) (int64, bool) {
-	if a[0] == a[1] {
+	if a[0] == a[1] || uint32(a[2])&^oCloexec != 0 { // BUG-0298: an unknown flag
 		return ok(-int64(syscall.EINVAL))
 	}
 	return ok(p.dup3(a[0], a[1], int(a[2])))
@@ -64,8 +64,16 @@ func (p *Process) dup3(oldfd, newfd uint64, flags int) int64 {
 	return int64(int32(newfd))
 }
 
-func sysPipeFn(p *Process, a [6]uint64) (int64, bool)  { return ok(p.pipe2(a[0], 0)) }
-func sysPipe2Fn(p *Process, a [6]uint64) (int64, bool) { return ok(p.pipe2(a[0], int(a[1]))) }
+func sysPipeFn(p *Process, a [6]uint64) (int64, bool) { return ok(p.pipe2(a[0], 0)) }
+
+// pipe2's O_DIRECT (a pipe that keeps each write apart) is not served, and
+// a program must be told so (BUG-0298).
+func sysPipe2Fn(p *Process, a [6]uint64) (int64, bool) {
+	if uint32(a[1])&^(oCloexec|oNonblock) != 0 {
+		return ok(-int64(syscall.EINVAL))
+	}
+	return ok(p.pipe2(a[0], int(a[1])))
+}
 
 // pipe2(int fds[2], flags): fds[0] reads, fds[1] writes.
 func (p *Process) pipe2(fdsVA uint64, flags int) int64 {

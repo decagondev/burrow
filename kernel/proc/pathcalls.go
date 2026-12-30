@@ -442,7 +442,12 @@ func sysRmdirFn(p *Process, a [6]uint64) (int64, bool) {
 	return ok(p.unlinkAt(uint64(atFDCWD&0xFFFFFFFF), a[0], atRemoveDir))
 }
 
-func sysUnlinkatFn(p *Process, a [6]uint64) (int64, bool) { return ok(p.unlinkAt(a[0], a[1], a[2])) }
+func sysUnlinkatFn(p *Process, a [6]uint64) (int64, bool) {
+	if uint32(a[2])&^atRemoveDir != 0 { // BUG-0298
+		return ok(-int64(syscall.EINVAL))
+	}
+	return ok(p.unlinkAt(a[0], a[1], a[2]))
+}
 
 func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
 	if flags&atRemoveDir != 0 {
