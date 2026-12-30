@@ -2375,7 +2375,9 @@ func (e *Endpoint) registerEndpoint(addr tcpip.FullAddress, netProto tcpip.Netwo
 		}
 
 		bindToDevice := tcpip.NICID(e.ops.GetBindToDevice())
-		if _, err := e.stack.PickEphemeralPort(e.stack.SecureRNG(), func(p uint16) (bool, tcpip.Error) {
+		// Burrow (W57-S08, kernel/vendor-patches), BUG-0296: not at random, as
+		// that gives a port its peer has not yet closed out again at once.
+		if _, err := e.stack.PickEphemeralPortFrom(e.protocol.nextPort(e.TransportEndpointInfo.ID), func(p uint16) (bool, tcpip.Error) {
 			if sameAddr && p == e.TransportEndpointInfo.ID.RemotePort {
 				return false, nil
 			}

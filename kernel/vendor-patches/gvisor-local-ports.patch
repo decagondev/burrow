@@ -1,0 +1,75 @@
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/ports/ports.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/ports/ports.go
+index a92d94bd..918e51cc 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/ports/ports.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/ports/ports.go
+@@ -274,6 +274,17 @@ func (pm *PortManager) PickEphemeralPort(rng rand.RNG, testPort PortTester) (por
+ 	return pickEphemeralPort(rng.Uint32(), firstEphemeral, numEphemeral, testPort)
+ }
+ 
++// PickEphemeralPortFrom is PickEphemeralPort with the search's start chosen by
++// the caller. Burrow (W57-S08, kernel/vendor-patches), BUG-0296.
++func (pm *PortManager) PickEphemeralPortFrom(offset uint32, testPort PortTester) (port uint16, err tcpip.Error) {
++	pm.ephemeralMu.RLock()
++	firstEphemeral := pm.firstEphemeral
++	numEphemeral := pm.numEphemeral
++	pm.ephemeralMu.RUnlock()
++
++	return pickEphemeralPort(offset%uint32(numEphemeral), firstEphemeral, numEphemeral, testPort)
++}
++
+ // pickEphemeralPort starts at the offset specified from the FirstEphemeral port
+ // and iterates over the number of ports specified by count and allows the
+ // caller to decide whether a given port is suitable for its needs, and stopping
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/endpoint.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/endpoint.go
+index 1af9ce97..97ab7aeb 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/endpoint.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/endpoint.go
+@@ -2375,7 +2375,9 @@ func (e *Endpoint) registerEndpoint(addr tcpip.FullAddress, netProto tcpip.Netwo
+ 		}
+ 
+ 		bindToDevice := tcpip.NICID(e.ops.GetBindToDevice())
+-		if _, err := e.stack.PickEphemeralPort(e.stack.SecureRNG(), func(p uint16) (bool, tcpip.Error) {
++		// Burrow (W57-S08, kernel/vendor-patches), BUG-0296: not at random, as
++		// that gives a port its peer has not yet closed out again at once.
++		if _, err := e.stack.PickEphemeralPortFrom(e.protocol.nextPort(e.TransportEndpointInfo.ID), func(p uint16) (bool, tcpip.Error) {
+ 			if sameAddr && p == e.TransportEndpointInfo.ID.RemotePort {
+ 				return false, nil
+ 			}
+diff --git a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/protocol.go b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/protocol.go
+index aa4f2d15..dd69d4fe 100644
+--- a/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/protocol.go
++++ b/kernel/vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/protocol.go
+@@ -20,6 +20,7 @@ import (
+ 	"encoding/binary"
+ 	"fmt"
+ 	"strings"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"gvisor.dev/gvisor/pkg/gomaxprocs"
+@@ -137,6 +138,25 @@ type protocol struct {
+ 	// freshly drawn from the secure RNG on restore.
+ 	seqnumSecret   [16]byte `state:"nosave"`
+ 	tsOffsetSecret [16]byte `state:"nosave"`
++
++	// connects counts the ports picked for outgoing connections.
++	// Burrow (W57-S08, kernel/vendor-patches), BUG-0296.
++	connects atomic.Uint32 `state:"nosave"`
++}
++
++// nextPort is where the search for a connection's local port starts: RFC 6056's
++// algorithm 3, as Linux does it. Towards one address and port the ports follow
++// one another, from a start nobody else can guess, so one that was just closed
++// is the last to be used again.
++// Burrow (W57-S08, kernel/vendor-patches), BUG-0296.
++func (p *protocol) nextPort(id stack.TransportEndpointID) uint32 {
++	h := sha256.New()
++	h.Write([]byte("local port"))
++	h.Write(p.seqnumSecret[:])
++	h.Write(id.LocalAddress.AsSlice())
++	h.Write(id.RemoteAddress.AsSlice())
++	h.Write(binary.LittleEndian.AppendUint16(nil, id.RemotePort))
++	return binary.LittleEndian.Uint32(h.Sum(nil)) + p.connects.Add(1)
+ }
+ 
+ // Number returns the tcp protocol number.

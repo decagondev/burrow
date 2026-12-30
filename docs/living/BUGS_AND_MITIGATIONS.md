@@ -930,6 +930,23 @@ flowchart LR
 
 ## Closed
 
+### BUG-0296: now and then a connection was refused by a server that was there
+- **Found:** 2026-12-30, W57-S08's full suite: in `alpine-programs-smoke` one of 318 packages failed with "Connection refused", though the mirror ran and never saw the request.
+- **Cause:** gVisor's stack draws the local port of each connection at random. When the peer closes first, as an HTTP/1.0 server does, the port is free at once, and the next draws may pick it again within milliseconds. QEMU's user network was not done with the old connection and answered the new one with a reset. A program that opened 24,000 connections in turn met it one to three times; a capture of the packets showed the same port each time, 1 to 6 ms after its last use.
+- **Fix:** towards one address and port, TCP's ports follow one another from a start only the kernel knows (RFC 6056, algorithm 3), as on Linux (`kernel/vendor-patches/gvisor-local-ports.patch`). UDP's stay random, which guards DNS.
+- **Checked on Burrow:** 144,000 connections, half of them from a container, and none refused; before the fix 5 of 96,000 were.
+- Regression: `TestBUG0296PortsAreNotReusedAtOnce`.
+
+### BUG-0295: `print-smoke` turned its printer off while cupsd still asked it about a job
+- **Found:** 2026-12-30, W57-S08's full suite, on one CPU: the document printed after the printer came back never arrived, and `lpstat` showed the job before it still printing.
+- **Cause:** the test's own. A printer keeps a page's file before it reports the job done; turned off in between, it had forgotten the job when it came back.
+- **Fix:** the test waits for an empty queue first, and checks it ("idle").
+
+### BUG-0294: `powercut-smoke` took a step done twice for a lost line
+- **Found:** 2026-12-30, W57-S08's full suite: "the log lacks lines" after the third cut, seed 671751066.
+- **Cause:** the test's own. The power went after step 12 was on the disk and before Burrow could say so, so the next boot did step 12 again and its log had two lines "12". The volume had all that was synced.
+- **Fix:** the check takes a repeated line as one (`uniq`).
+
 ### BUG-0293: a large directory of an ext4 volume could not be read
 - **Found:** 2026-12-29, the CI run of W57-S02's push, `ext4-interop`: `readdir many: inode 25601: a directory block with a wrong checksum`, on a volume `e2fsck` found nothing wrong with.
 - **Severity:** major. On a volume with checksums and 4 KiB blocks, which is what `mke2fs` makes on a real disk, nearly every directory that Linux had given an index was unreadable.

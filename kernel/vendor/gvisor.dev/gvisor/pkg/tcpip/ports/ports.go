@@ -274,6 +274,17 @@ func (pm *PortManager) PickEphemeralPort(rng rand.RNG, testPort PortTester) (por
 	return pickEphemeralPort(rng.Uint32(), firstEphemeral, numEphemeral, testPort)
 }
 
+// PickEphemeralPortFrom is PickEphemeralPort with the search's start chosen by
+// the caller. Burrow (W57-S08, kernel/vendor-patches), BUG-0296.
+func (pm *PortManager) PickEphemeralPortFrom(offset uint32, testPort PortTester) (port uint16, err tcpip.Error) {
+	pm.ephemeralMu.RLock()
+	firstEphemeral := pm.firstEphemeral
+	numEphemeral := pm.numEphemeral
+	pm.ephemeralMu.RUnlock()
+
+	return pickEphemeralPort(offset%uint32(numEphemeral), firstEphemeral, numEphemeral, testPort)
+}
+
 // pickEphemeralPort starts at the offset specified from the FirstEphemeral port
 // and iterates over the number of ports specified by count and allows the
 // caller to decide whether a given port is suitable for its needs, and stopping

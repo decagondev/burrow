@@ -20,6 +20,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"gvisor.dev/gvisor/pkg/gomaxprocs"
@@ -137,6 +138,25 @@ type protocol struct {
 	// freshly drawn from the secure RNG on restore.
 	seqnumSecret   [16]byte `state:"nosave"`
 	tsOffsetSecret [16]byte `state:"nosave"`
+
+	// connects counts the ports picked for outgoing connections.
+	// Burrow (W57-S08, kernel/vendor-patches), BUG-0296.
+	connects atomic.Uint32 `state:"nosave"`
+}
+
+// nextPort is where the search for a connection's local port starts: RFC 6056's
+// algorithm 3, as Linux does it. Towards one address and port the ports follow
+// one another, from a start nobody else can guess, so one that was just closed
+// is the last to be used again.
+// Burrow (W57-S08, kernel/vendor-patches), BUG-0296.
+func (p *protocol) nextPort(id stack.TransportEndpointID) uint32 {
+	h := sha256.New()
+	h.Write([]byte("local port"))
+	h.Write(p.seqnumSecret[:])
+	h.Write(id.LocalAddress.AsSlice())
+	h.Write(id.RemoteAddress.AsSlice())
+	h.Write(binary.LittleEndian.AppendUint16(nil, id.RemotePort))
+	return binary.LittleEndian.Uint32(h.Sum(nil)) + p.connects.Add(1)
 }
 
 // Number returns the tcp protocol number.
