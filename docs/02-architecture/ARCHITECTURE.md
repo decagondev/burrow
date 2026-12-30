@@ -1240,6 +1240,19 @@ W56 added five things a desktop is expected to do. Most of it is programs and gl
 
 `make everyday-demo-smoke` (M56) uses all of it at once: a letter with an emoji typed on a German keyboard, saved to an exFAT stick, printed, and watched from another machine over RDP through the tunnel.
 
+### 7.42 Linux's disks, and a pulled plug (Wave 57)
+
+`kernel/fs/ext2` grew into the one package for ext2, ext3 and ext4 (ADR-0021): what a volume is follows from its feature flags, and a volume with one we do not know is read only or refused, by name.
+
+- **Reading and writing** (S01, S03, S04): block maps and extent trees sit behind one interface for a file's blocks. Checksums (crc32c, or crc16 of the group descriptors) are written wherever Linux writes them. A directory's index is read past, and dropped when Burrow changes the directory; Linux builds a new one.
+- **Linux's journal** (S02, S05): `kernel/fs/jbd2` reads and writes the log. Metadata changed between two syncs waits in one transaction in memory (`fs/ext2/txn.go`), shown over the disk to whoever reads. A commit is the files' data and the log's blocks, a flush, the commit block, a flush. The blocks' own places are written later, whenever the cache likes. Freed blocks are given out again only after their commit, and revoked in the log.
+- **Where a promise ends** (S06): `fsync` commits its own volume alone. A commit that fails stops the volume: changes are `EROFS`, every sync `EIO`. A file removed while open stands in Linux's list of orphans. A disk that takes no flush is named in the log.
+- **The root** (S07): `make run-unix` and the USB sticks make ext4 roots. Small files cost what they cost on ext2; an `fsync` costs two flushes, not one, and twice the time.
+
+Three judges check it: `e2fsck`, Linux's own driver (`make ext4-interop`, in both directions, each cut off while it writes), and a disk that loses what was not flushed (`tests/powercut/lossynbd.py`, `make powercut-smoke`).
+
+`make ext4-demo-smoke` (M57): Burrow builds Lua on its ext4 root and loses its power in the middle of the next build. It boots without `e2fsck`, finds all it had synced, and is cut off again. Linux replays Burrow's journal, runs that Lua, adds files and is cut off too; Burrow replays Linux's journal and reads them.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

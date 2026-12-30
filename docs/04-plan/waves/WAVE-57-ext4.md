@@ -1,4 +1,4 @@
-# W57 ext3 and ext4  (M57)  — status: in progress (S01 done)
+# W57 ext3 and ext4  (M57)  — status: done (2026-12-29)
 
 Goal: Burrow reads and writes the disks Linux makes, and a Burrow root on ext4 survives a power cut without `e2fsck`. It takes E31 from the backlog.
 
@@ -110,8 +110,13 @@ Done (2026-12-29):
 - **Decided: ext4 for the roots people keep**, `make run-unix`'s and the USB sticks', whose plug may be pulled; `ROOT_FS=ext2` asks for the old kind, and a root already made stays as it is. The tests' roots stay ext2, so both are tested.
 - `bash-bench`'s budgets for `bash-start` and `fork-wait` were ratios to a WSL host and failed on a bare-metal one. W47's kernel was run there too and is no faster than today's, so the budgets were raised, not the kernel blamed.
 
-### [ ] W57-S08 M57
+### [x] W57-S08 M57
 - **What:** the demo; ARCHITECTURE.md §7.42, UNIX.md and REAL_HARDWARE.md (an E73's own disk, read first, for the owner to try); the full suite; the wave's docs.
+
+Done (2026-12-29):
+- **`make ext4-demo-smoke`** (`tests/ext4demo`), in `make test`: the exit below, with one cut more. Burrow is cut off twice, so that Linux too has a journal of ours to replay; Linux checks burrow's 224 files by their sums and runs the Lua that Burrow's own gcc built. Each of the three replays is checked to have had something to replay.
+- The guide for a PC's own Linux disk is in REAL_HARDWARE.md, read first; the owner's to try.
+- **The full suite** (266 jobs) failed three. Two were the tests' own (BUG-0294, BUG-0295). The third was a real one, older than this wave: a connection refused now and then, because a local port was used again too soon (BUG-0296).
 
 Exit: **M57 demo — a Linux disk, and a pulled plug.** `make ext4-demo-smoke`: Burrow boots from an ext4 root and builds a program; the power is cut in the middle; it boots again without `e2fsck`, and everything synced is there. The disk then goes to Linux, which mounts it, adds files, and is cut off too; Burrow replays Linux's journal and reads them.
 

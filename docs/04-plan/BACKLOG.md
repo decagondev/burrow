@@ -636,7 +636,7 @@ Why (as first written: nice to have, not needed): ext4 is what Linux makes, so B
 
 - [x] E31.F01 (W57-S01, S02) As a user, I want ext3 and ext4 volumes mounted read-only (extents, 64-bit block numbers, flex_bg; checksums not checked; a journal that needs replaying refused or read as of its last clean state), so that Burrow reads a Linux disk. (About 2-3 slices.)
 - [x] E31.F02 (W57-S03, S04) As a user, I want ext4 written without journal transactions (extents allocated, every crc32c checksum kept, `e2fsck`-clean, the random-operation tests ext2 has), so that Burrow and Linux share a volume. (About 3-4 slices.)
-- [ ] E31.F03 (W57-S05, S06; the root in S07) As a user, I want jbd2 journaling (transactions, ordered writes, replay at mount, tested by cutting QEMU's power mid-write), so that a root on an internal disk survives a power cut. (About 3-4 slices; the hard part.)
+- [x] E31.F03 (W57-S05, S06; the root in S07; the demo in S08) As a user, I want jbd2 journaling (transactions, ordered writes, replay at mount, tested by cutting QEMU's power mid-write), so that a root on an internal disk survives a power cut. (About 3-4 slices; the hard part.)
 - Later: installing Burrow onto an internal disk (an installer; ext2 or ext4 without a journal would do for a start, its own ADR).
 
 ## E32 Quality of life and faster tests

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W57-S08: M57, a Linux disk and a pulled plug
+Did:       `make ext4-demo-smoke`: Burrow builds Lua on an ext4 root, loses its power twice, Linux replays its journal, runs that Lua, adds files and is cut off as well, and Burrow reads them. ARCHITECTURE.md §7.42, a guide for a PC's own Linux disk, the wave's docs.
+Surprise:  the full suite's three failures had nothing to do with ext4. One package of 318 was refused by a mirror that was up: a program opening 24,000 connections met it again one to three times, and a capture showed a local port used again within milliseconds (BUG-0296). The power-cut test took a step done twice for a lost line (BUG-0294).
+Learned:   A failure seen once in 318 can be had at will: do the same thing 24,000 times.
+Next:      W58, Burrow's manual (E47).
+Links:     ADR-0021, WAVE-57-ext4.md, BUG-0294, BUG-0295, BUG-0296
+
 ## 2026-12-29 — W57-S07: Burrow on ext4
 Did:       `ROOT_FS=ext4` makes ext4 roots and homes, `make ext4-root-smoke` runs four smokes on them, `fs-bench` sets ext2 and ext4 side by side. `make run-unix` and the USB sticks make ext4 roots from now on.
 Surprise:  small files cost the same on both, since both work in memory between syncs; only `fsync` pays, twice as much. `bash-bench` failed on ext2 too: its budgets were ratios to a slower host. W47's kernel, built and run on the same machine, was no faster than today's.

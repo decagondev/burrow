@@ -68,7 +68,7 @@ def volume(path):
 class Boot:
     """Burrow, with the volume on a disk of the kind asked for."""
 
-    def __init__(self, image, disk, vol, log, seed):
+    def __init__(self, image, disk, vol, log, seed, extra=()):
         self.sock = tempfile.mktemp(prefix='burrow-cut-')
         self.nbd = subprocess.Popen([sys.executable, f'{HERE}/lossynbd.py', self.sock, vol, str(seed)],
                                     stdout=subprocess.PIPE, text=True)
@@ -81,7 +81,7 @@ class Boot:
              '-smp', os.environ.get('SMP', '4'), '-no-reboot', '-display', 'none', '-serial', 'stdio',
              '-device', 'isa-debug-exit,iobase=0xf4,iosize=0x04',
              '-drive', f'file={image},format=raw,if=ide,index=0,snapshot=on',
-             '-drive', f'file=nbd+unix:///?socket={self.sock},format=raw,if=none,id=cut,cache=writeback', *DISKS[disk]],
+             '-drive', f'file=nbd+unix:///?socket={self.sock},format=raw,if=none,id=cut,cache=writeback', *DISKS[disk], *extra],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.text, self.at, self.changed = '', 0, threading.Condition()
         self.log = open(log, 'a', encoding='utf-8')
@@ -221,4 +221,5 @@ def main():
     print(f'POWERCUT SMOKE PASS ({cuts * len(DISKS)} cuts on {", ".join(DISKS)}; {steps} steps synced and whole, {replays} journals replayed)')
 
 
-main()
+if __name__ == '__main__':
+    main()

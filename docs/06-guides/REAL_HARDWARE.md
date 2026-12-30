@@ -23,7 +23,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 
 `build/burrow-initrd-usb.img` has only the first partition; its initrd also holds `/bin/busybox`, `/bin/doom` and `/opt/doom/freedoom1.wad`, and its kargs say `hwreport`.
 
-The kernel reads the partitions of every disk it finds, whatever its interface (IDE, SATA, virtio, NVMe or USB), and mounts each volume by its label (`kernel/block/part`, `kernel/cmd/kernel/bootparts.go`). The boot partition, and any disk's EFI system partition, is named in the log and never mounted. **A FAT32, exFAT (since W56) or ext2 volume with any other label is mounted at `/mnt`, read-write**, wherever it is: if the PC has an internal disk with such a volume whose data matters, don't run programs that write to `/mnt`. **NTFS volumes, Windows' own, are mounted read-only** (since W56): Burrow has no code that writes one. The largest gets `/mnt` when no other volume did; `mount -t ntfs /dev/<name> <directory>` mounts another (`dmesg` names them). A volume locked with BitLocker, files encrypted by Windows and program files that Windows packed (`compact /exe`) are refused, and `dmesg` says why. Other file systems are not mounted at all.
+The kernel reads the partitions of every disk it finds, whatever its interface (IDE, SATA, virtio, NVMe or USB), and mounts each volume by its label (`kernel/block/part`, `kernel/cmd/kernel/bootparts.go`). The boot partition, and any disk's EFI system partition, is named in the log and never mounted. **A FAT32, exFAT (since W56), ext2, ext3 or ext4 (since W57) volume with any other label is mounted at `/mnt`, read-write**, wherever it is: if the PC has an internal disk with such a volume whose data matters, don't run programs that write to `/mnt`. An ext3 or ext4 volume that Linux did not unmount cleanly is changed by the mount itself, which puts its journal's blocks in their places, as Linux would: shut Linux down properly first, never hibernate it. **NTFS volumes, Windows' own, are mounted read-only** (since W56): Burrow has no code that writes one. The largest gets `/mnt` when no other volume did; `mount -t ntfs /dev/<name> <directory>` mounts another (`dmesg` names them). A volume locked with BitLocker, files encrypted by Windows and program files that Windows packed (`compact /exe`) are refused, and `dmesg` says why. Other file systems are not mounted at all.
 
 Try them in QEMU first. `make run-usb` boots `burrow-usb.img` with OVMF in a window: log in as `burrow` (password `burrow`) and run `startx`. `make usb-desktop-smoke` boots both images the way a modern PC would see them: `q35`, the stick on USB storage, a USB keyboard and mouse, no PS/2. They need the `ovmf` package.
 
@@ -146,6 +146,18 @@ Send back: a photo or screenshot; on failure, the message Windows gives and Burr
 As root on Burrow: `printing on`, `printing add office <the printer's address>` (its own network menu shows it), then `echo hello | lp` and `lp` of a PDF with colours; on a printer that prints both sides, also `lp -o sides=two-sided-long-edge` of a PDF of three pages.
 
 Send back: the printer's make and model, a photo of the pages (is the second side the right way up?), and on failure `lpstat -t` and `/var/log/cups/error_log`.
+
+### A PC's own Linux disk (W57)
+
+`make ext4-interop` checks Burrow against Linux's driver on images; this is the same on a real disk. **Back up what matters on it first:** the code is new.
+
+1. In Linux, note a few sums (`sha256sum /etc/passwd ...` and some large files), then shut it down with `poweroff`; do not hibernate.
+2. Boot the stick and log in as root. `dmesg | grep ext` names every volume, how it is mounted or why it is not. The first with an unknown label is at `/mnt`; `mount -t ext4 /dev/<name> <directory>` mounts another.
+3. **Read only, first:** `mount -o remount,ro /mnt`, then compare the sums and walk the tree (`find /mnt | wc -l`).
+4. If all of that is right and you want to go on: `mount -o remount,rw /mnt`, make a folder of its own there, copy some files into it, note their sums, and `poweroff`.
+5. From another Linux, or a live stick, with the volume not mounted: `e2fsck -fn /dev/<name>` must find nothing. Then boot the disk and compare the sums of the copies.
+
+Send back: `dmesg` (or `/var/log/hw.txt`), and `e2fsck`'s output if it finds anything.
 
 ## What to send back
 

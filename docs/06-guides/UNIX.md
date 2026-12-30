@@ -48,7 +48,7 @@ Everything is on the disk at once: after a reboot alice logs in, and burrow's ho
 
 ## Outside Burrow
 
-The root disk is an ordinary ext4 image (one made before W57 is ext2 and works as before; `ROOT_FS=ext2 make run-unix` makes a new one so) (with QEMU stopped): `debugfs -R "cat /etc/passwd" burrow-root.img` reads a file, `debugfs -R "ls -l /home" burrow-root.img` lists with owners, and `e2fsck -fn burrow-root.img` checks it. `make unix-smoke` types the session above over two boots on a fresh copy and runs those checks.
+The root disk is an ordinary ext4 image (one made before W57 is ext2 and works as before; `ROOT_FS=ext2 make run-unix` makes a new one so). With QEMU stopped, `debugfs -R "cat /etc/passwd" burrow-root.img` reads a file, `debugfs -R "ls -l /home" burrow-root.img` lists with owners, and `e2fsck -fn burrow-root.img` checks it. `make unix-smoke` types the session above over two boots on a fresh copy and runs those checks.
 
 ## Limits
 
