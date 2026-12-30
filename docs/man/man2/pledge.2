@@ -1,0 +1,200 @@
+.\" pledge.2 - Burrow's call 0x4010 (kernel/proc/pledge.go, kernel/pledge).
+.\" Written for Burrow; how a page is laid out: docs/04-plan/waves/WAVE-58-manual.md
+.Dd December 30, 2026
+.Dt PLEDGE 2
+.Os
+.Sh NAME
+.Nm pledge
+.Nd give up the system calls a program does not need
+.Sh SYNOPSIS
+.In burrow/pledge.h
+.Ft int
+.Fn pledge "const char *promises" "const char *execpromises"
+.Sh DESCRIPTION
+.Fn pledge
+restricts the calling process, all its threads included, to the system calls
+that its
+.Fa promises
+name.
+A call outside them kills the process with
+.Dv SIGABRT .
+.Pp
+.Fa promises
+is a string of words separated by spaces.
+.Fa execpromises
+is one too, and becomes the promises of the program the process starts with
+.Xr execve 2 .
+Without
+.Fa execpromises
+that program runs unpledged.
+Either argument may be
+.Dv NULL ,
+which leaves that set as it is.
+.Pp
+Promises can only be taken away.
+A later call may name the same words or fewer.
+A child made by
+.Xr fork 2
+has its parent's promises.
+.Pp
+Leaving
+.Pq Xr _exit 2 ,
+returning from a signal handler,
+.Nm
+and
+.Xr unveil 2
+are always allowed.
+The promises are:
+.Bl -tag -width "prot_exec"
+.It Cm stdio
+Reading, writing and polling descriptors that are open already, memory
+without
+.Dv PROT_EXEC ,
+threads, futexes, pipes, socket pairs, signals of its own, clocks, timers,
+asking for ids and limits, and asking a terminal its modes and size.
+.It Cm rpath
+Opening files to read, listing directories, asking about files,
+.Xr chdir 2 .
+.It Cm wpath
+Opening files to write,
+.Dv O_TRUNC ,
+.Xr truncate 2 .
+.It Cm cpath
+Making, renaming and removing files, directories and links.
+.It Cm dpath
+.Xr mknod 2 .
+.It Cm fattr
+Changing a file's mode and times.
+.It Cm chown
+Changing a file's owner.
+.It Cm flock
+.Xr flock 2 .
+Record locks with
+.Xr fcntl 2
+need no promise beyond
+.Cm stdio .
+.It Cm inet
+Sockets of
+.Dv AF_INET
+and
+.Dv AF_INET6 .
+.It Cm unix
+Sockets of
+.Dv AF_UNIX .
+.It Cm dns
+Internet sockets to ask a name server: connecting, but no
+.Xr bind 2 ,
+.Xr listen 2
+or
+.Xr accept 2 .
+.It Cm tty
+The terminal's
+.Xr ioctl 2
+requests that change it: modes, window size, foreground group.
+.It Cm proc
+.Xr fork 2 ,
+.Xr kill 2 ,
+process groups and sessions, priorities.
+.It Cm exec
+.Xr execve 2 .
+.It Cm id
+Changing user and group ids, and limits.
+.It Cm prot_exec
+Memory with
+.Dv PROT_EXEC .
+.It Cm settime
+Setting the clock.
+.It Cm vminfo
+.Xr sysinfo 2 .
+.It Cm audio
+The sound devices'
+.Xr ioctl 2
+requests.
+.It Cm video
+The requests of the frame buffer and of input devices.
+.It Cm unveil
+Leaves
+.Xr unveil 2
+open.
+A pledge without this word locks it, as
+.Li unveil(NULL, NULL)
+does.
+.It Cm error
+A call outside the promises fails with
+.Er ENOSYS
+and the process lives on.
+.It Cm getpw , sendfd , recvfd , ps
+Accepted, and allow nothing by themselves; see
+.Sx BUGS .
+.El
+.Pp
+Every refusal, a kill or an
+.Er ENOSYS ,
+is an audit record of type
+.Li pledge
+that names the promise the process lacked.
+.Sh RETURN VALUES
+.Rv -std
+.Sh EXAMPLES
+A program that reads one file and prints from it needs nothing else once the
+file is open:
+.Bd -literal -offset indent
+#include <burrow/pledge.h>
+#include <err.h>
+#include <stdio.h>
+
+int main(void) {
+    char line[256];
+    FILE *f = fopen("/etc/motd", "r");
+
+    if (f == NULL || pledge("stdio", NULL) == -1)
+        err(1, "start");
+    while (fgets(line, sizeof line, f) != NULL)
+        fputs(line, stdout);
+    fopen("/etc/passwd", "r");      /* killed here */
+    puts("not reached");
+    return 0;
+}
+.Ed
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+A string lies outside the process's memory.
+.It Bq Er EINVAL
+A word is not a promise.
+.It Bq Er EPERM
+A word was given up before, or was never in the set.
+.El
+.Sh SEE ALSO
+.Xr unveil 2
+.Sh STANDARDS
+.Nm
+comes from
+.Ox .
+On Burrow it is system call 0x4010.
+Its
+.Li tmppath
+is not a promise here: name
+.Cm rpath , wpath
+and
+.Cm cpath .
+A program that loads a library after it pledges needs
+.Cm prot_exec .
+.Sh HISTORY
+In Burrow since W38.
+.Sh BUGS
+A path or a message's contents cannot be seen by the filter that checks the
+calls.
+So
+.Cm rpath
+is about every file, unless
+.Xr unveil 2
+narrows it; descriptors may be passed over a socket under
+.Cm stdio
+alone; and
+.Cm getpw
+and
+.Cm ps
+do not open the files they need by themselves, which
+.Cm rpath
+does.

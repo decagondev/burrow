@@ -1,0 +1,104 @@
+.\" burrow.7 - where the manual starts. Written for Burrow.
+.\" How a page is laid out: docs/04-plan/waves/WAVE-58-manual.md
+.Dd December 30, 2026
+.Dt BURROW 7
+.Os
+.Sh NAME
+.Nm burrow
+.Nd an operating system to learn from, and how to find your way in it
+.Sh DESCRIPTION
+Burrow is an operating system for 64-bit PCs, written to be read.
+Assembly starts the machine, a small nucleus in C looks after memory,
+threads and interrupts, and the kernel above it is a Go program: drivers,
+file systems, processes, networking.
+.Pp
+Programs find the system calls of Linux, so programs built for Linux with
+the musl C library run here unchanged.
+Burrow is not Linux, though.
+What a call does here is in section 2 of this manual, and some calls are
+Burrow's own, such as
+.Xr pledge 2 .
+.Ss Finding a page
+.Bl -tag -width "apropos word" -compact
+.It Ic man Ar name
+shows the page
+.Ar name
+.It Ic man 2 Ar name
+shows it from section 2
+.It Ic apropos Ar word
+lists pages about
+.Ar word
+.It Ic whatis Ar name
+says in one line what
+.Ar name
+is
+.El
+.Pp
+In a page, space goes on, b goes back,
+.Ic / Ns Ar word
+searches, n finds the next, and q leaves.
+.Pp
+The sections are:
+.Pp
+.Bl -tag -width "1" -compact
+.It 1
+programs
+.It 2
+system calls
+.It 4
+devices
+.It 5
+files and their formats
+.It 7
+overviews:
+.Xr networking 7 ,
+.Xr sandboxing 7 ,
+.Xr jails 7 ,
+.Xr containers 7 ,
+.Xr audit 7
+and
+.Xr kargs 7
+.It 8
+programs for whoever runs the machine
+.El
+.Pp
+Most pages of sections 2, 4, 5, 7 and 8 were written for Burrow.
+A program's own page comes from the program, and says so.
+.Ss Users
+A new disk has two accounts,
+.Li root
+and
+.Li burrow ,
+each with its name as its password.
+Change both with
+.Ic passwd .
+.Ss Disks
+The disk Burrow starts from is
+.Pa / .
+Disks with programs appear under
+.Pa /opt ,
+each when it is there: a compiler in
+.Pa /opt/gcc ,
+the X Window System in
+.Pa /opt/x11 .
+A login puts their programs in
+.Ev PATH .
+.Sh FILES
+.Bl -tag -width "/usr/share/man" -compact
+.It Pa /etc/man.conf
+where
+.Xr man 1
+looks for pages
+.It Pa /etc/motd
+what a login shows
+.It Pa /usr/share/man
+this manual
+.El
+.Sh SEE ALSO
+.Xr apropos 1 ,
+.Xr man 1 ,
+.Xr pledge 2 ,
+.Xr etc 5 ,
+.Xr man.conf 5 ,
+.Xr console 8 ,
+.Xr svc 8

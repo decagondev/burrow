@@ -1,0 +1,10 @@
+# Pixels of the manual (W58-S01), dumped by tests/smoke/keys/man.keys (make
+# man-smoke): man 2 pledge in less, headings bright cyan and arguments
+# bright green (mkroot.py's MANPAGER). Append-only.
+size  build/screen-man-console.ppm 1024 768
+pixel build/screen-man-console.ppm 1 136 #00ffff
+pixel build/screen-man-console.ppm 64 256 #00ff00
+size  build/screen-man-st.ppm 1024 768
+pixel build/screen-man-st.ppm 400 10 #005577
+pixel build/screen-man-st.ppm 5 65 #00ffff
+pixel build/screen-man-st.ppm 77 180 #00ff00

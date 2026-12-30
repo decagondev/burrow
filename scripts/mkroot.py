@@ -21,10 +21,11 @@ names it; root keeps /bin/sh, busybox ash. W50-S01: when an --extra tree
 brings usr/share/zoneinfo, /etc/localtime links to the zone --tz names
 (UTC when none is named) and /etc/timezone names it. W57-S07: ROOT_FS=ext4 in
 the environment makes an ext4 volume (as mke2fs makes them: extents,
-checksums, a journal) instead of an ext2 one. Never writes outside
-a temporary directory and the output image.
+checksums, a journal) instead of an ext2 one. W58-S01: with --man DIR
+(scripts/man.sh's output), man, less and the manual (scripts/manpages.py).
+Never writes outside a temporary directory and the output image.
 
-Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] [--tz Area/City] <busybox> <etc-dir> <out.img> [size]
+Usage: scripts/mkroot.py [--xserver Xorg] [--extra DIR]... [--player] [--tz Area/City] [--man DIR] <busybox> <etc-dir> <out.img> [size]
 Docs: docs/06-guides/UNIX.md, docs/04-plan/waves/WAVE-19-unix.md (S06),
 docs/04-plan/waves/WAVE-25-speed.md (S05).
 """
@@ -33,6 +34,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import manpages
 
 SBIN = ['/usr/sbin', '/sbin']
 SALT = 'burrowsalt'  # fixed: the same image every build
@@ -121,6 +124,7 @@ export MUSL_LOCPATH=/usr/share/i18n/locales/musl
 d=/run/user/$(id -u)
 [ -d "$d" ] && [ -O "$d" ] && export XDG_RUNTIME_DIR="$d"
 unset d
+[ -x /bin/less ] && export PAGER=less MANPAGER='less --use-color -DdC -DuG -Ps[h=help,q=quit]'
 '''
 # /etc/ld-musl-x86_64.path, where musl's loader looks for shared libraries
 # (it replaces the built-in /lib:/usr/local/lib:/usr/lib, so those come
@@ -288,8 +292,8 @@ def debugfs_script(root):
 
 
 def main():
-    args, xserver, extras, player, zone = sys.argv[1:], None, [], False, 'UTC'
-    while args[:1] in (['--xserver'], ['--extra'], ['--player'], ['--tz']):
+    args, xserver, extras, player, zone, man = sys.argv[1:], None, [], False, 'UTC', None
+    while args[:1] in (['--xserver'], ['--extra'], ['--player'], ['--tz'], ['--man']):
         if args[0] == '--player':
             player, args = True, args[1:]
             continue
@@ -297,6 +301,8 @@ def main():
             xserver = args[1]
         elif args[0] == '--tz':
             zone = args[1]
+        elif args[0] == '--man':
+            man = args[1]
         else:
             extras.append(args[1])
         args = args[2:]
@@ -308,6 +314,8 @@ def main():
         tree(root, busybox, etc_src, xserver, player)
         for extra in extras:
             merge(extra, root)
+        if man:
+            manpages.install(root, man)
         login_shells(root)
         localtime(root, zone)
         machine_id(root)

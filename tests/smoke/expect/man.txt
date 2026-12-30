@@ -1,0 +1,20 @@
+# Ordered markers for the manual on Burrow (W58-S01, make man-smoke,
+# tests/smoke/keys/man.keys): man in less on the console, through a pipe,
+# apropos and whatis, a missing page, a page root adds, man in st under
+# dwm. Pixels in man.screen. Append-only.
+ext2 volume "BURROWROOT" mounted at / in place of the initrd (read-write)
+burrow login: burrow
+give up the system calls a program
+is not a promise here
+man-smoke: pager status 0
+man-smoke: piped: an operating system to learn from
+man-smoke: apropos pledge(2)
+man-smoke: whatis man.conf(5) - configuration file for man
+No entry for no-such-page in the manual.
+man-smoke: left in tmp: 0
+man-smoke: indexed 0
+man-smoke: added warren(7) - many burrows
+startx: /home/burrow/.xinitrc
+man-smoke: st up
+man-smoke: st pager 0
+startx: done

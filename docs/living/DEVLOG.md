@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W58-S01: `man`
+Did:       mandoc and less on every ext2 and ext4 root, the first two pages of Burrow's own (`burrow(7)`, `pledge(2)`), `make man-smoke`. mandoc pledges itself, as on OpenBSD.
+Surprise:  `man burrow | grep` was killed by its own pledge: `stdio` did not cover the question musl's `printf` asks the terminal at the first write (BUG-0297). The example in the page for `pledge` would have died there too.
+Learned:   Write the manual and run its examples; both find what the tests take for granted.
+Next:      W58-S02, the check and the skeletons.
+Links:     BUG-0297, WAVE-58-manual.md
+
 ## 2026-12-30 — W57-S08: M57, a Linux disk and a pulled plug
 Did:       `make ext4-demo-smoke`: Burrow builds Lua on an ext4 root, loses its power twice, Linux replays its journal, runs that Lua, adds files and is cut off as well, and Burrow reads them. ARCHITECTURE.md §7.42, a guide for a PC's own Linux disk, the wave's docs.
 Surprise:  the full suite's three failures had nothing to do with ext4. One package of 318 was refused by a mirror that was up: a program opening 24,000 connections met it again one to three times, and a capture showed a local port used again within milliseconds (BUG-0296). The power-cut test took a step done twice for a lost line (BUG-0294).

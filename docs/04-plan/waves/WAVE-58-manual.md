@@ -19,9 +19,15 @@ Design:
 - **The check is the point.** `make man-lint`, in `make test-unit`, compares the kernel's tables with the pages, both ways: a call without a page fails, and so does a page for a call that is gone.
 - **Built on the host.** Pages and their database (`mandoc.db`) are made with the image, so nothing is indexed at boot.
 
-### [ ] W58-S01 `man` (E47.F01)
+### [x] W58-S01 `man` (E47.F01)
 - **What:** mandoc and `less` static for musl (`scripts/man.sh`, `make man`), `man`, `apropos`, `whatis` and `makewhatis` on the ext2 and ext4 roots with `/etc/man.conf`; the database made on the host; pages in colour and bold on the console and in st, and the width taken from the terminal. First pages: `burrow(7)` and `pledge(2)`, to settle how a page looks.
 - **Proof:** `make man-smoke`: `man 2 pledge` paged, searched and left with `q`; `man | cat`; `apropos`; a page that is not there; a screen check in st.
+
+Done (2026-12-30):
+- `scripts/man.sh` builds mandoc 1.14.6 and less 710; `scripts/manpages.py`, called by `mkroot.py --man`, puts them, their own pages and Burrow's (`docs/man`) on each root and has the static `makewhatis` write the database on the host. A root grows by 1.6 MB.
+- **`man` pledges itself**, as on OpenBSD: mandoc's own `pledge` calls are switched on (`user/mandoc/burrow-pledge.h`). That found BUG-0297 at once: a program with only `stdio` was killed at its first `printf`.
+- Headings are cyan and arguments green, on the console and in st (`MANPAGER` in `/etc/profile`). `/usr/local/share/man` is for pages a user adds; `makewhatis` indexes them on Burrow.
+- `pledge(2)` includes `<burrow/pledge.h>`, which no disk has yet: the header goes to GCCDATA and the other C sysroots in S05, before M58's demo compiles the page's example.
 
 ### [ ] W58-S02 The check and the skeletons (E47.F03, F05)
 - **What:** `scripts/man-tables.py` reads the calls from the kernel's tables, as `audit-tables.py` does, and writes a skeleton for a call without a page: name, number, prototype, the coverage row as a comment. `make man-lint`: each call has a page and each page a call, `mandoc -T lint` is clean, "Linux" only where the allowlist says why, cross references lead somewhere. Calls still to be written stand in a list that may only shrink. `POSIX_COVERAGE.md` gets its missing rows and joins the check.

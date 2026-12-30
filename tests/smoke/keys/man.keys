@@ -1,0 +1,77 @@
+# W58-S01 (make man-smoke): burrow on go-unix.img (a fresh root, the X
+# disk) reads the manual. On the console: man 2 pledge in less, a search in
+# it, q; a page through a pipe; apropos and whatis over the database made on
+# the host; a page that is not there; nothing left in /tmp (mandoc's files,
+# made and removed under its pledge). root adds a page of its own and
+# indexes it with makewhatis. Then the same page in st under dwm, looked at
+# by pixel (expect/man.screen).
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type man 2 pledge; echo man-smo''ke: pager status $?
+key ret
+wait give up the system calls a program
+sleep 2
+screendump build/screen-man-console.ppm
+# keyslint: typed into less
+# echocheck: off
+type /tmppath
+key ret
+wait is not a promise here
+type q
+# echocheck: on
+wait man-smoke: pager status 0
+type man burrow | grep -o 'an operating system to learn'' from' | sed 's/^/man-smo''ke: piped: /'
+key ret
+wait man-smoke: piped: an operating system to learn from
+type apropos 'give up' | sed 's/ - .*//; s/^/man-smo''ke: apropos /'
+key ret
+wait man-smoke: apropos pledge(2)
+type whatis man.conf | sed 's/^/man-smo''ke: whatis /'
+key ret
+wait man-smoke: whatis man.conf(5) - configuration file for man
+type man no-such-page; echo man-smo''ke: missing status $?
+key ret
+wait man-smoke: missing status
+type ls /tmp | grep -c '^man' | sed 's/^/man-smo''ke: left in tmp: /'
+key ret
+wait man-smoke: left in tmp: 0
+type printf '%s\n' .Dd\ 'December 30, 2026' '.Dt WARREN 7' .Os '.Sh NAME' '.Nm warren' '.Nd many burrows' > /tmp/warren.7
+key ret
+type su -c 'd=/usr/local/share/man; mkdir -p $d/man7 && cp /tmp/warren.7 $d/man7 && /usr/sbin/makewhatis $d; echo man-smo''''ke: indexed $?'
+key ret
+wait Password:
+type root
+key ret
+wait man-smoke: indexed 0
+type apropos burrows | sed 's/^/man-smo''ke: added /'
+key ret
+wait man-smoke: added warren(7) - many burrows
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo man-smo''ke: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+key ret
+wait man-smoke: st up
+sleep 3
+# keyslint: typed into X
+type man 2 pledge; echo man-smo''ke: st pager $? > /dev/tty1
+key ret
+sleep 5
+screendump build/screen-man-st.ppm
+# keyslint: typed into X
+# echocheck: off
+type q
+# echocheck: on
+wait man-smoke: st pager 0
+sleep 1
+# keyslint: typed into X
+type exit
+key ret
+wait startx: done
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret
