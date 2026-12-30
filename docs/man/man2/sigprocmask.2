@@ -1,0 +1,58 @@
+.Dd December 30, 2026
+.Dt SIGPROCMASK 2
+.Os
+.Sh NAME
+.Nm sigprocmask
+.Nd hold signals back
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn sigprocmask "int how" "const sigset_t *set" "sigset_t *old"
+.Sh DESCRIPTION
+Each thread has a mask: the signals it takes later.
+.Fa old
+gets the mask as it was, and unless
+.Fa set
+is
+.Dv NULL
+it changes.
+.Fa how
+is
+.Dv SIG_BLOCK
+to add the signals of
+.Fa set ,
+.Dv SIG_UNBLOCK
+to take them out, or
+.Dv SIG_SETMASK
+to make
+.Fa set
+the mask.
+.Pp
+A signal that waited and is let in is taken before the call returns.
+.Dv SIGKILL
+and
+.Dv SIGSTOP
+cannot be held back, and nothing says so.
+One that the program causes itself, such as
+.Dv SIGSEGV ,
+ends the process if it is held back.
+.Pp
+.Fn pthread_sigmask
+is the same call.
+A child, a new thread and a new program start with the mask of their maker.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa how
+is something else.
+.El
+.Sh SEE ALSO
+.Xr sigaction 2 ,
+.Xr sigpending 2 ,
+.Xr sigsuspend 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10, for each thread since W12.

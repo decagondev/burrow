@@ -1,0 +1,72 @@
+.Dd December 30, 2026
+.Dt MLOCK 2
+.Os
+.Sh NAME
+.Nm mlock ,
+.Nm mlock2 ,
+.Nm munlock ,
+.Nm mlockall ,
+.Nm munlockall
+.Nd keep memory from being written to a disk
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft int
+.Fn mlock "const void *addr" "size_t length"
+.Ft int
+.Fn mlock2 "const void *addr" "size_t length" "unsigned int flags"
+.Ft int
+.Fn munlock "const void *addr" "size_t length"
+.Ft int
+.Fn mlockall "int flags"
+.Ft int
+.Fn munlockall void
+.Sh DESCRIPTION
+Burrow has no swap, so memory never goes to a disk whether it is locked or not.
+Programs that hold secrets lock them all the same, and these calls keep count.
+.Pp
+.Fn mlock
+locks the pages the range touches and gets their memory.
+.Fn mlock2
+with
+.Dv MLOCK_ONFAULT
+does not get it yet.
+.Fn mlockall
+with
+.Dv MCL_CURRENT
+locks everything that is mapped;
+.Dv MCL_ONFAULT
+may be added.
+.Fn munlock
+and
+.Fn munlockall
+unlock.
+A child inherits no locks.
+.Pp
+A process without
+.Dv CAP_IPC_LOCK
+may lock
+.Dv RLIMIT_MEMLOCK
+bytes, 8 MiB unless it was changed.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+A flag is unknown, or
+.Fn mlockall
+was given none.
+.It Bq Er ENOMEM
+Part of the range is not mapped, or it is more than the limit.
+.It Bq Er EPERM
+The limit is 0.
+.El
+.Sh SEE ALSO
+.Xr getrlimit 2 ,
+.Xr mmap 2
+.Sh STANDARDS
+As on Linux, but for the bug.
+.Sh HISTORY
+In Burrow since W53.
+.Sh BUGS
+.Dv MCL_FUTURE
+is accepted and does not lock what is mapped later.

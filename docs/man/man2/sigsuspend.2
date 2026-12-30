@@ -1,0 +1,51 @@
+.Dd December 30, 2026
+.Dt SIGSUSPEND 2
+.Os
+.Sh NAME
+.Nm sigsuspend
+.Nd let signals in and wait for one
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn sigsuspend "const sigset_t *mask"
+.Sh DESCRIPTION
+The thread's mask becomes
+.Fa mask
+and the thread sleeps, in one step, until a handler has run.
+Then the old mask is back.
+.Pp
+Holding a signal back, looking whether it has come, and calling
+.Fn sigsuspend
+leaves no moment in which it could be missed.
+.Xr pause 2
+has one.
+.Sh RETURN VALUES
+Always \-1, with
+.Va errno
+set to
+.Er EINTR .
+.Sh EXAMPLES
+With
+.Va stop
+set by the handler of
+.Dv SIGINT :
+.Bd -literal -offset indent
+extern volatile sig_atomic_t stop;
+sigset_t block, old;
+
+sigemptyset(&block);
+sigaddset(&block, SIGINT);
+sigprocmask(SIG_BLOCK, &block, &old);
+while (!stop)
+	sigsuspend(&old);
+sigprocmask(SIG_SETMASK, &old, NULL);
+.Ed
+.Sh SEE ALSO
+.Xr pause 2 ,
+.Xr sigaction 2 ,
+.Xr sigprocmask 2 ,
+.Xr sigtimedwait 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

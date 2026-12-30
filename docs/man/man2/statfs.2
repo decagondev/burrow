@@ -1,0 +1,41 @@
+.Dd December 30, 2026
+.Dt STATFS 2
+.Os
+.Sh NAME
+.Nm statfs ,
+.Nm fstatfs
+.Nd describe a file system
+.Sh SYNOPSIS
+.In sys/vfs.h
+.Ft int
+.Fn statfs "const char *path" "struct statfs *buf"
+.Ft int
+.Fn fstatfs "int fd" "struct statfs *buf"
+.Sh DESCRIPTION
+.Fn statfs
+tells about the file system that holds
+.Fa path :
+its kind
+.Pq Va f_type ,
+its size and what is free in blocks of 4096 bytes
+.Pq Va f_blocks , f_bfree , f_bavail ,
+and the longest name
+.Pq Va f_namelen .
+The other fields are 0, the numbers of inodes among them.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.El
+.Sh SEE ALSO
+.Xr mount 2 ,
+.Xr stat 2
+.Sh STANDARDS
+Linux also counts the inodes and gives the mount's flags.
+.Sh HISTORY
+In Burrow since W16.

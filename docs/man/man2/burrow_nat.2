@@ -1,0 +1,97 @@
+.Dd December 30, 2026
+.Dt BURROW_NAT 2
+.Os
+.Sh NAME
+.Nm burrow_nat
+.Nd let a jail's network out, and connections in
+.Sh SYNOPSIS
+.In burrow/jail.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_burrow_nat "const struct burrow_nat *nat"
+.Sh DESCRIPTION
+The call changes the address translation of the caller's network namespace.
+.Sy jail
+uses it.
+.Fa op
+in
+.Fa nat
+is one of:
+.Bl -tag -width BURROW_NAT_UNFORWARD
+.It Dv BURROW_NAT_MASQ
+Packets from the network
+.Fa addr Ns / Ns Fa prefix
+that leave by the interface
+.Fa ifname
+get that interface's address.
+.It Dv BURROW_NAT_FORWARD
+TCP connections to
+.Fa port
+of this namespace's addresses go to address
+.Fa to
+and port
+.Fa to_port .
+.It Dv BURROW_NAT_UNFORWARD
+Forget what was said for
+.Fa port .
+.It Dv BURROW_NAT_CLEAR
+Forget everything.
+.El
+.Pp
+Addresses are four bytes in the order they are written; the ports are ordinary
+numbers.
+Only IPv4 is translated.
+.Pp
+The caller needs
+.Dv CAP_NET_ADMIN .
+For anything more use
+.Sy nft .
+.Sh RETURN VALUES
+.Rv -std
+.Sh EXAMPLES
+Let 10.0.5.0/24 out through eth0, and port 8080 in to a server there:
+.Bd -literal -offset indent
+#include <burrow/jail.h>
+#include <err.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+struct burrow_nat out = {
+	.op = BURROW_NAT_MASQ, .addr = {10, 0, 5, 0}, .prefix = 24,
+	.ifname = "eth0",
+};
+struct burrow_nat in = {
+	.op = BURROW_NAT_FORWARD, .port = 8080,
+	.to = {10, 0, 5, 2}, .to_port = 80,
+};
+
+if (syscall(SYS_burrow_nat, &out) == -1 ||
+    syscall(SYS_burrow_nat, &in) == -1)
+	err(1, "burrow_nat");
+.Ed
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EADDRINUSE
+The port is forwarded already.
+.It Bq Er EINVAL
+.Fa op
+is unknown,
+.Fa prefix
+is over 32,
+.Fa ifname
+is empty, or a port is 0.
+.It Bq Er ENODEV
+The network has not started.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_NET_ADMIN .
+.El
+.Sh SEE ALSO
+.Xr socket 2 ,
+.Xr unshare 2
+.Sh STANDARDS
+The call is Burrow's own.
+Linux does not have it.
+.Sh HISTORY
+In Burrow since W39.

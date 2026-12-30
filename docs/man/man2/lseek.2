@@ -1,0 +1,66 @@
+.Dd December 30, 2026
+.Dt LSEEK 2
+.Os
+.Sh NAME
+.Nm lseek
+.Nd move a file's offset
+.Sh SYNOPSIS
+.In unistd.h
+.Ft off_t
+.Fn lseek "int fd" "off_t offset" "int whence"
+.Sh DESCRIPTION
+.Fn lseek
+sets where the next
+.Xr read 2
+or
+.Xr write 2
+on
+.Fa fd
+begins.
+.Fa whence
+says what
+.Fa offset
+counts from: the start
+.Pq Dv SEEK_SET ,
+the present offset
+.Pq Dv SEEK_CUR
+or the end
+.Pq Dv SEEK_END .
+Past the end is allowed; a write there leaves a gap that reads as zeros.
+.Pp
+On a directory,
+.Dv SEEK_SET
+to 0 lists it afresh, and to a
+.Va d_off
+of
+.Xr getdents 2
+goes back there.
+.Dv SEEK_CUR
+with 0 tells the position.
+.Sh RETURN VALUES
+The new offset, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+The offset would be negative, or
+.Fa whence
+is not one of the three.
+.It Bq Er ESPIPE
+.Fa fd
+is a pipe, a socket or a terminal.
+.El
+.Sh SEE ALSO
+.Xr getdents 2 ,
+.Xr read 2
+.Sh STANDARDS
+Linux also has
+.Dv SEEK_DATA
+and
+.Dv SEEK_HOLE .
+.Sh HISTORY
+In Burrow since W9.

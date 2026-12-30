@@ -1,0 +1,47 @@
+.Dd December 30, 2026
+.Dt RMDIR 2
+.Os
+.Sh NAME
+.Nm rmdir
+.Nd remove a directory
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn rmdir "const char *path"
+.Sh DESCRIPTION
+.Fn rmdir
+removes the directory
+.Fa path ,
+which must be empty.
+The caller needs what
+.Xr unlink 2
+needs.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory above may not be written.
+.It Bq Er EINVAL
+The path ends in
+.Dq \&. .
+.It Bq Er ENOTDIR
+.Fa path
+is not a directory.
+.It Bq Er ENOTEMPTY
+It is not empty, or the path ends in
+.Dq .. .
+.It Bq Er EPERM
+The directory above is sticky and neither it nor
+.Fa path
+is the caller's, or one of them is append-only or immutable.
+.El
+.Sh SEE ALSO
+.Xr mkdir 2 ,
+.Xr unlink 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

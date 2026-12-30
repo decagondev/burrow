@@ -1,0 +1,49 @@
+.\" auditshipd.conf.5 - written for Burrow.
+.Dd December 30, 2026
+.Dt AUDITSHIPD.CONF 5
+.Os
+.Sh NAME
+.Nm auditshipd.conf
+.Nd where the audit log is copied to
+.Sh DESCRIPTION
+Settings of
+.Xr auditshipd 8 ,
+a line each, as
+.Ar name Ns = Ns Ar value .
+Lines that begin with
+.Sq #
+are comments.
+.Bl -tag -width "cursor=file"
+.It Li server Ns = Ns Ar host : Ns Ar port
+The machine that collects.
+.It Li ca Ns = Ns Ar file
+Certificates to check it against, in PEM.
+.It Li name Ns = Ns Ar name
+The name in its certificate, if it is not
+.Ar host .
+.It Li cursor Ns = Ns Ar file
+Where to keep the place reached;
+.Pa /var/lib/auditshipd/cursor
+unless this says otherwise.
+.It Li dir Ns = Ns Ar directory
+Where the log is;
+.Pa /var/log/audit
+unless this says otherwise.
+.El
+.Pp
+.Li server
+and
+.Li ca
+are needed.
+.Sh FILES
+.Pa /etc/audit/auditshipd.conf
+.Sh EXAMPLES
+.Bd -literal -offset indent
+server=collector.example:6514
+ca=/etc/audit/collector.pem
+.Ed
+.Sh SEE ALSO
+.Xr audit 7 ,
+.Xr auditshipd 8
+.Sh HISTORY
+In Burrow since W37.

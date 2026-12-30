@@ -1,0 +1,78 @@
+.Dd December 30, 2026
+.Dt IOCTL 2
+.Os
+.Sh NAME
+.Nm ioctl
+.Nd ask a device or a file for something special
+.Sh SYNOPSIS
+.In sys/ioctl.h
+.Ft int
+.Fn ioctl "int fd" "unsigned long request" ...
+.Sh DESCRIPTION
+What
+.Fa request
+and its argument mean depends on what
+.Fa fd
+is.
+Every file takes these:
+.Bl -tag -width "FS_IOC_GETFLAGS"
+.It Dv FIONBIO
+Set or clear
+.Dv O_NONBLOCK .
+.It Dv FIOCLEX , FIONCLEX
+Set or clear
+.Dv FD_CLOEXEC .
+.It Dv FS_IOC_GETFLAGS , FS_IOC_SETFLAGS
+Get or set the flags of a file on ext2, ext3 and ext4, as
+.Sy lsattr
+and
+.Sy chattr
+do.
+Only the owner and root may set them.
+The append-only and immutable ones need
+.Dv CAP_LINUX_IMMUTABLE .
+.El
+.Pp
+.Dv FIONREAD
+tells how many bytes wait in a pipe, a socket, a terminal or an inotify file.
+Terminals take the requests behind the C library's
+.Fn tcgetattr ,
+.Fn tcsetattr ,
+.Fn tcdrain
+and
+.Fn tcflush ,
+those for the window's size and the controlling terminal, and the console those
+of virtual terminals.
+Sockets take the ones about network interfaces.
+.Sh RETURN VALUES
+Most requests return 0; \-1 means failure, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+A domain of
+.Xr landlock_restrict_self 2
+forbids it for this device.
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+The request does not take that argument.
+.It Bq Er ENOTTY
+.Fa fd
+does not know the request.
+.It Bq Er EPERM
+The request needs a privilege the caller lacks.
+.El
+.Sh SEE ALSO
+.Xr fcntl 2 ,
+.Xr open 2
+.Sh STANDARDS
+As on Linux, for the requests Burrow knows.
+.Dv FIOASYNC
+is accepted, but
+.Dv SIGIO
+is never sent.
+.Sh HISTORY
+In Burrow since W9.

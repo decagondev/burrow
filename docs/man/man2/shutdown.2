@@ -1,0 +1,41 @@
+.Dd December 30, 2026
+.Dt SHUTDOWN 2
+.Os
+.Sh NAME
+.Nm shutdown
+.Nd end one or both ways of a connection
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn shutdown "int fd" "int how"
+.Sh DESCRIPTION
+.Fa how
+is
+.Dv SHUT_WR
+to send no more, which the other side reads as the end,
+.Dv SHUT_RD
+to receive no more, or
+.Dv SHUT_RDWR
+for both.
+It counts for every descriptor of the socket, in every process; the socket is
+still to be closed.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa how
+is something else.
+.It Bq Er ENOTCONN
+The socket is not connected.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.El
+.Sh SEE ALSO
+.Xr close 2 ,
+.Xr connect 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

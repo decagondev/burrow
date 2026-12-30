@@ -1,0 +1,112 @@
+.Dd December 30, 2026
+.Dt SECCOMP 2
+.Os
+.Sh NAME
+.Nm seccomp
+.Nd filter the system calls of a process
+.Sh SYNOPSIS
+.In linux/seccomp.h
+.In linux/filter.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_seccomp "unsigned int operation" "unsigned int flags" "void *args"
+.Sh DESCRIPTION
+A filter is a small program that the kernel runs at each system call, and that
+says from the call's number and arguments what is to happen.
+.Xr pledge 2
+does the same with words, and is what a program on Burrow should use for
+itself; browsers and containers bring filters.
+.Bl -tag -width Ds
+.It Dv SECCOMP_SET_MODE_STRICT
+From now on the thread may only
+.Xr read 2 ,
+.Xr write 2 ,
+end, and return from a signal handler.
+Anything else kills it.
+.It Dv SECCOMP_SET_MODE_FILTER
+.Fa args
+is a
+.Vt struct sock_fprog
+with up to 4096 instructions of BPF, which read a
+.Vt struct seccomp_data .
+.It Dv SECCOMP_GET_ACTION_AVAIL
+Whether the action at
+.Fa args
+is known.
+.It Dv SECCOMP_GET_NOTIF_SIZES
+The sizes of three structures.
+.El
+.Pp
+The process must have set
+.Dv PR_SET_NO_NEW_PRIVS
+.Pq Xr prctl 2
+or have
+.Dv CAP_SYS_ADMIN .
+Children, new threads and new programs keep the filters, and none can be taken
+away.
+With several, the strictest answer counts:
+.Bl -tag -width SECCOMP_RET_KILL_PROCESS
+.It Dv SECCOMP_RET_KILL_PROCESS
+Kill the process.
+.It Dv SECCOMP_RET_KILL_THREAD
+Kill the thread.
+.It Dv SECCOMP_RET_TRAP
+Send
+.Dv SIGSYS .
+.It Dv SECCOMP_RET_ERRNO
+Fail with the error in the low 16 bits.
+.It Dv SECCOMP_RET_TRACE
+Ask the tracer; see
+.Xr ptrace 2 .
+.It Dv SECCOMP_RET_LOG
+Allow it, and write to the audit log.
+.It Dv SECCOMP_RET_ALLOW
+Allow it.
+.El
+.Pp
+.Fa flags
+may have
+.Dv SECCOMP_FILTER_FLAG_TSYNC ,
+to give all threads the filters of this one,
+.Dv SECCOMP_FILTER_FLAG_TSYNC_ESRCH ,
+.Dv SECCOMP_FILTER_FLAG_LOG
+and
+.Dv SECCOMP_FILTER_FLAG_SPEC_ALLOW ,
+which does nothing.
+.Sh RETURN VALUES
+0, or \-1 with
+.Va errno
+set.
+With
+.Dv SECCOMP_FILTER_FLAG_TSYNC ,
+the number of a thread that could not follow.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The process has neither
+.Dv PR_SET_NO_NEW_PRIVS
+nor
+.Dv CAP_SYS_ADMIN .
+.It Bq Er EINVAL
+The operation or a flag is unknown, the filter is not valid, or the thread is
+in the other mode.
+.It Bq Er ENOMEM
+All the filters together are too long.
+.It Bq Er EOPNOTSUPP
+The action is not known.
+.It Bq Er ESRCH
+A thread could not follow, and
+.Dv SECCOMP_FILTER_FLAG_TSYNC_ESRCH
+was given.
+.El
+.Sh SEE ALSO
+.Xr landlock_create_ruleset 2 ,
+.Xr pledge 2 ,
+.Xr prctl 2
+.Sh STANDARDS
+Linux also has
+.Dv SECCOMP_RET_USER_NOTIF ,
+with which another process answers.
+.Sh HISTORY
+In Burrow since W38.

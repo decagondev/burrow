@@ -1,0 +1,65 @@
+.\" tty.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt TTY 4
+.Os
+.Sh NAME
+.Nm tty ,
+.Nm console ,
+.Nm pts
+.Nd terminals
+.Sh DESCRIPTION
+.Bl -tag -width /dev/console
+.It Pa /dev/tty
+The terminal that controls the process.
+.It Pa /dev/tty1 , /dev/tty0
+The screen and keyboard of the computer, with the serial line beside them.
+There is one such terminal.
+.It Pa /dev/console
+Where messages for the operator go; only written to.
+.It Pa /dev/ptmx
+Each open makes a pair of terminals, for programs that show another program's
+terminal, such as
+.Sy st ,
+.Sy tmux
+and an ssh server.
+.It Pa /dev/pts/ Ns Ar n
+The other end of such a pair.
+.El
+.Pp
+A program sets a terminal with the C library's
+.Fn tcgetattr
+and
+.Fn tcsetattr .
+The keys ^C, ^\e and ^Z signal the processes in its foreground, and a new window
+size sends them
+.Dv SIGWINCH .
+.Ss The screen
+The screen understands a part of the VT100's sequences: moving the cursor,
+erasing, inserting and deleting, 16 colours, a scrolling region, and a second
+screen for full-screen programs.
+Others are skipped.
+.Ev TERM
+is
+.Li linux
+after a login, and
+.Li dumb
+for what the kernel's own commands start.
+Shift with Page Up and Page Down looks back through what has scrolled away.
+.Pp
+An X server switches the screen to graphics and reads the keyboard itself, with
+the requests
+.Dv KDSETMODE
+and
+.Dv KDSKBMODE .
+Both go back when that process ends.
+.Sh SEE ALSO
+.Xr ioctl 2 ,
+.Xr setpgid 2 ,
+.Xr setsid 2 ,
+.Xr fb 4 ,
+.Xr input 4 ,
+.Xr kargs 7 ,
+.Xr console 8
+.Sh STANDARDS
+As on Linux, which has several virtual terminals and Alt with F1 to F12 to
+change between them.

@@ -1,0 +1,31 @@
+.Dd December 30, 2026
+.Dt SETFSUID 2
+.Os
+.Sh NAME
+.Nm setfsuid ,
+.Nm setfsgid
+.Nd set the user or group that files see
+.Sh SYNOPSIS
+.In sys/fsuid.h
+.Ft int
+.Fn setfsuid "uid_t uid"
+.Ft int
+.Fn setfsgid "gid_t gid"
+.Sh DESCRIPTION
+Files are reached with ids of their own, which follow the effective ones.
+A file server sets them to its client's.
+The caller needs
+.Dv CAP_SETUID
+or
+.Dv CAP_SETGID ,
+or the id must be one of its real, effective, saved or file ids.
+.Sh RETURN VALUES
+The id before the call, whether it worked or not.
+To learn that, call again with \-1, which changes nothing.
+.Sh SEE ALSO
+.Xr setresuid 2
+.Sh STANDARDS
+As on Linux, but for the whole process; see
+.Xr setuid 2 .
+.Sh HISTORY
+In Burrow since W19.

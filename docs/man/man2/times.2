@@ -1,0 +1,26 @@
+.Dd December 30, 2026
+.Dt TIMES 2
+.Os
+.Sh NAME
+.Nm times
+.Nd processor time of the process and its children
+.Sh SYNOPSIS
+.In sys/times.h
+.Ft clock_t
+.Fn times "struct tms *buf"
+.Sh DESCRIPTION
+.Fa buf
+gets the time spent in the program and in the kernel, by the process and by the
+children it waited for.
+The unit is a hundredth of a second.
+.Sh RETURN VALUES
+The time since the computer started, in the same unit.
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr getrusage 2
+.Sh STANDARDS
+As on Linux; the bug of
+.Xr getrusage 2
+applies.
+.Sh HISTORY
+In Burrow since W10, the times since W23.

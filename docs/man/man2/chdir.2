@@ -1,0 +1,46 @@
+.Dd December 30, 2026
+.Dt CHDIR 2
+.Os
+.Sh NAME
+.Nm chdir ,
+.Nm fchdir
+.Nd change the working directory
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn chdir "const char *path"
+.Ft int
+.Fn fchdir "int fd"
+.Sh DESCRIPTION
+Relative paths start at the working directory.
+.Fn chdir
+makes it
+.Fa path ,
+and
+.Fn fchdir
+the directory open at
+.Fa fd .
+A child starts in its parent's, and
+.Xr execve 2
+keeps it.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory may not be searched.
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er ENOTDIR
+It is not a directory.
+.El
+.Sh SEE ALSO
+.Xr chroot 2 ,
+.Xr getcwd 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

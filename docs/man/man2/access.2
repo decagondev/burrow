@@ -1,0 +1,64 @@
+.Dd December 30, 2026
+.Dt ACCESS 2
+.Os
+.Sh NAME
+.Nm access ,
+.Nm faccessat ,
+.Nm faccessat2
+.Nd ask whether a file may be used
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn access "const char *path" "int mode"
+.Ft int
+.Fn faccessat "int dirfd" "const char *path" "int mode" "int flags"
+.Ft long
+.Fn syscall SYS_faccessat2 "int dirfd" "const char *path" "int mode" "int flags"
+.Sh DESCRIPTION
+.Fn access
+asks whether
+.Fa path
+exists
+.Pq Dv F_OK ,
+or may be read, written and run by the caller
+.Pq Dv R_OK , W_OK , X_OK ,
+any of them together.
+It asks for the
+.Em real
+user and group, so that a set-user-id program can ask on behalf of the user who
+runs it.
+.Pp
+.Fa flags
+may hold
+.Dv AT_EACCESS ,
+to ask for the effective ids, and
+.Dv AT_SYMLINK_NOFOLLOW ,
+to ask about a link itself.
+.Pp
+The answer may be old by the time the file is opened.
+Opening it and looking at the error is safer.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The file, or a directory on the way, does not allow it.
+.It Bq Er EINVAL
+.Fa mode
+or
+.Fa flags
+has another bit.
+.El
+.Sh SEE ALSO
+.Xr chmod 2 ,
+.Xr open 2 ,
+.Xr stat 2
+.Sh STANDARDS
+.Fn faccessat2
+does not take
+.Dv AT_EMPTY_PATH ,
+as Linux's does.
+.Sh HISTORY
+In Burrow since W10.

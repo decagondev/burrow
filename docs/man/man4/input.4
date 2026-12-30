@@ -1,0 +1,62 @@
+.\" input.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt INPUT 4
+.Os
+.Sh NAME
+.Nm input ,
+.Nm uinput
+.Nd keyboards, mice, tablets and gamepads
+.Sh SYNOPSIS
+.In linux/input.h
+.Sh DESCRIPTION
+.Bl -tag -width /dev/input/eventN
+.It Pa /dev/input/event0
+The keyboard.
+While a program has it open, keys do not reach the terminal.
+.It Pa /dev/input/event1
+The mouse.
+.It Pa /dev/input/event2
+A tablet, in a virtual machine that has one.
+.It Pa /dev/input/event Ns Ar n
+A gamepad or another device, while it is plugged in.
+.It Pa /dev/input/js Ns Ar n
+A gamepad in the older form of
+.In linux/joystick.h .
+.It Pa /dev/input/mice
+All mice as the bytes of a PS/2 mouse, for older programs.
+.It Pa /dev/uinput
+Makes a device: a program describes one, creates it, and writes its events,
+which other programs then read as from a real one.
+.El
+.Pp
+Each event is a
+.Vt struct input_event
+of 24 bytes with a time, a type, a code and a value; a
+.Dv SYN_REPORT
+closes those that belong together.
+Every open file gets all events from then on, and loses some if it does not keep
+up.
+.Xr poll 2
+says when there are any.
+The requests
+.Dv EVIOCGBIT ,
+.Dv EVIOCGNAME
+and
+.Dv EVIOCGABS
+tell what a device has.
+.Pp
+When a device is pulled out, reading it fails with
+.Er ENODEV .
+.Sh FILES
+Root and the group
+.Li input
+may open them.
+.Sh SEE ALSO
+.Xr poll 2 ,
+.Xr fb 4 ,
+.Xr tty 4
+.Sh STANDARDS
+As on Linux; force feedback is not served.
+.Sh BUGS
+.Dv EVIOCGRAB
+succeeds and does nothing: other programs still get the events.

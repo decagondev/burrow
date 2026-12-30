@@ -1,0 +1,49 @@
+.Dd December 30, 2026
+.Dt SYMLINK 2
+.Os
+.Sh NAME
+.Nm symlink ,
+.Nm symlinkat
+.Nd make a symbolic link
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.Ft int
+.Fn symlink "const char *target" "const char *path"
+.Ft int
+.Fn symlinkat "const char *target" "int dirfd" "const char *path"
+.Sh DESCRIPTION
+.Fn symlink
+makes
+.Fa path
+a symbolic link that holds
+.Fa target .
+A path through the link goes on at
+.Fa target ,
+taken from the link's own directory if it is relative.
+Nobody checks that there is anything.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory may not be written.
+.It Bq Er EEXIST
+.Fa path
+exists.
+.It Bq Er ENOENT
+.Fa target
+is empty.
+.It Bq Er EPERM
+The file system has no symbolic links
+.Pq FAT .
+.El
+.Sh SEE ALSO
+.Xr link 2 ,
+.Xr readlink 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W19.

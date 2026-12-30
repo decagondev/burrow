@@ -1,0 +1,65 @@
+.Dd December 30, 2026
+.Dt MADVISE 2
+.Os
+.Sh NAME
+.Nm madvise
+.Nd say how memory will be used
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft int
+.Fn madvise "void *addr" "size_t length" "int advice"
+.Sh DESCRIPTION
+.Fa advice
+is about the pages from
+.Fa addr ,
+a multiple of the page size.
+.Bl -tag -width Ds
+.It Dv MADV_DONTNEED , MADV_FREE , MADV_REMOVE
+Give the memory back.
+The pages read as zeros afterwards, or as the file they map.
+.It Dv MADV_POPULATE_READ , MADV_POPULATE_WRITE
+Get memory for every page now, as reading or writing them would.
+.It Dv MADV_DONTFORK , MADV_WIPEONFORK
+A child will not have the range, or have it with zeros.
+.Dv MADV_DOFORK
+and
+.Dv MADV_KEEPONFORK
+undo this.
+.It Dv MADV_DONTDUMP
+Leave the range out of a core dump;
+.Dv MADV_DODUMP
+undoes it.
+.El
+.Pp
+The rest are hints, accepted and ignored:
+.Dv MADV_NORMAL , MADV_RANDOM , MADV_SEQUENTIAL , MADV_WILLNEED , \
+MADV_MERGEABLE , MADV_UNMERGEABLE , MADV_HUGEPAGE , MADV_NOHUGEPAGE , \
+MADV_COLD , MADV_PAGEOUT
+and
+.Dv MADV_COLLAPSE .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+The pages could not be populated: the process may not use them so.
+.It Bq Er EINVAL
+.Fa addr
+is not a multiple of the page size, or
+.Fa advice
+is unknown.
+.It Bq Er ENOMEM
+Part of the range is not mapped; the rest was done, except when populating.
+Or there is no memory.
+.El
+.Sh SEE ALSO
+.Xr mincore 2 ,
+.Xr mmap 2
+.Sh STANDARDS
+On Linux
+.Dv MADV_FREE
+gives the memory back only when it is short, and
+.Dv MADV_REMOVE
+makes a hole in the file.
+.Sh HISTORY
+In Burrow since W12, most of it since W44.

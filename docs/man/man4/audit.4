@@ -1,0 +1,65 @@
+.\" audit.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt AUDIT 4
+.Os
+.Sh NAME
+.Nm audit
+.Nd the kernel's security record
+.Sh DESCRIPTION
+.Pa /dev/audit
+is how programs talk to the audit system,
+.Xr audit 7 .
+Only root may open it.
+.Pp
+Each open reads the records from the oldest the kernel still holds in memory, a
+line of JSON each, and then waits for more.
+A reader that falls behind gets a record that says how many it lost.
+.Xr read 2
+gives whole lines, and fails with
+.Er EINVAL
+if the next does not fit.
+.Pp
+A line written to it is one of these:
+.Bl -tag -width Ds
+.It A rule
+or another option of
+.Xr auditctl 8 ,
+in its words, but with the numbers of users and groups, not their names, and
+without
+.Fl R .
+The answer, or why it was refused, is what the next
+.Xr read 2
+of the same descriptor gives.
+The write fails with
+.Er EINVAL
+if the line is not understood,
+.Er EEXIST
+if there is such a rule,
+.Er ENOENT
+if there is none to delete, and
+.Er EPERM
+once the rules are locked, without
+.Dv CAP_AUDIT_CONTROL ,
+or, for a record of one's own, without
+.Dv CAP_AUDIT_WRITE .
+.It Li user Ar TYPE key Ns = Ns Ar value ...
+A record of the program's own, for what the kernel cannot see: a login, a new
+password.
+.Ar TYPE
+is
+.Li USER_LOGIN ,
+.Li USER_AUTH ,
+.Li ADD_USER
+or another of the usual names.
+The kernel adds who wrote it.
+.El
+.Sh EXAMPLES
+.Dl echo 'user USER_CMD op=backup res=success' > /dev/audit
+.Sh SEE ALSO
+.Xr audit 7 ,
+.Xr auditctl 8
+.Sh STANDARDS
+Burrow's own.
+Linux has a netlink socket for this.
+.Sh HISTORY
+In Burrow since W37.

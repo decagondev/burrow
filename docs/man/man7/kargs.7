@@ -1,0 +1,78 @@
+.\" kargs.7 - written for Burrow.
+.Dd December 30, 2026
+.Dt KARGS 7
+.Os
+.Sh NAME
+.Nm kargs
+.Nd words for the kernel at its start
+.Sh DESCRIPTION
+The kernel gets a line of words when it starts.
+.Pa /proc/cmdline
+shows them.
+They are written into the disk when it is made, and cannot be changed later.
+.Bl -tag -width "audit_size=bytes"
+.It Li login
+Ask for a name and a password on the screen, not the kernel's own commands; see
+.Xr console 8 .
+After the logout they are there, without a password.
+.It Li svc
+Start the services of
+.Xr svc 8 .
+.It Li net=dhcp
+Every card asks for its address by DHCP, whatever
+.Xr net.conf 5
+says.
+.It Li usbnet=rndis
+Of the ways a USB network card offers, prefer RNDIS.
+.It Li audit=fail-open , audit=block , audit=halt
+When a record of
+.Xr audit 7
+cannot be written: go on and count what is lost, which is what happens without
+this word;
+make the calls that rules ask for wait until it can be;
+or say why and turn the machine off.
+.It Li audit_size= Ns Ar bytes
+How long
+.Pa audit.log
+gets before a new one is begun; 8 MiB without this word.
+.It Li wx=enforce , wx=log , wx=off
+Refuse memory that can be written and run at once, only record it, or neither;
+see
+.Xr mmap 2 .
+.It Li norandmaps
+Put programs at the same addresses every time.
+.It Li fontscale= Ns Ar n
+How large the letters on the screen are, 1 to 8.
+Without it that depends on the screen.
+.It Li scrollback= Ns Ar rows
+How many rows Shift with Page Up can look back: 2000 without this word, and
+none with 0.
+.It Li bootlog=off
+Do not keep
+.Pa /var/log/boot.log .
+.It Li hwreport
+Show what hardware was found.
+.Pa /var/log/hw.txt
+has it in any case.
+.It Li irq=pic
+Take interrupts through the older controller even if there is a newer one.
+.El
+.Pp
+These are for tests.
+The first two
+.Em destroy
+what is on the disk they name:
+.Bl -tag -width "diskbench=disk"
+.It Li disktest= Ns Ar disk
+Write to its last sectors, and read them back.
+.It Li diskbench= Ns Ar disk
+Measure how fast 64 MiB are written and read.
+.It Li panic=boot , fault=nil
+Fail at once, in one of two ways.
+.El
+.Sh SEE ALSO
+.Xr net.conf 5 ,
+.Xr audit 7 ,
+.Xr sandboxing 7 ,
+.Xr console 8 ,
+.Xr svc 8

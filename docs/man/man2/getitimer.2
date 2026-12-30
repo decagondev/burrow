@@ -1,0 +1,70 @@
+.Dd December 30, 2026
+.Dt GETITIMER 2
+.Os
+.Sh NAME
+.Nm getitimer ,
+.Nm setitimer
+.Nd three timers every process has
+.Sh SYNOPSIS
+.In sys/time.h
+.Ft int
+.Fn getitimer "int which" "struct itimerval *value"
+.Ft int
+.Fo setitimer
+.Fa "int which"
+.Fa "const struct itimerval *new"
+.Fa "struct itimerval *old"
+.Fc
+.Sh DESCRIPTION
+.Fa which
+is
+.Bl -tag -width ITIMER_VIRTUAL
+.It Dv ITIMER_REAL
+for time as it passes; sends
+.Dv SIGALRM .
+.It Dv ITIMER_VIRTUAL
+for the processor time spent in the program; sends
+.Dv SIGVTALRM .
+.It Dv ITIMER_PROF
+for that and the time spent in the kernel; sends
+.Dv SIGPROF .
+.El
+.Pp
+.Fn setitimer
+has the timer go off after
+.Fa it_value ,
+and then every
+.Fa it_interval
+if that is not 0.
+An
+.Fa it_value
+of 0 stops it.
+.Fa old
+gets the timer as it was, unless it is
+.Dv NULL ,
+and
+.Fn getitimer
+only reads it.
+.Pp
+The timers go on after
+.Xr execve 2 ;
+a child has none.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa which
+is something else, or a time is negative or has 1000000 microseconds or more.
+.El
+.Sh SEE ALSO
+.Xr alarm 2 ,
+.Xr timer_create 2 ,
+.Xr timerfd_create 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W16; the last two work since W29.
+.Sh BUGS
+The timers of processor time are looked at every 10 milliseconds, so they go
+off up to that much late, and not more often.

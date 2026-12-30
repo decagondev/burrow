@@ -1,0 +1,50 @@
+.Dd December 30, 2026
+.Dt GETTIMEOFDAY 2
+.Os
+.Sh NAME
+.Nm gettimeofday ,
+.Nm settimeofday
+.Nd read and set the clock
+.Sh SYNOPSIS
+.In sys/time.h
+.Ft int
+.Fn gettimeofday "struct timeval *tv" "void *zone"
+.Ft int
+.Fn settimeofday "const struct timeval *tv" "const struct timezone *zone"
+.Sh DESCRIPTION
+.Fa tv
+is the time since the start of 1970 in UTC, in seconds and microseconds.
+.Fa zone
+should be
+.Dv NULL .
+The kernel knows no time zones: it answers UTC and ignores what is set.
+.Pp
+.Fn settimeofday
+needs
+.Dv CAP_SYS_TIME .
+A time that is measured should come from
+.Dv CLOCK_MONOTONIC
+of
+.Xr clock_gettime 2 ,
+which nobody sets.
+.Pp
+The clock that runs while the computer is off is another;
+.Sy hwclock Fl w
+sets it from this one.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The time is negative or has 1000000 microseconds or more.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_TIME .
+.El
+.Sh SEE ALSO
+.Xr adjtimex 2 ,
+.Xr clock_gettime 2
+.Sh STANDARDS
+Linux keeps the zone and gives it back.
+.Sh HISTORY
+In Burrow since W14, setting since W37.

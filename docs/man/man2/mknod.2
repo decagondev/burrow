@@ -1,0 +1,57 @@
+.Dd December 30, 2026
+.Dt MKNOD 2
+.Os
+.Sh NAME
+.Nm mknod ,
+.Nm mknodat
+.Nd make a named pipe, a device node or an empty file
+.Sh SYNOPSIS
+.In sys/stat.h
+.In fcntl.h
+.Ft int
+.Fn mknod "const char *path" "mode_t mode" "dev_t dev"
+.Ft int
+.Fn mknodat "int dirfd" "const char *path" "mode_t mode" "dev_t dev"
+.Sh DESCRIPTION
+.Fa mode
+holds the permissions, less the bits of
+.Xr umask 2 ,
+and one of these:
+.Bl -tag -width "S_IFCHR, S_IFBLK"
+.It Dv S_IFREG No or 0
+An empty regular file.
+.It Dv S_IFIFO
+A named pipe.
+.It Dv S_IFCHR , S_IFBLK
+A device node with the number
+.Fa dev .
+It needs
+.Dv CAP_MKNOD ,
+but for a character device 0/0, which an overlay takes for a removed file.
+.El
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory may not be written.
+.It Bq Er EEXIST
+The name exists.
+.It Bq Er EINVAL
+.Fa mode
+has another type.
+.It Bq Er EPERM
+The caller may not make a device, a socket was asked for
+.Pq Xr bind 2 No makes those ,
+or the file system keeps no such files.
+.El
+.Sh SEE ALSO
+.Xr mkdir 2 ,
+.Xr open 2 ,
+.Xr pipe 2
+.Sh STANDARDS
+Linux also makes a socket's node.
+.Sh HISTORY
+In Burrow since W29; device nodes since W41.

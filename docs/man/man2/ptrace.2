@@ -1,0 +1,153 @@
+.Dd December 30, 2026
+.Dt PTRACE 2
+.Os
+.Sh NAME
+.Nm ptrace
+.Nd watch and change another process
+.Sh SYNOPSIS
+.In sys/ptrace.h
+.Ft long
+.Fn ptrace "int request" "pid_t pid" "void *addr" "void *data"
+.Sh DESCRIPTION
+A tracer, such as
+.Sy gdb
+or
+.Sy strace ,
+sees a thread stop at each signal and, if it asks, at each system call or
+instruction, and may read and change its registers and memory while it is
+stopped.
+Each stop is reported by
+.Xr wait4 2 ;
+.Fa pid
+is the number of the thread.
+.Pp
+The caller needs
+.Dv CAP_SYS_PTRACE ,
+or its real ids must be the real, effective and saved ones of the target.
+A process whose ids have changed, or that said
+.Dv PR_SET_DUMPABLE
+0, may be traced only with the capability.
+.Ss Starting and ending
+.Bl -tag -width PTRACE_INTERRUPT
+.It Dv PTRACE_TRACEME
+The caller's parent traces it.
+.It Dv PTRACE_ATTACH
+Trace
+.Fa pid
+and stop it with
+.Dv SIGSTOP .
+.It Dv PTRACE_SEIZE
+Trace it without stopping it;
+.Fa data
+has the options.
+.It Dv PTRACE_INTERRUPT
+Stop a thread that was seized.
+.It Dv PTRACE_DETACH
+Let it go, with signal
+.Fa data
+if that is not 0.
+.It Dv PTRACE_KILL
+Kill it.
+.El
+.Ss Running
+In each of these
+.Fa data
+is a signal to deliver, or 0.
+.Bl -tag -width PTRACE_INTERRUPT
+.It Dv PTRACE_CONT
+Run on.
+.It Dv PTRACE_SYSCALL
+Run to the next start or end of a system call.
+At the start the tracer may change the call's number and arguments; the number
+\-1 skips it.
+.It Dv PTRACE_SINGLESTEP
+Run one instruction.
+.It Dv PTRACE_LISTEN
+Leave a seized thread stopped until
+.Dv SIGCONT .
+.El
+.Ss Looking and changing
+.Bl -tag -width PTRACE_INTERRUPT
+.It Dv PTRACE_PEEKDATA , PTRACE_POKEDATA
+Read or write a word of memory, also where the process itself may not write.
+.Pa /proc/ Ns Ar pid Ns Pa /mem
+and
+.Xr process_vm_readv 2
+are faster.
+.It Dv PTRACE_PEEKUSER , PTRACE_POKEUSER
+A word of
+.Vt struct user :
+the registers, and the debug registers that watch up to four addresses.
+.It Dv PTRACE_GETREGS , PTRACE_SETREGS , PTRACE_GETFPREGS , PTRACE_SETFPREGS
+All the registers of a kind.
+.It Dv PTRACE_GETREGSET , PTRACE_SETREGSET
+The same by the numbers
+.Dv NT_PRSTATUS ,
+.Dv NT_PRFPREG
+and
+.Dv NT_X86_XSTATE .
+.It Dv PTRACE_GETSIGINFO
+The signal that stopped it.
+.It Dv PTRACE_GET_SYSCALL_INFO
+The system call it is at.
+.It Dv PTRACE_GETEVENTMSG
+What an event is about, such as the new process's number.
+.El
+.Ss Options
+.Dv PTRACE_SETOPTIONS
+takes
+.Dv PTRACE_O_TRACESYSGOOD ,
+which marks the stops of system calls,
+.Dv PTRACE_O_EXITKILL ,
+which kills the traced processes when the tracer ends, and
+.Dv PTRACE_O_TRACEFORK ,
+.Dv PTRACE_O_TRACEVFORK ,
+.Dv PTRACE_O_TRACEVFORKDONE ,
+.Dv PTRACE_O_TRACECLONE ,
+.Dv PTRACE_O_TRACEEXEC ,
+.Dv PTRACE_O_TRACEEXIT
+and
+.Dv PTRACE_O_TRACESECCOMP ,
+each of which adds a stop at that event.
+A new process or thread is then traced too.
+.Sh RETURN VALUES
+0, or the word for a
+.Dv PEEK
+request, or \-1 with
+.Va errno
+set.
+A word may be \-1 as well, so set
+.Va errno
+to 0 before.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+.Fa data
+is not in the caller's memory.
+.It Bq Er EINVAL
+An option or a set of registers is unknown.
+.It Bq Er EIO
+The request is unknown, the address is not mapped in the target, or a register
+cannot have the value.
+.It Bq Er EPERM
+The caller may not trace the process, it is traced already, or it is the
+caller's own.
+.It Bq Er ESRCH
+There is no such thread, or the caller does not trace it, or it is not
+stopped.
+.El
+.Sh SEE ALSO
+.Xr prctl 2 ,
+.Xr process_vm_readv 2 ,
+.Xr seccomp 2 ,
+.Xr wait4 2
+.Sh STANDARDS
+The requests are Linux's.
+Linux has more, for saving a process whole
+.Pq Dv PTRACE_PEEKSIGINFO , PTRACE_SECCOMP_GET_FILTER
+and for older processors.
+.Sh HISTORY
+In Burrow since W35.
+.Sh BUGS
+.Dv PTRACE_O_SUSPEND_SECCOMP
+is accepted and does nothing.

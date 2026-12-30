@@ -1,0 +1,146 @@
+.Dd December 30, 2026
+.Dt WRITE 2
+.Os
+.Sh NAME
+.Nm write ,
+.Nm writev ,
+.Nm pwrite ,
+.Nm pwritev ,
+.Nm pwritev2
+.Nd write to a file
+.Sh SYNOPSIS
+.In unistd.h
+.In sys/uio.h
+.Ft ssize_t
+.Fn write "int fd" "const void *buf" "size_t count"
+.Ft ssize_t
+.Fn writev "int fd" "const struct iovec *iov" "int iovcnt"
+.Ft ssize_t
+.Fn pwrite "int fd" "const void *buf" "size_t count" "off_t offset"
+.Ft ssize_t
+.Fn pwritev "int fd" "const struct iovec *iov" "int iovcnt" "off_t offset"
+.Ft ssize_t
+.Fn pwritev2 "int fd" "const struct iovec *iov" "int iovcnt" "off_t offset" "int flags"
+.Sh DESCRIPTION
+.Fn write
+moves
+.Fa count
+bytes from
+.Fa buf
+to
+.Fa fd .
+.Fn writev
+takes them from several buffers in turn, at most 1024.
+.Pp
+A regular file is written at the descriptor's offset, or at its end with
+.Dv O_APPEND ,
+and the offset moves on.
+What is written is on the disk after
+.Xr fsync 2 ,
+or a few seconds later by itself.
+.Pp
+On a pipe or a stream socket the call waits until everything is taken.
+With
+.Dv O_NONBLOCK
+it moves what fits now.
+At most 4096 bytes
+.Pq Dv PIPE_BUF
+go into a pipe whole or not at all.
+.Pp
+.Fn pwrite
+and
+.Fn pwritev
+write at
+.Fa offset
+and leave the descriptor's own where it is, with
+.Dv O_APPEND
+too.
+They move at most 1 MiB at once and then return a short count.
+.Pp
+.Fn pwritev2
+takes
+.Fa flags :
+.Bl -tag -width "RWF_NOAPPEND"
+.It Dv RWF_DSYNC , RWF_SYNC
+Write through to the disk before returning, as
+.Xr fsync 2
+does.
+.It Dv RWF_APPEND
+Write at the file's end.
+.It Dv RWF_NOAPPEND
+Write at
+.Fa offset .
+.It Dv RWF_HIPRI
+Accepted, and changes nothing.
+.El
+.Pp
+With an
+.Fa offset
+of \-1 it is
+.Fn writev .
+.Sh RETURN VALUES
+The number of bytes written, or \-1 with
+.Va errno
+set.
+The count is short when a signal, a full disk or
+.Dv RLIMIT_FSIZE
+ends the call after some were written.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+Nothing fits now, and
+.Dv O_NONBLOCK
+is set.
+.It Bq Er EBADF
+.Fa fd
+is not open for writing.
+.It Bq Er EFBIG
+The write starts past
+.Dv RLIMIT_FSIZE ,
+which also sends
+.Dv SIGXFSZ ,
+or passes 256 MiB on a file system that stores files whole
+.Pq FAT and exFAT, and files in memory .
+.It Bq Er EINVAL
+.Fa iovcnt
+is over 1024, the lengths add up to too much,
+.Fa offset
+is negative, or
+.Dv RWF_APPEND
+and
+.Dv RWF_NOAPPEND
+stand together.
+.It Bq Er ENOSPC
+The disk is full.
+.It Bq Er EOPNOTSUPP
+.Fn pwritev2
+was given another flag.
+.It Bq Er EPIPE
+The pipe or socket has no reader left.
+.Dv SIGPIPE
+is sent as well.
+.It Bq Er ESPIPE
+.Fn pwrite
+or
+.Fn pwritev
+on a pipe, a socket or a terminal.
+.El
+.Sh SEE ALSO
+.Xr fsync 2 ,
+.Xr open 2 ,
+.Xr pipe 2 ,
+.Xr read 2
+.Sh STANDARDS
+On Linux
+.Fn pwrite
+to a descriptor with
+.Dv O_APPEND
+writes at the end;
+.Dv RWF_APPEND
+with an
+.Fa offset
+of \-1 moves the descriptor's offset; and there is no limit of 256 MiB.
+.Sh HISTORY
+In Burrow since W9;
+.Fn pwritev2
+since W52.

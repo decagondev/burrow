@@ -1,0 +1,69 @@
+.Dd December 30, 2026
+.Dt UTIMENSAT 2
+.Os
+.Sh NAME
+.Nm utimensat
+.Nd set a file's times
+.Sh SYNOPSIS
+.In sys/stat.h
+.In fcntl.h
+.Ft int
+.Fn utimensat "int dirfd" "const char *path" "const struct timespec times[2]" "int flags"
+.Ft int
+.Fn futimens "int fd" "const struct timespec times[2]"
+.Sh DESCRIPTION
+.Fa times[0]
+is the time of the last access and
+.Fa times[1]
+that of the last change.
+A
+.Va tv_nsec
+of
+.Dv UTIME_NOW
+means now, and
+.Dv UTIME_OMIT
+leaves that one alone.
+If
+.Fa times
+is
+.Dv NULL
+both are now.
+.Pp
+Setting both to now needs leave to write the file; anything else needs its owner
+or root.
+With
+.Dv AT_SYMLINK_NOFOLLOW
+a link's own times are set.
+.Fn futimens
+is
+.Fn utimensat
+with a
+.Fa path
+of
+.Dv NULL .
+.Pp
+Burrow does not keep the time of the last access by itself: it changes only
+here.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The caller may not write the file, and does not own it.
+.It Bq Er EINVAL
+.Fa flags
+has another bit, or a
+.Va tv_nsec
+is out of range.
+.It Bq Er EPERM
+The times are not both now, and the caller does not own the file.
+.El
+.Sh SEE ALSO
+.Xr stat 2
+.Sh STANDARDS
+Linux also takes
+.Dv AT_EMPTY_PATH .
+.Sh HISTORY
+In Burrow since W29.

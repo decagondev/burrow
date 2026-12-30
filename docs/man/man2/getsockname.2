@@ -1,0 +1,48 @@
+.Dd December 30, 2026
+.Dt GETSOCKNAME 2
+.Os
+.Sh NAME
+.Nm getsockname ,
+.Nm getpeername
+.Nd the addresses of a socket
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn getsockname "int fd" "struct sockaddr *addr" "socklen_t *length"
+.Ft int
+.Fn getpeername "int fd" "struct sockaddr *addr" "socklen_t *length"
+.Sh DESCRIPTION
+.Fn getsockname
+gives the socket's own address and
+.Fn getpeername
+that of the other side.
+.Fa *length
+is the room at
+.Fa addr
+before, and the length of the address after, which is more if it did not fit.
+.Pp
+An
+.Dv AF_UNIX
+socket without an address has only the family, 2 bytes.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa *length
+is negative.
+.It Bq Er ENOTCONN
+.Fn getpeername :
+the socket is not connected.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.El
+.Sh SEE ALSO
+.Xr accept 2 ,
+.Xr bind 2 ,
+.Xr connect 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

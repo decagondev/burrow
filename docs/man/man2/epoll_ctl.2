@@ -1,0 +1,92 @@
+.Dd December 30, 2026
+.Dt EPOLL_CTL 2
+.Os
+.Sh NAME
+.Nm epoll_ctl
+.Nd change what an epoll file waits for
+.Sh SYNOPSIS
+.In sys/epoll.h
+.Ft int
+.Fn epoll_ctl "int epfd" "int op" "int fd" "struct epoll_event *event"
+.Sh DESCRIPTION
+.Fa op
+puts
+.Fa fd
+on the list
+.Pq Dv EPOLL_CTL_ADD ,
+changes what is wanted of it
+.Pq Dv EPOLL_CTL_MOD
+or takes it off
+.Pq Dv EPOLL_CTL_DEL .
+It works while another thread waits.
+.Pp
+.Va event->data
+comes back from
+.Xr epoll_wait 2
+as it is.
+.Va event->events
+holds:
+.Bl -tag -width "EPOLLONESHOT"
+.It Dv EPOLLIN , EPOLLOUT
+Ready to be read, or written.
+.It Dv EPOLLRDHUP
+The other end is gone.
+.It Dv EPOLLERR , EPOLLHUP
+As in
+.Xr poll 2 ;
+always reported.
+.It Dv EPOLLET
+Report only when something new happens, not as long as it is ready.
+Read until
+.Er EAGAIN
+then.
+.It Dv EPOLLONESHOT
+Report once, and then not until
+.Dv EPOLL_CTL_MOD .
+.El
+.Pp
+A descriptor that is closed leaves the list.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa epfd
+or
+.Fa fd
+is not open.
+.It Bq Er EEXIST
+.Dv EPOLL_CTL_ADD
+was given, and
+.Fa fd
+is on the list.
+.It Bq Er EINVAL
+.Fa epfd
+is not an epoll file, or is
+.Fa fd ,
+or
+.Fa op
+is not one of the three.
+.It Bq Er ELOOP
+Epoll files would wait for each other in a circle, or lie more than
+five deep in one another.
+.It Bq Er ENOENT
+.Fa fd
+is not on the list.
+.It Bq Er EPERM
+.Fa fd
+is a regular file or a directory, which are always ready.
+.El
+.Sh SEE ALSO
+.Xr epoll_create 2 ,
+.Xr epoll_wait 2
+.Sh STANDARDS
+Linux also has
+.Dv EPOLLEXCLUSIVE
+and
+.Dv EPOLLWAKEUP ;
+here they change nothing.
+There an open file leaves the list with its last descriptor, and here with the
+one that was added.
+.Sh HISTORY
+In Burrow since W12.

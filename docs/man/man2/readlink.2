@@ -1,0 +1,58 @@
+.Dd December 30, 2026
+.Dt READLINK 2
+.Os
+.Sh NAME
+.Nm readlink ,
+.Nm readlinkat
+.Nd read what a symbolic link holds
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.Ft ssize_t
+.Fn readlink "const char *path" "char *buf" "size_t size"
+.Ft ssize_t
+.Fn readlinkat "int dirfd" "const char *path" "char *buf" "size_t size"
+.Sh DESCRIPTION
+.Fn readlink
+writes the text of the link
+.Fa path
+into
+.Fa buf ,
+without a NUL at its end, and cut to
+.Fa size
+bytes.
+If
+.Fa path
+is empty,
+.Fn readlinkat
+reads the link that
+.Fa dirfd
+is open on, with
+.Dv O_PATH
+and
+.Dv O_NOFOLLOW .
+.Sh RETURN VALUES
+The number of bytes written, or \-1 with
+.Va errno
+set.
+If it is
+.Fa size ,
+some may be missing.
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa path
+is not a symbolic link, or
+.Fa size
+is not positive.
+.El
+.Sh SEE ALSO
+.Xr open 2 ,
+.Xr stat 2 ,
+.Xr symlink 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W19.

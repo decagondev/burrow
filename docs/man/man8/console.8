@@ -1,0 +1,65 @@
+.\" console.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt CONSOLE 8
+.Os
+.Sh NAME
+.Nm console
+.Nd the kernel's own commands
+.Sh DESCRIPTION
+If
+.Li login
+is not among the words of
+.Xr kargs 7 ,
+the screen and the serial line show the prompt of the kernel itself.
+They show it too once a login there has ended, or if there is no
+.Pa /bin/login .
+Whoever sits there is root, without a password.
+.Pp
+It is there when nothing on the disk works, and it is not a shell: a line is a
+command and its words.
+.Bl -tag -width Ds
+.It Ic help
+Show the commands.
+.It Ic sh
+Start
+.Pa /bin/sh ;
+.Ic exit
+comes back.
+.It Ic run Ar program Op Ar argument ...
+Start a program and wait until it ends.
+.It Ic ls , cat , write Ar file Ar text ...
+Look at files, or replace one.
+.It Ic mkdir , rm
+Make a directory; remove a file or an empty directory.
+.It Ic echo
+Show the words that follow.
+.It Ic mounts
+What is mounted where.
+.It Ic ps
+The processes.
+.It Ic dmesg
+The last lines of the kernel's log.
+.It Ic hw
+What hardware was found, and which driver has it.
+.It Ic disks , lspci , irqs , modules
+Disks, PCI devices, interrupts, and what was loaded with the kernel.
+.It Ic net
+Network cards, addresses, routes and counters.
+.It Ic mem , uptime
+Memory of the kernel, and how long it has run.
+.It Ic reboot
+Start the machine again.
+A word chooses which way is tried first:
+.Li register ,
+.Li cf9 ,
+.Li kbc
+or
+.Li triple .
+.It Ic poweroff
+Write everything to the disks and turn the machine off.
+.El
+.Sh SEE ALSO
+.Xr tty 4 ,
+.Xr kargs 7
+.Sh HISTORY
+In Burrow since W7.

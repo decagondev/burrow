@@ -11,6 +11,7 @@ man-smoke: piped: an operating system to learn from
 man-smoke: apropos pledge(2)
 man-smoke: whatis man.conf(5) - configuration file for man
 man-smoke: disk group disk
+man-smoke: section 5:
 No entry for no-such-page in the manual.
 man-smoke: left in tmp: 0
 man-smoke: indexed 0

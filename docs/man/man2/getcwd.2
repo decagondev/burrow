@@ -1,0 +1,41 @@
+.Dd December 30, 2026
+.Dt GETCWD 2
+.Os
+.Sh NAME
+.Nm getcwd
+.Nd tell the working directory
+.Sh SYNOPSIS
+.In unistd.h
+.Ft "char *"
+.Fn getcwd "char *buf" "size_t size"
+.Sh DESCRIPTION
+.Fn getcwd
+writes the working directory's path into
+.Fa buf ,
+as seen from the process's root directory.
+If it lies outside that root, the path starts with
+.Dq (unreachable) .
+.Sh RETURN VALUES
+.Fa buf ,
+or
+.Dv NULL
+with
+.Va errno
+set.
+The system call itself returns the path's length with its final NUL.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er ENOENT
+The directory has been removed.
+.It Bq Er ERANGE
+The path does not fit in
+.Fa size
+bytes.
+.El
+.Sh SEE ALSO
+.Xr chdir 2 ,
+.Xr chroot 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

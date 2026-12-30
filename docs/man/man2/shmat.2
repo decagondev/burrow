@@ -1,0 +1,64 @@
+.Dd December 30, 2026
+.Dt SHMAT 2
+.Os
+.Sh NAME
+.Nm shmat ,
+.Nm shmdt
+.Nd attach and detach shared memory
+.Sh SYNOPSIS
+.In sys/shm.h
+.Ft "void *"
+.Fn shmat "int id" "const void *addr" "int flags"
+.Ft int
+.Fn shmdt "const void *addr"
+.Sh DESCRIPTION
+.Fn shmat
+maps segment
+.Fa id
+and returns where.
+.Fa addr
+is usually
+.Dv NULL ,
+and Burrow finds a place.
+Otherwise the segment goes there, and the address is a multiple of 4096, or is
+rounded down to one with
+.Dv SHM_RND .
+What is mapped there already is replaced only with
+.Dv SHM_REMAP .
+With
+.Dv SHM_RDONLY
+the memory cannot be written.
+.Pp
+.Fn shmdt
+detaches what was attached at
+.Fa addr .
+Ending and
+.Xr execve 2
+detach everything; a child has its parent's segments attached too.
+.Sh RETURN VALUES
+.Fn shmat
+returns the address,
+.Fn shmdt
+0, and both \-1 with
+.Va errno
+set on failure.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The mode does not allow it.
+.It Bq Er EINVAL
+There is no such segment, nothing is attached at the address, the address is not
+a multiple of 4096, or something is mapped there.
+.It Bq Er ENOMEM
+There is no room, or
+.Dv RLIMIT_AS
+does not allow it.
+.El
+.Sh SEE ALSO
+.Xr mmap 2 ,
+.Xr shmctl 2 ,
+.Xr shmget 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W18.

@@ -1,0 +1,27 @@
+.Dd December 30, 2026
+.Dt SIGRETURN 2
+.Os
+.Sh NAME
+.Nm sigreturn
+.Nd come back from a signal handler
+.Sh SYNOPSIS
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_rt_sigreturn
+.Sh DESCRIPTION
+When a handler returns, the C library makes this call, which puts back the
+registers and the signal mask that the kernel left on the stack before the
+handler ran.
+A program does not call it.
+If the stack no longer has them the process ends with
+.Dv SIGSEGV .
+.Sh RETURN VALUES
+None: the thread goes on where the signal met it.
+.Sh SEE ALSO
+.Xr sigaction 2 ,
+.Xr sigaltstack 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

@@ -1,0 +1,105 @@
+.Dd December 30, 2026
+.Dt SOCKET 2
+.Os
+.Sh NAME
+.Nm socket
+.Nd make an end of a connection
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn socket "int domain" "int type" "int protocol"
+.Sh DESCRIPTION
+The descriptor is an unconnected socket.
+.Fa domain
+says what it can reach:
+.Bl -tag -width AF_NETLINK
+.It Dv AF_UNIX
+Processes on this computer, by a path or a name; also called
+.Dv AF_LOCAL .
+.It Dv AF_INET , AF_INET6
+The network, by IPv4 or IPv6.
+An
+.Dv AF_INET6
+socket reaches IPv4 too, unless it has
+.Dv IPV6_V6ONLY .
+.It Dv AF_NETLINK
+The kernel's own network settings, with a
+.Fa protocol
+of
+.Dv NETLINK_ROUTE
+for links, addresses and routes, or
+.Dv NETLINK_NETFILTER
+for the packet filter, whose requests need
+.Dv CAP_NET_ADMIN .
+.El
+.Pp
+.Fa type
+is one of:
+.Bl -tag -width SOCK_SEQPACKET
+.It Dv SOCK_STREAM
+Bytes in order, over TCP in the network.
+.It Dv SOCK_DGRAM
+Messages, each by itself, over UDP in the network.
+With
+.Dv IPPROTO_ICMP
+or
+.Dv IPPROTO_ICMPV6
+it sends pings and gets the answers.
+.It Dv SOCK_SEQPACKET
+Messages in order over a connection;
+.Dv AF_UNIX
+only.
+.It Dv SOCK_RAW
+Whole ICMP or ICMPv6 packets; needs
+.Dv CAP_NET_RAW .
+In
+.Dv AF_UNIX
+and
+.Dv AF_NETLINK
+it is
+.Dv SOCK_DGRAM .
+.El
+.Pp
+.Dv SOCK_CLOEXEC
+and
+.Dv SOCK_NONBLOCK
+may be added to it.
+.Fa protocol
+is otherwise 0.
+.Pp
+The socket belongs to the network namespace of the thread that makes it.
+.Sh RETURN VALUES
+The descriptor, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAFNOSUPPORT
+The domain is another, or the network has not started.
+.It Bq Er EMFILE
+The process has too many descriptors.
+.It Bq Er EPERM
+.Dv SOCK_RAW
+needs
+.Dv CAP_NET_RAW .
+.It Bq Er EPROTONOSUPPORT
+The type does not have that protocol.
+.It Bq Er ESOCKTNOSUPPORT
+The domain does not have that type.
+.El
+.Sh SEE ALSO
+.Xr accept 2 ,
+.Xr bind 2 ,
+.Xr connect 2 ,
+.Xr getsockopt 2 ,
+.Xr recvfrom 2 ,
+.Xr sendto 2 ,
+.Xr socketpair 2
+.Sh STANDARDS
+Linux has many more domains,
+.Dv AF_PACKET
+among them, and raw sockets for every protocol.
+.Sh HISTORY
+In Burrow since W14, the network since W17,
+.Dv AF_NETLINK
+since W29.

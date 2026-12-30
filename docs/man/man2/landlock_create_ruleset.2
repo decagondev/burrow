@@ -1,0 +1,86 @@
+.Dd December 30, 2026
+.Dt LANDLOCK_CREATE_RULESET 2
+.Os
+.Sh NAME
+.Nm landlock_create_ruleset
+.Nd begin a list of what a process may still reach
+.Sh SYNOPSIS
+.In linux/landlock.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fo syscall
+.Fa SYS_landlock_create_ruleset
+.Fa "const struct landlock_ruleset_attr *attr"
+.Fa "size_t size"
+.Fa "uint32_t flags"
+.Fc
+.Sh DESCRIPTION
+With Landlock a process gives up reaching most files and ports.
+It goes in three steps: this call says which rights are to be controlled,
+.Xr landlock_add_rule 2
+where they stay, and
+.Xr landlock_restrict_self 2
+puts it to work.
+.Xr unveil 2
+does the same for files in one step.
+.Pp
+In
+.Fa attr :
+.Bl -tag -width handled_access_net
+.It Fa handled_access_fs
+Rights on files, such as
+.Dv LANDLOCK_ACCESS_FS_READ_FILE ,
+.Dv LANDLOCK_ACCESS_FS_WRITE_FILE ,
+.Dv LANDLOCK_ACCESS_FS_EXECUTE ,
+.Dv LANDLOCK_ACCESS_FS_MAKE_REG
+and
+.Dv LANDLOCK_ACCESS_FS_REMOVE_FILE .
+.It Fa handled_access_net
+.Dv LANDLOCK_ACCESS_NET_BIND_TCP
+and
+.Dv LANDLOCK_ACCESS_NET_CONNECT_TCP .
+.It Fa scoped
+.Dv LANDLOCK_SCOPE_SIGNAL
+and
+.Dv LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET ,
+which need no rules: signals and abstract sockets reach only processes under the
+same restriction.
+.El
+.Pp
+With
+.Dv LANDLOCK_CREATE_RULESET_VERSION
+in
+.Fa flags
+and the other arguments 0, the call returns the version, 6.
+.Sh RETURN VALUES
+A close-on-exec descriptor, or the version, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er E2BIG
+.Fa size
+is longer than Burrow knows and what follows is not zero, or longer than 4096
+bytes.
+.It Bq Er EFAULT
+.Fa attr
+is not in the process's memory.
+.It Bq Er EINVAL
+A right or a flag is unknown, or
+.Fa size
+is less than 8.
+.It Bq Er EMFILE
+The process has too many descriptors.
+.It Bq Er ENOMSG
+Nothing is to be controlled.
+.El
+.Sh SEE ALSO
+.Xr landlock_add_rule 2 ,
+.Xr landlock_restrict_self 2 ,
+.Xr pledge 2 ,
+.Xr unveil 2
+.Sh STANDARDS
+This is version 6 of Linux's interface.
+.Sh HISTORY
+In Burrow since W38.

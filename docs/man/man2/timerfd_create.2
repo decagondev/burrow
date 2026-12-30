@@ -1,0 +1,93 @@
+.Dd December 30, 2026
+.Dt TIMERFD_CREATE 2
+.Os
+.Sh NAME
+.Nm timerfd_create ,
+.Nm timerfd_settime ,
+.Nm timerfd_gettime
+.Nd a timer to read from
+.Sh SYNOPSIS
+.In sys/timerfd.h
+.Ft int
+.Fn timerfd_create "int clock" "int flags"
+.Ft int
+.Fn timerfd_settime "int fd" "int flags" "const struct itimerspec *value" "struct itimerspec *old"
+.Ft int
+.Fn timerfd_gettime "int fd" "struct itimerspec *value"
+.Sh DESCRIPTION
+.Fn timerfd_create
+makes a timer that is a file.
+.Xr read 2
+gives an 8-byte number, how often it has run out since the last read, and waits
+while that is 0.
+.Xr poll 2
+and the like see it as readable once it has run out.
+.Pp
+.Fa clock
+is
+.Dv CLOCK_MONOTONIC , CLOCK_REALTIME
+or
+.Dv CLOCK_BOOTTIME ,
+or with
+.Dv CAP_WAKE_ALARM
+one of
+.Dv CLOCK_REALTIME_ALARM
+and
+.Dv CLOCK_BOOTTIME_ALARM .
+.Fa flags
+holds
+.Dv TFD_CLOEXEC
+and
+.Dv TFD_NONBLOCK .
+.Pp
+.Fn timerfd_settime
+sets when it first runs out
+.Pq Va it_value ,
+and how often after that
+.Pq Va it_interval ;
+0 means never.
+.Va it_value
+counts from now, or with
+.Dv TFD_TIMER_ABSTIME
+is the clock's own time.
+The setting before goes to
+.Fa old ,
+unless that is
+.Dv NULL .
+.Fn timerfd_gettime
+tells how long is left.
+.Sh RETURN VALUES
+.Fn timerfd_create
+returns a new descriptor, and the others 0; or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+.Fa fd
+is not such a timer, the clock is another one, a time is out of range, or
+.Fa flags
+has another bit.
+A read of fewer than 8 bytes gives this too.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.It Bq Er EPERM
+An
+.Dq ALARM
+clock without
+.Dv CAP_WAKE_ALARM .
+.El
+.Sh SEE ALSO
+.Xr epoll_ctl 2 ,
+.Xr eventfd 2 ,
+.Xr timer_create 2
+.Sh STANDARDS
+.Dv TFD_TIMER_CANCEL_ON_SET
+is accepted, but unlike on Linux setting the clock does not end a wait.
+No timer wakes a computer that sleeps.
+.Sh HISTORY
+In Burrow since W29.

@@ -1,0 +1,57 @@
+.Dd December 30, 2026
+.Dt SIGALTSTACK 2
+.Os
+.Sh NAME
+.Nm sigaltstack
+.Nd a stack for signal handlers
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn sigaltstack "const stack_t *new" "stack_t *old"
+.Sh DESCRIPTION
+Handlers set with
+.Dv SA_ONSTACK
+run on the thread's alternate stack, if it has one.
+A program that wants to handle the overflow of its own stack needs it.
+.Pp
+.Fa new
+has the lowest address in
+.Fa ss_sp
+and at least 2048 bytes in
+.Fa ss_size ;
+.Dv SIGSTKSZ
+is a better size.
+With
+.Dv SS_DISABLE
+in
+.Fa ss_flags
+there is none any more.
+.Fa old
+gets the stack as it was, and
+.Dv SS_ONSTACK
+if the caller is running on it.
+Either may be
+.Dv NULL .
+.Pp
+The stack is the calling thread's.
+New threads and new programs start without one.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa ss_flags
+has something else.
+.It Bq Er ENOMEM
+.Fa ss_size
+is less than 2048.
+.It Bq Er EPERM
+The caller is running on the stack.
+.El
+.Sh SEE ALSO
+.Xr sigaction 2
+.Sh STANDARDS
+Linux also has
+.Dv SS_AUTODISARM .
+.Sh HISTORY
+In Burrow since W12.

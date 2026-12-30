@@ -1,0 +1,69 @@
+.Dd December 30, 2026
+.Dt LANDLOCK_ADD_RULE 2
+.Os
+.Sh NAME
+.Nm landlock_add_rule
+.Nd say where rights stay
+.Sh SYNOPSIS
+.In linux/landlock.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fo syscall
+.Fa SYS_landlock_add_rule
+.Fa "int ruleset"
+.Fa "enum landlock_rule_type type"
+.Fa "const void *attr"
+.Fa "uint32_t flags"
+.Fc
+.Sh DESCRIPTION
+.Fa ruleset
+is from
+.Xr landlock_create_ruleset 2 .
+.Pp
+With type
+.Dv LANDLOCK_RULE_PATH_BENEATH ,
+.Fa attr
+is a
+.Vt struct landlock_path_beneath_attr :
+the rights in
+.Fa allowed_access
+stay for the file open at
+.Fa parent_fd ,
+or for a directory and everything below it.
+.Pp
+With type
+.Dv LANDLOCK_RULE_NET_PORT ,
+it is a
+.Vt struct landlock_net_port_attr
+with a port.
+.Pp
+.Fa flags
+is 0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+A descriptor is not open.
+.It Bq Er EBADFD
+.Fa ruleset
+is something else, or
+.Fa parent_fd
+has no path.
+.It Bq Er EINVAL
+The type is unknown, a right is not among those controlled or not one a file can
+have, the port is over 65535, or
+.Fa flags
+is not 0.
+.It Bq Er ENOMSG
+There are no rights.
+.El
+.Sh SEE ALSO
+.Xr landlock_create_ruleset 2 ,
+.Xr landlock_restrict_self 2
+.Sh STANDARDS
+On Linux a rule holds for the file itself; on Burrow it holds for its path, so a
+directory that is moved leaves its rule behind.
+.Sh HISTORY
+In Burrow since W38.

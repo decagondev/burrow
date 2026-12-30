@@ -1,0 +1,35 @@
+.Dd December 30, 2026
+.Dt ALARM 2
+.Os
+.Sh NAME
+.Nm alarm
+.Nd a signal in some seconds
+.Sh SYNOPSIS
+.In unistd.h
+.Ft "unsigned int"
+.Fn alarm "unsigned int seconds"
+.Sh DESCRIPTION
+The process gets
+.Dv SIGALRM
+after
+.Fa seconds ,
+which ends it unless it has a handler.
+A new call replaces the last, and 0 only cancels it.
+.Pp
+It is the same timer as
+.Dv ITIMER_REAL
+of
+.Xr setitimer 2 .
+It goes on after
+.Xr execve 2 ;
+a child has none.
+.Sh RETURN VALUES
+The seconds that were left of the last alarm, rounded, or 0.
+.Sh SEE ALSO
+.Xr getitimer 2 ,
+.Xr sigaction 2 ,
+.Xr timer_create 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W16.

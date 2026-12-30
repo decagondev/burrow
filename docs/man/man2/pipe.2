@@ -1,0 +1,59 @@
+.Dd December 30, 2026
+.Dt PIPE 2
+.Os
+.Sh NAME
+.Nm pipe ,
+.Nm pipe2
+.Nd make a pipe
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.Ft int
+.Fn pipe "int fds[2]"
+.Ft int
+.Fn pipe2 "int fds[2]" "int flags"
+.Sh DESCRIPTION
+.Fn pipe
+makes a pipe: what is written to
+.Fa fds[1]
+is read from
+.Fa fds[0] .
+It holds 64 KiB; a writer waits when it is full and a reader when it is empty.
+.Xr fcntl 2
+changes the size.
+.Pp
+A reader gets 0, the end of the file, once every descriptor of the writing end
+is closed.
+A writer gets
+.Dv SIGPIPE
+and
+.Er EPIPE
+once every one of the reading end is.
+.Pp
+.Fn pipe2
+takes
+.Dv O_CLOEXEC
+and
+.Dv O_NONBLOCK .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa flags
+has another bit.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.El
+.Sh SEE ALSO
+.Xr fcntl 2 ,
+.Xr mknod 2 ,
+.Xr read 2 ,
+.Xr socketpair 2 ,
+.Xr write 2
+.Sh STANDARDS
+Linux also makes pipes that keep each write apart
+.Pq Dv O_DIRECT .
+.Sh HISTORY
+In Burrow since W10.

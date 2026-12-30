@@ -1,0 +1,43 @@
+.Dd December 30, 2026
+.Dt GETUID 2
+.Os
+.Sh NAME
+.Nm getuid ,
+.Nm geteuid ,
+.Nm getgid ,
+.Nm getegid
+.Nd the process's user and group
+.Sh SYNOPSIS
+.In unistd.h
+.Ft uid_t
+.Fn getuid void
+.Ft uid_t
+.Fn geteuid void
+.Ft gid_t
+.Fn getgid void
+.Ft gid_t
+.Fn getegid void
+.Sh DESCRIPTION
+.Fn getuid
+and
+.Fn getgid
+give the real user and group, who started the process.
+.Fn geteuid
+and
+.Fn getegid
+give the effective ones, by which files and other processes are reached.
+They differ in a program with the set-user-ID or set-group-ID bit.
+.Pp
+In a user namespace the numbers are the namespace's, and one it has no number
+for is 65534.
+.Sh RETURN VALUES
+The number.
+These calls do not fail.
+.Sh SEE ALSO
+.Xr getgroups 2 ,
+.Xr setresuid 2 ,
+.Xr setuid 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10, users other than root since W19.

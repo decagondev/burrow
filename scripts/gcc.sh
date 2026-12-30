@@ -156,6 +156,7 @@ rm -rf "$CACHE/root" && mkdir -p "$OUT"
 cp -a "$STAGE$MOUNT/." "$OUT/"
 mkdir -p "$OUT/sysroot"
 cp -a "$SYSROOT/usr" "$OUT/sysroot/"
+cp -R "$ROOT/user/include/burrow" "$OUT/sysroot/usr/include/" # W58-S05: <burrow/pledge.h>, <burrow/jail.h>, as the manual says
 rm -rf "$OUT/share/info" "$OUT/share/man" "$OUT/share/locale"
 find "$OUT" -name '*.la' -delete
 find "$OUT/bin" "$OUT/libexec" "$OUT/$TARGET/bin" -type f -perm -u+x | while read -r f; do

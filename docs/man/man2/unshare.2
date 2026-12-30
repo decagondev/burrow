@@ -1,0 +1,98 @@
+.Dd December 30, 2026
+.Dt UNSHARE 2
+.Os
+.Sh NAME
+.Nm unshare
+.Nd leave shared namespaces for new ones
+.Sh SYNOPSIS
+.In sched.h
+.Ft int
+.Fn unshare "int flags"
+.Sh DESCRIPTION
+A namespace is what a group of processes sees of something the kernel has.
+Containers and
+.Sy jail
+are made of them.
+The process gets a new one of each kind in
+.Fa flags :
+.Bl -tag -width CLONE_NEWCGROUP
+.It Dv CLONE_NEWNS
+Mounts: a copy of the tree, where
+.Xr mount 2
+does not reach others.
+.It Dv CLONE_NEWUTS
+The names of
+.Xr sethostname 2 ,
+a copy.
+.It Dv CLONE_NEWIPC
+Shared memory and semaphores of
+.Xr shmget 2
+and
+.Xr semget 2 ,
+and
+.Pa /dev/shm ;
+empty.
+.It Dv CLONE_NEWPID
+Process numbers.
+The caller stays where it is; its next child is process 1 of the new namespace.
+When that ends, all in it are killed.
+.It Dv CLONE_NEWNET
+Interfaces, addresses, routes, ports and the packet filter; at first only
+.Sy lo .
+.It Dv CLONE_NEWCGROUP
+The caller's cgroup looks like the top one.
+.It Dv CLONE_NEWUSER
+Users and capabilities.
+The process gets every capability, but only over what belongs to the new
+namespace.
+Which users there are which outside is written to
+.Pa /proc/self/uid_map
+and
+.Pa /proc/self/gid_map .
+.El
+.Pp
+All but the last need
+.Dv CAP_SYS_ADMIN ,
+which a new user namespace asked for in the same call gives.
+So any user can have them all.
+.Pp
+A namespace lives as long as a process is in it, or a descriptor or a mount
+holds it;
+.Xr setns 2
+joins one.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+A flag is unknown, or a process of several threads asked for
+.Dv CLONE_NEWUSER .
+.It Bq Er ENOSPC
+There are 32 user namespaces inside one another, or
+.Pa /proc/sys/user/max_user_namespaces
+is 0.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_ADMIN .
+Or, for
+.Dv CLONE_NEWUSER ,
+its user or group has no number here, or its root was changed with
+.Xr chroot 2 .
+.El
+.Sh SEE ALSO
+.Xr clone 2 ,
+.Xr pivot_root 2 ,
+.Xr setns 2
+.Sh STANDARDS
+On Linux each thread has namespaces of its own.
+On Burrow they are the process's, except that a thread can have a network of its
+own.
+.Dv CLONE_FS ,
+.Dv CLONE_FILES
+and
+.Dv CLONE_SYSVSEM
+do nothing here, and
+.Dv CLONE_NEWTIME
+is not served.
+.Sh HISTORY
+In Burrow since W39, user namespaces since W41.

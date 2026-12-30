@@ -1,0 +1,83 @@
+.Dd December 30, 2026
+.Dt PRCTL 2
+.Os
+.Sh NAME
+.Nm prctl
+.Nd settings of the process
+.Sh SYNOPSIS
+.In sys/prctl.h
+.Ft int
+.Fn prctl "int option" ...
+.Sh DESCRIPTION
+.Fa option
+says what the other arguments mean.
+.Bl -tag -width Ds
+.It Dv PR_SET_NAME , PR_GET_NAME
+The name of the calling thread, up to 15 bytes, that
+.Sy ps
+shows.
+.It Dv PR_SET_PDEATHSIG , PR_GET_PDEATHSIG
+The signal the process gets when its parent ends, or 0.
+A new child has none, and a change of ids forgets it.
+.It Dv PR_SET_CHILD_SUBREAPER , PR_GET_CHILD_SUBREAPER
+Whether orphans among the process's descendants become its children.
+.It Dv PR_SET_DUMPABLE , PR_GET_DUMPABLE
+Whether the process may dump core and be traced by its own user.
+.It Dv PR_SET_NO_NEW_PRIVS , PR_GET_NO_NEW_PRIVS
+Whether
+.Xr execve 2
+ignores the set-user-ID and set-group-ID bits.
+Once set it stays, also in children.
+.It Dv PR_SET_SECCOMP , PR_GET_SECCOMP
+The filter of system calls; see
+.Xr seccomp 2 .
+.It Dv PR_SET_KEEPCAPS , PR_GET_KEEPCAPS
+Whether the permitted capabilities stay when the process leaves user 0.
+.It Dv PR_CAPBSET_READ , PR_CAPBSET_DROP
+Ask for, or drop for good, a capability of the bounding set, past which no
+program started later can go.
+.It Dv PR_CAP_AMBIENT
+The ambient set, which a program started later keeps without being root's.
+The second argument is
+.Dv PR_CAP_AMBIENT_RAISE ,
+.Dv PR_CAP_AMBIENT_LOWER ,
+.Dv PR_CAP_AMBIENT_IS_SET
+or
+.Dv PR_CAP_AMBIENT_CLEAR_ALL .
+.It Dv PR_SET_SECUREBITS , PR_GET_SECUREBITS
+What user 0 means for capabilities.
+.It Dv PR_SET_TIMERSLACK , PR_GET_TIMERSLACK
+How late the thread's timers may fire, in nanoseconds.
+Kept, and without effect.
+.El
+.Sh RETURN VALUES
+0, or the value for
+.Dv PR_GET_DUMPABLE , PR_GET_KEEPCAPS , PR_GET_NO_NEW_PRIVS , \
+PR_GET_SECUREBITS , PR_GET_TIMERSLACK , PR_GET_SECCOMP ,
+.Dv PR_CAPBSET_READ
+and
+.Dv PR_CAP_AMBIENT_IS_SET ;
+the other getters write it at the second argument.
+On failure \-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The option is unknown, or an argument is not one it takes.
+.It Bq Er EPERM
+The option needs
+.Dv CAP_SETPCAP ,
+or the setting is locked.
+.El
+.Sh SEE ALSO
+.Xr capget 2 ,
+.Xr execve 2 ,
+.Xr seccomp 2
+.Sh STANDARDS
+Linux has many more options.
+There,
+.Dv PR_SET_PDEATHSIG
+goes by the thread that made the child and not by its process.
+.Sh HISTORY
+In Burrow since W12.

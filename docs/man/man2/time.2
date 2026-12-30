@@ -1,0 +1,25 @@
+.Dd December 30, 2026
+.Dt TIME 2
+.Os
+.Sh NAME
+.Nm time
+.Nd the time in seconds
+.Sh SYNOPSIS
+.In time.h
+.Ft time_t
+.Fn time "time_t *t"
+.Sh DESCRIPTION
+.Fn time
+gives the seconds since the start of 1970 in UTC, and stores them at
+.Fa t
+too unless that is
+.Dv NULL .
+.Sh RETURN VALUES
+The seconds.
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr gettimeofday 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

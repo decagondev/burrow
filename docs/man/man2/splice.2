@@ -1,0 +1,41 @@
+.Dd December 30, 2026
+.Dt SPLICE 2
+.Os
+.Sh NAME
+.Nm splice
+.Nd move data between a pipe and a file
+.Sh SYNOPSIS
+.In fcntl.h
+.Ft ssize_t
+.Fn splice "int in" "off_t *in_off" "int out" "off_t *out_off" "size_t len" "unsigned flags"
+.Sh DESCRIPTION
+Burrow does not move data this way.
+.Fn splice
+says that the two files cannot be spliced, and programs then copy with
+.Xr read 2
+and
+.Xr write 2 .
+.Sh RETURN VALUES
+0 if
+.Fa len
+is 0, else \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa in
+is not open for reading, or
+.Fa out
+not for writing.
+.It Bq Er EINVAL
+In every other case.
+.El
+.Sh SEE ALSO
+.Xr copy_file_range 2 ,
+.Xr sendfile 2
+.Sh STANDARDS
+Linux moves the data if one of the two is a pipe.
+Its answer for files that cannot do this is the same.
+.Sh HISTORY
+In Burrow since W41.

@@ -1,0 +1,48 @@
+.Dd December 30, 2026
+.Dt LISTXATTR 2
+.Os
+.Sh NAME
+.Nm listxattr ,
+.Nm llistxattr ,
+.Nm flistxattr
+.Nd list a file's extended attributes
+.Sh SYNOPSIS
+.In sys/xattr.h
+.Ft ssize_t
+.Fn listxattr "const char *path" "char *list" "size_t size"
+.Ft ssize_t
+.Fn llistxattr "const char *path" "char *list" "size_t size"
+.Ft ssize_t
+.Fn flistxattr "int fd" "char *list" "size_t size"
+.Sh DESCRIPTION
+.Fa list
+gets the names, each with a NUL at its end.
+With a
+.Fa size
+of 0 the call only tells how much room they need.
+Names in
+.Sy trusted.\&
+show only to
+.Dv CAP_SYS_ADMIN .
+.Fn llistxattr
+lists a symbolic link's own.
+A file system without attributes gives an empty list.
+.Sh RETURN VALUES
+The bytes the names take, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er ERANGE
+The names do not fit in
+.Fa size
+bytes.
+.El
+.Sh SEE ALSO
+.Xr getxattr 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W41.

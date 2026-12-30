@@ -1,0 +1,63 @@
+.Dd December 30, 2026
+.Dt LINK 2
+.Os
+.Sh NAME
+.Nm link ,
+.Nm linkat
+.Nd give a file a second name
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.Ft int
+.Fn link "const char *from" "const char *to"
+.Ft int
+.Fn linkat "int fromfd" "const char *from" "int tofd" "const char *to" "int flags"
+.Sh DESCRIPTION
+.Fn link
+makes the hard link
+.Fa to :
+another name for the file
+.Fa from ,
+equal to the first.
+The file goes when both are removed.
+.Pp
+If
+.Fa from
+is a symbolic link the new name is for the link itself, unless
+.Fn linkat
+gets
+.Dv AT_SYMLINK_FOLLOW .
+.Pp
+A user may link only files that are theirs, or that they may read and write.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory of
+.Fa to
+may not be written.
+.It Bq Er EEXIST
+.Fa to
+exists.
+.It Bq Er EINVAL
+.Fa flags
+has another bit.
+.It Bq Er EPERM
+.Fa from
+is a directory, or not the caller's, or the file system has no hard links
+.Pq FAT .
+.It Bq Er EXDEV
+The names are in different mounts.
+.El
+.Sh SEE ALSO
+.Xr rename 2 ,
+.Xr symlink 2 ,
+.Xr unlink 2
+.Sh STANDARDS
+Linux also takes
+.Dv AT_EMPTY_PATH .
+.Sh HISTORY
+In Burrow since W19.

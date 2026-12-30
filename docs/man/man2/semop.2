@@ -1,0 +1,76 @@
+.Dd December 30, 2026
+.Dt SEMOP 2
+.Os
+.Sh NAME
+.Nm semop ,
+.Nm semtimedop
+.Nd move semaphores up and down
+.Sh SYNOPSIS
+.In sys/sem.h
+.Ft int
+.Fn semop "int id" "struct sembuf *ops" "size_t count"
+.Ft int
+.Fo semtimedop
+.Fa "int id"
+.Fa "struct sembuf *ops"
+.Fa "size_t count"
+.Fa "const struct timespec *timeout"
+.Fc
+.Sh DESCRIPTION
+Each of the
+.Fa count
+operations, at most 500, names a semaphore of the set in
+.Fa sem_num
+and has a number in
+.Fa sem_op :
+.Bl -tag -width negative
+.It positive
+Add it to the semaphore.
+.It negative
+Take it away; wait until that does not go below 0.
+.It 0
+Wait until the semaphore is 0.
+.El
+.Pp
+All of them happen at once, or none does and the caller waits.
+In
+.Fa sem_flg
+.Dv IPC_NOWAIT
+says not to wait, and
+.Dv SEM_UNDO
+to take the operation back when the process ends.
+.Pp
+.Fn semtimedop
+waits at most
+.Fa timeout ,
+if that is not
+.Dv NULL .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er E2BIG
+There are over 500 operations.
+.It Bq Er EACCES
+The mode does not allow it.
+.It Bq Er EAGAIN
+The caller would have to wait and said
+.Dv IPC_NOWAIT ,
+or the time is up.
+.It Bq Er EFBIG
+The set has no semaphore of that number.
+.It Bq Er EIDRM
+The set was removed while the caller waited.
+.It Bq Er EINVAL
+There is no such set, there are no operations, or the time is not valid.
+.It Bq Er ERANGE
+A semaphore would go over 32767.
+.El
+.Sh SEE ALSO
+.Xr futex 2 ,
+.Xr semctl 2 ,
+.Xr semget 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W23.

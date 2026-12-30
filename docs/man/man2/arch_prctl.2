@@ -1,0 +1,50 @@
+.Dd December 30, 2026
+.Dt ARCH_PRCTL 2
+.Os
+.Sh NAME
+.Nm arch_prctl
+.Nd set a thread's FS and GS bases
+.Sh SYNOPSIS
+.In asm/prctl.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_arch_prctl code address
+.Sh DESCRIPTION
+The C library finds thread-local storage through the
+.Sy FS
+register.
+.Dv ARCH_SET_FS
+and
+.Dv ARCH_SET_GS
+make
+.Fa address
+the base;
+.Dv ARCH_GET_FS
+and
+.Dv ARCH_GET_GS
+write the base there.
+.Pp
+A program that sets
+.Sy FS
+under a C library breaks it.
+.Sy GS
+is free to use.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa code
+is something else.
+.It Bq Er EPERM
+The base is not an address a program can have.
+.El
+.Sh SEE ALSO
+.Xr clone 2
+.Sh STANDARDS
+Linux has more codes, for processor features such as shadow stacks.
+.Sh HISTORY
+In Burrow since W9,
+.Sy GS
+since W52.

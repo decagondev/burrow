@@ -1,0 +1,70 @@
+.Dd December 30, 2026
+.Dt NANOSLEEP 2
+.Os
+.Sh NAME
+.Nm nanosleep ,
+.Nm clock_nanosleep
+.Nd sleep
+.Sh SYNOPSIS
+.In time.h
+.Ft int
+.Fn nanosleep "const struct timespec *time" "struct timespec *left"
+.Ft int
+.Fo clock_nanosleep
+.Fa "clockid_t clock"
+.Fa "int flags"
+.Fa "const struct timespec *time"
+.Fa "struct timespec *left"
+.Fc
+.Sh DESCRIPTION
+The thread sleeps for
+.Fa time ,
+or a little longer.
+If a signal wakes it earlier,
+.Fa left
+gets the rest, unless it is
+.Dv NULL .
+.Pp
+.Fn clock_nanosleep
+measures by
+.Fa clock .
+With
+.Dv TIMER_ABSTIME
+in
+.Fa flags
+it sleeps until the clock says
+.Fa time ,
+and
+.Fa left
+is not used.
+A program that does something every second sleeps that way and does not drift.
+.Sh RETURN VALUES
+.Fn nanosleep
+returns 0, or \-1 with
+.Va errno
+set.
+.Fn clock_nanosleep
+returns 0 or the error itself.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINTR
+A handler ran.
+.It Bq Er EINVAL
+The time is negative or has 1000000000 nanoseconds or more, a flag is unknown,
+or the clock is unknown or
+.Dv CLOCK_THREAD_CPUTIME_ID .
+.It Bq Er EOPNOTSUPP
+The clock is
+.Dv CLOCK_PROCESS_CPUTIME_ID .
+.El
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr sigaction 2 ,
+.Xr timerfd_create 2
+.Sh STANDARDS
+Linux can sleep on
+.Dv CLOCK_PROCESS_CPUTIME_ID .
+.Sh HISTORY
+In Burrow since W9,
+.Fn clock_nanosleep
+since W29.

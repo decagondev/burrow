@@ -1,0 +1,5 @@
+# Where a page of Burrow's may say "Linux" outside STANDARDS (W58-S02):
+# <page> | <text of the line> | <why>. scripts/man-lint.py reads it and
+# complains about a line that is no longer there.
+man7/burrow.7 | Programs find the system calls of Linux, so programs built for Linux with | the ABI Burrow serves
+man7/burrow.7 | Burrow is not Linux, though. | says which manual this is

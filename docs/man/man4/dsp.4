@@ -1,0 +1,60 @@
+.\" dsp.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt DSP 4
+.Os
+.Sh NAME
+.Nm dsp ,
+.Nm mixer
+.Nd sound
+.Sh SYNOPSIS
+.In linux/soundcard.h
+.Sh DESCRIPTION
+What a program writes to
+.Pa /dev/dsp
+is played.
+Unless it says otherwise that is one channel of 8-bit samples, 8000 a second.
+A second sound card is
+.Pa /dev/dsp1 .
+.Pp
+One program at a time can have it open; for others
+.Xr open 2
+fails with
+.Er EBUSY .
+.Xr write 2
+waits while the card has enough to play, and
+.Xr close 2
+until all is played.
+.Pp
+The requests that matter, each with an
+.Vt int :
+.Bl -tag -width SNDCTL_DSP_CHANNELS
+.It Dv SNDCTL_DSP_SPEED
+Samples a second.
+What the card took comes back.
+.It Dv SNDCTL_DSP_SETFMT
+.Dv AFMT_U8
+or
+.Dv AFMT_S16_LE .
+.It Dv SNDCTL_DSP_CHANNELS
+1 or 2.
+.It Dv SNDCTL_DSP_GETODELAY
+How many bytes are written and not yet played.
+.It Dv SNDCTL_DSP_SYNC , SNDCTL_DSP_RESET
+Wait until all is played, or throw it away.
+.El
+.Pp
+.Pa /dev/mixer
+keeps levels of volume that programs set and read.
+.Sh EXAMPLES
+Half a second of noise:
+.Pp
+.Dl head -c 4000 /dev/urandom > /dev/dsp
+.Sh SEE ALSO
+.Xr ioctl 2
+.Sh STANDARDS
+The Open Sound System of older Linux, for playing only.
+.Sh BUGS
+The levels of
+.Pa /dev/mixer
+do not change what is heard.
+Nothing records.

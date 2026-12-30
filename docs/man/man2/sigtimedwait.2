@@ -1,0 +1,58 @@
+.Dd December 30, 2026
+.Dt SIGTIMEDWAIT 2
+.Os
+.Sh NAME
+.Nm sigtimedwait
+.Nd wait for a signal without a handler
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fo sigtimedwait
+.Fa "const sigset_t *set"
+.Fa "siginfo_t *info"
+.Fa "const struct timespec *timeout"
+.Fc
+.Sh DESCRIPTION
+The call waits until a signal of
+.Fa set
+has been sent, takes it, and returns its number.
+The signals should be held back with
+.Xr sigprocmask 2
+before, in every thread.
+.Fa info ,
+if it is not
+.Dv NULL ,
+gets who sent it.
+If several wait, the lowest number comes first.
+.Pp
+It waits at most
+.Fa timeout ,
+or for ever if that is
+.Dv NULL .
+.Fn sigwaitinfo
+and
+.Fn sigwait
+are built on it.
+.Sh RETURN VALUES
+The number of the signal, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+The time is up.
+.It Bq Er EINTR
+A signal outside
+.Fa set
+ran its handler.
+.It Bq Er EINVAL
+The time is not valid.
+.El
+.Sh SEE ALSO
+.Xr signalfd 2 ,
+.Xr sigprocmask 2 ,
+.Xr sigsuspend 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W29.

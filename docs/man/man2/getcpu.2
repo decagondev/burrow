@@ -1,0 +1,27 @@
+.Dd December 30, 2026
+.Dt GETCPU 2
+.Os
+.Sh NAME
+.Nm getcpu
+.Nd the processor the thread is on
+.Sh SYNOPSIS
+.In sched.h
+.Ft int
+.Fn getcpu "unsigned int *cpu" "unsigned int *node"
+.Sh DESCRIPTION
+.Fa cpu
+gets the number of the processor the caller runs on and
+.Fa node
+that of its memory, always 0.
+Either may be
+.Dv NULL .
+The answer may be out of date when it arrives.
+The C library asks without entering the kernel.
+.Sh RETURN VALUES
+.Rv -std
+.Sh SEE ALSO
+.Xr sched_setaffinity 2
+.Sh STANDARDS
+As on Linux, on a computer with one memory node.
+.Sh HISTORY
+In Burrow since W44.

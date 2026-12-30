@@ -1,0 +1,135 @@
+.Dd December 30, 2026
+.Dt SENDTO 2
+.Os
+.Sh NAME
+.Nm sendto ,
+.Nm sendmsg ,
+.Nm sendmmsg
+.Nd send through a socket
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft ssize_t
+.Fo sendto
+.Fa "int fd"
+.Fa "const void *buf"
+.Fa "size_t length"
+.Fa "int flags"
+.Fa "const struct sockaddr *to"
+.Fa "socklen_t tolen"
+.Fc
+.Ft ssize_t
+.Fn sendmsg "int fd" "const struct msghdr *msg" "int flags"
+.Ft int
+.Fo sendmmsg
+.Fa "int fd"
+.Fa "struct mmsghdr *msgs"
+.Fa "unsigned int count"
+.Fa "int flags"
+.Fc
+.Sh DESCRIPTION
+.Fn sendto
+sends
+.Fa length
+bytes to
+.Fa to ,
+or if that is
+.Dv NULL
+to whom the socket is connected.
+.Fn send
+is the same without an address, and
+.Xr write 2
+without flags.
+A stream may take fewer bytes than given; a message goes whole or not at all.
+.Pp
+.Fa flags
+may have
+.Dv MSG_DONTWAIT ,
+not to wait for room, and
+.Dv MSG_NOSIGNAL ,
+to get only the error and no
+.Dv SIGPIPE
+when the other side is gone.
+.Pp
+.Fn sendmsg
+sends from several pieces, up to 1024, and can send control messages with them.
+On an
+.Dv AF_UNIX
+socket these are
+.Bl -tag -width SCM_CREDENTIALS
+.It Dv SCM_RIGHTS
+Up to 253 descriptors.
+The receiver gets its own for the same open files.
+.It Dv SCM_CREDENTIALS
+The process, user and group of the sender.
+It may name only itself, unless it has the capabilities to be another.
+.El
+.Pp
+and on an
+.Dv AF_INET6
+datagram socket
+.Dv IPV6_HOPLIMIT
+and
+.Dv IPV6_TCLASS .
+.Pp
+.Fn sendmmsg
+sends up to 1024 messages, and writes to each
+.Fa msg_len
+how much of it went.
+.Sh RETURN VALUES
+The number of bytes, or for
+.Fn sendmmsg
+of messages, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+There is no room, and the caller does not want to wait.
+.It Bq Er EBADF
+A descriptor to pass is not open.
+.It Bq Er ECONNREFUSED
+Nobody has that name, or an earlier message found nobody.
+.It Bq Er ECONNRESET
+The other side dropped the connection.
+.It Bq Er EINVAL
+A control message is not whole, has a value it cannot have, or passes too many
+descriptors, or there are too many pieces.
+.It Bq Er EISCONN
+.Fa to
+is given and the
+.Dv AF_UNIX
+socket is connected.
+.It Bq Er EMSGSIZE
+The message is too long.
+.It Bq Er ENOTCONN
+The socket is not connected and there is no
+.Fa to .
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.It Bq Er EPERM
+.Dv SCM_CREDENTIALS
+names another.
+.It Bq Er EPIPE
+The other side is gone, or
+.Xr shutdown 2
+was called.
+.El
+.Sh SEE ALSO
+.Xr recvfrom 2 ,
+.Xr sendfile 2 ,
+.Xr socket 2 ,
+.Xr write 2
+.Sh STANDARDS
+Linux has more flags, such as
+.Dv MSG_MORE
+and
+.Dv MSG_ZEROCOPY .
+.Sh HISTORY
+In Burrow since W14, the network since W17,
+.Fn sendmmsg
+since W52.
+.Sh BUGS
+TCP's urgent data,
+.Dv MSG_OOB ,
+is not sent as such.

@@ -1,0 +1,73 @@
+.Dd December 30, 2026
+.Dt ACCEPT 2
+.Os
+.Sh NAME
+.Nm accept ,
+.Nm accept4
+.Nd take a connection
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn accept "int fd" "struct sockaddr *addr" "socklen_t *length"
+.Ft int
+.Fn accept4 "int fd" "struct sockaddr *addr" "socklen_t *length" "int flags"
+.Sh DESCRIPTION
+The first connection that waits at
+.Fa fd ,
+on which
+.Xr listen 2
+was called, becomes a new socket.
+If none waits the caller does, unless
+.Fa fd
+has
+.Dv O_NONBLOCK .
+.Xr poll 2
+finds
+.Fa fd
+readable when one is there.
+.Pp
+.Fa addr
+gets the address of the other side.
+.Fa *length
+is the room it has, and afterwards the length of the address.
+Both may be
+.Dv NULL .
+.Pp
+The new socket has none of the flags of
+.Fa fd .
+.Fn accept4
+takes
+.Dv SOCK_CLOEXEC
+and
+.Dv SOCK_NONBLOCK
+for it.
+.Sh RETURN VALUES
+The new descriptor, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+No connection waits and
+.Fa fd
+has
+.Dv O_NONBLOCK ,
+or the time of
+.Dv SO_RCVTIMEO
+is up.
+.It Bq Er EINVAL
+The socket does not listen, or a flag is unknown.
+.It Bq Er EMFILE
+The process has too many descriptors.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.El
+.Sh SEE ALSO
+.Xr connect 2 ,
+.Xr listen 2 ,
+.Xr poll 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

@@ -1,0 +1,60 @@
+.Dd December 30, 2026
+.Dt LANDLOCK_RESTRICT_SELF 2
+.Os
+.Sh NAME
+.Nm landlock_restrict_self
+.Nd give up what no rule keeps
+.Sh SYNOPSIS
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_landlock_restrict_self "int ruleset" "uint32_t flags"
+.Sh DESCRIPTION
+From now on the process may use the rights that
+.Fa ruleset
+controls only where one of its rules allows them, and so may its children and
+the programs it starts.
+What is refused fails with
+.Er EACCES
+and goes to the audit log.
+Descriptors that are open stay as they are.
+.Pp
+Another call restricts further, up to 16 times.
+Nothing gives a right back.
+.Pp
+The process must have set
+.Dv PR_SET_NO_NEW_PRIVS
+.Pq Xr prctl 2
+or have
+.Dv CAP_SYS_ADMIN .
+.Fa flags
+is 0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er E2BIG
+The process has been restricted 16 times.
+.It Bq Er EBADF
+.Fa ruleset
+is not open.
+.It Bq Er EBADFD
+.Fa ruleset
+is something else.
+.It Bq Er EINVAL
+.Fa flags
+is not 0.
+.It Bq Er EPERM
+The process has neither
+.Dv PR_SET_NO_NEW_PRIVS
+nor
+.Dv CAP_SYS_ADMIN .
+.El
+.Sh SEE ALSO
+.Xr landlock_add_rule 2 ,
+.Xr landlock_create_ruleset 2 ,
+.Xr unveil 2
+.Sh STANDARDS
+On Linux the restriction is a thread's; on Burrow it is the process's.
+.Sh HISTORY
+In Burrow since W38.

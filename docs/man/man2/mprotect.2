@@ -1,0 +1,48 @@
+.Dd December 30, 2026
+.Dt MPROTECT 2
+.Os
+.Sh NAME
+.Nm mprotect
+.Nd change what may be done with memory
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft int
+.Fn mprotect "void *addr" "size_t length" "int prot"
+.Sh DESCRIPTION
+The pages from
+.Fa addr ,
+which is a multiple of the page size, may from now on be used as
+.Fa prot
+says:
+.Dv PROT_NONE ,
+or any of
+.Dv PROT_READ ,
+.Dv PROT_WRITE
+and
+.Dv PROT_EXEC .
+A process that does something else there gets
+.Dv SIGSEGV .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The memory is a file's that may not be written, or it would be writable and
+executable at once; see
+.Xr mmap 2 .
+.It Bq Er EINVAL
+.Fa addr
+is not a multiple of the page size.
+.It Bq Er ENOMEM
+Part of the range is not mapped.
+.El
+.Sh SEE ALSO
+.Xr madvise 2 ,
+.Xr mmap 2
+.Sh STANDARDS
+Linux also has
+.Dv PROT_GROWSDOWN
+and
+.Dv PROT_GROWSUP .
+.Sh HISTORY
+In Burrow since W12.

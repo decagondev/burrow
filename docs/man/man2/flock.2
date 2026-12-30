@@ -1,0 +1,55 @@
+.Dd December 30, 2026
+.Dt FLOCK 2
+.Os
+.Sh NAME
+.Nm flock
+.Nd lock a whole file
+.Sh SYNOPSIS
+.In sys/file.h
+.Ft int
+.Fn flock "int fd" "int operation"
+.Sh DESCRIPTION
+.Fn flock
+takes a lock on the file open at
+.Fa fd :
+shared with others
+.Pq Dv LOCK_SH
+or alone
+.Pq Dv LOCK_EX .
+.Dv LOCK_UN
+gives it back.
+The call waits for whoever is in the way, unless
+.Dv LOCK_NB
+is added.
+.Pp
+The lock belongs to the open file: descriptors made with
+.Xr dup 2
+and in children share it, and it goes with the last of them.
+Asking for the other kind drops the lock first, so a refused change leaves none.
+.Pp
+These locks and those of
+.Xr fcntl 2
+do not see each other.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open, or was opened with
+.Dv O_PATH .
+.It Bq Er EINVAL
+.Fa operation
+is not one of the three.
+.It Bq Er EWOULDBLOCK
+Another holds the lock, and
+.Dv LOCK_NB
+was given.
+.El
+.Sh SEE ALSO
+.Xr fcntl 2 ,
+.Xr open 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W43.

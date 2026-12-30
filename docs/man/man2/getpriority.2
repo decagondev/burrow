@@ -1,0 +1,69 @@
+.Dd December 30, 2026
+.Dt GETPRIORITY 2
+.Os
+.Sh NAME
+.Nm getpriority ,
+.Nm setpriority
+.Nd the nice value
+.Sh SYNOPSIS
+.In sys/resource.h
+.Ft int
+.Fn getpriority "int which" "id_t who"
+.Ft int
+.Fn setpriority "int which" "id_t who" "int value"
+.Sh DESCRIPTION
+Each process has a nice value from \-20 to 19, 0 at first.
+.Fa which
+says whose is meant:
+.Dv PRIO_PROCESS
+a process,
+.Dv PRIO_PGRP
+a process group, or
+.Dv PRIO_USER
+a user's processes.
+A
+.Fa who
+of 0 is the caller's own.
+.Pp
+.Fn getpriority
+gives the lowest value among them, and
+.Fn setpriority
+sets them all.
+A
+.Fa value
+outside the range is moved to its end.
+Only
+.Dv CAP_SYS_NICE
+lets a process go lower.
+.Sh RETURN VALUES
+.Fn getpriority
+returns the value, which may be \-1, so set
+.Va errno
+to 0 before.
+.Fn setpriority
+returns 0.
+On failure both return \-1 and set
+.Va errno .
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The value would go down, and the caller lacks
+.Dv CAP_SYS_NICE .
+.It Bq Er EINVAL
+.Fa which
+is unknown.
+.It Bq Er EPERM
+A process is another user's.
+.It Bq Er ESRCH
+There is no such process.
+.El
+.Sh SEE ALSO
+.Xr sched_setscheduler 2
+.Sh STANDARDS
+On Linux a lower value gives more of the processor.
+The system calls there and here return 20 minus the value, and the C library
+turns it round.
+.Sh HISTORY
+In Burrow since W29.
+.Sh BUGS
+The value is kept and reported, and does not change how a process runs.

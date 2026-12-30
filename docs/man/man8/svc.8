@@ -1,0 +1,97 @@
+.\" svc.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt SVC 8
+.Os
+.Sh NAME
+.Nm svc
+.Nd start services and keep them running
+.Sh SYNOPSIS
+.Nm svc
+.Cm status
+.Op Ar service
+.Nm svc
+.Cm start | stop | restart
+.Ar service
+.Nm svc
+.Fl check
+.Op Ar directory
+.Nm svc
+.Cm daemon
+.Sh DESCRIPTION
+.Nm
+runs what is to run all the time, such as the system log and the ssh server.
+Each service is a file in
+.Pa /etc/svc ,
+which also says how little it may do; see
+.Xr svc.conf 5 .
+.Bl -tag -width Ds
+.It Cm status
+Show one service or all.
+.It Cm start , stop , restart
+Do so.
+.Cm start
+and
+.Cm restart
+read the service's file again, so a new or changed one needs nothing else.
+A stopped service stays so until it is started, or the machine is.
+To stop one,
+.Dv SIGTERM
+is sent, and
+.Dv SIGKILL
+after 5 seconds.
+.It Fl check
+Read the files and print the order the services would start in, and what is
+wrong.
+A service whose file is wrong is left out at the start of the machine; the
+others run.
+.It Cm daemon
+Be the program that runs them.
+The kernel starts it if
+.Li svc
+is among the words of
+.Xr kargs 7 ,
+and again if it dies.
+.El
+.Pp
+A service that ends is started again as its file says, after waits that grow.
+What it prints goes to the system log, under its name.
+.Pp
+Only root, or a process with
+.Dv CAP_SYS_ADMIN ,
+is answered.
+.Sh FILES
+.Bl -tag -width "/etc/svc/name.conf" -compact
+.It Pa /etc/svc/ Ns Ar name Ns Pa .conf
+a service
+.It Pa /run/svc.sock
+where
+.Cm daemon
+is asked
+.It Pa /var/log/messages
+the system log
+.El
+.Sh EXIT STATUS
+0 if it was done, 1 if not, and 2 if the command was not understood.
+A service whose program, or a file it
+.Li needs ,
+is not there counts as done:
+.Nm
+says that it is
+.Li absent .
+.Sh EXAMPLES
+A service of one's own that prints the time every minute:
+.Bd -literal -offset indent
+echo 'exec /bin/busybox sh /etc/clock.sh' > /etc/svc/clock.conf
+echo 'while sleep 60; do date; done' > /etc/clock.sh
+svc start clock
+.Ed
+.Pp
+The loop is in a script, since
+.Li exec
+takes words without looking at quotes.
+.Sh SEE ALSO
+.Xr svc.conf 5 ,
+.Xr sandboxing 7 ,
+.Xr jail 8
+.Sh HISTORY
+In Burrow since W38.

@@ -1,0 +1,87 @@
+.\" net.conf.5 - written for Burrow.
+.Dd December 30, 2026
+.Dt NET.CONF 5
+.Os
+.Sh NAME
+.Nm net.conf
+.Nd addresses of the network cards
+.Sh DESCRIPTION
+The kernel reads
+.Pa /etc/net.conf
+when it starts, before there is a disk: the file is the one that was put beside
+the kernel when the image was made; see BUGS.
+Each line is a setting and its value; what follows a
+.Sq #
+is a comment.
+A line may begin with a card's name, such as
+.Li eth1 ;
+without one it is about
+.Li eth0 .
+.Bl -tag -width "address a.b.c.d/n"
+.It Li address Ar a.b.c.d/n
+The card's IPv4 address and how many of its bits name the network.
+.It Li gateway Ar a.b.c.d
+Where packets for other networks go.
+It must be in the card's own.
+.It Li dns Ar a.b.c.d
+A server of names, for when
+.Li dhcp
+gets no answer.
+There may be several.
+.It Li dhcp
+Ask the network for all of these.
+What the file says is used if nobody answers.
+.It Li metric Ar n
+Of several cards that could reach other networks the one with the lowest number
+is taken: 100 for a card in the computer and 200 for one on USB unless this says
+otherwise.
+.El
+.Pp
+A card needs
+.Li address
+or
+.Li dhcp ;
+the other lines alone are not enough.
+.Pp
+Any card but
+.Li eth0
+that the file does not name asks by DHCP.
+.Li eth0
+is 10.0.2.15 with the gateway 10.0.2.2, as QEMU's network wants it, unless the
+file or the word
+.Li net=dhcp
+of
+.Xr kargs 7
+says otherwise.
+So it is if a line is wrong too: then the whole file is ignored, and the
+kernel's log says which line.
+.Sh FILES
+.Bl -tag -width /etc/resolv.conf -compact
+.It Pa /etc/net.conf
+.It Pa /etc/resolv.conf
+the servers of names in use, written by the kernel after DHCP
+.El
+.Sh EXAMPLES
+A fixed address, and DHCP on a second card:
+.Bd -literal -offset indent
+address 192.168.1.20/24
+gateway 192.168.1.1
+dns     192.168.1.1
+eth1 dhcp
+.Ed
+.Sh SEE ALSO
+.Xr kargs 7 ,
+.Xr networking 7
+.Sh HISTORY
+In Burrow since W17.
+.Sh BUGS
+Changing the file on a running Burrow has no effect, at the next start either.
+.Ic ip
+sets an address until then.
+.Pp
+With a fixed address the
+.Li dns
+lines are not used; write
+.Pa /etc/resolv.conf .
+.Pp
+Only IPv4 can be set.

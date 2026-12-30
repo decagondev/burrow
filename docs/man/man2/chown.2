@@ -1,0 +1,67 @@
+.Dd December 30, 2026
+.Dt CHOWN 2
+.Os
+.Sh NAME
+.Nm chown ,
+.Nm fchown ,
+.Nm lchown ,
+.Nm fchownat
+.Nd change a file's owner and group
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.Ft int
+.Fn chown "const char *path" "uid_t owner" "gid_t group"
+.Ft int
+.Fn fchown "int fd" "uid_t owner" "gid_t group"
+.Ft int
+.Fn lchown "const char *path" "uid_t owner" "gid_t group"
+.Ft int
+.Fn fchownat "int dirfd" "const char *path" "uid_t owner" "gid_t group" "int flags"
+.Sh DESCRIPTION
+An
+.Fa owner
+or
+.Fa group
+of \-1 stays as it is.
+Only root
+.Pq Dv CAP_CHOWN
+may give a file away.
+Its owner may give it any group they are in.
+.Pp
+.Fn lchown
+changes a symbolic link itself.
+.Fn fchownat
+does so with
+.Dv AT_SYMLINK_NOFOLLOW ;
+with
+.Dv AT_EMPTY_PATH
+an empty
+.Fa path
+means
+.Fa dirfd
+itself.
+.Pp
+A file that is not a directory loses its set-user-id bit, and its set-group-id
+bit if its group may execute it, even when root changes the owner.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa flags
+has another bit, or an id has no place in the caller's user namespace.
+.It Bq Er EPERM
+The caller may not do this, the file is immutable or append-only,
+or its file system
+keeps no owners.
+.El
+.Sh SEE ALSO
+.Xr chmod 2 ,
+.Xr stat 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W19.

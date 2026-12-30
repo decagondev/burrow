@@ -1,0 +1,69 @@
+.Dd December 30, 2026
+.Dt CAPGET 2
+.Os
+.Sh NAME
+.Nm capget ,
+.Nm capset
+.Nd capabilities, the parts of root's power
+.Sh SYNOPSIS
+.In linux/capability.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_capget "cap_user_header_t header" "cap_user_data_t data"
+.Ft long
+.Fn syscall SYS_capset "cap_user_header_t header" "cap_user_data_t data"
+.Sh DESCRIPTION
+What user 0 may do is cut into 41 capabilities, such as
+.Dv CAP_NET_ADMIN
+for the network.
+A process has sets of them: what it may use
+.Pq permitted ,
+what it uses now
+.Pq effective ,
+and what a program with the right file could inherit
+.Pq inheritable .
+.Xr prctl 2
+has the bounding and the ambient set.
+.Pp
+.Fa header
+names a version and a process, 0 being the caller.
+Use
+.Dv _LINUX_CAPABILITY_VERSION_3 ,
+with which
+.Fa data
+is an array of two.
+.Fn capget
+reads the sets of any process,
+.Fn capset
+sets the caller's.
+A permitted capability that is dropped does not come back, and an effective one
+must be permitted.
+.Pp
+When a program starts with an effective user of 0 it gets every capability of
+the bounding set.
+Files carry none.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The version is unknown; the one to use is written to
+.Fa header .
+Or the process number is negative.
+.It Bq Er EPERM
+The new sets have more than the caller may give itself, or
+.Fn capset
+names another process.
+.It Bq Er ESRCH
+There is no such process.
+.El
+.Sh SEE ALSO
+.Xr pledge 2 ,
+.Xr prctl 2 ,
+.Xr setuid 2
+.Sh STANDARDS
+On Linux each thread has its own sets, and a file may carry capabilities; on
+Burrow the sets are the process's.
+.Sh HISTORY
+In Burrow since W31, with an effect since W38.

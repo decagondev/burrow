@@ -1,0 +1,88 @@
+.\" burrow-oci.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt BURROW-OCI 8
+.Os
+.Sh NAME
+.Nm burrow-oci ,
+.Nm burrow-oci-enter
+.Nd start containers for podman
+.Sh SYNOPSIS
+.Nm burrow-oci
+.Op Fl Fl root Ar directory
+.Op Fl Fl log Ar file
+.Cm create
+.Op Fl Fl bundle Ar directory
+.Op Fl Fl console-socket Ar path
+.Op Fl Fl pid-file Ar file
+.Op Fl Fl preserve-fds Ar n
+.Ar id
+.Nm burrow-oci
+.Cm start | state
+.Ar id
+.Nm burrow-oci
+.Cm exec
+.Op Ar option ...
+.Ar id command ...
+.Nm burrow-oci
+.Cm kill
+.Op Fl Fl all
+.Ar id
+.Op Ar signal
+.Nm burrow-oci
+.Cm delete
+.Op Fl Fl force
+.Ar id
+.Nm burrow-oci
+.Cm list | features | version
+.Sh DESCRIPTION
+.Ic podman
+calls
+.Nm burrow-oci
+for each container, and nobody else needs to; see
+.Xr containers 7 .
+.Pp
+.Cm create
+reads
+.Pa config.json
+in the bundle and makes the container, with its namespaces, mounts, cgroup,
+capabilities and filter of system calls.
+Its program waits until
+.Cm start .
+.Cm exec
+runs another program in it,
+.Cm kill
+sends a signal,
+.Li TERM
+unless another is given, and
+.Cm delete
+removes what is left once it has ended.
+.Pp
+.Nm burrow-oci-enter
+is a part of
+.Cm exec ,
+for containers with a user namespace.
+.Sh FILES
+.Bl -tag -width "$XDG_RUNTIME_DIR/burrow-oci" -compact
+.It Pa /run/burrow-oci
+what it knows of root's containers
+.It Pa $XDG_RUNTIME_DIR/burrow-oci
+of a user's
+.El
+.Sh SEE ALSO
+.Xr containers 7 ,
+.Xr jail 8
+.Sh STANDARDS
+The OCI runtime specification 1.2.1, with the options of
+.Ic runc .
+.Cm run ,
+.Cm ps ,
+.Cm pause ,
+.Cm resume ,
+.Cm update ,
+.Cm checkpoint ,
+.Cm restore
+and
+.Cm events
+are not there.
+.Sh HISTORY
+In Burrow since W41.

@@ -1,0 +1,49 @@
+.Dd December 30, 2026
+.Dt COPY_FILE_RANGE 2
+.Os
+.Sh NAME
+.Nm copy_file_range
+.Nd copy between two files
+.Sh SYNOPSIS
+.In unistd.h
+.Ft ssize_t
+.Fn copy_file_range "int in" "off_t *in_off" "int out" "off_t *out_off" "size_t len" "unsigned flags"
+.Sh DESCRIPTION
+.Fn copy_file_range
+copies up to
+.Fa len
+bytes from one regular file to another inside the kernel.
+Each offset is read and moved on, or stands for the descriptor's own if it is
+.Dv NULL .
+.Fa flags
+is 0.
+.Sh RETURN VALUES
+The number of bytes copied, 0 at the end of
+.Fa in ,
+or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa in
+is not open for reading, or
+.Fa out
+not for writing, or with
+.Dv O_APPEND .
+.It Bq Er EFBIG
+The copy starts past
+.Dv RLIMIT_FSIZE .
+.It Bq Er EINVAL
+.Fa flags
+is not 0, an offset is negative, a descriptor is not a file with offsets,
+or both are one file and the two parts of it meet.
+.It Bq Er ENOSPC
+The disk is full.
+.El
+.Sh SEE ALSO
+.Xr sendfile 2
+.Sh STANDARDS
+Linux may share the blocks instead of copying them, on file systems that can.
+.Sh HISTORY
+In Burrow since W29.

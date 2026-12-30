@@ -1,0 +1,28 @@
+.\" tzset.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt TZSET 8
+.Os
+.Sh NAME
+.Nm tzset
+.Nd show or set the time zone
+.Sh SYNOPSIS
+.Nm tzset
+.Op Ar area/city
+.Sh DESCRIPTION
+Without an argument
+.Nm
+names the time zone.
+With one, such as
+.Li Europe/Lisbon ,
+root sets it.
+Programs that start later use it.
+The zones are the files beneath
+.Pa /usr/share/zoneinfo .
+.Sh FILES
+.Pa /etc/localtime ,
+.Pa /etc/timezone
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr ntp-hwclock 8
+.Sh HISTORY
+In Burrow since W50.

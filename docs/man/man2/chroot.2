@@ -1,0 +1,51 @@
+.Dd December 30, 2026
+.Dt CHROOT 2
+.Os
+.Sh NAME
+.Nm chroot
+.Nd change the process's root directory
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn chroot "const char *path"
+.Sh DESCRIPTION
+Paths that start with a slash start at
+.Fa path
+from now on, and
+.Dq ..
+does not lead above it.
+Children inherit it, and
+.Xr execve 2
+keeps it.
+.Pp
+The working directory stays where it was, so call
+.Xr chdir 2
+too.
+This is no wall against root, who can walk out again.
+.Xr pivot_root 2
+in a mount namespace is one, and
+.Xr unveil 2
+hides paths without any privilege.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory may not be searched.
+.It Bq Er ENOTDIR
+.Fa path
+is not a directory.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_CHROOT .
+.El
+.Sh SEE ALSO
+.Xr chdir 2 ,
+.Xr pivot_root 2 ,
+.Xr unveil 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W39.

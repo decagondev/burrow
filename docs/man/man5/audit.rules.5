@@ -1,0 +1,38 @@
+.\" audit.rules.5 - written for Burrow.
+.Dd December 30, 2026
+.Dt AUDIT.RULES 5
+.Os
+.Sh NAME
+.Nm audit.rules
+.Nd what the kernel records
+.Sh DESCRIPTION
+If there is a file
+.Pa /etc/audit/audit.rules ,
+the kernel takes its rules when it starts.
+Each line has the words that would follow
+.Xr auditctl 8 ;
+those that begin with
+.Sq #
+are comments.
+Users and groups must be numbers here.
+The kernel's log names each line it refuses.
+.Pp
+Two files are ready to use:
+.Bl -tag -width "/etc/audit/stig.rules"
+.It Pa /etc/audit/pci.rules
+What PCI DSS asks for in its requirement 10.2.
+.It Pa /etc/audit/stig.rules
+What the STIG asks for.
+Its last line locks the rules until the next start.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+# who changes the accounts, and who is refused a file
+-w /etc/passwd -p wa -k accounts
+-a always,exit -F arch=b64 -S openat -F exit=-EACCES -k refused
+.Ed
+.Sh SEE ALSO
+.Xr audit 7 ,
+.Xr auditctl 8
+.Sh HISTORY
+In Burrow since W37.

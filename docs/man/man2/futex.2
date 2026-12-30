@@ -1,0 +1,103 @@
+.Dd December 30, 2026
+.Dt FUTEX 2
+.Os
+.Sh NAME
+.Nm futex
+.Nd sleep on a word of memory
+.Sh SYNOPSIS
+.In linux/futex.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_futex "uint32_t *word" "int op" "uint32_t val" arg4 word2 val3
+.Sh DESCRIPTION
+Mutexes, condition variables and semaphores are built on this call.
+A lock that is free is taken in memory without the kernel; only who must wait
+calls it.
+.Bl -tag -width Ds
+.It Dv FUTEX_WAIT
+Sleep if
+.Fa *word
+is still
+.Fa val .
+.Fa arg4
+is
+.Dv NULL
+or how long at most.
+.It Dv FUTEX_WAKE
+Wake at most
+.Fa val
+who sleep on
+.Fa word .
+.It Dv FUTEX_WAIT_BITSET , FUTEX_WAKE_BITSET
+The same, with bits in
+.Fa val3 ;
+only those who share one are woken.
+.Fa arg4
+is then the time to wait until, and not how long.
+.It Dv FUTEX_REQUEUE , FUTEX_CMP_REQUEUE
+Wake
+.Fa val ,
+and have at most
+.Fa arg4
+others sleep on
+.Fa word2
+from now on.
+The second does so only if
+.Fa *word
+is
+.Fa val3 .
+.It Dv FUTEX_LOCK_PI , FUTEX_LOCK_PI2 , FUTEX_TRYLOCK_PI , FUTEX_UNLOCK_PI
+Take and give up a lock whose word is the number of the thread that has it.
+.El
+.Pp
+.Dv FUTEX_PRIVATE_FLAG
+says that only this process uses the word, and is faster.
+Without it, processes that share the memory find each other.
+.Dv FUTEX_CLOCK_REALTIME
+measures the time by the clock on the wall, and not by the one that only counts
+up.
+.Sh RETURN VALUES
+Who waits gets 0 when woken; who wakes gets the number woken, and with
+.Dv FUTEX_CMP_REQUEUE
+also those moved.
+On failure \-1, with
+.Va errno
+set.
+A 0 does not say that the word has changed: look again.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+.Fa *word
+is not the value given, or the lock is taken and the caller only tried.
+.It Bq Er EDEADLK
+The caller has the lock already.
+.It Bq Er EINVAL
+.Fa word
+is not a multiple of 4, the bits are 0, or the time is not valid.
+.It Bq Er ENOSYS
+The operation is another.
+.It Bq Er EPERM
+The caller does not have the lock it gives up.
+.It Bq Er ESRCH
+The thread that has the lock is gone.
+.It Bq Er ETIMEDOUT
+The time is up.
+.El
+.Sh SEE ALSO
+.Xr membarrier 2 ,
+.Xr set_robust_list 2
+.Sh STANDARDS
+Linux also has
+.Dv FUTEX_WAKE_OP ,
+.Dv FUTEX_WAIT_REQUEUE_PI ,
+.Dv FUTEX_CMP_REQUEUE_PI
+and
+.Fn futex_waitv .
+There, the thread that has a
+.Dv PI
+lock runs with the priority of who waits; Burrow has no priorities.
+.Sh HISTORY
+In Burrow since W12, the
+.Dv PI
+operations since W53.

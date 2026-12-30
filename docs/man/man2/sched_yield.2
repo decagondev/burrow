@@ -1,0 +1,26 @@
+.Dd December 30, 2026
+.Dt SCHED_YIELD 2
+.Os
+.Sh NAME
+.Nm sched_yield
+.Nd let another thread run
+.Sh SYNOPSIS
+.In sched.h
+.Ft int
+.Fn sched_yield void
+.Sh DESCRIPTION
+The calling thread goes behind the others that are ready to run.
+A program that waits for something should sleep on it, with
+.Xr futex 2
+or
+.Xr poll 2 ,
+instead of asking again and again.
+.Sh RETURN VALUES
+Always 0.
+.Sh SEE ALSO
+.Xr futex 2 ,
+.Xr nanosleep 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W12.

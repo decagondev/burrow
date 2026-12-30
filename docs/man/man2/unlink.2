@@ -1,0 +1,57 @@
+.Dd December 30, 2026
+.Dt UNLINK 2
+.Os
+.Sh NAME
+.Nm unlink ,
+.Nm unlinkat
+.Nd remove a name
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.Ft int
+.Fn unlink "const char *path"
+.Ft int
+.Fn unlinkat "int dirfd" "const char *path" "int flags"
+.Sh DESCRIPTION
+.Fn unlink
+removes the name
+.Fa path .
+The file goes with its last name, and once nobody has it open any more.
+A symbolic link itself is removed, not what it leads to.
+.Pp
+The caller must be allowed to write and search the directory.
+In a sticky directory such as
+.Pa /tmp
+only the owner of the file, the owner of the directory and root may remove it.
+.Pp
+.Fn unlinkat
+with
+.Dv AT_REMOVEDIR
+is
+.Xr rmdir 2 .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory may not be written.
+.It Bq Er EINVAL
+.Fa flags
+has another bit.
+.It Bq Er EISDIR
+.Fa path
+is a directory.
+.It Bq Er EPERM
+The sticky directory's rule forbids it, or the file is append-only or
+immutable.
+.El
+.Sh SEE ALSO
+.Xr link 2 ,
+.Xr open 2 ,
+.Xr rmdir 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

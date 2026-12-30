@@ -1,0 +1,70 @@
+.Dd December 30, 2026
+.Dt KILL 2
+.Os
+.Sh NAME
+.Nm kill
+.Nd send a signal to a process
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn kill "pid_t pid" "int sig"
+.Sh DESCRIPTION
+.Fn kill
+sends signal
+.Fa sig
+to
+.Bl -tag -width "< -1" -compact
+.It > 0
+process
+.Fa pid ,
+.It 0
+every process in the caller's process group,
+.It \-1
+every process the caller may signal, but itself and process 1,
+.It < \-1
+every process in the group
+.Fa \-pid .
+.El
+.Pp
+If
+.Fa sig
+is 0 nothing is sent, but the errors are the same, which tells whether a process
+is there.
+.Pp
+The caller must have
+.Dv CAP_KILL ,
+or its real or effective user must be the target's real or saved one.
+.Dv SIGCONT
+may also go to any process of the same session.
+.Pp
+Process 1 answers
+.Dv SIGTERM
+by restarting the computer,
+.Dv SIGUSR2
+by turning it off and
+.Dv SIGUSR1
+by halting it.
+In a pid namespace, process 1 gets from inside only the signals it has a handler
+for.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa sig
+is not 0 to 64.
+.It Bq Er EPERM
+None of the processes may be signalled.
+.It Bq Er ESRCH
+There is no such process or group.
+.El
+.Sh SEE ALSO
+.Xr pidfd_send_signal 2 ,
+.Xr reboot 2 ,
+.Xr sigaction 2 ,
+.Xr tgkill 2
+.Sh STANDARDS
+On Linux process 1 is a program and decides for itself; on Burrow the kernel
+plays its part.
+.Sh HISTORY
+In Burrow since W10.

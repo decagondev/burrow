@@ -1,0 +1,58 @@
+.Dd December 30, 2026
+.Dt TGKILL 2
+.Os
+.Sh NAME
+.Nm tgkill ,
+.Nm tkill
+.Nd send a signal to one thread
+.Sh SYNOPSIS
+.In signal.h
+.In sys/syscall.h
+.In unistd.h
+.Ft int
+.Fn tgkill "pid_t tgid" "pid_t tid" "int sig"
+.Ft long
+.Fn syscall SYS_tkill tid sig
+.Sh DESCRIPTION
+.Fn tgkill
+sends
+.Fa sig
+to thread
+.Fa tid
+of process
+.Fa tgid .
+A handler runs in that thread; a signal that ends or stops ends or stops the
+whole process.
+.Fn tkill
+does not say which process, and may reach another that has taken the number
+since.
+.Pp
+Who may send is as for
+.Xr kill 2 ,
+and so is a
+.Fa sig
+of 0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa sig
+is not 0 to 64, or
+.Fa tid
+or
+.Fa tgid
+is not positive.
+.It Bq Er EPERM
+The caller may not signal the process.
+.It Bq Er ESRCH
+There is no such thread.
+.El
+.Sh SEE ALSO
+.Xr getpid 2 ,
+.Xr kill 2 ,
+.Xr sigaction 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W12.

@@ -29,24 +29,36 @@ Done (2026-12-30):
 - Headings are cyan and arguments green, on the console and in st (`MANPAGER` in `/etc/profile`). `/usr/local/share/man` is for pages a user adds; `makewhatis` indexes them on Burrow.
 - `pledge(2)` includes `<burrow/pledge.h>`, which no disk has yet: the header goes to GCCDATA and the other C sysroots in S05, before M58's demo compiles the page's example.
 
-### [ ] W58-S02 The check and the skeletons (E47.F03, F05)
+### [x] W58-S02 The check and the skeletons (E47.F03, F05)
 - **What:** `scripts/man-tables.py` reads the calls from the kernel's tables, as `audit-tables.py` does, and writes a skeleton for a call without a page: name, number, prototype, the coverage row as a comment. `make man-lint`: each call has a page and each page a call, `mandoc -T lint` is clean, "Linux" only where the allowlist says why, cross references lead somewhere. Calls still to be written stand in a list that may only shrink. `POSIX_COVERAGE.md` gets its missing rows and joins the check.
 - **Proof:** the lint fails on a call taken out of the pages, a page for no call, a dead reference and a stray "Linux".
 
-### [ ] W58-S03 Section 2: files (E47.F03)
+Done (2026-12-30):
+- The check is in two halves. `TestManualHasEveryCall` (`kernel/proc/manual_test.go`) holds the pages and `POSIX_COVERAGE.md` against the kernel's own tables, so no script has to parse Go; `scripts/man-lint.py` holds the form: sections, order, cross references, "Linux" only under STANDARDS or in `docs/man/linux-allowed.txt`, and `mandoc -T lint` where mandoc is built. `make man-lint` also shows it seven broken pages, all of which it refuses. Both are part of `make test-unit`.
+- `scripts/man-skeleton.py <call>` starts a page. `docs/man/README.md` says how one is written.
+- `POSIX_COVERAGE.md` got the rows it lacked.
+
+### [x] W58-S03 Section 2: files (E47.F03)
 - **What:** opening, reading, writing, names, directories, links, attributes, mounts, `*at` calls, pipes, `poll`, `epoll`, `inotify`, asynchronous I/O and io_uring. Each page: synopsis, what it does here, flags served, errors, how Burrow differs, since which wave.
 - **How a page is checked:** flags and errors are read from the handler, not from memory. Where the code and `POSIX_COVERAGE.md` disagree, the code is run, and what is wrong is mended.
 
-### [ ] W58-S04 Section 2: processes, memory and signals (E47.F03)
+Done (2026-12-30): 57 pages. Reading the handlers found BUG-0298 (five calls ignored flags they do not know) and a stale row for `umask`.
+
+### [x] W58-S04 Section 2: processes, memory and signals (E47.F03)
 - **What:** fork to exit, threads and futexes, `mmap` and its family, signals, timers and clocks, scheduling, limits, ids and capabilities.
 
-### [ ] W58-S05 Section 2: sockets, containers and safety; the list is empty (E47.F03)
-- **What:** sockets, System V and POSIX messages, namespaces, seccomp, Landlock, ptrace, and Burrow's own calls. The list of calls still to write is empty, and is removed.
-- **Proof:** `make man-lint` without a list; twenty pages picked at random read against the code once more.
+Done (2026-12-30): 73 pages, `ptrace` and System V's shared memory and semaphores among them. Four answers were not Linux's and are now: BUG-0299 (`semop`'s errors), BUG-0300 (`shmat` over a mapping), BUG-0301 (`setpgid` into a group that is not there), BUG-0302 (`mmap` without a kind). What is left as it is stands under BUGS in its page: the affinity mask and the nice value have no effect, `MCL_FUTURE` locks nothing, signals from `SIGRTMIN` on are not queued.
 
-### [ ] W58-S06 Burrow's own pieces: sections 4, 5, 7 and 8 (E47.F04)
+### [x] W58-S05 Section 2: sockets, containers and safety; the list is empty (E47.F03)
+- **What:** sockets, System V and POSIX messages, namespaces, seccomp, Landlock, ptrace, and Burrow's own calls, whose headers go to the compilers' disks. The list of calls still to write is empty, and is removed.
+- **Proof:** `make man-lint` without a list; twenty pages picked at random read against the code once more.
+- **Done:** 2026-12-30. The last 19 pages, so each of the kernel's calls has one: 151 pages for all of them. The list of calls to write and its support are gone. `make man-lint` also compiles every page's example (`scripts/man-examples.py`, 8 of them), and `<burrow/pledge.h>` and `<burrow/jail.h>` are in the sysroots of gcc and tcc. The twenty pages went to a reader who had not written them: 8 were right as they stood, 12 left something out or said it wrongly, and six bugs in the kernel came with them (BUG-0303 to BUG-0308), one of them a gap in Landlock.
+
+### [x] W58-S06 Burrow's own pieces: sections 4, 5, 7 and 8 (E47.F04)
 - **What:** a script turns marked parts of `docs/06-guides` into pages: `audit(7)`, `jails(7)`, `sandboxing(7)`, `networking(7)`, `containers(7)`. Written by hand: `svc(8)`, `jail(8)`, `auditctl(8)`, `burrow-oci(8)`, the console's commands and kargs, `/etc/net.conf` and the other files under `/etc`, `/dev/fb0`, `/dev/audit`, `/dev/lattrace`.
 - **The check grows:** every program of our own on the root and every device the kernel registers has a page.
+- **Done:** 2026-12-30. 34 pages, 185 in all: eleven devices, five files of `/etc`, six overviews, ten programs and the console for section 8, two for section 1. The overviews are written by hand, not turned from the guides by a script: nearly every line of a guide speaks of waves, tests or Linux, and a marked part that a script could take over would have been a page of its own inside the guide. `make man-lint` instead holds pages against the source: each device, karg, console command, each setting of svc, auditshipd and `net.conf`, and each program of our own must be in one (`TOLD` in `scripts/man-lint.py`), and four pages with a gap show that it does.
+- A reader with the code beside it went through all of them: 12 were right, the others left something out or repeated what a guide says and the code no longer does. BUG-0309 to BUG-0313 came with it, among them a jail that could read the machine's disks and one bad service file that kept ssh down. BUG-0314 stays open: `/etc/net.conf` on the disk is never read.
 
 ### [ ] W58-S07 The programs' pages (E47.F02)
 - **What:** each port's script keeps its pages, and `scripts/man-brand.py` sets the header and footer and adds the notes and the colophon: bash, GNU's tools, the util-linux programs we ship, GCC and binutils, gdb, strace, tmux, neovim, st and dwm. git's pages come from its own prebuilt archive, and podman's are turned from Markdown on the host. busybox has one page for all its applets, made from its own usage texts. The pages go on the disk of the program they belong to, and `man` looks there.

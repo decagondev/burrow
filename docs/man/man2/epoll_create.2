@@ -1,0 +1,59 @@
+.Dd December 30, 2026
+.Dt EPOLL_CREATE 2
+.Os
+.Sh NAME
+.Nm epoll_create ,
+.Nm epoll_create1
+.Nd make a list of descriptors to wait for
+.Sh SYNOPSIS
+.In sys/epoll.h
+.Ft int
+.Fn epoll_create1 "int flags"
+.Ft int
+.Fn epoll_create "int size"
+.Sh DESCRIPTION
+An epoll file remembers which descriptors a program waits for.
+.Xr epoll_ctl 2
+puts them on its list and
+.Xr epoll_wait 2
+waits.
+The file itself can be waited for too.
+.Pp
+.Fn epoll_create1
+takes
+.Dv EPOLL_CLOEXEC .
+.Fn epoll_create
+is the older form; its
+.Fa size
+must be positive, and means nothing.
+.Sh RETURN VALUES
+A new descriptor, or \-1 with
+.Va errno
+set.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+int ep = epoll_create1(EPOLL_CLOEXEC);
+struct epoll_event ev = { .events = EPOLLIN, .data.fd = 0 };
+epoll_ctl(ep, EPOLL_CTL_ADD, 0, &ev);
+if (epoll_wait(ep, &ev, 1, 5000) == 1)
+	printf("%d can be read\en", ev.data.fd);
+.Ed
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa flags
+has another bit, or
+.Fa size
+is not positive.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.El
+.Sh SEE ALSO
+.Xr epoll_ctl 2 ,
+.Xr epoll_wait 2 ,
+.Xr poll 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W12.

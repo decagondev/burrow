@@ -1,0 +1,65 @@
+.Dd December 30, 2026
+.Dt SEMCTL 2
+.Os
+.Sh NAME
+.Nm semctl
+.Nd ask about, change or remove a set of semaphores
+.Sh SYNOPSIS
+.In sys/sem.h
+.Ft int
+.Fn semctl "int id" "int number" "int command" ...
+.Sh DESCRIPTION
+The fourth argument is a
+.Vt union semun ,
+which the program declares itself.
+.Bl -tag -width IPC_STAT
+.It Dv GETVAL , SETVAL
+One semaphore's value.
+.It Dv GETALL , SETALL
+All of them, in an array of
+.Vt unsigned short .
+.It Dv GETPID
+The process that changed the semaphore last.
+.It Dv IPC_STAT
+Fill a
+.Vt struct semid_ds :
+the owner, the maker, the mode, the times and how many semaphores there are.
+.It Dv IPC_SET
+Set the owner, the group and the mode.
+.It Dv IPC_RMID
+Remove the set.
+Those who wait for it get
+.Er EIDRM .
+.El
+.Pp
+To change the owner or remove the set the caller must be its owner or its
+maker, or have
+.Dv CAP_SYS_ADMIN .
+.Sh RETURN VALUES
+The value or the process asked for, or 0; on failure \-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The mode does not allow it.
+.It Bq Er EINVAL
+There is no such set or semaphore, or the command is unknown.
+.It Bq Er EPERM
+The caller may not change the set.
+.It Bq Er ERANGE
+A value is not 0 to 32767.
+.El
+.Sh SEE ALSO
+.Xr semget 2 ,
+.Xr semop 2
+.Sh STANDARDS
+Linux also has the commands of
+.Sy ipcs .
+.Sh HISTORY
+In Burrow since W23, owners and modes since W52.
+.Sh BUGS
+.Dv GETNCNT
+and
+.Dv GETZCNT ,
+which should count the waiters, always give 0.

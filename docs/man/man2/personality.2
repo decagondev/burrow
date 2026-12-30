@@ -1,0 +1,33 @@
+.Dd December 30, 2026
+.Dt PERSONALITY 2
+.Os
+.Sh NAME
+.Nm personality
+.Nd ask for a process without random addresses
+.Sh SYNOPSIS
+.In sys/personality.h
+.Ft int
+.Fn personality "unsigned long persona"
+.Sh DESCRIPTION
+The value belongs to the process, and children and programs started later keep
+it.
+.Fa persona
+replaces it; 0xffffffff only asks.
+.Pp
+One bit has an effect:
+.Dv ADDR_NO_RANDOMIZE .
+A program started with it is placed at the same addresses every time, which is
+how
+.Sy gdb
+starts programs.
+Starting a set-user-ID program clears it.
+.Sh RETURN VALUES
+The value before the call.
+.Sh SEE ALSO
+.Xr execve 2 ,
+.Xr ptrace 2
+.Sh STANDARDS
+On Linux other values make old programs feel at home; Burrow keeps them and does
+nothing.
+.Sh HISTORY
+In Burrow since W35.

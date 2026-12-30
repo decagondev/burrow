@@ -1,0 +1,41 @@
+.Dd December 30, 2026
+.Dt GETPID 2
+.Os
+.Sh NAME
+.Nm getpid ,
+.Nm getppid ,
+.Nm gettid
+.Nd the numbers of the process, its parent and the thread
+.Sh SYNOPSIS
+.In unistd.h
+.Ft pid_t
+.Fn getpid void
+.Ft pid_t
+.Fn getppid void
+.Ft pid_t
+.Fn gettid void
+.Sh DESCRIPTION
+.Fn getpid
+gives the process's number,
+.Fn getppid
+its parent's and
+.Fn gettid
+the calling thread's.
+The first thread of a process has the process's number.
+.Pp
+In a pid namespace the numbers are the namespace's, and a parent outside it is
+0.
+If the parent has ended, the number is that of the process that took its place;
+see
+.Xr _exit 2 .
+.Sh RETURN VALUES
+The number.
+These calls do not fail.
+.Sh SEE ALSO
+.Xr fork 2 ,
+.Xr setpgid 2 ,
+.Xr setsid 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W9.

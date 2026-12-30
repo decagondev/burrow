@@ -1,0 +1,60 @@
+.Dd December 30, 2026
+.Dt SOCKETPAIR 2
+.Os
+.Sh NAME
+.Nm socketpair
+.Nd make two connected sockets
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn socketpair "int domain" "int type" "int protocol" "int fds[2]"
+.Sh DESCRIPTION
+What is written to one of
+.Fa fds
+is read from the other, both ways.
+.Fa domain
+is
+.Dv AF_UNIX
+and
+.Fa type
+one of
+.Dv SOCK_STREAM ,
+.Dv SOCK_DGRAM
+and
+.Dv SOCK_SEQPACKET ,
+to which
+.Dv SOCK_CLOEXEC
+and
+.Dv SOCK_NONBLOCK
+may be added.
+.Pp
+A process that then calls
+.Xr fork 2
+can talk with its child, and pass it descriptors with
+.Xr sendmsg 2 .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAFNOSUPPORT
+The domain is unknown.
+.It Bq Er EMFILE
+The process has too many descriptors.
+.It Bq Er EOPNOTSUPP
+The domain is
+.Dv AF_INET
+or
+.Dv AF_INET6 .
+.It Bq Er EPROTONOSUPPORT
+.Fa protocol
+is not 0.
+.It Bq Er ESOCKTNOSUPPORT
+The type is unknown.
+.El
+.Sh SEE ALSO
+.Xr pipe 2 ,
+.Xr socket 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

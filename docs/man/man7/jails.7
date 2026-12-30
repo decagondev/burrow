@@ -1,0 +1,90 @@
+.\" jails.7 - written for Burrow.
+.Dd December 30, 2026
+.Dt JAILS 7
+.Os
+.Sh NAME
+.Nm jails
+.Nd a process tree with its own view of the machine
+.Sh DESCRIPTION
+In a jail processes have their own
+.Pa / ,
+process numbers from 1, host name, shared memory and network, and they share a
+limit on memory, processes and processor time.
+They do not see the processes outside, and cannot signal or trace them.
+.Pp
+Only root makes jails.
+A user makes containers instead, which are built from the same pieces; see
+.Xr containers 7 .
+.Ss The easy way
+.Xr jail 8
+does all of it in one command, and the line
+.Li jail
+in
+.Xr svc.conf 5
+for a service.
+.Ss The pieces
+.Bl -tag -width "cgroups"
+.It namespaces
+.Xr unshare 2
+gives a process its own mounts, process numbers, host name, shared memory,
+network, cgroups or users;
+.Xr setns 2
+joins another's, by the files in
+.Pa /proc/ Ns Ar pid Ns Pa /ns .
+The programs
+.Ic unshare
+and
+.Ic nsenter
+do so from a shell.
+.It root
+.Xr pivot_root 2
+gives a mount namespace another
+.Pa / .
+.Xr chroot 2
+is weaker: root can leave it.
+.It cgroups
+Directories in
+.Pa /sys/fs/cgroup .
+A process belongs to the one whose
+.Pa cgroup.procs
+its number was written to, and its children with it.
+.Pa memory.max ,
+.Pa pids.max
+and
+.Pa cpu.max
+are the limits, and
+.Pa cgroup.kill
+ends them all.
+.It network
+A new network has nothing but
+.Li lo .
+.Ic ip link
+joins two with a pair of cards.
+.El
+.Ss What keeps them in
+In a jail made by
+.Xr jail 8
+root lacks the capabilities to mount, make namespaces, set the clock, restart
+the machine, change the audit rules or its own network.
+What else a program should not do is for
+.Xr sandboxing 7 ,
+which works inside a jail too.
+.Pp
+Everybody shares one kernel, though.
+A mistake in it could let somebody out.
+.Sh EXAMPLES
+A shell that is process 1 of its own world:
+.Pp
+.Dl unshare -p -f --mount-proc sh
+.Sh SEE ALSO
+.Xr clone 2 ,
+.Xr pivot_root 2 ,
+.Xr setns 2 ,
+.Xr unshare 2 ,
+.Xr containers 7 ,
+.Xr sandboxing 7 ,
+.Xr jail 8
+.Sh STANDARDS
+The pieces are Linux's namespaces and cgroups, version 2.
+.Sh HISTORY
+In Burrow since W39.

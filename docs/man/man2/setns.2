@@ -1,0 +1,60 @@
+.Dd December 30, 2026
+.Dt SETNS 2
+.Os
+.Sh NAME
+.Nm setns
+.Nd join a namespace
+.Sh SYNOPSIS
+.In sched.h
+.Ft int
+.Fn setns "int fd" "int kind"
+.Sh DESCRIPTION
+.Fa fd
+is open on a file of
+.Pa /proc/ Ns Ar pid Ns Pa /ns ,
+or on a path such a file is bound to, and the process joins that namespace.
+.Fa kind
+is one of the flags of
+.Xr unshare 2 ,
+to be sure what it is, or 0.
+.Pp
+.Fa fd
+may also be from
+.Xr pidfd_open 2 .
+Then
+.Fa kind
+has one flag or more, and the process joins those namespaces of the other.
+.Pp
+After joining a mount namespace the root and the working directory are its
+.Pa / .
+After joining a pid namespace, which must be below the caller's, only new
+children are in it.
+.Pp
+The caller needs
+.Dv CAP_SYS_ADMIN
+in its own user namespace and in the one the new namespace belongs to.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+.Fa fd
+is not a namespace, or not of that
+.Fa kind .
+Or it is the user namespace the caller is in, the process has several threads
+and wants to join a user namespace, or the pid namespace is not below the
+caller's.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_ADMIN .
+.El
+.Sh SEE ALSO
+.Xr clone 2 ,
+.Xr unshare 2
+.Sh STANDARDS
+Linux also has time namespaces.
+.Sh HISTORY
+In Burrow since W39.

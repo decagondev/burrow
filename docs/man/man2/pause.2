@@ -1,0 +1,30 @@
+.Dd December 30, 2026
+.Dt PAUSE 2
+.Os
+.Sh NAME
+.Nm pause
+.Nd wait for a signal
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn pause void
+.Sh DESCRIPTION
+The thread sleeps until a handler has run or a signal ends the process.
+.Pp
+A signal that comes after the program looked for it and before
+.Fn pause
+is not waited for again.
+.Xr sigsuspend 2
+does not have this gap.
+.Sh RETURN VALUES
+Always \-1, with
+.Va errno
+set to
+.Er EINTR .
+.Sh SEE ALSO
+.Xr alarm 2 ,
+.Xr sigsuspend 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

@@ -1,0 +1,69 @@
+.Dd December 30, 2026
+.Dt MOUNT_SETATTR 2
+.Os
+.Sh NAME
+.Nm mount_setattr
+.Nd change a mount's flags
+.Sh SYNOPSIS
+.In linux/mount.h
+.In sys/syscall.h
+.Ft long
+.Fn syscall SYS_mount_setattr "int dirfd" "const char *path" "unsigned flags" "struct mount_attr *attr" "size_t size"
+.Sh DESCRIPTION
+The mount at
+.Fa path
+loses the flags in
+.Va attr->attr_clr
+and gets those in
+.Va attr->attr_set :
+.Dv MOUNT_ATTR_RDONLY , MOUNT_ATTR_NOSUID , MOUNT_ATTR_NODEV
+and
+.Dv MOUNT_ATTR_NOEXEC ,
+which mean what they do for
+.Xr mount 2 .
+Those about access times are accepted and change nothing.
+.Va attr->propagation
+is 0 or one of
+.Dv MS_SHARED , MS_SLAVE , MS_PRIVATE
+and
+.Dv MS_UNBINDABLE .
+.Pp
+.Fa flags
+may hold
+.Dv AT_RECURSIVE ,
+for the mounts below as well,
+.Dv AT_EMPTY_PATH ,
+with which an empty
+.Fa path
+means
+.Fa dirfd
+itself, and
+.Dv AT_SYMLINK_NOFOLLOW .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er E2BIG
+.Fa size
+is larger than the structure Burrow knows, and the rest is not zero.
+.It Bq Er EINVAL
+.Fa path
+is not a mount, a flag or attribute is unknown, or
+.Fa size
+is below 32.
+.Dv MOUNT_ATTR_IDMAP
+and
+.Dv MOUNT_ATTR_NOSYMFOLLOW
+give this too.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_ADMIN .
+.El
+.Sh SEE ALSO
+.Xr mount 2
+.Sh STANDARDS
+Linux also maps owners and forbids links in a mount.
+.Sh HISTORY
+In Burrow since W52.

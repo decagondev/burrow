@@ -1,0 +1,55 @@
+.Dd December 30, 2026
+.Dt GET_MEMPOLICY 2
+.Os
+.Sh NAME
+.Nm get_mempolicy
+.Nd where memory comes from
+.Sh SYNOPSIS
+.In linux/mempolicy.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_get_mempolicy mode nodemask maxnode addr flags
+.Sh DESCRIPTION
+Burrow treats all memory as one node, number 0.
+The policy is always
+.Dv MPOL_DEFAULT
+with an empty mask.
+With
+.Dv MPOL_F_MEMS_ALLOWED
+the mask has node 0.
+With
+.Dv MPOL_F_ADDR
+the answer is for the page at
+.Fa addr ,
+and with
+.Dv MPOL_F_NODE
+as well,
+.Fa mode
+gets its node, 0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+Nothing is mapped at
+.Fa addr .
+.It Bq Er EINVAL
+The flags do not go together,
+.Fa addr
+is given without
+.Dv MPOL_F_ADDR ,
+or
+.Fa maxnode
+is too small.
+.El
+.Sh SEE ALSO
+.Xr getcpu 2 ,
+.Xr mmap 2
+.Sh STANDARDS
+Linux also has
+.Fn set_mempolicy
+and
+.Fn mbind .
+.Sh HISTORY
+In Burrow since W44.

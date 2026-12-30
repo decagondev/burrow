@@ -1,0 +1,30 @@
+.\" null.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt NULL 4
+.Os
+.Sh NAME
+.Nm null ,
+.Nm zero ,
+.Nm full
+.Nd devices with nothing in them
+.Sh DESCRIPTION
+.Bl -tag -width /dev/zero
+.It Pa /dev/null
+Reads as an empty file.
+What is written to it is thrown away.
+.It Pa /dev/zero
+Reads as zeros without end.
+What is written to it is thrown away.
+.It Pa /dev/full
+Reads as zeros.
+A write fails with
+.Er ENOSPC ,
+to see what a program does when the disk is full.
+.El
+.Sh EXAMPLES
+.Dl make > /dev/null
+.Dl dd if=/dev/zero of=empty bs=1024 count=100
+.Sh SEE ALSO
+.Xr random 4
+.Sh STANDARDS
+As on Linux.

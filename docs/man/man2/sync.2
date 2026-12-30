@@ -1,0 +1,43 @@
+.Dd December 30, 2026
+.Dt SYNC 2
+.Os
+.Sh NAME
+.Nm sync ,
+.Nm syncfs
+.Nd write everything through to the disks
+.Sh SYNOPSIS
+.In unistd.h
+.Ft void
+.Fn sync void
+.Ft int
+.Fn syncfs "int fd"
+.Sh DESCRIPTION
+.Fn sync
+writes what every file system holds back to its disk, and returns when it is
+there.
+The kernel does the same every 5 seconds, and before it restarts or powers off.
+.Fn syncfs
+takes any descriptor, and writes every file system too.
+.Sh RETURN VALUES
+.Fn sync
+returns nothing: it cannot say that it failed.
+.Rv -std syncfs
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EIO
+A disk failed.
+.El
+.Sh SEE ALSO
+.Xr fsync 2 ,
+.Xr reboot 2
+.Sh STANDARDS
+On Linux
+.Fn syncfs
+writes the one file system
+.Fa fd
+is on.
+.Sh HISTORY
+In Burrow since W28.

@@ -1,0 +1,43 @@
+.\" auditshipd.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt AUDITSHIPD 8
+.Os
+.Sh NAME
+.Nm auditshipd
+.Nd copy the audit log to another machine
+.Sh SYNOPSIS
+.Nm auditshipd
+.Op Fl c Ar file
+.Op Fl anchor Ar time
+.Sh DESCRIPTION
+.Nm
+follows the log of
+.Xr audit 7
+and sends each line, encrypted, to a machine that collects them.
+Somebody who takes over this one then cannot take back what was already sent.
+.Pp
+.Xr svc 8
+starts it if there is a file
+.Pa /etc/audit/auditshipd.conf ;
+see
+.Xr auditshipd.conf 5 .
+.Bl -tag -width Ds
+.It Fl c Ar file
+Take the settings from there.
+.It Fl anchor Ar time
+How often to send how many lines there were and the checksum of the last, so
+that the other side knows what it should have; 60s unless this says otherwise.
+.El
+.Pp
+After a lost connection it goes on where it was, and sends the last part again.
+Lines that come twice are the same to the letter, and the collector keeps one.
+.Pp
+The clock must be right, or the other side's certificate is refused.
+.Sh SEE ALSO
+.Xr auditshipd.conf 5 ,
+.Xr audit 7 ,
+.Xr svc 8
+.Sh STANDARDS
+RFC 5424 (syslog) over RFC 5425 (TLS), which common collectors of logs take.
+.Sh HISTORY
+In Burrow since W37.

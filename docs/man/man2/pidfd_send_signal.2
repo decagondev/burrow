@@ -1,0 +1,61 @@
+.Dd December 30, 2026
+.Dt PIDFD_SEND_SIGNAL 2
+.Os
+.Sh NAME
+.Nm pidfd_send_signal
+.Nd send a signal to the process of a descriptor
+.Sh SYNOPSIS
+.In signal.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_pidfd_send_signal pidfd sig info flags
+.Sh DESCRIPTION
+.Fa sig
+goes to the process that
+.Fa pidfd
+stands for, a descriptor from
+.Xr pidfd_open 2
+or one open on a
+.Pa /proc/ Ns Ar pid
+directory.
+Who may send is as for
+.Xr kill 2 ,
+and so is a
+.Fa sig
+of 0.
+.Pp
+.Fa info
+must be
+.Dv NULL
+and
+.Fa flags
+0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa pidfd
+is neither.
+.It Bq Er EINVAL
+.Fa sig
+is not 0 to 64, or
+.Fa info
+or
+.Fa flags
+is not 0.
+.It Bq Er EPERM
+The caller may not signal the process.
+.It Bq Er ESRCH
+The process has ended.
+.El
+.Sh SEE ALSO
+.Xr kill 2 ,
+.Xr pidfd_open 2
+.Sh STANDARDS
+Linux takes an
+.Fa info
+that says who sent the signal.
+.Sh HISTORY
+In Burrow since W29.

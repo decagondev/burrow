@@ -1,0 +1,78 @@
+.Dd December 30, 2026
+.Dt GETXATTR 2
+.Os
+.Sh NAME
+.Nm getxattr ,
+.Nm lgetxattr ,
+.Nm fgetxattr
+.Nd read an extended attribute
+.Sh SYNOPSIS
+.In sys/xattr.h
+.Ft ssize_t
+.Fn getxattr "const char *path" "const char *name" "void *value" "size_t size"
+.Ft ssize_t
+.Fn lgetxattr "const char *path" "const char *name" "void *value" "size_t size"
+.Ft ssize_t
+.Fn fgetxattr "int fd" "const char *name" "void *value" "size_t size"
+.Sh DESCRIPTION
+An extended attribute is a named value kept with a file.
+.Fn getxattr
+copies the value of
+.Fa name
+into
+.Fa value .
+With a
+.Fa size
+of 0 it only tells how long it is.
+.Fn lgetxattr
+reads a symbolic link's own.
+.Pp
+The part of the name before the first dot decides who may do what:
+.Bl -tag -width "security."
+.It Sy user.\&
+For programs' own use, on regular files and directories.
+Reading needs leave to read the file, and changing leave to write it.
+In a sticky directory's case only its owner may change them.
+.It Sy security.\&
+Anyone may read these.
+Changing
+.Sy security.capability ,
+a program's capabilities, needs
+.Dv CAP_SETFCAP ,
+and the others need
+.Dv CAP_SYS_ADMIN .
+.It Sy trusted.\&
+Only for
+.Dv CAP_SYS_ADMIN .
+.El
+.Pp
+Files in memory and on ext2, ext3 and ext4 have them.
+.Sh RETURN VALUES
+The value's length, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The file may not be read.
+.It Bq Er ENODATA
+The file has no such attribute, or the caller may not know.
+.It Bq Er EOPNOTSUPP
+The file system has none, or the name's first part is another,
+such as
+.Sy system.\& .
+.It Bq Er ERANGE
+The value does not fit in
+.Fa size
+bytes, or the name is empty or longer than 255 bytes.
+.El
+.Sh SEE ALSO
+.Xr listxattr 2 ,
+.Xr removexattr 2 ,
+.Xr setxattr 2
+.Sh STANDARDS
+As on Linux, without access control lists.
+.Sh HISTORY
+In Burrow since W41.

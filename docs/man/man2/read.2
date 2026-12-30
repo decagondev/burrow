@@ -1,0 +1,116 @@
+.Dd December 30, 2026
+.Dt READ 2
+.Os
+.Sh NAME
+.Nm read ,
+.Nm readv ,
+.Nm pread ,
+.Nm preadv ,
+.Nm preadv2
+.Nd read from a file
+.Sh SYNOPSIS
+.In unistd.h
+.In sys/uio.h
+.Ft ssize_t
+.Fn read "int fd" "void *buf" "size_t count"
+.Ft ssize_t
+.Fn readv "int fd" "const struct iovec *iov" "int iovcnt"
+.Ft ssize_t
+.Fn pread "int fd" "void *buf" "size_t count" "off_t offset"
+.Ft ssize_t
+.Fn preadv "int fd" "const struct iovec *iov" "int iovcnt" "off_t offset"
+.Ft ssize_t
+.Fn preadv2 "int fd" "const struct iovec *iov" "int iovcnt" "off_t offset" "int flags"
+.Sh DESCRIPTION
+.Fn read
+moves up to
+.Fa count
+bytes from
+.Fa fd
+into
+.Fa buf .
+.Fn readv
+fills several buffers in turn, at most 1024 of them.
+.Pp
+A regular file is read at the descriptor's offset, which moves on.
+.Fn read
+stops short of
+.Fa count
+only at the file's end.
+A pipe, a socket, a terminal or a device gives what it has, and the call waits
+while it has nothing, unless
+.Dv O_NONBLOCK
+is set.
+.Pp
+.Fn pread
+and
+.Fn preadv
+read at
+.Fa offset
+and leave the descriptor's own where it is.
+With an
+.Fa offset
+of \-1
+.Fn preadv2
+is
+.Fn readv .
+Its
+.Fa flags
+are accepted and change nothing:
+.Dv RWF_HIPRI ,
+.Dv RWF_DSYNC ,
+.Dv RWF_SYNC ,
+.Dv RWF_APPEND
+and
+.Dv RWF_NOAPPEND .
+.Pp
+The calls that take an
+.Vt iovec
+move at most 1 MiB at once and then return a short count.
+.Sh RETURN VALUES
+The number of bytes read, 0 at the end of the file, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+Nothing is there yet, and
+.Dv O_NONBLOCK
+is set.
+.It Bq Er EBADF
+.Fa fd
+is not open for reading.
+.It Bq Er EINVAL
+.Fa iovcnt
+is over 1024, or
+.Fa offset
+is negative.
+.It Bq Er EIO
+A process in the background reads its terminal and cannot be stopped.
+.It Bq Er EISDIR
+.Fa fd
+is a directory; see
+.Xr getdents 2 .
+.It Bq Er EOPNOTSUPP
+.Fn preadv2
+was given another flag, such as
+.Dv RWF_NOWAIT .
+.It Bq Er ESPIPE
+.Fn pread
+or
+.Fn preadv
+on a pipe, a socket or a terminal.
+.El
+.Sh SEE ALSO
+.Xr lseek 2 ,
+.Xr open 2 ,
+.Xr poll 2 ,
+.Xr write 2
+.Sh STANDARDS
+Linux moves up to 2 GiB with one
+.Vt iovec
+call.
+.Sh HISTORY
+In Burrow since W9;
+.Fn preadv2
+since W52.

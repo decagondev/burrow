@@ -1,0 +1,72 @@
+.Dd December 30, 2026
+.Dt FALLOCATE 2
+.Os
+.Sh NAME
+.Nm fallocate
+.Nd get a file's space beforehand, or give some back
+.Sh SYNOPSIS
+.In fcntl.h
+.Ft int
+.Fn fallocate "int fd" "int mode" "off_t offset" "off_t len"
+.Sh DESCRIPTION
+With a
+.Fa mode
+of 0 the file becomes at least
+.Fa offset
++
+.Fa len
+bytes long.
+With
+.Dv FALLOC_FL_KEEP_SIZE
+nothing happens on a disk.
+.Pp
+On a file of
+.Xr memfd_create 2
+or
+.Pa /dev/shm
+both modes give the range its memory at once, so that writing there later cannot
+fail.
+.Dv FALLOC_FL_PUNCH_HOLE
+with
+.Dv FALLOC_FL_KEEP_SIZE
+makes the range read as zeros, through every descriptor and mapping.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open for writing.
+.It Bq Er EFBIG
+The file would be too long.
+.It Bq Er EINVAL
+.Fa offset
+is negative, or
+.Fa len
+is not positive.
+.It Bq Er ENODEV
+.Fa fd
+is neither a regular file nor a pipe.
+.It Bq Er ENOSPC
+There is no room.
+.It Bq Er EOPNOTSUPP
+Another
+.Fa mode ,
+or a hole in a file on a disk.
+.It Bq Er EPERM
+The file is sealed against the change.
+.It Bq Er ESPIPE
+.Fa fd
+is a pipe.
+.El
+.Sh SEE ALSO
+.Xr fcntl 2 ,
+.Xr memfd_create 2 ,
+.Xr truncate 2
+.Sh STANDARDS
+Linux reserves the blocks, so that a later write to a disk's file finds room,
+and has more modes.
+.Sh HISTORY
+In Burrow since W29.
+.Sh BUGS
+The memory of a hole is given back only with the whole file.

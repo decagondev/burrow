@@ -1,0 +1,48 @@
+.Dd December 30, 2026
+.Dt GETRANDOM 2
+.Os
+.Sh NAME
+.Nm getrandom
+.Nd random bytes
+.Sh SYNOPSIS
+.In sys/random.h
+.Ft ssize_t
+.Fn getrandom "void *buf" "size_t count" "unsigned int flags"
+.Sh DESCRIPTION
+.Fa buf
+is filled with
+.Fa count
+random bytes, at most 1 MiB in a call.
+The generator is seeded before the first program starts, so the call never
+waits.
+.Pp
+.Dv GRND_NONBLOCK ,
+.Dv GRND_RANDOM
+and
+.Dv GRND_INSECURE
+are accepted and change nothing.
+.Pp
+.Pa /dev/urandom
+and
+.Pa /dev/random
+read from the same generator.
+.Sh RETURN VALUES
+The number of bytes, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+A flag is unknown, or
+.Dv GRND_RANDOM
+and
+.Dv GRND_INSECURE
+came together.
+.El
+.Sh SEE ALSO
+.Xr open 2 ,
+.Xr read 2
+.Sh STANDARDS
+Linux gives more than 1 MiB in one call.
+.Sh HISTORY
+In Burrow since W14.

@@ -31,6 +31,12 @@ flowchart LR
 
 ## Open
 
+### BUG-0314: `/etc/net.conf` on the root is never read (open)
+- **Found:** 2026-12-30, W58-S06, by a reader of `net.conf(5)` with the code beside it.
+- **Symptom:** the kernel starts the network before it mounts the root, so it reads the initrd's copy. Changing the file on the disk does nothing, now or at the next start, and a real PC cannot be given a fixed address that lasts. `dns` lines are also not used with a fixed address: only a lease writes `/etc/resolv.conf`.
+- **Workaround:** `net=dhcp` when the image is made, or `ip` after each start. The page says so under BUGS.
+- **Next:** read the root's file once it is mounted and give the cards new addresses if it asks for others. The roots `mkroot.py` makes carry the initrd's file, whose 10.0.2.15 would then undo an image made for DHCP, so they must stop doing that first.
+
 ### BUG-0284: 86Box's Sound Blaster tones sometimes break up on one CPU
 - Found: 2026-12-23, W55-S04's suite (`86box-smoke`, one CPU). Older than W55: the DEVLOG has it failing alone on 4, 10, 11 and 12 December, each time put down to load.
 - Severity: minor (a short break in an emulator's sound).

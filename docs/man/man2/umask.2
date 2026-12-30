@@ -1,0 +1,28 @@
+.Dd December 30, 2026
+.Dt UMASK 2
+.Os
+.Sh NAME
+.Nm umask
+.Nd set which permissions new files lack
+.Sh SYNOPSIS
+.In sys/stat.h
+.Ft mode_t
+.Fn umask "mode_t mask"
+.Sh DESCRIPTION
+The permission bits in
+.Fa mask
+are taken off every file, directory and named pipe the process makes.
+Children inherit it, and
+.Xr execve 2
+keeps it.
+.Sh RETURN VALUES
+The mask before.
+The call cannot fail.
+.Sh SEE ALSO
+.Xr chmod 2 ,
+.Xr mkdir 2 ,
+.Xr open 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

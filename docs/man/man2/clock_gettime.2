@@ -1,0 +1,65 @@
+.Dd December 30, 2026
+.Dt CLOCK_GETTIME 2
+.Os
+.Sh NAME
+.Nm clock_gettime ,
+.Nm clock_getres ,
+.Nm clock_settime
+.Nd the clocks
+.Sh SYNOPSIS
+.In time.h
+.Ft int
+.Fn clock_gettime "clockid_t clock" "struct timespec *tp"
+.Ft int
+.Fn clock_getres "clockid_t clock" "struct timespec *res"
+.Ft int
+.Fn clock_settime "clockid_t clock" "const struct timespec *tp"
+.Sh DESCRIPTION
+.Fn clock_gettime
+reads a clock, in seconds and nanoseconds.
+.Bl -tag -width Ds
+.It Dv CLOCK_REALTIME , CLOCK_REALTIME_COARSE , CLOCK_TAI
+The time since the start of 1970 in UTC.
+.It Dv CLOCK_MONOTONIC , CLOCK_MONOTONIC_RAW , CLOCK_MONOTONIC_COARSE , \
+CLOCK_BOOTTIME
+The time since the computer started.
+It never goes back.
+.It Dv CLOCK_PROCESS_CPUTIME_ID , CLOCK_THREAD_CPUTIME_ID
+The processor time the process or the thread has used.
+.Fn clock_getcpuclockid
+gives the clock of another process.
+.El
+.Pp
+The C library reads the clocks but the last two without entering the kernel.
+.Pp
+.Fn clock_getres
+gives the smallest step, 1 nanosecond for every clock.
+.Pp
+.Fn clock_settime
+sets
+.Dv CLOCK_REALTIME
+and needs
+.Dv CAP_SYS_TIME .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+There is no such clock, it cannot be set, or the time is not valid.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_TIME .
+.El
+.Sh SEE ALSO
+.Xr adjtimex 2 ,
+.Xr getrusage 2 ,
+.Xr gettimeofday 2 ,
+.Xr nanosleep 2 ,
+.Xr timer_create 2
+.Sh STANDARDS
+On Linux
+.Dv CLOCK_TAI
+is ahead of UTC by the leap seconds once they are known, and the coarse clocks
+move with the timer.
+.Sh HISTORY
+In Burrow since W9; the processor clocks since W29, setting since W37.

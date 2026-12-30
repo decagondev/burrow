@@ -1,0 +1,58 @@
+.\" fb.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt FB 4
+.Os
+.Sh NAME
+.Nm fb
+.Nd the screen as memory
+.Sh SYNOPSIS
+.In linux/fb.h
+.Pp
+.Pa /dev/fb0
+.Sh DESCRIPTION
+The screen's pixels, in the mode the firmware set.
+A program opens
+.Pa /dev/fb0 ,
+asks for its size and form, and maps it with
+.Xr mmap 2
+and
+.Dv MAP_SHARED ;
+what it writes there shows at once.
+.Xr read 2
+gives nothing and
+.Xr write 2
+fails.
+.Pp
+While a program has it open the console draws nothing, and draws itself again
+when the last one closes it.
+.Pp
+The requests of
+.Xr ioctl 2 :
+.Bl -tag -width FBIOGET_VSCREENINFO
+.It Dv FBIOGET_VSCREENINFO
+A
+.Vt struct fb_var_screeninfo :
+width, height, bits of a pixel, and where the colours are in it.
+.It Dv FBIOGET_FSCREENINFO
+A
+.Vt struct fb_fix_screeninfo :
+how many bytes a line takes, which may be more than its pixels, and how many
+all.
+.It Dv FBIOPUT_VSCREENINFO , FBIOPAN_DISPLAY
+Accepted if they ask for what is there.
+The mode cannot be changed.
+.It Dv FBIOGETCMAP , FBIOPUTCMAP , FBIOBLANK
+Accepted; they change nothing.
+.El
+.Sh FILES
+Root and the group
+.Li video
+may open it.
+.Sh SEE ALSO
+.Xr mmap 2 ,
+.Xr input 4 ,
+.Xr tty 4
+.Sh STANDARDS
+Linux's framebuffer device, for one mode.
+.Sh HISTORY
+In Burrow since W11.

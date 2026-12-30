@@ -1,0 +1,66 @@
+.Dd December 30, 2026
+.Dt ADJTIMEX 2
+.Os
+.Sh NAME
+.Nm adjtimex ,
+.Nm clock_adjtime
+.Nd tune the clock
+.Sh SYNOPSIS
+.In sys/timex.h
+.Ft int
+.Fn adjtimex "struct timex *buf"
+.Ft int
+.Fn clock_adjtime "clockid_t clock" "struct timex *buf"
+.Sh DESCRIPTION
+A program that keeps the clock right over the network, such as
+.Sy ntpd ,
+uses this call.
+.Fa buf
+always gets the state of the clock, and with
+.Fa modes
+0 nothing else happens.
+Otherwise
+.Fa modes
+says which fields to set:
+.Bl -tag -width Ds
+.It Dv ADJ_OFFSET , ADJ_OFFSET_SINGLESHOT , ADJ_SETOFFSET
+Move the clock by this much, at once.
+.It Dv ADJ_FREQUENCY , ADJ_MAXERROR , ADJ_ESTERROR , ADJ_STATUS , \
+ADJ_TIMECONST , ADJ_TAI , ADJ_MICRO , ADJ_NANO
+Kept, and given back.
+.El
+.Pp
+.Fa clock
+must be
+.Dv CLOCK_REALTIME .
+Setting needs
+.Dv CAP_SYS_TIME .
+.Sh RETURN VALUES
+The state:
+.Dv TIME_OK ,
+or
+.Dv TIME_ERROR
+until a program has said that the clock is right.
+On failure \-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The clock is another, or a value is not valid.
+.Dv ADJ_TICK
+can only be what it is, 10000.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_TIME .
+.El
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr gettimeofday 2
+.Sh STANDARDS
+Linux moves the clock slowly with
+.Dv ADJ_OFFSET ,
+and lets it run faster or slower with
+.Dv ADJ_FREQUENCY .
+.Sh HISTORY
+In Burrow since W50.

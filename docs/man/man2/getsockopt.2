@@ -1,0 +1,156 @@
+.Dd December 30, 2026
+.Dt GETSOCKOPT 2
+.Os
+.Sh NAME
+.Nm getsockopt ,
+.Nm setsockopt
+.Nd settings of a socket
+.Sh SYNOPSIS
+.In sys/socket.h
+.In netinet/in.h
+.In netinet/tcp.h
+.Ft int
+.Fo getsockopt
+.Fa "int fd"
+.Fa "int level"
+.Fa "int option"
+.Fa "void *value"
+.Fa "socklen_t *length"
+.Fc
+.Ft int
+.Fo setsockopt
+.Fa "int fd"
+.Fa "int level"
+.Fa "int option"
+.Fa "const void *value"
+.Fa "socklen_t length"
+.Fc
+.Sh DESCRIPTION
+An option is an
+.Vt int
+unless something else is said.
+.Ss SOL_SOCKET
+.Bl -tag -width Ds
+.It Dv SO_TYPE , SO_DOMAIN , SO_PROTOCOL , SO_ACCEPTCONN
+What the socket is, and whether it listens.
+Only read.
+.It Dv SO_ERROR
+The error that waits, which reading clears.
+.It Dv SO_RCVBUF , SO_SNDBUF
+The room for what has come and what goes.
+The value read is twice the value set.
+.It Dv SO_REUSEADDR , SO_REUSEPORT
+Bind to a port that was used a moment ago, or together with others.
+.It Dv SO_KEEPALIVE
+Ask the other side now and then whether it is there.
+.It Dv SO_BROADCAST
+Allow messages to everyone.
+.It Dv SO_LINGER
+A
+.Vt struct linger .
+With a time of 0,
+.Xr close 2
+drops a TCP connection.
+.It Dv SO_OOBINLINE
+Urgent data comes in line; kept, since it always does.
+.It Dv SO_RCVTIMEO , SO_SNDTIMEO
+A
+.Vt struct timeval :
+how long a call waits at most.
+.Dv AF_NETLINK
+sockets take them without effect.
+.It Dv SO_PASSCRED
+Each message says who sent it.
+.Dv AF_UNIX
+only.
+.It Dv SO_PEERCRED
+A
+.Vt struct ucred :
+who connected.
+.Dv AF_UNIX
+only, and only read.
+.El
+.Ss IPPROTO_TCP
+.Bl -tag -width Ds
+.It Dv TCP_NODELAY
+Send small pieces at once.
+.It Dv TCP_KEEPIDLE , TCP_KEEPINTVL , TCP_KEEPCNT
+The times and tries of
+.Dv SO_KEEPALIVE .
+.It Dv TCP_USER_TIMEOUT
+Milliseconds until a connection that gets no answers is given up.
+.It Dv TCP_MAXSEG
+The longest piece sent.
+.It Dv TCP_INFO
+A
+.Vt struct tcp_info
+with the state, the times and the window.
+.It Dv TCP_QUICKACK , TCP_FASTOPEN , TCP_FASTOPEN_CONNECT
+Kept, the last two without effect.
+.El
+.Ss IPPROTO_IP
+.Bl -tag -width Ds
+.It Dv IP_TTL , IP_TOS
+Fields of each packet.
+.It Dv IP_MTU_DISCOVER
+Whether packets may be cut up on the way.
+.It Dv IP_PKTINFO
+Each message says where it came in.
+.It Dv IP_RECVERR
+Errors of the network wait for
+.Dv MSG_ERRQUEUE .
+.It Dv IP_ADD_MEMBERSHIP , IP_DROP_MEMBERSHIP
+Join and leave a multicast group;
+.Dv MCAST_JOIN_GROUP
+and
+.Dv MCAST_LEAVE_GROUP
+do the same.
+.It Dv IP_MULTICAST_IF , IP_MULTICAST_TTL , IP_MULTICAST_LOOP , \
+IP_MULTICAST_ALL
+How messages to groups go out and come in.
+.It Dv IP_OPTIONS
+Kept, and not sent.
+.El
+.Ss IPPROTO_IPV6
+.Dv IPV6_V6ONLY
+keeps IPv4 out.
+.Dv IPV6_UNICAST_HOPS , IPV6_TCLASS , IPV6_MTU_DISCOVER , \
+IPV6_RECVPKTINFO , IPV6_RECVHOPLIMIT , IPV6_RECVTCLASS , IPV6_RECVERR ,
+and the options for groups do what those for IPv4 do.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EADDRINUSE
+The socket is in the group.
+.It Bq Er EADDRNOTAVAIL
+.Dv IP_MULTICAST_IF
+names an address the computer does not have, or the socket is not in the
+group it is to leave.
+.It Bq Er EDOM
+A time has 1000000 microseconds or more.
+.It Bq Er EINVAL
+.Fa length
+is too short, or the option cannot have the value.
+.It Bq Er ENODEV
+There is no such interface.
+.It Bq Er ENOPROTOOPT
+The socket does not have the option.
+.Dv AF_NETLINK
+sockets take any at
+.Dv SOL_SOCKET
+and
+.Dv SOL_NETLINK ,
+most without effect.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.El
+.Sh SEE ALSO
+.Xr recvfrom 2 ,
+.Xr sendto 2 ,
+.Xr socket 2
+.Sh STANDARDS
+Linux has many more options.
+.Sh HISTORY
+In Burrow since W14, the network since W17.

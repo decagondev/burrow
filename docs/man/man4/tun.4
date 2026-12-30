@@ -1,0 +1,42 @@
+.\" tun.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt TUN 4
+.Os
+.Sh NAME
+.Nm tun
+.Nd a network card that is a program
+.Sh SYNOPSIS
+.In linux/if_tun.h
+.Pp
+.Pa /dev/net/tun
+.Sh DESCRIPTION
+A program opens
+.Pa /dev/net/tun
+and names a card with the request
+.Dv TUNSETIFF ,
+which needs
+.Dv CAP_NET_ADMIN .
+What the network sends through that card the program then reads, a packet at a
+time, and what it writes arrives as if from outside.
+WireGuard and the networks of a user's containers are made this way.
+.Pp
+With
+.Dv IFF_TUN
+packets are IP packets; with
+.Dv IFF_TAP
+they have Ethernet's header.
+.Dv IFF_NO_PI
+leaves out the four bytes otherwise put before each, and
+.Dv IFF_VNET_HDR
+puts a header for the work a card may do before them.
+.Pp
+The card is in the network namespace of the process that opened the file, and
+goes when that is closed.
+.Sh SEE ALSO
+.Xr ioctl 2 ,
+.Xr unshare 2 ,
+.Xr networking 7
+.Sh STANDARDS
+As on Linux, without cards that stay and without several queues.
+.Sh HISTORY
+In Burrow since W41.

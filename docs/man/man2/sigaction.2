@@ -1,0 +1,149 @@
+.Dd December 30, 2026
+.Dt SIGACTION 2
+.Os
+.Sh NAME
+.Nm sigaction
+.Nd say what a signal does
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn sigaction "int sig" "const struct sigaction *new" "struct sigaction *old"
+.Sh DESCRIPTION
+.Fa old
+gets what
+.Fa sig
+does now, and
+.Fa new
+sets it, for the whole process.
+Either may be
+.Dv NULL .
+.Pp
+.Fa sa_handler
+is a function,
+.Dv SIG_IGN
+to ignore the signal, or
+.Dv SIG_DFL
+for what it does by itself: end the process, stop it for
+.Dv SIGSTOP ,
+.Dv SIGTSTP ,
+.Dv SIGTTIN
+and
+.Dv SIGTTOU ,
+let it go on for
+.Dv SIGCONT ,
+or nothing for
+.Dv SIGCHLD ,
+.Dv SIGURG
+and
+.Dv SIGWINCH .
+.Dv SIGKILL
+and
+.Dv SIGSTOP
+cannot be changed.
+.Pp
+While a handler runs, its signal and those in
+.Fa sa_mask
+wait.
+.Fa sa_flags
+may have:
+.Bl -tag -width SA_NOCLDSTOP
+.It Dv SA_SIGINFO
+The handler is
+.Fa sa_sigaction ,
+and is told who sent the signal and what the registers were.
+.It Dv SA_RESTART
+A call that the signal interrupts starts again; see
+.Xr intro 2 .
+.It Dv SA_NODEFER
+The signal itself does not wait while the handler runs.
+.It Dv SA_RESETHAND
+The signal goes back to
+.Dv SIG_DFL
+before the handler runs.
+.It Dv SA_ONSTACK
+The handler runs on the stack set with
+.Xr sigaltstack 2 .
+.It Dv SA_NOCLDSTOP
+No
+.Dv SIGCHLD
+when a child stops or goes on.
+.It Dv SA_NOCLDWAIT
+Children leave no status; see
+.Xr wait4 2 .
+.El
+.Pp
+There are 64 signals.
+Those from
+.Dv SIGRTMIN
+to
+.Dv SIGRTMAX
+have no meaning of their own.
+.Pp
+A handler may call only functions that are safe there, which leaves out
+.Fn printf
+and
+.Fn malloc .
+Most set a flag, or write a byte to a pipe.
+.Pp
+A signal is taken when the thread comes back from a system call, or at the next
+tick of the clock if it is computing.
+One sent to a process is taken by the first thread that does not block it.
+.Sh RETURN VALUES
+.Rv -std
+.Sh EXAMPLES
+Stop at the next round when
+.Ic Ctrl-C
+is pressed:
+.Bd -literal -offset indent
+#include <signal.h>
+
+static volatile sig_atomic_t stop;
+
+static void
+on_int(int sig)
+{
+	stop = 1;
+}
+
+int
+main(void)
+{
+	struct sigaction act = { .sa_handler = on_int };
+
+	sigaction(SIGINT, &act, NULL);
+	while (!stop)
+		pause();
+	return 0;
+}
+.Ed
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+There is no such signal, or
+.Fa new
+is for
+.Dv SIGKILL
+or
+.Dv SIGSTOP .
+.El
+.Sh SEE ALSO
+.Xr kill 2 ,
+.Xr sigaltstack 2 ,
+.Xr signalfd 2 ,
+.Xr sigprocmask 2
+.Sh STANDARDS
+On Linux the signals from
+.Dv SIGRTMIN
+on are queued.
+.Sh HISTORY
+In Burrow since W10.
+.Sh BUGS
+A signal that is sent again while it waits is taken once, also from
+.Dv SIGRTMIN
+on.
+The example can miss a
+.Ic Ctrl-C
+that comes just before
+.Fn pause ;
+.Xr sigsuspend 2
+shows how not to.

@@ -1,0 +1,87 @@
+.Dd December 30, 2026
+.Dt RENAME 2
+.Os
+.Sh NAME
+.Nm rename ,
+.Nm renameat ,
+.Nm renameat2
+.Nd change a file's name
+.Sh SYNOPSIS
+.In stdio.h
+.In fcntl.h
+.Ft int
+.Fn rename "const char *from" "const char *to"
+.Ft int
+.Fn renameat "int fromfd" "const char *from" "int tofd" "const char *to"
+.Ft int
+.Fn renameat2 "int fromfd" "const char *from" "int tofd" "const char *to" "unsigned flags"
+.Sh DESCRIPTION
+The file
+.Fa from
+is called
+.Fa to
+afterwards.
+A file that had that name is replaced in one step: whoever opens
+.Fa to
+finds the old one or the new one, never nothing.
+Both must be directories, or neither, and a directory that is replaced must be
+empty.
+A symbolic link is renamed itself.
+.Pp
+A file already open stays open.
+The caller needs what
+.Xr unlink 2
+needs, in both directories.
+.Pp
+With
+.Dv RENAME_NOREPLACE ,
+.Fn renameat2
+fails if
+.Fa to
+exists.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+One of the directories may not be written.
+.It Bq Er EEXIST
+.Dv RENAME_NOREPLACE
+was given, and
+.Fa to
+exists.
+.It Bq Er EINVAL
+.Fa flags
+has another bit, or a directory would go below itself.
+.It Bq Er EISDIR
+.Fa to
+is a directory and
+.Fa from
+is not.
+.It Bq Er ENOTDIR
+.Fa from
+is a directory and
+.Fa to
+is not.
+.It Bq Er ENOTEMPTY
+.Fa to
+is a directory with entries.
+.It Bq Er EPERM
+A sticky directory's rule forbids it, or a file is append-only or
+immutable.
+.It Bq Er EXDEV
+The names are in different mounts.
+.El
+.Sh SEE ALSO
+.Xr fsync 2 ,
+.Xr link 2 ,
+.Xr unlink 2
+.Sh STANDARDS
+Linux also has
+.Dv RENAME_EXCHANGE
+and
+.Dv RENAME_WHITEOUT .
+.Sh HISTORY
+In Burrow since W13.

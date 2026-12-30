@@ -1,0 +1,63 @@
+.Dd December 30, 2026
+.Dt SIGNALFD 2
+.Os
+.Sh NAME
+.Nm signalfd
+.Nd read signals from a descriptor
+.Sh SYNOPSIS
+.In sys/signalfd.h
+.Ft int
+.Fn signalfd "int fd" "const sigset_t *mask" "int flags"
+.Sh DESCRIPTION
+.Fn signalfd
+makes a file from which the signals in
+.Fa mask
+are read, instead of a handler running for them.
+Block them first with
+.Xr sigprocmask 2 .
+.Pp
+Each read gives as many
+.Vt "struct signalfd_siginfo" ,
+of 128 bytes, as are there and fit, the lowest signal first.
+It waits while none is pending.
+.Pp
+If
+.Fa fd
+is a signalfd rather than \-1, its mask is replaced.
+.Fa flags
+holds
+.Dv SFD_CLOEXEC
+and
+.Dv SFD_NONBLOCK .
+.Dv SIGKILL
+and
+.Dv SIGSTOP
+cannot be read.
+.Sh RETURN VALUES
+The descriptor, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+.Fa fd
+is not a signalfd, or
+.Fa flags
+has another bit.
+A read of fewer than 128 bytes gives this too.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.El
+.Sh SEE ALSO
+.Xr poll 2 ,
+.Xr sigaction 2 ,
+.Xr sigprocmask 2
+.Sh STANDARDS
+On Linux a read gives the signals of the thread that reads; here, those of the
+process and of the thread that made the file.
+.Sh HISTORY
+In Burrow since W41.

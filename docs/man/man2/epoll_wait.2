@@ -1,0 +1,61 @@
+.Dd December 30, 2026
+.Dt EPOLL_WAIT 2
+.Os
+.Sh NAME
+.Nm epoll_wait ,
+.Nm epoll_pwait
+.Nd wait for the descriptors of an epoll file
+.Sh SYNOPSIS
+.In sys/epoll.h
+.Ft int
+.Fn epoll_wait "int epfd" "struct epoll_event *events" "int max" "int timeout"
+.Ft int
+.Fn epoll_pwait "int epfd" "struct epoll_event *events" "int max" "int timeout" "const sigset_t *mask"
+.Sh DESCRIPTION
+.Fn epoll_wait
+waits until a descriptor on the list of
+.Fa epfd
+is ready, or
+.Fa timeout
+milliseconds have passed.
+A negative
+.Fa timeout
+waits for ever, and 0 not at all.
+It fills
+.Fa events
+with up to
+.Fa max
+of the ready ones.
+.Pp
+.Fn epoll_pwait
+has the signal mask
+.Fa mask
+while it waits, unless that is
+.Dv NULL .
+.Sh RETURN VALUES
+The number of events, 0 if the time ran out, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa epfd
+is not open.
+.It Bq Er EINTR
+A signal arrived.
+.Dv SA_RESTART
+does not help.
+.It Bq Er EINVAL
+.Fa epfd
+is not an epoll file, or
+.Fa max
+is not positive.
+.El
+.Sh SEE ALSO
+.Xr epoll_create 2 ,
+.Xr epoll_ctl 2 ,
+.Xr poll 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W12.

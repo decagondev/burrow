@@ -1,0 +1,87 @@
+.\" networking.7 - written for Burrow.
+.Dd December 30, 2026
+.Dt NETWORKING 7
+.Os
+.Sh NAME
+.Nm networking
+.Nd how Burrow is on the network
+.Sh DESCRIPTION
+Each network card is
+.Li eth0 ,
+.Li eth1
+and so on, and
+.Li lo
+is the computer itself.
+A card asks the network for its address by DHCP.
+Only
+.Li eth0
+does not, unless the image was made with the word
+.Li net=dhcp
+or a line in
+.Xr net.conf 5
+for it: its address is the one QEMU's network wants.
+A card or a phone plugged in by USB joins when it comes and leaves when it is
+pulled out; a card in the computer is preferred while it has a link.
+.Pp
+.Ic ip addr
+and
+.Ic ip route
+show what is so, and change it until the next start.
+.Ic net
+on the console does without a shell; see
+.Xr console 8 .
+.Ss Names
+Programs look in
+.Pa /etc/hosts
+and then ask the servers in
+.Pa /etc/resolv.conf ,
+which the kernel writes after DHCP.
+.Ss Programs
+.Bl -tag -width "curl, wget" -compact
+.It Ic ping , nslookup
+see whether a computer or a name is there
+.It Ic curl , wget
+fetch things.
+Only
+.Ic curl
+checks who the server is
+.It Ic dbclient , scp
+reach other computers by ssh
+.It Ic nft
+shows and sets the packet filter
+.El
+.Ss Reaching this computer
+.Xr svc 8
+starts an ssh server, and a web server for
+.Pa /var/www ,
+if their programs are there.
+No packet filter is set at first.
+.Ss WireGuard
+Put the file from your provider or server in
+.Pa /etc/wireguard ,
+readable only by root.
+.Bd -literal -offset indent
+wg-quick up home
+wg show
+wg-quick down home
+.Ed
+.Pp
+for
+.Pa /etc/wireguard/home.conf .
+A
+.Dq latest handshake
+means that it works.
+If the tunnel ends, traffic goes the usual way again; nothing stops it.
+.Sh SEE ALSO
+.Xr burrow_nat 2 ,
+.Xr socket 2 ,
+.Xr tun 4 ,
+.Xr net.conf 5 ,
+.Xr console 8
+.Sh STANDARDS
+Sockets, netlink and the packet filter are as on Linux.
+There are no wireless cards, and no packet sockets, so
+.Ic tcpdump
+does not work.
+.Sh HISTORY
+In Burrow since W17.

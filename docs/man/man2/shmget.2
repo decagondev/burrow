@@ -1,0 +1,71 @@
+.Dd December 30, 2026
+.Dt SHMGET 2
+.Os
+.Sh NAME
+.Nm shmget
+.Nd find or make a segment of shared memory
+.Sh SYNOPSIS
+.In sys/shm.h
+.Ft int
+.Fn shmget "key_t key" "size_t size" "int flags"
+.Sh DESCRIPTION
+A segment is memory that several processes attach with
+.Xr shmat 2 .
+.Fa key
+is a number they agree on.
+If there is no such segment and
+.Fa flags
+has
+.Dv IPC_CREAT ,
+one of
+.Fa size
+bytes is made, up to 4 GiB, with the lowest nine bits of
+.Fa flags
+as its mode.
+With
+.Dv IPC_EXCL
+too, one that is there already is an error.
+The key
+.Dv IPC_PRIVATE
+always makes a new one.
+.Pp
+Segments are the IPC namespace's.
+One stays until
+.Xr shmctl 2
+removes it.
+.Pp
+Newer programs share memory with
+.Xr memfd_create 2
+or
+.Fn shm_open .
+.Sh RETURN VALUES
+The number of the segment, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The mode does not allow the caller what
+.Fa flags
+asks.
+.It Bq Er EEXIST
+The segment exists and
+.Dv IPC_EXCL
+was given.
+.It Bq Er EINVAL
+.Fa size
+is 0 or over 4 GiB, or more than the segment has.
+.It Bq Er ENOENT
+There is no such segment and
+.Dv IPC_CREAT
+was not given.
+.El
+.Sh SEE ALSO
+.Xr memfd_create 2 ,
+.Xr shmat 2 ,
+.Xr shmctl 2
+.Sh STANDARDS
+Linux has flags for large pages, and limits in
+.Pa /proc/sys/kernel .
+.Sh HISTORY
+In Burrow since W18.

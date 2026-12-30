@@ -1,0 +1,39 @@
+.Dd December 30, 2026
+.Dt SET_TID_ADDRESS 2
+.Os
+.Sh NAME
+.Nm set_tid_address
+.Nd say which word to clear when the thread ends
+.Sh SYNOPSIS
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_set_tid_address "int *address"
+.Sh DESCRIPTION
+When the calling thread ends, the kernel stores 0 at
+.Fa address
+and wakes one waiter of a
+.Xr futex 2
+there.
+That is how
+.Fn pthread_join
+learns of it.
+.Xr clone 2
+with
+.Dv CLONE_CHILD_CLEARTID
+does the same for a new thread.
+.Xr execve 2
+forgets the address.
+.Pp
+The C library calls this when a program starts.
+.Sh RETURN VALUES
+The number of the calling thread.
+The call does not fail.
+.Sh SEE ALSO
+.Xr clone 2 ,
+.Xr futex 2 ,
+.Xr set_robust_list 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W12.

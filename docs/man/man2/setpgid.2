@@ -1,0 +1,73 @@
+.Dd December 30, 2026
+.Dt SETPGID 2
+.Os
+.Sh NAME
+.Nm setpgid ,
+.Nm getpgid ,
+.Nm getpgrp
+.Nd process groups
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn setpgid "pid_t pid" "pid_t pgid"
+.Ft pid_t
+.Fn getpgid "pid_t pid"
+.Ft pid_t
+.Fn getpgrp void
+.Sh DESCRIPTION
+A process group is what a shell calls a job: the processes that get a signal
+together.
+Its number is that of the process that started it.
+.Pp
+.Fn setpgid
+puts process
+.Fa pid ,
+which is the caller or a child of its, in group
+.Fa pgid .
+The group must be in the same session.
+A
+.Fa pid
+of 0 is the caller, and a
+.Fa pgid
+of 0 a new group with the number
+.Fa pid .
+.Pp
+.Fn getpgid
+gives the group of any process, 0 again being the caller, and
+.Fn getpgrp
+the caller's.
+.Pp
+The terminal has one group in the foreground, set with
+.Fn tcsetpgrp .
+It gets the signals of the keys, and only it may read; see
+.Xr ioctl 2 .
+.Sh RETURN VALUES
+.Fn setpgid
+returns 0, the others a group, and both \-1 with
+.Va errno
+set on failure.
+.Fn getpgrp
+does not fail.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa pgid
+is negative.
+.It Bq Er EPERM
+The process leads a session or is in another, or the session has no group
+.Fa pgid .
+.It Bq Er ESRCH
+There is no such process, or it is neither the caller nor its child.
+.El
+.Sh SEE ALSO
+.Xr kill 2 ,
+.Xr setsid 2 ,
+.Xr wait4 2
+.Sh STANDARDS
+Linux refuses with
+.Er EACCES
+to move a child that has called
+.Xr execve 2 ;
+Burrow moves it.
+.Sh HISTORY
+In Burrow since W10.

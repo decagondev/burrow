@@ -1,0 +1,60 @@
+.Dd December 30, 2026
+.Dt TRUNCATE 2
+.Os
+.Sh NAME
+.Nm truncate ,
+.Nm ftruncate
+.Nd set a file's length
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn truncate "const char *path" "off_t length"
+.Ft int
+.Fn ftruncate "int fd" "off_t length"
+.Sh DESCRIPTION
+The file is
+.Fa length
+bytes long afterwards.
+What was past that is gone, and what is new reads as zeros.
+The offset of
+.Fa fd
+stays where it was.
+.Pp
+A process that maps the file and touches a page past the new end gets
+.Dv SIGBUS .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The file may not be written.
+.It Bq Er EBADF
+.Fa fd
+is not open for writing.
+.It Bq Er EFBIG
+.Fa length
+is over
+.Dv RLIMIT_FSIZE ,
+which also sends
+.Dv SIGXFSZ ,
+or over what the file system keeps.
+.It Bq Er EINVAL
+.Fa length
+is negative, or
+.Fa fd
+is not a regular file.
+.It Bq Er EISDIR
+.Fa path
+is a directory.
+.It Bq Er EPERM
+The file is append-only, immutable, or sealed against the change.
+.El
+.Sh SEE ALSO
+.Xr fallocate 2 ,
+.Xr open 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W13.

@@ -104,6 +104,7 @@ rm -rf "$OUT/usr/include" && mkdir -p "$OUT/usr/include"
 (cd "$SYSROOT/include" && find . -path ./linux -prune -o -path ./asm -prune -o -path ./asm-generic -prune \
    -o -path ./c++ -prune -o -path ./mtd -prune -o -path ./drm -prune -o -path ./rdma -prune -o -path ./sound -prune \
    -o -path ./video -prune -o -path ./xen -prune -o -path ./scsi -prune -o -print | cpio -pdm --quiet "$OUT/usr/include")
+cp -R "$ROOT/user/include/burrow" "$OUT/usr/include/" # W58-S05: Burrow's own calls
 for f in crt1.o crti.o crtn.o libc.a libm.a libpthread.a libdl.a librt.a; do cp "$SYSROOT/lib/$f" "$OUT/usr/lib/"; done
 mkdir -p "$OUT/usr/share/burrow"
 cp "$ROOT/user/tcc/"*.c "$OUT/usr/share/burrow/"

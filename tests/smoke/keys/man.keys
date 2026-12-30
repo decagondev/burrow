@@ -37,6 +37,9 @@ wait man-smoke: whatis man.conf(5) - configuration file for man
 type stat -c %G /dev/vda | sed 's/^/man-smo''ke: disk group /'
 key ret
 wait man-smoke: disk group disk
+type man svc.conf | grep -c 'landlock_tcp' | sed 's/^/man-smo''ke: section 5: /'
+key ret
+wait man-smoke: section 5:
 type man no-such-page; echo man-smo''ke: missing status $?
 key ret
 wait man-smoke: missing status

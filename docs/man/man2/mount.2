@@ -1,0 +1,105 @@
+.Dd December 30, 2026
+.Dt MOUNT 2
+.Os
+.Sh NAME
+.Nm mount
+.Nd attach a file system
+.Sh SYNOPSIS
+.In sys/mount.h
+.Ft int
+.Fn mount "const char *source" "const char *target" "const char *type" "unsigned long flags" "const void *data"
+.Sh DESCRIPTION
+What
+.Fn mount
+does depends on
+.Fa flags .
+The first of these that is there decides:
+.Bl -tag -width "MS_REMOUNT"
+.It Dv MS_REMOUNT
+Give the mount at
+.Fa target
+other flags.
+.It Dv MS_BIND
+Show the directory or file
+.Fa source
+at
+.Fa target
+too; with
+.Dv MS_REC
+the mounts below it as well.
+.It Dv MS_SHARED , MS_SLAVE , MS_PRIVATE , MS_UNBINDABLE
+Say whether mounts made below
+.Fa target
+show in its copies, and those made in the copies here; with
+.Dv MS_REC
+for the mounts below it too.
+.El
+.Pp
+Without any of them the file system
+.Fa source
+of the given
+.Fa type
+appears at the directory
+.Fa target ,
+and hides what was there.
+.Pa /proc/filesystems
+lists the types.
+.Fa data
+holds options, separated by commas, that depend on the type.
+.Pp
+.Fa flags
+may add
+.Dv MS_RDONLY
+.Pq nothing can be written ,
+.Dv MS_NOSUID
+.Pq set-user-id bits do not count ,
+.Dv MS_NODEV
+.Pq devices do not open
+and
+.Dv MS_NOEXEC
+.Pq programs do not run .
+A bind mount ignores them, and needs a second call with
+.Dv MS_REMOUNT .
+.Pp
+The caller needs
+.Dv CAP_SYS_ADMIN
+in the user namespace that owns its mount namespace.
+In a user namespace of its own it can mount only
+.Sy tmpfs , proc , sysfs , devpts , mqueue , overlay
+and
+.Sy cgroup2 .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa target
+is not a mount and
+.Fa flags
+want one, more than one of the four kinds of sharing was given,
+.Dv MS_MOVE
+was asked for, or the file system does not take
+.Fa source
+or
+.Fa data .
+.It Bq Er ENODEV
+Burrow has no such
+.Fa type .
+.It Bq Er ENOTDIR
+A directory was to go on something else, or the other way round.
+.It Bq Er EPERM
+The caller may not mount this.
+.El
+.Sh SEE ALSO
+.Xr mount_setattr 2 ,
+.Xr pivot_root 2 ,
+.Xr umount 2 ,
+.Xr unshare 2
+.Sh STANDARDS
+Linux also moves a mount
+.Pq Dv MS_MOVE
+and has flags for access times and for writing at once.
+.Sh HISTORY
+In Burrow since W39.

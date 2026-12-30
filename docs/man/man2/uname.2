@@ -1,0 +1,46 @@
+.Dd December 30, 2026
+.Dt UNAME 2
+.Os
+.Sh NAME
+.Nm uname
+.Nd the name and version of the system
+.Sh SYNOPSIS
+.In sys/utsname.h
+.Ft int
+.Fn uname "struct utsname *buf"
+.Sh DESCRIPTION
+The fields of
+.Fa buf
+are strings:
+.Bl -tag -width domainname
+.It Fa sysname
+.Dq Burrow .
+.It Fa nodename
+The name of the computer, as
+.Xr sethostname 2
+set it.
+.It Fa release
+.Dq 0.58 :
+0 and the number of the newest wave, a round of Burrow's development.
+.It Fa version
+.Dq #1 W58
+and the commit the kernel was built from.
+.It Fa machine
+.Dq x86_64 .
+.It Fa domainname
+The NIS domain, or
+.Dq (none) .
+.El
+.Sh RETURN VALUES
+.Rv -std
+.Sh SEE ALSO
+.Xr sethostname 2 ,
+.Xr sysinfo 2
+.Sh STANDARDS
+A program that compares
+.Fa sysname
+with
+.Dq Linux
+will not find it.
+.Sh HISTORY
+In Burrow since W10.

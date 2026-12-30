@@ -1,0 +1,105 @@
+.\" etc.5 - written for Burrow.
+.Dd December 30, 2026
+.Dt ETC 5
+.Os
+.Sh NAME
+.Nm etc
+.Nd the files in /etc
+.Sh DESCRIPTION
+.Bl -tag -width "ld-musl-x86_64.path"
+.It Pa audit/
+rules and settings of the audit system:
+.Xr audit.rules 5 ,
+.Xr auditshipd.conf 5 .
+.Pa audit/verifier.pub
+is the key its log is sealed for; see
+.Xr audit 7
+.It Pa burrow-apk.conf
+settings of
+.Xr burrow-apk 1 ,
+if they are not to be the usual ones
+.It Pa cups/
+printers; see
+.Xr printing 8
+.It Pa dropbear/
+the ssh server's own keys
+.It Pa group , passwd , shadow
+groups, users and their passwords.
+.Ic adduser ,
+.Ic addgroup
+and
+.Ic passwd
+change them
+.It Pa hostname
+the computer's name, read when it starts
+.It Pa hosts
+names of computers that are looked up here first
+.It Pa ld-musl-x86_64.path
+where programs find their shared libraries, a directory on each line
+.It Pa locale.conf
+.Li LANG= Ns Ar language ,
+such as
+.Li pt_PT.UTF-8 ;
+.Li C.UTF-8
+without this file
+.It Pa localtime , timezone
+the time zone; see
+.Xr tzset 8
+.It Pa logrotate.conf , logrotate.d/
+which logs are cut and how many are kept
+.It Pa machine-id
+a random number that tells this disk from others
+.It Pa man.conf
+where
+.Xr man 1
+looks for pages
+.It Pa motd
+what is shown after a login
+.It Pa net.conf
+addresses; see
+.Xr net.conf 5 ,
+which tells why changing it here is of no use
+.It Pa ntp.conf
+.Li server Ar host ,
+a line each: with this file the clock is kept right by the network
+.It Pa os-release
+which version of Burrow this is
+.It Pa profile
+what a login shell runs first.
+It puts the programs of the disks in
+.Pa /opt
+in
+.Ev PATH
+.It Pa protocols , services
+numbers of protocols and ports by name
+.It Pa remote-desktop/
+settings of
+.Xr remote-desktop 8
+.It Pa resolv.conf
+servers of names
+.It Pa seccomp/
+profiles of system calls, for
+.Xr svc.conf 5
+and containers
+.It Pa shells
+the shells a user may choose
+.It Pa subuid , subgid
+which other numbers a user's containers may use:
+.Ar user : Ns Ar first : Ns Ar count
+.It Pa svc/
+services; see
+.Xr svc.conf 5
+.It Pa vconsole.conf
+.Li KEYMAP= Ns Ar layout ,
+such as
+.Li de :
+a name from
+.Pa /usr/share/keymaps ;
+the US layout without this file
+.It Pa wireguard/
+tunnels; see
+.Xr networking 7
+.El
+.Sh SEE ALSO
+.Xr burrow 7 ,
+.Xr kargs 7

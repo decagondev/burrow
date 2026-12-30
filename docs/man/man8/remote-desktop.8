@@ -1,0 +1,73 @@
+.\" remote-desktop.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt REMOTE-DESKTOP 8
+.Os
+.Sh NAME
+.Nm remote-desktop
+.Nd let another machine use this desktop
+.Sh SYNOPSIS
+.Nm remote-desktop
+.Cm on
+.Op Fl Fl headless Op Ar width Ns x Ns Ar height
+.Op Ar user
+.Nm remote-desktop
+.Cm off | password | status
+.Nm remote-desktop
+.Cm vnc on | off
+.Sh DESCRIPTION
+.Bl -tag -width Ds
+.It Cm on
+Let machines connect by RDP, to port 3389, as
+.Ar user ,
+or the one of the last time, or
+.Li burrow
+if none is named.
+It cannot be root.
+They see the screen that
+.Ic startx
+shows.
+.Nm
+asks for a password that is only for this, of 8 characters or more, unless there
+is one from before.
+.Pp
+With
+.Fl Fl headless
+there is a desktop of its own, for a computer without a screen; 1280x800 unless
+another size is given.
+.It Cm off
+Stop it.
+.It Cm password
+Set another password.
+.It Cm status
+Show what runs, and the thumbprint of the certificate, to compare with the one
+the other machine shows.
+.It Cm vnc on , vnc off
+Have a VNC server too.
+It answers only this computer, on port 5900, for use through ssh.
+Its password is made here and shown, and
+.Cm status
+shows it again.
+.El
+.Pp
+Only root may use
+.Nm ,
+which sets up services of
+.Xr svc 8 ,
+so it is on after the next start too.
+On an image without the word
+.Li svc
+in
+.Xr kargs 7
+it lasts only until the machine is restarted, and the command says so.
+The program is on the disk
+.Pa /opt/emu .
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/remote-desktop
+its settings, and the password in a form that only checks one
+.El
+.Sh SEE ALSO
+.Xr networking 7 ,
+.Xr svc 8
+.Sh HISTORY
+In Burrow since W56.

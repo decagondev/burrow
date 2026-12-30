@@ -1,0 +1,66 @@
+.Dd December 30, 2026
+.Dt SEMGET 2
+.Os
+.Sh NAME
+.Nm semget
+.Nd find or make a set of semaphores
+.Sh SYNOPSIS
+.In sys/sem.h
+.Ft int
+.Fn semget "key_t key" "int count" "int flags"
+.Sh DESCRIPTION
+A semaphore is a number that
+.Xr semop 2
+moves up and down, and that a process can wait for.
+.Fa key
+is a number the processes agree on.
+If there is no such set and
+.Fa flags
+has
+.Dv IPC_CREAT ,
+one of
+.Fa count
+semaphores is made, up to 32000, all 0, with the lowest nine bits of
+.Fa flags
+as its mode.
+With
+.Dv IPC_EXCL
+too, one that is there already is an error.
+The key
+.Dv IPC_PRIVATE
+always makes a new one.
+.Pp
+Sets are the IPC namespace's.
+One stays until
+.Xr semctl 2
+removes it.
+.Sh RETURN VALUES
+The number of the set, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The mode does not allow the caller what
+.Fa flags
+asks.
+.It Bq Er EEXIST
+The set exists and
+.Dv IPC_EXCL
+was given.
+.It Bq Er EINVAL
+.Fa count
+is over 32000, or 0 for a new set, or more than the set has.
+.It Bq Er ENOENT
+There is no such set and
+.Dv IPC_CREAT
+was not given.
+.El
+.Sh SEE ALSO
+.Xr futex 2 ,
+.Xr semctl 2 ,
+.Xr semop 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W23.

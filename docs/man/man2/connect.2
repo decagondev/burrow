@@ -1,0 +1,94 @@
+.Dd December 30, 2026
+.Dt CONNECT 2
+.Os
+.Sh NAME
+.Nm connect
+.Nd connect a socket
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn connect "int fd" "const struct sockaddr *addr" "socklen_t length"
+.Sh DESCRIPTION
+A stream socket is connected to the one that listens at
+.Fa addr .
+The caller waits until the other side answers.
+With
+.Dv O_NONBLOCK
+the call fails with
+.Er EINPROGRESS ;
+.Xr poll 2
+finds the socket writable when it is settled, and
+.Dv SO_ERROR
+says how; see
+.Xr getsockopt 2 .
+.Pp
+For a datagram socket,
+.Fa addr
+is only where messages go that name no address, and whose messages are taken.
+.Pp
+With the family
+.Dv AF_UNSPEC
+the connection is undone; not for a stream socket of
+.Dv AF_UNIX .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+For
+.Dv AF_UNIX
+also those of a path, in
+.Xr intro 2 .
+.Bl -tag -width Er
+.It Bq Er EACCES
+The caller may not write to the socket's file, or a rule of Landlock forbids the
+port.
+.It Bq Er EAFNOSUPPORT
+A socket of the network got an address of another domain.
+.It Bq Er EAGAIN
+An
+.Dv AF_UNIX
+socket's queue is full, and
+.Fa fd
+has
+.Dv O_NONBLOCK
+or
+.Dv SO_SNDTIMEO
+has passed.
+.It Bq Er EALREADY
+The socket is being connected.
+.It Bq Er ECONNREFUSED
+Nobody listens there.
+.It Bq Er EHOSTUNREACH
+The computer cannot be reached.
+.It Bq Er EINPROGRESS
+See above; also when
+.Dv SO_SNDTIMEO
+has passed.
+.It Bq Er EINVAL
+.Fa length
+does not fit the address, the socket listens, or an
+.Dv AF_UNIX
+socket got an address of another domain.
+.It Bq Er EISCONN
+The socket is connected.
+.It Bq Er ENETUNREACH
+There is no route to the address.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.It Bq Er EPERM
+The abstract name is outside the caller's Landlock scope.
+.It Bq Er EPROTOTYPE
+The socket there is of another type.
+.It Bq Er ETIMEDOUT
+The other side did not answer.
+.El
+.Sh SEE ALSO
+.Xr accept 2 ,
+.Xr bind 2 ,
+.Xr getpeername 2 ,
+.Xr shutdown 2 ,
+.Xr socket 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14, the network since W17.

@@ -1,0 +1,41 @@
+.Dd December 30, 2026
+.Dt SETHOSTNAME 2
+.Os
+.Sh NAME
+.Nm sethostname ,
+.Nm setdomainname
+.Nd name the computer
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn sethostname "const char *name" "size_t len"
+.Ft int
+.Fn setdomainname "const char *name" "size_t len"
+.Sh DESCRIPTION
+The name is
+.Fa len
+bytes, at most 64, and need not end with a zero byte.
+.Xr uname 2
+and
+.Fn gethostname
+give it back.
+It is that of the caller's UTS namespace, and lasts until the computer goes
+off; the one it starts with is in
+.Pa /etc/hostname .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The name is too long.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_ADMIN .
+.El
+.Sh SEE ALSO
+.Xr uname 2 ,
+.Xr unshare 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W17.

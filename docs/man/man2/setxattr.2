@@ -1,0 +1,71 @@
+.Dd December 30, 2026
+.Dt SETXATTR 2
+.Os
+.Sh NAME
+.Nm setxattr ,
+.Nm lsetxattr ,
+.Nm fsetxattr
+.Nd set an extended attribute
+.Sh SYNOPSIS
+.In sys/xattr.h
+.Ft int
+.Fn setxattr "const char *path" "const char *name" "const void *value" "size_t size" "int flags"
+.Ft int
+.Fn lsetxattr "const char *path" "const char *name" "const void *value" "size_t size" "int flags"
+.Ft int
+.Fn fsetxattr "int fd" "const char *name" "const void *value" "size_t size" "int flags"
+.Sh DESCRIPTION
+The attribute
+.Fa name
+gets the
+.Fa size
+bytes at
+.Fa value .
+With
+.Dv XATTR_CREATE
+it must be new, and with
+.Dv XATTR_REPLACE
+it must be there.
+.Fn lsetxattr
+sets a symbolic link's own.
+.Xr getxattr 2
+says which names there are, and who may change them.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er E2BIG
+The value is longer than 64 KiB.
+.It Bq Er EACCES
+The file may not be written.
+.It Bq Er EEXIST
+.Dv XATTR_CREATE
+was given, and the attribute is there.
+.It Bq Er EINVAL
+.Fa flags
+has another bit.
+.It Bq Er ENODATA
+.Dv XATTR_REPLACE
+was given, and the attribute is not there.
+.It Bq Er ENOSPC
+The file's attributes do not fit in the room the disk keeps for
+them.
+.It Bq Er EOPNOTSUPP
+The file system has none, or the name's first part is another.
+.It Bq Er EPERM
+The caller may not set this one, the file is append-only or immutable,
+or a
+.Sy user.\&
+attribute was meant for something other than a regular file or a directory.
+.It Bq Er ERANGE
+The name is empty or longer than 255 bytes.
+.El
+.Sh SEE ALSO
+.Xr getxattr 2 ,
+.Xr removexattr 2
+.Sh STANDARDS
+As on Linux, without access control lists.
+.Sh HISTORY
+In Burrow since W41.

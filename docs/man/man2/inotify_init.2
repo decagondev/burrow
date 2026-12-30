@@ -1,0 +1,132 @@
+.Dd December 30, 2026
+.Dt INOTIFY_INIT 2
+.Os
+.Sh NAME
+.Nm inotify_init ,
+.Nm inotify_init1 ,
+.Nm inotify_add_watch ,
+.Nm inotify_rm_watch
+.Nd learn what happens to files
+.Sh SYNOPSIS
+.In sys/inotify.h
+.Ft int
+.Fn inotify_init void
+.Ft int
+.Fn inotify_init1 "int flags"
+.Ft int
+.Fn inotify_add_watch "int fd" "const char *path" "uint32_t mask"
+.Ft int
+.Fn inotify_rm_watch "int fd" "int wd"
+.Sh DESCRIPTION
+.Fn inotify_init1
+makes a file from which events are read.
+.Fa flags
+holds
+.Dv IN_CLOEXEC
+and
+.Dv IN_NONBLOCK .
+.Pp
+.Fn inotify_add_watch
+asks for the events in
+.Fa mask
+about
+.Fa path ,
+and if that is a directory, about the files in it
+.Pq but not in directories below .
+It returns the watch's number.
+The caller must be allowed to read
+.Fa path .
+A second call for the same file changes its mask.
+.Bl -tag -width "IN_CLOSE_WRITE"
+.It Dv IN_ACCESS , IN_MODIFY , IN_OPEN
+Read, written or cut, opened.
+.It Dv IN_CLOSE_WRITE , IN_CLOSE_NOWRITE
+Closed, after it could be written or not.
+.It Dv IN_ATTRIB
+Its mode, owner, times, links or attributes changed.
+.It Dv IN_CREATE , IN_DELETE
+A name was made or removed in the directory.
+.It Dv IN_MOVED_FROM , IN_MOVED_TO
+A name left or came.
+Both events of one
+.Xr rename 2
+have the same
+.Va cookie .
+.It Dv IN_DELETE_SELF , IN_MOVE_SELF
+The watched file itself went or moved.
+.El
+.Pp
+The mask may also hold:
+.Bl -tag -width "IN_CLOSE_WRITE"
+.It Dv IN_ONLYDIR
+Fail if it is not a directory.
+.It Dv IN_DONT_FOLLOW
+Watch a symbolic link itself.
+.It Dv IN_ONESHOT
+Give one event, and end the watch.
+.It Dv IN_MASK_ADD
+Add to the mask there is.
+.It Dv IN_MASK_CREATE
+Fail if there is a watch already.
+.El
+.Pp
+.Xr read 2
+gives as many
+.Vt "struct inotify_event"
+as fit, each with the name it is about, and waits while there is none.
+.Dv IN_ISDIR
+marks an event about a directory, and
+.Dv IN_IGNORED
+the end of a watch.
+At most 16384 events are kept; one with
+.Dv IN_Q_OVERFLOW
+then says that some are missing.
+.Pp
+.Fn inotify_rm_watch
+ends the watch
+.Fa wd .
+.Sh RETURN VALUES
+The new descriptor, the watch's number or 0; or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+.Fa path
+may not be read.
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EEXIST
+.Dv IN_MASK_CREATE
+was given, and there is a watch.
+.It Bq Er EINVAL
+.Fa fd
+is not an inotify file,
+.Fa wd
+is not one of its watches, or
+.Fa mask
+has no event or an unknown bit.
+A read too small for the next event gives this too.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.It Bq Er ENOTDIR
+.Dv IN_ONLYDIR
+was given, and
+.Fa path
+is not a directory.
+.El
+.Sh SEE ALSO
+.Xr poll 2 ,
+.Xr stat 2
+.Sh STANDARDS
+As on Linux, but for what BUGS says.
+.Sh HISTORY
+In Burrow since W31.
+.Sh BUGS
+A watch is on a path: what happens through another hard link is not seen.
+.Dv IN_UNMOUNT
+is never sent.

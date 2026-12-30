@@ -1,0 +1,52 @@
+.Dd December 30, 2026
+.Dt FSYNC 2
+.Os
+.Sh NAME
+.Nm fsync ,
+.Nm fdatasync
+.Nd write a file through to the disk
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn fsync "int fd"
+.Ft int
+.Fn fdatasync "int fd"
+.Sh DESCRIPTION
+When
+.Fn fsync
+returns 0, everything written to the file is on the disk, through whichever
+descriptor, and so is its name if it is new.
+.Fn fdatasync
+does the same.
+.Pp
+On ext3 and ext4 this is one commit of the file system's journal, which callers
+that wait for the same one share.
+The file is then whole after a power cut.
+Without it a write reaches the disk within about 5 seconds.
+.Pp
+A disk that ignores requests to empty its cache breaks this promise.
+The kernel's log names the ones that say so.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EIO
+The disk failed, now or since the last call.
+After a failed commit the file system is read-only.
+.It Bq Er ENOSPC
+The disk is full.
+.El
+.Sh SEE ALSO
+.Xr sync 2 ,
+.Xr write 2
+.Sh STANDARDS
+On Linux
+.Fn fdatasync
+may leave out times and the like, and
+.Fn fsync
+does not promise a new file's name.
+.Sh HISTORY
+In Burrow since W13.

@@ -1,0 +1,117 @@
+.\" audit.7 - written for Burrow.
+.Dd December 30, 2026
+.Dt AUDIT 7
+.Os
+.Sh NAME
+.Nm audit
+.Nd the security record
+.Sh DESCRIPTION
+Burrow's kernel writes down what happens to its security: who logged in, who was
+refused, and any system call that a rule asks for.
+The record is on the disk, nobody can change it without its being seen, and it
+can be copied to another machine as it grows.
+.Ss What is recorded without any setup
+A login, a failed one, a
+.Ic su
+and a new password; the start and the end of the machine; every change to the
+rules; and changes to a file's append-only and immutable flags.
+Refusals by
+.Xr pledge 2 ,
+.Xr unveil 2
+and Landlock, memory that may not be both written and run, and programs that a
+.Xr seccomp 2
+filter ends are recorded too.
+.Li auditctl -e 0
+stops all of it.
+System calls are recorded once a rule asks, with
+.Xr auditctl 8
+or, from the start, with
+.Xr audit.rules 5 .
+.Ss A record
+Each is a line of JSON.
+.Bl -tag -width "chain, prev, mac"
+.It Li time , type , seq
+When, what kind, and its number since the start.
+.It Li subj
+Who: process, user and group numbers, the program, the terminal, and
+.Li jail
+for a process in a jail or a container.
+.Li auid
+is who logged in, which stays the same after
+.Ic su .
+.It Li syscall , args , result , success
+For a system call: its number, first arguments and result, with
+.Li path ,
+.Li saddr
+or
+.Li argv
+if it named a file, an address or a program;
+.Li key
+is that of the rule that asked, and
+.Li denied
+is there if a rule refused it.
+.It Li msg
+What a program wrote itself, such as a login.
+.It Li chain , prev , mac
+What ties it to the line before.
+.El
+.Ss Nobody can change it unseen
+.Pa audit.log
+can only be added to, even by root.
+Every line carries a checksum that needs a key, and the key moves on every 256
+lines and is forgotten behind.
+So whoever takes over the machine cannot alter what was written before.
+.Pp
+The first key of each start is sealed for whoever checks the log: make a pair of
+keys with
+.Ic auditverify -genkey Ar private public
+on another machine, keep the private one there, and put the public one in
+.Pa /etc/audit/verifier.pub .
+Without it the first key is in the log itself: a damaged line still shows, a
+clever rewrite does not, and the kernel says so at each start.
+.Ic auditverify
+is made with Burrow and runs on the machine it is made on.
+Given copies of the files it names the first line that is wrong, and why:
+.Pp
+.Dl auditverify -key private audit.log.1 audit.log
+.Ss When the disk is full
+The word
+.Li audit=
+of
+.Xr kargs 7
+says what is to happen when a record cannot be written: go on and count what is
+lost, wait, or stop the machine.
+.Sh FILES
+.Bl -tag -width "/etc/audit/verifier.pub" -compact
+.It Pa /var/log/audit/audit.log
+the record; older parts are
+.Pa audit.log.1
+to
+.Pa audit.log.4
+.It Pa /etc/audit/audit.rules
+rules from the start
+.It Pa /etc/audit/verifier.pub
+the key the log is sealed for
+.El
+.Sh EXAMPLES
+Who is refused a file, and what was found:
+.Bd -literal -offset indent
+auditctl -a always,exit -F arch=b64 -S openat -F exit=-EACCES -k refused
+grep refused /var/log/audit/audit.log
+.Ed
+.Sh SEE ALSO
+.Xr pledge 2 ,
+.Xr audit 4 ,
+.Xr audit.rules 5 ,
+.Xr auditctl 8 ,
+.Xr auditshipd 8
+.Sh STANDARDS
+The rules are written as for Linux's
+.Ic auditctl .
+The record is Burrow's own, and Linux's
+.Ic auditd
+and
+.Ic ausearch
+do not run here.
+.Sh HISTORY
+In Burrow since W37.

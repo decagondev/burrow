@@ -1,0 +1,92 @@
+.\" sandboxing.7 - written for Burrow.
+.Dd December 30, 2026
+.Dt SANDBOXING 7
+.Os
+.Sh NAME
+.Nm sandboxing
+.Nd programs that can do less
+.Sh DESCRIPTION
+A program that is taken over by an attacker can do what it was allowed to do.
+Burrow has several ways to allow little.
+Each only takes rights away, holds for the children too, and cannot be undone.
+But a program started with
+.Xr execve 2
+is free of its caller's
+.Xr pledge 2 ,
+unless that said what holds for it, and of its
+.Xr unveil 2 ;
+the others hold there too.
+.Ss In a program of one's own
+.Bl -tag -width Ds
+.It Xr pledge 2
+Say in words what the program will still do, such as
+.Dq stdio rpath .
+Anything else ends it, or fails if
+.Dq error
+is among the words.
+This is the first thing to reach for.
+.It Xr unveil 2
+Name the files it may still see.
+.El
+.Ss Around a program that is as it is
+.Bl -tag -width Ds
+.It Xr svc 8
+starts a service with only what its file allows; see
+.Xr svc.conf 5 .
+.It Xr jail 8
+runs a program where there is nothing else to see.
+.El
+.Ss The pieces
+.Bl -tag -width Ds
+.It Xr capget 2
+Root's power is split into 41 capabilities.
+A program that needs one, such as opening port 80, need not have the others.
+.It Xr seccomp 2
+A filter for system calls.
+.Pa /etc/seccomp/docker-default.json
+is one that most programs can live with.
+.It Xr landlock_create_ruleset 2
+Rules for files, and for TCP ports.
+.It Xr prctl 2
+.Dv PR_SET_NO_NEW_PRIVS :
+set-user-ID programs no longer give anything.
+.It Xr getrlimit 2
+Limits on files, memory and processes.
+.El
+.Ss What is always on
+Programs, their stacks and libraries are at other addresses each time.
+No memory may be written and run at once, unless the program's file asks for it;
+see
+.Xr mmap 2 .
+The words
+.Li norandmaps
+and
+.Li wx=
+of
+.Xr kargs 7
+change that, for tests.
+.Ss Refusals are recorded
+See
+.Xr audit 7 .
+If a program under
+.Xr pledge 2
+ends with
+.Dv SIGABRT ,
+the last record in
+.Pa /var/log/audit/audit.log
+names the promise that was missing.
+.Sh SEE ALSO
+.Xr pledge 2 ,
+.Xr unveil 2 ,
+.Xr svc.conf 5 ,
+.Xr audit 7 ,
+.Xr jails 7
+.Sh STANDARDS
+.Xr pledge 2
+and
+.Xr unveil 2
+are from
+.Ox ,
+the pieces from Linux.
+.Sh HISTORY
+In Burrow since W38.

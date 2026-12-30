@@ -1,0 +1,43 @@
+.Dd December 30, 2026
+.Dt LISTEN 2
+.Os
+.Sh NAME
+.Nm listen
+.Nd wait for connections
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn listen "int fd" "int backlog"
+.Sh DESCRIPTION
+Connections to the socket, a
+.Dv SOCK_STREAM
+or
+.Dv SOCK_SEQPACKET
+one with an address from
+.Xr bind 2 ,
+are taken from now on.
+They queue until
+.Xr accept 2
+fetches them.
+.Fa backlog
+is how many may wait, at most 4096.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The socket has no address, or is connected.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.It Bq Er EOPNOTSUPP
+The socket is of a type that has no connections.
+.El
+.Sh SEE ALSO
+.Xr accept 2 ,
+.Xr bind 2 ,
+.Xr connect 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

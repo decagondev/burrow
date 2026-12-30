@@ -1,0 +1,70 @@
+.Dd December 30, 2026
+.Dt PROCESS_VM_READV 2
+.Os
+.Sh NAME
+.Nm process_vm_readv ,
+.Nm process_vm_writev
+.Nd copy memory from or to another process
+.Sh SYNOPSIS
+.In sys/uio.h
+.Ft ssize_t
+.Fo process_vm_readv
+.Fa "pid_t pid"
+.Fa "const struct iovec *local"
+.Fa "unsigned long nlocal"
+.Fa "const struct iovec *remote"
+.Fa "unsigned long nremote"
+.Fa "unsigned long flags"
+.Fc
+.Ft ssize_t
+.Fo process_vm_writev
+.Fa "pid_t pid"
+.Fa "const struct iovec *local"
+.Fa "unsigned long nlocal"
+.Fa "const struct iovec *remote"
+.Fa "unsigned long nremote"
+.Fa "unsigned long flags"
+.Fc
+.Sh DESCRIPTION
+.Fn process_vm_readv
+copies the pieces of
+.Fa remote ,
+in the memory of process
+.Fa pid ,
+into the pieces of
+.Fa local ,
+in the caller's.
+.Fn process_vm_writev
+copies the other way.
+Each piece is filled before the next.
+The process does not stop, and may change the memory meanwhile.
+.Pp
+The caller must be allowed to trace the process; see
+.Xr ptrace 2 .
+A page the process itself may not write is not written.
+.Fa flags
+is 0.
+.Sh RETURN VALUES
+The bytes copied, or \-1 with
+.Va errno
+set.
+The count is short if a page could not be read or written.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+The first page could not be read or written.
+.It Bq Er EINVAL
+.Fa flags
+is not 0, or there are over 1024 pieces on one side.
+.It Bq Er EPERM
+The caller may not trace the process.
+.It Bq Er ESRCH
+There is no such process.
+.El
+.Sh SEE ALSO
+.Xr ptrace 2 ,
+.Xr readv 2
+.Sh STANDARDS
+As on Linux, but one call copies at most 1 MiB.
+.Sh HISTORY
+In Burrow since W35.

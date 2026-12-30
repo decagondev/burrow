@@ -1,0 +1,93 @@
+.Dd December 30, 2026
+.Dt GETRLIMIT 2
+.Os
+.Sh NAME
+.Nm getrlimit ,
+.Nm setrlimit ,
+.Nm prlimit
+.Nd limits on what a process may use
+.Sh SYNOPSIS
+.In sys/resource.h
+.Ft int
+.Fn getrlimit "int resource" "struct rlimit *old"
+.Ft int
+.Fn setrlimit "int resource" "const struct rlimit *new"
+.Ft int
+.Fo prlimit
+.Fa "pid_t pid"
+.Fa "int resource"
+.Fa "const struct rlimit *new"
+.Fa "struct rlimit *old"
+.Fc
+.Sh DESCRIPTION
+Each limit is a pair: the soft one is applied, and the process may move it up to
+the hard one.
+Raising a hard limit needs
+.Dv CAP_SYS_RESOURCE .
+Children inherit them all.
+.Pp
+.Fn prlimit
+reads, sets or does both for process
+.Fa pid ,
+0 being the caller.
+.Pp
+These are applied:
+.Bl -tag -width RLIMIT_MEMLOCK
+.It Dv RLIMIT_AS
+Bytes of address space.
+Past it
+.Xr mmap 2
+gives
+.Er ENOMEM .
+.It Dv RLIMIT_CORE
+Bytes of a core dump; 0 at first, so none is written.
+.It Dv RLIMIT_FSIZE
+Bytes of a file the process writes.
+Past it comes
+.Dv SIGXFSZ
+and
+.Er EFBIG .
+.It Dv RLIMIT_MEMLOCK
+Bytes locked with
+.Xr mlock 2 ;
+8 MiB at first.
+.It Dv RLIMIT_NOFILE
+Descriptors, one more than the highest number; 1024 at first, with a hard limit
+of 4096.
+It cannot go past
+.Pa /proc/sys/fs/nr_open .
+.It Dv RLIMIT_STACK
+The stack, always 8 MiB.
+.El
+.Pp
+The other ten are kept and reported, but not applied:
+.Dv RLIMIT_CPU , RLIMIT_DATA , RLIMIT_LOCKS , RLIMIT_MSGQUEUE , \
+RLIMIT_NICE , RLIMIT_NPROC , RLIMIT_RSS , RLIMIT_RTPRIO , RLIMIT_RTTIME
+and
+.Dv RLIMIT_SIGPENDING .
+To bound the memory, the processes or the processor time of a group of
+processes use a cgroup, under
+.Pa /sys/fs/cgroup .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa resource
+is unknown, or the soft limit is above the hard one.
+.It Bq Er EPERM
+The hard limit may not be raised, or the process is another user's.
+.It Bq Er ESRCH
+There is no such process.
+.El
+.Sh SEE ALSO
+.Xr getrusage 2 ,
+.Xr mlock 2 ,
+.Xr open 2
+.Sh STANDARDS
+Linux applies all sixteen but
+.Dv RLIMIT_LOCKS
+and
+.Dv RLIMIT_RSS .
+.Sh HISTORY
+In Burrow since W12.

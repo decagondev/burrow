@@ -1,0 +1,191 @@
+.Dd December 30, 2026
+.Dt MMAP 2
+.Os
+.Sh NAME
+.Nm mmap ,
+.Nm munmap
+.Nd map memory or a file
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft "void *"
+.Fo mmap
+.Fa "void *addr"
+.Fa "size_t length"
+.Fa "int prot"
+.Fa "int flags"
+.Fa "int fd"
+.Fa "off_t offset"
+.Fc
+.Ft int
+.Fn munmap "void *addr" "size_t length"
+.Sh DESCRIPTION
+.Fn mmap
+gives the process
+.Fa length
+bytes of address space, rounded up to pages of 4096 bytes, and returns where
+they are.
+They hold zeros with
+.Dv MAP_ANONYMOUS ,
+or else the bytes of
+.Fa fd
+from
+.Fa offset ,
+which is a multiple of the page size.
+The descriptor may be closed afterwards.
+.Pp
+A page gets its memory when it is first touched.
+If there is none left then, the process is killed.
+Touching a page of a file past the file's end gives
+.Dv SIGBUS .
+.Pp
+.Fa prot
+is
+.Dv PROT_NONE
+or any of
+.Dv PROT_READ ,
+.Dv PROT_WRITE
+and
+.Dv PROT_EXEC ;
+memory that can be written or executed can be read.
+.Pp
+.Fa flags
+has one of:
+.Bl -tag -width MAP_FIXED_NOREPLACE
+.It Dv MAP_PRIVATE
+Writes stay in this process.
+.It Dv MAP_SHARED
+Writes are seen by whoever else maps the same thing, by children, and by those
+who
+.Xr read 2
+the file, whose disk gets them with
+.Xr msync 2
+or later.
+.It Dv MAP_SHARED_VALIDATE
+As
+.Dv MAP_SHARED ,
+but unknown flags are refused.
+.El
+.Pp
+and may have:
+.Bl -tag -width MAP_FIXED_NOREPLACE
+.It Dv MAP_ANONYMOUS
+No file.
+.It Dv MAP_FIXED
+At
+.Fa addr
+exactly, in place of what is mapped there.
+.It Dv MAP_FIXED_NOREPLACE
+At
+.Fa addr
+exactly, or not at all.
+.It Dv MAP_32BIT
+Below 2 GiB.
+.El
+.Pp
+Without
+.Dv MAP_FIXED
+the mapping goes to
+.Fa addr
+if that is not
+.Dv NULL
+and the place is free, and else to a place of Burrow's choice.
+.Pp
+Framebuffers and other devices with memory can be mapped with
+.Dv MAP_SHARED .
+.Pp
+.Fn munmap
+takes away whatever is mapped in the range.
+That nothing was is no error.
+.Pp
+Memory may not be writable and executable at once.
+A program that generates code writes it first and then calls
+.Xr mprotect 2 .
+One that cannot may be let off by its owner, with
+.Dl setfattr -n user.pax.flags -v m Ar program
+and
+.Cm wx=off
+on the kernel's command line lets everyone off.
+.Sh RETURN VALUES
+.Fn mmap
+returns the address, or
+.Dv MAP_FAILED
+with
+.Va errno
+set.
+.Fn munmap
+returns 0, or \-1 with
+.Va errno
+set.
+.Sh EXAMPLES
+Memory for a table that will be filled little by little:
+.Bd -literal -offset indent
+#include <err.h>
+#include <sys/mman.h>
+
+char *table = mmap(NULL, 1UL << 30, PROT_READ | PROT_WRITE,
+    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+if (table == MAP_FAILED)
+	err(1, "mmap");
+.Ed
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+.Fa fd
+is not open for reading, or a shared mapping would be writable and
+.Fa fd
+is not open for both.
+Or the memory would be writable and executable at once.
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EEXIST
+.Dv MAP_FIXED_NOREPLACE
+was given and something is there.
+.It Bq Er EINVAL
+.Fa length
+is 0 or over 64 TiB, or
+.Fa addr
+or
+.Fa offset
+is not a multiple of the page size, or neither
+.Dv MAP_PRIVATE
+nor
+.Dv MAP_SHARED
+was given.
+.It Bq Er ENODEV
+.Fa fd
+is something that cannot be mapped, such as a pipe or a directory.
+.It Bq Er ENOMEM
+There is no room, or
+.Dv RLIMIT_AS
+does not allow it.
+.It Bq Er EOPNOTSUPP
+.Dv MAP_SHARED_VALIDATE
+came with an unknown flag, or with
+.Dv MAP_SYNC .
+.It Bq Er EPERM
+The mapping would be writable and
+.Fa fd
+is sealed against writes.
+.El
+.Sh SEE ALSO
+.Xr madvise 2 ,
+.Xr memfd_create 2 ,
+.Xr mprotect 2 ,
+.Xr mremap 2 ,
+.Xr msync 2
+.Sh STANDARDS
+Linux has more flags, most of them hints:
+.Dv MAP_POPULATE ,
+.Dv MAP_NORESERVE ,
+.Dv MAP_STACK
+and
+.Dv MAP_LOCKED
+are accepted and ignored here, and
+.Dv MAP_HUGETLB
+and
+.Dv MAP_GROWSDOWN
+give plain memory.
+Linux allows memory that is writable and executable.
+.Sh HISTORY
+In Burrow since W9, files since W14, shared ones since W43.

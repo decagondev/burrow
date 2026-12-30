@@ -1,0 +1,70 @@
+.Dd December 30, 2026
+.Dt CHMOD 2
+.Os
+.Sh NAME
+.Nm chmod ,
+.Nm fchmod ,
+.Nm fchmodat ,
+.Nm fchmodat2
+.Nd change permissions
+.Sh SYNOPSIS
+.In sys/stat.h
+.In fcntl.h
+.Ft int
+.Fn chmod "const char *path" "mode_t mode"
+.Ft int
+.Fn fchmod "int fd" "mode_t mode"
+.Ft int
+.Fn fchmodat "int dirfd" "const char *path" "mode_t mode" "int flags"
+.Ft long
+.Fn syscall SYS_fchmodat2 "int dirfd" "const char *path" "mode_t mode" "int flags"
+.Sh DESCRIPTION
+.Fa mode
+holds the nine permission bits and
+.Dv S_ISUID , S_ISGID
+and
+.Dv S_ISVTX .
+Only the file's owner and root may change them.
+If the owner is not in the file's group,
+.Dv S_ISGID
+is left out.
+.Pp
+.Fn fchmodat2
+takes
+.Dv AT_EMPTY_PATH ,
+with which an empty
+.Fa path
+means
+.Fa dirfd
+itself, and
+.Dv AT_SYMLINK_NOFOLLOW .
+On a pipe or a socket,
+.Fn fchmod
+does nothing.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa flags
+has another bit.
+.It Bq Er EOPNOTSUPP
+.Dv AT_SYMLINK_NOFOLLOW
+met a symbolic link, which has no permissions.
+.It Bq Er EPERM
+The caller does not own the file, the file is immutable, or its file
+system keeps no permissions.
+.El
+.Sh SEE ALSO
+.Xr access 2 ,
+.Xr chown 2 ,
+.Xr stat 2 ,
+.Xr umask 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W19;
+.Fn fchmodat2
+since W52.

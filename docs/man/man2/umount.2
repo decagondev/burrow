@@ -1,0 +1,61 @@
+.Dd December 30, 2026
+.Dt UMOUNT 2
+.Os
+.Sh NAME
+.Nm umount ,
+.Nm umount2
+.Nd detach a file system
+.Sh SYNOPSIS
+.In sys/mount.h
+.Ft int
+.Fn umount "const char *target"
+.Ft int
+.Fn umount2 "const char *target" "int flags"
+.Sh DESCRIPTION
+.Fn umount
+takes away the topmost mount at
+.Fa target ,
+after writing what it still holds back.
+.Pp
+.Fn umount2
+takes
+.Fa flags :
+.Bl -tag -width "UMOUNT_NOFOLLOW"
+.It Dv MNT_DETACH
+Take it away though it is in use.
+Files open there go on working.
+.It Dv UMOUNT_NOFOLLOW
+Do not follow a symbolic link.
+.It Dv MNT_FORCE
+Accepted, and changes nothing.
+.El
+.Pp
+The caller needs
+.Dv CAP_SYS_ADMIN ,
+as for
+.Xr mount 2 .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EBUSY
+A process has a file open there, its working or root directory, or its
+program, or it is the root of the file tree.
+.It Bq Er EINVAL
+.Fa target
+is not a mount, or
+.Fa flags
+has another bit.
+.It Bq Er EPERM
+The caller may not unmount.
+.El
+.Sh SEE ALSO
+.Xr mount 2 ,
+.Xr sync 2
+.Sh STANDARDS
+Linux also has
+.Dv MNT_EXPIRE .
+.Sh HISTORY
+In Burrow since W39.

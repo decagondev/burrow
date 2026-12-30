@@ -1,0 +1,52 @@
+.Dd December 30, 2026
+.Dt READAHEAD 2
+.Os
+.Sh NAME
+.Nm readahead ,
+.Nm posix_fadvise
+.Nd say how a file will be read
+.Sh SYNOPSIS
+.In fcntl.h
+.Ft ssize_t
+.Fn readahead "int fd" "off_t offset" "size_t count"
+.Ft int
+.Fn posix_fadvise "int fd" "off_t offset" "off_t len" "int advice"
+.Sh DESCRIPTION
+Both check what they are given and do nothing more: Burrow has nothing to
+tune.
+.Fa advice
+is one of
+.Dv POSIX_FADV_NORMAL , POSIX_FADV_RANDOM , POSIX_FADV_SEQUENTIAL ,
+.Dv POSIX_FADV_WILLNEED , POSIX_FADV_DONTNEED
+and
+.Dv POSIX_FADV_NOREUSE .
+.Sh RETURN VALUES
+.Fn readahead
+returns 0, or \-1 with
+.Va errno
+set.
+.Fn posix_fadvise
+returns 0 or the error's number.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open, or for
+.Fn readahead
+not open for reading.
+.It Bq Er EINVAL
+.Fa advice
+is not in the list, or
+.Fn readahead
+was given something other than a regular file.
+.It Bq Er ESPIPE
+.Fn posix_fadvise
+on a pipe or a socket.
+.El
+.Sh SEE ALSO
+.Xr madvise 2 ,
+.Xr read 2
+.Sh STANDARDS
+Linux reads ahead or drops pages as asked.
+.Sh HISTORY
+In Burrow since W16.

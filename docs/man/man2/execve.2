@@ -1,0 +1,103 @@
+.Dd December 30, 2026
+.Dt EXECVE 2
+.Os
+.Sh NAME
+.Nm execve ,
+.Nm execveat
+.Nd run another program in this process
+.Sh SYNOPSIS
+.In unistd.h
+.In fcntl.h
+.In sys/syscall.h
+.Ft int
+.Fn execve "const char *path" "char *const argv[]" "char *const envp[]"
+.Ft long
+.Fn syscall SYS_execveat dirfd path argv envp flags
+.Sh DESCRIPTION
+The program at
+.Fa path
+replaces the caller, which keeps its number, its open descriptors except those
+marked close-on-exec, its ids, limits and working directory.
+It gets
+.Fa argv
+and
+.Fa envp ,
+two arrays of strings that end with
+.Dv NULL .
+.Pp
+Signals that were ignored stay ignored; those with a handler go back to the
+default.
+Other threads end.
+The memory, shared memory attached with
+.Xr shmat 2 ,
+timers of
+.Xr timer_create 2
+and the alternate signal stack are gone; an
+.Xr alarm 2
+stays.
+.Pp
+The file is an ELF program for x86-64, static or with an interpreter, or a
+script whose first line is
+.Dl #! Ns Ar interpreter Op Ar argument
+The interpreter is then run with that argument, if any, the script's path and
+the rest of
+.Fa argv .
+The line has at most 255 bytes, and what follows the first space is one
+argument.
+.Pp
+If the file has the set-user-ID or set-group-ID bit, the program runs with the
+effective ids of its owner or group, unless its file system is mounted
+.Cm nosuid
+or the process has set
+.Dv PR_SET_NO_NEW_PRIVS
+.Pq Xr prctl 2 .
+.Pp
+.Fn execveat
+takes a path from
+.Fa dirfd .
+With
+.Dv AT_EMPTY_PATH
+and an empty path it runs the file that
+.Fa dirfd
+has open; with
+.Dv AT_SYMLINK_NOFOLLOW
+it does not follow a symbolic link.
+.Sh RETURN VALUES
+A call that works does not return.
+Otherwise it returns \-1 and sets
+.Va errno .
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er E2BIG
+The arguments and the environment are too long.
+.It Bq Er EACCES
+The file may not be executed, is not a regular file, or its file system is
+mounted
+.Cm noexec .
+.It Bq Er EAGAIN
+Another thread of the process was first.
+.It Bq Er EINVAL
+.Fa flags
+has an unknown bit.
+.It Bq Er ELOOP
+The path is a symbolic link and
+.Dv AT_SYMLINK_NOFOLLOW
+was given.
+.It Bq Er ENOEXEC
+The file is neither a program nor a script, or its interpreter is a script.
+.It Bq Er ENOMEM
+There is no memory for it.
+.El
+.Sh SEE ALSO
+.Xr fork 2 ,
+.Xr open 2 ,
+.Xr prctl 2 ,
+.Xr ptrace 2
+.Sh STANDARDS
+Linux also runs whatever
+.Pa /proc/sys/fs/binfmt_misc
+says, and a script whose interpreter is a script.
+.Sh HISTORY
+In Burrow since W10, scripts since W16, set-user-ID since W19.

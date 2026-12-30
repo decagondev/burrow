@@ -1,0 +1,52 @@
+.Dd December 30, 2026
+.Dt REMOVEXATTR 2
+.Os
+.Sh NAME
+.Nm removexattr ,
+.Nm lremovexattr ,
+.Nm fremovexattr
+.Nd remove an extended attribute
+.Sh SYNOPSIS
+.In sys/xattr.h
+.Ft int
+.Fn removexattr "const char *path" "const char *name"
+.Ft int
+.Fn lremovexattr "const char *path" "const char *name"
+.Ft int
+.Fn fremovexattr "int fd" "const char *name"
+.Sh DESCRIPTION
+The attribute
+.Fa name
+goes.
+The caller needs what
+.Xr setxattr 2
+needs.
+.Fn lremovexattr
+removes a symbolic link's own.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The file may not be written.
+.It Bq Er ENODATA
+The file has no such attribute.
+.It Bq Er EOPNOTSUPP
+The file system has none, or the name's first part is not one
+.Xr getxattr 2
+lists.
+.It Bq Er EPERM
+The caller may not change this one, or the file is append-only or
+immutable.
+.It Bq Er ERANGE
+The name is empty or longer than 255 bytes.
+.El
+.Sh SEE ALSO
+.Xr getxattr 2 ,
+.Xr setxattr 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W41.

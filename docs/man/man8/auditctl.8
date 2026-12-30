@@ -1,0 +1,154 @@
+.\" auditctl.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt AUDITCTL 8
+.Os
+.Sh NAME
+.Nm auditctl
+.Nd say what is recorded
+.Sh SYNOPSIS
+.Nm auditctl
+.Fl a | A | d
+.Cm always | never Ns Li \&,exit
+.Op Fl S Ar call,...
+.Op Fl F Ar field Ns = Ns Ar value
+.Op Fl C Ar field Ns = Ns Ar field
+.Op Fl k Ar key
+.Nm auditctl
+.Fl a | A | d
+.Cm always Ns Li \&,deny
+.Fl S Ar call,...
+.Op Fl F Ar field Ns = Ns Ar value
+.Op Fl k Ar key
+.Nm auditctl
+.Fl w | W
+.Ar path
+.Op Fl p Ar rwxa
+.Op Fl k Ar key
+.Nm auditctl
+.Fl l | s | D
+.Nm auditctl
+.Fl e
+.Cm 0 | 1 | 2
+.Nm auditctl
+.Fl R Ar file
+.Nm auditctl
+.Fl m Ar text
+.Sh DESCRIPTION
+.Nm
+changes the rules by which the kernel records system calls; see
+.Xr audit 7 .
+Only root may use it.
+Rules last until the next start, unless they are in
+.Xr audit.rules 5 .
+.Pp
+When a call ends, the first rule that fits it decides:
+.Cm always
+records it,
+.Cm never
+does not.
+.Cm deny
+is another thing: a call that fits is refused with
+.Er EACCES
+before it does anything, and that is recorded.
+.Bl -tag -width Ds
+.It Fl a , Fl A
+Add a rule at the end, or at the beginning.
+.It Fl d
+Delete the rule that is written like this.
+.It Fl S Ar call,...
+The calls it is about, by name, or
+.Li all .
+.It Fl F Ar field Ns = Ns Ar value
+What must be so; every
+.Fl F
+must.
+Also with
+.Li != ,
+.Li < ,
+.Li > ,
+.Li <= ,
+.Li >= ,
+.Li &
+and
+.Li &= .
+The fields:
+.Bl -tag -width Ds
+.It Li uid , euid , suid , fsuid , gid , egid , sgid , fsgid
+Who, by name or number.
+.It Li auid , sessionid
+Who logged in, and the login's number;
+.Li unset
+for a process no login started.
+.It Li pid , ppid , exe
+The process, its parent, its program.
+.It Li a0 , a1 , a2 , a3
+The arguments.
+.It Li exit , success
+The result, such as
+.Li -EACCES ;
+1 or 0.
+.It Li path , dir , perm
+A file; everything beneath a directory; and the kind of access:
+.Li r ,
+.Li w ,
+.Li x
+or
+.Li a
+for a change of its attributes.
+.It Li arch , key
+.Li b64 ;
+the same as
+.Fl k .
+.El
+.It Fl C Ar field Ns = Ns Ar field
+Two of the numbers of users and groups must be the same.
+.It Fl k Ar key
+A word to find the records by.
+.It Fl w Ar path , Fl W Ar path
+Add or delete a rule for a file, or for a directory and what is beneath, with
+.Fl p
+as
+.Li perm .
+.It Fl l
+List the rules.
+.It Fl s
+Show whether recording is on, how many rules there are, and how many records
+are held.
+.It Fl D
+Delete all rules.
+.It Fl e Cm 0 | 1 | 2
+Stop recording; go on; or go on and let nobody change the rules until the next
+start.
+.It Fl R Ar file
+Take each line of
+.Ar file
+as a rule, up to the first that is refused.
+.It Fl m Ar text
+Write a record of one's own.
+.El
+.Pp
+A rule the kernel cannot keep is refused with the reason.
+.Sh EXIT STATUS
+0, 1 if something was refused, or 2 without any option.
+.Sh EXAMPLES
+Record every change to the list of users:
+.Pp
+.Dl auditctl -w /etc/passwd -p wa -k accounts
+.Pp
+Let user 1001 open no connections:
+.Pp
+.Dl auditctl -a always,deny -F arch=b64 -S connect -F uid=1001 -k no-net
+.Sh SEE ALSO
+.Xr audit 4 ,
+.Xr audit.rules 5 ,
+.Xr audit 7
+.Sh STANDARDS
+The options are those of Linux's
+.Nm .
+.Cm deny
+is Burrow's own.
+Lists other than
+.Li exit ,
+32-bit calls and the fields of SELinux are refused.
+.Sh HISTORY
+In Burrow since W37.

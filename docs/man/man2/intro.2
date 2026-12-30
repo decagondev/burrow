@@ -1,0 +1,102 @@
+.Dd December 30, 2026
+.Dt INTRO 2
+.Os
+.Sh NAME
+.Nm intro
+.Nd system calls, and what they have in common
+.Sh SYNOPSIS
+.In unistd.h
+.In errno.h
+.Sh DESCRIPTION
+A system call asks the kernel for something a program cannot do by itself.
+Programs reach them through the C library's functions, which these pages
+show.
+Three of them are Burrow's own:
+.Xr pledge 2 ,
+.Xr unveil 2
+and
+.Xr burrow_nat 2 .
+.Pp
+A page says what the call does on Burrow.
+A flag it does not mention is not served.
+.Ss Paths
+A path is at most 4095 bytes, and each part of it at most 255.
+It is followed from the process's root directory if it starts with a slash,
+else from its working directory.
+Each directory on the way must allow the caller to search it.
+.Pp
+Calls whose names end in
+.Dq at
+take a descriptor of a directory,
+.Fa dirfd ,
+and start a relative path there.
+.Dv AT_FDCWD
+stands for the working directory.
+.Ss Signals
+A call that waits ends early when a signal arrives whose handler runs.
+It then starts again by itself if the handler was set with
+.Dv SA_RESTART
+.Pq Xr sigaction 2 ,
+and fails with
+.Er EINTR
+if not.
+.Xr poll 2 ,
+.Xr select 2 ,
+.Xr epoll_wait 2 ,
+.Xr nanosleep 2
+and the calls that wait for a signal never start again.
+.Ss Sandboxes
+A call may be refused, or its caller killed, by the promises of
+.Xr pledge 2 ,
+a filter of
+.Xr seccomp 2 ,
+the paths of
+.Xr unveil 2
+or a domain of
+.Xr landlock_restrict_self 2 .
+.Sh RETURN VALUES
+Nearly every call returns \-1 when it fails, and sets
+.Va errno
+to the reason.
+.Sh ERRORS
+Any call may give these, and its page does not repeat them.
+.Bl -tag -width Er
+.It Bq Er EFAULT
+An address points outside the process's memory.
+.It Bq Er EINTR
+A signal ended the wait.
+.It Bq Er EIO
+A disk failed.
+.It Bq Er ENOSYS
+Burrow does not serve the call, or a pledge with
+.Cm error
+refused it.
+.El
+.Pp
+Any call that takes a path may give these too:
+.Bl -tag -width Er
+.It Bq Er EACCES
+A directory on the way may not be searched.
+.It Bq Er EBADF
+A relative path starts at a
+.Fa dirfd
+that is not open or has no path.
+Every call that takes a descriptor fails so if it is not open.
+.It Bq Er ELOOP
+More than 40 symbolic links were met.
+.It Bq Er ENAMETOOLONG
+The path or a part of it is too long.
+.It Bq Er ENOENT
+The path is empty, or a part of it does not exist.
+.It Bq Er ENOTDIR
+A part of the path that must be a directory is not one.
+.It Bq Er EROFS
+The file system is read-only and the call would change it.
+.El
+.Sh SEE ALSO
+.Xr burrow 7
+.Sh STANDARDS
+The numbers and structures are those of Linux on x86-64.
+Each page's section of this name says how the call differs from the one there.
+.Sh HISTORY
+In Burrow since W9.

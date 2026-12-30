@@ -1,0 +1,43 @@
+.Dd December 30, 2026
+.Dt BRK 2
+.Os
+.Sh NAME
+.Nm brk
+.Nd move the end of the heap
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn brk "void *addr"
+.Sh DESCRIPTION
+The heap is the memory after the program's own data.
+.Fn brk
+makes it end at
+.Fa addr .
+New memory holds zeros.
+The heap grows until it meets a mapping.
+.Pp
+Use
+.Fn malloc
+or
+.Xr mmap 2 .
+In musl, the C library of most programs on Burrow, the function always fails,
+as nobody but
+.Fn malloc
+should move the heap, and
+.Fn sbrk
+only tells where it ends.
+.Sh RETURN VALUES
+The system call returns the end of the heap: the new one, or the old one if it
+could not move or
+.Fa addr
+is 0.
+musl's function returns \-1, with
+.Va errno
+set to
+.Er ENOMEM .
+.Sh SEE ALSO
+.Xr mmap 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W9.

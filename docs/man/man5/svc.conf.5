@@ -1,0 +1,130 @@
+.\" svc.conf.5 - written for Burrow.
+.Dd December 30, 2026
+.Dt SVC.CONF 5
+.Os
+.Sh NAME
+.Nm svc.conf
+.Nd a service of svc
+.Sh DESCRIPTION
+Each file
+.Pa /etc/svc/ Ns Ar name Ns Pa .conf
+is a service that
+.Xr svc 8
+runs.
+A line is a setting and its values; what follows a
+.Sq #
+is a comment.
+.Bl -tag -width Ds
+.It Li exec Ar program Op Ar argument ...
+What to run, by its whole path.
+It must stay in the foreground.
+This line is the only one needed.
+.It Li user Ar name , Li group Ar name
+Who it runs as; root if neither is given.
+.It Li after Ar service ...
+Start it after these.
+.It Li needs Ar path
+Without this file the service is left out.
+There may be several such lines.
+.It Li restart Cm always | on-failure | never
+What to do when it ends;
+.Cm on-failure
+unless this says otherwise.
+The waits between tries grow.
+.It Li env Ar name Ns = Ns Ar value
+A variable for its environment.
+There may be several.
+A service gets
+.Ev PATH ,
+.Ev HOME ,
+.Ev LANG
+and
+.Ev SVC_NAME
+otherwise.
+.El
+.Pp
+These take away what it does not need; see
+.Xr sandboxing 7 :
+.Bl -tag -width Ds
+.It Li caps Ar capability ... | Cm none
+The capabilities it keeps, such as
+.Li net_bind_service .
+Without this line root keeps all, and another
+.Li user
+none.
+.It Li seccomp Ar file
+A profile of system calls in Docker's format.
+.It Li no_new_privs Cm yes | no
+Whether set-user-ID programs stop working for it.
+.Li seccomp
+says yes.
+.It Li landlock Ar path rights
+What it may do beneath
+.Ar path :
+.Li r
+read,
+.Li w
+write,
+.Li x
+run programs,
+.Li c
+make and remove files.
+A path that is not there is passed over, and the log says so.
+Once there is one such line, everything they do not name is refused.
+.It Li landlock_tcp Cm none | Cm bind Ar port | Cm connect Ar port
+The TCP ports it may use.
+Once there is one such line, all others are refused, so a service with only
+.Cm bind
+can connect nowhere.
+.It Li rlimit Ar name soft Op Ar hard
+A limit, as in
+.Xr getrlimit 2 :
+.Li nofile ,
+.Li nproc ,
+.Li as ,
+.Li core ,
+.Li cpu ,
+.Li fsize ,
+.Li stack ,
+.Li data
+or
+.Li memlock ,
+with a number or
+.Li unlimited .
+.El
+.Pp
+.Li jail Ar flag ...
+runs it in a jail with the flags of
+.Ic jail run ;
+see
+.Xr jail 8 .
+The jail has the service's name.
+Of the settings above only
+.Li rlimit
+applies then, not
+.Li user
+and
+.Li group
+either: the program is root in its jail.
+.Sh EXAMPLES
+A web server that can do nothing else:
+.Bd -literal -offset indent
+exec /bin/busybox httpd -f -p 80 -h /var/www
+user www
+caps net_bind_service
+seccomp /etc/seccomp/docker-default.json
+landlock /var/www rx
+landlock /bin rx
+landlock /etc r
+landlock_tcp bind 80
+restart always
+after syslogd
+.Ed
+.Sh SEE ALSO
+.Xr landlock_create_ruleset 2 ,
+.Xr seccomp 2 ,
+.Xr sandboxing 7 ,
+.Xr jail 8 ,
+.Xr svc 8
+.Sh HISTORY
+In Burrow since W38.

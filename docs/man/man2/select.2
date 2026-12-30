@@ -1,0 +1,68 @@
+.Dd December 30, 2026
+.Dt SELECT 2
+.Os
+.Sh NAME
+.Nm select ,
+.Nm pselect
+.Nd wait for one of many descriptors
+.Sh SYNOPSIS
+.In sys/select.h
+.Ft int
+.Fn select "int nfds" "fd_set *readfds" "fd_set *writefds" "fd_set *exceptfds" "struct timeval *timeout"
+.Ft int
+.Fn pselect "int nfds" "fd_set *readfds" "fd_set *writefds" "fd_set *exceptfds" "const struct timespec *timeout" "const sigset_t *mask"
+.Sh DESCRIPTION
+.Fn select
+waits until a descriptor in one of the sets is ready to be read, ready to be
+written, or has urgent data, or until
+.Fa timeout
+has passed.
+It then leaves only the ready ones in the sets.
+.Fa nfds
+is one more than the highest descriptor in them.
+A set may be
+.Dv NULL ;
+a
+.Fa timeout
+of
+.Dv NULL
+waits for ever.
+.Pp
+.Fn pselect
+has the signal mask
+.Fa mask
+while it waits, unless that is
+.Dv NULL .
+.Pp
+A set holds descriptors below 1024 only, and writing past that is a bug the
+compiler does not see.
+.Xr poll 2
+has no such limit.
+.Sh RETURN VALUES
+The number of descriptors left in the sets, 0 if the time ran out, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+A descriptor in a set is not open.
+.It Bq Er EINTR
+A signal arrived.
+.Dv SA_RESTART
+does not help.
+.It Bq Er EINVAL
+.Fa nfds
+is negative, or
+.Fa timeout
+out of range.
+.El
+.Sh SEE ALSO
+.Xr epoll_wait 2 ,
+.Xr poll 2
+.Sh STANDARDS
+Linux writes the time that is left into the
+.Fa timeout
+of
+.Fn select .
+.Sh HISTORY
+In Burrow since W14.

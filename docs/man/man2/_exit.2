@@ -1,0 +1,50 @@
+.Dd December 30, 2026
+.Dt _EXIT 2
+.Os
+.Sh NAME
+.Nm _exit ,
+.Nm exit_group
+.Nd end the process
+.Sh SYNOPSIS
+.In unistd.h
+.Ft void
+.Fn _exit "int status"
+.Sh DESCRIPTION
+The process ends at once, with all its threads, and its parent gets the low 8
+bits of
+.Fa status
+from
+.Xr wait4 2 .
+Nothing the C library holds back is written;
+.Fn exit
+does that and then calls
+.Fn _exit .
+.Pp
+Its descriptors are closed, its memory is given back, and its children belong to
+the nearest process that called
+.Xr prctl 2
+with
+.Dv PR_SET_CHILD_SUBREAPER ,
+or else to process 1.
+The parent gets
+.Dv SIGCHLD .
+Until the parent asks for the status the process stays as a
+.Dq zombie .
+.Pp
+There are two system calls.
+.Fn _exit
+uses
+.Dv SYS_exit_group .
+.Dv SYS_exit
+ends only the calling thread, and the process with its last one.
+.Sh RETURN VALUES
+None: the call does not return.
+.Sh SEE ALSO
+.Xr fork 2 ,
+.Xr kill 2 ,
+.Xr set_tid_address 2 ,
+.Xr wait4 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W9, threads since W12.

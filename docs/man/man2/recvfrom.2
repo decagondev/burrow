@@ -1,0 +1,129 @@
+.Dd December 30, 2026
+.Dt RECVFROM 2
+.Os
+.Sh NAME
+.Nm recvfrom ,
+.Nm recvmsg ,
+.Nm recvmmsg
+.Nd receive from a socket
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft ssize_t
+.Fo recvfrom
+.Fa "int fd"
+.Fa "void *buf"
+.Fa "size_t length"
+.Fa "int flags"
+.Fa "struct sockaddr *from"
+.Fa "socklen_t *fromlen"
+.Fc
+.Ft ssize_t
+.Fn recvmsg "int fd" "struct msghdr *msg" "int flags"
+.Ft int
+.Fo recvmmsg
+.Fa "int fd"
+.Fa "struct mmsghdr *msgs"
+.Fa "unsigned int count"
+.Fa "int flags"
+.Fa "struct timespec *timeout"
+.Fc
+.Sh DESCRIPTION
+.Fn recvfrom
+waits until something has come and puts up to
+.Fa length
+bytes in
+.Fa buf .
+From a stream that is what is there; otherwise it is one message, and what does
+not fit is lost.
+.Fa from
+gets the address of the sender, unless it is
+.Dv NULL .
+.Fn recv
+is the same without an address, and
+.Xr read 2
+without flags.
+.Pp
+.Fa flags
+may have:
+.Bl -tag -width MSG_CMSG_CLOEXEC
+.It Dv MSG_DONTWAIT
+Do not wait.
+.It Dv MSG_PEEK
+Leave what is read to be read again.
+.It Dv MSG_WAITALL
+Wait until a stream has given all
+.Fa length
+bytes.
+.It Dv MSG_TRUNC
+Return the whole length of a message, also if it did not fit.
+From TCP, throw the bytes away.
+.It Dv MSG_ERRQUEUE
+Take an error of the network that
+.Dv IP_RECVERR
+kept.
+.It Dv MSG_CMSG_CLOEXEC
+Descriptors that are passed are close-on-exec.
+.El
+.Pp
+.Fn recvmsg
+fills several pieces, and gets control messages; see
+.Xr sendmsg 2 .
+In
+.Fa msg_flags
+it says
+.Dv MSG_TRUNC
+or
+.Dv MSG_CTRUNC
+if a message or the control messages did not fit.
+Descriptors that did not are closed.
+The options that ask for control messages are in
+.Xr getsockopt 2 .
+.Pp
+.Fn recvmmsg
+receives up to 1024 messages.
+With
+.Dv MSG_WAITFORONE
+it waits only for the first.
+.Sh RETURN VALUES
+The number of bytes, or for
+.Fn recvmmsg
+of messages.
+From a connection, 0 says that the other side sends no more.
+On failure \-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+Nothing has come, and the caller does not want to wait or the time of
+.Dv SO_RCVTIMEO
+is up.
+.It Bq Er ECONNREFUSED
+An earlier message found nobody at its address.
+.It Bq Er ECONNRESET
+The other side dropped the connection.
+.It Bq Er ENOTCONN
+The socket is a stream and not connected.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.It Bq Er ETIMEDOUT
+The other side answers no more.
+.El
+.Sh SEE ALSO
+.Xr poll 2 ,
+.Xr read 2 ,
+.Xr sendto 2 ,
+.Xr socket 2
+.Sh STANDARDS
+As on Linux, but for the bugs.
+.Sh HISTORY
+In Burrow since W14, the network since W17,
+.Fn recvmmsg
+since W52.
+.Sh BUGS
+.Fn recvmmsg
+ignores
+.Fa timeout .
+There is no urgent data,
+.Dv MSG_OOB .

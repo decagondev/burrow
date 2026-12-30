@@ -1,0 +1,53 @@
+.Dd December 30, 2026
+.Dt GETRUSAGE 2
+.Os
+.Sh NAME
+.Nm getrusage
+.Nd what a process has used
+.Sh SYNOPSIS
+.In sys/resource.h
+.Ft int
+.Fn getrusage "int who" "struct rusage *usage"
+.Sh DESCRIPTION
+.Fa who
+is
+.Dv RUSAGE_SELF
+for the process,
+.Dv RUSAGE_THREAD
+for the calling thread, or
+.Dv RUSAGE_CHILDREN
+for the children that ended and were waited for, and theirs.
+.Pp
+Three fields are filled in:
+.Fa ru_utime ,
+the time spent in the program,
+.Fa ru_stime ,
+the time spent in the kernel, and
+.Fa ru_maxrss ,
+memory in KiB.
+The others are 0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa who
+is something else.
+.El
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr times 2 ,
+.Xr wait4 2
+.Sh STANDARDS
+Linux also counts page faults, blocks read and written, and context switches.
+.Sh HISTORY
+In Burrow since W14, the times since W23.
+.Sh BUGS
+The time that Burrow's kernel in Go works on a call is not charged to the
+caller, so
+.Fa ru_stime
+is too small.
+.Fa ru_maxrss
+is the memory now and not the most there was; for
+.Dv RUSAGE_CHILDREN
+it is the most that one of them had when it ended.

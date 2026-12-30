@@ -10,7 +10,7 @@ Root is Linux's 41 capabilities in five sets (permitted, effective, inheritable,
 
 - A capability dropped from the bounding set never comes back, even through a set-user-id root program. `svc` drops what a service does not need, and dropbear's sessions inherit dropbear's bounding set: root logged in over ssh cannot set the clock (`CAP_SYS_TIME`).
 - Ambient capabilities survive `execve` as a non-root user, which is how busybox `httpd` binds port 80 as `www`.
-- There are no file capabilities (no extended attributes). A set-user-id root program still gets the full set unless `SECBIT_NOROOT` is set.
+- There are no file capabilities. A set-user-id root program still gets the full set unless `SECBIT_NOROOT` is set.
 - `prctl(PR_SET_NO_NEW_PRIVS)` makes `execve` ignore set-id bits for good, for the process and its children. A seccomp filter or Landlock domain needs it, or `CAP_SYS_ADMIN`.
 
 ## 2. seccomp
@@ -123,7 +123,7 @@ The root disk ships `syslogd`, `httpd`, `dropbear` and `auditshipd` (when `/etc/
 
 ## 8. What is not here
 
-- file capabilities and extended attributes;
+- file capabilities;
 - seccomp's `USER_NOTIF`;
 - namespaces, cgroups and jails (the next wave);
 - Landlock's ABIs past 6;

@@ -1,0 +1,74 @@
+.Dd December 30, 2026
+.Dt BIND 2
+.Os
+.Sh NAME
+.Nm bind
+.Nd give a socket an address
+.Sh SYNOPSIS
+.In sys/socket.h
+.Ft int
+.Fn bind "int fd" "const struct sockaddr *addr" "socklen_t length"
+.Sh DESCRIPTION
+Others reach the socket at
+.Fa addr
+from now on.
+.Pp
+For
+.Dv AF_UNIX
+that is a path of up to 107 bytes, where a socket appears as a file; it stays
+when the socket is closed, and has to be removed with
+.Xr unlink 2 .
+If the first byte is zero, the rest is an abstract name, which is no file and
+goes away by itself.
+With only the family given, Burrow picks an abstract name.
+.Pp
+For
+.Dv AF_INET
+and
+.Dv AF_INET6
+it is an address of this computer, or
+.Dv INADDR_ANY
+or
+.Va in6addr_any
+for all of them, and a port.
+Port 0 picks a free one, which
+.Xr getsockname 2
+tells.
+A port below 1024 needs
+.Dv CAP_NET_BIND_SERVICE .
+A server sets
+.Dv SO_REUSEADDR
+before, so that it can start again at once; see
+.Xr setsockopt 2 .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Those of a path, in
+.Xr intro 2 ,
+and:
+.Bl -tag -width Er
+.It Bq Er EACCES
+The port is below 1024, or a file may not be made there.
+.It Bq Er EADDRINUSE
+The path or the name exists, or the port is taken.
+.It Bq Er EADDRNOTAVAIL
+The computer does not have that address.
+.It Bq Er EINVAL
+The socket has an address, or
+.Fa length
+does not fit the address.
+.It Bq Er ENOTSOCK
+.Fa fd
+is not a socket.
+.It Bq Er EPERM
+The file system cannot hold sockets.
+.El
+.Sh SEE ALSO
+.Xr connect 2 ,
+.Xr getsockname 2 ,
+.Xr listen 2 ,
+.Xr socket 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14, the network since W17.

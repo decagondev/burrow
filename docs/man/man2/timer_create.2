@@ -1,0 +1,111 @@
+.Dd December 30, 2026
+.Dt TIMER_CREATE 2
+.Os
+.Sh NAME
+.Nm timer_create ,
+.Nm timer_settime ,
+.Nm timer_gettime ,
+.Nm timer_getoverrun ,
+.Nm timer_delete
+.Nd timers that send a signal
+.Sh SYNOPSIS
+.In signal.h
+.In time.h
+.Ft int
+.Fn timer_create "clockid_t clock" "struct sigevent *event" "timer_t *timer"
+.Ft int
+.Fo timer_settime
+.Fa "timer_t timer"
+.Fa "int flags"
+.Fa "const struct itimerspec *new"
+.Fa "struct itimerspec *old"
+.Fc
+.Ft int
+.Fn timer_gettime "timer_t timer" "struct itimerspec *value"
+.Ft int
+.Fn timer_getoverrun "timer_t timer"
+.Ft int
+.Fn timer_delete "timer_t timer"
+.Sh DESCRIPTION
+.Fn timer_create
+makes a timer that measures by
+.Fa clock ,
+which is
+.Dv CLOCK_REALTIME ,
+.Dv CLOCK_MONOTONIC ,
+.Dv CLOCK_BOOTTIME
+or
+.Dv CLOCK_TAI .
+.Fa event
+says what it does when it goes off:
+.Bl -tag -width SIGEV_THREAD_ID
+.It Dv SIGEV_SIGNAL
+Send signal
+.Fa sigev_signo
+to the process.
+If
+.Fa event
+is
+.Dv NULL
+that is
+.Dv SIGALRM .
+.It Dv SIGEV_THREAD_ID
+Send it to one thread of the process.
+.It Dv SIGEV_THREAD
+Call a function in a new thread; the C library does this.
+.It Dv SIGEV_NONE
+Nothing.
+.El
+.Pp
+.Fn timer_settime
+starts it: it goes off after
+.Fa it_value ,
+or with
+.Dv TIMER_ABSTIME
+when the clock says so, and then every
+.Fa it_interval
+if that is not 0.
+An
+.Fa it_value
+of 0 stops it.
+.Fn timer_gettime
+tells what is left.
+.Pp
+If the last signal still waits when the timer goes off again, no other is sent.
+.Fn timer_getoverrun
+says how often that happened before the last signal taken.
+.Pp
+A process has at most 4096 timers.
+A child has none, and
+.Xr execve 2
+deletes them.
+.Sh RETURN VALUES
+.Fn timer_getoverrun
+returns a number, the others 0, and all \-1 with
+.Va errno
+set on failure.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+The process has 4096 timers.
+.It Bq Er EINVAL
+There is no such timer, clock, signal or thread, a flag is unknown, or a time is
+not valid.
+.It Bq Er EPERM
+The clock would wake the computer, which
+.Dv CLOCK_REALTIME_ALARM
+and
+.Dv CLOCK_BOOTTIME_ALARM
+do.
+.El
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr getitimer 2 ,
+.Xr sigaction 2 ,
+.Xr timerfd_create 2
+.Sh STANDARDS
+Linux also has timers on the clocks of processor time.
+There, setting the clock moves a timer that waits for a time of
+.Dv CLOCK_REALTIME .
+.Sh HISTORY
+In Burrow since W46.

@@ -1,0 +1,71 @@
+.Dd December 30, 2026
+.Dt GETDENTS 2
+.Os
+.Sh NAME
+.Nm getdents ,
+.Nm getdents64
+.Nd list a directory
+.Sh SYNOPSIS
+.In dirent.h
+.In sys/syscall.h
+.Ft ssize_t
+.Fn getdents64 "int fd" "void *buf" "size_t size"
+.Ft long
+.Fn syscall SYS_getdents "int fd" "void *buf" "unsigned size"
+.Sh DESCRIPTION
+.Fn getdents64
+fills
+.Fa buf
+with the next entries of the directory open at
+.Fa fd .
+Programs use the C library's
+.Fn readdir
+instead.
+An entry is
+.Bd -literal -offset indent
+struct dirent64 {
+	uint64_t d_ino;     /* the number stat(2) gives */
+	int64_t  d_off;     /* for lseek(2): the next entry */
+	uint16_t d_reclen;  /* this entry's size */
+	uint8_t  d_type;    /* DT_REG, DT_DIR, DT_LNK, ... */
+	char     d_name[];
+};
+.Ed
+.Pp
+The entries
+.Dq \&.
+and
+.Dq ..
+come first.
+The directory is read when the first entries are asked for; a file made after
+that shows once
+.Xr lseek 2
+goes back to 0.
+.Fn getdents
+is the older form, with the type in an entry's last byte.
+.Sh RETURN VALUES
+The number of bytes used, 0 at the end, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+The next entry does not fit in
+.Fa size .
+.It Bq Er ENOTDIR
+.Fa fd
+is not a directory.
+.El
+.Sh SEE ALSO
+.Xr lseek 2 ,
+.Xr open 2 ,
+.Xr stat 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10;
+.Fn getdents
+since W52.

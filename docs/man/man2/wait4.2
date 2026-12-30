@@ -1,0 +1,135 @@
+.Dd December 30, 2026
+.Dt WAIT4 2
+.Os
+.Sh NAME
+.Nm wait4 ,
+.Nm waitid
+.Nd wait for a child to end, stop or go on
+.Sh SYNOPSIS
+.In sys/wait.h
+.In sys/resource.h
+.Ft pid_t
+.Fn wait4 "pid_t pid" "int *status" "int options" "struct rusage *usage"
+.Ft int
+.Fn waitid "idtype_t type" "id_t id" "siginfo_t *info" "int options"
+.Sh DESCRIPTION
+.Fn wait4
+waits for one child and gives its number, its status, and with
+.Fa usage
+the processor time it used.
+.Fn wait
+and
+.Fn waitpid
+call it.
+.Fa pid
+is
+.Bl -tag -width "< -1" -compact
+.It > 0
+that child,
+.It 0
+any child in the caller's process group,
+.It \-1
+any child,
+.It < \-1
+any child in the group
+.Fa \-pid .
+.El
+.Pp
+.Fa options
+may have:
+.Bl -tag -width WCONTINUED
+.It Dv WNOHANG
+Do not wait: return 0 if nothing has happened.
+.It Dv WUNTRACED
+Also report a child that was stopped.
+.It Dv WCONTINUED
+Also report one that
+.Dv SIGCONT
+set going again.
+.El
+.Pp
+The macros
+.Fn WIFEXITED ,
+.Fn WEXITSTATUS ,
+.Fn WIFSIGNALED ,
+.Fn WTERMSIG ,
+.Fn WIFSTOPPED ,
+.Fn WSTOPSIG
+and
+.Fn WIFCONTINUED
+take
+.Fa status
+apart.
+.Pp
+.Fn waitid
+picks by
+.Fa type :
+.Dv P_PID ,
+.Dv P_PGID ,
+.Dv P_PIDFD
+for a descriptor of
+.Xr pidfd_open 2 ,
+or
+.Dv P_ALL .
+It must be told what to report, any of
+.Dv WEXITED ,
+.Dv WSTOPPED
+and
+.Dv WCONTINUED ,
+and writes it to
+.Fa info .
+With
+.Dv WNOWAIT
+the child can be waited for again.
+.Pp
+A process that ignores
+.Dv SIGCHLD ,
+or set
+.Dv SA_NOCLDWAIT
+for it, gets no statuses: its children are gone when they end.
+.Pp
+The tracer of a process gets that process's stops here too; see
+.Xr ptrace 2 .
+.Sh RETURN VALUES
+.Fn wait4
+returns the child's number,
+.Fn waitid
+0.
+With
+.Dv WNOHANG
+and nothing to report both return 0, and
+.Fn waitid
+sets
+.Fa info->si_pid
+to 0.
+On failure both return \-1 and set
+.Va errno .
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Dv P_PIDFD
+was given something else.
+.It Bq Er ECHILD
+There is no such child, or none left.
+.It Bq Er EINVAL
+.Fn waitid
+was given an unknown
+.Fa type
+or option, or nothing to report.
+.El
+.Sh SEE ALSO
+.Xr _exit 2 ,
+.Xr fork 2 ,
+.Xr getrusage 2 ,
+.Xr sigaction 2
+.Sh STANDARDS
+Linux can wait for only the children of one thread; here
+.Dv __WALL ,
+.Dv __WCLONE
+and
+.Dv __WNOTHREAD
+are accepted and every child counts.
+.Sh HISTORY
+In Burrow since W10,
+.Fn waitid
+since W15.

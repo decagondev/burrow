@@ -1,0 +1,37 @@
+.\" rtc.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt RTC 4
+.Os
+.Sh NAME
+.Nm rtc
+.Nd the computer's own clock
+.Sh SYNOPSIS
+.In linux/rtc.h
+.Pp
+.Pa /dev/rtc0
+.Sh DESCRIPTION
+The clock that runs on while the computer is off.
+Burrow reads it once when it starts and goes by its own clock from then on.
+.Dv RTC_RD_TIME
+reads it, and
+.Dv RTC_SET_TIME ,
+which needs
+.Dv CAP_SYS_TIME ,
+sets it, each with a
+.Vt struct rtc_time .
+It is kept in UTC.
+.Pa /dev/rtc
+is the same device.
+Only root may open it.
+.Pp
+From a shell,
+.Ic hwclock -u -w
+sets it to Burrow's time, as
+.Xr ntp-hwclock 8
+does.
+.Sh SEE ALSO
+.Xr clock_gettime 2 ,
+.Xr ntp-hwclock 8 ,
+.Xr tzset 8
+.Sh STANDARDS
+Linux has alarms and other requests too.

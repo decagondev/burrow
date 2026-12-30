@@ -14,6 +14,41 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W58-S06: Burrow's own pieces
+Did:       34 pages for devices, files, overviews and programs; `make man-lint` finds in the source what no page mentions.
+Surprise:  the kernel reads `/etc/net.conf` before there is a disk, so changing it on the disk never did anything (BUG-0314). A jail had the machine's whole `/dev` (BUG-0311).
+Learned:   A guide ages without anybody noticing. Half the mistakes in the new pages were true once and came from one.
+Next:      W58-S07, the programs' own pages.
+Links:     BUG-0309, BUG-0310, BUG-0311, BUG-0312, BUG-0313, BUG-0314, WAVE-58-manual.md
+
+## 2026-12-30 — W58-S05: sockets, containers and safety
+Did:       the last 19 pages; the list of calls without a page is gone. Examples are compiled by `make man-lint`, and Burrow's own headers are in gcc's and tcc's sysroots.
+Surprise:  a second reader, given twenty pages and the code, found something in twelve, and six bugs in the kernel: `clone` ignored what glibc's `fork` asks for, Landlock let abstract datagrams out, `copy_file_range` could chase its own tail.
+Learned:   The writer of a page reads the code for what it does; a reader with the page in hand sees what it does not do. The other 131 pages have not had that reader yet.
+Next:      W58-S06, Burrow's own pieces.
+Links:     BUG-0303, BUG-0304, BUG-0305, BUG-0306, BUG-0307, BUG-0308, WAVE-58-manual.md
+
+## 2026-12-30 — W58-S04: processes, memory, signals and time
+Did:       73 pages, from the handlers. 26 calls are left, for S05.
+Surprise:  Four more answers that were not Linux's. `shmat` at an address threw away what was mapped there, and no program had complained.
+Learned:   Writing down when a call fails is a review of it: each error in a page has to be found in the code, and the ones that are missing show.
+Next:      W58-S05, sockets, containers and safety.
+Links:     BUG-0299, BUG-0300, BUG-0301, BUG-0302, WAVE-58-manual.md
+
+## 2026-12-30 — W58-S03: files
+Did:       57 pages of section 2: opening, reading, names, links, attributes, mounts, waiting for descriptors.
+Surprise:  `pipe2(O_DIRECT)` gave a plain pipe, and four other calls also went on past flags they do not know (BUG-0298).
+Learned:   "Flags it takes" is only half of a page; the code must refuse the others.
+Next:      W58-S04.
+Links:     BUG-0298, WAVE-58-manual.md
+
+## 2026-12-30 — W58-S02: the check and the skeletons
+Did:       `make man-lint` and `TestManualHasEveryCall`: each of the kernel's calls has a page, each page a call, and "Linux" stands only where it should. `scripts/man-skeleton.py` starts a page.
+Surprise:  The planned script that reads the tables out of Go's source was not needed: a Go test has the tables themselves.
+Learned:   Put a check where the truth is.
+Next:      W58-S03, the pages about files.
+Links:     WAVE-58-manual.md
+
 ## 2026-12-30 — W58-S01: `man`
 Did:       mandoc and less on every ext2 and ext4 root, the first two pages of Burrow's own (`burrow(7)`, `pledge(2)`), `make man-smoke`. mandoc pledges itself, as on OpenBSD.
 Surprise:  `man burrow | grep` was killed by its own pledge: `stdio` did not cover the question musl's `printf` asks the terminal at the first write (BUG-0297). The example in the page for `pledge` would have died there too.

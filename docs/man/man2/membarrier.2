@@ -1,0 +1,54 @@
+.Dd December 30, 2026
+.Dt MEMBARRIER 2
+.Os
+.Sh NAME
+.Nm membarrier
+.Nd a memory barrier on every processor
+.Sh SYNOPSIS
+.In linux/membarrier.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_membarrier cmd flags cpu
+.Sh DESCRIPTION
+When the call returns, every thread it is about has passed a full memory
+barrier.
+One thread can so pay for the barriers of all the others.
+.Bl -tag -width Ds
+.It Dv MEMBARRIER_CMD_QUERY
+Returns the commands there are, as bits.
+.It Dv MEMBARRIER_CMD_GLOBAL , MEMBARRIER_CMD_GLOBAL_EXPEDITED
+Every thread on the computer.
+.It Dv MEMBARRIER_CMD_PRIVATE_EXPEDITED
+The threads of this process, which must have called
+.Dv MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED
+once.
+.It Dv MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE
+Those too, and each also sees code that was changed.
+It has a register command of its own.
+.It Dv MEMBARRIER_CMD_GET_REGISTRATIONS
+Returns what was registered.
+.El
+.Pp
+A child and a new program start unregistered.
+.Fa flags
+is 0.
+.Sh RETURN VALUES
+0, or the bits asked for; on failure \-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The command or a flag is unknown.
+.It Bq Er EPERM
+The process did not register.
+.El
+.Sh SEE ALSO
+.Xr futex 2
+.Sh STANDARDS
+Linux also has the commands for restartable sequences
+.Pq Dv MEMBARRIER_CMD_PRIVATE_EXPEDITED_RSEQ ,
+which Burrow does not have.
+.Sh HISTORY
+In Burrow since W14, with an effect since W44.

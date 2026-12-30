@@ -1,0 +1,49 @@
+.Dd December 30, 2026
+.Dt MSYNC 2
+.Os
+.Sh NAME
+.Nm msync
+.Nd write a mapped file to its disk
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft int
+.Fn msync "void *addr" "size_t length" "int flags"
+.Sh DESCRIPTION
+What was changed in the range, in files mapped with
+.Dv MAP_SHARED ,
+is written to them before the call returns.
+.Fa addr
+is a multiple of the page size.
+.Pp
+.Fa flags
+is
+.Dv MS_SYNC
+or
+.Dv MS_ASYNC ,
+which do the same, and may have
+.Dv MS_INVALIDATE ,
+which does nothing.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa addr
+is not a multiple of the page size,
+.Fa flags
+has an unknown bit, or both
+.Dv MS_SYNC
+and
+.Dv MS_ASYNC .
+.It Bq Er ENOMEM
+Part of the range is not mapped.
+.El
+.Sh SEE ALSO
+.Xr fsync 2 ,
+.Xr mmap 2
+.Sh STANDARDS
+On Linux
+.Dv MS_ASYNC
+does not wait.
+.Sh HISTORY
+In Burrow since W29, for files since W43.

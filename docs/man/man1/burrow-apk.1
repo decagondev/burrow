@@ -1,0 +1,89 @@
+.\" burrow-apk.1 - written for Burrow.
+.Dd December 30, 2026
+.Dt BURROW-APK 1
+.Os
+.Sh NAME
+.Nm burrow-apk
+.Nd install and run programs of Alpine
+.Sh SYNOPSIS
+.Nm burrow-apk
+.Cm create | rm
+.Nm burrow-apk
+.Cm add | del | search | upgrade | info
+.Op Ar argument ...
+.Nm burrow-apk
+.Cm run
+.Ar program
+.Op Ar argument ...
+.Nm burrow-apk
+.Cm export
+.Ar program
+.Sh DESCRIPTION
+Alpine is a system with many thousand programs, such as Firefox, LibreOffice and
+GIMP.
+.Nm
+keeps one in a container of yours, where its programs run as you, with your
+files, screen and sound.
+Its libraries never mix with Burrow's.
+.Bl -tag -width Ds
+.It Cm create
+Fetch Alpine and make the container.
+This comes first, once.
+.It Cm add , del , search , upgrade , info
+Install, remove, look for, renew or describe programs, as Alpine's
+.Ic apk
+does.
+.It Cm run
+Run a program in the present directory, which must be your home or one in it.
+.It Cm export
+Put a small script in
+.Pa ~/.local/bin ,
+so that the program starts by its name.
+.It Cm rm
+Remove the container and all that was installed in it.
+Your own files stay.
+.El
+.Pp
+It needs
+.Ic podman ,
+on the disk
+.Pa /opt/pod ,
+and the network.
+Log in as yourself; after
+.Ic su
+it does not work.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev BURROW_APK_NAME
+Which container, if there are several;
+.Li alpine
+unless this says otherwise.
+.It Ev BURROW_APK_CONF
+Another file with settings.
+.El
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/burrow-apk.conf
+the settings:
+.Li IMAGE ,
+the system to fetch,
+.Li REPOS ,
+where programs come from, and
+.Li PULL_FLAGS
+for podman
+.It Pa /opt/pod/etc/burrow-apk.conf
+those in use if there is no such file
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+burrow-apk create
+burrow-apk add firefox-esr font-dejavu dbus
+burrow-apk run firefox-esr
+.Ed
+.Sh SEE ALSO
+.Xr containers 7
+.Sh HISTORY
+In Burrow since W52.
+.Sh BUGS
+A program in the container sees your home directory but not Burrow's
+.Pa /tmp .

@@ -1,0 +1,28 @@
+.Dd December 30, 2026
+.Dt RESTART_SYSCALL 2
+.Os
+.Sh NAME
+.Nm restart_syscall
+.Nd go on with a call a stop interrupted
+.Sh SYNOPSIS
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_restart_syscall
+.Sh DESCRIPTION
+Programs have no use for this call.
+Burrow itself goes on with a call that a stop interrupted, and there is never
+one left over to restart.
+.Sh RETURN VALUES
+Always \-1, with
+.Va errno
+set to
+.Er EINTR .
+.Sh SEE ALSO
+.Xr sigaction 2
+.Sh STANDARDS
+Linux has its signal code make a program call this after
+.Dv SIGCONT ,
+for calls with a timeout.
+.Sh HISTORY
+In Burrow since W34.

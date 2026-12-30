@@ -1,0 +1,33 @@
+.\" ntp-hwclock.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt NTP-HWCLOCK 8
+.Os
+.Sh NAME
+.Nm ntp-hwclock
+.Nd keep the computer's clock with the network's time
+.Sh SYNOPSIS
+.Nm ntp-hwclock
+.Ar event
+.Sh DESCRIPTION
+.Ic ntpd
+calls this when it has set the time and from time to time after that.
+For the events
+.Li step
+and
+.Li periodic
+it writes the time into the clock that runs on while the computer is off,
+.Xr rtc 4 .
+.Pp
+To have the time from the network, name a server in
+.Pa /etc/ntp.conf
+and start the service:
+.Bd -literal -offset indent
+echo server pool.ntp.org > /etc/ntp.conf
+svc start ntpd
+.Ed
+.Sh SEE ALSO
+.Xr rtc 4 ,
+.Xr svc 8 ,
+.Xr tzset 8
+.Sh HISTORY
+In Burrow since W50.

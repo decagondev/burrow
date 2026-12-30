@@ -1,0 +1,77 @@
+.\" containers.7 - written for Burrow.
+.Dd December 30, 2026
+.Dt CONTAINERS 7
+.Os
+.Sh NAME
+.Nm containers
+.Nd programs with their own system around them
+.Sh DESCRIPTION
+A container is a program with the files of a whole system, kept apart from
+Burrow's by the means in
+.Xr jails 7 .
+.Ic podman ,
+on the disk
+.Pa /opt/pod ,
+fetches and runs them, for root and for ordinary users.
+.Pp
+To use programs of Alpine as if they were Burrow's,
+.Xr burrow-apk 1
+is easier.
+.Ss As a user
+Log in as that user;
+.Ic su
+is not enough, since the login makes the directories podman needs.
+.Bd -literal -offset indent
+podman run --rm alpine echo hello
+podman run -d --name web -p 8081:8000 python:3-alpine \e
+    python3 -m http.server 8000
+podman ps
+podman stop web
+.Ed
+.Pp
+Root in such a container is the user outside, and can do no more than they can.
+Other users in it have numbers from the range in
+.Pa /etc/subuid
+and
+.Pa /etc/subgid .
+.Ic adduser
+adds no range, so the containers of a new user have one user only until root
+adds a line.
+.Ss As root
+The same commands, and
+.Ic podman network create
+for containers that reach each other by name.
+.Ss As a service
+Have
+.Xr svc 8
+run a script that sets
+.Ev PATH ,
+exports what is in
+.Pa /opt/pod/pod.env
+and starts
+.Ic podman run --rm --init
+in the foreground.
+.Ss In the audit log
+.Li jail
+in a record's
+.Li subj
+is the container's host name; see
+.Xr audit 7 .
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /var/lib/containers/storage
+root's images
+.It Pa ~/.local/share/containers/storage
+a user's
+.El
+.Sh SEE ALSO
+.Xr burrow-apk 1 ,
+.Xr jails 7 ,
+.Xr sandboxing 7 ,
+.Xr burrow-oci 8
+.Sh STANDARDS
+podman, its network and the images are those of Linux; the program that starts
+a container is Burrow's own,
+.Xr burrow-oci 8 .
+.Sh HISTORY
+In Burrow since W41, for users too.

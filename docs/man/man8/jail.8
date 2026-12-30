@@ -1,0 +1,116 @@
+.\" jail.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt JAIL 8
+.Os
+.Sh NAME
+.Nm jail
+.Nd run a command in a jail
+.Sh SYNOPSIS
+.Nm jail
+.Cm run
+.Fl Fl name Ar name
+.Fl Fl root Ar directory
+.Op Fl Fl hostname Ar host
+.Op Fl Fl net Ar address
+.Op Fl Fl mem Ar bytes
+.Op Fl Fl pids Ar n
+.Op Fl Fl cpu Ar percent
+.Op Fl Fl publish Ar port : Ns Ar port
+.Fl Fl
+.Ar command ...
+.Nm jail
+.Cm list
+.Nm jail
+.Cm exec
+.Ar name
+.Fl Fl
+.Ar command ...
+.Nm jail
+.Cm stop
+.Ar name
+.Sh DESCRIPTION
+A jail is a process tree with its own view of the machine; see
+.Xr jails 7 .
+Only root may use
+.Nm .
+.Bl -tag -width Ds
+.It Cm run
+Start
+.Ar command
+in a new jail as its process 1, and stay until it ends.
+Then what is left of the jail goes.
+.Bl -tag -width Ds
+.It Fl Fl name Ar name
+What the other commands call it.
+.It Fl Fl root Ar directory
+What will be its
+.Pa / .
+It must hold the programs that are to run; a copy of
+.Pa /bin/busybox
+is enough for a start.
+The jail gets its own
+.Pa /proc
+and
+.Pa /tmp ,
+and a
+.Pa /dev
+without disks, screen or keyboard: only
+.Pa null , zero , full , random , urandom , tty , ptmx
+and
+.Pa pts .
+.It Fl Fl hostname Ar host
+Its host name, if it is not
+.Ar name .
+.It Fl Fl net Ar address
+An address in 10.99.0.0/24, such as 10.99.0.2/24.
+The jail then reaches the network, other jails, and this computer as 10.99.0.1.
+Without it there is only
+.Li lo .
+.It Fl Fl mem Ar bytes , Fl Fl pids Ar n , Fl Fl cpu Ar percent
+The most memory, such as 64M, the most processes, and the most of one processor
+it may use.
+.It Fl Fl publish Ar port : Ns Ar port
+Send a TCP port of this computer, the first, to one of the jail.
+May be given more than once, and needs
+.Fl Fl net .
+.El
+.It Cm list
+Show the jails, with their processes and the memory they use.
+.It Cm exec
+Run another command in one.
+.It Cm stop
+End everything in it.
+.El
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /sys/fs/cgroup/jails/ Ns Ar name
+its limits, and what it uses
+.El
+.Sh EXIT STATUS
+.Cm run
+and
+.Cm exec
+give that of the command.
+It is 1 if
+.Nm
+could not do as asked, 127 if
+.Cm run
+could not start the command, and 2 if
+.Nm
+was not understood.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+mkdir -p /jails/web/bin /jails/web/www
+cp /bin/busybox /jails/web/bin
+echo hello > /jails/web/www/index.html
+jail run --name web --root /jails/web --net 10.99.0.2/24 \e
+    --mem 64M --pids 32 --publish 8090:80 -- \e
+    /bin/busybox httpd -f -p 80 -h /www
+.Ed
+.Sh SEE ALSO
+.Xr svc.conf 5 ,
+.Xr containers 7 ,
+.Xr jails 7 ,
+.Xr sandboxing 7
+.Sh HISTORY
+In Burrow since W39.

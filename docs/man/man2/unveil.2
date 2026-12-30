@@ -1,0 +1,87 @@
+.Dd December 30, 2026
+.Dt UNVEIL 2
+.Os
+.Sh NAME
+.Nm unveil
+.Nd hide all files but some
+.Sh SYNOPSIS
+.In burrow/pledge.h
+.Ft int
+.Fn unveil "const char *path" "const char *permissions"
+.Sh DESCRIPTION
+The first call hides every file from the process.
+That call and each later one lets it use
+.Fa path
+again, and everything below it if it is a directory, as
+.Fa permissions
+says:
+.Bl -tag -width x -compact
+.It Cm r
+read files and list directories,
+.It Cm w
+write files,
+.It Cm x
+run programs,
+.It Cm c
+make and remove files.
+.El
+.Pp
+An empty string lets it do nothing there.
+A
+.Fa path
+that does not exist yet is taken for a directory to come.
+.Pp
+.Fn unveil
+with
+.Dv NULL
+twice ends this: no later call can show more.
+So does a
+.Xr pledge 2
+without
+.Cm unveil .
+.Pp
+Children have what their parent has.
+.Xr execve 2
+forgets it, so that a new program sees all files again.
+What is refused goes to the audit log.
+.Sh RETURN VALUES
+.Rv -std
+.Sh EXAMPLES
+A program that reads its settings and writes a log:
+.Bd -literal -offset indent
+#include <err.h>
+#include <burrow/pledge.h>
+
+if (unveil("/etc/app.conf", "r") == -1 ||
+    unveil("/var/log/app", "rwc") == -1 ||
+    unveil(NULL, NULL) == -1)
+	err(1, "unveil");
+.Ed
+.Sh ERRORS
+Those of a path, in
+.Xr intro 2 ,
+and:
+.Bl -tag -width Er
+.It Bq Er EINVAL
+A permission is unknown, or one argument is
+.Dv NULL .
+.It Bq Er EPERM
+A call with
+.Dv NULL
+twice came before.
+.El
+.Sh SEE ALSO
+.Xr landlock_create_ruleset 2 ,
+.Xr pledge 2
+.Sh STANDARDS
+The call is that of
+.Ox .
+There a hidden file gives
+.Er ENOENT ,
+and on Burrow
+.Er EACCES ;
+.Xr stat 2
+still finds it here.
+Linux does not have the call.
+.Sh HISTORY
+In Burrow since W38.

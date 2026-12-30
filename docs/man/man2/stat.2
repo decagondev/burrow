@@ -1,0 +1,86 @@
+.Dd December 30, 2026
+.Dt STAT 2
+.Os
+.Sh NAME
+.Nm stat ,
+.Nm lstat ,
+.Nm fstat ,
+.Nm fstatat ,
+.Nm statx
+.Nd describe a file
+.Sh SYNOPSIS
+.In sys/stat.h
+.In fcntl.h
+.Ft int
+.Fn stat "const char *path" "struct stat *st"
+.Ft int
+.Fn lstat "const char *path" "struct stat *st"
+.Ft int
+.Fn fstat "int fd" "struct stat *st"
+.Ft int
+.Fn fstatat "int dirfd" "const char *path" "struct stat *st" "int flags"
+.Ft int
+.Fn statx "int dirfd" "const char *path" "int flags" "unsigned mask" "struct statx *stx"
+.Sh DESCRIPTION
+.Fn stat
+fills
+.Fa st
+with a file's type and mode, owner, size, times, links and number.
+The file itself need not be readable.
+.Fn lstat
+describes a symbolic link instead of following it, and
+.Fn fstat
+an open file.
+.Pp
+.Fn fstatat
+takes
+.Dv AT_SYMLINK_NOFOLLOW ,
+and
+.Dv AT_EMPTY_PATH ,
+with which an empty
+.Fa path
+means
+.Fa dirfd
+itself.
+.Pp
+.Fn statx
+gives the same fields whatever
+.Fa mask
+asks, and says so in
+.Va stx_mask .
+There is no birth time.
+.Pp
+Where a file system keeps no inode numbers
+.Pq the initial RAM disk, Pa /dev , FAT
+.Va st_ino
+is made from the path, and root owns everything.
+.Va st_dev
+is a number for the mount, or the disk's own.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EBADF
+.Fa fd
+is not open.
+.It Bq Er EINVAL
+.Fa flags
+has another bit, or
+.Fa mask
+the reserved one.
+.El
+.Sh SEE ALSO
+.Xr access 2 ,
+.Xr chmod 2 ,
+.Xr readlink 2 ,
+.Xr statfs 2
+.Sh STANDARDS
+Linux gives a birth time on file systems that keep one.
+.Sh HISTORY
+In Burrow since W10;
+.Fn fstat
+since W9 and
+.Fn statx
+since W14.

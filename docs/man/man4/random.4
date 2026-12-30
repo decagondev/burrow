@@ -1,0 +1,32 @@
+.\" random.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt RANDOM 4
+.Os
+.Sh NAME
+.Nm random ,
+.Nm urandom
+.Nd random bytes
+.Sh DESCRIPTION
+.Pa /dev/random
+and
+.Pa /dev/urandom
+are the same: random bytes without end, fit for keys.
+A read never waits and never fails.
+They come from ChaCha20, whose key is replaced with every read, so that what was
+given out cannot be computed later.
+It starts from the processor's own random numbers and the timing of its clock,
+and more of both is mixed in as Burrow runs.
+.Pp
+What is written to them is mixed in too, and cannot make them weaker.
+.Pp
+Programs call
+.Xr getrandom 2 ,
+which needs no file.
+.Sh SEE ALSO
+.Xr getrandom 2
+.Sh STANDARDS
+On Linux
+.Pa /dev/random
+may wait early in the start.
+.Sh HISTORY
+In Burrow since W14, with ChaCha20 since W37.

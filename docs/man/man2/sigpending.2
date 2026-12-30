@@ -1,0 +1,23 @@
+.Dd December 30, 2026
+.Dt SIGPENDING 2
+.Os
+.Sh NAME
+.Nm sigpending
+.Nd which signals wait
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn sigpending "sigset_t *set"
+.Sh DESCRIPTION
+.Fa set
+gets the signals that were sent to the thread or its process and that the
+thread's mask holds back.
+.Sh RETURN VALUES
+.Rv -std
+.Sh SEE ALSO
+.Xr sigprocmask 2 ,
+.Xr sigtimedwait 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W29.

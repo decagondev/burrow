@@ -1,0 +1,56 @@
+.Dd December 30, 2026
+.Dt REBOOT 2
+.Os
+.Sh NAME
+.Nm reboot
+.Nd restart the computer or turn it off
+.Sh SYNOPSIS
+.In sys/reboot.h
+.Ft int
+.Fn reboot "int command"
+.Sh DESCRIPTION
+.Fa command
+is
+.Dv RB_AUTOBOOT
+to restart, or
+.Dv RB_POWER_OFF
+or
+.Dv RB_HALT_SYSTEM
+to turn the computer off.
+.Dv RB_ENABLE_CAD
+and
+.Dv RB_DISABLE_CAD
+are accepted and do nothing.
+.Pp
+What the file systems hold back is written first.
+Programs get no warning; the
+.Sy reboot
+and
+.Sy poweroff
+commands ask nicely before.
+.Pp
+The caller needs
+.Dv CAP_SYS_BOOT .
+The system call takes two magic numbers before the command, which the C
+library adds.
+.Sh RETURN VALUES
+A call that restarts or turns off does not return.
+Otherwise 0, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The command or a magic number is unknown.
+.It Bq Er EPERM
+The caller lacks
+.Dv CAP_SYS_BOOT .
+.El
+.Sh SEE ALSO
+.Xr kill 2 ,
+.Xr sync 2
+.Sh STANDARDS
+Linux writes nothing first, has a halted state, and can start another kernel
+.Pq Dv RB_KEXEC .
+.Sh HISTORY
+In Burrow since W28.

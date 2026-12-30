@@ -1,0 +1,41 @@
+.\" lattrace.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt LATTRACE 4
+.Os
+.Sh NAME
+.Nm lattrace
+.Nd where a system call's time goes
+.Sh DESCRIPTION
+Burrow's kernel is a Go program, and most system calls travel to it and back.
+.Pa /dev/lattrace
+measures that way for one call.
+Write the call's number to start, and
+.Li off
+to stop.
+Reading gives how many calls were measured and the average time of each step:
+.Bl -tag -width replied-resumed
+.It Li gate-taken
+from the call to the kernel's taking it
+.It Li taken-replied
+the work itself
+.It Li replied-resumed
+until the thread runs again
+.It Li resumed-out
+until it is back in the program
+.El
+.Pp
+Then come the kernel's own calls to the nucleus for each request, the most
+frequent by number.
+.Pp
+There is one measurement for the whole computer, and it costs a little time.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+echo 39 > /dev/lattrace
+\&...
+cat /dev/lattrace
+echo off > /dev/lattrace
+.Ed
+.Sh STANDARDS
+Burrow's own.
+.Sh HISTORY
+In Burrow since W25.

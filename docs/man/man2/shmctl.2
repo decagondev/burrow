@@ -1,0 +1,53 @@
+.Dd December 30, 2026
+.Dt SHMCTL 2
+.Os
+.Sh NAME
+.Nm shmctl
+.Nd ask about, change or remove shared memory
+.Sh SYNOPSIS
+.In sys/shm.h
+.Ft int
+.Fn shmctl "int id" "int command" "struct shmid_ds *buf"
+.Sh DESCRIPTION
+.Bl -tag -width IPC_STAT
+.It Dv IPC_STAT
+Fill
+.Fa buf :
+the size, the mode, the owner and the maker, who attached last, and how many
+have it attached.
+.It Dv IPC_SET
+Set the owner, the group and the mode from
+.Fa buf .
+.It Dv IPC_RMID
+Remove the segment.
+Those who have it attached keep it, and the memory is given back when the last
+one detaches.
+.El
+.Pp
+To change or remove it the caller must be its owner or its maker, or have
+.Dv CAP_SYS_ADMIN .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The mode does not allow the caller to read.
+.It Bq Er EINVAL
+There is no such segment, or the command is unknown.
+.It Bq Er EPERM
+The caller may not change it.
+.El
+.Sh SEE ALSO
+.Xr shmat 2 ,
+.Xr shmget 2
+.Sh STANDARDS
+Linux also has
+.Dv SHM_LOCK ,
+.Dv SHM_UNLOCK ,
+.Dv IPC_INFO
+and the commands of
+.Sy ipcs .
+.Sh HISTORY
+In Burrow since W18, owners and modes since W52.
+.Sh BUGS
+The times when it was last attached and detached are 0.

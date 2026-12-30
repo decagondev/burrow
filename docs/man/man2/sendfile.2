@@ -1,0 +1,67 @@
+.Dd December 30, 2026
+.Dt SENDFILE 2
+.Os
+.Sh NAME
+.Nm sendfile
+.Nd copy from a file to any descriptor
+.Sh SYNOPSIS
+.In sys/sendfile.h
+.Ft ssize_t
+.Fn sendfile "int out" "int in" "off_t *offset" "size_t count"
+.Sh DESCRIPTION
+.Fn sendfile
+moves up to
+.Fa count
+bytes from
+.Fa in
+to
+.Fa out
+without bringing them into the process.
+.Fa in
+is a file that can be read at an offset;
+.Fa out
+is anything that can be written.
+.Pp
+The bytes come from
+.Fa *offset ,
+which is moved on, or from the descriptor's own offset if
+.Fa offset
+is
+.Dv NULL .
+.Sh RETURN VALUES
+The number of bytes moved, which may be less than
+.Fa count ,
+or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+.Fa out
+has
+.Dv O_NONBLOCK
+and takes nothing now.
+.It Bq Er EBADF
+.Fa in
+is not open for reading, or
+.Fa out
+not for writing.
+.It Bq Er EINVAL
+.Fa in
+is a pipe, a socket or a terminal, or
+.Fa *offset
+is negative.
+.It Bq Er EPIPE
+.Fa out
+has no reader left;
+.Dv SIGPIPE
+is sent as well.
+.El
+.Sh SEE ALSO
+.Xr copy_file_range 2 ,
+.Xr splice 2 ,
+.Xr write 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W29.

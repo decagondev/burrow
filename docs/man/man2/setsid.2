@@ -1,0 +1,50 @@
+.Dd December 30, 2026
+.Dt SETSID 2
+.Os
+.Sh NAME
+.Nm setsid ,
+.Nm getsid
+.Nd sessions
+.Sh SYNOPSIS
+.In unistd.h
+.Ft pid_t
+.Fn setsid void
+.Ft pid_t
+.Fn getsid "pid_t pid"
+.Sh DESCRIPTION
+A session is the process groups of one login or one terminal window.
+.Pp
+.Fn setsid
+starts a new one, with the caller as its leader and the only process of a new
+group.
+The session has no terminal: the first one its leader opens, without
+.Dv O_NOCTTY ,
+becomes its own.
+A process that leads a group cannot do this, so a daemon calls
+.Xr fork 2
+first.
+.Pp
+.Fn getsid
+gives the session of process
+.Fa pid ,
+or the caller's if that is 0.
+.Sh RETURN VALUES
+The number of the session, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EPERM
+.Fn setsid :
+the caller leads a process group.
+.It Bq Er ESRCH
+.Fn getsid :
+there is no such process.
+.El
+.Sh SEE ALSO
+.Xr fork 2 ,
+.Xr setpgid 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

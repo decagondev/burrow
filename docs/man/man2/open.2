@@ -1,0 +1,182 @@
+.Dd December 30, 2026
+.Dt OPEN 2
+.Os
+.Sh NAME
+.Nm open ,
+.Nm openat ,
+.Nm openat2
+.Nd open or create a file
+.Sh SYNOPSIS
+.In fcntl.h
+.In linux/openat2.h
+.Ft int
+.Fn open "const char *path" "int flags" ...
+.Ft int
+.Fn openat "int dirfd" "const char *path" "int flags" ...
+.Ft long
+.Fn syscall SYS_openat2 "int dirfd" "const char *path" "struct open_how *how" "size_t size"
+.Sh DESCRIPTION
+.Fn open
+opens
+.Fa path
+and returns the lowest free descriptor.
+.Fa flags
+holds one of
+.Dv O_RDONLY , O_WRONLY
+and
+.Dv O_RDWR ,
+and any of:
+.Bl -tag -width "O_DIRECTORY"
+.It Dv O_CREAT
+Make the file if it is not there.
+The next argument is its mode, less the bits of
+.Xr umask 2 .
+It belongs to the caller, and to the caller's group or that of a
+set-group-id directory.
+.It Dv O_EXCL
+With
+.Dv O_CREAT :
+fail if the name exists, a symbolic link too.
+.It Dv O_TRUNC
+Empty the file.
+.It Dv O_APPEND
+Write always at the end.
+.It Dv O_NONBLOCK
+Do not wait: for a named pipe's other end now, or later in
+.Xr read 2
+and
+.Xr write 2 .
+.It Dv O_CLOEXEC
+Close it at
+.Xr execve 2 .
+.It Dv O_DIRECTORY
+Fail unless it is a directory.
+.It Dv O_NOFOLLOW
+Fail if the last part is a symbolic link.
+.It Dv O_PATH
+Only name the file.
+The descriptor serves
+.Xr fstat 2 ,
+.Xr fchdir 2 ,
+as a
+.Fa dirfd ,
+and through
+.Pa /proc/self/fd .
+Nothing but search permission is needed, and
+.Xr read 2
+and
+.Xr write 2
+fail.
+.El
+.Pp
+Opening a named pipe waits until its other end is open too.
+.Dv O_RDWR
+waits for neither.
+.Pa /dev/ptmx
+makes a new pseudo-terminal.
+Other flags are ignored:
+.Dv O_SYNC
+and
+.Dv O_DIRECT
+among them, so
+.Xr fsync 2
+is the way to the disk.
+.Pp
+.Fn openat2
+takes a
+.Vt "struct open_how"
+with
+.Fa flags , mode
+and
+.Fa resolve ,
+and refuses what it does not know.
+.Fa resolve
+rules the walk along the path:
+.Bl -tag -width "RESOLVE_NO_MAGICLINKS"
+.It Dv RESOLVE_BENEATH
+Never leave
+.Fa dirfd ;
+an absolute path is refused.
+.It Dv RESOLVE_IN_ROOT
+Take
+.Fa dirfd
+for the root directory.
+.It Dv RESOLVE_NO_SYMLINKS
+Follow no symbolic link.
+.It Dv RESOLVE_NO_MAGICLINKS
+Do not follow the links of
+.Pa /proc
+that lead to a descriptor or a namespace.
+.It Dv RESOLVE_NO_XDEV
+Stay in one mount.
+.El
+.Sh RETURN VALUES
+The new descriptor, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er E2BIG
+.Fa size
+is larger than the structure Burrow knows, and the rest is not zero.
+.It Bq Er EACCES
+The file may not be opened so, or the directory may not be written
+.Pq Dv O_CREAT .
+.It Bq Er EAGAIN
+.Dv RESOLVE_CACHED
+was asked for: ask again without it.
+.It Bq Er EEXIST
+The name exists, with
+.Dv O_CREAT
+and
+.Dv O_EXCL .
+.It Bq Er EINVAL
+.Fn openat2
+was given an unknown flag, a mode without
+.Dv O_CREAT ,
+or rules that exclude each other.
+.It Bq Er EISDIR
+A directory was to be written, or created with a name that ends in a
+slash.
+.It Bq Er ELOOP
+.Dv O_NOFOLLOW
+met a symbolic link, or a rule forbade one.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.It Bq Er ENOTDIR
+.Dv O_DIRECTORY ,
+or a name that ends in a slash, met something else.
+.It Bq Er ENXIO
+A socket's name, a device without a driver, a named pipe nobody reads
+.Pq Dv O_WRONLY No with Dv O_NONBLOCK ,
+or
+.Pa /dev/tty
+for a process without a terminal.
+.It Bq Er EPERM
+The file is append-only or immutable.
+.It Bq Er EXDEV
+A
+.Fa resolve
+rule kept the walk inside.
+.El
+.Sh SEE ALSO
+.Xr close 2 ,
+.Xr fcntl 2 ,
+.Xr memfd_create 2 ,
+.Xr read 2 ,
+.Xr stat 2 ,
+.Xr umask 2
+.Sh STANDARDS
+As on Linux, but for the flags Burrow ignores.
+.Dv O_TMPFILE
+fails with
+.Er EISDIR ,
+as on a kernel without it, and the C library or the program then makes a named
+file.
+.Sh HISTORY
+In Burrow since W9;
+.Fn openat2
+since W52.

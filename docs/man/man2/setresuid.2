@@ -1,0 +1,52 @@
+.Dd December 30, 2026
+.Dt SETRESUID 2
+.Os
+.Sh NAME
+.Nm setresuid ,
+.Nm setresgid ,
+.Nm getresuid ,
+.Nm getresgid
+.Nd the real, effective and saved user or group
+.Sh SYNOPSIS
+.In unistd.h
+.Ft int
+.Fn setresuid "uid_t ruid" "uid_t euid" "uid_t suid"
+.Ft int
+.Fn setresgid "gid_t rgid" "gid_t egid" "gid_t sgid"
+.Ft int
+.Fn getresuid "uid_t *ruid" "uid_t *euid" "uid_t *suid"
+.Ft int
+.Fn getresgid "gid_t *rgid" "gid_t *egid" "gid_t *sgid"
+.Sh DESCRIPTION
+The saved id is one a process may come back to.
+.Fn setresuid
+sets the three user ids and
+.Fn setresgid
+the group ids; \-1 leaves one alone.
+Without
+.Dv CAP_SETUID
+or
+.Dv CAP_SETGID
+each may become only what one of the three already is.
+.Pp
+.Fn getresuid
+and
+.Fn getresgid
+read them.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The user namespace has no such id.
+.It Bq Er EPERM
+The caller may not take the id.
+.El
+.Sh SEE ALSO
+.Xr getuid 2 ,
+.Xr setuid 2
+.Sh STANDARDS
+As on Linux, but for the whole process; see
+.Xr setuid 2 .
+.Sh HISTORY
+In Burrow since W19.

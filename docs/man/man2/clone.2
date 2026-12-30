@@ -1,0 +1,157 @@
+.Dd December 30, 2026
+.Dt CLONE 2
+.Os
+.Sh NAME
+.Nm clone ,
+.Nm clone3
+.Nd make a new process or thread, and say what it shares
+.Sh SYNOPSIS
+.In sched.h
+.In linux/sched.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_clone flags stack parent_tid child_tid tls
+.Ft long
+.Fn syscall SYS_clone3 "struct clone_args *args" "size_t size"
+.Sh DESCRIPTION
+.Xr fork 2
+and
+.Fn pthread_create
+are built on these calls, and few programs need them otherwise.
+The child runs on
+.Fa stack ,
+or on a copy of the caller's if that is 0.
+.Fn clone3
+takes the same in a structure, where
+.Fa stack
+is the lowest address and
+.Fa stack_size
+its length.
+.Ss Threads
+A new thread needs
+.Dv CLONE_VM ,
+.Dv CLONE_FS ,
+.Dv CLONE_FILES ,
+.Dv CLONE_SIGHAND
+and
+.Dv CLONE_THREAD
+together.
+.Ss Processes
+Without
+.Dv CLONE_THREAD
+the child is a process, and these change what it gets:
+.Bl -tag -width CLONE_CHILD_CLEARTID
+.It Dv CLONE_VM
+It runs in the parent's memory.
+.It Dv CLONE_FILES
+It uses the parent's table of descriptors, until either calls
+.Xr execve 2 .
+.It Dv CLONE_VFORK
+The parent waits until the child ends or calls
+.Xr execve 2 .
+.It Dv CLONE_PIDFD
+The parent gets a descriptor for the child, as from
+.Xr pidfd_open 2 ,
+at
+.Fa parent_tid
+or in the field
+.Fa pidfd .
+.It Dv CLONE_NEWNS , CLONE_NEWUTS , CLONE_NEWIPC , CLONE_NEWPID , \
+CLONE_NEWNET , CLONE_NEWUSER , CLONE_NEWCGROUP
+It starts in new namespaces of these kinds; see
+.Xr unshare 2 .
+.El
+.Ss Both
+.Bl -tag -width CLONE_CHILD_CLEARTID
+.It Dv CLONE_SETTLS
+Its
+.Sy FS
+base, where the C library keeps thread-local storage, is
+.Fa tls .
+.It Dv CLONE_PARENT_SETTID
+Its number is written at
+.Fa parent_tid .
+.It Dv CLONE_CHILD_SETTID
+Its number is written at
+.Fa child_tid
+in its own memory.
+.It Dv CLONE_CHILD_CLEARTID
+When it ends and other threads go on,
+.Fa child_tid
+is set to 0 and a
+.Xr futex 2
+there is woken.
+.El
+.Sh RETURN VALUES
+The child gets 0 and the caller the child's number, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er E2BIG
+.Fa args
+is longer than Burrow knows and what follows is not zero, or longer than 4096
+bytes.
+.It Bq Er EAGAIN
+The process's cgroup is full.
+.It Bq Er EINVAL
+.Dv CLONE_THREAD
+came without the others or with a new namespace,
+.Dv CLONE_NEWUSER
+with
+.Dv CLONE_FS ,
+.Dv CLONE_PIDFD
+with
+.Dv CLONE_THREAD ,
+or with
+.Dv CLONE_PARENT_SETTID
+in
+.Fn clone .
+Or
+.Fa size
+is less than 64, only one of
+.Fa stack
+and
+.Fa stack_size
+is given,
+.Fa exit_signal
+is no signal, or a field asks for something of the list in BUGS.
+.It Bq Er ENOMEM
+There is no memory, or the first process of the pid namespace has ended.
+.It Bq Er ENOSPC
+There are 32 namespaces of the kind inside one another, or no more user
+namespaces are allowed.
+.It Bq Er EPERM
+A new namespace other than a user namespace needs
+.Dv CAP_SYS_ADMIN ,
+which
+.Dv CLONE_NEWUSER
+in the same call gives.
+That one is refused after
+.Xr chroot 2 ,
+or if the caller's user or group has no number in its namespace.
+.El
+.Sh SEE ALSO
+.Xr fork 2 ,
+.Xr futex 2 ,
+.Xr set_tid_address 2 ,
+.Xr setns 2 ,
+.Xr unshare 2
+.Sh STANDARDS
+The calls are Linux's.
+Linux lets threads and processes share any mixture; Burrow has these two kinds.
+.Sh HISTORY
+In Burrow since W10,
+.Fn clone3
+since W39.
+.Sh BUGS
+A child that ends always sends
+.Dv SIGCHLD ,
+whatever signal was asked for.
+.Fn clone3
+refuses
+.Fa set_tid ,
+.Dv CLONE_INTO_CGROUP
+and
+.Dv CLONE_CLEAR_SIGHAND .

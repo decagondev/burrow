@@ -1,0 +1,50 @@
+.\" disks.4 - written for Burrow.
+.Dd December 30, 2026
+.Dt DISKS 4
+.Os
+.Sh NAME
+.Nm disks
+.Nd disks and their partitions
+.Sh DESCRIPTION
+.Bl -tag -width /dev/nvme0n1
+.It Pa /dev/sda
+A SATA disk; the next is
+.Pa sdb .
+.It Pa /dev/nvme0n1
+An NVMe disk; the next is
+.Pa nvme1n1 .
+.It Pa /dev/hda
+An older IDE disk, up to
+.Pa hdd .
+.It Pa /dev/uba
+A USB disk; the next is
+.Pa ubb .
+.It Pa /dev/vda
+A virtual machine's disk.
+.El
+.Pp
+A number after the name is a partition:
+.Pa /dev/sda1 ,
+or
+.Pa /dev/nvme0n1p1
+where the name ends in a digit.
+MBR and GPT tables are read.
+.Pp
+Reading a device reads the disk itself, whatever file system is on it, so only
+root and the group
+.Li disk
+may.
+They cannot be written: that fails with
+.Er EROFS .
+.Pa /proc/partitions
+lists them all, and
+.Xr mount 2
+uses them.
+A USB disk's names go when it is pulled out.
+.Sh SEE ALSO
+.Xr mount 2 ,
+.Xr etc 5
+.Sh STANDARDS
+On Linux USB disks are
+.Pa sda
+and so on, like SATA disks, and all of them can be written.

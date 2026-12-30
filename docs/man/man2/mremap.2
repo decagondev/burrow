@@ -1,0 +1,58 @@
+.Dd December 30, 2026
+.Dt MREMAP 2
+.Os
+.Sh NAME
+.Nm mremap
+.Nd make a mapping longer or shorter, or move it
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft "void *"
+.Fn mremap "void *old" "size_t old_length" "size_t new_length" "int flags" ...
+.Sh DESCRIPTION
+The mapping of
+.Fa old_length
+bytes at
+.Fa old
+becomes
+.Fa new_length
+bytes long.
+Nothing is copied.
+.Pp
+.Fa flags
+may have
+.Dv MREMAP_MAYMOVE :
+the mapping may go elsewhere if there is no room to grow.
+With
+.Dv MREMAP_FIXED
+as well, it goes to the address in the fifth argument, in place of what is
+there.
+.Sh RETURN VALUES
+Where the mapping is now, or
+.Dv MAP_FAILED
+with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+Part of the old range is not mapped.
+.It Bq Er EINVAL
+An address is not a multiple of the page size, a length is 0, a flag is
+unknown,
+.Dv MREMAP_FIXED
+came alone, or the new range overlaps the old one.
+.It Bq Er ENOMEM
+There is no room to grow and the mapping may not move, or
+.Dv RLIMIT_AS
+does not allow it.
+.El
+.Sh SEE ALSO
+.Xr mmap 2
+.Sh STANDARDS
+Linux also has
+.Dv MREMAP_DONTUNMAP ,
+and makes a second mapping of shared memory if
+.Fa old_length
+is 0.
+.Sh HISTORY
+In Burrow since W16.

@@ -1,0 +1,43 @@
+.Dd December 30, 2026
+.Dt MKDIR 2
+.Os
+.Sh NAME
+.Nm mkdir ,
+.Nm mkdirat
+.Nd make a directory
+.Sh SYNOPSIS
+.In sys/stat.h
+.In fcntl.h
+.Ft int
+.Fn mkdir "const char *path" "mode_t mode"
+.Ft int
+.Fn mkdirat "int dirfd" "const char *path" "mode_t mode"
+.Sh DESCRIPTION
+The new directory is empty.
+Its permissions are those of
+.Fa mode ,
+the sticky bit among them, less the bits of
+.Xr umask 2 .
+It belongs to the caller, and to the caller's group.
+In a set-group-id directory it takes that one's group and the bit.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+Besides those of
+.Xr intro 2 :
+.Bl -tag -width Er
+.It Bq Er EACCES
+The directory above may not be written.
+.It Bq Er EEXIST
+The name exists, whatever it is.
+.It Bq Er ENOSPC
+The disk is full.
+.El
+.Sh SEE ALSO
+.Xr chmod 2 ,
+.Xr rmdir 2 ,
+.Xr umask 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10.

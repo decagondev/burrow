@@ -1,0 +1,26 @@
+.Dd December 30, 2026
+.Dt SYSINFO 2
+.Os
+.Sh NAME
+.Nm sysinfo
+.Nd uptime, load, memory and processes
+.Sh SYNOPSIS
+.In sys/sysinfo.h
+.Ft int
+.Fn sysinfo "struct sysinfo *info"
+.Sh DESCRIPTION
+.Fa info
+gets the seconds since the computer started, the load averages over 1, 5 and 15
+minutes in units of 1/65536, the memory there is and the memory free in units of
+.Fa mem_unit ,
+and the number of processes.
+There is no swap, so its fields are 0.
+.Sh RETURN VALUES
+.Rv -std
+.Sh SEE ALSO
+.Xr getrusage 2 ,
+.Xr uname 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W14.

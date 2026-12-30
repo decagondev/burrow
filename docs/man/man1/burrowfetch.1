@@ -1,0 +1,29 @@
+.\" burrowfetch.1 - written for Burrow.
+.Dd December 30, 2026
+.Dt BURROWFETCH 1
+.Os
+.Sh NAME
+.Nm burrowfetch
+.Nd the system at a glance
+.Sh SYNOPSIS
+.Nm burrowfetch
+.Op Fl Fl no-logo
+.Op Fl Fl check
+.Sh DESCRIPTION
+.Nm
+shows a burrow and beside it the version, how long the machine has run, the
+processor, how much memory and how much of each disk is used, the screen, the
+shell and the number of processes.
+.Bl -tag -width Ds
+.It Fl Fl no-logo
+Leave out the drawing and the colours, as when the output is not a terminal.
+.It Fl Fl check
+Compare what is shown with what the system calls say, and end with status 1 if
+they differ.
+.El
+.Sh SEE ALSO
+.Xr sysinfo 2 ,
+.Xr uname 2 ,
+.Xr burrow 7
+.Sh HISTORY
+In Burrow since W51.

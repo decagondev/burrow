@@ -1,0 +1,66 @@
+.Dd December 30, 2026
+.Dt FORK 2
+.Os
+.Sh NAME
+.Nm fork ,
+.Nm vfork
+.Nd make a new process
+.Sh SYNOPSIS
+.In unistd.h
+.Ft pid_t
+.Fn fork void
+.Ft pid_t
+.Fn vfork void
+.Sh DESCRIPTION
+.Fn fork
+makes a copy of the calling process.
+Both go on from the same place, the copy, called the child, with a number of
+its own.
+.Pp
+The child has a copy of the memory, made page by page as either side writes, and
+shares only what was mapped
+.Dv MAP_SHARED .
+It has the same open descriptors, ids, limits, working directory, signal
+handlers and signal mask.
+It has only the thread that called.
+Pending signals, timers, the locks of
+.Xr fcntl 2 ,
+.Xr mlock 2
+and the
+.Dv SEM_UNDO
+of
+.Xr semop 2
+are not passed on.
+.Pp
+.Fn vfork
+lets the child run in the parent's memory, and the parent waits until the child
+calls
+.Xr execve 2
+or
+.Xr _exit 2 .
+The child may do nothing else.
+.Sh RETURN VALUES
+The child gets 0 and the parent the child's number.
+If no child was made the caller gets \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+The process's cgroup holds as many as its
+.Pa pids.max
+allows.
+.It Bq Er ENOMEM
+There is no memory, or the first process of the pid namespace has ended.
+.El
+.Sh SEE ALSO
+.Xr _exit 2 ,
+.Xr clone 2 ,
+.Xr execve 2 ,
+.Xr wait4 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W10;
+.Fn vfork
+has shared the memory since W41.

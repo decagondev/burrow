@@ -1,0 +1,126 @@
+.Dd December 30, 2026
+.Dt FCNTL 2
+.Os
+.Sh NAME
+.Nm fcntl
+.Nd control a descriptor, lock parts of a file
+.Sh SYNOPSIS
+.In fcntl.h
+.Ft int
+.Fn fcntl "int fd" "int cmd" ...
+.Sh DESCRIPTION
+What
+.Fn fcntl
+does to
+.Fa fd
+depends on
+.Fa cmd .
+.Ss Descriptors
+.Bl -tag -width "F_GETFD, F_SETFD"
+.It Dv F_DUPFD , F_DUPFD_CLOEXEC
+A second descriptor, the lowest free one from the argument on.
+.It Dv F_GETFD , F_SETFD
+Get or set
+.Dv FD_CLOEXEC .
+.It Dv F_GETFL , F_SETFL
+Get the flags of
+.Xr open 2 ,
+or set
+.Dv O_APPEND
+and
+.Dv O_NONBLOCK .
+.It Dv F_GETPIPE_SZ , F_SETPIPE_SZ
+Get or set how much a pipe holds, a power of two of pages up to 1 MiB, or more
+with
+.Dv CAP_SYS_RESOURCE .
+.El
+.Ss Record locks
+.Dv F_SETLK
+locks or unlocks the bytes a
+.Vt "struct flock"
+names, or fails when another owner is in the way;
+.Dv F_SETLKW
+waits instead.
+.Dv F_GETLK
+tells who is in the way.
+Many may hold
+.Dv F_RDLCK
+on the same bytes, and only one
+.Dv F_WRLCK .
+.Pp
+These locks belong to the process.
+They all go when it closes
+.Em any
+descriptor of the file, and a child does not get them.
+.Dv F_OFD_SETLK , F_OFD_SETLKW
+and
+.Dv F_OFD_GETLK
+do the same for locks that belong to the open file, and go with its last
+descriptor.
+.Pp
+Locks are advice: they stop nobody who does not ask.
+.Ss Seals
+On a file of
+.Xr memfd_create 2
+.Dv F_ADD_SEALS
+forbids for good what the seals name, and
+.Dv F_GET_SEALS
+tells them:
+.Dv F_SEAL_SHRINK
+and
+.Dv F_SEAL_GROW
+changing the size,
+.Dv F_SEAL_WRITE
+and
+.Dv F_SEAL_FUTURE_WRITE
+writing,
+.Dv F_SEAL_EXEC
+changing the execute bits,
+.Dv F_SEAL_SEAL
+adding seals.
+.Sh RETURN VALUES
+What was asked for, 0 for a command that only does something, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EAGAIN
+.Dv F_SETLK
+met another's lock.
+.It Bq Er EBADF
+.Fa fd
+is not open, or not open for what the lock says; for the pipe commands, not a
+pipe.
+.It Bq Er EBUSY
+A pipe holds more than the new size, or a file to be sealed is mapped
+writable.
+.It Bq Er EINVAL
+.Fa cmd
+is not served, the first number for a new descriptor is past the limit, a lock's
+type or range makes no sense, or a file cannot be sealed.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.It Bq Er EPERM
+The file is append-only and
+.Dv O_APPEND
+was to be taken off, a pipe was to grow past 1 MiB, or a file is sealed against
+seals or not open for writing.
+.El
+.Sh SEE ALSO
+.Xr dup 2 ,
+.Xr flock 2 ,
+.Xr memfd_create 2 ,
+.Xr open 2 ,
+.Xr pipe 2
+.Sh STANDARDS
+Linux has more commands
+.Pq signals for ready descriptors, leases, notes about directories ,
+and fails with
+.Er EDEADLK
+where two waiting processes would wait for ever.
+.Sh HISTORY
+In Burrow since W10, with locks that are kept since W29.
+.Sh BUGS
+A file is known by its path, so locks taken through two hard links do not meet.
+Two processes that wait for each other's locks wait until a signal comes.

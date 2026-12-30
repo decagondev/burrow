@@ -1,0 +1,63 @@
+.Dd December 30, 2026
+.Dt PIDFD_OPEN 2
+.Os
+.Sh NAME
+.Nm pidfd_open
+.Nd a descriptor that stands for a process
+.Sh SYNOPSIS
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_pidfd_open pid flags
+.Sh DESCRIPTION
+The descriptor stands for process
+.Fa pid
+and never for another that gets the number later.
+.Xr poll 2 ,
+.Xr select 2
+and
+.Xr epoll_wait 2
+find it readable once the process has ended.
+It is close-on-exec.
+.Pp
+.Xr pidfd_send_signal 2
+sends to it, and
+.Xr waitid 2
+with
+.Dv P_PIDFD
+waits for it.
+.Xr clone 2
+with
+.Dv CLONE_PIDFD
+gives one for a new child.
+.Pp
+The only flag is
+.Dv PIDFD_NONBLOCK .
+.Sh RETURN VALUES
+The descriptor, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa pid
+is not positive, or
+.Fa flags
+has an unknown bit.
+.It Bq Er EMFILE
+The process has too many descriptors.
+.It Bq Er ESRCH
+There is no such process.
+.El
+.Sh SEE ALSO
+.Xr clone 2 ,
+.Xr pidfd_send_signal 2 ,
+.Xr poll 2 ,
+.Xr wait4 2
+.Sh STANDARDS
+Linux also has
+.Fn pidfd_getfd ,
+which takes a descriptor out of the process, and
+.Dv PIDFD_THREAD .
+.Sh HISTORY
+In Burrow since W29.

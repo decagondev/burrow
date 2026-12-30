@@ -60,6 +60,16 @@ func inClass(nr uint64, names []string) bool {
 	return false
 }
 
+// CallName is call nr's name, "" for one the table lacks (W58-S02).
+func CallName(nr uint64) string {
+	for n, v := range callNames {
+		if v == nr {
+			return n
+		}
+	}
+	return ""
+}
+
 // PermOf is a call's perm classes; openFlags are an open's flags.
 func PermOf(nr, openFlags uint64) uint8 {
 	var p uint8

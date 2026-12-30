@@ -1,0 +1,52 @@
+.Dd December 30, 2026
+.Dt SCHED_SETAFFINITY 2
+.Os
+.Sh NAME
+.Nm sched_setaffinity ,
+.Nm sched_getaffinity
+.Nd the processors a thread may run on
+.Sh SYNOPSIS
+.In sched.h
+.Ft int
+.Fn sched_setaffinity "pid_t pid" "size_t size" "const cpu_set_t *set"
+.Ft int
+.Fn sched_getaffinity "pid_t pid" "size_t size" "cpu_set_t *set"
+.Sh DESCRIPTION
+.Fn sched_setaffinity
+sets the processors of thread
+.Fa pid ,
+0 being the caller, and
+.Fn sched_getaffinity
+reads them.
+A new thread or process starts with its maker's.
+At first a thread has every processor, so counting the set tells a program how
+many there are.
+.Sh RETURN VALUES
+.Rv -std
+.Pp
+The system call behind
+.Fn sched_getaffinity
+returns the bytes it wrote, 8.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa set
+has no processor the computer has, or
+.Fa size
+is not a multiple of 8, or 0.
+.It Bq Er EPERM
+The caller may not send the process a signal; see
+.Xr kill 2 .
+.It Bq Er ESRCH
+There is no such thread.
+.El
+.Sh SEE ALSO
+.Xr getcpu 2 ,
+.Xr sched_setscheduler 2
+.Sh STANDARDS
+Linux keeps the thread to the set.
+.Sh HISTORY
+In Burrow since W14, kept for each thread since W29.
+.Sh BUGS
+The set is kept and has no effect: a thread runs on any processor.
+A thread of another process is found only if it is the first of that process.

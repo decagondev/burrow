@@ -1,0 +1,38 @@
+.Dd December 30, 2026
+.Dt IO_URING_SETUP 2
+.Os
+.Sh NAME
+.Nm io_uring_setup ,
+.Nm io_uring_enter ,
+.Nm io_uring_register
+.Nd input and output through shared rings
+.Sh SYNOPSIS
+.In linux/io_uring.h
+.In sys/syscall.h
+.Ft long
+.Fn syscall SYS_io_uring_setup "unsigned entries" "struct io_uring_params *params"
+.Ft long
+.Fn syscall SYS_io_uring_enter "unsigned fd" "unsigned submit" "unsigned complete" "unsigned flags" "const void *arg" "size_t size"
+.Ft long
+.Fn syscall SYS_io_uring_register "unsigned fd" "unsigned op" "void *arg" "unsigned n"
+.Sh DESCRIPTION
+Burrow has no such rings, and says so without a message in the kernel's log.
+Programs then use
+.Xr epoll_wait 2
+and ordinary calls.
+.Sh RETURN VALUES
+\-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er ENOSYS
+Always.
+.El
+.Sh SEE ALSO
+.Xr epoll_wait 2 ,
+.Xr read 2
+.Sh STANDARDS
+Linux serves them; one built without them gives this answer.
+.Sh HISTORY
+In Burrow since W31.

@@ -1,0 +1,74 @@
+.Dd December 30, 2026
+.Dt SCHED_SETSCHEDULER 2
+.Os
+.Sh NAME
+.Nm sched_setscheduler ,
+.Nm sched_getscheduler ,
+.Nm sched_setparam ,
+.Nm sched_getparam ,
+.Nm sched_get_priority_max ,
+.Nm sched_get_priority_min
+.Nd how a thread is scheduled
+.Sh SYNOPSIS
+.In sched.h
+.Ft int
+.Fn sched_setscheduler "pid_t pid" "int policy" "const struct sched_param *p"
+.Ft int
+.Fn sched_getscheduler "pid_t pid"
+.Ft int
+.Fn sched_setparam "pid_t pid" "const struct sched_param *p"
+.Ft int
+.Fn sched_getparam "pid_t pid" "struct sched_param *p"
+.Ft int
+.Fn sched_get_priority_max "int policy"
+.Ft int
+.Fn sched_get_priority_min "int policy"
+.Sh DESCRIPTION
+Burrow has one policy,
+.Dv SCHED_OTHER ,
+which shares the processors out evenly, by the weights of cgroups.
+.Pp
+.Fn sched_setscheduler
+accepts
+.Dv SCHED_OTHER ,
+.Dv SCHED_BATCH
+and
+.Dv SCHED_IDLE
+with a priority of 0, and changes nothing.
+.Dv SCHED_FIFO
+and
+.Dv SCHED_RR ,
+the real-time policies, are refused.
+.Fn sched_setparam
+accepts a priority of 0.
+.Pp
+.Fn sched_getscheduler
+always answers
+.Dv SCHED_OTHER
+and
+.Fn sched_getparam
+always 0.
+The two last calls give the range of priorities a policy has, 1 to 99 for the
+real-time ones and 0 for the others.
+.Sh RETURN VALUES
+The policy, the priority, or 0; on failure \-1, with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+The policy is unknown, or it does not have the priority.
+.It Bq Er EPERM
+A real-time policy was asked for.
+.It Bq Er ESRCH
+There is no such process.
+.El
+.Sh SEE ALSO
+.Xr getpriority 2 ,
+.Xr sched_setaffinity 2 ,
+.Xr sched_yield 2
+.Sh STANDARDS
+Linux has all five policies, and
+.Dv SCHED_DEADLINE .
+.Sh HISTORY
+In Burrow since W14; the calls that set are since W40.

@@ -1,0 +1,56 @@
+.Dd December 30, 2026
+.Dt SET_ROBUST_LIST 2
+.Os
+.Sh NAME
+.Nm set_robust_list ,
+.Nm get_robust_list
+.Nd the locks to give up when a thread dies
+.Sh SYNOPSIS
+.In linux/futex.h
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_set_robust_list head len
+.Ft long
+.Fn syscall SYS_get_robust_list tid head_ptr len_ptr
+.Sh DESCRIPTION
+A robust mutex is one whose next owner is told that the last one died holding
+it.
+A thread keeps a list of those it holds, and
+.Fn set_robust_list
+tells the kernel where the list starts.
+When the thread ends, each lock on it that it still holds is marked
+.Dv FUTEX_OWNER_DIED
+and a waiter is woken.
+.Fa len
+is the size of
+.Vt struct robust_list_head ,
+24.
+.Pp
+.Fn get_robust_list
+gives the address and the length for thread
+.Fa tid ,
+0 being the caller.
+.Pp
+The C library does all this for mutexes made with
+.Dv PTHREAD_MUTEX_ROBUST .
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa len
+is not 24.
+.It Bq Er EPERM
+The caller may not trace the other thread; see
+.Xr ptrace 2 .
+.It Bq Er ESRCH
+There is no such thread.
+.El
+.Sh SEE ALSO
+.Xr futex 2 ,
+.Xr set_tid_address 2
+.Sh STANDARDS
+As on Linux.
+.Sh HISTORY
+In Burrow since W24; the locks are given up since W41.

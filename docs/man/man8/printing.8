@@ -1,0 +1,66 @@
+.\" printing.8 - written for Burrow.
+.Dd December 30, 2026
+.Dt PRINTING 8
+.Os
+.Sh NAME
+.Nm printing
+.Nd turn printing on and add printers
+.Sh SYNOPSIS
+.Nm printing
+.Cm on | off | status
+.Nm printing
+.Cm add
+.Ar name address
+.Nm printing
+.Cm remove
+.Ar name
+.Sh DESCRIPTION
+Printing is by CUPS, on the disk
+.Pa /opt/emu ,
+and does not run until root asks.
+.Bl -tag -width Ds
+.It Cm on , off
+Start its service, and at every later start of the machine; or stop it.
+The printers are kept.
+.It Cm add
+Add a printer on the network by its address or an
+.Li ipp://
+one.
+It must understand IPP Everywhere, or AirPrint, as most made since 2010 do; no
+driver is needed.
+The first one is where
+.Ic lp
+prints if it is not told.
+.It Cm remove
+Forget it.
+.It Cm status
+Show the printers and what waits for them.
+.El
+.Pp
+On an image without the word
+.Li svc
+in
+.Xr kargs 7
+it lasts only until the machine is restarted, and the command says so.
+.Pp
+.Ic lp Fl d Ar name Ar file
+prints, and
+.Lk http://localhost:631
+shows the queues.
+Only this computer can reach them.
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/cups
+its settings and printers
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+printing on
+printing add office 192.168.1.30
+lp -d office letter.pdf
+.Ed
+.Sh SEE ALSO
+.Xr networking 7 ,
+.Xr svc 8
+.Sh HISTORY
+In Burrow since W56.

@@ -1,0 +1,63 @@
+.Dd December 30, 2026
+.Dt MEMFD_CREATE 2
+.Os
+.Sh NAME
+.Nm memfd_create
+.Nd make a file in memory
+.Sh SYNOPSIS
+.In sys/mman.h
+.Ft int
+.Fn memfd_create "const char *name" "unsigned flags"
+.Sh DESCRIPTION
+.Fn memfd_create
+makes an empty file that has no path and goes with its last descriptor and
+mapping.
+It can be given a length with
+.Xr ftruncate 2 ,
+mapped and shared, and passed to another process over a socket.
+.Fa name
+only shows in
+.Pa /proc .
+.Fa flags
+holds:
+.Bl -tag -width "MFD_ALLOW_SEALING"
+.It Dv MFD_CLOEXEC
+Close it at
+.Xr execve 2 .
+.It Dv MFD_ALLOW_SEALING
+Let
+.Xr fcntl 2
+seal it.
+.It Dv MFD_NOEXEC_SEAL
+Take off the execute bits, and seal that.
+.It Dv MFD_EXEC
+Leave them on, as without flags.
+.El
+.Sh RETURN VALUES
+A new descriptor, open for reading and writing, or \-1 with
+.Va errno
+set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+.Fa name
+is longer than 249 bytes,
+.Fa flags
+has another bit, or
+.Dv MFD_NOEXEC_SEAL
+and
+.Dv MFD_EXEC
+stand together.
+.It Bq Er EMFILE
+.Dv RLIMIT_NOFILE
+descriptors are open.
+.El
+.Sh SEE ALSO
+.Xr fallocate 2 ,
+.Xr fcntl 2 ,
+.Xr mmap 2
+.Sh STANDARDS
+Linux also makes them of huge pages
+.Pq Dv MFD_HUGETLB .
+.Sh HISTORY
+In Burrow since W18.
