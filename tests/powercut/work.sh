@@ -4,7 +4,7 @@
 # syncs, then writes one file with fsync, removes an old tree, and leaves a
 # file removed while it is open. The host is told what is safe; the next
 # boot must find it. The marks are split so that no echo of a line is one.
-for a in awk cat cp dd find grep gzip head ls mkdir mv rm seq sha256sum sort sync tar tail xargs zcat; do alias $a="busybox $a"; done
+for a in awk cat cp dd find grep gzip head ls mkdir mv rm seq sha256sum sort sync tar tail uniq xargs zcat; do alias $a="busybox $a"; done
 cd /mnt
 
 # check <last step synced> <last file fsynced>
@@ -13,7 +13,8 @@ check() {
   for n in $(seq $(($1 > 2 ? $1 - 2 : 1)) $1); do # older ones may be half removed
     (cd s$n && sha256sum -c sums >/tmp/sums 2>&1) || { echo "step $n is not whole"; grep -v ': OK$' /tmp/sums | head -n 5; bad=1; }
   done
-  [ $1 = 0 ] || [ "$(head -n $1 log)" = "$(seq $1)" ] || { echo "the log lacks lines"; bad=1; }
+  # a step that was on the disk before it could be said is done, and logged, again (BUG-0294)
+  [ $1 = 0 ] || [ "$(uniq log | head -n $1)" = "$(seq $1)" ] || { echo "the log lacks lines"; bad=1; }
   if [ $2 != 0 ]; then
     [ "$(cat keep$2)" = "$(seq $2 $(($2 + 5000)))" ] || { echo "keep$2 is not whole"; bad=1; }
   fi

@@ -128,6 +128,10 @@ class Smoke:
             self.check("text-drawn", sum(1 for b in top if b < 128) > 500, "a white page")
 
     def queued(self):
+        # the printer keeps a page's file before it is done with the job; off
+        # in between, it has forgotten a job cupsd still asks it about (BUG-0295)
+        st, out = self.burrow("for i in $(seq 60); do [ -z \"$(lpstat -o)\" ] && break; sleep 1; done; lpstat -o")
+        self.check("idle", not out.strip(), out)
         self.raster.off()
         self.burrow("lp /tmp/doc.pdf")
         time.sleep(20)
