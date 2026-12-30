@@ -65,7 +65,8 @@ key ret
 wait Password:
 type burrow
 key ret
-sleep 2
+# BUG-0331: burrow's shell is up, however long that takes on a busy host
+wait bash-5.3$
 type history | grep -c hist-o''ne | sed 's/^/bash-smo''ke: history /'
 key ret
 wait bash-smoke: history 2

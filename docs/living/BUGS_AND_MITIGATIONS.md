@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0331: bash-smoke typed before the shell it had logged in to was up
+- **Found:** 2026-12-30, W59-S02, `bash-smoke` on 4 CPUs beside three other jobs: `history | grep -c ...` arrived as `history p -c ...`, and the job waited until its limit.
+- **Severity:** minor (the test's own).
+- **Cause:** after `su - burrow` the keys file slept two seconds and typed. The keyboard was not read for about a second while the shell started, QEMU's PS/2 queue holds 16 bytes (`history ` is 16 with its releases), and the five keys after it were dropped. Nine more runs, three of them beside six other jobs, passed; what held the machine up that once is not known.
+- **Fix:** W59-S05: it waits for the shell's prompt.
+- **Regression:** the `wait` in `tests/smoke/keys/bash.keys`.
+
 ### BUG-0314: `/etc/net.conf` on the root was never read
 - **Found:** 2026-12-30, W58-S06, by a reader of `net.conf(5)` with the code beside it.
 - **Severity:** minor. A real PC could not be given a fixed address that lasts, and `dns` lines were not used with a fixed address.
