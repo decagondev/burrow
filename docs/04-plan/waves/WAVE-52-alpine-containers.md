@@ -1,4 +1,4 @@
-# W52 Alpine's packages in a container  (M52)  — status: in progress
+# W52 Alpine's packages in a container  (M52)  — status: done (2026-12-21)
 
 Goal: Alpine's programs run on Burrow without a port each. `burrow-apk` makes a container from a pinned Alpine 3.25 image, as distrobox does on Linux: the user's home, the X socket, shared memory and `/dev/dsp` are shared into it, and the user inside is the user outside. `apk add` installs a program into it, and it runs beside Burrow's own: a terminal program in st, GTK and Qt windows in dwm, sound from the speakers. Firefox ESR is tried this way, and what works and what does not is written down.
 

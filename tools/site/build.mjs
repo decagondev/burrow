@@ -12,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 import { render, wrapEntries, slug, stripTags, esc } from './lib/md.mjs';
 import { page, rel } from './lib/layout.mjs';
 import { progress } from './lib/plan.mjs';
-import { homeBody, progressBody, pill, bar } from './lib/home.mjs';
+import { homeBody, progressBody, pill, bar, STRATA } from './lib/home.mjs';
+import { waveProblems } from './lib/wavecheck.mjs';
 import { sourceFiles, sourcePage, sourceUrl, dirPage, overviewPage, topOf, dirUrl } from './lib/source.mjs';
 import { loadGallery, copyGallery, galleryBody } from './lib/gallery.mjs';
 
@@ -105,6 +106,11 @@ function resolver(from, fromUrl) {
 }
 
 const pr = progress(ROOT, site.date);
+const amiss = waveProblems(ROOT, pr.waves, STRATA);
+if (amiss.length) {
+  console.error(`site: the lists of waves differ:\n  ${amiss.join('\n  ')}`);
+  process.exit(1);
+}
 const waveOf = (f) => pr.waves.find((w) => w.src === f);
 
 function waveBanner(w) {
