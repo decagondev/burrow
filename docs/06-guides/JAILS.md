@@ -16,7 +16,7 @@ jail exec web -- /bin/busybox ps
 jail stop web                   # cgroup.kill; the veth, the forward and the group go away
 ```
 
-- `--root` is a directory with the jail's programs (a static busybox is enough). It is bound on itself and becomes `/` through `pivot_root`; the jail gets its own `/proc`, a tmpfs `/tmp` and a `/dev`.
+- `--root` is a directory with the jail's programs (a static busybox is enough). It is bound on itself and becomes `/` through `pivot_root`; the jail gets its own `/proc`, a tmpfs `/tmp` and a `/dev` with `null`, `zero`, `full`, `random`, `urandom`, `tty`, `ptmx` and `pts` (the machine's whole `/dev` until BUG-0311).
 - Every namespace is new: mount, UTS, IPC, pid, cgroup and network. The command runs as the jail's pid 1, with `jail -init` before it naming the jail and setting it up.
 - `--net` puts one end of a veth pair in the jail with that address and the other on `bridge0` (10.99.0.1/24, made the first time). The bridge's subnet is masqueraded out of `eth0`, so a jail reaches the host and the world, and the jails on `bridge0` reach each other. Without `--net` a jail has only `lo`.
 - `--publish HOST:JAIL` forwards a TCP port of the machine to the jail's port; it may be given more than once.
@@ -46,7 +46,7 @@ ip link add v0 type veth peer name v1; ip link set v1 netns <pid>
 mount -t tmpfs -o size=16m none /mnt; mount --bind /a /b; umount -l /b
 ```
 
-- Mounts are private: `MS_SLAVE` is taken as private and `MS_SHARED` is `EINVAL`. A jail may mount binds, `tmpfs`, `proc` (its mounter's pid namespace), `sysfs` and `cgroup2` (from its cgroup namespace); `devpts` instances are not here.
+- Mounts are private unless made shared or slave (`MS_SHARED`, `MS_SLAVE`; since W41-S04, `kernel/vfs/propagate.go`). A jail may mount binds, `tmpfs`, `proc` (its mounter's pid namespace), `sysfs` and `cgroup2` (from its cgroup namespace); `devpts` instances are not here.
 - `/proc/<pid>/ns/` has `ipc`, `mnt`, `pid`, `pid_for_children`, `uts`, `cgroup` and `net`, for `setns` and for telling namespaces apart by inode.
 - A pid namespace's processes see their own numbers everywhere a pid crosses (`getpid`, `kill`, `wait4`, `/proc`, `SCM_CREDENTIALS`, `si_pid`); a process outside them is not there.
 - cgroup v2 is mounted at `/sys/fs/cgroup` with the `pids`, `memory` and `cpu` controllers: `cgroup.procs`, `cgroup.subtree_control`, `cgroup.kill`, `cgroup.events`, `pids.max`, `pids.events`, `memory.max`, `memory.current`, `memory.events` (`oom_kill`), `cpu.max`, `cpu.weight` and `cpu.stat`. Page-cache pages are not charged to a group.

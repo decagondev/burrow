@@ -23,8 +23,8 @@ func TestReload(t *testing.T) {
 		t.Error("a service without a file was taken")
 	}
 	write("exec /bin/one\nneeds /nowhere\n")
-	if _, err := s.do([]string{"start", "new"}); err != nil {
-		t.Fatal(err)
+	if out, err := s.do([]string{"start", "new"}); err != nil || len(out) != 1 || out[0] != "new absent: no /bin/one" { // BUG-0310: said, not hidden
+		t.Fatalf("start without the program: %q, %v", out, err)
 	}
 	if out, err := s.Status("new"); err != nil || len(out) != 1 {
 		t.Errorf("status after start: %v, %v", out, err)

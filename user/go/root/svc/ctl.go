@@ -84,7 +84,7 @@ func (s *Sup) do(f []string) ([]string, error) {
 		if err := s.Reload(name); err != nil {
 			return nil, err
 		}
-		return nil, s.Start(name)
+		return s.start(name)
 	case "stop":
 		return nil, s.Stop(name)
 	case "restart":
@@ -94,9 +94,23 @@ func (s *Sup) do(f []string) ([]string, error) {
 		if err := s.Stop(name); err != nil {
 			return nil, err
 		}
-		return nil, s.Start(name)
+		return s.start(name)
 	}
 	return nil, fmt.Errorf("unknown request %q", f[0])
+}
+
+// start is Start for a client, which is told if the service stays out
+// because its program or a needs file is not there (BUG-0310).
+func (s *Sup) start(name string) ([]string, error) {
+	if err := s.Start(name); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sv := s.services[name]; sv != nil && sv.state == "absent" {
+		return []string{fmt.Sprintf("%s absent: %s", name, sv.last)}, nil
+	}
+	return nil, nil
 }
 
 // allowed checks the peer: root, or CAP_SYS_ADMIN in its effective set.

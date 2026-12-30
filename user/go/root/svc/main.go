@@ -10,6 +10,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -62,14 +63,9 @@ func daemon() int {
 		return 1
 	}
 	confs, err := LoadConfs(confDir)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "svc: %v\n", err)
-		return 1
-	}
-	order, err := Order(confs)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "svc: %v\n", err)
-		return 1
+	order, bad := Order(confs)
+	if err = errors.Join(err, bad); err != nil { // the others start all the same (BUG-0310)
+		complain(err)
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -99,13 +95,18 @@ func launchOne(name string) int {
 
 func check(dir string) int {
 	confs, err := LoadConfs(dir)
-	if err == nil {
-		var order []string
-		if order, err = Order(confs); err == nil {
-			fmt.Println(strings.Join(order, " "))
-			return 0
-		}
+	order, bad := Order(confs)
+	fmt.Println(strings.Join(order, " "))
+	if err = errors.Join(err, bad); err != nil {
+		complain(err)
+		return 1
 	}
-	fmt.Fprintf(os.Stderr, "svc: %v\n", err)
-	return 1
+	return 0
+}
+
+// complain prints each of err's lines.
+func complain(err error) {
+	for _, l := range strings.Split(err.Error(), "\n") {
+		fmt.Fprintf(os.Stderr, "svc: %s\n", l)
+	}
 }

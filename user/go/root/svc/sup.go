@@ -72,7 +72,8 @@ func (s *Sup) waitFor(names []string) {
 	for _, n := range names {
 		for time.Now().Before(deadline) {
 			s.mu.Lock()
-			up := s.services[n].state == "running"
+			sv := s.services[n]
+			up := sv == nil || sv.state == "running" // nil: an after that names nothing
 			s.mu.Unlock()
 			if up {
 				break

@@ -73,6 +73,8 @@ func parseRun(args []string) (runOpts, []string, error) {
 			return o, nil, fmt.Errorf("--net: %v", err)
 		}
 		o.addr = p
+	} else if len(pub) > 0 {
+		return o, nil, errors.New("--publish needs --net") // BUG-0311: it was passed over
 	}
 	short := o.name
 	if len(short) > 11 {

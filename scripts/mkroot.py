@@ -46,6 +46,7 @@ USERS = [  # name, uid, gid, password, home
 # and www (80, the same; W38-S06: busybox httpd's user under svc)
 SYSTEM_USERS = [('nobody', 65534, '/'), ('www', 80, '/var/www')]
 DEVICE_GROUPS = [('video', 44), ('input', 97)]  # W40-S10: kernel/cmd/kernel/initrd.go's gidVideo, gidInput
+DISK_GROUP = ('disk', 6)  # BUG-0312: kernel/fs/devfs/blocks.go's DiskGID; nobody is in it
 SPECIAL = {  # path: (mode, uid, gid)
     'root': (0o040700, 0, 0),
     'home/burrow': (0o040700, 1000, 1000),
@@ -176,6 +177,7 @@ def etc_files(etc_src, etc, player=False):
             f.write('%s:x:%d:\n' % (name, uid))
         for name, gid in DEVICE_GROUPS:
             f.write('%s:x:%d:%s\n' % (name, gid, 'burrow' if player else ''))
+        f.write('%s:x:%d:\n' % DISK_GROUP)
     with open(os.path.join(etc, 'shadow'), 'w') as f:
         for name, _, _, password, _ in USERS:
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))

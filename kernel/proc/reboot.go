@@ -53,11 +53,18 @@ func (s *System) doPower(cmd uint32) int64 {
 	if f == nil {
 		return -int64(syscall.ENOSYS)
 	}
-	if l := s.audit; l != nil { // W37-S02: whatever asked, before it happens
-		l.Emit(audit.TypePower, nil, audit.Fields{"cmd": fmt.Sprintf("%#x", cmd)})
-	}
+	s.RecordPower(cmd)
 	f(cmd)
 	return 0
+}
+
+// RecordPower writes the audit record of a restart or a power-off (W37-S02),
+// whatever asked, before it happens; the console's own commands call it too
+// (BUG-0309).
+func (s *System) RecordPower(cmd uint32) {
+	if l := s.audit; l != nil {
+		l.Emit(audit.TypePower, nil, audit.Fields{"cmd": fmt.Sprintf("%#x", cmd)})
+	}
 }
 
 func sysRebootFn(p *Process, a [6]uint64) (int64, bool) {

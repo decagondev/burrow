@@ -199,6 +199,7 @@ func main() {
 	k.startAuditStore(out) // W37-S04: /var/log/audit/audit.log, chained
 	k.loadAuditRules()     // W37-S06: /etc/audit/audit.rules
 	k.loadKeymap()         // W56-S02: /etc/vconsole.conf
+	k.loadHostname()       // BUG-0313: /etc/hostname
 	k.mountProc(log.With("procfs"))
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)

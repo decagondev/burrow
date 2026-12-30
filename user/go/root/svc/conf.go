@@ -16,6 +16,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -234,53 +235,55 @@ func yes(s string) (bool, error) {
 	return false, fmt.Errorf("want yes or no, not %q", s)
 }
 
-// LoadConfs reads every <dir>/<name>.conf.
+// LoadConfs reads every <dir>/<name>.conf. A file that is wrong is left
+// out and its error joined into the one returned beside the others: one bad
+// line must not keep every service down (BUG-0310).
 func LoadConfs(dir string) (map[string]*Conf, error) {
 	names, err := filepath.Glob(filepath.Join(dir, "*.conf"))
 	if err != nil {
 		return nil, err
 	}
 	confs := map[string]*Conf{}
+	var bad []error
 	for _, p := range names {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return nil, err
-		}
 		name := strings.TrimSuffix(filepath.Base(p), ".conf")
-		c, err := ParseConf(name, string(b))
-		if err != nil {
-			return nil, err
+		b, err := os.ReadFile(p)
+		if err == nil {
+			confs[name], err = ParseConf(name, string(b))
 		}
-		confs[name] = c
+		if err != nil {
+			delete(confs, name)
+			bad = append(bad, err)
+		}
 	}
-	return confs, nil
+	return confs, errors.Join(bad...)
 }
 
-// Order is the services' start order: each after the ones it names (an
-// unknown name or a cycle is an error).
+// Order is the services' start order: each after the ones it names. An
+// after that names nothing, or closes a cycle, is an error and otherwise
+// passed over: every service is in the order all the same (BUG-0310).
 func Order(confs map[string]*Conf) ([]string, error) {
 	var out []string
+	var bad []error
 	state := map[string]int{} // 1 visiting, 2 done
-	var visit func(n string) error
-	visit = func(n string) error {
-		c, ok := confs[n]
-		switch {
-		case !ok:
-			return fmt.Errorf("after names %q, which has no .conf", n)
-		case state[n] == 1:
-			return fmt.Errorf("a cycle of after lines through %q", n)
-		case state[n] == 2:
-			return nil
+	var visit func(n string)
+	visit = func(n string) {
+		if state[n] == 2 {
+			return
 		}
 		state[n] = 1
-		for _, a := range c.After {
-			if err := visit(a); err != nil {
-				return err
+		for _, a := range confs[n].After {
+			switch {
+			case confs[a] == nil:
+				bad = append(bad, fmt.Errorf("%s.conf: after names %q, which has no .conf", n, a))
+			case state[a] == 1:
+				bad = append(bad, fmt.Errorf("%s.conf: a cycle of after lines through %q", n, a))
+			default:
+				visit(a)
 			}
 		}
 		state[n] = 2
 		out = append(out, n)
-		return nil
 	}
 	names := make([]string, 0, len(confs))
 	for n := range confs {
@@ -288,9 +291,7 @@ func Order(confs map[string]*Conf) ([]string, error) {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		if err := visit(n); err != nil {
-			return nil, err
-		}
+		visit(n)
 	}
-	return out, nil
+	return out, errors.Join(bad...)
 }

@@ -95,13 +95,32 @@ func TestOrder(t *testing.T) {
 		t.Fatalf("order %v, want %v", got, want)
 	}
 	confs["syslogd"].After = []string{"httpd"}
-	if _, err := Order(confs); err == nil {
-		t.Fatal("a cycle was ordered")
+	if got, err := Order(confs); err == nil || len(got) != len(confs) {
+		t.Fatalf("a cycle: %v, %v; want an error and every service", got, err)
 	}
 	confs["syslogd"].After = []string{"ntpd"}
-	if _, err := Order(confs); err == nil {
-		t.Fatal("an unknown after was ordered")
+	if got, err := Order(confs); err == nil || len(got) != len(confs) {
+		t.Fatalf("an unknown after: %v, %v; want an error and every service", got, err)
 	}
+}
+
+// TestBadFileLeavesTheOthers: BUG-0310, one wrong file kept every service
+// down, ssh included.
+func TestBadFileLeavesTheOthers(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{"good": "exec /bin/true\n", "bad": "exce /bin/true\n", "worse": "user root\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name+".conf"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	confs, err := LoadConfs(dir)
+	if len(confs) != 1 || confs["good"] == nil {
+		t.Errorf("services %v, want good alone", confs)
+	}
+	if err == nil || !strings.Contains(err.Error(), "bad.conf:1") || !strings.Contains(err.Error(), "worse.conf") {
+		t.Errorf("error %v, want both files named", err)
+	}
+	NewSup(confs, nil, "/bin/false").waitFor([]string{"nobody"}) // an after that names nothing
 }
 
 func TestCaps(t *testing.T) {

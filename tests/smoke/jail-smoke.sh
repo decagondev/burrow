@@ -19,13 +19,10 @@ trap 'rm -rf "$D"; kill $HOST 2>/dev/null || true' EXIT
 echo "jail a page" > "$D/index.html"
 echo "$H" > "$D/port"
 cmds="mkdir /jails"
-for j in a b; do
+for j in a b; do # no proc, tmp or dev: jail makes them (BUG-0311)
   cmds="$cmds
 mkdir /jails/$j
 mkdir /jails/$j/bin
-mkdir /jails/$j/proc
-mkdir /jails/$j/tmp
-mkdir /jails/$j/dev
 mkdir /jails/$j/etc
 write $B/busybox /jails/$j/bin/busybox
 sif /jails/$j/bin/busybox mode 0100755

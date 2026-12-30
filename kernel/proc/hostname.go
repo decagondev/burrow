@@ -2,10 +2,13 @@ package proc
 
 // hostname.go - the node and domain names uname reports (W17-S04), set by
 // sethostname and setdomainname (CAP_SYS_ADMIN since W39-S02), "burrow"
-// and "(none)" until then, as /etc/hostname says. One per UTS namespace
+// and "(none)" until then; the kernel gives /etc/hostname's at boot. One per UTS namespace
 // since W39-S02 (jail.go); /proc/sys/kernel/hostname shows the first one's. Docs: POSIX_COVERAGE.md.
 
-import "syscall"
+import (
+	"strings"
+	"syscall"
+)
 
 // uname's other fields, which /proc/version and /proc/sys/kernel repeat
 const (
@@ -38,6 +41,20 @@ func (u *utsNS) host() (node, domain string) {
 		domain = defaultDomain
 	}
 	return node, domain
+}
+
+// SetHostname gives the machine the name in text, /etc/hostname's (BUG-0313);
+// false, and nothing done, if its first word is none or too long.
+func (s *System) SetHostname(text string) bool {
+	f := strings.Fields(text)
+	if len(f) == 0 || len(f[0]) > hostMax {
+		return false
+	}
+	u := s.rootJail.uts
+	u.mu.Lock()
+	u.hostname = f[0]
+	u.mu.Unlock()
+	return true
 }
 
 // setName reads n bytes at va as a new name for *dst.

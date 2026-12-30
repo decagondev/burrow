@@ -2,6 +2,7 @@ package proc_test
 
 import (
 	"encoding/binary"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -213,6 +214,21 @@ func TestInetIPv6AndErrors(t *testing.T) {
 	bare := newRig(t) // a system with no network
 	if e := bare.call(bare.spawn(), 41, afInet, sockStream, 0); e != -int64(syscall.EAFNOSUPPORT) {
 		t.Errorf("socket without a network = %d", e)
+	}
+}
+
+// TestBUG0313Hostname: the name /etc/hostname gives at boot.
+func TestBUG0313Hostname(t *testing.T) {
+	r := newRig(t)
+	p := r.spawn()
+	if r.sys.SetHostname("\n") || r.sys.SetHostname(strings.Repeat("x", 65)) {
+		t.Error("an empty or a 65-byte name was taken")
+	}
+	if !r.sys.SetHostname("sett\n") {
+		t.Fatal("sett was refused")
+	}
+	if r.call(p, 63, scratch); string(read(p, scratch+65, 5)) != "sett\x00" {
+		t.Errorf("nodename %q", read(p, scratch+65, 5))
 	}
 }
 

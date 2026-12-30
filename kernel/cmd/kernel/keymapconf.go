@@ -2,7 +2,8 @@
 
 package main
 
-// keymapconf.go - the console's keyboard layout at boot (W56-S02): the
+// keymapconf.go - what the root's /etc says of this machine: its name
+// (/etc/hostname, BUG-0313) and the console's keyboard layout (W56-S02): the
 // root's /etc/vconsole.conf names it (KEYMAP=de), and its file is
 // /usr/share/keymaps/<name>.bmap (scripts/keymaps.py). Without either the
 // layout stays US; a name with no file is a warning, never a boot that
@@ -19,6 +20,13 @@ const (
 	vconsoleFile = "etc/vconsole.conf"
 	keymapsDir   = "usr/share/keymaps/"
 )
+
+// loadHostname gives the machine /etc/hostname's name.
+func (k *kernel) loadHostname() {
+	if b, err := fs.ReadFile(k.fs, "etc/hostname"); err == nil && !k.procs.SetHostname(string(b)) {
+		k.log.With("proc").Warnf("/etc/hostname: no name of 1 to 64 bytes; it stays burrow")
+	}
+}
 
 func (k *kernel) loadKeymap() {
 	conf, err := fs.ReadFile(k.fs, vconsoleFile)

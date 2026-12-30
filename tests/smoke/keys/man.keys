@@ -34,6 +34,9 @@ wait man-smoke: apropos pledge(2)
 type whatis man.conf | sed 's/^/man-smo''ke: whatis /'
 key ret
 wait man-smoke: whatis man.conf(5) - configuration file for man
+type stat -c %G /dev/vda | sed 's/^/man-smo''ke: disk group /'
+key ret
+wait man-smoke: disk group disk
 type man no-such-page; echo man-smo''ke: missing status $?
 key ret
 wait man-smoke: missing status

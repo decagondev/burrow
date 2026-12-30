@@ -11,6 +11,7 @@ import (
 	"burrow/kernel/arch/amd64"
 	"burrow/kernel/console"
 	"burrow/kernel/drivers/pci"
+	"burrow/kernel/proc"
 )
 
 const mib = 1 << 20
@@ -69,8 +70,10 @@ func addCommands(con *console.Console, k *kernel) {
 		}})
 	con.Add(console.Command{Name: "reboot", Help: "reboot [register|cf9|kbc|triple]: restart the machine, trying each way from the one named (W28-S04)",
 		Run: func(args []string, out io.Writer) { k.reboot(args, out) }})
-	con.Add(console.Command{Name: "poweroff", Help: "end the QEMU run",
+	con.Add(console.Command{Name: "poweroff", Help: "turn the machine off",
 		Run: func(_ []string, out io.Writer) {
+			k.procs.RecordPower(proc.RebootPowerOff) // BUG-0309
+			k.drainAudit()
 			log.Infof("poweroff") // before the sync: the boot log's last line (W51-S03)
 			k.syncNow()           // R-11: ext2's metadata waits in memory
 			k.serial.Flush()

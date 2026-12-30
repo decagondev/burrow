@@ -30,9 +30,7 @@ var resetWays = []string{"register", "cf9", "kbc", "triple"}
 
 func (k *kernel) power(cmd uint32) {
 	log := k.log.With("power")
-	if st := k.auditStore; st != nil && !st.Drain(auditDrain) { // W37-S04: the power record on disk
-		log.Warnf("the audit log is behind")
-	}
+	k.drainAudit()
 	if cmd == proc.RebootRestart { // logged before the sync: the boot log's last line (W51-S03)
 		log.Infof("reboot")
 		k.syncNow() // R-11: ext2's metadata waits in memory
@@ -46,6 +44,14 @@ func (k *kernel) power(cmd uint32) {
 	amd64.DebugExit(0x10)
 }
 
+// drainAudit waits until the power record, and all before it, are on disk
+// (W37-S04).
+func (k *kernel) drainAudit() {
+	if st := k.auditStore; st != nil && !st.Drain(auditDrain) {
+		k.log.With("power").Warnf("the audit log is behind")
+	}
+}
+
 // reboot is the console's reboot [way].
 func (k *kernel) reboot(args []string, out io.Writer) {
 	from := 0
@@ -55,6 +61,8 @@ func (k *kernel) reboot(args []string, out io.Writer) {
 			return
 		}
 	}
+	k.procs.RecordPower(proc.RebootRestart) // BUG-0309
+	k.drainAudit()
 	k.log.With("power").Infof("reboot from %s", resetWays[from])
 	k.syncNow()
 	k.serial.Flush()

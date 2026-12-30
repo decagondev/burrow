@@ -6,6 +6,9 @@ is b pid 1
 jail a page
 outside page
 no shadow
+full null ptmx pts random tty urandom zero
+dev seen
+jail: --publish needs --net
 httpd -f -p 80 -h /www
 web
 jails emptied

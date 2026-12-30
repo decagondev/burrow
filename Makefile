@@ -1240,6 +1240,9 @@ man-smoke-run: $(BUILD)/go-unix.img $(ROOT_TEST) $(BUILD)/x11-data.img
 	@PATH="$$PATH:/usr/sbin:/sbin" e2fsck -fn $(OUT)/man-root.img >/dev/null \
 		&& echo "MAN DISK PASS (e2fsck after the manual)" \
 		|| { echo "MAN SMOKE FAIL: e2fsck rejects $(OUT)/man-root.img"; exit 1; }
+	@PATH="$$PATH:/usr/sbin:/sbin" debugfs -R "cat /var/log/audit/audit.log" $(OUT)/man-root.img 2>/dev/null \
+		| grep -q '"type":"power"' && echo "MAN POWER PASS (BUG-0309: the console's poweroff is in the audit log)" \
+		|| { echo "MAN SMOKE FAIL: no power record in $(OUT)/man-root.img's audit log"; exit 1; }
 # W46-S02: bash's own tests. scripts/bash-suite.sh copies bash's tests/ and
 # its helpers (recho, zecho, printenv, xcase) from bash's build tree into
 # BASH_SUITE_TREE and makes the ext2 BASHSUITE disk of it; tests/bash/

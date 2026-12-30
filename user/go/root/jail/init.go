@@ -3,7 +3,8 @@ package main
 // init.go - the jail's first process (W39-S07): made by run with every
 // namespace new, it waits for run to place it (its cgroup, its veth end),
 // names itself, mounts its tree (the root bound on itself, /proc of its
-// pid namespace, a tmpfs /tmp, /dev bound), pivot_roots into it and drops
+// pid namespace, a tmpfs /tmp, a /dev of the few devices a program needs),
+// pivot_roots into it and drops
 // the old root, configures its network (lo, its address, the bridge as its
 // gateway), drops the capabilities root inside must not have from its
 // bounding set, and execs the command as pid 1. Never returns on success.
@@ -56,18 +57,44 @@ func jailInit(args []string) error {
 	return syscall.Exec(path, cmd, env)
 }
 
+// devices are all that a jail has in /dev. Until BUG-0311 it had the
+// machine's, disks, framebuffer and keyboard among them, and its root may
+// open those. Its pseudo-terminals are a devpts mount.
+var devices = []string{"null", "zero", "full", "random", "urandom", "tty", "ptmx"}
+
+type step struct {
+	src, dst, kind string
+	flags          uintptr
+}
+
+// mountPoint makes dst if it is not there: a file for a file, else a
+// directory.
+func mountPoint(src, dst string) error {
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
+	if st, err := os.Stat(src); err == nil && !st.IsDir() {
+		return os.WriteFile(dst, nil, 0o644)
+	}
+	return os.MkdirAll(dst, 0o755)
+}
+
 func mountTree(root string) error {
-	steps := []struct {
-		src, dst, kind string
-		flags          uintptr
-	}{
+	steps := []step{
 		{"", "/", "", syscall.MS_REC | syscall.MS_PRIVATE},
 		{root, root, "", syscall.MS_BIND | syscall.MS_REC},
 		{"proc", root + "/proc", "proc", syscall.MS_NOSUID | syscall.MS_NODEV | syscall.MS_NOEXEC},
 		{"tmpfs", root + "/tmp", "tmpfs", syscall.MS_NOSUID | syscall.MS_NODEV},
-		{"/dev", root + "/dev", "", syscall.MS_BIND | syscall.MS_REC},
+		{"tmpfs", root + "/dev", "tmpfs", syscall.MS_NOSUID | syscall.MS_NOEXEC},
 	}
+	for _, d := range devices {
+		steps = append(steps, step{"/dev/" + d, root + "/dev/" + d, "", syscall.MS_BIND})
+	}
+	steps = append(steps, step{"devpts", root + "/dev/pts", "devpts", syscall.MS_NOSUID | syscall.MS_NOEXEC})
 	for _, s := range steps {
+		if err := mountPoint(s.src, s.dst); err != nil {
+			return err
+		}
 		if err := syscall.Mount(s.src, s.dst, s.kind, s.flags, ""); err != nil {
 			return fmt.Errorf("mount %s on %s: %v", s.src, s.dst, err)
 		}

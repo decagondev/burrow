@@ -930,6 +930,37 @@ flowchart LR
 
 ## Closed
 
+### BUG-0313: `/etc/hostname` had no effect
+- **Found:** 2026-12-30, W58-S06, as BUG-0309.
+- **Symptom:** the machine was `burrow` whatever the file said.
+- **Fix:** the kernel reads it once the root is mounted (`keymapconf.go`, `System.SetHostname`).
+- Regression: `TestBUG0313Hostname`.
+
+### BUG-0312: the group that may read the disks had no name
+- **Found:** 2026-12-30, W58-S06, as BUG-0309.
+- **Symptom:** `/dev`'s disks belong to group 6, `disk` on Linux, which `/etc/group` lacked: `stat` showed a number and `adduser ... disk` failed.
+- **Fix:** `scripts/mkroot.py` writes it, with nobody in it.
+- Regression: `man-smoke` asks `stat` for the name.
+
+### BUG-0311: a jail had the machine's whole `/dev`
+- **Found:** 2026-12-30, W58-S06, as BUG-0309.
+- **Severity:** a gap. A jail's root could read every disk of the machine, its framebuffer and its keyboard.
+- **Symptom:** `jail run` bound `/dev` into the jail. It also failed on a root without `proc`, `tmp` and `dev`, and passed over `--publish` without `--net` in silence.
+- **Fix:** a small `/dev` of the jail's own with `null`, `zero`, `full`, `random`, `urandom`, `tty` and `ptmx`, and a `pts` mounted for it; the directories are made; `--publish` alone is refused.
+- Regression: `jail-smoke`, whose roots have none of the three directories now, lists the jail's `/dev`.
+
+### BUG-0310: one wrong service file kept every service down
+- **Found:** 2026-12-30, W58-S06, as BUG-0309.
+- **Symptom:** `svc daemon` gave up at the first file it could not read, or at an `after` naming no service, and the kernel started it again for ever: no ssh, to mend it with either. `svc start` said nothing if the program was not there.
+- **Fix:** the wrong file is left out and named, an `after` that leads nowhere is passed over, and `start` says `absent`. `svc -check` still fails for either.
+- Regression: `TestBadFileLeavesTheOthers`, `TestOrder`, `TestReload`.
+
+### BUG-0309: the console's `poweroff` and `reboot` were not in the audit log
+- **Found:** 2026-12-30, W58-S06: 34 pages went to a reader with the code beside them.
+- **Symptom:** the two commands went past what `reboot(2)` does: no `power` record, and no wait until the last records were on the disk.
+- **Fix:** both write the record and wait for the store (`RecordPower`, `drainAudit`).
+- Regression: `man-smoke`, which ends with the console's `poweroff`, looks for the record on the disk.
+
 ### BUG-0308: `alarm` said "none" with less than half a second left, and a null Landlock attribute was `EINVAL`
 - **Found:** 2026-12-30, W58-S05, as BUG-0303.
 - **Symptom:** `alarm(0)` with 0.3 s left returned 0, which means that no alarm was set; Linux says 1. `landlock_create_ruleset(NULL, 24, 0)` is `EFAULT` on Linux.

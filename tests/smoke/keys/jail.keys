@@ -20,6 +20,12 @@ type jail run --name b --root /jails/b --net 10.99.0.3/24 -- /bin/busybox sh -c 
 key ret
 wait is b pid 1
 wait no shadow
+type jail run --name d --root /jails/b -- /bin/busybox sh -c "ls /dev | tr '\n' ' '; echo x > /dev/null && head -c 4 /dev/urandom | wc -c; echo dev see''n"
+key ret
+wait dev seen
+type jail run --name e --root /jails/b --publish 1:2 -- /bin/true
+key ret
+wait jail: --publish needs --net
 type jail exec a -- /bin/busybox ps; jail exec a -- /bin/busybox hostname
 key ret
 wait web
