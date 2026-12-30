@@ -311,7 +311,7 @@ func sysForkFn(t *Thread, _ [6]uint64) (int64, bool) {
 // kept the locks other threads held, which musl's vfork, unlike its fork,
 // does not take first: a JVM's child hung in malloc).
 func sysVforkFn(t *Thread, _ [6]uint64) (int64, bool) {
-	return ok(t.p.outID(t.forkShared(0, eventVfork, sysVfork, nil, cloneVM|cloneVfork)))
+	return ok(t.p.outID(t.forkShared(0, eventVfork, sysVfork, nil, cloneVM|cloneVfork, cloneIDs{})))
 }
 
 func sysExecveFn(t *Thread, a [6]uint64) (int64, bool) { return ok(t.execve(a[0], a[1], a[2])) }

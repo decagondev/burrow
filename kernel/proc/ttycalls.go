@@ -80,6 +80,8 @@ const (
 	tcsets     = 0x5402
 	tcsetsw    = 0x5403
 	tcsetsf    = 0x5404
+	tcsbrk     = 0x5409
+	tcflsh     = 0x540B
 	tiocsctty  = 0x540E
 	tiocgpgrp  = 0x540F
 	tiocspgrp  = 0x5410
@@ -140,6 +142,10 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		copy(tm.CC[:], b[17:])
 		t.SetTermios(tm, a[1] == tcsetsf)
 		return ok(0)
+	case tcsbrk: // tcdrain, tcsendbreak: what was written is out already, and there is no line to break
+		return ok(0)
+	case tcflsh: // BUG-0305
+		return ok(flushTTY(t, master != nil, a[2]))
 	case tiocgwinsz:
 		rows, cols := t.Size()
 		b := make([]byte, 8)
@@ -177,13 +183,30 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		le.PutUint32(b, uint32(p.out(p.SID)))
 		return put(b)
 	}
-	if master != nil {
-		return ok(-int64(syscall.EINVAL))
+	if master == nil {
+		if r, handled := p.vtIoctl(a[1], a[2]); handled {
+			return ok(r)
+		}
 	}
-	if r, handled := p.vtIoctl(a[1], a[2]); handled {
-		return ok(r)
+	return ok(-int64(syscall.ENOTTY)) // a request it does not know (BUG-0305)
+}
+
+// flushTTY is TCFLSH: what was typed and not read goes. Output never waits
+// here, except a master's, which is the input of its slave t.
+func flushTTY(t *tty.TTY, master bool, queue uint64) int64 {
+	const in, out, both = 0, 1, 2
+	input := uint64(in)
+	if master {
+		input = out
 	}
-	return ok(-int64(syscall.EINVAL))
+	switch queue {
+	case input, both:
+		t.Flush()
+	case in, out:
+	default:
+		return -int64(syscall.EINVAL)
+	}
+	return 0
 }
 
 // ---- process groups and sessions ----
@@ -215,7 +238,8 @@ func sysSetpgidFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	case t == nil || t != p && t.PPID != p.PID:
 		return ok(-int64(syscall.ESRCH))
-	case t.SID != p.SID || t.PID == t.SID:
+	case t.SID != p.SID || t.PID == t.SID,
+		pgid != pid && !s.groupInLocked(pgid, p.SID): // BUG-0301
 		return ok(-int64(syscall.EPERM))
 	}
 	t.PGID = pgid

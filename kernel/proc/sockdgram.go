@@ -38,7 +38,7 @@ func (e *sockEnd) unpairedDgram() bool { return e.typ == sockDgram && e.pair() =
 // dgramTarget is the socket a datagram from s goes to: at the address at
 // toVA, or s's default peer (connect); -errno if there is none.
 func (p *Process) dgramTarget(s *sockEnd, toVA, toLen uint64) (*sockEnd, int64) {
-	key := ""
+	key, abstract := "", false
 	if toVA != 0 {
 		name, k, e := p.sockaddr(toVA, toLen, true)
 		if e < 0 {
@@ -53,7 +53,7 @@ func (p *Process) dgramTarget(s *sockEnd, toVA, toLen uint64) (*sockEnd, int64) 
 			}
 			k = p.nodeKey(k) // BUG-0155
 		}
-		key = k
+		key, abstract = k, name[0] == 0
 	} else {
 		s.mu.Lock()
 		key = s.dest
@@ -62,7 +62,18 @@ func (p *Process) dgramTarget(s *sockEnd, toVA, toLen uint64) (*sockEnd, int64) 
 			return nil, -int64(syscall.ENOTCONN)
 		}
 	}
-	return s.target(key)
+	dst, e := s.target(key)
+	if e == 0 && abstract && p.llScopedAbstract(dst) && !s.hasPeer(key) { // BUG-0304
+		return nil, -int64(syscall.EPERM)
+	}
+	return dst, e
+}
+
+// hasPeer says whether key names s's default peer.
+func (s *sockEnd) hasPeer(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dest == key
 }
 
 // target is the datagram socket bound to key, or -errno.
@@ -154,6 +165,8 @@ func (p *Process) connectDgram(s *sockEnd, name, key string) int64 {
 			return -int64(syscall.ECONNREFUSED)
 		case dst.typ != sockDgram:
 			return -int64(syscall.EPROTOTYPE)
+		case name[0] == 0 && p.llScopedAbstract(dst): // BUG-0304
+			return -int64(syscall.EPERM)
 		}
 	}
 	s.mu.Lock()

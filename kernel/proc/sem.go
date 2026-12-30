@@ -113,7 +113,10 @@ func sysSemtimedopFn(t *Thread, a [6]uint64) (int64, bool) {
 
 func (t *Thread) semop(id, sopsVA, nsops, timeoutVA uint64) int64 {
 	p := t.p
-	if nsops == 0 || nsops > semOPM {
+	switch { // BUG-0299
+	case nsops == 0:
+		return -int64(syscall.EINVAL)
+	case nsops > semOPM:
 		return -int64(syscall.E2BIG)
 	}
 	raw := make([]byte, sembufLen*nsops)
@@ -131,11 +134,15 @@ func (t *Thread) semop(id, sopsVA, nsops, timeoutVA uint64) int64 {
 		if err := p.mem.CopyIn(timeoutVA, ts[:]); err != nil {
 			return errno(err)
 		}
-		d := time.Duration(binary.LittleEndian.Uint64(ts[:]))*time.Second + time.Duration(binary.LittleEndian.Uint64(ts[8:]))
-		deadline = time.After(d)
+		sec, nsec := int64(binary.LittleEndian.Uint64(ts[:])), int64(binary.LittleEndian.Uint64(ts[8:]))
+		if sec < 0 || nsec < 0 || nsec >= int64(time.Second) {
+			return -int64(syscall.EINVAL)
+		}
+		const forever = 1 << 32 // seconds: past it a Duration overflows
+		deadline = time.After(time.Duration(min(sec, forever))*time.Second + time.Duration(nsec))
 	}
-	for {
-		res, wait := p.semTry(int(id), ops)
+	for gone := syscall.EINVAL; ; gone = syscall.EIDRM { // EIDRM: removed while the call waited
+		res, wait := p.semTry(int(id), ops, gone)
 		if wait == nil {
 			return res
 		}
@@ -150,14 +157,15 @@ func (t *Thread) semop(id, sopsVA, nsops, timeoutVA uint64) int64 {
 }
 
 // semTry applies ops if all can go now (0), fails (-errno), or says what to
-// wait for (a channel closed at the next change).
-func (p *Process) semTry(id int, ops []sembuf) (int64, <-chan struct{}) {
+// wait for (a channel closed at the next change). gone is the error for no
+// such set.
+func (p *Process) semTry(id int, ops []sembuf, gone syscall.Errno) (int64, <-chan struct{}) {
 	t := &p.jail().ipc.sems
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	s := t.byID[id]
 	if s == nil {
-		return -int64(syscall.EIDRM), nil
+		return -int64(gone), nil
 	}
 	want := uint32(0o444) // waiting for zero reads; any other operation alters
 	for _, o := range ops {

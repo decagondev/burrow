@@ -59,7 +59,11 @@ func sysLandlockCreateFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(landlock.ABI)
 	}
 	switch {
-	case flags != 0 || size < 8 || va == 0:
+	case flags != 0:
+		return ok(-int64(syscall.EINVAL))
+	case va == 0:
+		return ok(-int64(syscall.EFAULT)) // before the size, as Linux (BUG-0308)
+	case size < 8:
 		return ok(-int64(syscall.EINVAL))
 	case size > PageSize:
 		return ok(-int64(syscall.E2BIG))

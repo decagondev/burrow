@@ -156,14 +156,21 @@ func (p *Process) llScoped(scope uint64, target *Process) bool {
 }
 
 // llScopedAbstract says whether p's domain keeps it from connecting to
-// listener l's abstract name: the domain of whoever listened.
+// l's abstract name: the domain of whoever listened, or who made a
+// datagram socket (BUG-0304).
 func (p *Process) llScopedAbstract(l *sockEnd) bool {
 	from := p.Cred()
 	if from.Landlock == nil {
 		return false
 	}
 	l.mu.Lock()
-	q := l.lis
+	q, ll := l.lis, l.ll
 	l.mu.Unlock()
-	return q != nil && from.Landlock.Scoped(landlock.ScopeAbstractUnix, q.ll)
+	switch {
+	case q != nil:
+		ll = q.ll
+	case l.typ != sockDgram:
+		return false
+	}
+	return from.Landlock.Scoped(landlock.ScopeAbstractUnix, ll)
 }

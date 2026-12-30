@@ -145,7 +145,11 @@ func (t *Thread) sendBytes(fd uint64, b []byte, fds []*file, flags uint64, toVA,
 		unrefAll(fds)
 		return e
 	}
-	n, err := s.send(b, fds, t.p.peerCred(), f.flags&oNonblock == 0 && flags&msgDontwait == 0, t.cancel())
+	var n int
+	err := timed(s.sndTimeout(), t.cancel(), func(c <-chan struct{}) (err error) {
+		n, err = s.send(b, fds, t.p.peerCred(), f.flags&oNonblock == 0 && flags&msgDontwait == 0, c)
+		return err
+	})
 	if err == syscall.EPIPE && flags&msgNosignal == 0 {
 		t.send(sigPIPE, sigInfo{signo: sigPIPE, code: siKernel})
 	}
@@ -163,7 +167,11 @@ func (t *Thread) sendDgram(s *sockEnd, f *file, b []byte, fds []*file, flags, to
 		unrefAll(fds)
 		return e
 	}
-	n, err := s.sendTo(dst, b, fds, t.p.peerCred(), f.flags&oNonblock == 0 && flags&msgDontwait == 0, t.cancel())
+	var n int
+	err := timed(s.sndTimeout(), t.cancel(), func(c <-chan struct{}) (err error) {
+		n, err = s.sendTo(dst, b, fds, t.p.peerCred(), f.flags&oNonblock == 0 && flags&msgDontwait == 0, c)
+		return err
+	})
 	if err != nil {
 		return errno(err)
 	}
@@ -189,12 +197,17 @@ func (t *Thread) recvBytes(fd, n, flags uint64) (received, int64) {
 		return received{}, -int64(syscall.EINVAL)
 	}
 	b := make([]byte, min(n, maxIO))
-	k, full, fds, cred, err := s.recv(b, flags&msgPeek != 0, f.flags&oNonblock == 0 && flags&msgDontwait == 0,
-		flags&msgWaitall != 0, t.cancel())
+	var r received
+	err := timed(s.rcvTimeout(), t.cancel(), func(c <-chan struct{}) error {
+		k, full, fds, cred, err := s.recv(b, flags&msgPeek != 0, f.flags&oNonblock == 0 && flags&msgDontwait == 0,
+			flags&msgWaitall != 0, c)
+		r = received{b[:k], full, fds, cred}
+		return err
+	})
 	if err != nil {
 		return received{}, errno(err)
 	}
-	return received{b[:k], full, fds, cred}, 0
+	return r, 0
 }
 
 // sendto(fd, buf, len, flags, addr, addrlen).

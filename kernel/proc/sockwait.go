@@ -1,6 +1,6 @@
 package proc
 
-// sockwait.go - SO_RCVTIMEO and SO_SNDTIMEO on inet sockets (W48-S05:
+// sockwait.go - SO_RCVTIMEO and SO_SNDTIMEO on sockets (W48-S05; BUG-0306 Unix:
 // .NET's Socket.ReceiveTimeout and SendTimeout are these options, and its
 // tests hung in a blocking read that never timed out). Kept as Linux's
 // sock_set_timeout keeps them: a struct timeval, 0 waiting for ever, a
@@ -12,6 +12,7 @@ package proc
 
 import (
 	"encoding/binary"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -60,7 +61,7 @@ func isTimeoutOption(level, name uint64) bool {
 }
 
 // setTimeout is setsockopt(SO_RCVTIMEO or SO_SNDTIMEO) with b the value;
-// a socket that keeps no timeouts takes it and forgets it, as before.
+// a netlink socket keeps no timeouts: it takes it and forgets it.
 func setTimeout(s sockOptioner, name uint64, b []byte) int64 {
 	d, e := parseTimeval(b)
 	if e < 0 {
@@ -141,4 +142,43 @@ func (s *inetSock) rcvDeadline() *callDeadline {
 func (s *inetSock) sndDeadline() *callDeadline {
 	defer s.lock()()
 	return &callDeadline{d: s.tmo.snd}
+}
+
+func (e *sockEnd) timeouts() *sockTimeouts { return &e.tmo }
+
+func (e *sockEnd) lock() func() {
+	e.mu.Lock()
+	return e.mu.Unlock
+}
+
+// rcvTimeout and sndTimeout are a Unix socket's timeouts for a new call.
+func (e *sockEnd) rcvTimeout() time.Duration { defer e.lock()(); return e.tmo.rcv }
+func (e *sockEnd) sndTimeout() time.Duration { defer e.lock()(); return e.tmo.snd }
+
+// timed runs op, which waits until cancel closes and then fails with EINTR,
+// for at most d (0: for ever); EAGAIN once d has passed (BUG-0306).
+func timed(d time.Duration, cancel <-chan struct{}, op func(cancel <-chan struct{}) error) error {
+	if d <= 0 {
+		return op(cancel)
+	}
+	var late atomic.Bool
+	stop, done := make(chan struct{}), make(chan struct{})
+	defer close(done)
+	go func() {
+		tm := time.NewTimer(d)
+		defer tm.Stop()
+		select {
+		case <-tm.C:
+			late.Store(true)
+			close(stop)
+		case <-cancel:
+			close(stop)
+		case <-done:
+		}
+	}()
+	err := op(stop)
+	if err == syscall.EINTR && late.Load() {
+		return syscall.EAGAIN
+	}
+	return err
 }

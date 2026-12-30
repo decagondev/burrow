@@ -78,6 +78,8 @@ func (p *Process) socketNode(key string) int64 {
 
 // connectTo queues a new server end on listener l and joins s to it.
 func (t *Thread) connectTo(s, l *sockEnd, block bool) int64 {
+	dl := &callDeadline{d: s.sndTimeout()}
+	defer dl.stop()
 	for {
 		l.mu.Lock()
 		q := l.lis
@@ -106,10 +108,8 @@ func (t *Thread) connectTo(s, l *sockEnd, block bool) int64 {
 		if !block {
 			return -int64(syscall.EAGAIN)
 		}
-		select {
-		case <-ch:
-		case <-t.cancel():
-			return -int64(syscall.EINTR)
+		if err := waitTimed(ch, true, t.cancel(), dl); err != nil {
+			return errno(err)
 		}
 	}
 }
@@ -131,6 +131,8 @@ func (t *Thread) accept(fd, addrVA, lenVA, flags uint64) int64 {
 	if e < 0 {
 		return e
 	}
+	dl := &callDeadline{d: l.rcvTimeout()}
+	defer dl.stop()
 	var srv *sockEnd
 	for srv == nil {
 		l.mu.Lock()
@@ -147,13 +149,8 @@ func (t *Thread) accept(fd, addrVA, lenVA, flags uint64) int64 {
 		}
 		ch := q.changed
 		l.mu.Unlock()
-		if f.flags&oNonblock != 0 {
-			return -int64(syscall.EAGAIN)
-		}
-		select {
-		case <-ch:
-		case <-t.cancel():
-			return -int64(syscall.EINTR)
+		if err := waitTimed(ch, f.flags&oNonblock == 0, t.cancel(), dl); err != nil {
+			return errno(err)
 		}
 	}
 	nf := newFile(srv, nil)
@@ -200,11 +197,11 @@ func sysGetpeernameFn(p *Process, a [6]uint64) (int64, bool) {
 	if e < 0 {
 		return ok(e)
 	}
-	if s.pair() == nil {
+	s.mu.Lock()
+	name, dest := s.peerName, s.dest
+	s.mu.Unlock()
+	if s.pair() == nil && dest == "" { // a datagram socket's default peer counts (BUG-0306)
 		return ok(-int64(syscall.ENOTCONN))
 	}
-	s.mu.Lock()
-	name := s.peerName
-	s.mu.Unlock()
 	return ok(p.putSockaddr(name, a[1], a[2]))
 }

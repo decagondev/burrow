@@ -24,6 +24,7 @@ const (
 	ipcStat    = 2
 	shmRdonly  = 0o10000
 	shmRnd     = 0o20000
+	shmRemap   = 0o40000
 	shmidDsLen = 112 // struct shmid64_ds on x86-64
 	shmMax     = 1 << 32
 )
@@ -120,7 +121,8 @@ func (t *sysvTab) get(id uint64) *sysvSeg {
 }
 
 // shmat(id, addr, flags): maps the segment shared at addr or where there
-// is room; returns where.
+// is room; returns where. What is mapped at addr stays (EINVAL) unless
+// SHM_REMAP says to replace it (BUG-0300).
 func sysShmatFn(p *Process, a [6]uint64) (int64, bool) {
 	g := p.jail().ipc.sysv.get(a[0])
 	if g == nil {
@@ -141,12 +143,20 @@ func sysShmatFn(p *Process, a [6]uint64) (int64, bool) {
 	if flags&shmRnd != 0 {
 		addr = pageDown(addr)
 	}
+	if addr == 0 && flags&shmRemap != 0 {
+		return ok(-int64(syscall.EINVAL))
+	}
 	pr := ProtWrite
 	if flags&shmRdonly != 0 {
 		pr = 0
 	}
 	p.mem.placing.Lock() // BUG-0264
 	defer p.mem.placing.Unlock()
+	if addr != 0 && flags&shmRemap == 0 {
+		if _, busy := p.mem.busyEnd(addr, pageUp(g.size)); busy {
+			return ok(-int64(syscall.EINVAL))
+		}
+	}
 	at := p.mmapShared(g.obj, 0, pageUp(g.size), pr, false, addr != 0, addr)
 	if at < 0 {
 		return ok(at)

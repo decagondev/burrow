@@ -75,7 +75,7 @@ func (t *Thread) clone(flags, stack, parentTID, childTID, tls, pidfdVA uint64, n
 			}
 			j = t.threadJail(j)
 		}
-		pid := t.forkShared(stack, cloneEvent(flags), nr, j, flags&(cloneVM|cloneFiles|cloneVfork)) // on the stack it was given (BUG-0028)
+		pid := t.forkShared(stack, cloneEvent(flags), nr, j, flags&(cloneVM|cloneFiles|cloneVfork), cloneIDs{flags, parentTID, childTID, tls}) // on the stack it was given (BUG-0028)
 		if pid > 0 && flags&clonePidfd != 0 {
 			return t.p.outID(t.p.forkPidfd(int(pid), pidfdVA))
 		}
@@ -159,7 +159,9 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 // fork: a copy of p (memory, descriptors, and the calling thread's
 // registers with RAX = 0) as its child, with one thread; event is the
 // ptrace event it is to a tracer (W35-S03, ptraceevent.go).
-func (t *Thread) fork(event int, nr uint64) int64 { return t.forkShared(0, event, nr, nil, 0) }
+func (t *Thread) fork(event int, nr uint64) int64 {
+	return t.forkShared(0, event, nr, nil, 0, cloneIDs{})
+}
 
 // forkOnto is fork whose child starts on stack (0: the caller's). clone's
 // process shape passes one: musl's posix_spawn (and so system()) clones with
@@ -168,9 +170,9 @@ func (t *Thread) fork(event int, nr uint64) int64 { return t.forkShared(0, event
 // share is clone's CLONE_VM, CLONE_FILES and CLONE_VFORK (W41-S09,
 // sharevm.go): the child runs in its parent's memory, with its descriptor
 // table, and the parent waits until the child execs or exits.
-func (t *Thread) forkShared(stack uint64, event int, nr uint64, j *Jail, share uint64) int64 {
+func (t *Thread) forkShared(stack uint64, event int, nr uint64, j *Jail, share uint64, ids cloneIDs) int64 {
 	f := t.followFor(event)
-	pid, c := t.forkFollowed(stack, f, j, share)
+	pid, c := t.forkFollowed(stack, f, j, share, ids)
 	if pid > 0 && f != nil {
 		t.forkEvent(f, int(pid), nr)
 	}
@@ -185,7 +187,7 @@ func (t *Thread) forkShared(stack uint64, event int, nr uint64, j *Jail, share u
 
 // forkFollowed is forkOnto's child, traced as f says (nil: not traced).
 // j is the child's jail (nil: the parent's, W39-S02).
-func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (int64, *Process) {
+func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64, ids cloneIDs) (int64, *Process) {
 	p, s := t.p, t.p.sys
 	var regs Regs
 	if err := s.nu.Regs(t.nt, &regs, false); err != nil {
@@ -254,6 +256,9 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (i
 	if stack != 0 {
 		regs.RSP = stack
 	}
+	if ids.flags&cloneSettls != 0 { // BUG-0303
+		fs, regs.FSBase = ids.tls, ids.tls
+	}
 	t.clearForcedTF(&regs) // a parent's single step is not its child's
 	if f != nil {
 		regs.Flags = RegsStartHeld // stopped for the tracer before it runs
@@ -269,6 +274,7 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (i
 		return -int64(syscall.ENOMEM), nil
 	}
 	kids.claimInit(c)
+	ids.tellFork(p, c, mem)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tid, err := s.nu.StartThreadFrom(mem.Space(), &regs)
@@ -281,6 +287,9 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64) (i
 	ct := s.register(c, tid)
 	ct.inheritSec(t) // W38-S02: the forking thread's seccomp chain
 	ct.sigMask, ct.fs, ct.altSP, ct.altSize, ct.affinity = mask, fs, altSP, altSize, cpus
+	if ids.flags&cloneChildCleartid != 0 {
+		ct.clearTID = ids.childTID
+	}
 	p.children[c.PID] = c
 	if f != nil {
 		f.attachLocked(ct)

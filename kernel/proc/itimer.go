@@ -224,7 +224,11 @@ func sysAlarmFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mu.Lock()
 	oldValue, _ := p.arm(itimerReal, time.Duration(uint32(a[0]))*time.Second, 0, cpuTimes{})
 	p.mu.Unlock()
-	return ok(int64((oldValue + time.Second/2) / time.Second))
+	left := (oldValue + time.Second/2) / time.Second
+	if left == 0 && oldValue > 0 {
+		left = 1 // 0 would say there was none (BUG-0308)
+	}
+	return ok(int64(left))
 }
 
 func init() {

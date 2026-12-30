@@ -15,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+
+	"burrow/kernel/landlock"
 )
 
 const (
@@ -63,6 +65,8 @@ type sockEnd struct {
 	lis      *listenQ          // listening
 	box      *sockPair         // an unconnected datagram socket's mailbox (sockdgram.go, W23-S06)
 	dest     string            // its default peer's table key (connect)
+	ll       *landlock.Domain  // who made it: a datagram socket's scope (BUG-0304)
+	tmo      sockTimeouts      // SO_RCVTIMEO, SO_SNDTIMEO (BUG-0306)
 
 	// Guarded by the pair's lock once connected (by the mailbox's, W23-S06).
 	side   int

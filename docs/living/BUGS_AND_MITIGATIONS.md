@@ -930,6 +930,73 @@ flowchart LR
 
 ## Closed
 
+### BUG-0308: `alarm` said "none" with less than half a second left, and a null Landlock attribute was `EINVAL`
+- **Found:** 2026-12-30, W58-S05, as BUG-0303.
+- **Symptom:** `alarm(0)` with 0.3 s left returned 0, which means that no alarm was set; Linux says 1. `landlock_create_ruleset(NULL, 24, 0)` is `EFAULT` on Linux.
+- **Fix:** `itimer.go`, `landlock.go`.
+- Regression: `TestBUG0308SmallAnswers`.
+
+### BUG-0307: `copy_file_range` within one file read what it had just written
+- **Found:** 2026-12-30, W58-S05, as BUG-0303.
+- **Severity:** major (a copy of a file onto its own end with a large length went on until that length was written, and ranges that meet gave a mixture).
+- **Symptom:** ten bytes copied to offset 10 of their own file with a length of 100 wrote 100. `RLIMIT_FSIZE` was not looked at.
+- **Fix:** `xferWithin` (`xfer.go`): for one file only the bytes there are at the start count, ranges that meet are `EINVAL`, and the limit cuts the copy or refuses it, all as Linux does.
+- Regression: `TestBUG0307CopyFileRangeWithinAFile`.
+
+### BUG-0306: Unix sockets took `SO_RCVTIMEO` and never timed out
+- **Found:** 2026-12-30, W58-S05, as BUG-0303.
+- **Symptom:** `setsockopt` said 0 and the read waited for ever; `getsockopt` said `ENOPROTOOPT`. Also: `getpeername` of a connected datagram socket was `ENOTCONN`, `connect` with `AF_UNSPEC` did not undo its peer, and an IPv6 address on an IPv4 socket was `EINVAL` where Linux says `EAFNOSUPPORT`.
+- **Root cause:** W48-S05 gave the network's sockets timeouts and let the others "take it and forget it".
+- **Fix:** both timeouts for `read`, `write`, the `send` and `recv` calls, `accept` and `connect` (`timed`, `sockwait.go`); the three answers in `sockconn.go`, `socknames.go`, `inetaddr.go`. netlink's sockets still forget theirs, and the page says so.
+- Regression: `TestBUG0306UnixSocketAnswers`.
+- **Lesson:** an option accepted without effect is a lie that shows as a hang somewhere else.
+
+### BUG-0305: `tcflush` and `tcdrain` failed on every terminal
+- **Found:** 2026-12-30, W58-S05, as BUG-0303.
+- **Symptom:** `TCFLSH` and `TCSBRK` were not served, and a terminal answered a request it did not know with `EINVAL`; Linux says `ENOTTY`.
+- **Fix:** `ttycalls.go`: `TCFLSH` drops what was typed and not read (on a master, its slave's input), `TCSBRK` is done at once, and the unknown rest is `ENOTTY`.
+- Regression: `TestBUG0305TerminalRequests`.
+
+### BUG-0304: a Landlock scope did not hold for abstract datagram sockets
+- **Found:** 2026-12-30, W58-S05, as BUG-0303.
+- **Severity:** major (a gap in a sandbox: a program under `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET` could send datagrams to an abstract name outside it).
+- **Root cause:** W38-S03 put the check in the stream sockets' `connect` alone; W23's datagram sockets have their own path.
+- **Fix:** the check in `connectDgram` and `dgramTarget`, against the domain of who made the other socket. A peer connected before the restriction stays reachable, as on Linux.
+- **Mitigation:** a rule about an object belongs where every kind of the object passes; the page's sentence "reach only processes under the same restriction" is what a second reader held against the code.
+- Regression: `TestBUG0304LandlockAbstractDatagrams`.
+
+### BUG-0303: `clone` dropped the thread ids and the TLS of a new process
+- **Found:** 2026-12-30, W58-S05, when a second reader held twenty pages of the manual against the handlers.
+- **Severity:** major (glibc's `fork` asks for `CLONE_CHILD_SETTID` and `CLONE_CHILD_CLEARTID`; without them the child's idea of its own thread id is its parent's).
+- **Symptom:** `CLONE_SETTLS`, `CLONE_PARENT_SETTID`, `CLONE_CHILD_SETTID` and `CLONE_CHILD_CLEARTID` worked for threads and were ignored for processes.
+- **Root cause:** musl's `fork` uses the plain call, so nothing we ran complained.
+- **Fix:** `cloneids.go`: the words are written before the child runs, the child's in its own memory, and its TLS is set.
+- Regression: `TestBUG0303ForkSetsThreadIDs`.
+
+### BUG-0302: anonymous `mmap` accepted neither `MAP_PRIVATE` nor `MAP_SHARED`
+- **Found:** 2026-12-30, W58-S04, as BUG-0301.
+- **Symptom:** such a call gave private memory. Linux says `EINVAL`, and Burrow already did for files.
+- **Fix:** the same check for anonymous memory.
+- Regression: `TestBUG0302MmapWantsAKind`.
+
+### BUG-0301: `setpgid` joined a process group that does not exist
+- **Found:** 2026-12-30, W58-S04, writing the manual's pages from the handlers.
+- **Symptom:** `setpgid(pid, pgid)` took any number that was a process, whether or not a group of that number existed in the caller's session, or another session's. Linux says `EPERM`.
+- **Fix:** the group must be the process's own number or a group of the session (`groupInLocked`, the test `TIOCSPGRP` already used).
+- Regression: `TestBUG0301SetpgidWantsAGroup`.
+
+### BUG-0300: `shmat` at an address replaced what was mapped there
+- **Found:** 2026-12-30, W58-S04, as BUG-0301.
+- **Symptom:** `shmat(id, addr, 0)` over a mapping dropped the mapping, as `MAP_FIXED` does. Linux says `EINVAL` unless the call says `SHM_REMAP`, a flag Burrow did not know.
+- **Fix:** a busy range is `EINVAL`; `SHM_REMAP` replaces it, and without an address is `EINVAL`.
+- Regression: `TestBUG0300ShmatKeepsWhatIsMapped`.
+
+### BUG-0299: `semop` gave the wrong errors
+- **Found:** 2026-12-30, W58-S04, as BUG-0301.
+- **Symptom:** no operations gave `E2BIG` and a set that never existed `EIDRM`; a negative timeout, or one with 10^9 ns or more, ran out at once with `EAGAIN`. Linux says `EINVAL` to all four.
+- **Fix:** `EIDRM` is only for a set removed while the call waited; the timeout is checked.
+- Regression: `TestBUG0299SemopErrors`.
+
 ### BUG-0298: five calls ignored flags they do not know
 - **Found:** 2026-12-30, W58-S03, writing the manual's pages from the handlers.
 - **Symptom:** `dup3`, `pipe2`, `unlinkat`, `fchownat` and `newfstatat` went on as if an unknown flag had not been given, where Linux says `EINVAL`. `pipe2(O_DIRECT)`, a pipe that keeps each write apart, gave a plain pipe, which does not.

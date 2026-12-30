@@ -44,7 +44,7 @@ func (p *Process) inetAddr(family int, va, n uint64) (a tcpip.FullAddress, unspe
 		a.Port = binary.BigEndian.Uint16(b[2:])
 		a.Addr = tcpip.AddrFrom16Slice(b[8:24])
 		a.NIC = tcpip.NICID(binary.LittleEndian.Uint32(b[24:]))
-	case fam != afInet && fam != afInet6:
+	case fam != afInet && fam != afInet6, fam == afInet6 && family == afInet && n >= sockaddrInLen:
 		return a, false, -int64(syscall.EAFNOSUPPORT)
 	default:
 		return a, false, -int64(syscall.EINVAL)

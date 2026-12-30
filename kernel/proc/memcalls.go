@@ -82,6 +82,9 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 		}
 		return ok(p.mmapFile(f, a[5], n, flags, prot, pr, addr))
 	}
+	if flags&(mapShared|mapPrivate) == 0 { // BUG-0302
+		return ok(-int64(syscall.EINVAL))
+	}
 	if flags&mapShared != 0 { // shared anonymous memory: an unnamed object fork shares (W18-S03)
 		return ok(p.mmapShared(newShmObj(p.sys.nu, "", int64(n)), 0, n, pr, prot&7 == 0, flags&mapFixed != 0, addr))
 	}

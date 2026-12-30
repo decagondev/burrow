@@ -2,8 +2,8 @@ package proc
 
 // sockfile.go - a socket as a file (W14-S06, S07): read and write (which
 // drop any descriptors that came along, as Linux's read does), readiness
-// for poll/select/epoll, fstat (S_IFSOCK), FIONREAD and the SOL_SOCKET
-// options. Before it is connected a socket answers as Linux's does: a read
+// for poll/select/epoll, fstat (S_IFSOCK) and FIONREAD (its options:
+// sockunixopts.go). Before it is connected a socket answers as Linux's does: a read
 // is EINVAL, a write ENOTCONN, a listener is readable with a connection
 // waiting. Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
@@ -18,8 +18,13 @@ func (e *sockEnd) ReadCancel(b []byte, cancel <-chan struct{}) (int, error) {
 	if e.pair() == nil && e.typ != sockDgram {
 		return 0, syscall.EINVAL
 	}
-	n, _, fds, _, err := e.recv(b, false, true, false, cancel)
-	unrefAll(fds)
+	var n int
+	err := timed(e.rcvTimeout(), cancel, func(c <-chan struct{}) error {
+		k, _, fds, _, err := e.recv(b, false, true, false, c)
+		unrefAll(fds)
+		n = k
+		return err
+	})
 	return n, err
 }
 
@@ -30,7 +35,15 @@ func (e *sockEnd) WriteCancel(b []byte, cancel <-chan struct{}) (int, error) {
 // sendFrom is write(2) by the process cred names (write passes it:
 // SCM_CREDENTIALS); without block (O_NONBLOCK) a stream writes what fits
 // and a datagram that does not fit is EAGAIN (BUG-0049).
-func (e *sockEnd) sendFrom(b []byte, cred peerCred, block bool, cancel <-chan struct{}) (int, error) {
+func (e *sockEnd) sendFrom(b []byte, cred peerCred, block bool, cancel <-chan struct{}) (n int, err error) {
+	err = timed(e.sndTimeout(), cancel, func(c <-chan struct{}) (err error) {
+		n, err = e.sendNow(b, cred, block, c)
+		return err
+	})
+	return n, err
+}
+
+func (e *sockEnd) sendNow(b []byte, cred peerCred, block bool, cancel <-chan struct{}) (int, error) {
 	if e.unpairedDgram() { // W23-S06
 		return e.sendDefault(b, cred, block, cancel)
 	}
@@ -186,106 +199,4 @@ func (e *sockEnd) lockAll() func() {
 	}
 	sp.mu.Lock()
 	return func() { sp.mu.Unlock(); e.mu.Unlock() }
-}
-
-// option is getsockopt(SOL_SOCKET, name) as an int, or ENOPROTOOPT.
-func (e *sockEnd) option(level, name uint64) ([]byte, int64) {
-	if level != solSocket {
-		return nil, -int64(syscall.ENOPROTOOPT)
-	}
-	unlock := e.lockAll()
-	defer unlock()
-	var v int32
-	switch name {
-	case soLinger: // W45-S04
-		return append([]byte(nil), e.linger[:]...), 0
-	case soType:
-		v = int32(e.typ)
-	case soDomain: // W29-S02: CPython's socket(fileno=fd) asks what a descriptor is
-		v = afUnix
-	case soProtocol:
-		v = 0
-	case soError:
-		v, e.err = int32(e.err), 0
-	case soSndbuf:
-		v = int32(e.sndbuf)
-	case soRcvbuf:
-		v = int32(e.rcvbuf)
-	case soPasscred:
-		if e.passcred {
-			v = 1
-		}
-	case soAcceptconn:
-		if e.lis != nil {
-			v = 1
-		}
-	case soPeercred:
-		c := e.peerCred
-		if c.pid == 0 { // no peer (unconnected, or listening): Linux's {0, -1, -1}, never root's ids (W45-S04)
-			c.uid, c.gid = ^uint32(0), ^uint32(0)
-		}
-		return ucred(c), 0
-	case soReuseaddr, soKeepalive, soBroadcast, soReuseport:
-		if e.flags&sockFlag(name) != 0 {
-			v = 1
-		}
-	default:
-		return nil, -int64(syscall.ENOPROTOOPT)
-	}
-	var b [4]byte
-	binary.LittleEndian.PutUint32(b[:], uint32(v))
-	return b[:], 0
-}
-
-// ucred is struct ucred {pid, uid, gid}.
-func ucred(c peerCred) []byte {
-	b := make([]byte, 12)
-	binary.LittleEndian.PutUint32(b, uint32(c.pid))
-	binary.LittleEndian.PutUint32(b[4:], c.uid)
-	binary.LittleEndian.PutUint32(b[8:], c.gid)
-	return b
-}
-
-// setOption is setsockopt(SOL_SOCKET, name, v): the buffer sizes (kept as
-// Linux keeps them: doubled, within its limits) and SO_PASSCRED.
-func (e *sockEnd) setOption(level, name uint64, v uint32) int64 {
-	if level != solSocket {
-		return -int64(syscall.ENOPROTOOPT)
-	}
-	unlock := e.lockAll()
-	defer unlock()
-	size := max(2*int(min(v, sockBufMax)), sockBufMin)
-	switch name {
-	case soSndbuf:
-		e.sndbuf = size
-	case soRcvbuf:
-		e.rcvbuf = size
-	case soPasscred:
-		e.passcred = v != 0
-	case soReuseaddr, soKeepalive, soBroadcast, soReuseport: // W29-S03: socketserver sets SO_REUSEADDR on Unix sockets; W48-S05 .NET reads SO_REUSEPORT
-		if v != 0 {
-			e.flags |= sockFlag(name)
-		} else {
-			e.flags &^= sockFlag(name)
-		}
-	default:
-		return -int64(syscall.ENOPROTOOPT)
-	}
-	if sp := e.pair(); sp != nil {
-		sp.notify()
-	}
-	return 0
-}
-
-// sockFlag is the bit a Unix socket keeps for a generic SOL_SOCKET flag.
-func sockFlag(name uint64) uint8 {
-	switch name {
-	case soReuseaddr:
-		return 1
-	case soKeepalive:
-		return 2
-	case soReuseport:
-		return 8
-	}
-	return 4 // soBroadcast
 }

@@ -136,9 +136,13 @@ func sysCopyFileRangeFn(p *Process, a [6]uint64) (int64, bool) {
 	if e < 0 {
 		return ok(e)
 	}
+	count, e := p.xferWithin(in, out, inOff, outOff, int64(a[4]))
+	if e < 0 {
+		return ok(e)
+	}
 	var done int64
-	for done < int64(a[4]) {
-		buf := make([]byte, min(int64(a[4])-done, maxIO))
+	for done < count {
+		buf := make([]byte, min(count-done, maxIO))
 		k, err := r.ReadAt(buf, inOff+done)
 		if err != nil && err != io.EOF && done == 0 {
 			return ok(errno(err))
@@ -146,12 +150,19 @@ func sysCopyFileRangeFn(p *Process, a [6]uint64) (int64, bool) {
 		if k == 0 {
 			break
 		}
-		n, err := w.WriteAt(buf[:k], outOff+done)
+		b, e := p.fsizeLimited(out, buf[:k], outOff+done) // RLIMIT_FSIZE (BUG-0307)
+		if e < 0 {
+			return ok(e)
+		}
+		n, err := w.WriteAt(b, outOff+done)
 		done += int64(n)
 		if err != nil {
 			if done == 0 {
 				return ok(errno(err))
 			}
+			break
+		}
+		if n < k { // cut at the limit: what was copied is the answer
 			break
 		}
 	}
@@ -160,6 +171,29 @@ func sysCopyFileRangeFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(e)
 	}
 	return ok(firstErr(p.xferMoved(out, a[3], outOff, done), done))
+}
+
+// xferWithin is count, or if in and out are one file as much of it as there
+// is to read now, so a copy never reads what it wrote; EINVAL if the two
+// ranges meet (BUG-0307, as Linux).
+func (p *Process) xferWithin(in, out *file, inOff, outOff, count int64) (int64, int64) {
+	a, e := p.flockKeyOf(in)
+	if e < 0 {
+		return 0, e
+	}
+	b, e := p.flockKeyOf(out)
+	if e < 0 || a != b {
+		return count, min(e, 0)
+	}
+	st, e := p.fileStat(in)
+	if e < 0 {
+		return 0, e
+	}
+	count = min(count, int64(binary.LittleEndian.Uint64(st[48:]))-inOff) // st_size
+	if count > 0 && inOff < outOff+count && outOff < inOff+count {
+		return 0, -int64(syscall.EINVAL)
+	}
+	return count, 0
 }
 
 // firstErr is e if it is an error, else n.

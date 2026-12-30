@@ -40,10 +40,18 @@ func (p *Process) mayForeground(t *tty.TTY, pg int) int64 {
 	if pg <= 0 {
 		return -int64(syscall.EINVAL)
 	}
+	if !s.groupInLocked(pg, p.SID) {
+		return -int64(syscall.EPERM)
+	}
+	return 0
+}
+
+// groupInLocked says whether session sid has a process group pg (s.mu held).
+func (s *System) groupInLocked(pg, sid int) bool {
 	for _, q := range s.byPID {
-		if q.PGID == pg && q.SID == p.SID {
-			return 0
+		if q.PGID == pg && q.SID == sid {
+			return true
 		}
 	}
-	return -int64(syscall.EPERM)
+	return false
 }

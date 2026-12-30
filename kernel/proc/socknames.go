@@ -99,7 +99,9 @@ func (p *Process) sockaddr(va, n uint64, follow bool) (name, key string, e int64
 	if err := p.mem.CopyIn(va, b); err != nil {
 		return "", "", errno(err)
 	}
-	if binary.LittleEndian.Uint16(b) != afUnix {
+	if fam := binary.LittleEndian.Uint16(b); fam == afUnspec && follow { // connect's: no peer any more
+		return "", "", 0
+	} else if fam != afUnix {
 		return "", "", -int64(syscall.EINVAL)
 	}
 	raw := b[2:]
@@ -150,7 +152,9 @@ func sysSocketFn(t *Thread, a [6]uint64) (int64, bool) {
 	if e < 0 {
 		return ok(e)
 	}
-	f := newFile(newSockEnd(typ, p.sys), nil)
+	s := newSockEnd(typ, p.sys)
+	s.ll = p.Cred().Landlock
+	f := newFile(s, nil)
 	f.flags = oRDWR
 	if a[1]&sockNonblock != 0 {
 		f.flags |= oNonblock
