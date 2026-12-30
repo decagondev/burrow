@@ -27,16 +27,27 @@ func (p *Process) prioTargets(which, who uint64) ([]*Process, int64) {
 	case prioProcess:
 		if id == 0 {
 			id = p.PID
+		} else if id = p.in(id); id == 0 { // BUG-0318: the caller's number
+			return nil, -int64(syscall.ESRCH)
 		}
 		match = func(q *Process) bool { return q.PID == id }
 	case prioPgrp:
 		if id == 0 {
 			id = p.PGID
+		} else if id = p.in(id); id == 0 {
+			return nil, -int64(syscall.ESRCH)
 		}
 		match = func(q *Process) bool { return q.PGID == id }
 	case prioUser:
 		if id == 0 {
 			id = int(p.Cred().UID[0])
+		} else {
+			c := p.Cred()
+			uid, known := c.userNS().toKernel(uint32(id), false)
+			if !known {
+				return nil, -int64(syscall.ESRCH)
+			}
+			id = int(uid)
 		}
 		match = func(q *Process) bool { return int(q.Cred().UID[0]) == id }
 	default:

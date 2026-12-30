@@ -63,9 +63,31 @@ func (p *Process) unshareFiles() {
 	}
 	old := p.fds
 	own := old.clone()
-	own.onClose, own.owner = p.sys.lockCloser(p.PID), p.PID
+	own.onClose, own.owner = p.lockCloser(), p.PID
 	p.fds = own
 	old.release()
+}
+
+// tellClearTID writes 0 at the word set_tid_address or
+// CLONE_CHILD_CLEARTID named and wakes who waits on it, once.
+func (t *Thread) tellClearTID() {
+	p := t.p
+	p.mu.Lock()
+	va := t.clearTID
+	t.clearTID = 0
+	p.mu.Unlock()
+	if va != 0 && p.mem.CopyOut(va, []byte{0, 0, 0, 0}) == nil {
+		p.sys.futexWake(p.mem, va, 1, ^uint32(0), false) // a shared futex, as Linux wakes clear_child_tid
+	}
+}
+
+// clearChildTID is tellClearTID for a whole process that ends or becomes
+// another program: only when others still run in its memory, as Linux's
+// mm_release (BUG-0318).
+func (t *Thread) clearChildTID() {
+	if t.p.mem.Shared() {
+		t.tellClearTID()
+	}
 }
 
 // waitVfork waits for a vfork child to exec or exit.

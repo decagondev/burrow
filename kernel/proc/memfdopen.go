@@ -26,12 +26,12 @@ func reopenMemfd(o *shmObj, flags int) (*file, int64) {
 // mmapShm is mmap(MAP_SHARED) of a shared object's descriptor f: EACCES
 // for one not open for reading, or for writing without O_RDWR; mprotect
 // cannot make a read-only descriptor's mapping writable later either.
-func (p *Process) mmapShm(f *file, o *shmObj, off, n uint64, pr Prot, none, fixed bool, addr uint64) int64 {
+func (p *Process) mmapShm(f *file, o *shmObj, off, n, flags uint64, pr Prot, none bool, addr uint64) int64 {
 	f.mu.Lock()
 	acc := f.flags & oAccMode
 	f.mu.Unlock()
 	if acc == oWRONLY || acc == oRDONLY && pr&ProtWrite != 0 {
 		return -int64(syscall.EACCES)
 	}
-	return p.mmapObject(o, off, n, pr, none, fixed, acc == oRDONLY, addr)
+	return p.mmapObject(o, off, n, flags, pr, none, acc == oRDONLY, addr)
 }

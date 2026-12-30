@@ -114,7 +114,10 @@ func putSignalfdInfo(b []byte, sig int, info sigInfo) {
 	le.PutUint32(b[12:], uint32(info.pid))    // ssi_pid
 	le.PutUint32(b[16:], info.uid)            // ssi_uid
 	le.PutUint32(b[40:], uint32(info.status)) // ssi_status (BUG-0181: was written at 48, ssi_ptr)
-	if info.code == siTimer {                 // W46-S03
+	if info.queued {                          // sigqueue.go
+		le.PutUint32(b[44:], uint32(info.value)) // ssi_int
+		le.PutUint64(b[48:], info.value)         // ssi_ptr
+	} else if info.code == siTimer { // W46-S03
 		le.PutUint32(b[24:], uint32(info.timerID)) // ssi_tid
 		le.PutUint32(b[32:], uint32(info.overrun)) // ssi_overrun
 		le.PutUint32(b[44:], uint32(info.value))   // ssi_int

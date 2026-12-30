@@ -21,7 +21,7 @@ func (c *closingBlocks) Close() error { c.closes++; return nil }
 func TestRemovedOpenFileStaysInPlace(t *testing.T) {
 	f := &closingBlocks{memBlocks: &memBlocks{data: make([]byte, 64<<20)}}
 	var w written
-	c, err := w.open(nil, "big", false, func() ([]byte, fsattr.BlockFile, error) { return nil, f, nil })
+	c, err := w.open(nil, "big", false, false, func() ([]byte, fsattr.BlockFile, error) { return nil, f, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

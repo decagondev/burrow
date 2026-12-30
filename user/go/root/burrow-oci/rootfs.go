@@ -64,6 +64,23 @@ func mount(src, dst, kind string, flags uintptr, data string) error {
 	return nil
 }
 
+// remountBind changes a bind's flags. In a user namespace the flags its
+// source had may not be cleared (EPERM): they are kept then, as runc does.
+func remountBind(dst string, flags uintptr) error {
+	err := syscall.Mount("", dst, "", spec.MsRemount|spec.MsBind|flags, "")
+	if err == syscall.EPERM {
+		var st syscall.Statfs_t
+		if syscall.Statfs(dst, &st) == nil {
+			const kept = spec.MsRdonly | spec.MsNosuid | spec.MsNodev | spec.MsNoexec // statfs's ST_* are the same bits
+			err = syscall.Mount("", dst, "", spec.MsRemount|spec.MsBind|flags|uintptr(st.Flags)&kept, "")
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("remount %s (%#x): %v", dst, flags, err)
+	}
+	return nil
+}
+
 // prepareRoot binds the root on itself under the propagation asked for.
 func prepareRoot(rootfs, propagation string) error {
 	prop, err := spec.RootPropagation(propagation)
@@ -94,7 +111,7 @@ func mountAll(rootfs string, steps []spec.Step) error {
 			return err
 		}
 		if s.Remount != 0 {
-			if err := mount("", dst, "", spec.MsRemount|spec.MsBind|s.Remount, ""); err != nil {
+			if err := remountBind(dst, s.Remount); err != nil {
 				return err
 			}
 		}
@@ -258,7 +275,7 @@ func maskAndProtect(masked, readonly []string) error {
 		if err := mount(p, p, "", spec.MsBind|spec.MsRec, ""); err != nil {
 			return err
 		}
-		if err := mount("", p, "", spec.MsRemount|spec.MsBind|spec.MsRdonly, ""); err != nil {
+		if err := remountBind(p, spec.MsRdonly); err != nil {
 			return err
 		}
 	}

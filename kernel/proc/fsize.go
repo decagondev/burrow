@@ -48,7 +48,7 @@ func (w *wfile) position() int64 {
 	w.c.mu.Lock()
 	defer w.c.mu.Unlock()
 	if w.append {
-		return int64(len(w.c.data))
+		return w.c.sizeLocked() // a file in place has no data here (BUG-0322)
 	}
 	return w.off
 }

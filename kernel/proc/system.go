@@ -227,16 +227,18 @@ func (s *System) newProcess(file string, mem *Mem, fds *fdTable) *Process {
 	p := &Process{PID: s.newID(), Path: file, sys: s, mem: mem, fds: fds, mmapNext: mmapBase,
 		cwd: "/", umask: defaultUmask, children: map[int]*Process{}, childEvent: make(chan struct{}, 1), childGen: make(chan struct{}), done: make(chan struct{}),
 		threads: map[int]*Thread{}, start: time.Since(bootTime), auid: audit.Unset, ses: audit.Unset}
-	fds.onClose, fds.owner = s.lockCloser(p.PID), p.PID
+	fds.onClose, fds.owner = p.lockCloser(), p.PID
 	return p
 }
 
 // lockCloser is a process's close hook: closing any descriptor of a file
 // drops the process's record locks on it (BUG-0048).
-func (s *System) lockCloser(pid int) func(*file) {
+func (p *Process) lockCloser() func(*file) {
+	lt := &p.sys.locks
 	return func(f *file) {
-		if f.getPath() != "" {
-			s.locks.drop(pid, f.getPath())
+		if f.console == nil && lt.holds(p.PID) {
+			k := p.lockKeyOf(f)
+			lt.drop(p.PID, &k)
 		}
 	}
 }

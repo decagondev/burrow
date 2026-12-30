@@ -82,7 +82,7 @@ func (v *VFS) spreadAddLocked(t *views, pm mount, tree []mount) {
 		if w != v {
 			w.mu.Lock()
 		}
-		w.copyTreeLocked(t, tg, fsPath, tree)
+		w.copyTreeLocked(t, tg, fsPath, tree, v.unit)
 		if w != v {
 			w.mu.Unlock()
 		}
@@ -90,7 +90,7 @@ func (v *VFS) spreadAddLocked(t *views, pm mount, tree []mount) {
 }
 
 // copyTreeLocked puts a copy of tree where target tg shows fsPath.
-func (w *VFS) copyTreeLocked(t *views, tg target, fsPath string, tree []mount) {
+func (w *VFS) copyTreeLocked(t *views, tg target, fsPath string, tree []mount, unit int) {
 	i := w.byIDLocked(tg.id)
 	if i < 0 || !under(fsPath, w.mounts[i].base) {
 		return
@@ -113,6 +113,10 @@ func (w *VFS) copyTreeLocked(t *views, tg target, fsPath string, tree []mount) {
 			c.group, c.master = 0, tg.at.groupOf(t, src.group)
 		case tg.at.up != nil:
 			c.master = tg.at.up.groupOf(t, src.group)
+		}
+		if w.unit != unit { // from another user namespace's (BUG-0326)
+			c.kept |= c.flags
+			c.locked = k > 0
 		}
 		w.insertLocked(c)
 	}

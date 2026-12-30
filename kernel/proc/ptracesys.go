@@ -128,7 +128,7 @@ func (t *Thread) tracedCall(req Request) {
 			return
 		}
 		r.RAX = uint64(res)
-		interrupted(&r, res, uint64(nr)) // strace's ERESTARTSYS
+		t.interrupted(&r, res, uint64(nr)) // strace's ERESTARTSYS
 		if !t.sysStop(&r, &nr, tstopSysExit) {
 			return
 		}
@@ -236,6 +236,16 @@ func (p *Process) syscallInfo(tr *Thread, size, va uint64) int64 {
 			if v := int64(r.RAX); v < 0 && v >= -4095 {
 				b[32] = 1
 			}
+		case tstopEvent:
+			if st.info.code>>8 != eventSeccomp {
+				break
+			}
+			b[0], n = 3, 24+8+6*8+4 // PTRACE_SYSCALL_INFO_SECCOMP (BUG-0327)
+			le.PutUint64(b[24:], uint64(st.orig))
+			for i, v := range []uint64{r.RDI, r.RSI, r.RDX, r.R10, r.R8, r.R9} {
+				le.PutUint64(b[32+8*i:], v)
+			}
+			le.PutUint32(b[80:], uint32(tr.eventMsg)) // the filter's data
 		}
 		return 0
 	}); e != 0 {

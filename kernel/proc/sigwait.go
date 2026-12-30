@@ -18,8 +18,7 @@ import (
 )
 
 const (
-	sigsetBytes        = 8   // the kernel's sigset_t: 64 signals
-	maxTimespecSeconds = 9e9 // a longer timespec is cut to this, inside time.Duration
+	sigsetBytes = 8 // the kernel's sigset_t: 64 signals
 )
 
 // rt_sigpending(set, sigsetsize).
@@ -54,7 +53,7 @@ func sysRtSigtimedwaitFn(t *Thread, a [6]uint64) (int64, bool) {
 		if e < 0 {
 			return ok(e)
 		}
-		tm := time.NewTimer(d)
+		tm := time.NewTimer(t.timeLeft(128, a, d))
 		defer tm.Stop()
 		deadline = tm.C
 	}
@@ -131,10 +130,7 @@ func (p *Process) readTimespec(va uint64) (time.Duration, int64) {
 	if sec < 0 || nsec < 0 || nsec >= 1e9 {
 		return 0, -int64(syscall.EINVAL)
 	}
-	if sec >= maxTimespecSeconds { // about 285 years: as good as forever
-		sec = maxTimespecSeconds
-	}
-	return time.Duration(sec)*time.Second + time.Duration(nsec), 0
+	return span(sec, nsec, 1), 0
 }
 
 func init() {

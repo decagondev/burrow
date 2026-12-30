@@ -10,8 +10,10 @@ package proc
 
 import (
 	"encoding/binary"
+	"fmt"
 	"hash/fnv"
 	"io/fs"
+	"strings"
 	"syscall"
 	"time"
 
@@ -153,7 +155,17 @@ func (p *Process) fileStat(f *file) ([]byte, int64) {
 		return nil, errno(err)
 	}
 	info = p.sharedStat(f, info) // BUG-0188: a writer's size (readshared.go)
-	return p.withDev(statBuf(f.getPath(), info), f.getPath()), 0
+	st := p.withDev(statBuf(f.getPath(), info), f.getPath())
+	if f.getPath() == "" { // a pipe's or socket's own number, the one /proc/<pid>/fd shows (BUG-0322)
+		var ino uint64
+		if _, n, has := strings.Cut(target(f), ":["); has {
+			fmt.Sscanf(n, "%d]", &ino)
+		}
+		if ino != 0 {
+			binary.LittleEndian.PutUint64(st[8:], ino)
+		}
+	}
+	return st, 0
 }
 
 // statOf is struct stat for name relative to dirfd; with AT_EMPTY_PATH and

@@ -86,8 +86,8 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		p.execMu.Unlock()
 		return -int64(syscall.EAGAIN)
 	}
-	id := execCred(&cred, info, p.mountFlags(file)&vfs.NoSuid != 0, t.tracedUnsafe(cred.User))
-	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0, p.root(), p.files())
+	id := execCred(&cred, info, p.mountFlags(file)&vfs.NoSuid != 0 || p.pledgedExec(), t.tracedUnsafe(cred.User))
+	im, err := s.prepare("/"+file, prog, argv, envp, id, p.persona&personaNoRandomize != 0 && !id.Secure, p.root(), p.files())
 	if err != nil {
 		p.execMu.Unlock()
 		s.log.Warnf("pid %d (%s): execve /%s: %v", p.PID, path.Base(p.Path), file, err)
@@ -105,6 +105,7 @@ func (t *Thread) execName(name string, follow bool, argvVA, envpVA uint64) int64
 		s.log.Errorf("pid %d: execve registers: %v", p.PID, err)
 	}
 	t.exitRobust(p.mem, p.out(t.TID)) // W41-S10: as Linux's exec_mm_release, then the list is gone
+	t.clearChildTID()                 // BUG-0318: who shares the memory still waits for it
 	if !p.mem.Shared() {              // W41-S09: a vfork child leaves its parent's futexes
 		s.futexDrop(p.mem)
 	}
@@ -246,8 +247,10 @@ func (p *Process) strings(va uint64, budget *int) ([]string, error) {
 			return out, nil
 		}
 		str, err := p.mem.CString(ptr, min(*budget, maxExecString))
-		if err != nil {
+		if errors.Is(err, syscall.ENAMETOOLONG) {
 			return nil, syscall.E2BIG
+		} else if err != nil {
+			return nil, err // a string that is not there is EFAULT (BUG-0318)
 		}
 		*budget -= len(str) + 1
 		out = append(out, str)

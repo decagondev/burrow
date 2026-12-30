@@ -2,9 +2,11 @@ package proc
 
 import (
 	"io"
+	"strings"
 	"syscall"
 
 	"burrow/kernel/fs/devfs"
+	"burrow/kernel/vfs"
 )
 
 // brk: grow or shrink the heap that starts after the program's segments.
@@ -52,8 +54,11 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 	p.mem.placing.Lock() // BUG-0264: the address chosen is the address reserved
 	defer p.mem.placing.Unlock()
 	addr, n, prot, flags := a[0], a[1], a[2], a[3]
-	if n == 0 || n > mmapMaxSize {
+	switch {
+	case n == 0:
 		return ok(-int64(syscall.EINVAL))
+	case n > mmapMaxSize:
+		return ok(-int64(syscall.ENOMEM))
 	}
 	n = pageUp(n)
 	if e := mmapValidate(flags); e != 0 { // MAP_SYNC (mapsync.go, W45-S04)
@@ -78,7 +83,7 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(p.mmapDevice(a[4], a[5], n, flags, pr, flags&mapFixed != 0, addr))
 		}
 		if sf, isShm := f.f.(*shmFile); isShm && flags&mapShared != 0 { // W18-S03
-			return ok(p.mmapShm(f, sf.o, a[5], n, pr, prot&7 == 0, flags&mapFixed != 0, addr))
+			return ok(p.mmapShm(f, sf.o, a[5], n, flags, pr, prot&7 == 0, addr))
 		}
 		return ok(p.mmapFile(f, a[5], n, flags, prot, pr, addr))
 	}
@@ -86,7 +91,7 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	if flags&mapShared != 0 { // shared anonymous memory: an unnamed object fork shares (W18-S03)
-		return ok(p.mmapShared(newShmObj(p.sys.nu, "", int64(n)), 0, n, pr, prot&7 == 0, flags&mapFixed != 0, addr))
+		return ok(p.mmapShared(newShmObj(p.sys.nu, "", int64(n)), 0, n, flags, pr, prot&7 == 0, addr))
 	}
 	addr, e := p.pickAddrFlags(addr, n, flags)
 	if e != 0 {
@@ -120,12 +125,16 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 	case flags&mapShared != 0 && prot&protWrite != 0 && f.flags&oAccMode != oRDWR:
 		return -int64(syscall.EACCES)
 	}
+	if prot&protExec != 0 && f.getPath() != "" && p.mountFlags(f.getPath())&vfs.NoExec != 0 {
+		return -int64(syscall.EPERM) // BUG-0323
+	}
 	name := "" // BUG-0115: maps names the file
 	if f.getPath() != "" {
 		name = "/" + f.getPath()
 	}
+	readOnly := flags&mapShared != 0 && f.flags&oAccMode != oRDWR // for good: mprotect too (BUG-0323)
 	if wf, isW := f.f.(*wfile); isW && flags&mapShared != 0 {
-		return p.mmapSharedFile(wf, off, n, flags, pr, prot&7 == 0, addr, name)
+		return p.mmapSharedFile(wf, off, n, flags, pr, prot&7 == 0, readOnly, addr, name)
 	}
 	if flags&mapShared != 0 && prot&protWrite != 0 {
 		return -int64(syscall.ENODEV) // a regular file Burrow cannot write in place
@@ -134,7 +143,7 @@ func (p *Process) mmapFile(f *file, off, n, flags, prot uint64, pr Prot, addr ui
 	if e != 0 {
 		return e
 	}
-	a := area{start: addr, end: addr + n, prot: pr, none: prot&7 == 0, file: r, off: int64(off), name: name}
+	a := area{start: addr, end: addr + n, prot: pr, none: prot&7 == 0, file: r, off: int64(off), name: name, readOnly: readOnly}
 	if err := p.mem.reserve(a); err != nil {
 		return -int64(syscall.ENOMEM)
 	}
@@ -158,16 +167,20 @@ func (p *Process) pickAddr(addr, n uint64, fixed bool) (uint64, int64) {
 		p.mem.Unmap(addr, n) // MAP_FIXED replaces what was there
 		return addr, 0
 	}
-	for { // skip MAP_FIXED leftovers and mappings made at hints, all of the range
-		end, busy := p.mem.busyEnd(p.mmapNext, n)
-		if !busy {
-			break
+	// past MAP_FIXED leftovers and mappings made at hints, all of the range;
+	// at the top, from the bottom again: what was unmapped is free (BUG-0323)
+	va, found := p.mem.findFree(p.mmapNext, UserTop, n)
+	if !found {
+		low := p.mem.Layout.MmapBase
+		if low == 0 {
+			low = mmapBase
 		}
-		p.mmapNext = pageUp(end) + PageSize
+		if va, found = p.mem.findFree(low, UserTop, n); !found {
+			return 0, -int64(syscall.ENOMEM)
+		}
 	}
-	addr = p.mmapNext
-	p.mmapNext += n + PageSize // one unmapped guard page between mappings
-	return addr, 0
+	p.mmapNext = va + n + PageSize // one unmapped guard page between mappings
+	return va, 0
 }
 
 // mprotect: new protection for mapped memory (musl opens a thread's stack
@@ -201,7 +214,7 @@ func sysMprotectFn(p *Process, a [6]uint64) (int64, bool) {
 func init() { table[10] = sysMprotectFn }
 
 func sysMunmapFn(p *Process, a [6]uint64) (int64, bool) {
-	if a[0]%PageSize != 0 || a[0] >= UserTop || a[1] == 0 {
+	if a[0]%PageSize != 0 || a[0] >= UserTop || a[1] == 0 || a[1] > UserTop-a[0] {
 		return ok(-int64(syscall.EINVAL))
 	}
 	return ok(errno(p.mem.Unmap(a[0], pageUp(a[1]))))
@@ -226,7 +239,23 @@ func sysMsyncFn(p *Process, a [6]uint64) (int64, bool) {
 	if err := p.mem.msyncFiles(a[0], pageUp(a[1])); err != nil { // W43-S01: shared file mappings
 		return ok(errno(err))
 	}
+	if a[2]&msSync != 0 { // to the disk, as fsync (BUG-0323)
+		return ok(errno(p.syncMapped(a[0], pageUp(a[1]))))
+	}
 	return ok(0)
+}
+
+// syncMapped syncs the file systems of the files mapped shared in
+// [va, va+n).
+func (p *Process) syncMapped(va, n uint64) error {
+	one, can := p.files().(interface{ SyncAt(string) error })
+	for _, name := range p.mem.sharedNames(va, n) {
+		if can && one.SyncAt(strings.TrimPrefix(name, "/")) == nil {
+			continue
+		}
+		return p.sys.syncFiles() // renamed or removed since: every file system
+	}
+	return nil
 }
 
 func init() { table[26] = sysMsyncFn }

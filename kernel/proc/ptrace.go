@@ -316,9 +316,13 @@ func (p *Process) getSiginfo(tr *Thread, va uint64) int64 {
 	if st != nil {
 		info = st.info
 	}
+	seized := tr.seized
 	tr.p.mu.Unlock()
-	if st == nil {
+	switch {
+	case st == nil:
 		return -int64(syscall.ESRCH)
+	case st.kind == tstopGroup && !seized:
+		return -int64(syscall.EINVAL) // how strace tells a group stop from a signal's (BUG-0327)
 	}
 	b := make([]byte, siginfoSize)
 	if info.signo == 0 {

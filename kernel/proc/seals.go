@@ -138,6 +138,11 @@ func (o *shmObj) sealedAgainstWrites() bool {
 // sealedWriteLocked is any area in [lo, hi) a shared object's sealed
 // against writes, or mapped from a read-only descriptor (m.mu held; o.mu after it is the allowed order).
 func (m *Mem) sealedWriteLocked(lo, hi uint64) bool {
+	for _, p := range m.pagesIn(lo, hi) {
+		if m.pages[p].readOnly {
+			return true
+		}
+	}
 	for _, a := range m.areas {
 		if a.start < hi && lo < a.end && (a.readOnly || a.shm.sealedAgainstWrites()) {
 			return true

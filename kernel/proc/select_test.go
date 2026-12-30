@@ -71,8 +71,10 @@ func TestSelectTimeouts(t *testing.T) {
 	if n := r.call(p, 270, 4, rd, 0, 0, tv, 0); n != 0 || time.Since(start) < 20*time.Millisecond {
 		t.Errorf("pselect6 timeout: %d after %v", n, time.Since(start))
 	}
-	if e := r.call(p, 23, 0, 0, 0, 0, tv); e != -int64(syscall.EINVAL) { // 20000000 us: out of range
-		t.Errorf("select with usec out of range = %d, want EINVAL", e)
+	le.PutUint64(b[8:], ^uint64(0)) // -1 us; a million or more is carried into the seconds (BUG-0319)
+	r.put(p, tv, b)
+	if e := r.call(p, 23, 0, 0, 0, 0, tv); e != -int64(syscall.EINVAL) {
+		t.Errorf("select with a negative usec = %d, want EINVAL", e)
 	}
 	le.PutUint64(b[8:], 10000)
 	r.put(p, tv, b)

@@ -48,7 +48,7 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 		if f == nil {
 			return ok(-int64(syscall.EBADF))
 		}
-		name = f.getPath()
+		name, err = p.stillNamed(f)
 	case a[3]&atSymlinkNofollw != 0:
 		name, err = p.atNoFollow(a[0], a[1])
 	default:
@@ -81,11 +81,11 @@ func sysUtimensatFn(p *Process, a [6]uint64) (int64, bool) {
 	if err := p.sys.written.flushName(name); err != nil { // BUG-0161: its writes first, as Linux's came at write()
 		return ok(errno(err))
 	}
-	return ok(p.sys.onOK(errno(t.Chtimes(name, atime, mtime)), func() { p.sys.note(name, inAttrib, false) }))
+	return ok(p.sys.onOK(errno(t.Chtimes(name, atime, mtime)), func() { p.sys.note(name, inAttrib, info.IsDir()) }))
 }
 
 // readUtimes reads times[2] at va (0: both now): a zero time for
-// UTIME_OMIT, and explicit when either is neither UTIME_NOW nor omitted.
+// UTIME_OMIT, and explicit unless both are UTIME_NOW.
 func (p *Process) readUtimes(va uint64) (atime, mtime time.Time, explicit bool, e int64) {
 	now := fsattr.Now // the file system's instant, its change time's too (BUG-0194)
 	if va == 0 {
@@ -111,7 +111,7 @@ func (p *Process) readUtimes(va uint64) (atime, mtime time.Time, explicit bool, 
 			explicit = true
 		}
 	}
-	return out[0], out[1], explicit || omitted == 2, 0
+	return out[0], out[1], explicit || omitted > 0, 0 // one now and one left alone needs the owner (BUG-0322)
 }
 
 func init() { table[280] = sysUtimensatFn }

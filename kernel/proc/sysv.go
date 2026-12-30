@@ -157,7 +157,11 @@ func sysShmatFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(-int64(syscall.EINVAL))
 		}
 	}
-	at := p.mmapShared(g.obj, 0, pageUp(g.size), pr, false, addr != 0, addr)
+	at0 := uint64(0)
+	if addr != 0 {
+		at0 = mapFixed
+	}
+	at := p.mmapObject(g.obj, 0, pageUp(g.size), at0, pr, false, flags&shmRdonly != 0, addr) // BUG-0323: mprotect gives no writing
 	if at < 0 {
 		return ok(at)
 	}
@@ -205,6 +209,11 @@ func sysShmctlFn(p *Process, a [6]uint64) (int64, bool) {
 		b, allowed := g.stat(&c, owner)
 		if !allowed {
 			return ok(-int64(syscall.EACCES))
+		}
+		for _, at := range []int{80, 84} { // shm_cpid, shm_lpid: the caller's numbers (BUG-0323)
+			if pid := binary.LittleEndian.Uint32(b[at:]); pid != 0 {
+				binary.LittleEndian.PutUint32(b[at:], uint32(p.out(int(pid))))
+			}
 		}
 		return ok(errno(p.mem.CopyOut(a[2], b)))
 	case ipcSet:

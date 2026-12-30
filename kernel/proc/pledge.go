@@ -135,6 +135,15 @@ func (p *Process) pledgeQuick(nr uint64, a [6]uint64) bool {
 	return seccomp.Action(ret) == seccomp.RetAllow
 }
 
+// pledgedExec says whether execve gives p's programs promises. Such a
+// program gains nothing from its set-id bits: root's program cut short by
+// promises it does not expect is a way to misuse it (BUG-0325).
+func (p *Process) pledgedExec() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.execPledge != nil
+}
+
 // execPledgeLocked is execve's change (p.mu held): the execpromises, if
 // any, become the promises (and stay the execpromises), else the program
 // runs unpledged; unveil's view is dropped (c is the new program's Cred).
@@ -194,10 +203,6 @@ func sysUnveilFn(p *Process, a [6]uint64) (int64, bool) {
 	if err != nil {
 		return ok(errno(err))
 	}
-	isDir := true // a name that does not exist yet is a place for new files
-	if info, err := p.statPath(name, true); err == nil && !info.IsDir() {
-		isDir, rights = false, rights&landlock.FileRights
-	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.unveilLocked {
@@ -205,12 +210,9 @@ func sysUnveilFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	if p.unveil == nil {
 		p.unveil, _ = landlock.NewRuleset(unveilAll, 0, 0)
+		p.unveil.Nearest = true
 	}
-	if rights != 0 { // "" hides name: no rule
-		if err := p.unveil.AddPath(name, rights, isDir); err != nil {
-			return ok(llErrno(err))
-		}
-	}
+	p.unveil.Show(name, rights)                        // "" hides name, below a directory that shows too (BUG-0325)
 	d, _ := (*landlock.Domain)(nil).Restrict(p.unveil) // a fresh snapshot, one layer
 	n := p.cred.clone()
 	n.Unveil = d

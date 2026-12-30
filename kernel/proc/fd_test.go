@@ -253,8 +253,8 @@ func TestTruncate(t *testing.T) {
 		t.Errorf("ftruncate of the console = %d, want EINVAL", e)
 	}
 	ro := uint64(r.call(p, 2, r.str(p, scratch+128, "/etc/motd"), 0))
-	if e := r.call(p, 77, ro, 0); e != -int64(syscall.EBADF) {
-		t.Errorf("ftruncate of a read-only fd = %d, want EBADF", e)
+	if e := r.call(p, 77, ro, 0); e != -int64(syscall.EINVAL) { // as Linux; EBADF until BUG-0322
+		t.Errorf("ftruncate of a read-only fd = %d, want EINVAL", e)
 	}
 }
 

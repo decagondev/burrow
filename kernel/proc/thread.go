@@ -71,6 +71,8 @@ type Thread struct {
 	lastRes atomic.Int64
 	recent  [recentCalls]atomic.Int64 // the last calls, nr<<48 | result's low 48 bits (dump.go)
 	recentN atomic.Uint64
+	timed   timedCall    // restart.go: the call in flight waits for a time; only its own
+	again   timedCall    // goroutine touches these. again: that call, about to run once more
 	slackNs atomic.Int64 // prctl's timer slack, 0: the default (timerslack.go, W45-S03)
 }
 
@@ -134,6 +136,7 @@ func (t *Thread) syscall(nr uint64, a [6]uint64) (int64, bool) {
 
 // run is the call itself.
 func (t *Thread) run(nr uint64, a [6]uint64) (int64, bool) {
+	t.timed.until = 0
 	if h, found := ttable[nr]; found {
 		return h(t, a)
 	}
@@ -177,7 +180,6 @@ func (t *Thread) exitThread(code int) {
 	for _, o := range p.threads {
 		last = last && o.exited
 	}
-	clear := t.clearTID
 	p.mu.Unlock()
 	if last {
 		p.exit(code, 0, "")
@@ -186,11 +188,7 @@ func (t *Thread) exitThread(code int) {
 	t.threadGone(code)                // W35-S03: its tracer hears (ptraceevent.go)
 	t.exitRobust(p.mem, p.out(t.TID)) // W41-S10: robust mutexes it held (robustexit.go)
 	t.setNet(nil)                     // W41-S07: its own network namespace, if any
-	if clear != 0 {                   // CLONE_CHILD_CLEARTID: pthread_join waits on this word
-		if p.mem.CopyOut(clear, []byte{0, 0, 0, 0}) == nil {
-			s.futexWake(p.mem, clear, 1, ^uint32(0), false) // a shared futex, as Linux wakes clear_child_tid
-		}
-	}
+	t.tellClearTID()                  // CLONE_CHILD_CLEARTID: pthread_join waits on this word
 	s.mu.Lock()
 	delete(s.byTID, t.nt)
 	s.gone[t.nt] = true

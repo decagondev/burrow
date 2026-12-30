@@ -18,6 +18,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unsafe"
+
+	"burrow/kernel/vfs"
 )
 
 const shmPrefix = "dev/shm/"
@@ -37,10 +40,13 @@ type shmObj struct {
 	zapFrom    int64         // ...from this object page on
 	low        int64         // W45-S04: the smallest size since a file map's last write-back (mapshared.go)
 	seals      uint32        // BUG-0230: F_SEAL_* (seals.go)
+
+	uid, gid uint32 // the owner and mode of a named one (BUG-0321)
+	mode     fs.FileMode
 }
 
 func newShmObj(nu Nucleus, name string, size int64) *shmObj {
-	return &shmObj{nu: nu, name: name, frames: map[int64]uint64{}, size: size, seals: sealSeal}
+	return &shmObj{nu: nu, name: name, frames: map[int64]uint64{}, size: size, seals: sealSeal, mode: 0o600}
 }
 
 func (o *shmObj) ref() {
@@ -205,20 +211,32 @@ func (f *shmFile) Close() error { f.o.unref(); return nil }
 func (f *shmFile) Stat() (fs.FileInfo, error) {
 	f.o.mu.Lock()
 	defer f.o.mu.Unlock()
-	return shmInfo{name: f.o.name, size: f.o.size}, nil
+	return f.o.infoLocked(), nil
+}
+
+// infoLocked describes o (o.mu held).
+func (o *shmObj) infoLocked() shmInfo {
+	i := shmInfo{name: o.name, size: o.size, mode: o.mode}
+	i.attr = vfs.Attr{UID: o.uid, GID: o.gid, Nlink: uint32(max(o.names, 1))}
+	if o.names > 0 {
+		i.attr.Ino = objID(unsafe.Pointer(o))
+	}
+	return i
 }
 
 type shmInfo struct {
 	name string
 	size int64
+	mode fs.FileMode
+	attr vfs.Attr
 }
 
-func (i shmInfo) Name() string     { return i.name }
-func (i shmInfo) Size() int64      { return i.size }
-func (shmInfo) Mode() fs.FileMode  { return 0o600 }
-func (shmInfo) ModTime() time.Time { return time.Time{} }
-func (shmInfo) IsDir() bool        { return false }
-func (shmInfo) Sys() any           { return nil }
+func (i shmInfo) Name() string      { return i.name }
+func (i shmInfo) Size() int64       { return i.size }
+func (i shmInfo) Mode() fs.FileMode { return i.mode }
+func (shmInfo) ModTime() time.Time  { return time.Time{} }
+func (shmInfo) IsDir() bool         { return false }
+func (i shmInfo) Sys() any          { return i.attr }
 
 // shmTab is /dev/shm: the named objects of a system.
 type shmTab struct {

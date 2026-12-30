@@ -82,7 +82,7 @@ func sysMountSetattrFn(t *Thread, a [6]uint64) (int64, bool) {
 	switch {
 	case a[2]&^uint64(atEmptyPath|atRecursive|atSymlinkNofollw|atNoAutomount) != 0:
 		return ok(-int64(syscall.EINVAL))
-	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin):
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin) || c.mountsRefused():
 		return ok(-int64(syscall.EPERM))
 	case !isM:
 		return ok(-int64(syscall.ENOSYS))

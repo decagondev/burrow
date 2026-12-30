@@ -12,7 +12,8 @@ import "encoding/binary"
 //	          uc_mcontext = struct sigcontext           256
 //	          uc_sigmask                                8
 //	        struct siginfo                              128
-//	below the frame, 64-byte aligned: the FXSAVE area (uc_mcontext.fpstate)
+//	above the frame, 64-byte aligned: uc_mcontext.fpstate, the FXSAVE area and,
+//	with AVX, the XSAVE header and AVX part after it (sigavx.go, BUG-0320)
 const (
 	ucOffset     = 8
 	ucMcontext   = 40 // in the ucontext
@@ -55,6 +56,7 @@ type sigInfo struct {
 	timerID     int32 // SI_TIMER (W46-S03): si_tid, si_overrun, si_value
 	overrun     int32
 	value       uint64
+	queued      bool // sigqueue's: the sender's own siginfo (sigqueue.go)
 }
 
 // altStack is a thread's sigaltstack (size 0: none).
@@ -72,7 +74,12 @@ func putSiginfo(si []byte, info sigInfo) {
 	le := binary.LittleEndian
 	le.PutUint32(si[0:], uint32(info.signo))
 	le.PutUint32(si[8:], uint32(info.code))
-	if info.signo == sigSYS && info.code == sysSECCOMP { // struct _sigsys
+	if info.queued { // struct _rt
+		le.PutUint32(si[4:], uint32(info.errno))
+		le.PutUint32(si[siAddrOffset:], uint32(info.pid))
+		le.PutUint32(si[siAddrOffset+4:], info.uid)
+		le.PutUint64(si[siAddrOffset+8:], info.value)
+	} else if info.signo == sigSYS && info.code == sysSECCOMP { // struct _sigsys
 		le.PutUint32(si[4:], uint32(info.errno))
 		le.PutUint64(si[siAddrOffset:], info.addr)
 		le.PutUint32(si[siAddrOffset+8:], uint32(info.sysNr))
@@ -92,23 +99,25 @@ func putSiginfo(si []byte, info sigInfo) {
 	}
 }
 
-func (p *Process) pushFrame(r Regs, sig int, act sigaction, oldMask uint64, info sigInfo, alt altStack) (Regs, error) {
+func (p *Process) pushFrame(r Regs, sig int, act sigaction, oldMask uint64, info sigInfo, alt altStack, avx []byte) (Regs, error) {
 	top := r.RSP - redZone
 	if act.flags&saOnstack != 0 && alt.size != 0 && !alt.holds(r.RSP) {
 		top = alt.sp + alt.size
 	}
-	fx := (top - fxSize) &^ 63
+	fp, ucFlags := fpState(&r, avx)
+	fx := (top - uint64(len(fp))) &^ 63
 	sp := ((fx - frameSize) &^ 15) - 8 // as if a call pushed the return address
 	if alt.size != 0 && alt.holds(top-1) && sp < alt.sp {
 		return r, ErrFault // the alternate stack is too small: Linux kills the thread too
 	}
-	if err := p.mem.CopyOut(fx, r.FX[:]); err != nil {
+	if err := p.mem.CopyOut(fx, fp); err != nil {
 		return r, err
 	}
 	f := make([]byte, frameSize)
 	le := binary.LittleEndian
 	le.PutUint64(f[0:], act.restorer)
 	uc := f[ucOffset:] // uc_stack: the alternate stack, as sigaltstack would report it
+	le.PutUint64(uc[0:], ucFlags)
 	le.PutUint64(uc[16:], alt.sp)
 	if alt.size == 0 {
 		le.PutUint32(uc[24:], ssDisable)
@@ -139,14 +148,14 @@ func (p *Process) pushFrame(r Regs, sig int, act sigaction, oldMask uint64, info
 
 // popFrame reads back the context rt_sigreturn restores: the registers and
 // FPU state from the ucontext at rsp (the handler's `ret` popped pretcode),
-// and the signal mask saved with them.
-func (p *Process) popFrame(cur Regs) (Regs, uint64, error) {
+// and the signal mask saved with them; avx is what setAVXState takes.
+func (p *Process) popFrame(cur Regs) (r Regs, avx []byte, mask uint64, err error) {
 	uc := make([]byte, ucSize)
 	if err := p.mem.CopyIn(cur.RSP, uc); err != nil {
-		return cur, 0, err
+		return cur, nil, 0, err
 	}
 	le := binary.LittleEndian
-	r := cur
+	r = cur
 	mc := uc[ucMcontext:]
 	for i, reg := range scRegs(&r) {
 		*reg = le.Uint64(mc[8*i:])
@@ -154,8 +163,11 @@ func (p *Process) popFrame(cur Regs) (Regs, uint64, error) {
 	r.RFLAGS = le.Uint64(mc[scEflags:])
 	if fx := le.Uint64(mc[scFPState:]); fx != 0 {
 		if err := p.mem.CopyIn(fx, r.FX[:]); err != nil {
-			return cur, 0, err
+			return cur, nil, 0, err
+		}
+		if avx, err = p.readAVX(fx, r.FX[:]); err != nil {
+			return cur, nil, 0, err
 		}
 	}
-	return r, le.Uint64(uc[ucSigmask:]), nil
+	return r, avx, le.Uint64(uc[ucSigmask:]), nil
 }

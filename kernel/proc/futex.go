@@ -37,12 +37,20 @@ type futexKey struct {
 }
 
 // keyOf is the queue of the word at va. Shared pages are keyed by frame
-// unless private; a page not yet present is private memory until touched.
+// unless private.
 func keyOf(m *Mem, va uint64, private bool) futexKey {
 	if !private {
 		m.mu.Lock()
 		pg, present := m.pages[va&^(PageSize-1)]
 		m.mu.Unlock()
+		if !present { // BUG-0319: touch it, as Linux does: another process may wait there
+			var b [4]byte
+			if m.CopyIn(va, b[:]) == nil {
+				m.mu.Lock()
+				pg, present = m.pages[va&^(PageSize-1)]
+				m.mu.Unlock()
+			}
+		}
 		if present && (pg.shm != nil || pg.device) {
 			return futexKey{nil, pg.pa + va%PageSize}
 		}
@@ -83,6 +91,7 @@ func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 		if e != 0 {
 			return ok(e)
 		}
+		timeout = t.timeLeft(sysFutex, a, timeout)
 		return ok(t.futexWait(uaddr, val, bitset, timeout, private))
 	case futexWake, futexWakeBitset:
 		bitset := ^uint32(0)
@@ -94,7 +103,10 @@ func sysFutexFn(t *Thread, a [6]uint64) (int64, bool) {
 		}
 		return ok(int64(p.sys.futexWake(p.mem, uaddr, int(val), bitset, private)))
 	case futexRequeue, futexCmpRequeue:
-		return ok(p.sys.futexRequeue(p.mem, uaddr, a[4], int(val), int(a[3]), op == futexCmpRequeue, uint32(a[5]), private))
+		if int32(a[2]) < 0 || int32(a[3]) < 0 { // BUG-0317: -1 of them took the kernel down
+			return ok(-int64(syscall.EINVAL))
+		}
+		return ok(p.sys.futexRequeue(p.mem, uaddr, a[4], int(val), int(int32(a[3])), op == futexCmpRequeue, uint32(a[5]), private))
 	case futexLockPI, futexLockPI2, futexUnlockPI, futexTrylockPI: // futexpi.go (BUG-0261)
 		return ok(futexPI(t, op, a, private))
 	}
@@ -115,7 +127,7 @@ func futexTimeout(p *Process, va uint64, absolute bool, clock uint64) (time.Dura
 	if sec < 0 || nsec < 0 || nsec >= 1e9 {
 		return 0, -int64(syscall.EINVAL)
 	}
-	d := time.Duration(sec)*time.Second + time.Duration(nsec)
+	d := span(sec, nsec, 1)
 	if absolute {
 		d -= clockNow(clock)
 	}
@@ -262,4 +274,6 @@ func (s *System) futexDrop(mem *Mem) {
 	}
 }
 
-func init() { ttable[202] = sysFutexFn }
+const sysFutex = 202
+
+func init() { ttable[sysFutex] = sysFutexFn }

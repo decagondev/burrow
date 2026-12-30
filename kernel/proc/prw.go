@@ -8,8 +8,53 @@ package proc
 
 import (
 	"io"
+	"io/fs"
 	"syscall"
 )
+
+// readerAt is what pread reads f with: its file or its device (W42-S06: a
+// disk node), or a device without positions (/dev/zero, BUG-0322).
+func readerAt(f *file) (io.ReaderAt, int64) {
+	if r, ok := f.f.(io.ReaderAt); ok {
+		return r, 0
+	}
+	if _, isDir := f.f.(fs.ReadDirFile); isDir {
+		return nil, -int64(syscall.EISDIR)
+	}
+	d := device(f)
+	if r, ok := d.(io.ReaderAt); ok {
+		return r, 0
+	}
+	if _, seeks := d.(io.Seeker); seeks {
+		return anyPlace{f}, 0
+	}
+	return nil, -int64(syscall.ESPIPE)
+}
+
+// writerAt is readerAt for pwrite.
+func writerAt(f *file) (io.WriterAt, int64) {
+	if w, ok := f.f.(io.WriterAt); ok {
+		return w, 0
+	}
+	if _, seeks := device(f).(io.Seeker); seeks {
+		return anyPlace{f}, 0
+	}
+	return nil, -int64(syscall.ESPIPE)
+}
+
+// anyPlace is a device every position of which is the same: /dev/null and
+// /dev/zero, whose Seek does nothing.
+type anyPlace struct{ f *file }
+
+func (d anyPlace) ReadAt(b []byte, _ int64) (int, error) { return d.f.f.Read(b) }
+
+func (d anyPlace) WriteAt(b []byte, _ int64) (int, error) {
+	w, ok := device(d.f).(io.Writer)
+	if !ok {
+		return 0, syscall.EBADF
+	}
+	return w.Write(b)
+}
 
 // pread64(fd, buf, count, offset).
 func sysPreadFn(p *Process, a [6]uint64) (int64, bool) {
@@ -20,12 +65,9 @@ func sysPreadFn(p *Process, a [6]uint64) (int64, bool) {
 	case int64(a[3]) < 0:
 		return ok(-int64(syscall.EINVAL))
 	}
-	r, isR := f.f.(io.ReaderAt)
-	if !isR {
-		r, isR = device(f).(io.ReaderAt) // W42-S06: a disk node (devfs's BlockHandle)
-	}
-	if !isR {
-		return ok(-int64(syscall.ESPIPE))
+	r, e := readerAt(f)
+	if e < 0 {
+		return ok(e)
 	}
 	return ok(p.preadAll(p.sharedAt(f, r), a[1], a[2], int64(a[3]))) // BUG-0154: past maxIO in pieces (readfull.go)
 }
@@ -39,15 +81,15 @@ func sysPwriteFn(p *Process, a [6]uint64) (int64, bool) {
 	case int64(a[3]) < 0:
 		return ok(-int64(syscall.EINVAL))
 	}
-	w, isW := f.f.(io.WriterAt)
-	if !isW {
-		return ok(-int64(syscall.ESPIPE))
+	w, e := writerAt(f)
+	if e < 0 {
+		return ok(e)
 	}
 	b := make([]byte, min(a[2], maxIO))
 	if err := p.mem.CopyIn(a[1], b); err != nil {
 		return ok(errno(err))
 	}
-	b, e := p.fsizeLimited(f, b, int64(a[3])) // RLIMIT_FSIZE (fsize.go)
+	b, e = p.fsizeLimited(f, b, int64(a[3])) // RLIMIT_FSIZE (fsize.go)
 	if e < 0 {
 		return ok(e)
 	}
@@ -91,19 +133,16 @@ func sysPreadvFn(p *Process, a [6]uint64) (int64, bool) {
 	case int64(a[3]) < 0:
 		return ok(-int64(syscall.EINVAL))
 	}
-	r, isR := f.f.(io.ReaderAt)
-	if !isR {
-		r, isR = device(f).(io.ReaderAt) // W42-S06: a disk node (devfs's BlockHandle)
-	}
-	if !isR {
-		return ok(-int64(syscall.ESPIPE))
+	r, e := readerAt(f)
+	if e < 0 {
+		return ok(e)
 	}
 	iov, total, e := p.iovTotal(a[1], a[2])
 	if e < 0 {
 		return ok(e)
 	}
 	b := make([]byte, total)
-	n, err := r.ReadAt(b, int64(a[3]))
+	n, err := p.sharedAt(f, r).ReadAt(b, int64(a[3])) // what a writer has not written back too (BUG-0322)
 	if err != nil && err != io.EOF {
 		return ok(errno(err))
 	}
@@ -127,9 +166,9 @@ func sysPwritevFn(p *Process, a [6]uint64) (int64, bool) {
 	case int64(a[3]) < 0:
 		return ok(-int64(syscall.EINVAL))
 	}
-	w, isW := f.f.(io.WriterAt)
-	if !isW {
-		return ok(-int64(syscall.ESPIPE))
+	w, e := writerAt(f)
+	if e < 0 {
+		return ok(e)
 	}
 	iov, total, e := p.iovTotal(a[1], a[2])
 	if e < 0 {
@@ -179,13 +218,17 @@ func sysFallocateFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	switch w := f.f.(type) {
 	case *wfile:
-		if !fits(off+n) || off+n < off {
+		w.c.mu.Lock()
+		short := w.c.sizeLocked() < off+n // not len(data): a file in place has none (BUG-0321)
+		whole := w.c.blk == nil && w.c.sh == nil
+		w.c.mu.Unlock()
+		if off+n < off || whole && !fits(off+n) {
 			return ok(-int64(syscall.EFBIG))
 		}
-		w.c.mu.Lock()
-		short := int64(len(w.c.data)) < off+n
-		w.c.mu.Unlock()
 		if a[1] == 0 && short {
+			if _, e := p.fsizeLimited(f, []byte{0}, off+n-1); e < 0 {
+				return ok(e)
+			}
 			return ok(p.sys.onOK(errno(w.Truncate(off+n)), func() { f.modified(1) }))
 		}
 		return ok(0)

@@ -17,7 +17,18 @@ import (
 	"time"
 )
 
-var setClockMu sync.Mutex // the nucleus's wall clock has one writer at a time
+var (
+	setClockMu sync.Mutex            // the nucleus's wall clock has one writer at a time
+	clockSet   = make(chan struct{}) // closed when it is next set; setClockMu guards it
+)
+
+// clockMoved is closed once the wall clock is set again: a wait for one of
+// its times counts anew then (sleepUntil, timerfd.go; BUG-0319).
+func clockMoved() <-chan struct{} {
+	setClockMu.Lock()
+	defer setClockMu.Unlock()
+	return clockSet
+}
 
 // SetClock installs what moves the wall clock (nil: nobody may).
 func (s *System) SetClock(f func(time.Time)) {
@@ -39,7 +50,10 @@ func (p *Process) moveClock(t time.Time) int64 {
 	}
 	setClockMu.Lock()
 	f(t)
+	close(clockSet)
+	clockSet = make(chan struct{})
 	setClockMu.Unlock()
+	rearmWallTimers()
 	p.sys.log.Infof("clock set to %s by pid %d", t.UTC().Format(time.RFC3339), p.PID)
 	return 0
 }

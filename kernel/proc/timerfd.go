@@ -8,7 +8,7 @@ package proc
 // while it is 0; pollable, so epoll and O_NONBLOCK work. CLOCK_REALTIME,
 // CLOCK_MONOTONIC and CLOCK_BOOTTIME (the _ALARM ones for root);
 // TFD_TIMER_ABSTIME, and TFD_TIMER_CANCEL_ON_SET accepted (Burrow's wall
-// clock is set once, at boot). Docs: docs/02-architecture/POSIX_COVERAGE.md.
+// setclock.go starts waits for its times anew). Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -29,11 +29,43 @@ const (
 type timerfd struct {
 	mu       sync.Mutex
 	clock    uint64
-	due      time.Duration // the clock's reading at the next expiration; 0: disarmed
+	wall     bool          // due is a time of the wall clock; else of nanotime (BUG-0319)
+	due      time.Duration // that clock's reading at the next expiration; 0: disarmed
 	interval time.Duration
 	ticks    uint64 // expirations not read yet
 	wake     *time.Timer
 	changed  chan struct{}
+}
+
+// now is the clock t.due is a time of. Setting the wall clock moves only a
+// timer set to one of its times (TFD_TIMER_ABSTIME), as on Linux.
+func (t *timerfd) now() time.Duration {
+	if t.wall {
+		return clockNow(clockRealtime)
+	}
+	return time.Duration(nanotime())
+}
+
+// wallTimers are the timers waiting for a time of the wall clock: setting
+// it (setclock.go) starts their waits anew. Its lock is taken under a
+// timer's, never the other way round.
+var wallTimers = struct {
+	sync.Mutex
+	armed map[*timerfd]struct{}
+}{armed: map[*timerfd]struct{}{}}
+
+func rearmWallTimers() {
+	wallTimers.Lock()
+	all := make([]*timerfd, 0, len(wallTimers.armed))
+	for t := range wallTimers.armed {
+		all = append(all, t)
+	}
+	wallTimers.Unlock()
+	for _, t := range all {
+		t.mu.Lock()
+		t.armLocked()
+		t.mu.Unlock()
+	}
 }
 
 // countLocked moves due expirations into ticks (t.mu held).
@@ -41,7 +73,7 @@ func (t *timerfd) countLocked() {
 	if t.due == 0 {
 		return
 	}
-	now := clockNow(t.clock)
+	now := t.now()
 	if now < t.due {
 		return
 	}
@@ -62,12 +94,22 @@ func (t *timerfd) armLocked() {
 		t.wake.Stop()
 		t.wake = nil
 	}
+	wallTimers.Lock()
+	if t.wall && t.due != 0 {
+		wallTimers.armed[t] = struct{}{}
+	} else {
+		delete(wallTimers.armed, t)
+	}
+	wallTimers.Unlock()
 	if t.due == 0 {
 		return
 	}
-	t.wake = time.AfterFunc(max(t.due-clockNow(t.clock), 0), func() {
+	t.wake = time.AfterFunc(max(t.due-t.now(), 0), func() {
 		t.mu.Lock()
 		t.countLocked()
+		if t.due != 0 && t.ticks == 0 { // the clock went back meanwhile
+			t.armLocked()
+		}
 		close(t.changed)
 		t.changed = make(chan struct{})
 		t.mu.Unlock()
@@ -127,7 +169,7 @@ func (t *timerfd) spec() []byte {
 	b := make([]byte, itimerspecBytes)
 	left := time.Duration(0)
 	if t.due != 0 {
-		left = max(t.due-clockNow(t.clock), time.Nanosecond)
+		left = max(t.due-t.now(), time.Nanosecond)
 	}
 	for i, d := range []time.Duration{t.interval, left} {
 		binary.LittleEndian.PutUint64(b[16*i:], uint64(d/time.Second))
@@ -202,9 +244,10 @@ func sysTimerfdSettimeFn(p *Process, a [6]uint64) (int64, bool) {
 	case value == 0:
 		t.due = 0
 	case a[1]&tfdTimerAbstime != 0:
+		t.wall = t.clock == clockRealtime || t.clock == clockRealtimeAlarm
 		t.due = value
 	default:
-		t.due = clockNow(t.clock) + value
+		t.wall, t.due = false, time.Duration(nanotime())+value
 	}
 	t.armLocked()
 	return ok(0)

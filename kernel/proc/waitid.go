@@ -178,6 +178,9 @@ func sysWaitidFn(t *Thread, a [6]uint64) (int64, bool) {
 	case pAll:
 		match = func(*Process, int) bool { return true }
 	case pPID:
+		if id <= 0 { // BUG-0318
+			return ok(-int64(syscall.EINVAL))
+		}
 		id = p.in(id) // W39-S03: the caller's number (0 matches nothing)
 		match = func(_ *Process, tid int) bool { return id != 0 && tid == id }
 	case pPGID:

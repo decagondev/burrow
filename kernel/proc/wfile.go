@@ -247,9 +247,9 @@ func baseName(name string) string {
 func sysFtruncateFn(p *Process, a [6]uint64) (int64, bool) {
 	f := p.fds.get(a[0])
 	switch {
-	case f == nil || f.flags&oAccMode == oRDONLY:
+	case f == nil:
 		return ok(-int64(syscall.EBADF))
-	case int64(a[1]) < 0:
+	case int64(a[1]) < 0 || f.flags&oAccMode == oRDONLY: // as Linux: not EBADF
 		return ok(-int64(syscall.EINVAL))
 	case f.llNo&landlock.Truncate != 0: // W38-S03: decided at open
 		return ok(-int64(syscall.EACCES))
@@ -258,7 +258,8 @@ func sysFtruncateFn(p *Process, a [6]uint64) (int64, bool) {
 	if !isT {
 		return ok(-int64(syscall.EINVAL))
 	}
-	if n := int64(a[1]); n > 0 { // longer than RLIMIT_FSIZE lets a file be: SIGXFSZ, EFBIG (fsize.go)
+	info, err := f.f.Stat()
+	if n := int64(a[1]); err == nil && n > info.Size() { // longer than RLIMIT_FSIZE lets a file be: SIGXFSZ, EFBIG (fsize.go)
 		if _, e := p.fsizeLimited(f, []byte{0}, n-1); e < 0 {
 			return ok(e)
 		}
@@ -268,11 +269,18 @@ func sysFtruncateFn(p *Process, a [6]uint64) (int64, bool) {
 
 // truncate(path, length): open for writing, truncate, close.
 func sysTruncateFn(p *Process, a [6]uint64) (int64, bool) {
-	fd := p.openAt(uint64(atFDCWD&0xFFFFFFFF), a[0], oWRONLY, 0)
+	name, err := p.at(atFDCWDArg, a[0])
+	if err != nil {
+		return ok(errno(err))
+	}
+	if info, err := p.statPath(name, true); err == nil && !info.IsDir() && !info.Mode().IsRegular() {
+		return ok(-int64(syscall.EINVAL)) // a FIFO's open would wait for its reader (BUG-0322)
+	}
+	fd := p.openAt(atFDCWDArg, a[0], oWRONLY, 0)
 	if fd < 0 {
 		return ok(fd)
 	}
-	defer p.fds.close(uint64(fd))
+	defer p.fds.closeQuietly(uint64(fd)) // the caller's record locks stay
 	return sysFtruncateFn(p, [6]uint64{uint64(fd), a[1]})
 }
 

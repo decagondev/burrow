@@ -32,6 +32,7 @@ func sysSelectFn(t *Thread, a [6]uint64) (int64, bool) {
 	if e < 0 {
 		return ok(e)
 	}
+	timeout = t.timeLeft(23, a, timeout)
 	return ok(t.sel(a[0], [3]uint64{a[1], a[2], a[3]}, timeout))
 }
 
@@ -44,6 +45,7 @@ func sysPselect6Fn(t *Thread, a [6]uint64) (int64, bool) {
 	if e := t.pselectMask(a[5]); e < 0 {
 		return ok(e)
 	}
+	timeout = t.timeLeft(270, a, timeout)
 	return ok(t.sel(a[0], [3]uint64{a[1], a[2], a[3]}, timeout))
 }
 
@@ -57,10 +59,13 @@ func (p *Process) timeArg(va uint64, unit time.Duration) (time.Duration, int64) 
 		return 0, errno(err)
 	}
 	sec, frac := int64(binary.LittleEndian.Uint64(b[0:])), int64(binary.LittleEndian.Uint64(b[8:]))
+	if per := int64(time.Second / unit); unit == time.Microsecond && frac >= per && sec >= 0 {
+		sec, frac = sec+min(frac/per, int64(forever/time.Second)), frac%per // a timeval's are carried, as Linux does
+	}
 	if sec < 0 || frac < 0 || frac >= int64(time.Second/unit) {
 		return 0, -int64(syscall.EINVAL)
 	}
-	return time.Duration(sec)*time.Second + time.Duration(frac)*unit, 0
+	return span(sec, frac, unit), 0
 }
 
 // sel waits on the descriptors below nfds named in the three sets (a set

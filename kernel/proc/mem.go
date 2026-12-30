@@ -49,7 +49,7 @@ type Mem struct {
 	// (W44-S03, membarrier.go): fork and execve start a new Mem without.
 	barriers atomic.Uint32
 
-	// asLimit is the soft RLIMIT_AS in bytes, 0 for none (W46-S04,
+	// asLimit is the soft RLIMIT_AS in bytes plus one, 0 for none (W46-S04,
 	// aslimit.go): fork keeps it, execve sets it again
 	asLimit atomic.Uint64
 
@@ -67,13 +67,14 @@ type Mem struct {
 }
 
 type page struct {
-	pa     uint64
-	prot   Prot             // what the program may do; the mapping may allow less (cow)
-	device bool             // device memory (a framebuffer): never freed, shared by fork
-	cow    bool             // the frame may be shared: mapped read-only until a write
-	shm    *shmObj          // the frame is this shared object's (W18-S03): never cow, never freed here
-	cache  *pagecache.Cache // the frame is this page cache's (W33-S02, cachemap.go): always cow, unpinned, never freed here
-	none   bool             // PROT_NONE (W38-S05): kept, but not mapped, so any access faults
+	pa       uint64
+	prot     Prot             // what the program may do; the mapping may allow less (cow)
+	device   bool             // device memory (a framebuffer): never freed, shared by fork
+	cow      bool             // the frame may be shared: mapped read-only until a write
+	shm      *shmObj          // the frame is this shared object's (W18-S03): never cow, never freed here
+	cache    *pagecache.Cache // the frame is this page cache's (W33-S02, cachemap.go): always cow, unpinned, never freed here
+	readOnly bool             // device memory of a read-only descriptor: mprotect gives no writing (BUG-0323)
+	none     bool             // PROT_NONE (W38-S05): kept, but not mapped, so any access faults
 }
 
 func NewMem(nu Nucleus) (*Mem, error) {
@@ -149,6 +150,18 @@ func (m *Mem) MapDevice(va, pa, n uint64, prot Prot) error {
 		m.pages[va+off] = page{pa: pa + off, prot: prot, device: true}
 	}
 	return nil
+}
+
+// keepReadOnly marks the pages in [va, va+n) as never to be made writable:
+// device memory from a descriptor opened for reading.
+func (m *Mem) keepReadOnly(va, n uint64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.pagesIn(va, va+n) {
+		pg := m.pages[p]
+		pg.readOnly = true
+		m.pages[p] = pg
+	}
 }
 
 // Unmap removes the areas and frees the pages in [va, va+n) (absent ones

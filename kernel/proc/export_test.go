@@ -48,7 +48,7 @@ func FaultFrame(m *Mem, r Request, bus bool, sp uint64) (sig int, si, sc []byte,
 	p := &Process{mem: m}
 	t := &Thread{p: p}
 	sig, info := t.faultReport(r, bus)
-	h, err := p.pushFrame(Regs{RSP: sp}, sig, sigaction{handler: 0x1000, flags: saSiginfo}, 0, info, altStack{})
+	h, err := p.pushFrame(Regs{RSP: sp}, sig, sigaction{handler: 0x1000, flags: saSiginfo}, 0, info, altStack{}, nil)
 	if err != nil {
 		return sig, nil, nil, err
 	}
@@ -106,7 +106,11 @@ func (w *memWriterAt) WriteAt(p []byte, off int64) (int, error) {
 // OpenWritable is an open of name for writing whose lookup found it, or
 // did not (exists), before the open: a stale "not there" (BUG-0172).
 func OpenWritable(p *Process, name string, exists bool, flags int) (fs.File, error) {
-	return p.writable(name, exists, flags, fsattr.New{Mode: 0o644})
+	f, err := p.writable(name, exists, flags, fsattr.New{Mode: 0o644})
+	if err == errMadeMeanwhile { // as openName does
+		return p.writable(name, true, flags, fsattr.New{Mode: 0o644})
+	}
+	return f, err
 }
 
 // FireTimer runs timer id's expiry now, as its clock would (BUG-0193).

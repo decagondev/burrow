@@ -2,6 +2,7 @@ package proc
 
 import (
 	"encoding/binary"
+	"errors"
 	"io"
 	"io/fs"
 	"syscall"
@@ -145,7 +146,10 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	case audit.SubjectWriter: // /dev/audit: config and user records name their writer (W37-S06)
 		n, err = w.WriteAs(b, t.subject())
 	case Canceller:
-		n, err = w.WriteCancel(b, t.cancel())
+		n, err = w.WriteCancel(b, t.patience(f))
+		if !block && errors.Is(err, syscall.EINTR) {
+			err = syscall.EAGAIN
+		}
 	case io.Writer: // a device or a writable file
 		n, err = w.Write(b)
 	default:
@@ -227,6 +231,19 @@ func sysReadvFn(t *Thread, a [6]uint64) (int64, bool) {
 	return ok(int64(n))
 }
 
+// patience is what ends a wait of t's in a call on f: a signal, or for
+// O_NONBLOCK nothing at all, the channel is closed already. The call was
+// ready a moment ago, but another thread may have been quicker (BUG-0322:
+// it then waited).
+func (t *Thread) patience(f *file) <-chan struct{} {
+	if f.flags&oNonblock != 0 {
+		return over
+	}
+	return t.cancel()
+}
+
+var over = func() chan struct{} { c := make(chan struct{}); close(c); return c }()
+
 // readFile is one read(2) of at most n bytes from fd: the bytes, or -errno.
 func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	p := t.p
@@ -252,7 +269,10 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	var k int
 	var err error
 	if c, isC := device(f).(Canceller); isC {
-		k, err = c.ReadCancel(buf, t.cancel())
+		k, err = c.ReadCancel(buf, t.patience(f))
+		if f.flags&oNonblock != 0 && errors.Is(err, syscall.EINTR) {
+			err = syscall.EAGAIN
+		}
 	} else if n, shared := p.readShared(f, buf); shared { // BUG-0188 (readshared.go)
 		k = n
 	} else {
@@ -269,31 +289,9 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 
 func sysCloseFn(p *Process, a [6]uint64) (int64, bool) { return ok(errno(p.fds.close(a[0]))) }
 
-func sysLseekFn(p *Process, a [6]uint64) (int64, bool) {
-	f := p.fds.get(a[0])
-	if f == nil {
-		return ok(-int64(syscall.EBADF))
-	}
-	if _, isDir := f.f.(fs.ReadDirFile); isDir {
-		return ok(seekDir(f, int64(a[1]), int(a[2])))
-	}
-	s, isSeeker := f.f.(io.Seeker)
-	if !isSeeker {
-		s, isSeeker = device(f).(io.Seeker) // a device that seeks (/dev/null)
-	}
-	if !isSeeker {
-		return ok(-int64(syscall.ESPIPE))
-	}
-	off, err := s.Seek(int64(a[1]), int(a[2]))
-	if err != nil {
-		return ok(errno(err))
-	}
-	return ok(off)
-}
-
 // nanosleep(req, rem): clock_nanosleep on the monotonic clock (clock.go).
 func sysNanosleepFn(t *Thread, a [6]uint64) (int64, bool) {
-	return ok(t.clockSleep(clockMonotonic, 0, a[0], a[1]))
+	return ok(t.clockSleep(35, a, clockMonotonic, 0, a[0], a[1]))
 }
 
 func sysGetppidFn(p *Process, _ [6]uint64) (int64, bool) {

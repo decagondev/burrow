@@ -19,6 +19,9 @@ const (
 	pollHup  = 0x010
 	pollNval = 0x020
 
+	pollRdnorm = 0x040
+	pollWrnorm = 0x100
+
 	pollfdSize = 8 // struct pollfd { int fd; short events, revents; }
 )
 
@@ -42,6 +45,7 @@ func sysPollFn(t *Thread, a [6]uint64) (int64, bool) {
 	if ms := int32(a[2]); ms >= 0 {
 		timeout = time.Duration(ms) * time.Millisecond
 	}
+	timeout = t.timeLeft(7, a, timeout)
 	return ok(t.poll(a[0], a[1], timeout))
 }
 
@@ -55,6 +59,7 @@ func sysPpollFn(t *Thread, a [6]uint64) (int64, bool) {
 	if e := t.tempMask(a[3], a[4]); e < 0 {
 		return ok(e)
 	}
+	timeout = t.timeLeft(271, a, timeout)
 	return ok(t.poll(a[0], a[1], timeout))
 }
 
@@ -114,6 +119,18 @@ func (t *Thread) wait(buf []byte, timeout time.Duration) int64 {
 	}
 }
 
+// withNorm adds the names SVR4 has for readable and writable, POLLRDNORM and
+// POLLWRNORM, as Linux's files do (BUG-0322).
+func withNorm(rev int16) int16 {
+	if rev&pollIn != 0 {
+		rev |= pollRdnorm
+	}
+	if rev&pollOut != 0 {
+		rev |= pollWrnorm
+	}
+	return rev
+}
+
 // scan fills in every revents; it returns how many are non-zero, the
 // channels to wait on, and the files that want to know about a waiter.
 func (p *Process) scan(buf []byte) (int, []<-chan struct{}, []inputWaiter) {
@@ -137,7 +154,7 @@ func (p *Process) scan(buf []byte) (int, []<-chan struct{}, []inputWaiter) {
 						waiters = append(waiters, w)
 					}
 				}
-				rev &= events | pollErr | pollHup
+				rev = withNorm(rev) & (events | pollErr | pollHup)
 			}
 		}
 		binary.LittleEndian.PutUint16(e[6:], uint16(rev))

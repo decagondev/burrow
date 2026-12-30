@@ -89,7 +89,7 @@ func sysRtSigreturnFn(t *Thread, _ [6]uint64) (int64, bool) {
 	if err := p.sys.nu.Regs(t.nt, &r, false); err != nil {
 		return ok(errno(err))
 	}
-	restored, mask, err := p.popFrame(r)
+	restored, avx, mask, err := p.popFrame(r)
 	if err != nil || restored.RIP >= UserTop || restored.RSP >= UserTop {
 		p.exit(0, sigSEGV, "bad signal frame")
 		return 0, true
@@ -103,6 +103,7 @@ func sysRtSigreturnFn(t *Thread, _ [6]uint64) (int64, bool) {
 	if err := p.sys.nu.Regs(t.nt, &restored, true); err != nil {
 		return ok(errno(err))
 	}
+	t.setAVXState(avx)
 	return ok(int64(restored.RAX)) // the reply puts the interrupted RAX back
 }
 
@@ -140,7 +141,8 @@ func (s *System) kill(from *Process, pid int64, sig int) int64 {
 	s.mu.Lock()
 	var targets []*Process
 	for _, t := range s.byPID {
-		if t.zombie || !t.pidSpace().under(ns) || pid == -1 && t == ns.init {
+		if !t.pidSpace().under(ns) || // one that ended is there until it is waited for (BUG-0319)
+			pid == -1 && t == ns.init {
 			continue
 		}
 		switch {
@@ -222,6 +224,9 @@ func (s *System) thread(tgid int64, tid int) *Thread {
 
 // tgkill(tgid, tid, sig) and tkill(tid, sig): a signal for one thread.
 func sysTgkillFn(t *Thread, a [6]uint64) (int64, bool) {
+	if int32(a[0]) <= 0 {
+		return ok(-int64(syscall.EINVAL))
+	}
 	return ok(t.p.sys.threadKill(t, int64(int32(a[0])), int(int32(a[1])), int(a[2])))
 }
 
@@ -262,12 +267,13 @@ func sysRtSigsuspendFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(errno(err))
 	}
 	p.mu.Lock()
-	old := t.sigMask
+	if !t.suspended { // the call runs again after an ignored signal: the mask before it is kept (BUG-0319)
+		t.suspendMask, t.suspended = t.sigMask, true // finish puts it in the frame
+	}
 	t.sigMask = binary.LittleEndian.Uint64(b[:]) &^ unblockable
 	if t.deliverableLocked() {
 		t.wakeLocked()
 	}
-	t.suspendMask, t.suspended = old, true // finish puts it in the frame
 	wake := t.sigWake
 	p.mu.Unlock()
 	<-wake

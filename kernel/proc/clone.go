@@ -145,6 +145,7 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 	c.slackNs.Store(t.slackNs.Load()) // W45-S03: and its timer slack
 	p.placeThread(nt)                 // W39-S05: its process's cpu group
 	p.mu.Lock()
+	c.name = t.name                              // BUG-0318: a thread is called what its creator is
 	c.sigMask, c.fs, c.affinity = mask, fs, cpus // the alternate signal stack is not inherited (Linux)
 	if flags&cloneChildCleartid != 0 {
 		c.clearTID = childTID
@@ -249,7 +250,7 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64, id
 	c.undumpable = p.undumpable             // the mm's flag, as Linux copies it (W35-S02)
 	c.coreFilter.Store(p.coreFilter.Load()) // W44-S05: coredump_filter, as Linux copies it
 	p.inheritPledgeLocked(c)                // W38-S04
-	mask, fs, altSP, altSize, cpus := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity
+	mask, fs, altSP, altSize, cpus, name := t.sigMask, t.fs, t.altSP, t.altSize, t.affinity, t.name
 	p.mu.Unlock()
 	c.PPID, c.PGID, c.SID = p.PID, p.PGID, p.SID
 	regs.RAX = 0
@@ -286,7 +287,7 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64, id
 	}
 	ct := s.register(c, tid)
 	ct.inheritSec(t) // W38-S02: the forking thread's seccomp chain
-	ct.sigMask, ct.fs, ct.altSP, ct.altSize, ct.affinity = mask, fs, altSP, altSize, cpus
+	ct.sigMask, ct.fs, ct.altSP, ct.altSize, ct.affinity, ct.name = mask, fs, altSP, altSize, cpus, name
 	if ids.flags&cloneChildCleartid != 0 {
 		ct.clearTID = ids.childTID
 	}

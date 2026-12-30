@@ -63,13 +63,32 @@ func (t *views) live() []*VFS {
 
 // NewView is a copy of v's mount table: a new mount namespace. A shared
 // mount's copy is its peer, a slave's a slave of the same master (W41-S04).
-func (v *VFS) NewView() *VFS {
+func (v *VFS) NewView() *VFS { return v.newView(false) }
+
+// NewViewLocked is NewView for a mount namespace of another user
+// namespace, whose root did not make these mounts (BUG-0326, Linux's
+// CL_SHARED_TO_SLAVE and lock_mnt_tree): its mounts do not spread back,
+// their flags may only grow, and none but the root may be unmounted alone.
+func (v *VFS) NewViewLocked() *VFS { return v.newView(true) }
+
+func (v *VFS) newView(lock bool) *VFS {
 	t := v.family()
 	t.change.Lock()
 	defer t.change.Unlock()
 	v.mu.Lock()
-	n := &VFS{now: v.now, views: t, mounts: append([]mount(nil), v.mounts...)}
+	n := &VFS{now: v.now, views: t, mounts: append([]mount(nil), v.mounts...), unit: v.unit}
 	v.mu.Unlock()
+	if lock {
+		n.unit = t.nextGroup() // any number of its own
+		for i := range n.mounts {
+			m := &n.mounts[i]
+			if m.group != 0 {
+				m.group, m.master = 0, m.group
+			}
+			m.kept |= m.flags
+			m.locked = m.locked || m.point != "." || m.parent != 0
+		}
+	}
 	t.mu.Lock()
 	t.all = append(t.all, weak.Make(n))
 	t.mu.Unlock()
@@ -115,6 +134,8 @@ func (v *VFS) PivotRoot(newRoot, putOld string) error {
 	}
 	switch {
 	case nr < 0 || newRoot == ".":
+		return &fs.PathError{Op: "pivot_root", Path: newRoot, Err: syscall.EINVAL}
+	case v.mounts[nr].locked: // BUG-0326
 		return &fs.PathError{Op: "pivot_root", Path: newRoot, Err: syscall.EINVAL}
 	case !under(putOld, newRoot):
 		return &fs.PathError{Op: "pivot_root", Path: putOld, Err: syscall.EINVAL}

@@ -11,19 +11,21 @@ package proc
 // Docs: docs/living/BUGS_AND_MITIGATIONS.md (BUG-0193), posixtimer.go.
 
 // timerTarget is the thread pt signals (nil: the process) and, while pt's
-// signal is still pending there, its siginfo. p.mu is held.
-func (p *Process) timerTarget(pt *ptimer) (*Thread, *sigInfo) {
-	target := p.threads[pt.tid]
+// signal is still pending there, its siginfo; gone is true when that thread
+// has ended (its signals are dropped, as on Linux: BUG-0319). p.mu is held.
+func (p *Process) timerTarget(pt *ptimer) (target *Thread, si *sigInfo, gone bool) {
 	pending, info := p.pending, p.info[:]
-	if pt.notify&sigevThreadID != 0 && target != nil && !target.exited {
+	if pt.notify == sigevThreadID {
+		target = p.threads[pt.tid]
+		if target == nil || target.exited {
+			return nil, nil, true
+		}
 		pending, info = target.pending, target.info[:]
-	} else {
-		target = nil
 	}
 	if pending&bit(pt.signo) != 0 && info[pt.signo].code == siTimer && info[pt.signo].timerID == pt.id {
-		return target, &info[pt.signo]
+		return target, &info[pt.signo], false
 	}
-	return target, nil
+	return target, nil, false
 }
 
 // lastOverrun is timer_getoverrun's answer for pt. p.mu is held.
@@ -31,7 +33,7 @@ func (p *Process) lastOverrun(pt *ptimer) int32 {
 	if pt.notify == sigevNone {
 		return pt.overrun
 	}
-	if _, si := p.timerTarget(pt); si == nil { // taken since it was queued
+	if _, si, _ := p.timerTarget(pt); si == nil { // taken since it was queued
 		pt.overrun = pt.queued
 	}
 	return pt.overrun

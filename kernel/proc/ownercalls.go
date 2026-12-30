@@ -45,9 +45,28 @@ func (p *Process) targetFollow(dirfd, nameVA uint64, byFD, follow bool) (string,
 		if f == nil {
 			return "", syscall.EBADF
 		}
-		return f.getPath(), nil
+		return p.stillNamed(f)
 	}
 	return p.atFollow(dirfd, nameVA, follow)
+}
+
+// stillNamed is the path of f's file, or ENOENT when it was removed since
+// and another file has the name now, which is not to be changed in its
+// place (BUG-0322).
+func (p *Process) stillNamed(f *file) (string, error) {
+	name := f.getPath()
+	if name == "" || f.f == nil || isShmPath(name) || isPTYPath(name) {
+		return name, nil
+	}
+	now, err := p.statPath(name, true)
+	if err != nil {
+		return "", err
+	}
+	mine, theirs := p.lockKeyOf(f), p.idOf(name, now)
+	if mine.ino != 0 && theirs.ino != 0 && mine != (flockKey{dev: theirs.dev, ino: theirs.ino}) {
+		return "", syscall.ENOENT
+	}
+	return name, nil
 }
 
 func (p *Process) chmodAt(name string, bits uint32) int64 {
@@ -68,6 +87,9 @@ func (p *Process) chmodAt(name string, bits uint32) int64 {
 	}
 	if ptyNumber(name) >= 0 { // a pseudo-terminal's slave (W24-S03, ptyowner.go)
 		return errno(p.sys.setPTY(name, 0, 0, mode, true))
+	}
+	if isShmPath(name) {
+		return errno(p.chmodShm(name, mode))
 	}
 	o, ok := p.owners()
 	if !ok {
@@ -102,6 +124,9 @@ func (p *Process) chownAt(name string, uid, gid uint32, follow bool) int64 {
 	}
 	if ptyNumber(name) >= 0 { // a pseudo-terminal's slave (W24-S03, ptyowner.go)
 		return errno(p.sys.setPTY(name, uid, gid, 0, false))
+	}
+	if isShmPath(name) {
+		return errno(p.chownShm(name, uid, gid))
 	}
 	o, ok := p.owners()
 	if !ok {

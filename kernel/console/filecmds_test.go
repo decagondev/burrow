@@ -35,7 +35,7 @@ func TestFileCommands(t *testing.T) {
 		"drwxr-xr-x        0 etc/\n",
 		"drwxr-xr-x        0 tmp/\n",
 		"write: write etc/x: permission denied\n",
-		"rm: remove tmp: permission denied\n",
+		"rm: remove tmp: device or resource busy\n",
 		"cat: open nope: file does not exist\n",
 		"tarfs    on /\nramfs    on /tmp\n",
 	} {

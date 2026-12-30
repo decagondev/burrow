@@ -16,7 +16,7 @@ func TestBUG0152MappingHoldsAWrittenFile(t *testing.T) {
 	for _, mapped := range []bool{true, false} {
 		var tab written
 		f := &memBlocks{}
-		c, err := tab.open(nil, "f", true, func() ([]byte, fsattr.BlockFile, error) { return nil, f, nil })
+		c, err := tab.open(nil, "f", true, false, func() ([]byte, fsattr.BlockFile, error) { return nil, f, nil })
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -36,6 +36,7 @@ type VFS struct {
 	mounts []mount // longest point first; at one point, the newest first
 	now    func() time.Time
 	views  *views // W39-S02: the mount namespaces' tables this one was copied with (views.go)
+	unit   int    // BUG-0326: differs between views of different user namespaces
 }
 
 type mount struct {
@@ -54,7 +55,12 @@ type mount struct {
 	// whether it may be bound elsewhere
 	group, master int
 	unbindable    bool
-	dev           uint64 // W42-S06: the disk's number (SetSource), 0 for none
+	// BUG-0326: a mount that came from a mount namespace of another user
+	// namespace: flags that may not be cleared, and whether it may not be
+	// taken away or left out of a bind (it hides what is below it)
+	kept   MountFlags
+	locked bool
+	dev    uint64 // W42-S06: the disk's number (SetSource), 0 for none
 }
 
 // MountInfo describes one mount, for `mounts` and /proc/mounts (ReadOnly
@@ -283,7 +289,7 @@ func (v *VFS) Mkdir(name string) error {
 func (v *VFS) Remove(name string) error {
 	for _, m := range v.children(path.Dir(name)) {
 		if m.point == name {
-			return &fs.PathError{Op: "remove", Path: name, Err: fs.ErrPermission}
+			return &fs.PathError{Op: "remove", Path: name, Err: syscall.EBUSY}
 		}
 	}
 	w, rel, err := v.writable("remove", name)
@@ -304,7 +310,7 @@ func (v *VFS) Rename(oldname, newname string) error {
 	for _, name := range []string{oldname, newname} {
 		for _, m := range v.children(path.Dir(name)) {
 			if m.point == name {
-				return &fs.PathError{Op: "rename", Path: name, Err: fs.ErrPermission}
+				return &fs.PathError{Op: "rename", Path: name, Err: syscall.EBUSY}
 			}
 		}
 	}

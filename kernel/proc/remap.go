@@ -101,6 +101,9 @@ func (m *Mem) Move(from, n, to, newN uint64) error {
 	if !m.free(to, newN) {
 		return syscall.EINVAL
 	}
+	if newN > n && m.overLimitLocked(to, to+newN-n) { // BUG-0323: RLIMIT_AS, what it grows by
+		return errAS
+	}
 	if err := m.move(from, to, n); err != nil {
 		return err
 	}
@@ -135,7 +138,17 @@ func sysMremapFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(e)
 		}
 	} else {
+		switch {
+		case to >= UserTop || newN > UserTop-to:
+			return ok(-int64(syscall.EINVAL))
+		case !p.mem.Covered(old, oldN):
+			return ok(-int64(syscall.EFAULT))
+		}
 		p.mem.Unmap(to, newN) // MREMAP_FIXED replaces what was there
+		if newN < oldN {      // the tail goes first: it must not land past the new range (BUG-0323)
+			p.mem.Unmap(old+newN, oldN-newN)
+			oldN = newN
+		}
 	}
 	if err := p.mem.Move(old, oldN, to, newN); err != nil {
 		return ok(errno(err))

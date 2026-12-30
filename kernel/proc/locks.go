@@ -10,8 +10,9 @@ package proc
 // locks go with its last close. F_SETLKW waits until the range is free (a
 // signal: EINTR). Until W29 every lock was granted and none kept, so two
 // sqlite processes wrote the same database at once. A file is known by its
-// path (a hard link's other names are other files here). Never detects
-// deadlocks. Docs: docs/02-architecture/POSIX_COVERAGE.md.
+// device and inode, so its hard links are one file and a rename or an
+// unlink changes nothing (BUG-0321; by its path until W58), and one without
+// a path by its object. Never detects deadlocks. Docs: docs/02-architecture/POSIX_COVERAGE.md.
 
 import (
 	"encoding/binary"
@@ -38,19 +39,19 @@ type rlock struct {
 	write      bool
 }
 
-// lockTable is the System's locks by path.
+// lockTable is the System's locks by file.
 type lockTable struct {
 	mu      sync.Mutex
-	byPath  map[string][]rlock
+	byFile  map[flockKey][]rlock
 	changed chan struct{} // closed and replaced when a lock goes
 }
 
-// conflict is the first lock on path another owner holds that [start,
+// conflict is the first lock on k another owner holds that [start,
 // end) with write would conflict with (nil: none).
-func (lt *lockTable) conflict(path string, owner any, start, end int64, write bool) *rlock {
-	for i, l := range lt.byPath[path] {
+func (lt *lockTable) conflict(k flockKey, owner any, start, end int64, write bool) *rlock {
+	for i, l := range lt.byFile[k] {
 		if l.owner != owner && l.start < end && start < l.end && (write || l.write) {
-			return &lt.byPath[path][i]
+			return &lt.byFile[k][i]
 		}
 	}
 	return nil
@@ -58,9 +59,9 @@ func (lt *lockTable) conflict(path string, owner any, start, end int64, write bo
 
 // setLocked gives owner a lock of typ (F_UNLCK removes) on [start, end),
 // replacing what it held there (lt.mu held).
-func (lt *lockTable) setLocked(path string, owner any, pid int, start, end int64, typ int16) {
+func (lt *lockTable) setLocked(k flockKey, owner any, pid int, start, end int64, typ int16) {
 	var kept []rlock
-	for _, l := range lt.byPath[path] {
+	for _, l := range lt.byFile[k] {
 		if l.owner != owner || l.end <= start || end <= l.start {
 			kept = append(kept, l)
 			continue
@@ -75,10 +76,10 @@ func (lt *lockTable) setLocked(path string, owner any, pid int, start, end int64
 	if typ != fUnlck {
 		kept = append(kept, rlock{owner, pid, start, end, typ == fWrlck})
 	}
-	if lt.byPath == nil {
-		lt.byPath = map[string][]rlock{}
+	if lt.byFile == nil {
+		lt.byFile = map[flockKey][]rlock{}
 	}
-	lt.byPath[path] = kept
+	lt.byFile[k] = kept
 	lt.wakeLocked()
 }
 
@@ -89,12 +90,26 @@ func (lt *lockTable) wakeLocked() {
 	lt.changed = make(chan struct{})
 }
 
-// drop removes owner's locks (on path only, if path is not "").
-func (lt *lockTable) drop(owner any, path string) {
+// holds says whether owner has any lock.
+func (lt *lockTable) holds(owner any) bool {
 	lt.mu.Lock()
 	defer lt.mu.Unlock()
-	for p, ls := range lt.byPath {
-		if path != "" && p != path {
+	for _, ls := range lt.byFile {
+		for _, l := range ls {
+			if l.owner == owner {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// drop removes owner's locks (on one file only, unless it is nil).
+func (lt *lockTable) drop(owner any, only *flockKey) {
+	lt.mu.Lock()
+	defer lt.mu.Unlock()
+	for k, ls := range lt.byFile {
+		if only != nil && k != *only {
 			continue
 		}
 		kept := ls[:0]
@@ -104,12 +119,38 @@ func (lt *lockTable) drop(owner any, path string) {
 			}
 		}
 		if len(kept) == 0 {
-			delete(lt.byPath, p)
+			delete(lt.byFile, k)
 		} else {
-			lt.byPath[p] = kept
+			lt.byFile[k] = kept
 		}
 	}
 	lt.wakeLocked()
+}
+
+// lockKeyOf names f's file for the record locks: its identity as found when
+// it was opened for writing or first asked for, which a rename or an unlink
+// leaves alone; its path when the file system numbers no files; its object
+// when it has no path.
+func (p *Process) lockKeyOf(f *file) flockKey {
+	if s, isShm := f.f.(*shmFile); isShm {
+		return flockKey{obj: s.o}
+	}
+	if f.getPath() == "" {
+		return flockKey{obj: f.f}
+	}
+	id := fileID{}
+	if w, isW := f.f.(*wfile); isW && w.w != nil {
+		w.w.wmu.Lock()
+		id = w.c.id
+		w.w.wmu.Unlock()
+	}
+	if id == (fileID{}) {
+		id = p.ownID(f)
+	}
+	if id == (fileID{}) {
+		return flockKey{obj: f.getPath()}
+	}
+	return flockKey{dev: id.dev, ino: id.ino}
 }
 
 // lockRange is struct flock's range on f: [start, end), end MaxInt64 for
@@ -166,10 +207,10 @@ func (t *Thread) fcntlLock(f *file, cmd, va uint64) int64 {
 	if typ != fRdlck && typ != fWrlck && typ != fUnlck {
 		return -int64(syscall.EINVAL)
 	}
-	lt := &p.sys.locks
+	lt, k := &p.sys.locks, p.lockKeyOf(f)
 	if cmd == fGetlk || cmd == fOfdGetlk {
 		lt.mu.Lock()
-		c := lt.conflict(f.getPath(), owner, start, end, typ == fWrlck)
+		c := lt.conflict(k, owner, start, end, typ == fWrlck)
 		lt.mu.Unlock()
 		return p.putFlock(va, c)
 	}
@@ -182,8 +223,8 @@ func (t *Thread) fcntlLock(f *file, cmd, va uint64) int64 {
 	}
 	for {
 		lt.mu.Lock()
-		if typ == fUnlck || lt.conflict(f.getPath(), owner, start, end, typ == fWrlck) == nil {
-			lt.setLocked(f.getPath(), owner, pid, start, end, typ)
+		if typ == fUnlck || lt.conflict(k, owner, start, end, typ == fWrlck) == nil {
+			lt.setLocked(k, owner, pid, start, end, typ)
 			lt.mu.Unlock()
 			return 0
 		}
@@ -206,20 +247,21 @@ func (t *Thread) fcntlLock(f *file, cmd, va uint64) int64 {
 // putFlock writes F_GETLK's answer: the conflicting lock, or F_UNLCK.
 func (p *Process) putFlock(va uint64, c *rlock) int64 {
 	var b [flockBytes]byte
-	binary.LittleEndian.PutUint16(b[0:], fUnlck)
-	if c != nil {
-		typ := uint16(fRdlck)
-		if c.write {
-			typ = fWrlck
-		}
-		n := c.end - c.start
-		if c.end == math.MaxInt64 {
-			n = 0
-		}
-		binary.LittleEndian.PutUint16(b[0:], typ)
-		binary.LittleEndian.PutUint64(b[8:], uint64(c.start))
-		binary.LittleEndian.PutUint64(b[16:], uint64(n))
-		binary.LittleEndian.PutUint32(b[24:], uint32(int32(c.pid)))
+	if c == nil { // only l_type changes, as on Linux
+		binary.LittleEndian.PutUint16(b[0:], fUnlck)
+		return errno(p.mem.CopyOut(va, b[:2]))
 	}
+	typ := uint16(fRdlck)
+	if c.write {
+		typ = fWrlck
+	}
+	n := c.end - c.start
+	if c.end == math.MaxInt64 {
+		n = 0
+	}
+	binary.LittleEndian.PutUint16(b[0:], typ)
+	binary.LittleEndian.PutUint64(b[8:], uint64(c.start))
+	binary.LittleEndian.PutUint64(b[16:], uint64(n))
+	binary.LittleEndian.PutUint32(b[24:], uint32(int32(c.pid)))
 	return errno(p.mem.CopyOut(va, b[:]))
 }

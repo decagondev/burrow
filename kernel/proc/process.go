@@ -197,6 +197,9 @@ func (p *Process) exit(code, sig int, reason string) {
 	}
 	s.releaseVT(p.PID) // a crashed graphics program gives the console back (W14-S08)
 	p.stopTimers()
+	for _, t := range threads {
+		t.clearChildTID() // BUG-0318: a process that shares its memory still tells the others
+	}
 	p.semExit() // SEM_UNDO (W23-S06)
 	_, p.finalRSS = p.mem.usage()
 	if err := p.mem.Close(); err != nil {
@@ -290,6 +293,9 @@ const (
 // 0 any in our group, < -1 any in group -pid. Blocks unless WNOHANG.
 func (t *Thread) wait4(pid int64, statusVA, options, rusageVA uint64) int64 {
 	p := t.p
+	if uint32(options)&^uint32(wNoHang|wUntraced|wContinued|wKernelFlags) != 0 { // BUG-0318
+		return -int64(syscall.EINVAL)
+	}
 	switch { // W39-S03: the caller's numbers; one it cannot see is no child of its
 	case pid > 0:
 		if pid = int64(p.in(int(pid))); pid == 0 {

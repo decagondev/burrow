@@ -32,7 +32,7 @@ type area struct {
 	off        int64       // the file offset at start
 	program    bool        // a program's segment (execve): faults read around (W18-S02)
 	shm        *shmObj     // MAP_SHARED of a shared object: its frames, from off (W18-S03)
-	readOnly   bool        // shm mapped from a read-only descriptor: never writable (BUG-0266)
+	readOnly   bool        // MAP_SHARED of a read-only descriptor: never writable (BUG-0266, BUG-0323)
 	name       string      // a file mapping's path, for /proc/<pid>/maps (BUG-0115)
 	fork       forkAdvice  // MADV_DONTFORK, WIPEONFORK (W44-S03, madvise.go)
 	noDump     bool        // MADV_DONTDUMP: core dumps leave it out (W44-S03)

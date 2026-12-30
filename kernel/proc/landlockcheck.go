@@ -35,6 +35,28 @@ func (p *Process) llAllow(c *Cred, name string, want uint64) bool {
 	return true
 }
 
+// llAllowName is llAllow for making or removing name: Landlock asks for
+// the right on its directory, unveil on the name itself, so that a file
+// unveiled alone may be made and removed (BUG-0325).
+func (p *Process) llAllowName(c *Cred, name string, want uint64) bool {
+	if c.Landlock != nil && !c.Landlock.Allowed(path.Dir(name), want) {
+		p.llRecord(path.Dir(name), want)
+		return false
+	}
+	if c.Unveil != nil && !c.Unveil.Allowed(name, want) {
+		p.llRecordBy(name, want, "unveil")
+		return false
+	}
+	return true
+}
+
+// mountsRefused says whether c is confined to a view of the file system,
+// which a mount or another mount namespace would change under it: EPERM, as
+// Landlock's hooks have it (BUG-0326: a sandboxed root mounted its way out).
+func (c *Cred) mountsRefused() bool {
+	return c.Unveil != nil || c.Landlock.Handles(landlock.AllFS)
+}
+
 func (p *Process) llRecord(name string, want uint64) { p.llRecordBy(name, want, "") }
 
 func (p *Process) llRecordBy(name string, want uint64, by string) {

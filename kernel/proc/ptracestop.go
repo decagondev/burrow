@@ -180,7 +180,7 @@ func (t *Thread) signal(sig int, act sigaction, info sigInfo, r *Regs, nr int64)
 		go t.signalStop(sig, info, *r, nr, false)
 		return false
 	}
-	restartFor(r, nr, sig, act)
+	t.restartFor(r, nr, sig, act)
 	return t.deliver(sig, act, info, r)
 }
 
@@ -211,11 +211,11 @@ func (t *Thread) signalStop(sig int, info sigInfo, r Regs, nr int64, fault bool)
 		}
 	}
 	if sig == 0 {
-		restartFor(&r, nr, 0, sigaction{})
+		t.restartFor(&r, nr, 0, sigaction{})
 		t.resume(&r)
 	} else {
 		act = t.actionFor(sig)
-		restartFor(&r, nr, sig, act)
+		t.restartFor(&r, nr, sig, act)
 		stepping := t.leaveStep(&r, act) // W35-S03 (ptracesys.go)
 		if !t.deliver(sig, act, info, &r) {
 			return
@@ -239,7 +239,7 @@ func (t *Thread) eventStop(r Regs, nr int64) {
 	if _, alive := t.stopForTracer(&r, nr, sigTRAP, ptraceEventStop, tstopEvent, sigInfo{signo: sigTRAP}); !alive {
 		return
 	}
-	restartFor(&r, nr, 0, sigaction{})
+	t.restartFor(&r, nr, 0, sigaction{})
 	t.resume(&r)
 	t.release(r)
 }

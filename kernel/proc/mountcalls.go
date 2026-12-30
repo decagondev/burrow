@@ -82,7 +82,7 @@ func sysMountFn(t *Thread, a [6]uint64) (int64, bool) {
 	c := p.Cred()
 	m, isM := p.files().(mounter)
 	switch {
-	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin): // W41-S08: in the mount namespace's owner
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin) || c.mountsRefused(): // W41-S08: in the mount namespace's owner
 		return ok(-int64(syscall.EPERM))
 	case !isM:
 		return ok(-int64(syscall.ENOSYS))
@@ -224,7 +224,7 @@ func sysUmount2Fn(p *Process, a [6]uint64) (int64, bool) {
 	m, isM := p.files().(mounter)
 	flags := a[1]
 	switch {
-	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin): // W41-S08
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin) || c.mountsRefused(): // W41-S08
 		return ok(-int64(syscall.EPERM))
 	case !isM:
 		return ok(-int64(syscall.ENOSYS))

@@ -10,6 +10,7 @@ package proc
 // (CPython's threading test_change_name). Docs: POSIX_COVERAGE.md.
 
 import (
+	"errors"
 	"io/fs"
 	"strconv"
 	"strings"
@@ -45,8 +46,13 @@ func sysPrctlFn(t *Thread, a [6]uint64) (int64, bool) {
 	p := t.p
 	switch a[0] {
 	case prSetName:
-		b := make([]byte, commMax+1)
-		if err := p.mem.CopyIn(a[1], b); err != nil {
+		name, err := p.mem.CString(a[1], commMax+1) // to its NUL, not past it (BUG-0318)
+		b := []byte(name)
+		if errors.Is(err, syscall.ENAMETOOLONG) {
+			b = make([]byte, commMax)
+			err = p.mem.CopyIn(a[1], b)
+		}
+		if err != nil {
 			return ok(errno(err))
 		}
 		t.setName(b)

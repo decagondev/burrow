@@ -54,7 +54,9 @@ func (m *Mem) findFree(lo, hi, n uint64) (uint64, bool) {
 		if !busy {
 			return va, true
 		}
-		va = pageUp(end)
+		if va = pageUp(end); lo != map32Lo {
+			va += PageSize // a guard page
+		}
 	}
 	return 0, false
 }

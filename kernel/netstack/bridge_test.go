@@ -101,4 +101,13 @@ func TestBridgeAndNAT(t *testing.T) {
 	if got := <-inside; got != "10.0.2.2" {
 		t.Errorf("the jail saw %s, want the outside's 10.0.2.2", got)
 	}
+	// BUG-0325: the forward is for the root's own addresses, not for that
+	// port of every address a jail connects to
+	away := serve(t, outside, "10.0.2.2", 8080)
+	ping(t, k, "10.0.2.2", 8080)
+	select {
+	case <-away:
+	case got := <-inside:
+		t.Errorf("a jail's connection to 10.0.2.2:8080 came to the forward's jail, from %s", got)
+	}
 }

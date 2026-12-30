@@ -28,7 +28,7 @@ func (s *netlinkSock) nfAnswer(b []byte) ([][]byte, error) {
 	answers, e := nfnl.Handle(nfnl.Request{Stack: s.ns.stack(), Port: s.pid.Load(), PID: uint32(s.p.out(s.p.PID)),
 		Comm: comm, Admin: c.nsCapable(s.ns.owner, capNetAdmin)}, b) // W41-S08: in the namespace's owner
 	if e != 0 {
-		return nil, syscall.Errno(e)
+		return [][]byte{nlError(b, syscall.Errno(e), s.pid.Load())}, nil // as Linux: in an answer (BUG-0324)
 	}
 	return answers, nil
 }

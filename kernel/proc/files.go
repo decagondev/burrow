@@ -65,7 +65,7 @@ func (d *file) unref() error {
 		return nil
 	}
 	if lt := d.locked.Load(); lt != nil {
-		lt.drop(d, "")
+		lt.drop(d, nil)
 	}
 	if ft := d.flocked.Load(); ft != nil {
 		ft.release(d)
@@ -165,7 +165,13 @@ func (t *fdTable) put(n int, f *file, cloexec bool) error {
 	return nil
 }
 
-func (t *fdTable) close(n uint64) error {
+func (t *fdTable) close(n uint64) error { return t.closeAs(n, t.dropped) }
+
+// closeQuietly closes a descriptor the kernel opened for itself: the
+// process's record locks on the file stay.
+func (t *fdTable) closeQuietly(n uint64) error { return t.closeAs(n, func(*file) {}) }
+
+func (t *fdTable) closeAs(n uint64, dropped func(*file)) error {
 	t.mu.Lock()
 	e, ok := t.fds[int(int32(n))]
 	delete(t.fds, int(int32(n)))
@@ -173,7 +179,7 @@ func (t *fdTable) close(n uint64) error {
 	if !ok {
 		return syscall.EBADF
 	}
-	t.dropped(e.file)
+	dropped(e.file)
 	return e.file.unref()
 }
 

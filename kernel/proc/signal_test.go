@@ -93,8 +93,8 @@ func TestDefaultActionsAndIgnore(t *testing.T) {
 	if st, _ := wait(t, p); st != 128+sigTERM {
 		t.Errorf("SIGTERM: status %d", st)
 	}
-	if err := r.sys.Kill(int64(p.PID), sigTERM); err != syscall.ESRCH {
-		t.Errorf("kill of a dead process = %v", err)
+	if err := r.sys.Kill(int64(p.PID), sigTERM); err != nil { // BUG-0319: there until it is waited for
+		t.Errorf("kill of a process not waited for = %v", err)
 	}
 }
 

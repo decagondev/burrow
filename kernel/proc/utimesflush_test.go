@@ -15,7 +15,7 @@ import (
 func TestBUG0161FlushNameWritesTheWaitingBytes(t *testing.T) {
 	var tab written
 	f := &memBlocks{}
-	c, err := tab.open(nil, "f", true, func() ([]byte, fsattr.BlockFile, error) { return nil, f, nil })
+	c, err := tab.open(nil, "f", true, false, func() ([]byte, fsattr.BlockFile, error) { return nil, f, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

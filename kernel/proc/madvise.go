@@ -63,6 +63,9 @@ func sysMadviseFn(p *Process, a [6]uint64) (int64, bool) {
 	holes := !m.Mapped(start, n) // Linux applies the advice to what is mapped, then says ENOMEM
 	switch advice {
 	case madvDontneed, madvFree, madvRemove, madvDontneedLocked:
+		if advice == madvRemove {
+			m.punchShared(start, start+n)
+		}
 		m.Zero(start, n)
 	case madvPopulateRead, madvPopulateWrite:
 		if holes {
@@ -79,6 +82,18 @@ func sysMadviseFn(p *Process, a [6]uint64) (int64, bool) {
 		return ok(-int64(syscall.ENOMEM))
 	}
 	return ok(0)
+}
+
+// punchShared is MADV_REMOVE of the shared objects mapped in [lo, hi): what
+// is there is gone for every process (BUG-0323). A sealed one keeps it.
+func (m *Mem) punchShared(lo, hi uint64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, a := range m.areaPartsLocked(lo, hi) {
+		if a.shm != nil && !a.shm.sealedAgainstWrites() && !a.readOnly {
+			a.shm.punch(a.off, int64(a.end-a.start))
+		}
+	}
 }
 
 func knownAdvice(v uint64) bool {

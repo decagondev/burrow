@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"gvisor.dev/gvisor/pkg/tcpip"
+	"gvisor.dev/gvisor/pkg/tcpip/transport/tcp"
 	"gvisor.dev/gvisor/pkg/waiter"
 
 	"burrow/kernel/landlock"
@@ -108,7 +109,13 @@ func (s *inetSock) listen(backlog uint64) int64 {
 	if s.typ != sockStream {
 		return -int64(syscall.EOPNOTSUPP)
 	}
-	if err := s.ep.Listen(min(max(int(int32(backlog)), 0), somaxconn)); err != nil {
+	// one more than the backlog, as Linux's sk_acceptq_is_full lets in; a
+	// negative one is a very large one (BUG-0324: 0 and -1 took nobody)
+	err := s.ep.Listen(int(min(uint32(backlog), somaxconn)) + 1)
+	if _, isState := err.(*tcpip.ErrInvalidEndpointState); isState && tcp.EndpointState(s.ep.State()) == tcp.StateListen {
+		return 0 // listening, with more waiting than the new backlog: they stay
+	}
+	if err != nil {
 		return inetErrno(err)
 	}
 	return 0
@@ -180,6 +187,7 @@ func (t *Thread) inetAccept(s *inetSock, f *file, flags, addrVA, lenVA uint64) i
 			fd := t.p.installSock(ns, flags)
 			if fd >= 0 {
 				if e := t.p.putAddr(inetSockaddr(s.family, peer), addrVA, lenVA); e < 0 {
+					t.p.fds.close(uint64(fd)) // as Linux: no descriptor nobody knows of (BUG-0324)
 					return e
 				}
 			}
@@ -207,6 +215,31 @@ func (p *Process) inetName(s *inetSock, peer bool, va, lenVA uint64) int64 {
 	return p.putAddr(inetSockaddr(s.family, a), va, lenVA)
 }
 
+// waitQueued waits until as many bytes as b holds are queued on a stream,
+// or no more can come: MSG_PEEK with MSG_WAITALL (BUG-0324: it returned the
+// first bytes over and over).
+func (s *inetSock) waitQueued(b []byte, cancel <-chan struct{}) error {
+	dl := s.rcvDeadline()
+	defer dl.stop()
+	for {
+		ch := s.next()
+		var seen countWriter
+		s.ep.Read(&tcpip.LimitedWriter{W: &seen, N: int64(len(b))}, tcpip.ReadOptions{Peek: true})
+		if int(seen) >= len(b) || s.ep.Readiness(waiter.EventRdHUp|waiter.EventHUp|waiter.EventErr) != 0 {
+			return nil
+		}
+		if err := waitTimed(ch, true, cancel, dl); err == syscall.EINTR && seen == 0 {
+			return err
+		} else if err != nil {
+			return nil // what is there
+		}
+	}
+}
+
+type countWriter int
+
+func (c *countWriter) Write(b []byte) (int, error) { *c += countWriter(len(b)); return len(b), nil }
+
 func (s *inetSock) shutdown(how uint64) int64 {
 	flags := map[uint64]tcpip.ShutdownFlags{0: tcpip.ShutdownRead, 1: tcpip.ShutdownWrite,
 		2: tcpip.ShutdownRead | tcpip.ShutdownWrite}[how]
@@ -217,78 +250,4 @@ func (s *inetSock) shutdown(how uint64) int64 {
 		return inetErrno(err)
 	}
 	return 0
-}
-
-// inetSend sends b, to the address at toVA if there is one (datagrams;
-// a stream ignores it, as Linux's TCP does). EPIPE raises SIGPIPE unless
-// MSG_NOSIGNAL.
-func (t *Thread) inetSend(s *inetSock, f *file, b []byte, flags, toVA, toLen uint64) int64 {
-	return t.inetSendOpts(s, f, b, flags, toVA, toLen, tcpip.WriteOptions{})
-}
-
-// inetSendOpts is inetSend with sendmsg's control messages in opts (inetcmsg.go).
-func (t *Thread) inetSendOpts(s *inetSock, f *file, b []byte, flags, toVA, toLen uint64, opts tcpip.WriteOptions) int64 {
-	if toVA != 0 && s.typ != sockStream {
-		to, _, e := t.p.inetAddr(s.family, toVA, toLen)
-		if e < 0 {
-			return e
-		}
-		s.groupRoute(&to) // a group with no route: inetgroups.go (W45-S04)
-		opts.To = &to
-	}
-	n, err := s.send(b, opts, f.flags&oNonblock == 0 && flags&msgDontwait == 0, t.cancel())
-	if err == syscall.EPIPE && flags&msgNosignal == 0 {
-		t.send(sigPIPE, sigInfo{signo: sigPIPE, code: siKernel})
-	}
-	if err != nil {
-		return errno(err)
-	}
-	return int64(n)
-}
-
-// inetRecv reads at most n bytes; MSG_WAITALL on a stream reads until n
-// or the end. It returns the bytes, the datagram's whole length and where
-// they came from.
-func (t *Thread) inetRecv(s *inetSock, f *file, n, flags uint64) ([]byte, int, tcpip.FullAddress, int64) {
-	b, total, from, _, e := t.inetRecvCM(s, f, n, flags)
-	return b, total, from, e
-}
-
-// inetRecvCM is inetRecv with the datagram's control messages (W29-S04).
-func (t *Thread) inetRecvCM(s *inetSock, f *file, n, flags uint64) ([]byte, int, tcpip.FullAddress, tcpip.ReceivableControlMessages, int64) {
-	var from tcpip.FullAddress
-	var cm tcpip.ReceivableControlMessages
-	if flags&msgErrQueue != 0 { // BUG-0250: a queued error's datagram (inetrecverr.go)
-		b, total, from, _, e := errQueued(s, n)
-		return b, total, from, cm, e
-	}
-	if n == 0 && s.typ == sockStream { // Linux reads nothing and returns at once (W29-S03)
-		from, _ = s.ep.GetRemoteAddress()
-		return nil, 0, from, cm, 0
-	}
-	b := make([]byte, min(n, maxIO))
-	opts := tcpip.ReadOptions{Peek: flags&msgPeek != 0, NeedRemoteAddr: s.typ != sockStream}
-	block := f.flags&oNonblock == 0 && flags&msgDontwait == 0
-	got, total := 0, 0
-	for {
-		res, err := s.recv(b[got:], opts, block, t.cancel())
-		if err != nil && got == 0 {
-			return nil, 0, from, cm, errno(err)
-		}
-		if got == 0 {
-			from, cm = res.RemoteAddr, res.ControlMessages
-		}
-		got += res.Count
-		total = max(total, res.Total)
-		if err != nil || res.Count == 0 || s.typ != sockStream || flags&msgWaitall == 0 || got == len(b) {
-			break
-		}
-	}
-	if s.typ == sockStream {
-		total = got
-	}
-	if from.Addr.Len() == 0 && s.typ == sockStream {
-		from, _ = s.ep.GetRemoteAddress()
-	}
-	return b[:got], total, from, cm, 0
 }

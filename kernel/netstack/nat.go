@@ -37,10 +37,19 @@ type NAT struct {
 	Forwards []Forward
 }
 
-// tcpDport matches TCP packets to one destination port.
-type tcpDport uint16
+// tcpDport matches TCP packets to one destination port of one of the
+// stack's own addresses (BUG-0325: a jail's connections to that port
+// anywhere went to the forward).
+type tcpDport struct {
+	st   *stack.Stack
+	port uint16
+}
 
 func (m tcpDport) Match(_ stack.Hook, pkt *stack.PacketBuffer, _, _ string) (bool, bool) {
+	ip := header.IPv4(pkt.NetworkHeader().Slice())
+	if len(ip) < header.IPv4MinimumSize || m.st.CheckLocalAddress(0, ipv4.ProtocolNumber, ip.DestinationAddress()) == 0 {
+		return false, false
+	}
 	th := pkt.TransportHeader().Slice()
 	if len(th) < header.TCPMinimumSize {
 		th = pkt.Data().AsRange().ToSlice()
@@ -48,7 +57,7 @@ func (m tcpDport) Match(_ stack.Hook, pkt *stack.PacketBuffer, _, _ string) (boo
 	if len(th) < header.TCPMinimumSize {
 		return false, false
 	}
-	return header.TCP(th).DestinationPort() == uint16(m), false
+	return header.TCP(th).DestinationPort() == m.port, false
 }
 
 // ApplyNAT makes n st's IPv4 NAT table.
@@ -71,7 +80,7 @@ func ApplyNAT(st *stack.Stack, n NAT) {
 	for _, f := range n.Forwards {
 		filter := stack.EmptyFilter4()
 		filter.Protocol, filter.CheckProtocol = header.TCPProtocolNumber, true
-		pre = append(pre, stack.Rule{Filter: filter, Matchers: []stack.Matcher{tcpDport(f.Port)},
+		pre = append(pre, stack.Rule{Filter: filter, Matchers: []stack.Matcher{tcpDport{st, f.Port}},
 			Target: &stack.DNATTarget{Addr: Addr(f.To), Port: f.ToPort, NetworkProtocol: ipv4.ProtocolNumber,
 				ChangeAddress: true, ChangePort: true}})
 	}

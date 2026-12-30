@@ -142,11 +142,19 @@ func (j *Jail) part(kind string, p *Process) uint64 {
 func (j *Jail) with(flags uint64, owner *userNS) (*Jail, error) {
 	n := *j
 	if flags&cloneNewNS != 0 {
-		v, isV := j.mnt.files.(interface{ NewView() *vfs.VFS })
+		v, isV := j.mnt.files.(interface {
+			NewView() *vfs.VFS
+			NewViewLocked() *vfs.VFS
+		})
 		if !isV {
 			return nil, syscall.EINVAL
 		}
-		n.mnt = &mntNS{id: lastNS.Add(1), files: v.NewView(), owner: owner}
+		n.mnt = &mntNS{id: lastNS.Add(1), owner: owner}
+		if owner != j.mnt.owner { // a user namespace's root (BUG-0326)
+			n.mnt.files = v.NewViewLocked()
+		} else {
+			n.mnt.files = v.NewView()
+		}
 	}
 	if flags&cloneNewUTS != 0 {
 		j.uts.mu.Lock()

@@ -33,7 +33,7 @@ var fsMagic = map[string]uint64{
 	"ext2":    0xef53,     // EXT2_SUPER_MAGIC
 	"ext3":    0xef53,
 	"ext4":    0xef53,
-	"proc":    0x9fa0,     // PROC_SUPER_MAGIC
+	"proc":    0x9fa0, // PROC_SUPER_MAGIC
 	// W41-S01: the kinds W39 mounts; podman wants cgroup2 at /sys/fs/cgroup
 	"tmpfs":   0x01021994, // TMPFS_MAGIC
 	"sysfs":   0x62656572, // SYSFS_MAGIC
@@ -75,18 +75,21 @@ func (p *Process) kindOf(name string) string {
 
 type kindFS interface{ KindOf(name string) string }
 
+const stValid = 0x20 // f_flags means something
+
 // statfs is struct statfs for the file system holding name.
 func (p *Process) statfs(name string) []byte {
 	b := make([]byte, statfsBytes)
 	le := binary.LittleEndian
 	le.PutUint64(b[0:], fsMagic[p.kindOf(name)])
 	s := p.space(name)
-	le.PutUint64(b[16:], s.Total/PageSize) // f_blocks
-	le.PutUint64(b[24:], s.Free/PageSize)  // f_bfree
-	le.PutUint64(b[32:], s.Free/PageSize)  // f_bavail
-	le.PutUint64(b[8:], PageSize)          // f_bsize
-	le.PutUint64(b[64:], nameMax)          // f_namelen
-	le.PutUint64(b[72:], PageSize)         // f_frsize
+	le.PutUint64(b[16:], s.Total/PageSize)                               // f_blocks
+	le.PutUint64(b[24:], s.Free/PageSize)                                // f_bfree
+	le.PutUint64(b[32:], s.Free/PageSize)                                // f_bavail
+	le.PutUint64(b[8:], PageSize)                                        // f_bsize
+	le.PutUint64(b[64:], nameMax)                                        // f_namelen
+	le.PutUint64(b[72:], PageSize)                                       // f_frsize
+	le.PutUint64(b[80:], stValid|uint64(p.mountFlags(name))&msFlagsMask) // f_flags: ST_* are MS_*'s bits (BUG-0326)
 	return b
 }
 
@@ -145,11 +148,11 @@ func sysFadviseFn(p *Process, a [6]uint64) (int64, bool) {
 	switch {
 	case f == nil:
 		return ok(-int64(syscall.EBADF))
-	case a[3] > 5: // POSIX_FADV_NORMAL..NOREUSE
+	case a[3] > 5 || int64(a[2]) < 0: // POSIX_FADV_NORMAL..NOREUSE
 		return ok(-int64(syscall.EINVAL))
 	}
 	switch f.f.(type) {
-	case *pipeEnd, *sockEnd:
+	case *pipeEnd, *sockEnd, *inetSock, *netlinkSock, interface{ fifoNode() }:
 		return ok(-int64(syscall.ESPIPE))
 	}
 	return ok(0)

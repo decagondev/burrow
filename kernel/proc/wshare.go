@@ -67,13 +67,17 @@ func (c *contents) flushLocked() error {
 
 // open is name's contents for one more description: the shared ones, cut
 // to nothing if trunc, or new ones loaded by load: the file in place, or
-// its bytes.
-func (w *written) open(fsys WritableFS, name string, trunc bool, load func() ([]byte, fsattr.BlockFile, error)) (*contents, error) {
+// its bytes. With create the caller is making the file, and contents that
+// are there already are errMadeMeanwhile.
+func (w *written) open(fsys WritableFS, name string, trunc, create bool, load func() ([]byte, fsattr.BlockFile, error)) (*contents, error) {
 	var zap *shmObj
 	defer func() { zap.zapAfter() }() // BUG-0159: after the locks, mapped pages past the end go
 	w.wmu.Lock()
 	defer w.wmu.Unlock()
 	if c := w.files[name]; c != nil {
+		if create {
+			return nil, errMadeMeanwhile
+		}
 		c.opens++
 		if trunc {
 			c.mu.Lock()

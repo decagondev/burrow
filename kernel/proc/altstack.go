@@ -56,9 +56,9 @@ func sysSigaltstackFn(t *Thread, a [6]uint64) (int64, bool) {
 	switch {
 	case on:
 		return ok(-int64(syscall.EPERM)) // not while running on it
-	case flags&^ssDisable != 0:
+	case flags != 0 && flags != ssDisable && flags != ssOnstack: // Linux takes SS_ONSTACK here as nothing
 		return ok(-int64(syscall.EINVAL))
-	case flags&ssDisable != 0:
+	case flags == ssDisable:
 		sp, size = 0, 0
 	case size < minSigStack:
 		return ok(-int64(syscall.ENOMEM))

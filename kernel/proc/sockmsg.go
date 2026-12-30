@@ -137,7 +137,10 @@ func sysSendmsgFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(t.inetSendmsg(is, f, all, a[2], h))
 	}
 	if ns, _ := p.netlinkFD(a[0]); ns != nil {
-		n, _ := ns.WriteCancel(all, nil)
+		n, err := ns.WriteCancel(all, nil)
+		if err != nil {
+			return ok(errno(err)) // BUG-0324
+		}
 		return ok(int64(n))
 	}
 	fds, e := p.controlFDs(h.control, h.controllen)

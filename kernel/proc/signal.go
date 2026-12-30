@@ -196,13 +196,18 @@ func (t *Thread) takeSignal() (int, sigaction, sigInfo) {
 	p := t.p
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	ready := (t.pending | p.pending) &^ (t.sigMask &^ unblockable)
-	if ready == 0 {
-		select { // nothing left: blocking calls may block again
+	defer func() { // nothing left: blocking calls may block again, also one that
+		if t.exited || t.deliverableLocked() { // runs again after this signal (BUG-0319: it gave EINTR)
+			return
+		}
+		select {
 		case <-t.sigWake:
 			t.sigWake = make(chan struct{})
 		default:
 		}
+	}()
+	ready := (t.pending | p.pending) &^ (t.sigMask &^ unblockable)
+	if ready == 0 {
 		return 0, sigaction{}, sigInfo{}
 	}
 	sig := 1
@@ -226,7 +231,8 @@ func (t *Thread) takeSignal() (int, sigaction, sigInfo) {
 // (FUTEX_WAIT is restarted.)
 var neverRestarted = map[uint64]bool{7: true, 271: true, 34: true, 35: true, 130: true, 232: true, 281: true,
 	230: true, 128: true, // clock_nanosleep and rt_sigtimedwait (W29-S01)
-	23: true, 270: true} // select and pselect6 (BUG-0069)
+	23: true, 270: true, // select and pselect6 (BUG-0069)
+	65: true, 220: true} // semop and semtimedop (BUG-0319)
 
 // sysRtSigreturn's "answer" is the RAX it restored, never a result to
 // restart: a context saved with -EINTR in RAX must come back as it was even
@@ -272,7 +278,7 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 			var r Regs
 			if s.nu.Regs(t.nt, &r, false) == nil {
 				r.RAX = uint64(res)
-				interrupted(&r, res, nr)
+				t.interrupted(&r, res, nr)
 				go t.eventStop(r, int64(nr))
 				return false
 			}
@@ -294,7 +300,7 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 		return false
 	}
 	r.RAX = uint64(res)
-	interrupted(&r, res, nr) // runs again unless a handler says not (restartFor, ptracestop.go)
+	t.interrupted(&r, res, nr) // runs again unless a handler says not (restartFor, ptracestop.go)
 	if t.signal(sig, act, info, &r, int64(nr)) {
 		s.nu.Reply(t.nt, int64(r.RAX))
 	}
@@ -337,7 +343,7 @@ func (t *Thread) deliver(sig int, act sigaction, info sigInfo, r *Regs) bool {
 	}
 	alt := altStack{t.altSP, t.altSize}
 	p.mu.Unlock()
-	h, err := p.pushFrame(*r, sig, act, old, info, alt)
+	h, err := p.pushFrame(*r, sig, act, old, info, alt, t.avxState())
 	if err != nil { // no room on the stack: as Linux, the process dies
 		p.exit(0, sigSEGV, fmt.Sprintf("no stack for a signal frame (signal %d, tid %d, rip %#x, rsp %#x, addr %#x, alternate %#x+%#x: %v)",
 			sig, t.TID, r.RIP, r.RSP, info.addr, alt.sp, alt.size, err))

@@ -55,6 +55,7 @@ func sysSemctlFn(p *Process, a [6]uint64) (int64, bool) {
 			return ok(-int64(syscall.ERANGE))
 		}
 		s.vals[num], s.pids[num], s.ctime = v, int32(p.PID), time.Now()
+		p.sys.forgetUndo(id, num)
 		t.notify()
 		return ok(0)
 	case getAll:
@@ -84,8 +85,30 @@ func (s *semSet) setAll(p *Process, va uint64, t *semTab) int64 {
 		s.vals[i], s.pids[i] = int(binary.LittleEndian.Uint16(b[2*i:])), int32(p.PID)
 	}
 	s.ctime = time.Now()
+	p.sys.forgetUndo(s.id, -1)
 	t.notify()
 	return 0
+}
+
+// forgetUndo clears every process's SEM_UNDO adjustment of semaphore num
+// of set id (-1: of all of them), whose value was set (BUG-0323: an exit
+// then changed the new value). The table's lock is held.
+func (s *System) forgetUndo(id, num int) {
+	s.mu.Lock()
+	all := make([]*Process, 0, len(s.byPID))
+	for _, q := range s.byPID {
+		all = append(all, q)
+	}
+	s.mu.Unlock()
+	for _, q := range all {
+		q.mu.Lock()
+		for k := range q.semAdj {
+			if k.id == id && (num < 0 || k.num == num) {
+				delete(q.semAdj, k)
+			}
+		}
+		q.mu.Unlock()
+	}
 }
 
 // mayCtl is 0 when p may run cmd on s, else -EPERM (IPC_SET, IPC_RMID:

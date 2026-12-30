@@ -148,7 +148,7 @@ func timeval(b []byte) (time.Duration, bool) {
 	if sec < 0 || usec < 0 || usec >= 1e6 {
 		return 0, false
 	}
-	return time.Duration(sec)*time.Second + time.Duration(usec)*time.Microsecond, true
+	return span(sec, usec, time.Microsecond), true
 }
 
 func putTimeval(b []byte, d time.Duration) {

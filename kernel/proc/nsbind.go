@@ -67,7 +67,7 @@ func (p *Process) boundNS(name string) *file {
 		return nil
 	}
 	nf := b.nf
-	return newFile(&nf, nil)
+	return newFile(nf.hold(), nil)
 }
 
 // bindNS mounts the namespace src names at target; done is false when src
@@ -89,6 +89,7 @@ func (p *Process) bindNS(m mounter, src, target string, tinfo fs.FileInfo) (done
 		return true, -int64(syscall.ENOTDIR)
 	}
 	b := &nsBind{nf: *nf}
+	b.nf.held = false // the mount has a hold of its own
 	if b.nf.net != nil {
 		b.nf.net.enter()
 	}

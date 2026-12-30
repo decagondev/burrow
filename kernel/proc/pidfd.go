@@ -6,7 +6,7 @@ package proc
 // exited (a zombie or reaped), so it can sit in poll, select and epoll with
 // sockets; reading it is EINVAL, as on Linux. It is always close-on-exec.
 // pidfd_send_signal (W29-S03) signals the process, with kill's permission
-// rule (ESRCH once it has exited; no siginfo, no flags), and takes an open
+// rule (ESRCH once it has been waited for; no siginfo, no flags), and takes an open
 // /proc/<pid> directory as Linux does. Not served:
 // pidfd_getfd. waitid(P_PIDFD) waits for the process it names, and a fork
 // with CLONE_PIDFD gives the parent one (BUG-0116, waitid.go, clone.go).
@@ -109,16 +109,17 @@ func sysPidfdSendSignalFn(p *Process, a [6]uint64) (int64, bool) {
 	case a[2] != 0 || a[3] != 0 || sig < 0 || sig > nSig:
 		return ok(-int64(syscall.EINVAL))
 	}
-	select {
-	case <-target.done:
+	p.sys.mu.Lock()
+	there := p.sys.byPID[target.PID] == target // until it is waited for, as Linux says (BUG-0319)
+	p.sys.mu.Unlock()
+	if !there {
 		return ok(-int64(syscall.ESRCH))
-	default:
 	}
 	if !p.mayKill(target, sig) {
 		return ok(-int64(syscall.EPERM))
 	}
-	if sig != 0 {
-		target.send(sig, sigInfo{signo: int32(sig), code: siUser, pid: int32(p.PID), uid: p.Cred().UID[idReal]})
+	if sig != 0 && !target.initIgnores(p, sig) { // BUG-0319: kill's rule, and the receiver's number
+		target.send(sig, sigInfo{signo: int32(sig), code: siUser, pid: int32(target.out(p.PID)), uid: p.Cred().UID[idReal]})
 	}
 	return ok(0)
 }

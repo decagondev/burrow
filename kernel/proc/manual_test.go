@@ -37,6 +37,7 @@ var manAliases = map[string]string{
 	"pread64": "pread", "pwrite64": "pwrite", "fadvise64": "posix_fadvise", "prlimit64": "prlimit",
 	"rt_sigaction": "sigaction", "rt_sigprocmask": "sigprocmask", "rt_sigpending": "sigpending", "rt_sigsuspend": "sigsuspend",
 	"rt_sigtimedwait": "sigtimedwait", "rt_sigreturn": "sigreturn", "signalfd4": "signalfd", "eventfd2": "eventfd",
+	"rt_sigqueueinfo": "sigqueue",
 }
 
 func servedCalls(t *testing.T) map[string]uint64 {

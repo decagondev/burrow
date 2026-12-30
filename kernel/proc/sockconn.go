@@ -84,7 +84,7 @@ func (t *Thread) connectTo(s, l *sockEnd, block bool) int64 {
 		l.mu.Lock()
 		q := l.lis
 		switch {
-		case q == nil:
+		case q == nil || q.shut:
 			l.mu.Unlock()
 			return -int64(syscall.ECONNREFUSED)
 		case l.typ != s.typ:
@@ -147,6 +147,10 @@ func (t *Thread) accept(fd, addrVA, lenVA, flags uint64) int64 {
 			l.mu.Unlock()
 			break
 		}
+		if q.shut {
+			l.mu.Unlock()
+			return -int64(syscall.EINVAL)
+		}
 		ch := q.changed
 		l.mu.Unlock()
 		if err := waitTimed(ch, f.flags&oNonblock == 0, t.cancel(), dl); err != nil {
@@ -167,6 +171,7 @@ func (t *Thread) accept(fd, addrVA, lenVA, flags uint64) int64 {
 	peer := srv.peerName
 	srv.mu.Unlock()
 	if e := p.putSockaddr(peer, addrVA, lenVA); e < 0 {
+		p.fds.close(uint64(n)) // BUG-0324
 		return e
 	}
 	return int64(n)

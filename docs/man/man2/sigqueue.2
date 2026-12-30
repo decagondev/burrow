@@ -1,0 +1,99 @@
+.Dd December 30, 2026
+.Dt SIGQUEUE 2
+.Os
+.Sh NAME
+.Nm sigqueue ,
+.Nm rt_sigqueueinfo ,
+.Nm rt_tgsigqueueinfo
+.Nd send a signal with a value
+.Sh SYNOPSIS
+.In signal.h
+.Ft int
+.Fn sigqueue "pid_t pid" "int sig" "const union sigval value"
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_rt_sigqueueinfo pid sig info
+.Ft long
+.Fn syscall SYS_rt_tgsigqueueinfo tgid tid sig info
+.Sh DESCRIPTION
+.Fn sigqueue
+sends
+.Fa sig
+to process
+.Fa pid
+as
+.Xr kill 2
+does, together with
+.Fa value ,
+a number or a pointer.
+A handler with
+.Dv SA_SIGINFO
+finds it in
+.Fa si_value ,
+and
+.Dv SI_QUEUE
+in
+.Fa si_code .
+.Pp
+The C library makes it from
+.Fn rt_sigqueueinfo ,
+which takes a whole
+.Vt siginfo_t :
+the receiver gets the code, the process, the user and the value as they are in
+.Fa info .
+.Fn rt_tgsigqueueinfo
+sends to thread
+.Fa tid
+of process
+.Fa tgid .
+.Pp
+A
+.Fa si_code
+of 0 and above, or
+.Dv SI_TKILL ,
+says that the kernel or
+.Xr kill 2
+sent the signal.
+Such a one may be sent only to the caller's own process.
+.Pp
+Who may send, and what a
+.Fa sig
+of 0 does, is as for
+.Xr kill 2 .
+Neither call reaches a group.
+.Sh RETURN VALUES
+.Rv -std
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EFAULT
+.Fa info
+is not in the process's memory.
+.It Bq Er EINVAL
+.Fa sig
+is not 0 to 64, or
+.Fa tgid
+or
+.Fa tid
+is not positive.
+.It Bq Er EPERM
+The caller may not signal the process, or
+.Fa si_code
+is one that it may send only to itself.
+.It Bq Er ESRCH
+There is no such process or thread.
+.El
+.Sh SEE ALSO
+.Xr kill 2 ,
+.Xr sigaction 2 ,
+.Xr signalfd 2 ,
+.Xr tgkill 2
+.Sh STANDARDS
+On Linux the signals from
+.Dv SIGRTMIN
+on are queued, each with its value.
+.Sh HISTORY
+In Burrow since W58.
+.Sh BUGS
+Nothing is queued: a signal that is sent again while it waits is taken once, and
+the second value is lost.

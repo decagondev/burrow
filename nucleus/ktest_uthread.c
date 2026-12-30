@@ -135,7 +135,7 @@ int kt_uthread_fs_base(void) {
     long tid = nu(0x1020, p.as, CODE_VA, STACK_TOP, STACK_VA + 0x800, 0);
     KT_CHECK(tid > 0);
     KT_CHECK(next_req() == 1 && g_req[1] == 60 && g_req[2] == 0x5EED);
-    KT_CHECK(nu(0x1024, tid, (long)USER_VA_TOP, 0, 0, 0) == -EINVAL);
+    KT_CHECK(nu(0x1024, tid, (long)USER_VA_TOP, 0, 0, 0) == -EPERM); /* BUG-0318: as Linux */
     KT_CHECK(nu(0x1024, 9999, 0, 0, 0, 0) == -ESRCH);
     KT_CHECK(nu(0x1024, tid, 0x1000, 0, 0, 0) == 0);
     KT_CHECK(nu(0x1023, tid, 0, 0, 0, 0) == 0);

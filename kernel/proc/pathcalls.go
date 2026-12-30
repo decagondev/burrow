@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"strings"
 	"syscall"
 
 	"burrow/kernel/fsattr"
@@ -130,7 +131,7 @@ func (p *Process) openName(name string, slash bool, flags int, mode uint32, canc
 		return res
 	}
 	if isShmPath(name) { // POSIX shared memory (W18-S03)
-		f, err := p.openShm(name, flags)
+		f, err := p.openShm(name, flags, mode)
 		if err != nil {
 			return errno(err)
 		}
@@ -204,7 +205,10 @@ func (p *Process) openName(name string, slash bool, flags int, mode uint32, canc
 			return errno(err)
 		}
 	default:
-		if f, err = p.writable(name, exists, flags, p.newAttrs(&c, name, unixToMode(mode), false)); err != nil {
+		f, err = p.writable(name, exists, flags, p.newAttrs(&c, name, unixToMode(mode), false))
+		if err == errMadeMeanwhile {
+			return p.openName(name, slash, flags, mode, cancel, net, who)
+		} else if err != nil {
 			return errno(err)
 		}
 	}
@@ -256,20 +260,26 @@ func (p *Process) mayOpen(c *Cred, name string, info fs.FileInfo, exists bool, f
 	return 0
 }
 
+// errMadeMeanwhile is writable's: the file was not there when the open
+// looked, and another open has made it since. The open starts again, with
+// the file there: O_EXCL is EEXIST, and its permissions count (BUG-0321:
+// two racing O_EXCL opens both succeeded).
+var errMadeMeanwhile = errors.New("proc: made by another open")
+
 // writable opens (or creates, as n says) a regular file for writing.
 func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (fs.File, error) {
 	wfs, isW := p.files().(WritableFS)
 	if !isW {
 		return nil, syscall.EROFS
 	}
-	// only O_TRUNC truncates: "not there" was seen before the lock, and
-	// another opener may have made the file and written to it since
-	// (BUG-0172: ten threads appending to one new file lost bytes)
+	// "not there" was seen before the lock, and another opener may have made
+	// the file and written to it since (BUG-0172: ten threads appending to
+	// one new file lost bytes): errMadeMeanwhile
 	trunc, create := flags&oTrunc != 0, !exists
-	c, err := p.sys.written.open(wfs, name, trunc, func() ([]byte, fsattr.BlockFile, error) {
+	c, err := p.sys.written.open(wfs, name, trunc, create, func() ([]byte, fsattr.BlockFile, error) {
 		if create {
 			if _, err := fs.Stat(wfs, name); err == nil {
-				create = false // made by another opener, and closed again
+				return nil, nil, errMadeMeanwhile
 			}
 		}
 		empty := create || trunc
@@ -294,61 +304,6 @@ func (p *Process) writable(name string, exists bool, flags int, n vfs.NewFile) (
 	}
 	p.noteWriter(c, name) // BUG-0188: for descriptions opened before (readshared.go)
 	return &wfile{c: c, w: &p.sys.written, append: flags&oAppend != 0}, nil
-}
-
-// access/faccessat(path, mode): F_OK (0) asks only whether it exists;
-// R_OK, W_OK and X_OK are checked with the real ids (W19-S04), as a
-// set-user-id program asks what its caller may do.
-func sysAccessFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.accessAt(uint64(atFDCWD&0xFFFFFFFF), a[0], uint32(a[1]), false, true))
-}
-
-func sysFaccessatFn(p *Process, a [6]uint64) (int64, bool) {
-	return ok(p.accessAt(a[0], a[1], uint32(a[2]), false, true))
-}
-
-// faccessat2(dirfd, path, mode, flags): AT_EACCESS checks with the
-// effective ids instead; AT_SYMLINK_NOFOLLOW asks about a final link itself
-// (BUG-0100: glib's g_file_query_exists, which Burrow refused), whose own
-// permissions are rwx for everyone.
-func sysFaccessat2Fn(p *Process, a [6]uint64) (int64, bool) {
-	if a[3]&^(atEaccess|atSymlinkNofollw) != 0 {
-		return ok(-int64(syscall.EINVAL))
-	}
-	return ok(p.accessAt(a[0], a[1], uint32(a[2]), a[3]&atEaccess != 0, a[3]&atSymlinkNofollw == 0))
-}
-
-const atEaccess = 0x200
-
-func (p *Process) accessAt(dirfd, nameVA uint64, mode uint32, effective, follow bool) int64 {
-	s, err := p.mem.CString(nameVA, 4096)
-	if err != nil {
-		return errno(err)
-	}
-	start, raw, err := p.rawStart(dirfd, s)
-	if err != nil {
-		return errno(err)
-	}
-	c := p.Cred()
-	if !effective {
-		c.UID[idFS], c.GID[idFS] = c.UID[idReal], c.GID[idReal]
-		c.accessCaps() // W38-S01: as Linux's access(2), root's capabilities only for a real root
-	}
-	name, err := p.lookupFrom(&c, start, raw, follow, p.caller()) // the walk is searched with the same ids
-	if err != nil {
-		return errno(err)
-	}
-	if !follow {
-		info, err := p.statPath(name, false)
-		if err != nil || mode&7 == 0 || isLink(info) {
-			return errno(err)
-		}
-	}
-	if mode&7 == 0 {
-		_, err = fs.Stat(p.files(), name)
-		return errno(err)
-	}
-	return errno(p.permit(&c, name, mode&7))
 }
 
 func sysGetcwdFn(p *Process, a [6]uint64) (int64, bool) {
@@ -455,6 +410,9 @@ func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
 			return e
 		}
 	}
+	if p.endsInSlash(nameVA) && p.isLinkAt(dirfd, nameVA) { // "link/" (BUG-0322)
+		return -int64(syscall.ENOTDIR)
+	}
 	wfs, isW := p.files().(WritableFS)
 	name, err := p.atNoFollow(dirfd, nameVA)
 	if err != nil {
@@ -492,6 +450,26 @@ func (p *Process) unlinkAt(dirfd, nameVA, flags uint64) int64 {
 func (p *Process) endsInSlash(nameVA uint64) bool {
 	name, err := p.mem.CString(nameVA, 4096)
 	return err == nil && len(name) > 1 && name[len(name)-1] == '/'
+}
+
+// isLinkAt says whether the path at nameVA, without the slashes it ends
+// in, is a symbolic link.
+func (p *Process) isLinkAt(dirfd, nameVA uint64) bool {
+	name, err := p.mem.CString(nameVA, 4096)
+	if err != nil || strings.Trim(name, "/") == "" {
+		return false
+	}
+	start, raw, err := p.rawStart(dirfd, strings.TrimRight(name, "/"))
+	if err != nil {
+		return false
+	}
+	c := p.Cred()
+	at, err := p.lookupFrom(&c, start, raw, false, p.caller())
+	if err != nil {
+		return false
+	}
+	info, err := p.statPath(at, false)
+	return err == nil && isLink(info)
 }
 
 func init() {

@@ -23,6 +23,9 @@ func (p *Process) renameAt(olddirfd, oldVA, newdirfd, newVA, flags uint64) int64
 	if flags&^renameNoreplace != 0 {
 		return -int64(syscall.EINVAL)
 	}
+	if p.rmdirDot(oldVA) != 0 || p.rmdirDot(newVA) != 0 { // the last part is "." or ".." (BUG-0322)
+		return -int64(syscall.EBUSY)
+	}
 	from, err := p.atNoFollow(olddirfd, oldVA) // a link is renamed, not its target
 	if err != nil {
 		return errno(err)

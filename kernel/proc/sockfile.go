@@ -56,8 +56,14 @@ func (e *sockEnd) sendNow(b []byte, cred peerCred, block bool, cancel <-chan str
 // shutdown(how): SHUT_RD 0, SHUT_WR 1, SHUT_RDWR 2.
 func (e *sockEnd) shutdown(how int) error {
 	sp := e.pair()
-	if sp == nil {
-		return syscall.ENOTCONN
+	if sp == nil { // as Linux: a listener's accepts end with EINVAL (BUG-0324)
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.lis != nil && how != 1 {
+			e.lis.shut = true
+			e.lis.notify()
+		}
+		return nil
 	}
 	sp.mu.Lock()
 	defer sp.mu.Unlock()

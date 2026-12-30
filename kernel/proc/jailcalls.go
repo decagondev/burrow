@@ -106,10 +106,27 @@ type nsFile struct {
 	pid  *pidNS  // a pid or pid_for_children link's space (W39-S03)
 	net  *netNS  // a net link's namespace (W39-S06)
 	user *userNS // a user link's namespace (W41-S08)
+	held bool    // net counted for this open file (BUG-0327: the namespace went with its last process)
+}
+
+// hold counts an open file of a network namespace in it until Close.
+func (f *nsFile) hold() *nsFile {
+	if f.net != nil {
+		f.net.enter()
+		f.held = true
+	}
+	return f
 }
 
 func (f *nsFile) Read([]byte) (int, error) { return 0, syscall.EINVAL }
-func (f *nsFile) Close() error             { return nil }
+func (f *nsFile) Close() error {
+	if f.held {
+		f.held = false
+		f.net.leave()
+	}
+	return nil
+}
+
 func (f *nsFile) Stat() (fs.FileInfo, error) {
 	return nsInfo{f.kind, f.id}, nil
 }
@@ -190,7 +207,7 @@ func (p *Process) nsFD(name string) (*file, int64) {
 			qc := q.Cred()
 			nf.user = qc.userNS()
 		}
-		d := newFile(nf, nil)
+		d := newFile(nf.hold(), nil)
 		return d, 0
 	}
 	return nil, 0
@@ -219,6 +236,11 @@ func sysSetnsFn(t *Thread, a [6]uint64) (int64, bool) {
 	case *pidfd:
 		if nstype == 0 || nstype&^uint64(cloneNewAll) != 0 {
 			return ok(-int64(syscall.EINVAL))
+		}
+		select {
+		case <-f.done: // it ended: Linux has no namespaces for it any more (BUG-0327)
+			return ok(-int64(syscall.ESRCH))
+		default:
 		}
 		from, flags = f.target.jail(), nstype
 		tc := f.target.Cred()
@@ -252,6 +274,9 @@ func sysSetnsFn(t *Thread, a [6]uint64) (int64, bool) {
 				return ok(-int64(syscall.EPERM))
 			}
 		}
+	}
+	if flags&cloneNewNS != 0 && c.mountsRefused() { // its paths would name other files there (BUG-0326)
+		return ok(-int64(syscall.EPERM))
 	}
 	if flags&cloneNewPID != 0 && (from.pid == nil || !from.pid.under(p.pidSpace())) {
 		return ok(-int64(syscall.EINVAL)) // a pid namespace not below the caller's
@@ -295,7 +320,7 @@ func sysPivotRootFn(p *Process, a [6]uint64) (int64, bool) {
 	c := p.Cred()
 	v, isV := p.files().(pivoter)
 	switch {
-	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin): // W41-S08: in the mount namespace's owner
+	case !c.nsCapable(p.jail().mnt.owner, capSysAdmin) || c.mountsRefused(): // W41-S08: in the mount namespace's owner
 		return ok(-int64(syscall.EPERM))
 	case !isV:
 		return ok(-int64(syscall.EINVAL))

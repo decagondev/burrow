@@ -70,8 +70,13 @@ func sysClockGettimeFn(t *Thread, a [6]uint64) (int64, bool) {
 }
 
 // clock_getres: every clock reads the TSC, to the nanosecond.
-func sysClockGetresFn(p *Process, a [6]uint64) (int64, bool) {
-	if !validClock(a[0]) && !isCPUClock(a[0]) {
+func sysClockGetresFn(t *Thread, a [6]uint64) (int64, bool) {
+	p := t.p
+	if isCPUClock(a[0]) { // BUG-0319: of a process that is there (clock_getcpuclockid asks so)
+		if _, e := t.cpuClock(a[0]); e < 0 {
+			return ok(e)
+		}
+	} else if !validClock(a[0]) {
 		return ok(-int64(syscall.EINVAL))
 	}
 	if a[1] == 0 {
@@ -120,13 +125,13 @@ func sysClockNanosleepFn(t *Thread, a [6]uint64) (int64, bool) {
 	case !validClock(a[0]) || a[0] == clockThreadCPU || a[1]&^timerAbstime != 0:
 		return ok(-int64(syscall.EINVAL))
 	}
-	return ok(t.clockSleep(a[0], a[1], a[2], a[3]))
+	return ok(t.clockSleep(230, a, a[0], a[1], a[2], a[3]))
 }
 
 // clockSleep sleeps for the timespec at reqVA on clock, or until that time
 // with TIMER_ABSTIME; a signal ends it with EINTR, and then an interval's
 // remainder goes to remVA (0: not wanted).
-func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
+func (t *Thread) clockSleep(nr uint64, a [6]uint64, clock, flags, reqVA, remVA uint64) int64 {
 	p := t.p
 	d, e := p.readTimespec(reqVA)
 	if e < 0 {
@@ -134,8 +139,9 @@ func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
 	}
 	abs := flags&timerAbstime != 0
 	if abs {
-		d -= clockNow(clock)
+		return t.sleepUntil(clock, d)
 	}
+	d = t.timeLeft(nr, a, d)
 	start := nanotime()
 	var r int64
 	if d > 0 && d <= shortSleep { // W41-S10, BUG-0143: no 1 ms tick for a few microseconds
@@ -143,7 +149,7 @@ func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
 	} else {
 		r = t.sleep(max(d, 0))
 	}
-	if r == -int64(syscall.EINTR) && !abs && remVA != 0 {
+	if r == -int64(syscall.EINTR) && remVA != 0 {
 		left := max(d-time.Duration(nanotime()-start), 0)
 		if e := p.putTime(remVA, left, time.Nanosecond); e < 0 {
 			return e
@@ -152,12 +158,38 @@ func (t *Thread) clockSleep(clock, flags, reqVA, remVA uint64) int64 {
 	return r
 }
 
+// sleepUntil sleeps until clock reads at; setting the wall clock moves a
+// sleep that waits for one of its times (BUG-0319).
+func (t *Thread) sleepUntil(clock uint64, at time.Duration) int64 {
+	for {
+		moved := clockMoved()
+		d := at - clockNow(clock)
+		if d <= 0 {
+			return 0
+		}
+		if d <= shortSleep {
+			return t.shortSleepFor(d)
+		}
+		tm := time.NewTimer(d)
+		select {
+		case <-tm.C:
+			return 0
+		case <-t.cancel():
+			tm.Stop()
+			return -int64(syscall.EINTR)
+		case <-moved:
+			tm.Stop()
+		}
+	}
+}
+
 func init() {
 	for nr, h := range map[uint64]handler{
-		229: sysClockGetresFn, 96: sysGettimeofdayFn, 201: sysTimeFn,
+		96: sysGettimeofdayFn, 201: sysTimeFn,
 	} {
 		table[nr] = h
 	}
+	ttable[229] = sysClockGetresFn
 	ttable[230] = sysClockNanosleepFn
 	ttable[sysClockGettime] = sysClockGettimeFn // W29-S03: CPU-time clocks need the caller
 }

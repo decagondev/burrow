@@ -86,6 +86,8 @@ func (p *Process) mmapDevice(fd, off, n uint64, flags uint64, pr Prot, fixed boo
 	switch {
 	case !ok:
 		return -int64(syscall.ENODEV)
+	case f.flags&oAccMode == oWRONLY || f.flags&oAccMode == oRDONLY && pr&ProtWrite != 0:
+		return -int64(syscall.EACCES) // BUG-0323
 	case flags&mapShared == 0:
 		return -int64(syscall.EINVAL) // a private copy of device memory: not supported
 	}
@@ -102,6 +104,9 @@ func (p *Process) mmapDevice(fd, off, n uint64, flags uint64, pr Prot, fixed boo
 	}
 	if err := p.mem.MapDevice(addr, pa+off, n, pr); err != nil {
 		return -int64(syscall.ENOMEM)
+	}
+	if f.flags&oAccMode == oRDONLY {
+		p.mem.keepReadOnly(addr, n)
 	}
 	return int64(addr)
 }

@@ -152,6 +152,11 @@ func (p *Process) statPath(name string, follow bool) (fs.FileInfo, error) {
 		}
 		return p.sys.ptyInfo(name)
 	}
+	if isShmPath(name) { // so is /dev/shm (shmnames.go)
+		if o, err := p.shmNamed(name); err == nil {
+			return o.info(), nil
+		}
+	}
 	var info fs.FileInfo
 	var err error
 	if rl, ok := p.files().(fs.ReadLinkFS); ok && !follow {

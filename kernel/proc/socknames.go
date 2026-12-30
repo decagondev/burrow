@@ -34,6 +34,7 @@ type listenQ struct {
 	ll      *landlock.Domain // ...and its Landlock domain: an abstract name's scope (W38-S03)
 	pending []*sockEnd
 	changed chan struct{}
+	shut    bool // shutdown(2) for reading: nobody is accepted any more
 }
 
 func (q *listenQ) notify() {

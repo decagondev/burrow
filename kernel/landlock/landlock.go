@@ -68,6 +68,7 @@ var (
 // used to restrict (then it is copied, so later rules change nothing).
 type Ruleset struct {
 	FS, Net, Scoped uint64
+	Nearest         bool              // unveil: the rights on a path are the nearest named one's alone, not all above it
 	paths           map[string]uint64 // a resolved path (io/fs form, "." the root) and its rights
 	ports           map[uint16]uint64
 }
@@ -96,6 +97,10 @@ func (r *Ruleset) AddPath(path string, rights uint64, isDir bool) error {
 	return nil
 }
 
+// Show is unveil's rule: path, there or not, has rights and no others; a
+// second one for the same path adds to it.
+func (r *Ruleset) Show(path string, rights uint64) { r.paths[clean(path)] |= rights & r.FS }
+
 // AddPort grants rights on a TCP port.
 func (r *Ruleset) AddPort(port uint64, rights uint64) error {
 	switch {
@@ -113,7 +118,7 @@ func (r *Ruleset) Clone() *Ruleset {
 	if r == nil {
 		return nil
 	}
-	c := &Ruleset{FS: r.FS, Net: r.Net, Scoped: r.Scoped, paths: map[string]uint64{}, ports: map[uint16]uint64{}}
+	c := &Ruleset{FS: r.FS, Net: r.Net, Scoped: r.Scoped, Nearest: r.Nearest, paths: map[string]uint64{}, ports: map[uint16]uint64{}}
 	for k, v := range r.paths {
 		c.paths[k] = v
 	}
@@ -201,12 +206,14 @@ func (d *Domain) Granted(path string) []uint64 {
 	return out
 }
 
-// beneath is the union of l's rights on path and every directory above it.
+// beneath is the union of l's rights on path and every directory above it
+// (Nearest: those of the first of them l names).
 func (l *Ruleset) beneath(path string) uint64 {
 	var got uint64
 	for p := path; ; p = parent(p) {
-		got |= l.paths[p]
-		if p == "." {
+		on, named := l.paths[p]
+		got |= on
+		if p == "." || named && l.Nearest {
 			return got
 		}
 	}

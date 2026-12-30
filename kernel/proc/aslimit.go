@@ -18,13 +18,9 @@ import "syscall"
 
 const rlimitAS = 9
 
-// setASLimit sets m's limit from a soft RLIMIT_AS (infinity: none).
-func (m *Mem) setASLimit(soft uint64) {
-	if soft == rlimInfinity {
-		soft = 0
-	}
-	m.asLimit.Store(soft)
-}
+// setASLimit sets m's limit from a soft RLIMIT_AS. It is kept plus one, so
+// that infinity wraps to 0, none, and a limit of 0 is one (BUG-0318).
+func (m *Mem) setASLimit(soft uint64) { m.asLimit.Store(soft + 1) }
 
 // overLimitLocked says whether [lo, hi) would take m past its limit
 // (m.mu held): the areas outside the range, and the range.
@@ -40,7 +36,7 @@ func (m *Mem) overLimitLocked(lo, hi uint64) bool {
 			total -= min(a.end, hi) - max(a.start, lo)
 		}
 	}
-	return total > lim
+	return total > lim-1
 }
 
 // errAS is what a mapping past the limit fails with.

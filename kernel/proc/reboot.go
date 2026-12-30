@@ -67,12 +67,38 @@ func (s *System) RecordPower(cmd uint32) {
 	}
 }
 
+// reboot is reboot(2) in a pid namespace of its own (BUG-0326: a jail's
+// root restarted the machine): the namespace ends, and its init's parent
+// reads SIGHUP for a restart and SIGINT for a halt or power-off as what
+// ended it.
+func (ns *pidNS) reboot(cmd uint32) int64 {
+	sig := sigINT
+	switch cmd {
+	case RebootRestart:
+		sig = sigHUP
+	case RebootPowerOff, RebootHalt:
+	default:
+		return -int64(syscall.EINVAL)
+	}
+	ns.mu.Lock()
+	init := ns.init
+	ns.mu.Unlock()
+	if init != nil {
+		init.exit(0, sig, "reboot in its pid namespace")
+	}
+	return 0
+}
+
 func sysRebootFn(p *Process, a [6]uint64) (int64, bool) {
 	if uint32(a[0]) != rebootMagic1 || !rebootMagic2[uint32(a[1])] {
 		return ok(-int64(syscall.EINVAL))
 	}
-	if c := p.Cred(); !c.capable(capSysBoot) {
+	ns, c := p.pidSpace(), p.Cred()
+	if !c.nsCapable(ns.owner, capSysBoot) || ns.level == 0 && !c.capable(capSysBoot) {
 		return ok(-int64(syscall.EPERM))
+	}
+	if ns.level > 0 {
+		return ok(ns.reboot(uint32(a[2])))
 	}
 	switch cmd := uint32(a[2]); cmd {
 	case rebootCADOn, rebootCADOff:
@@ -112,6 +138,11 @@ func (s *System) syncFiles() error {
 
 func init() {
 	table[169] = sysRebootFn
-	table[162] = sysSyncFn // sync
-	table[306] = sysSyncFn // syncfs
+	table[162] = sysSyncFn                                     // sync
+	table[306] = func(p *Process, a [6]uint64) (int64, bool) { // syncfs(fd): every file system
+		if p.fds.get(a[0]) == nil {
+			return ok(-int64(syscall.EBADF))
+		}
+		return sysSyncFn(p, a)
+	}
 }

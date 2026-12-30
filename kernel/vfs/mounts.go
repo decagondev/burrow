@@ -99,14 +99,26 @@ func (v *VFS) Bind(src, point string, recursive bool) error {
 		return &fs.PathError{Op: "mount", Path: src, Err: fs.ErrNotExist}
 	case m.unbindable:
 		return &fs.PathError{Op: "mount", Path: src, Err: syscall.EINVAL}
+	case !recursive && v.locksBelowLocked(m, src): // BUG-0326: the bind would show what they hide
+		return &fs.PathError{Op: "mount", Path: src, Err: syscall.EINVAL}
 	}
 	tree := []mount{{point: point, fsys: m.fsys, kind: m.kind, base: inner, source: m.source, flags: m.flags,
-		group: m.group, master: m.master, dev: m.dev}}
+		group: m.group, master: m.master, dev: m.dev, kept: m.kept}}
 	if recursive {
 		tree = append(tree, v.belowLocked(src, point)...)
 	}
 	v.attachLocked(t, tree)
 	return nil
+}
+
+// locksBelowLocked says whether a locked mount lies on m at or below src.
+func (v *VFS) locksBelowLocked(m mount, src string) bool {
+	for _, c := range v.mounts {
+		if c.locked && c.parent == m.id && c.point != src && under(c.point, src) {
+			return true
+		}
+	}
+	return false
 }
 
 // belowLocked are the mounts below src, the shallowest first, moved to
@@ -147,6 +159,9 @@ func (v *VFS) SetMountFlags(point string, flags MountFlags) error {
 	defer v.mu.Unlock()
 	for i, m := range v.mounts {
 		if m.point == point {
+			if m.kept&^flags != 0 { // BUG-0326: not this user namespace's to clear
+				return &fs.PathError{Op: "mount", Path: point, Err: syscall.EPERM}
+			}
 			v.mounts[i].flags = flags
 			return nil
 		}
@@ -206,6 +221,8 @@ func (v *VFS) unmount(point string, detach bool) (hidden string, err error) {
 	}
 	switch {
 	case top < 0:
+		return "", &fs.PathError{Op: "umount", Path: point, Err: syscall.EINVAL}
+	case v.mounts[top].locked: // BUG-0326: it would show what it hides
 		return "", &fs.PathError{Op: "umount", Path: point, Err: syscall.EINVAL}
 	case v.mounts[top].parent == 0:
 		return "", &fs.PathError{Op: "umount", Path: point, Err: syscall.EBUSY}

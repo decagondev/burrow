@@ -59,7 +59,7 @@ create() {
 	done
 	# printing (W56-S08): cupsd's socket is made and removed by `printing on`
 	# and off, whenever that is, so the container sees all of /run, read-only
-	set -- "$@" -v /run:/run/host:ro,bind -e CUPS_SERVER=/run/host/cups/cups.sock
+	set -- "$@" -v /run:/run/host:ro -e CUPS_SERVER=/run/host/cups/cups.sock
 	quiet "create $NAME" podman create "$@" "$IMAGE" sleep infinity
 	quiet "start $NAME" podman start "$NAME"
 	printf '%s\n' $REPOS | quiet "repositories" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/apk/repositories' || exit 1

@@ -220,7 +220,10 @@ func sysSendtoFn(t *Thread, a [6]uint64) (int64, bool) {
 		return ok(t.inetSend(is, f, b, a[3], a[4], a[5]))
 	}
 	if ns, _ := t.p.netlinkFD(a[0]); ns != nil {
-		n, _ := ns.WriteCancel(b, nil)
+		n, err := ns.WriteCancel(b, nil)
+		if err != nil {
+			return ok(errno(err)) // BUG-0324: a refusal was 0 bytes sent
+		}
 		return ok(int64(n))
 	}
 	return ok(t.sendBytes(a[0], b, nil, a[3], a[4], a[5]))

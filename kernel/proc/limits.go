@@ -63,7 +63,7 @@ func (p *Process) limits(r uint64) (uint64, uint64) {
 // limitTarget is the process prlimit's pid names for p, or an errno.
 func (p *Process) limitTarget(pid uint64) (*Process, int64) {
 	n := int(int32(pid))
-	if n == 0 || n == p.PID {
+	if n == 0 {
 		return p, 0
 	}
 	if n < 0 {
@@ -71,6 +71,9 @@ func (p *Process) limitTarget(pid uint64) (*Process, int64) {
 	}
 	if n = p.in(n); n == 0 { // W39-S03: the caller's number
 		return nil, -int64(syscall.ESRCH)
+	}
+	if n == p.PID { // BUG-0318: asked after the translation, not before
+		return p, 0
 	}
 	p.sys.mu.Lock()
 	q := p.sys.byPID[n]
@@ -145,7 +148,9 @@ func (p *Process) rlimit(by *Process, r, newVA, oldVA uint64) int64 {
 	if r == rlimitNofile { // the table hands out descriptors below the soft limit
 		p.fds.max.Store(int32(ns))
 	}
-	if r == rlimitAS { // W46-S04: checked by every new mapping (aslimit.go)
+	// W46-S04: checked by every new mapping (aslimit.go). A vfork child still
+	// runs in its parent's memory; its limit starts with its execve (BUG-0318)
+	if r == rlimitAS && !(p.vforkDone != nil && p.mem.Shared()) {
 		p.mem.setASLimit(ns)
 	}
 	return 0

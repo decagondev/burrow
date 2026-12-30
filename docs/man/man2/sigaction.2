@@ -40,6 +40,16 @@ and
 and
 .Dv SIGSTOP
 cannot be changed.
+Those that say a program went wrong, such as
+.Dv SIGSEGV
+and
+.Dv SIGABRT ,
+and
+.Dv SIGQUIT
+also leave a core file, if
+.Dv RLIMIT_CORE
+.Pq Xr setrlimit 2
+allows it.
 .Pp
 While a handler runs, its signal and those in
 .Fa sa_mask
@@ -130,7 +140,8 @@ or
 .Xr kill 2 ,
 .Xr sigaltstack 2 ,
 .Xr signalfd 2 ,
-.Xr sigprocmask 2
+.Xr sigprocmask 2 ,
+.Xr sigqueue 2
 .Sh STANDARDS
 On Linux the signals from
 .Dv SIGRTMIN

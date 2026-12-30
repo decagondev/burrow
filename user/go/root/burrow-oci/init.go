@@ -176,7 +176,7 @@ func finishTree(s *spec.Spec) error {
 		return err
 	}
 	if s.Root.Readonly {
-		if err := mount("", "/", "", spec.MsRemount|spec.MsBind|spec.MsRdonly, ""); err != nil {
+		if err := remountBind("/", spec.MsRdonly); err != nil {
 			return err
 		}
 	}

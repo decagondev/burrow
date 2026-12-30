@@ -54,7 +54,7 @@ func timespecDur(b []byte) (time.Duration, bool) {
 	if sec < 0 || nsec < 0 || nsec >= 1e9 {
 		return 0, false
 	}
-	return time.Duration(sec)*time.Second + time.Duration(nsec), true
+	return span(sec, nsec, 1), true
 }
 
 func putTimespecDur(b []byte, d time.Duration) {
@@ -69,7 +69,7 @@ func sysTimerCreateFn(t *Thread, a [6]uint64) (int64, bool) {
 	switch {
 	case clock == clockRealtimeAlarm || clock == clockBoottimeAlarm:
 		return ok(-int64(syscall.EPERM))
-	case isCPUClock(clock) || !validClock(clock) || clock == clockRealtimeCoarse || clock == 6: // 6: MONOTONIC_COARSE
+	case isCPUClock(clock) || !validClock(clock) || clock >= 4 && clock <= 6: // 4 to 6: MONOTONIC_RAW and the coarse ones
 		return ok(-int64(syscall.EINVAL))
 	}
 	pt := &ptimer{clock: clock, notify: sigevSignal, signo: sigALRM}
@@ -212,7 +212,11 @@ func (p *Process) timerFire(pt *ptimer, gen int) {
 		p.mu.Unlock()
 		return
 	}
-	target, si := p.timerTarget(pt)
+	target, si, gone := p.timerTarget(pt)
+	if gone {
+		p.mu.Unlock()
+		return
+	}
 	if si != nil {
 		if si.overrun < 1<<31-1 { // DELAYTIMER_MAX
 			si.overrun++

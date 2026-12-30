@@ -33,7 +33,7 @@ type fileMap struct {
 // mmapSharedFile maps n bytes of wf's contents from off, shared.
 // name is the file's path for /proc/<pid>/maps (W45-S03: HotSpot's
 // System.map looks for its hsperfdata file there).
-func (p *Process) mmapSharedFile(wf *wfile, off, n, flags uint64, pr Prot, none bool, addr uint64, name string) int64 {
+func (p *Process) mmapSharedFile(wf *wfile, off, n, flags uint64, pr Prot, none, readOnly bool, addr uint64, name string) int64 {
 	if off%PageSize != 0 || int64(off) < 0 {
 		return -int64(syscall.EINVAL)
 	}
@@ -46,7 +46,7 @@ func (p *Process) mmapSharedFile(wf *wfile, off, n, flags uint64, pr Prot, none 
 	if e != 0 {
 		return e
 	}
-	a := area{start: addr, end: addr + n, prot: pr, none: none, shm: o, off: int64(off), name: name}
+	a := area{start: addr, end: addr + n, prot: pr, none: none, shm: o, off: int64(off), name: name, readOnly: readOnly}
 	if err := p.mem.reserve(a); err != nil {
 		return -int64(syscall.ENOMEM)
 	}
@@ -201,6 +201,17 @@ func (c *contents) shRead(b []byte, off int64) (int, error) {
 }
 
 // msyncFiles writes back the files mapped shared in [va, va+n).
+func (m *Mem) sharedNames(va, n uint64) (names []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, a := range m.areas {
+		if a.shm != nil && a.name != "" && a.start < va+n && va < a.end && !slices.Contains(names, a.name) {
+			names = append(names, a.name)
+		}
+	}
+	return names
+}
+
 func (m *Mem) msyncFiles(va, n uint64) error {
 	m.mu.Lock()
 	var maps []*fileMap

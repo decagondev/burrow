@@ -27,7 +27,7 @@ func (p *Process) xferSource(fd uint64) (*file, io.ReaderAt, int64) {
 	if !isR {
 		return nil, nil, -int64(syscall.EINVAL)
 	}
-	return f, r, 0
+	return f, p.sharedAt(f, r), 0 // BUG-0322: what a writer has not written back too
 }
 
 // xferOffset is where a transfer starts: *offVA, or f's own position.
@@ -78,6 +78,8 @@ func sysSendfileFn(t *Thread, a [6]uint64) (int64, bool) {
 	}
 	if out := p.fds.get(a[0]); out == nil || out.flags&oAccMode == oRDONLY {
 		return ok(-int64(syscall.EBADF))
+	} else if out.flags&oAppend != 0 {
+		return ok(-int64(syscall.EINVAL)) // as Linux
 	}
 	off, e := p.xferOffset(in, a[2])
 	if e < 0 {
@@ -96,7 +98,7 @@ func sysSendfileFn(t *Thread, a [6]uint64) (int64, bool) {
 		if k == 0 {
 			break
 		}
-		w := t.writeFile(a[0], buf[:k])
+		w := t.write(a[0], buf[:k]) // with its SIGPIPE (BUG-0322)
 		if w < 0 {
 			if done == 0 {
 				return ok(w)

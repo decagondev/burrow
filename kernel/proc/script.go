@@ -24,8 +24,11 @@ func (p *Process) script(name, file string, head []byte, argv []string) (string,
 	}
 	line := head[2:min(len(head), scriptLine)]
 	end := bytes.IndexByte(line, '\n')
-	if end < 0 {
-		return "", nil, syscall.ENOEXEC
+	if end < 0 { // BUG-0318: the file's only line, or a long one whose interpreter is whole
+		end = len(line)
+		if rest := bytes.TrimLeft(line, " \t"); len(head) >= scriptLine && !bytes.ContainsAny(rest, " \t") {
+			return "", nil, syscall.ENOEXEC
+		}
 	}
 	words := strings.TrimSpace(strings.ReplaceAll(string(line[:end]), "\t", " "))
 	interp, arg, _ := strings.Cut(words, " ")

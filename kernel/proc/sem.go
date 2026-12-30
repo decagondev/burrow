@@ -105,14 +105,17 @@ type sembuf struct {
 }
 
 // semop(id, sops, nsops) and semtimedop(id, sops, nsops, timeout).
-func sysSemopFn(t *Thread, a [6]uint64) (int64, bool) { return ok(t.semop(a[0], a[1], a[2], 0)) }
-
-func sysSemtimedopFn(t *Thread, a [6]uint64) (int64, bool) {
-	return ok(t.semop(a[0], a[1], a[2], a[3]))
+func sysSemopFn(t *Thread, a [6]uint64) (int64, bool) {
+	return ok(t.semop(65, [6]uint64{a[0], a[1], a[2]}))
 }
 
-func (t *Thread) semop(id, sopsVA, nsops, timeoutVA uint64) int64 {
+func sysSemtimedopFn(t *Thread, a [6]uint64) (int64, bool) {
+	return ok(t.semop(220, a))
+}
+
+func (t *Thread) semop(nr uint64, a [6]uint64) int64 {
 	p := t.p
+	id, sopsVA, nsops, timeoutVA := a[0], a[1], a[2], a[3]
 	switch { // BUG-0299
 	case nsops == 0:
 		return -int64(syscall.EINVAL)
@@ -130,16 +133,13 @@ func (t *Thread) semop(id, sopsVA, nsops, timeoutVA uint64) int64 {
 	}
 	var deadline <-chan time.Time
 	if timeoutVA != 0 {
-		var ts [16]byte
-		if err := p.mem.CopyIn(timeoutVA, ts[:]); err != nil {
-			return errno(err)
+		d, e := p.readTimespec(timeoutVA)
+		if e < 0 {
+			return e
 		}
-		sec, nsec := int64(binary.LittleEndian.Uint64(ts[:])), int64(binary.LittleEndian.Uint64(ts[8:]))
-		if sec < 0 || nsec < 0 || nsec >= int64(time.Second) {
-			return -int64(syscall.EINVAL)
-		}
-		const forever = 1 << 32 // seconds: past it a Duration overflows
-		deadline = time.After(time.Duration(min(sec, forever))*time.Second + time.Duration(nsec))
+		tm := time.NewTimer(t.timeLeft(nr, a, d))
+		defer tm.Stop()
+		deadline = tm.C
 	}
 	for gone := syscall.EINVAL; ; gone = syscall.EIDRM { // EIDRM: removed while the call waited
 		res, wait := p.semTry(int(id), ops, gone)

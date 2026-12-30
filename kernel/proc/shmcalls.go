@@ -17,16 +17,22 @@ const (
 )
 
 // openShm opens /dev/shm/<name> (path is its io/fs path), creating it with
-// O_CREAT (and failing with O_EXCL if it exists).
-func (p *Process) openShm(path string, flags int) (*file, error) {
+// O_CREAT (and failing with O_EXCL if it exists), with an owner and a mode
+// as a file has (BUG-0321: any user could open another's).
+func (p *Process) openShm(path string, flags int, mode uint32) (*file, error) {
 	s, t := p.sys, &p.jail().ipc.shmNames // W39-S02: the IPC namespace's
 	name := strings.TrimPrefix(path, shmPrefix)
 	if strings.Contains(name, "/") {
 		return nil, syscall.EINVAL
 	}
+	c := p.Cred()
+	n := p.newAttrs(&c, path, unixToMode(mode), false)
 	t.mu.Lock()
 	o := t.m[name]
 	switch {
+	case o != nil && flags&(oCreat|oExcl) != oCreat|oExcl && !c.allows(o.info(), accessWant(flags)):
+		t.mu.Unlock()
+		return nil, syscall.EACCES
 	case o != nil && flags&oCreat != 0 && flags&oExcl != 0:
 		t.mu.Unlock()
 		return nil, syscall.EEXIST
@@ -35,7 +41,7 @@ func (p *Process) openShm(path string, flags int) (*file, error) {
 		return nil, syscall.ENOENT
 	case o == nil:
 		o = newShmObj(s.nu, name, 0)
-		o.names = 1
+		o.names, o.uid, o.gid, o.mode = 1, n.UID, n.GID, n.Mode
 		if t.m == nil {
 			t.m = map[string]*shmObj{}
 		}
@@ -56,8 +62,13 @@ func (p *Process) openShm(path string, flags int) (*file, error) {
 func (p *Process) unlinkShm(path string) int64 {
 	t := &p.jail().ipc.shmNames // W39-S02
 	name := strings.TrimPrefix(path, shmPrefix)
+	c := p.Cred()
 	t.mu.Lock()
 	o := t.m[name]
+	if o != nil && !c.owns(o.info()) { // the directory is sticky, as Linux's
+		t.mu.Unlock()
+		return -int64(syscall.EPERM)
+	}
 	delete(t.m, name)
 	t.mu.Unlock()
 	if o == nil {
@@ -107,6 +118,8 @@ func sysMemfdCreateFn(p *Process, a [6]uint64) (int64, bool) {
 	}
 	o := newShmObj(p.sys.nu, "memfd:"+name, 0)
 	o.seals = memfdSeals(a[1]) // BUG-0230
+	c := p.Cred()
+	o.uid, o.gid = c.UID[idFS], c.GID[idFS]
 	f := newFile(openShm(o), nil)
 	f.flags = oRDWR
 	n, err := p.fds.add(f, 0, a[1]&mfdCloexec != 0)
@@ -119,19 +132,19 @@ func sysMemfdCreateFn(p *Process, a [6]uint64) (int64, bool) {
 
 // mmapShared maps n bytes of o from offset off at addr (or where there is
 // room), MAP_SHARED: every process mapping o sees the same frames.
-func (p *Process) mmapShared(o *shmObj, off, n uint64, pr Prot, none, fixed bool, addr uint64) int64 {
-	return p.mmapObject(o, off, n, pr, none, fixed, false, addr)
+func (p *Process) mmapShared(o *shmObj, off, n, flags uint64, pr Prot, none bool, addr uint64) int64 {
+	return p.mmapObject(o, off, n, flags, pr, none, false, addr)
 }
 
 // mmapObject is mmapShared; readOnly keeps mprotect from making it writable.
-func (p *Process) mmapObject(o *shmObj, off, n uint64, pr Prot, none, fixed, readOnly bool, addr uint64) int64 {
+func (p *Process) mmapObject(o *shmObj, off, n, flags uint64, pr Prot, none, readOnly bool, addr uint64) int64 {
 	if off%PageSize != 0 || int64(off) < 0 {
 		return -int64(syscall.EINVAL)
 	}
 	if pr&ProtWrite != 0 && o.sealedAgainstWrites() { // BUG-0230
 		return -int64(syscall.EPERM)
 	}
-	addr, e := p.pickAddr(addr, n, fixed)
+	addr, e := p.pickAddrFlags(addr, n, flags)
 	if e != 0 {
 		return e
 	}

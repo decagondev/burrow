@@ -269,7 +269,7 @@ long uthread_interrupt(uint64_t tid) {
 }
 
 long uthread_set_fs(uint64_t tid, uint64_t fs) {
-    if (!user_addr(fs)) return -EINVAL;   /* a non-canonical FS_BASE would #GP the wrmsr */
+    if (!user_addr(fs)) return -EPERM;    /* as Linux; a non-canonical FS_BASE would #GP the wrmsr */
     uint64_t fl = spin_lock_irqsave(&g_lock);
     struct thread *t = find_user(tid);
     if (t) thread_set_fs_base(t, fs);

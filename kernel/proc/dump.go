@@ -135,9 +135,9 @@ func (t *Thread) recentCallsText() string {
 // owner keeps every other process out of the file.
 func (lt *lockTable) dump(w io.Writer) {
 	locked := lt.mu.TryLock()
-	for path, ls := range lt.byPath {
+	for k, ls := range lt.byFile {
 		for _, l := range ls {
-			fmt.Fprintf(w, "[dump] record lock %s owner %v pid %d [%d, %d) write %v\n", path, l.owner, l.pid, l.start, l.end, l.write)
+			fmt.Fprintf(w, "[dump] record lock %x:%d %v owner %v pid %d [%d, %d) write %v\n", k.dev, k.ino, k.obj, l.owner, l.pid, l.start, l.end, l.write)
 		}
 	}
 	if locked {

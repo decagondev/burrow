@@ -31,6 +31,18 @@ flowchart LR
 
 ## Open
 
+### BUG-0329: small answers of sockets and of others that differ from Linux (open)
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** minor. No program we run is known to mind.
+- **Symptom:** `SCM_CREDENTIALS` gives the sender's own ids even if root names another's; control messages of another level are passed over on AF_UNIX sockets; `IP_PKTINFO` is not taken when sending; a connected AF_UNIX datagram socket hears only its peer; `MSG_PEEK` does not show descriptors; an AF_INET `bind` with `AF_UNSPEC` is refused; the thread number that `SECCOMP_FILTER_FLAG_TSYNC` answers is not the pid namespace's; one receive gives at most 1 MiB, also with `MSG_WAITALL`; `PTRACE_PEEKDATA` reads `PROT_NONE` memory not at all.
+- **Next:** one at a time, when something wants it. The pages say the ones a program could meet.
+
+### BUG-0328: the end of a session's leader sends no SIGHUP (open)
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** minor. A job left in a closed terminal runs on, or stays stopped for ever.
+- **Symptom:** Linux sends `SIGHUP` to the terminal's foreground group when the session's leader ends, and `SIGHUP` with `SIGCONT` to a stopped group that nobody is left to continue. Burrow does neither. Opening a terminal without `O_NOCTTY` does not make it the leader's either; only `TIOCSCTTY` does.
+- **Next:** both belong together with `kernel/tty`'s sessions and want a slice, since every shell and every login goes through them. `setsid(2)` and `_exit(2)` say it.
+
 ### BUG-0314: `/etc/net.conf` on the root is never read (open)
 - **Found:** 2026-12-30, W58-S06, by a reader of `net.conf(5)` with the code beside it.
 - **Symptom:** the kernel starts the network before it mounts the root, so it reads the initrd's copy. Changing the file on the disk does nothing, now or at the next start, and a real PC cannot be given a fixed address that lasts. `dns` lines are also not used with a fixed address: only a lease writes `/etc/resolv.conf`.
@@ -935,6 +947,81 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0327: four answers about namespaces and tracing
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Symptom:** a descriptor open on `/proc/PID/ns/net` did not keep the namespace; `setns` with a pidfd of an ended process went on; `PTRACE_GETSIGINFO` in a group stop and `PTRACE_GET_SYSCALL_INFO` at a seccomp stop told the wrong thing; `/proc/filesystems` did not list what `mount` takes.
+- **Fix:** `nsFile.held`, `setns.go`, `ptrace*.go`, `procfs`.
+- **Regression:** the suites in `kernel/proc`.
+
+### BUG-0326: a confined process could change its mounts
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** major, a hole in the sandboxes. `unveil` and Landlock look at paths, and a process with a user namespace of its own could mount or bind a hidden directory at a path it was allowed.
+- **Symptom:** `mount`, `umount2`, `pivot_root`, `mount_setattr` and joining a mount namespace worked under both. Beside it: a new user namespace could take the read-only flag off a mount it inherited, or unmount it and see what it hid; `reboot` in a container's pid namespace was the machine's affair; `statfs` told no mount flags.
+- **Fix:** `mountsRefused` (`EPERM`); inherited mounts are locked in the new namespace (`vfs.NewViewLocked`) and get events from outside but send none; `reboot` ends only its pid namespace; `burrow-oci` keeps the flags it may not clear.
+- **Regression:** `kernel/proc/bug0325_test.go`; each fails on the code before.
+- **Beside it:** `burrow-apk` bound `/run` without the mounts below it, which is now refused as on Linux; it binds them too. A container made before that has to be made again (`burrow-apk rm`, `create`). podman wants `/dev/mqueue` once `/proc/filesystems` names the type, so there is one, empty (BUG-0327).
+- **Lesson:** a check on names is worth nothing while the caller may rename.
+
+### BUG-0325: pledge, unveil and NAT allowed more than they say
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** major for `creat` and for NAT.
+- **Symptom:** `creat` with only `cpath` emptied a file; `clone3` made processes under `stdio`, since its flags lie in memory where no filter sees them; set-id bits counted for a program with `execpromises`; an `unveil` of a directory opened what an earlier, nearer one had closed, and a path that did not exist could not be made; a forwarded port also caught a jail's connections to that port on any other machine.
+- **Fix:** `kernel/pledge/table.go`, `pledgedExec`, `landlock.Ruleset.Nearest`, `netstack/nat.go`.
+- **Regression:** `kernel/proc/bug0325_test.go`; each fails on the code before. `TestBridgeAndNAT`.
+
+### BUG-0324: sockets: listen, shutdown, peeking
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Symptom:** a backlog of 0 let nobody wait and a negative one was an error; a second, smaller `listen` failed; `accept` with a bad address left a descriptor open; `MSG_PEEK` with `MSG_WAITALL` gave the first bytes over and over; `shutdown` of a listening AF_UNIX socket did not end `accept`; netlink errors came as a success.
+- **Fix:** `inetcalls.go`, `inetio.go`, `sockconn.go`, `netlink*.go`.
+- **Regression:** `kernel/proc/bug0324_test.go`; each fails on the code before.
+
+### BUG-0323: a read-only shared mapping could be made writable
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** major. Who may only read a file, a device or a `SHM_RDONLY` segment could write it, with `mmap` and then `mprotect`.
+- **Symptom:** beside it: addresses were never used again, so that a program which maps and unmaps for long ran out of them; `msync(MS_SYNC)` did not reach the disk; `SETVAL` left others' `SEM_UNDO`; `MADV_REMOVE` did nothing to shared memory; `PROT_EXEC` worked on a `noexec` mount; `mremap` went past `RLIMIT_AS`; an over-long `munmap` wrapped round.
+- **Fix:** `area.readOnly` and `page.readOnly`, `findFree`, `syncMapped`, `forgetUndo`, `punchShared`.
+- **Regression:** `kernel/proc/bug0323_test.go`; each fails on the code before.
+
+### BUG-0322: smaller answers about files
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Symptom:** some twenty: `preadv`, `sendfile` and `copy_file_range` on what has no place; `faccessat`'s flags; `rename` of `.`; `SEEK_DATA` and `SEEK_HOLE`; `ftruncate` of a descriptor open for reading; `truncate` of a FIFO waited; `utimensat` with one time left out; `epoll` always asked the first descriptors first, so that a busy one could starve the rest; pipes and sockets all had inode 0.
+- **Fix:** `prw.go`, `lseek.go`, `accesscalls.go`, `epoll.go`, `stat.go` and others.
+- **Regression:** `kernel/proc/bug0321_test.go`; each fails on the code before.
+
+### BUG-0321: files: lost bytes, lost locks, open shared memory
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** major.
+- **Symptom:** `fallocate` on a short range cut the file or emptied it; two programs making the same file with `O_EXCL` could both succeed; record locks went by the path, so that two names of one file did not see each other's; anybody could open anybody's `/dev/shm` object.
+- **Fix:** `prw.go`, `errMadeMeanwhile`, `lockKeyOf`, `shmnames.go`.
+- **Regression:** `kernel/proc/bug0321_test.go`; each fails on the code before.
+- **Lesson:** a lock file made with `O_EXCL` is what other programs' safety stands on; such a call wants a test with two callers.
+
+### BUG-0320: a signal handler could spoil the AVX registers
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** major, though rarely met. A handler that uses AVX left its values in the upper halves of the interrupted program's registers.
+- **Cause:** the frame held only what `FXSAVE` saves.
+- **Fix:** it has the XSAVE area as on Linux, and `sigreturn` loads it (`sigavx.go`).
+- **Regression:** `bug0319_test.go`.
+
+### BUG-0319: waits, stops and the clock
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Symptom:** a call with a timeout that a stop interrupted began its whole time again; a sleep or a timerfd until a time of the wall clock did not follow when that was set; `sigsuspend` could lose its mask; `kill` did not find a process that had ended and was not waited for.
+- **Fix:** `setclock.go`, `timerfd.go`, `clock.go`, `signal.go`, `sigcalls.go`.
+- **Regression:** `kernel/proc/bug0319_test.go`; each fails on the code before.
+
+### BUG-0318: processes: what exec, exit and wait leave behind
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** major for the first: `ADDR_NO_RANDOMIZE` stayed when a set-id program was started, which took its random addresses away.
+- **Symptom:** also: `execve` with an argument outside the memory was not `EFAULT`; `clear_child_tid` was not cleared at the end of a process that shares memory; `RLIMIT_AS` 0 meant no limit; a script of one line without a newline did not run; a fork's child lost its parent's name; `wait4` and `waitid` took what they do not know; `arch_prctl(ARCH_SET_FS)` took an address of the kernel's (now `EPERM`, `nucleus/uthread.c`).
+- **Regression:** `kernel/proc/bug0317_test.go`; each fails on the code before.
+
+### BUG-0317: any program could stop the machine with one futex call
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** blocker. `FUTEX_REQUEUE` with a negative count made the kernel panic, without any rights.
+- **Fix:** negative counts are `EINVAL`, as on Linux (`futex.go`).
+- **Regression:** `TestBUG0317`.
+- **Lesson:** a count that comes from a program is signed until it was looked at.
 
 ### BUG-0316: one socket option could stop the whole network
 - **Found:** 2026-12-30, W58-S06's `remote-smoke` on four CPUs: Burrow stopped answering ssh in the middle and never came back. 1 run in 14 beside other jobs did it again, with a dump this time. There since W45-S04 (`setKeptOption`).

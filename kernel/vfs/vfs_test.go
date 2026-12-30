@@ -116,8 +116,8 @@ func TestWritesGoToTheRightMount(t *testing.T) {
 		{v.WriteFile("etc/new", []byte("x")), fs.ErrPermission}, // the frozen root
 		{v.Mkdir("tmp/d"), nil},
 		{v.WriteFile("tmp/d/f", []byte("data")), nil},
-		{v.Remove("tmp"), fs.ErrPermission}, // a mount point is busy
-		{v.Remove("tmp/d"), fs.ErrExist},    // not empty
+		{v.Remove("tmp"), syscall.EBUSY}, // a mount point is busy
+		{v.Remove("tmp/d"), fs.ErrExist}, // not empty
 		{v.WriteFile("../x", nil), fs.ErrInvalid},
 	} {
 		if !errors.Is(c.err, c.want) && !(c.want == nil && c.err == nil) {
@@ -158,7 +158,7 @@ func TestRenameStaysInsideAMount(t *testing.T) {
 	}{
 		{"tmp/b", "etc/b", syscall.EXDEV},
 		{"etc/motd", "etc/m2", fs.ErrPermission}, // the frozen root
-		{"tmp", "tmp2", fs.ErrPermission},        // a mount point
+		{"tmp", "tmp2", syscall.EBUSY},           // a mount point
 	} {
 		if err := v.Rename(c.from, c.to); !errors.Is(err, c.want) {
 			t.Errorf("Rename(%s, %s) = %v, want %v", c.from, c.to, err, c.want)

@@ -53,6 +53,7 @@ type epoll struct {
 	mu      sync.Mutex
 	items   map[int]*epollItem // by fd
 	changed chan struct{}      // closed (and replaced) by ADD and MOD
+	next    int                // where the next scan starts, after an answer with no room for all
 	watch   epollWatch         // BUG-0158: the merged change channel of an epoll in another (epollnest.go)
 }
 
@@ -211,13 +212,17 @@ func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}, []inputWa
 		fds = append(fds, fd)
 	}
 	sort.Ints(fds)
+	if k := sort.SearchInts(fds, ep.next); k < len(fds) { // on from where a full answer stopped (BUG-0322)
+		fds = append(fds[k:len(fds):len(fds)], fds[:k]...)
+	}
+	ep.next = 0
 	var out []byte
 	waits := []<-chan struct{}{ep.changed}
 	var waiters []inputWaiter
 	for _, fd := range fds {
 		it := ep.items[fd]
-		if p.fds.get(uint64(fd)) != it.file {
-			delete(ep.items, fd) // closed: Linux drops it with the last reference
+		if it.file.refs.Load() <= 0 { // closed everywhere: another process of a fork may hold it still
+			delete(ep.items, fd) // (BUG-0322: the first that did not dropped it for both)
 			continue
 		}
 		if it.disarmed {
@@ -228,9 +233,12 @@ func (ep *epoll) scan(p *Process, max int) ([]byte, []<-chan struct{}, []inputWa
 		if w, isW := device(it.file).(inputWaiter); isW && it.events&epollIn != 0 {
 			waiters = append(waiters, w)
 		}
-		ready := uint32(uint16(rev)) & (it.events | epollErr | epollHup)
+		ready := uint32(uint16(withNorm(rev))) & (it.events | epollErr | epollHup)
 		if rev&pollHup != 0 && it.events&epollRdhup != 0 {
 			ready |= epollRdhup
+		}
+		if ready != 0 && len(out)/epollEventSize >= max && ep.next == 0 {
+			ep.next = fd
 		}
 		if ready == 0 || len(out)/epollEventSize >= max {
 			continue

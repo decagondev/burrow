@@ -125,12 +125,12 @@ func (p *Process) mayCreate(c *Cred, name string) error {
 }
 
 // mayMake is mayCreate for a new file of mode m, with Landlock's MAKE_*
-// right on the directory (W38-S03).
+// right on the directory (W38-S03), unveil's on the name.
 func (p *Process) mayMake(c *Cred, name string, m fs.FileMode) error {
 	if err := p.mayCreate(c, name); err != nil {
 		return err
 	}
-	if !p.llAllow(c, path.Dir(name), llMake(m)) {
+	if !p.llAllowName(c, name, llMake(m)) {
 		return syscall.EACCES
 	}
 	return nil
@@ -146,7 +146,7 @@ func (p *Process) mayRemove(c *Cred, name string, victim fs.FileInfo) error {
 	if victim.IsDir() {
 		rm = landlock.RemoveDir
 	}
-	if !p.llAllow(c, path.Dir(name), rm) {
+	if !p.llAllowName(c, name, rm) {
 		return syscall.EACCES
 	}
 	dir, err := fs.Stat(p.files(), path.Dir(name))

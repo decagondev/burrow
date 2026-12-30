@@ -12,6 +12,10 @@ const (
 	SysUnveil = 0x4011
 )
 
+// sysClone3 passes its flags in memory, where no rule can read them: all
+// of it is proc's (BUG-0325).
+const sysClone3 = 435
+
 // always are allowed to every pledged process: leaving, a signal's
 // return, and the calls that only narrow it further.
 var always = []int{60, 231, 15, SysPledge, SysUnveil}
@@ -25,7 +29,7 @@ var calls = map[Set][]int{
 	},
 	Rpath:   {4, 6, 21, 79, 80, 81, 89, 137, 138, 217, 262, 267, 269, 332, 439},
 	Wpath:   {76},
-	Cpath:   {82, 83, 84, 85, 86, 87, 88, 258, 263, 264, 265, 266, 316},
+	Cpath:   {82, 83, 84, 86, 87, 88, 258, 263, 264, 265, 266, 316},
 	Dpath:   {133, 259},
 	Fattr:   {90, 91, 132, 235, 261, 268, 280},
 	Chown:   {92, 93, 94, 260},
@@ -34,7 +38,7 @@ var calls = map[Set][]int{
 	Unix:    {42, 43, 49, 50, 51, 52, 54, 55, 288},
 	DNS:     {42, 49, 51, 54, 55},
 	Tty:     {},
-	Proc:    {57, 58, 62, 109, 112, 140, 141, 203},
+	Proc:    {57, 58, 62, 109, 112, 140, 141, 203, sysClone3},
 	Exec:    {59, 322},
 	ID:      {105, 106, 113, 114, 116, 117, 119, 122, 123, 160},
 	Settime: {159, 164, 227},
@@ -75,6 +79,7 @@ type rule struct {
 var ruled = []rule{
 	{2, "rpath", func(s Set) *block { return openBlock(s, 1) }},
 	{257, "rpath", func(s Set) *block { return openBlock(s, 2) }},
+	{85, "cpath", creatBlock},
 	{9, "prot_exec", func(s Set) *block { return protBlock(s, 2) }},
 	{10, "prot_exec", func(s Set) *block { return protBlock(s, 2) }},
 	{329, "prot_exec", func(s Set) *block { return protBlock(s, 2) }},
@@ -102,6 +107,15 @@ func openBlock(s Set, arg int) *block {
 		b.deny(arg, oCreat|oTmpfile, opSet, 0)
 	}
 	return b
+}
+
+// creatBlock is creat's, an open that writes, makes and empties: both
+// wpath and cpath (BUG-0325: cpath alone was enough).
+func creatBlock(s Set) *block {
+	if s&Wpath == 0 || s&Cpath == 0 {
+		return nil
+	}
+	return &block{}
 }
 
 func protBlock(s Set, arg int) *block {
