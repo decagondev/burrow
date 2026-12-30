@@ -936,6 +936,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0316: one socket option could stop the whole network
+- **Found:** 2026-12-30, W58-S06's `remote-smoke` on four CPUs: Burrow stopped answering ssh in the middle and never came back. 1 run in 14 beside other jobs did it again, with a dump this time. There since W45-S04 (`setKeptOption`).
+- **Severity:** major. Every TCP connection of the machine stands still until it is restarted, and dropbear sets the option in every session.
+- **Symptom:** the dump shows `setsockopt(IP_TOS)` waiting for a TCP endpoint's lock, and gVisor's TCP processor, which has that lock, waiting in `inetSock.wake`.
+- **Cause:** two locks taken in opposite orders. `setsockopt` held the socket's own lock while it asked gVisor for the endpoint's; a segment that arrives holds the endpoint's and wakes the socket's waiters under the socket's.
+- **Fix:** the channel that waiters wait on has a lock of its own (`waitMu`, `kernel/proc/inet.go`), and nothing else is done under it, so a wake-up never waits for a caller. That covers the other options and group calls that hold the socket's lock over gVisor too.
+- **Regression:** `TestBUG0316OptionWhileDataArrives` (it hung before the fix); `remote-smoke`.
+- **Lesson:** a hang that comes back in one run of fourteen is worth fourteen runs. The first one had been killed before its dump.
+
 ### BUG-0315: rtsystem's getcpu check failed on a busy host
 - **Found:** 2026-12-30, W58-S06's `ports-smoke` on four CPUs beside other jobs: `getcpu stayed 97 of 2000, agreed 97`, then `FAIL getcpu: the system call agrees with the vDSO`.
 - **Cause:** the test compares the call with the vDSO only where the thread stayed on its CPU, wants 100 such calls, and made just 2,000. All 97 agreed; there were too few of them.

@@ -42,8 +42,11 @@ type inetSock struct {
 	wq     *waiter.Queue
 	entry  waiter.Entry
 
-	mu      sync.Mutex
+	// waitMu is changed's alone: gVisor calls wake with its endpoint locked,
+	// so wake must never wait for mu, which is held over endpoint calls (BUG-0316).
+	waitMu  sync.Mutex
 	changed chan struct{} // closed and replaced on every readiness change
+	mu      sync.Mutex    // the fields below
 
 	st         *stack.Stack   // its namespace's stack (W45-S04: group joins)
 	groups     map[group]bool // the multicast groups it joined (inetgroups.go)
@@ -102,17 +105,17 @@ func newInetSock(st *stack.Stack, family, typ, proto int) (*inetSock, int64) {
 }
 
 func (s *inetSock) wake() {
-	s.mu.Lock()
+	s.waitMu.Lock()
 	close(s.changed)
 	s.changed = make(chan struct{})
-	s.mu.Unlock()
+	s.waitMu.Unlock()
 }
 
 // next is the channel the next readiness change closes; take it before
 // asking the endpoint, so a change in between is not missed.
 func (s *inetSock) next() <-chan struct{} {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.waitMu.Lock()
+	defer s.waitMu.Unlock()
 	return s.changed
 }
 
