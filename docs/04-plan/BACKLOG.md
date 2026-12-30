@@ -657,7 +657,7 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 ## E70 Loose ends
 *Exit: a closed terminal ends what ran in it, a machine keeps the address its disk gives it, and no wait ends for a signal that somebody else took.* [W59: `docs/04-plan/waves/WAVE-59-loose-ends.md`, five slices (the owner, 2026-12-30)]
 
-- [ ] E70.F01 (W59-S01) As a porter, I want a call to run again when the signal that woke it is gone (BUG-0283), so that programs do not take a stray `EINTR` for an error.
+- [x] E70.F01 (W59-S01) As a porter, I want a call to run again when the signal that woke it is gone (BUG-0283), so that programs do not take a stray `EINTR` for an error.
 - [ ] E70.F02 (W59-S02) As a user, I want sessions as on Linux (a leader's controlling terminal, `SIGHUP` at its end or when the terminal closes, stopped groups left alone ended; BUG-0328), so that nothing is left behind by a closed window or a lost ssh connection.
 - [ ] E70.F03 (W59-S03) As a user, I want `/etc/net.conf` on the root to set the cards' addresses and DNS servers (BUG-0314), so that a PC keeps the address I gave it.
 - [ ] E70.F04 (W59-S04) As a porter, I want the small answers of BUG-0329 that take little, so that sockets and seccomp answer as on Linux.

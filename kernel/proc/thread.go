@@ -71,6 +71,7 @@ type Thread struct {
 	lastRes atomic.Int64
 	recent  [recentCalls]atomic.Int64 // the last calls, nr<<48 | result's low 48 bits (dump.go)
 	recentN atomic.Uint64
+	woken   bool         // the call in flight ended for a wake-up (takeSignal; its own goroutine's)
 	timed   timedCall    // restart.go: the call in flight waits for a time; only its own
 	again   timedCall    // goroutine touches these. again: that call, about to run once more
 	slackNs atomic.Int64 // prctl's timer slack, 0: the default (timerslack.go, W45-S03)

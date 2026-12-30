@@ -14,6 +14,12 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W59-S01: a wait nobody meant to end
+Did:       a call woken for a signal that another thread took runs again (BUG-0283).
+Learned:   "No signal left" and "never woken" both answered `EINTR`. Only the first may start over: a seccomp filter's `EINTR` would have gone round for ever.
+Next:      W59-S02, sessions and their terminal.
+Links:     BUG-0283, WAVE-59-loose-ends.md
+
 ## 2026-12-30 — W58-S08: M58, ask Burrow
 Did:       `make man-demo-smoke`: `apropos`, `man 2 pledge` in st, its example cut out of the page, built with Burrow's gcc and killed where the page says. The guide MANUAL.md and the wave's docs.
 Surprise:  `remote-smoke` stopped answering, once. Fourteen runs beside other jobs brought it back, with a dump: a deadlock over a socket option that could stop every connection, there since W45 (BUG-0316).

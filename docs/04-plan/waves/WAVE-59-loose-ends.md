@@ -15,9 +15,10 @@ Design:
 - **The root's `net.conf` counts only where it says something.** Roots made until now carry the initrd's file, whose address is QEMU's; one that is the same as the initrd's is passed over, so no kept root changes its address by itself.
 - **A call runs again only when a signal woke it.** An `EINTR` that a seccomp filter answers, or `restart_syscall`'s, stays what it is.
 
-### [ ] W59-S01 A wait nobody meant to end (E70.F01, BUG-0283)
+### [x] W59-S01 A wait nobody meant to end (E70.F01, BUG-0283)
 - **What:** `finishLeavingReply` sets a call back to its `SYSCALL` when its thread was woken and no signal is left, also when the process is stopped at that moment.
 - **Proof:** a host test in which a second thread takes the signal, seen to fail; one with an `EINTR` of seccomp's, which stays; `TestStopSigchldAndWaitid` many times on a loaded machine.
+- **Done:** 2026-12-30. `takeSignal` says whether the thread had been woken, and `finishUnsignalled` (`kernel/proc/restart.go`) runs the call again. `TestStopSigchldAndWaitid` ran 21,600 times, 24 at once on 16 CPUs, without a failure; it had failed once or twice in 7,200.
 
 ### [ ] W59-S02 Sessions and their terminal (E70.F02, BUG-0328)
 - **What:** `TIOCSCTTY` with Linux's rules, a terminal by opening it, `SIGHUP` at the leader's end and when the other end closes, `SIGHUP` and `SIGCONT` for a stopped group that is left alone; `TIOCGSID` and `TIOCGPGRP` answer for the caller's terminal only.

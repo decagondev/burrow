@@ -105,5 +105,36 @@ func (t *Thread) restartFor(r *Regs, nr int64, sig int, act sigaction) {
 	}
 }
 
+// finishUnsignalled ends call nr for finishLeavingReply when no signal is
+// left for t: true when res is still to be sent. A call that ended because
+// a signal woke t runs again, as Linux restarts it (BUG-0283: another
+// thread had taken the signal, and the program saw EINTR); an EINTR of its
+// own (a seccomp filter's, restart_syscall's) is the answer. In a stopped
+// process the thread waits for SIGCONT first (W35-S01).
+func (t *Thread) finishUnsignalled(res int64, nr uint64) bool {
+	again := t.woken && res == -int64(syscall.EINTR) && nr != sysRtSigreturn
+	if !again && !t.p.isStopped() {
+		return true
+	}
+	var r Regs
+	if t.p.sys.nu.Regs(t.nt, &r, false) != nil {
+		return true
+	}
+	r.RAX = uint64(res)
+	if again {
+		t.interrupted(&r, res, nr)
+		t.restartFor(&r, int64(nr), 0, sigaction{})
+	}
+	if t.holdStopped(r) {
+		return false
+	}
+	if !again {
+		return true
+	}
+	t.resume(&r)
+	t.p.sys.nu.Reply(t.nt, int64(r.RAX))
+	return false
+}
+
 // negErrno is -e as a register holds it.
 func negErrno(e int64) uint64 { return uint64(-e) }

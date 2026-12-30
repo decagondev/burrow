@@ -151,3 +151,18 @@ func MmapAnon(m *Mem) func(hint, n uint64) int64 {
 		return va
 	}
 }
+
+// WokenForNothing leaves p's main thread as a signal does that another
+// thread took first: its blocking call ends, nothing is pending (BUG-0283).
+func (p *Process) WokenForNothing() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.main.wakeLocked()
+}
+
+// StopOnly puts p in a group stop that no thread has seen yet.
+func (p *Process) StopOnly() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stopped, p.contCh, p.stopSig = true, make(chan struct{}), sigSTOP
+}

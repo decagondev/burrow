@@ -56,13 +56,6 @@ flowchart LR
 - Root cause: not known. 86Box, Xorg, dwm and the kernel share one CPU, so a sound buffer that runs dry is likely.
 - Next: record which of them runs when `/dev/dsp` runs dry. Whether W55 changed how often it happens was not measured.
 
-### BUG-0283: a blocking call may answer EINTR where Linux restarts it
-- Found: 2026-12-23, W55-S04, by running the host test `TestStopSigchldAndWaitid` 7,200 times on a loaded machine: `waitid` returned `EINTR` once or twice although `SIGCHLD`'s handler has `SA_RESTART`.
-- Severity: minor (seen only on the host under heavy load; a program that takes `EINTR` as an error could stop).
-- Symptom: a wait is woken for a signal, and when the call finishes no signal is left to deliver.
-- Root cause: `finishLeavingReply` (`kernel/proc/signal.go`) answers the call's `EINTR` as it is when `takeSignal` finds nothing. Linux restarts the call then. Which path takes the signal first is not known.
-- Next: restart the call there as `interrupted` does, for the calls Linux restarts. It touches every blocking call, so it wants its own slice.
-
 ### BUG-0253: Firefox's content processes in a container are not in user namespaces of their own (open)
 - Found: 2026-12-21, W52-S06's Firefox smoke: of Firefox ESR's 12 content processes in burrow's keep-id Alpine container, all ran under seccomp (`Seccomp: 2`) and none had a `/proc/<pid>/ns/user` other than the main process's, though Firefox's Linux sandbox puts them in user, pid and network namespaces of their own where it can. They did unshare their mount namespace and pivot (BUG-0252 shows it).
 - Severity: minor (the content processes are still under seccomp-bpf and the container's own namespaces; Firefox ran without any `MOZ_DISABLE_*` fallback).
@@ -947,6 +940,13 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0283: a blocking call answered EINTR where Linux restarts it
+- **Found:** 2026-12-23, W55-S04, by running the host test `TestStopSigchldAndWaitid` 7,200 times on a loaded machine: `waitid` returned `EINTR` once or twice although `SIGCHLD`'s handler has `SA_RESTART`.
+- **Severity:** minor (seen only on the host under heavy load; a program that takes `EINTR` as an error could stop).
+- **Cause:** a signal for the process wakes one thread, and whichever thread next leaves the kernel takes it. The woken one then found no signal and answered its call's `EINTR` as it was. A reader stopped by `SIGTTIN` had the same when another thread took the signal.
+- **Fix:** W59-S01: `takeSignal` notes that the thread had been woken, and `finishUnsignalled` (`kernel/proc/restart.go`) sets such a call back to its `SYSCALL`, after `SIGCONT` in a stopped process. An `EINTR` that no wake-up caused (a seccomp filter's, `restart_syscall`'s) stays.
+- **Regression:** `TestBUG0283StolenSignalRunsTheCallAgain`, `TestBUG0283StolenSignalWhileStopped`, `TestBUG0283OwnEINTRStays`; `TestStopSigchldAndWaitid` 21,600 times with 24 at once, clean.
 
 ### BUG-0330: java-demo-smoke closed the window before it looked at it
 - **Found:** 2026-12-30, W58's suite on four CPUs: `javademo: done`, then a wait for the green window until the job was stopped.

@@ -191,18 +191,20 @@ func (t *Thread) deliverableLocked() bool {
 	return (t.pending|t.p.pending)&^(t.sigMask&^unblockable) != 0
 }
 
-// takeSignal removes the lowest signal t can take, its own first (0 if none).
+// takeSignal removes the lowest signal t can take, its own first (0 if
+// none), and notes in t.woken whether a signal had woken t.
 func (t *Thread) takeSignal() (int, sigaction, sigInfo) {
 	p := t.p
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	t.woken = false
 	defer func() { // nothing left: blocking calls may block again, also one that
 		if t.exited || t.deliverableLocked() { // runs again after this signal (BUG-0319: it gave EINTR)
 			return
 		}
 		select {
 		case <-t.sigWake:
-			t.sigWake = make(chan struct{})
+			t.sigWake, t.woken = make(chan struct{}), true
 		default:
 		}
 	}()
@@ -283,16 +285,7 @@ func (t *Thread) finishLeavingReply(res int64, nr uint64) bool {
 				return false
 			}
 		}
-		if p.isStopped() { // W35-S01: the answer waits for SIGCONT
-			var r Regs
-			if s.nu.Regs(t.nt, &r, false) == nil {
-				r.RAX = uint64(res)
-				if t.holdStopped(r) {
-					return false
-				}
-			}
-		}
-		return true
+		return t.finishUnsignalled(res, nr)
 	}
 	var r Regs
 	if err := s.nu.Regs(t.nt, &r, false); err != nil {

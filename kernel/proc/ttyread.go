@@ -73,6 +73,9 @@ func (t *Thread) background(term *tty.TTY, sig int) int64 {
 		return -int64(syscall.EIO)
 	}
 	s.KillGroup(pgid, sig)
+	p.mu.Lock()
+	t.wakeLocked() // the access runs again whichever thread takes the signal (BUG-0283)
+	p.mu.Unlock()
 	return -int64(syscall.EINTR)
 }
 
