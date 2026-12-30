@@ -21,8 +21,9 @@ Also:      the other 130 pages of section 2 had their second reader: 82 needed a
 Surprise:  `futex(FUTEX_REQUEUE)` with a count of -1 stopped the machine, and any program could do it. Twenty waves of ports had never tried.
 Learned:   A page that says when a call fails is a list of tests nobody has written yet.
            The parallel suite kills a job that hangs before the job writes its own dump. Run it alone with a short limit to get one.
+Suite:     `make ACCEL=kvm FULL=1 test-par` on the test machine: 268 of 270 jobs in 260 min. The two others were the tests' own faults (`go-kernel-tests`: a test that did not give init the time to wait; `java-demo-smoke`: BUG-0330), and passed with those fixed.
 Next:      the owner chooses.
-Links:     BUG-0315, BUG-0316, BUG-0317, BUG-0318, BUG-0319, BUG-0320, BUG-0321, BUG-0322, BUG-0323, BUG-0324, BUG-0325, BUG-0326, BUG-0327, BUG-0328, BUG-0329, WAVE-58-manual.md
+Links:     BUG-0315, BUG-0316, BUG-0317, BUG-0318, BUG-0319, BUG-0320, BUG-0321, BUG-0322, BUG-0323, BUG-0324, BUG-0325, BUG-0326, BUG-0327, BUG-0328, BUG-0329, BUG-0330, WAVE-58-manual.md
 
 ## 2026-12-30 — W58-S07: the programs' pages
 Did:       1,069 pages of other people's, on the disk of the program each belongs to; `make man-pages`, and a root disk that refuses a program without a page.
