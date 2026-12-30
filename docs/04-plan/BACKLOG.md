@@ -439,7 +439,7 @@ Why: measured 2026-12-10 under KVM, about 90% of a small file's time on ext2 is 
 - Later: a journal (E31.F03) · delayed allocation of file blocks · FAT's metadata the same way (E33's Later).
 
 ## E47 Burrow's manual: man pages for Burrow
-*Exit: `man` works on the console and in st, every page reads as Burrow's (no stray mention of Linux), every system call the kernel serves has a section 2 page saying what Burrow does, and each page credits the text it was adapted from.* [W58, after W57 (the owner, 2026-12-29); first asked for on 2026-12-12; about 8-10 slices, one wave]
+*Exit: `man` works on the console and in st, every page reads as Burrow's (no stray mention of Linux), every system call the kernel serves has a section 2 page saying what Burrow does, and each page credits the text it was adapted from.* [W58: `docs/04-plan/waves/WAVE-58-manual.md`, eight slices; after W57 (the owner, 2026-12-29); first asked for on 2026-12-12]
 
 Why: Burrow ships Linux programs and serves Linux's system calls, but where it differs (its own flags and errors, `pledge`, `unveil`, the NAT call, `/dev/audit`, svc, jails, kargs) nothing on the system says so; Linux's pages describe Linux. The licences of the Linux man-pages project, GNU's pages and the ports' own pages allow changed copies if the copyright and permission notices stay and the page says it was changed.
 

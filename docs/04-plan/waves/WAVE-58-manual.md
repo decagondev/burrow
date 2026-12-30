@@ -1,0 +1,60 @@
+# W58 Burrow's manual  (M58)  — status: planned (2026-12-30)
+
+Goal: `man` answers on Burrow, about Burrow. Every system call the kernel serves has a page that says what Burrow does, every program we ship has its page, and a check fails when either is missing. It takes E47 from the backlog.
+
+Why now (the owner, 2026-12-29): agreed as the wave after ext4; first asked for on 2026-12-12. Burrow serves Linux's calls but differs in places, and it has calls, devices, files and commands of its own. Nothing on the system says so.
+
+Where we start (read and counted 2026-12-30):
+- **No `man` and no pager.** busybox's `man` and `less` are off, and no build script keeps a manual page (`scripts/gcc.sh` deletes GCC's).
+- **269 system calls** in `kernel/proc`'s two tables. They share about 180 pages, as `stat`, `lstat` and `fstat` share one. Linux's man-pages 6.21 has 173 of those pages. It has none for io_uring's three calls, nor of course for Burrow's own (`0x4010` pledge, `0x4011` unveil, `0x4012` NAT).
+- **`POSIX_COVERAGE.md` says what each call does**, with its deviations, in 166 rows. It has fallen behind: twelve served calls are missing (ten of the `xattr` family, `openat2`, `fchmodat2`), and the three own calls have no number there.
+- **The programs' own pages** are in the sources we already download: 108 in coreutils, 163 in util-linux, 15 in GCC, 26 in binutils. git's are built with asciidoc and podman's from Markdown (506 files), so those need another way in.
+- **They hardly mention Linux:** no line in bash, grep, tmux, strace or neovim, 16 in coreutils, 132 in git, 306 in util-linux (of which we ship a few programs).
+- **mandoc 1.14.6** (ISC) is one C program for `man`, `apropos`, `whatis` and `makewhatis`; it needs zlib, reads both `man` and `mdoc` pages, and expects `less`.
+
+Design:
+- **Section 2 is Burrow's own text**, not Linux's pages edited. Linux's 173 pages carry nine licences and much history of Linux versions, and cutting that out of each is more work than a short page that says what Burrow does. Facts come from the kernel's code, its tests and `POSIX_COVERAGE.md`. A page that does take text from elsewhere keeps that text's notice and names it in its colophon.
+- **Other people's pages keep their words.** We set the header and footer, and add "BURROW NOTES" where Burrow differs and a colophon that names the original, its version and licence, and what we changed. We do not swap "Linux" for "Burrow" inside someone's sentence: it would often be false. The lint's allowlist takes those lines, each with its reason.
+- **One source for each fact.** Section 2 lives in `docs/man/man2/*.2`, in `mdoc`. Sections 4, 5, 7 and 8 are made from the guides by a script where a guide exists, and written in `docs/man` where none does.
+- **The check is the point.** `make man-lint`, in `make test-unit`, compares the kernel's tables with the pages, both ways: a call without a page fails, and so does a page for a call that is gone.
+- **Built on the host.** Pages and their database (`mandoc.db`) are made with the image, so nothing is indexed at boot.
+
+### [ ] W58-S01 `man` (E47.F01)
+- **What:** mandoc and `less` static for musl (`scripts/man.sh`, `make man`), `man`, `apropos`, `whatis` and `makewhatis` on the ext2 and ext4 roots with `/etc/man.conf`; the database made on the host; pages in colour and bold on the console and in st, and the width taken from the terminal. First pages: `burrow(7)` and `pledge(2)`, to settle how a page looks.
+- **Proof:** `make man-smoke`: `man 2 pledge` paged, searched and left with `q`; `man | cat`; `apropos`; a page that is not there; a screen check in st.
+
+### [ ] W58-S02 The check and the skeletons (E47.F03, F05)
+- **What:** `scripts/man-tables.py` reads the calls from the kernel's tables, as `audit-tables.py` does, and writes a skeleton for a call without a page: name, number, prototype, the coverage row as a comment. `make man-lint`: each call has a page and each page a call, `mandoc -T lint` is clean, "Linux" only where the allowlist says why, cross references lead somewhere. Calls still to be written stand in a list that may only shrink. `POSIX_COVERAGE.md` gets its missing rows and joins the check.
+- **Proof:** the lint fails on a call taken out of the pages, a page for no call, a dead reference and a stray "Linux".
+
+### [ ] W58-S03 Section 2: files (E47.F03)
+- **What:** opening, reading, writing, names, directories, links, attributes, mounts, `*at` calls, pipes, `poll`, `epoll`, `inotify`, asynchronous I/O and io_uring. Each page: synopsis, what it does here, flags served, errors, how Burrow differs, since which wave.
+- **How a page is checked:** flags and errors are read from the handler, not from memory. Where the code and `POSIX_COVERAGE.md` disagree, the code is run, and what is wrong is mended.
+
+### [ ] W58-S04 Section 2: processes, memory and signals (E47.F03)
+- **What:** fork to exit, threads and futexes, `mmap` and its family, signals, timers and clocks, scheduling, limits, ids and capabilities.
+
+### [ ] W58-S05 Section 2: sockets, containers and safety; the list is empty (E47.F03)
+- **What:** sockets, System V and POSIX messages, namespaces, seccomp, Landlock, ptrace, and Burrow's own calls. The list of calls still to write is empty, and is removed.
+- **Proof:** `make man-lint` without a list; twenty pages picked at random read against the code once more.
+
+### [ ] W58-S06 Burrow's own pieces: sections 4, 5, 7 and 8 (E47.F04)
+- **What:** a script turns marked parts of `docs/06-guides` into pages: `audit(7)`, `jails(7)`, `sandboxing(7)`, `networking(7)`, `containers(7)`. Written by hand: `svc(8)`, `jail(8)`, `auditctl(8)`, `burrow-oci(8)`, the console's commands and kargs, `/etc/net.conf` and the other files under `/etc`, `/dev/fb0`, `/dev/audit`, `/dev/lattrace`.
+- **The check grows:** every program of our own on the root and every device the kernel registers has a page.
+
+### [ ] W58-S07 The programs' pages (E47.F02)
+- **What:** each port's script keeps its pages, and `scripts/man-brand.py` sets the header and footer and adds the notes and the colophon: bash, GNU's tools, the util-linux programs we ship, GCC and binutils, gdb, strace, tmux, neovim, st and dwm. git's pages come from its own prebuilt archive, and podman's are turned from Markdown on the host. busybox has one page for all its applets, made from its own usage texts. The pages go on the disk of the program they belong to, and `man` looks there.
+- **Proof:** every program in `/bin` and `/usr/bin` of the roots has a page or a line that says why not; `make sizes` and the images' growth written down.
+
+### [ ] W58-S08 M58
+- **What:** the demo; an HTML copy on the docs site if mandoc's output fits the site's build without much work; ARCHITECTURE.md §7.43, `docs/06-guides/MANUAL.md` (how to write a page), PORTING.md (a port brings its pages), the full suite, the wave's docs.
+
+Exit: **M58 demo — ask Burrow.** `make man-demo-smoke`: in st on dwm a user looks for a word with `apropos`, reads `man 2 pledge`, types in the page's example, builds it with Burrow's gcc, and it does what the page says; then `man 8 svc` on the console. `make man-lint` finds a page for each of the kernel's calls.
+
+Not in this wave: section 3 (the C library's functions; musl has no pages), translations, `info`, editing GNU's texts, pages for programs inside Alpine's containers.
+
+Risks:
+- **It is mostly writing.** About 180 pages in S03-S05. A dull page that is right beats a full one that guesses. If a slice runs long it is cut in two; the list that may only shrink keeps count.
+- **A page can be wrong with confidence.** Hence flags and errors from the code, and examples that are compiled. Reading 269 handlers will turn up bugs: small ones are fixed as BUG-NNNN, big ones go to the backlog.
+- **Licences.** gdb's pages are under GNU's Free Documentation License, others under the GPL or short permission notices of their own. Each source's terms are read in S07 before its pages ship, and a page whose terms we cannot keep is left out and listed.
+- **It can stop early.** After S02 there is a `man` and a check; after S05 the calls are complete. Both are clean ends.

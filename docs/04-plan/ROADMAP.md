@@ -62,7 +62,7 @@
 | M55 | Fewer requests | first touches of anonymous memory, and the futex calls that wait for nothing, answered without the Go kernel; ripgrep's build in 220 s on four CPUs, from 279 s (done 2026-12-23, E69; `waves/WAVE-55-fewer-requests.md`) | W55 |
 | M56 | Everyday pieces | a letter typed on a German keyboard, with an emoji, saved to an exFAT stick and printed to a network printer, while the desktop is watched over RDP through WireGuard, in `make everyday-demo-smoke`; NTFS read (done 2026-12-29; E65, E61, E62, E66, E57; `waves/WAVE-56-everyday-pieces.md`) | W56 |
 | M57 | A Linux disk, and a pulled plug | ext3 and ext4 read and written, checksums and Linux's journal; Burrow boots from an ext4 root, loses its power in the middle of a build, and boots again without `e2fsck`; then Linux writes to the same disk and Burrow replays its journal, in `make ext4-demo-smoke` (done 2026-12-29; E31; `waves/WAVE-57-ext4.md`) | W57 |
-| M58 | Burrow's manual | `man` on the console and in st, a page for every system call the kernel serves, checked against its tables (E47; planned when W57 ends) | W58 |
+| M58 | Burrow's manual | `man` on the console and in st, a page for every system call the kernel serves, checked against its tables (E47) | W58 |
 
 ```mermaid
 flowchart TB
