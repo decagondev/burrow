@@ -15,11 +15,10 @@ is the computer itself.
 A card asks the network for its address by DHCP.
 Only
 .Li eth0
-does not, unless the image was made with the word
-.Li net=dhcp
-or a line in
+does not in an image for QEMU: its address is the one QEMU's network wants.
+A line in
 .Xr net.conf 5
-for it: its address is the one QEMU's network wants.
+gives a card a fixed address, or DHCP, from the next start on.
 A card or a phone plugged in by USB joins when it comes and leaves when it is
 pulled out; a card in the computer is preferred while it has a link.
 .Pp
@@ -35,7 +34,10 @@ Programs look in
 .Pa /etc/hosts
 and then ask the servers in
 .Pa /etc/resolv.conf ,
-which the kernel writes after DHCP.
+which the kernel writes after DHCP or from the
+.Li dns
+lines of
+.Xr net.conf 5 .
 .Ss Programs
 .Bl -tag -width "curl, wget" -compact
 .It Ic ping , nslookup

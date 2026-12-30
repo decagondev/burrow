@@ -25,9 +25,10 @@ Design:
 - **Proof:** host tests for each; `user/sessiontest` with the same answers on the host's Linux and on Burrow; the smokes that live on terminals (ssh, tmux, st, podman, bash).
 - **Done:** 2026-12-30. `kernel/tty/session.go`, `kernel/proc/session.go`; `user/sessiontest` answers the same on Linux and on Burrow. The smokes that live on terminals pass on 4 CPUs and on 1.
 
-### [ ] W59-S03 The address on the disk (E70.F03, BUG-0314)
-- **What:** the root's `/etc/net.conf` is read when the root is mounted and the cards that it changes get their new settings; `dns` lines of a fixed address go into `/etc/resolv.conf`; `net=dhcp` in the kargs still wins.
+### [x] W59-S03 The address on the disk (E70.F03, BUG-0314)
+- **What:** the root's `/etc/net.conf` is read when the root is mounted and the cards that it changes get their new settings; `dns` lines of a fixed address go into `/etc/resolv.conf`; the cards that the file does not name keep the image's settings, `net=dhcp` among them.
 - **Proof:** `make netconf-smoke`: an address written on Burrow is there after the next start, and names are looked up at the server the file names.
+- **Done:** 2026-12-30. `kernel/netstack/rootconf.go`, `kernel/cmd/kernel/netroot.go`; `make netconf-smoke` writes the file on Burrow and starts the same root twice more. Changed from the plan: the file wins over `net=dhcp` for the cards it names, since a file somebody wrote on the disk says more than how the image was made.
 
 ### [ ] W59-S04 Small answers (E70.F04, BUG-0329)
 - **What:** those of BUG-0329 that take little: root's `SCM_CREDENTIALS`, `bind` with `AF_UNSPEC`, the thread number of `SECCOMP_FILTER_FLAG_TSYNC` in a pid namespace. The rest stays listed.

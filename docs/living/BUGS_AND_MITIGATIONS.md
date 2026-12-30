@@ -37,12 +37,6 @@ flowchart LR
 - **Symptom:** `SCM_CREDENTIALS` gives the sender's own ids even if root names another's; control messages of another level are passed over on AF_UNIX sockets; `IP_PKTINFO` is not taken when sending; a connected AF_UNIX datagram socket hears only its peer; `MSG_PEEK` does not show descriptors; an AF_INET `bind` with `AF_UNSPEC` is refused; the thread number that `SECCOMP_FILTER_FLAG_TSYNC` answers is not the pid namespace's; one receive gives at most 1 MiB, also with `MSG_WAITALL`; `PTRACE_PEEKDATA` reads `PROT_NONE` memory not at all.
 - **Next:** one at a time, when something wants it. The pages say the ones a program could meet.
 
-### BUG-0314: `/etc/net.conf` on the root is never read (open)
-- **Found:** 2026-12-30, W58-S06, by a reader of `net.conf(5)` with the code beside it.
-- **Symptom:** the kernel starts the network before it mounts the root, so it reads the initrd's copy. Changing the file on the disk does nothing, now or at the next start, and a real PC cannot be given a fixed address that lasts. `dns` lines are also not used with a fixed address: only a lease writes `/etc/resolv.conf`.
-- **Workaround:** `net=dhcp` when the image is made, or `ip` after each start. The page says so under BUGS.
-- **Next:** read the root's file once it is mounted and give the cards new addresses if it asks for others. The roots `mkroot.py` makes carry the initrd's file, whose 10.0.2.15 would then undo an image made for DHCP, so they must stop doing that first.
-
 ### BUG-0284: 86Box's Sound Blaster tones sometimes break up on one CPU
 - Found: 2026-12-23, W55-S04's suite (`86box-smoke`, one CPU). Older than W55: the DEVLOG has it failing alone on 4, 10, 11 and 12 December, each time put down to load.
 - Severity: minor (a short break in an emulator's sound).
@@ -934,6 +928,13 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0314: `/etc/net.conf` on the root was never read
+- **Found:** 2026-12-30, W58-S06, by a reader of `net.conf(5)` with the code beside it.
+- **Severity:** minor. A real PC could not be given a fixed address that lasts, and `dns` lines were not used with a fixed address.
+- **Cause:** the kernel starts the network before it mounts the root, so it read the initrd's copy only.
+- **Fix:** W59-S03: once the root is mounted, `kernel/cmd/kernel/netroot.go` reads its file and gives new settings to the cards it names; it wins over `net=dhcp` for those. A file that says what the initrd's says is passed over, so a root made before this keeps the address it had, and `mkroot.py` now writes one of comments only. `dns` lines of a fixed address go into `/etc/resolv.conf`.
+- **Regression:** `TestBUG0314RootConfigs`; `make netconf-smoke` (three starts of one root).
 
 ### BUG-0328: the end of a session's leader sent no SIGHUP
 - **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.

@@ -1,0 +1,5 @@
+eth0 dhcp 10.0.2.15/24
+login:
+first: inet 10.0.2.15/24
+lines: 0
+written

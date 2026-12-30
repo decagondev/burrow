@@ -1,0 +1,24 @@
+# W59-S03, BUG-0314: the root's /etc/net.conf, first boot. The image asks
+# for DHCP (kargs net=dhcp) and the new root's file says nothing, so the
+# card has the server's address; root then writes a fixed one.
+wait login: 
+type root
+key ret
+wait Password:
+type root
+key ret
+wait # 
+type ip -4 addr show eth0 | grep -o 'inet [0-9./]*' | sed 's/^/first: /'
+key ret
+wait first: inet 10.0.2.15/24
+type grep -v '^#' /etc/net.conf | wc -l | sed 's/^/lines: /'
+key ret
+wait lines: 0
+type printf 'address 10.0.2.77/24\ngateway 10.0.2.2\ndns 10.0.2.99\ndns 10.0.2.3\n' > /etc/net.conf && echo wri''tten
+key ret
+wait written
+type exit
+key ret
+wait burrow> 
+type poweroff
+key ret

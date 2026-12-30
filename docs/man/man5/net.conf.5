@@ -8,8 +8,11 @@
 .Sh DESCRIPTION
 The kernel reads
 .Pa /etc/net.conf
-when it starts, before there is a disk: the file is the one that was put beside
-the kernel when the image was made; see BUGS.
+when it starts and gives the cards the file names their addresses, before any
+program runs.
+Cards that it does not name keep what the image was made with: DHCP on a real
+computer, QEMU's addresses in the images for QEMU.
+.Pp
 Each line is a setting and its value; what follows a
 .Sq #
 is a comment.
@@ -24,10 +27,13 @@ The card's IPv4 address and how many of its bits name the network.
 Where packets for other networks go.
 It must be in the card's own.
 .It Li dns Ar a.b.c.d
-A server of names, for when
-.Li dhcp
-gets no answer.
+A server of names, written to
+.Pa /etc/resolv.conf
+at each start.
 There may be several.
+With
+.Li dhcp
+they are for when nobody answers.
 .It Li dhcp
 Ask the network for all of these.
 What the file says is used if nobody answers.
@@ -43,23 +49,28 @@ or
 .Li dhcp ;
 the other lines alone are not enough.
 .Pp
-Any card but
+The image has such a file too, beside the kernel.
+In QEMU's it says that
 .Li eth0
-that the file does not name asks by DHCP.
-.Li eth0
-is 10.0.2.15 with the gateway 10.0.2.2, as QEMU's network wants it, unless the
-file or the word
+is 10.0.2.15 with the gateway 10.0.2.2, as QEMU's network wants it; the word
 .Li net=dhcp
 of
 .Xr kargs 7
-says otherwise.
-So it is if a line is wrong too: then the whole file is ignored, and the
-kernel's log says which line.
+has every card ask by DHCP instead, and any card but
+.Li eth0
+does so in any case.
+What the disk's file says about a card counts more than both.
+.Pp
+If a line is wrong the whole file is ignored, and the kernel's log says which
+line.
+It is also passed over if all it says is what the image's says already.
 .Sh FILES
 .Bl -tag -width /etc/resolv.conf -compact
 .It Pa /etc/net.conf
 .It Pa /etc/resolv.conf
-the servers of names in use, written by the kernel after DHCP
+the servers of names in use, written by the kernel after DHCP and from
+.Li dns
+lines
 .El
 .Sh EXAMPLES
 A fixed address, and DHCP on a second card:
@@ -73,15 +84,10 @@ eth1 dhcp
 .Xr kargs 7 ,
 .Xr networking 7
 .Sh HISTORY
-In Burrow since W17.
+In Burrow since W17, read from the disk since W59.
 .Sh BUGS
-Changing the file on a running Burrow has no effect, at the next start either.
+Changing the file has no effect until the next start.
 .Ic ip
 sets an address until then.
-.Pp
-With a fixed address the
-.Li dns
-lines are not used; write
-.Pa /etc/resolv.conf .
 .Pp
 Only IPv4 can be set.

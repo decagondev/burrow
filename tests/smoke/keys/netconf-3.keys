@@ -1,0 +1,17 @@
+# W59-S03, third boot: a wrong line is a warning, and the image's settings
+# hold.
+wait login: 
+type root
+key ret
+wait Password:
+type root
+key ret
+wait # 
+type ip -4 addr show eth0 | grep -o 'inet [0-9./]*' | sed 's/^/third: /'
+key ret
+wait third: inet 10.0.2.15/24
+type exit
+key ret
+wait burrow> 
+type poweroff
+key ret

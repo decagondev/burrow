@@ -14,6 +14,12 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W59-S03: the address on the disk
+Did:       the root's `/etc/net.conf` is read when the root is mounted, and a fixed address has its name servers (BUG-0314). `make netconf-smoke`.
+Learned:   Every root made until now has a copy of the initrd's file, with QEMU's address in it. Reading it as it stands would have taken the network from every image made for DHCP; one that says the same as the initrd's says nothing.
+Next:      W59-S04, small answers.
+Links:     BUG-0314, WAVE-59-loose-ends.md
+
 ## 2026-12-30 — W59-S02: a terminal knows its session
 Did:       `TIOCSCTTY` with its rules, a terminal by opening it, `SIGHUP` at the leader's end and when the other end closes, `SIGHUP` and `SIGCONT` for a stopped group left alone (BUG-0328).
 Surprise:  `user/sessiontest` hung at first, on Linux too: its jobs held the pipe whose end the leader waited for.

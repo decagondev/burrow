@@ -160,8 +160,23 @@ def crypt(password):
     return out.stdout.strip()
 
 
+# W59-S03, BUG-0314: the root's net.conf is read once the root is mounted.
+# It says nothing until the owner does: the initrd's addresses, QEMU's,
+# would undo an image made for DHCP.
+NET_CONF = '''# net.conf - this machine's network cards; see net.conf(5).
+# The kernel reads it when it starts. Until a line says otherwise the image's
+# own settings hold (DHCP on a real PC). A fixed address:
+#
+#address 192.168.1.20/24
+#gateway 192.168.1.1
+#dns     192.168.1.1
+'''
+
+
 def etc_files(etc_src, etc, player=False):
     shutil.copytree(etc_src, etc, dirs_exist_ok=True)
+    with open(os.path.join(etc, 'net.conf'), 'w') as f:  # W59-S03: the root's own, not the initrd's
+        f.write(NET_CONF)
     with open(os.path.join(etc, 'passwd'), 'w') as f:
         for name, uid, gid, _, home in USERS:
             f.write('%s:x:%d:%d:%s:%s:/bin/sh\n' % (name, uid, gid, name, home))

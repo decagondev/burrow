@@ -1,0 +1,10 @@
+eth0 dhcp 10.0.2.15/24
+[net] INFO: the root's /etc/net.conf
+[net] INFO: eth0 10.0.2.77/24, gateway 10.0.2.2
+10.0.2.2 answers ping
+login:
+second: inet 10.0.2.77/24
+nameserver 10.0.2.99
+nameserver 10.0.2.3
+the gateway answers
+spoilt

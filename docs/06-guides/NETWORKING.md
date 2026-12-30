@@ -15,7 +15,7 @@ make run-net            # the workbench in a QEMU window, on QEMU's user network
 
 ## Addresses
 
-QEMU's user network is a private, fixed one, and Burrow's addresses come from `/etc/net.conf` on the initrd:
+QEMU's user network is a private, fixed one, and Burrow's addresses come from `/etc/net.conf` on the initrd, until the root disk's own file says otherwise ("A fixed address" below):
 
 | Address | What it is |
 |---|---|
@@ -66,7 +66,19 @@ Burrow also drives QEMU's virtio-net card (`drivers/virtionet`), and since W23-S
 
 The same driver drives the Intel 82574L (W28-S01), QEMU's `e1000e` and the card QEMU's `q35` machine has when no `-nic` says otherwise (`NIC=e1000e` on the run targets picks it on `pc`): it interrupts by MSI and logs `[e1000] INFO: eth0: 82574L, ...`. Every card the kernel finds gets the lowest free name, e1000-family cards first in PCI order, then virtio-net, so `eth0` stays the first card whatever is added after it.
 
-Addresses can come from DHCP: put `eth0 dhcp` in the initrd's `/etc/net.conf` (`initrd/etc/net.conf` before `make`; the root disk's copy is not read, BUG-0314; any `address`, `gateway` and `dns` lines stay as the fallback), or boot with the kargs word `net=dhcp` (`build/go-dev-dhcp.img` has it). The kernel asks before the stack starts, logs `[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease 24h0m0s from 10.0.2.2`, renews the lease halfway through over UDP, and `net` on the console shows it. Without an answer in about 8 s it uses the fixed addresses. QEMU's user network always gives 10.0.2.15, so on it DHCP changes nothing but the source of the numbers; `/etc/resolv.conf` is rewritten from the lease only when `/etc` is writable (an ext2 root).
+Addresses can come from DHCP: put `eth0 dhcp` in `/etc/net.conf` (on the root, or in `initrd/etc/net.conf` before `make`; any `address`, `gateway` and `dns` lines stay as the fallback), or boot with the kargs word `net=dhcp` (`build/go-dev-dhcp.img` has it). The kernel asks before the stack starts, logs `[net] INFO: eth0 dhcp 10.0.2.15/24 via 10.0.2.2, lease 24h0m0s from 10.0.2.2`, renews the lease halfway through over UDP, and `net` on the console shows it. Without an answer in about 8 s it uses the fixed addresses. QEMU's user network always gives 10.0.2.15, so on it DHCP changes nothing but the source of the numbers; `/etc/resolv.conf` is rewritten from the lease only when `/etc` is writable (an ext2 root).
+
+## A fixed address (W59-S03)
+
+The network starts before the disks are found, with the initrd's `/etc/net.conf`. Once the root is mounted the kernel reads the root's (`kernel/cmd/kernel/netroot.go`), before any program runs, and the cards it names join again with its settings:
+
+```text
+address 192.168.1.20/24
+gateway 192.168.1.1
+dns     192.168.1.1
+```
+
+Then restart. The file wins over the image's `net=dhcp`; its `dns` lines go into `/etc/resolv.conf` at each start. A new root's file has only comments and changes nothing. Roots made before W59 carry the initrd's lines: a file with the same settings as the initrd's is passed over, so none of them changes its address by itself. The log says `[net] INFO: the root's /etc/net.conf`, or which line is wrong. `make netconf-smoke` boots three times to check it; `net.conf(5)` has every setting.
 
 ## Tethering a phone (W42)
 

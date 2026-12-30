@@ -101,12 +101,14 @@ func pingGateway(l *klog.Logger, s *netstack.Stack, gw netip.Addr) {
 	l.Infof("%v answers ping in %d ms", gw, rtt.Milliseconds())
 }
 
-// netConfigs reads /etc/net.conf's cards, or uses QEMU's addresses for
+// netConfigs reads the cards of the initrd's /etc/net.conf (the root's
+// comes later, netroot.go), or uses QEMU's addresses for
 // eth0; the kargs word net=dhcp asks for DHCP on every card whatever the
 // file says.
 func (k *kernel) netConfigs(l *klog.Logger) netConfs {
 	c := netConfs{cards: map[string]netstack.Config{"eth0": defaultNet}}
 	if data, err := fs.ReadFile(k.fs, netConf); err == nil {
+		c.initrd = data
 		cs, err := netstack.ParseConfigs(bytes.NewReader(data))
 		if err != nil {
 			l.Warnf("%v; using %v", err, defaultNet.Addr)
@@ -159,14 +161,15 @@ func dhcp(l *klog.Logger, name string, nic netdev.Device, cfg netstack.Config) (
 	return cfg, &lease
 }
 
-// writeResolv puts the routing card's lease's DNS servers in
+// writeResolv puts the routing card's DNS servers (its lease's, or the
+// root's net.conf's) in
 // /etc/resolv.conf when /etc can be written (an ext2 root); the initrd's
 // stays otherwise. It reports whether the file was written.
-func (k *kernel) writeResolv(l *klog.Logger, name string, dns []netip.Addr) bool {
+func (k *kernel) writeResolv(l *klog.Logger, name string, dns []netip.Addr, leased bool) bool {
 	if len(dns) == 0 {
 		return false
 	}
-	if err := k.fs.WriteFile("etc/resolv.conf", []byte(dnsLines(name, dns))); err != nil {
+	if err := k.fs.WriteFile("etc/resolv.conf", []byte(dnsLines(name, dns, leased))); err != nil {
 		l.Infof("resolv.conf kept (%v)", err)
 		return false
 	}

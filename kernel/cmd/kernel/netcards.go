@@ -25,10 +25,13 @@ import (
 	"burrow/kernel/netstack"
 )
 
-// netConfs is net.conf's cards and whether the kargs said net=dhcp.
+// netConfs is the initrd's net.conf, its cards, whether the kargs said
+// net=dhcp, and the cards of the root's file (netroot.go).
 type netConfs struct {
+	initrd  []byte
 	cards   map[string]netstack.Config
 	dhcpAll bool
+	root    map[string]netstack.Config // guarded by netCards.mu
 }
 
 type netCards struct {
@@ -36,18 +39,25 @@ type netCards struct {
 	log    *klog.Logger
 	confs  netConfs
 	mu     sync.Mutex
-	held   map[string]netdev.Device // joined or joining, by name
-	route  string                   // the card the default route went through last
-	dnsSet string                   // what resolv.conf was last given
+	held   map[string]netdev.Device   // joined or joining, by name
+	used   map[string]netstack.Config // the settings each joined with
+	route  string                     // the card the default route went through last
+	dnsSet string                     // what resolv.conf was last given
 }
 
 func newNetCards(k *kernel, log *klog.Logger, confs netConfs) *netCards {
-	return &netCards{k: k, log: log, confs: confs, held: map[string]netdev.Device{}}
+	return &netCards{k: k, log: log, confs: confs, held: map[string]netdev.Device{}, used: map[string]netstack.Config{}}
 }
 
 // config is the settings for the card name.
 func (n *netCards) config(name string) netstack.Config {
-	cfg, ok := n.confs.cards[name]
+	n.mu.Lock()
+	cfg, ok := n.confs.root[name]
+	n.mu.Unlock()
+	if ok {
+		return cfg
+	}
+	cfg, ok = n.confs.cards[name]
 	if !ok {
 		cfg = netstack.Config{DHCP: true} // a card net.conf does not name asks a server
 	}
@@ -91,6 +101,9 @@ func (n *netCards) join(name string, dev netdev.Device, boot bool) {
 	n.mu.Unlock()
 	l := n.log.With("net")
 	cfg := n.config(name)
+	n.mu.Lock()
+	n.used[name] = cfg
+	n.mu.Unlock()
 	var lease *netstack.Lease
 	if cfg.DHCP {
 		cfg, lease = dhcp(l, name, dev, cfg)
@@ -109,6 +122,7 @@ func (n *netCards) join(name string, dev netdev.Device, boot bool) {
 		n.release(name, dev)
 		return
 	}
+	defer n.rejoin(name) // the root's net.conf may have come meanwhile
 	if cfg.Addr.IsValid() {
 		l.Infof("%s %v, gateway %v", name, cfg.Addr, cfg.Gateway)
 	}
@@ -150,12 +164,13 @@ func (n *netCards) changed(c netstack.Change) {
 // DNS servers into resolv.conf when a lease gave them.
 func (n *netCards) routing() {
 	name, cfg, leased, ok := n.k.net.Routing()
+	own := n.ownDNS(name)
 	l := n.log.With("net")
 	n.mu.Lock()
 	moved := name != n.route
 	n.route = name
 	dns := fmt.Sprint(cfg.DNS)
-	write := ok && leased && len(cfg.DNS) > 0 && dns != n.dnsSet
+	write := ok && (leased || own) && len(cfg.DNS) > 0 && dns != n.dnsSet
 	if write {
 		n.dnsSet = dns
 	}
@@ -166,23 +181,13 @@ func (n *netCards) routing() {
 	case moved:
 		l.Infof("no default route")
 	}
-	if write && !n.k.writeResolv(l, name, cfg.DNS) {
+	if write && !n.k.writeResolv(l, name, cfg.DNS, leased) {
 		n.mu.Lock()
 		if n.dnsSet == dns {
 			n.dnsSet = "" // not written: tried again at the next change, or when the root comes
 		}
 		n.mu.Unlock()
 	}
-}
-
-// rootMounted writes the routing card's DNS servers again (W42-S07): a
-// lease that came before the ext2 root (a USB stick is found after the
-// card that DHCP ran on) met only the initrd's read-only /etc.
-func (n *netCards) rootMounted() {
-	n.mu.Lock()
-	n.dnsSet = ""
-	n.mu.Unlock()
-	n.routing()
 }
 
 // cardLines are the hardware report's and `net`'s list of cards.
@@ -210,10 +215,14 @@ func cardLines(s *netstack.Stack) []string {
 	return out
 }
 
-// dnsLines is resolv.conf's text for dns.
-func dnsLines(name string, dns []netip.Addr) string {
+// dnsLines is resolv.conf's text for dns, from name's lease or net.conf.
+func dnsLines(name string, dns []netip.Addr, leased bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# from %s's DHCP lease (W23-S05, W42-S02)\n", name)
+	from := "/etc/net.conf's lines for " + name
+	if leased {
+		from = name + "'s DHCP lease"
+	}
+	fmt.Fprintf(&b, "# from %s\n", from)
 	for _, a := range slices.Clone(dns) {
 		fmt.Fprintf(&b, "nameserver %v\n", a)
 	}
