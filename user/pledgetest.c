@@ -56,6 +56,15 @@ static int stdio_open(void) {
     return __LINE__;
 }
 
+/* BUG-0297: stdio's first write to stdout asks whether it is a terminal */
+static int stdio_prints(void) {
+    NEED(freopen("/dev/null", "w", stdout) != NULL);
+    NEED(pledge("stdio", NULL) == 0);
+    NEED(printf("x\n") == 2 && fflush(stdout) == 0);
+    NEED(isatty(1) == 0);
+    return 0;
+}
+
 static int error_promise(void) {
     NEED(pledge("stdio error", NULL) == 0);
     NEED(open("/etc/passwd", O_RDONLY) == -1 && errno == ENOSYS);
@@ -219,6 +228,7 @@ int main(int argc, char **argv) {
     child("pledge-locks", pledge_locks_unveil, 0);
     child("pledge-unveil", pledge_keeps_unveil, 0);
     child("unveil-exec", unveil_dropped_at_exec, 0);
+    child("stdio-prints", stdio_prints, 0);
     printf("pledgetest: %s\n", failures ? "FAIL" : "ok");
     return failures != 0;
 }

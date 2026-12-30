@@ -399,6 +399,7 @@ pledgetest: unveil-lock ok
 pledgetest: pledge-locks ok
 pledgetest: pledge-unveil ok
 pledgetest: unveil-exec ok
+pledgetest: stdio-prints ok
 pledgetest: ok
 aslrtest: stack ok
 aslrtest: mmap ok

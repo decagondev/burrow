@@ -55,8 +55,14 @@ const (
 // ioctls every promise set allows (OpenBSD's always-allowed FIO* requests).
 var fioctls = []uint32{0x541B, 0x5421, 0x5451, 0x5450, 0x5452} // FIONREAD FIONBIO FIOCLEX FIONCLEX FIOASYNC
 
-// ttyIoctls are tty's: termios, the window size, the foreground group.
-var ttyIoctls = []uint32{0x5401, 0x5402, 0x5403, 0x5404, 0x5413, 0x5414, 0x540F, 0x5410, 0x540B}
+// askTTY only ask: isatty is TIOCGWINSZ in musl, which its stdio calls at
+// the first write to stdout, and TCGETS elsewhere, so stdio needs them
+// (BUG-0297). Changing a terminal stays tty's.
+var askTTY = []uint32{0x5413, 0x5401} // TIOCGWINSZ TCGETS
+
+// ttyIoctls are tty's: setting termios and the window size, the foreground
+// group.
+var ttyIoctls = []uint32{0x5402, 0x5403, 0x5404, 0x5414, 0x540F, 0x5410, 0x540B}
 
 // rule is a call whose arguments decide; block says how for a set (nil:
 // the call is not allowed at all).
@@ -115,6 +121,9 @@ func ioctlBlock(s Set) *block {
 	}
 	b := &block{}
 	for _, r := range fioctls {
+		b.allow(1, 0xFFFFFFFF, r)
+	}
+	for _, r := range askTTY {
 		b.allow(1, 0xFFFFFFFF, r)
 	}
 	if s&Tty != 0 {

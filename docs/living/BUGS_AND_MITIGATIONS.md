@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0297: a program pledged to `stdio` was killed at its first `printf`
+- **Found:** 2026-12-30, W58-S01: `man burrow | grep` died with `pledge: call 16 wants "tty"`. mandoc, once it knows it needs no pager, pledges `stdio rpath` and then writes.
+- **Cause:** `stdio` allowed no terminal request. musl's stdio asks for the window size at the first write to stdout, to see whether it is a terminal, and `isatty` asks the same way. `pledgetest` missed it: it turns buffering off and had printed before it pledged.
+- **Fix:** `stdio` allows the two requests that only ask, `TIOCGWINSZ` and `TCGETS` (`kernel/pledge/table.go`). Changing a terminal still wants `tty`.
+- Regression: `TestCompiledAnswers` (the BUG-0297 rows), `pledgetest`'s `stdio-prints` in `ports-smoke`, `man-smoke`.
+- Lesson: a sandbox table is only tested by programs that were not written to test it.
+
 ### BUG-0296: now and then a connection was refused by a server that was there
 - **Found:** 2026-12-30, W57-S08's full suite: in `alpine-programs-smoke` one of 318 packages failed with "Connection refused", though the mirror ran and never saw the request.
 - **Cause:** gVisor's stack draws the local port of each connection at random. When the peer closes first, as an HTTP/1.0 server does, the port is free at once, and the next draws may pick it again within milliseconds. QEMU's user network was not done with the old connection and answered the new one with a reset. A program that opened 24,000 connections in turn met it one to three times; a capture of the packets showed the same port each time, 1 to 6 ms after its last use.
