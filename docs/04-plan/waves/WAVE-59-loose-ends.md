@@ -30,9 +30,10 @@ Design:
 - **Proof:** `make netconf-smoke`: an address written on Burrow is there after the next start, and names are looked up at the server the file names.
 - **Done:** 2026-12-30. `kernel/netstack/rootconf.go`, `kernel/cmd/kernel/netroot.go`; `make netconf-smoke` writes the file on Burrow and starts the same root twice more. Changed from the plan: the file wins over `net=dhcp` for the cards it names, since a file somebody wrote on the disk says more than how the image was made.
 
-### [ ] W59-S04 Small answers (E70.F04, BUG-0329)
+### [x] W59-S04 Small answers (E70.F04, BUG-0329)
 - **What:** those of BUG-0329 that take little: root's `SCM_CREDENTIALS`, `bind` with `AF_UNSPEC`, the thread number of `SECCOMP_FILTER_FLAG_TSYNC` in a pid namespace. The rest stays listed.
 - **Proof:** host tests.
+- **Done:** 2026-12-30. `TestBUG0329ClaimedCredentials`, `TestBUG0329BindAnyFamily`, `TestBUG0329TsyncNamesItsOwnNumber`. Six smaller ones stay listed in BUG-0329.
 
 ### [ ] W59-S05 M59
 - **What:** the demo, the pages, ARCHITECTURE.md §7.44, the full suite, the wave's docs.

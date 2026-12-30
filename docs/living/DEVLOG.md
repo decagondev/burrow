@@ -14,6 +14,12 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W59-S04: small answers
+Did:       three of BUG-0329's: root's `SCM_CREDENTIALS`, `bind` with `AF_UNSPEC`, the thread number of `SECCOMP_FILTER_FLAG_TSYNC`.
+Learned:   A message that names nobody carries the sender's real ids, `SO_PEERCRED` the effective ones. Burrow had the effective ones in both.
+Next:      W59-S05, M59.
+Links:     BUG-0329, WAVE-59-loose-ends.md
+
 ## 2026-12-30 — W59-S03: the address on the disk
 Did:       the root's `/etc/net.conf` is read when the root is mounted, and a fixed address has its name servers (BUG-0314). `make netconf-smoke`.
 Learned:   Every root made until now has a copy of the initrd's file, with QEMU's address in it. Reading it as it stands would have taken the network from every image made for DHCP; one that says the same as the initrd's says nothing.

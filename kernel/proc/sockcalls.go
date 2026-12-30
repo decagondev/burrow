@@ -128,14 +128,14 @@ func (p *Process) socket(fd uint64) (*sockEnd, *file, int64) {
 	return s, f, 0
 }
 
-// sendBytes sends b, and fds with it, on fd with flags; EPIPE raises
+// sendBytes sends b, and fds with it, as who as says, on fd with flags; EPIPE raises
 // SIGPIPE unless MSG_NOSIGNAL. It owns fds.
-func (t *Thread) sendBytes(fd uint64, b []byte, fds []*file, flags uint64, toVA, toLen uint64) int64 {
+func (t *Thread) sendBytes(fd uint64, b []byte, fds []*file, as peerCred, flags uint64, toVA, toLen uint64) int64 {
 	s, f, e := t.p.socket(fd)
 	switch {
 	case e < 0:
 	case s.unpairedDgram(): // to a name (W23-S06)
-		return t.sendDgram(s, f, b, fds, flags, toVA, toLen)
+		return t.sendDgram(s, f, b, fds, as, flags, toVA, toLen)
 	case s.pair() == nil:
 		e = -int64(syscall.ENOTCONN)
 	case toVA != 0:
@@ -147,7 +147,7 @@ func (t *Thread) sendBytes(fd uint64, b []byte, fds []*file, flags uint64, toVA,
 	}
 	var n int
 	err := timed(s.sndTimeout(), t.cancel(), func(c <-chan struct{}) (err error) {
-		n, err = s.send(b, fds, t.p.peerCred(), f.flags&oNonblock == 0 && flags&msgDontwait == 0, c)
+		n, err = s.send(b, fds, as, f.flags&oNonblock == 0 && flags&msgDontwait == 0, c)
 		return err
 	})
 	if err == syscall.EPIPE && flags&msgNosignal == 0 {
@@ -161,7 +161,7 @@ func (t *Thread) sendBytes(fd uint64, b []byte, fds []*file, flags uint64, toVA,
 
 // sendDgram sends one datagram from the unconnected s to the address at
 // toVA, or to its default peer.
-func (t *Thread) sendDgram(s *sockEnd, f *file, b []byte, fds []*file, flags, toVA, toLen uint64) int64 {
+func (t *Thread) sendDgram(s *sockEnd, f *file, b []byte, fds []*file, as peerCred, flags, toVA, toLen uint64) int64 {
 	dst, e := t.p.dgramTarget(s, toVA, toLen)
 	if e < 0 {
 		unrefAll(fds)
@@ -169,7 +169,7 @@ func (t *Thread) sendDgram(s *sockEnd, f *file, b []byte, fds []*file, flags, to
 	}
 	var n int
 	err := timed(s.sndTimeout(), t.cancel(), func(c <-chan struct{}) (err error) {
-		n, err = s.sendTo(dst, b, fds, t.p.peerCred(), f.flags&oNonblock == 0 && flags&msgDontwait == 0, c)
+		n, err = s.sendTo(dst, b, fds, as, f.flags&oNonblock == 0 && flags&msgDontwait == 0, c)
 		return err
 	})
 	if err != nil {
@@ -226,7 +226,7 @@ func sysSendtoFn(t *Thread, a [6]uint64) (int64, bool) {
 		}
 		return ok(int64(n))
 	}
-	return ok(t.sendBytes(a[0], b, nil, a[3], a[4], a[5]))
+	return ok(t.sendBytes(a[0], b, nil, t.p.msgCred(), a[3], a[4], a[5]))
 }
 
 // recvfrom(fd, buf, len, flags, addr, addrlen *).

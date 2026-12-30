@@ -55,6 +55,26 @@ func (p *Process) inetAddr(family int, va, n uint64) (a tcpip.FullAddress, unspe
 	return a, false, 0
 }
 
+// anyAddr is the struct sockaddr at va of family AF_UNSPEC, which bind
+// takes on an AF_INET socket if its address is 0.0.0.0.
+func (p *Process) anyAddr(family int, va, n uint64) (a tcpip.FullAddress, e int64) {
+	if family != afInet {
+		return a, -int64(syscall.EAFNOSUPPORT)
+	}
+	if n < sockaddrInLen {
+		return a, -int64(syscall.EINVAL)
+	}
+	var b [sockaddrInLen]byte
+	if err := p.mem.CopyIn(va, b[:]); err != nil {
+		return a, errno(err)
+	}
+	if [4]byte(b[4:8]) != ([4]byte{}) {
+		return a, -int64(syscall.EAFNOSUPPORT)
+	}
+	a.Port = binary.BigEndian.Uint16(b[2:])
+	return a, 0
+}
+
 // inetSockaddr is a's struct sockaddr for a socket of family.
 func inetSockaddr(family int, a tcpip.FullAddress) []byte {
 	ip := a.Addr.AsSlice()

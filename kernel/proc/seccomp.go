@@ -92,9 +92,14 @@ func (t *Thread) setStrict() int64 {
 }
 
 // setFilter is SECCOMP_SET_MODE_FILTER with flags and the sock_fprog at va.
-func (t *Thread) setFilter(flags, va uint64) int64 {
+func (t *Thread) setFilter(flags, va uint64) (res int64) {
 	defer t.filterChanged() // W55-S03, after the lock (quickfutex.go)
 	p := t.p
+	defer func() {
+		if res > 0 { // TSYNC's thread that cannot follow, as the caller numbers it (BUG-0329)
+			res = int64(p.out(int(res)))
+		}
+	}()
 	if flags&^(secFlagTsync|secFlagLog|secFlagSpecAllow|secFlagTsyncEsrch) != 0 {
 		return -int64(syscall.EINVAL) // NEW_LISTENER: no user notification on Burrow
 	}

@@ -75,8 +75,10 @@ func (p *Process) inetBind(s *inetSock, va, n uint64) int64 {
 	switch {
 	case e < 0:
 		return e
-	case unspec:
-		return -int64(syscall.EAFNOSUPPORT)
+	case unspec: // BUG-0329: an AF_INET socket takes it for 0.0.0.0, as Linux for old programs
+		if addr, e = p.anyAddr(s.family, va, n); e < 0 {
+			return e
+		}
 	}
 	if c := p.Cred(); addr.Port != 0 && addr.Port < privilegedPorts && !c.nsCapable(p.netNS().owner, capNetBindService) {
 		return -int64(syscall.EACCES) // BUG-0088; CAP_NET_BIND_SERVICE since W38-S01

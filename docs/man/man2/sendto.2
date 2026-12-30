@@ -61,8 +61,11 @@ Up to 253 descriptors.
 The receiver gets its own for the same open files.
 .It Dv SCM_CREDENTIALS
 The process, user and group of the sender.
-It may name only itself, unless it has the capabilities to be another.
-The receiver gets the sender's own in any case.
+It may name only itself, with any of the ids it has, unless it has the
+capabilities to be another.
+A receiver that asked for them with
+.Dv SO_PASSCRED
+gets the process and its real ids where the sender names none.
 .El
 .Pp
 and on an

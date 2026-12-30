@@ -34,8 +34,9 @@ flowchart LR
 ### BUG-0329: small answers of sockets and of others that differ from Linux (open)
 - **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
 - **Severity:** minor. No program we run is known to mind.
-- **Symptom:** `SCM_CREDENTIALS` gives the sender's own ids even if root names another's; control messages of another level are passed over on AF_UNIX sockets; `IP_PKTINFO` is not taken when sending; a connected AF_UNIX datagram socket hears only its peer; `MSG_PEEK` does not show descriptors; an AF_INET `bind` with `AF_UNSPEC` is refused; the thread number that `SECCOMP_FILTER_FLAG_TSYNC` answers is not the pid namespace's; one receive gives at most 1 MiB, also with `MSG_WAITALL`; `PTRACE_PEEKDATA` reads `PROT_NONE` memory not at all.
-- **Next:** one at a time, when something wants it. The pages say the ones a program could meet.
+- **Symptom:** control messages of another level are passed over on AF_UNIX sockets; `IP_PKTINFO` is not taken when sending; a connected AF_UNIX datagram socket hears only its peer; `MSG_PEEK` does not show descriptors; one receive gives at most 1 MiB, also with `MSG_WAITALL`; `PTRACE_PEEKDATA` reads `PROT_NONE` memory not at all.
+- **Done:** W59-S04: `SCM_CREDENTIALS` gives what root names, and the real ids when nobody names any; `bind` takes `AF_UNSPEC` with 0.0.0.0 on AF_INET; `SECCOMP_FILTER_FLAG_TSYNC` answers the caller's own number for the thread (`TestBUG0329...`, `kernel/proc/bug0329_test.go`).
+- **Next:** the rest one at a time, when something wants it. The pages say the ones a program could meet.
 
 ### BUG-0284: 86Box's Sound Blaster tones sometimes break up on one CPU
 - Found: 2026-12-23, W55-S04's suite (`86box-smoke`, one CPU). Older than W55: the DEVLOG has it failing alone on 4, 10, 11 and 12 December, each time put down to load.

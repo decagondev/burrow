@@ -167,18 +167,31 @@ func (p *Process) mayKill(t *Process, sig int) bool {
 	return false
 }
 
-// mayClaim checks the struct ucred a sender put in SCM_CREDENTIALS: its own
+// msgCred is what a message carries when its sender claims nothing: the
+// pid and, unlike SO_PEERCRED, the real ids (Linux's scm_send).
+func (p *Process) msgCred() peerCred {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return peerCred{pid: int32(p.PID), uid: p.cred.UID[idReal], gid: p.cred.GID[idReal]}
+}
+
+// claim is the struct ucred a sender put in SCM_CREDENTIALS, which the
+// receiver gets (BUG-0329), or nil when it may not name these: its own
 // pid and ids it holds, as Linux asks; CAP_SYS_ADMIN may claim any pid,
 // CAP_SETUID any uid and CAP_SETGID any gid. Since W41-S08 the ids are
 // named in the sender's user namespace, whose capabilities count, and
 // must map there.
-func (p *Process) mayClaim(b []byte) bool {
+func (p *Process) claim(b []byte) *peerCred {
 	c := p.Cred()
 	le := binary.LittleEndian
 	ns := c.userNS()
 	pid := int32(le.Uint32(b))
 	uid, uok := ns.toKernel(le.Uint32(b[4:]), false)
 	gid, gok := ns.toKernel(le.Uint32(b[8:]), true)
-	return uok && gok && (p.in(int(pid)) == p.PID || c.nsCapable(c.User, capSysAdmin)) && // W39-S03: the claim in the sender's numbers
-		(c.UID.has(uid) || c.nsCapable(c.User, capSetuid)) && (c.GID.has(gid) || c.nsCapable(c.User, capSetgid))
+	global := p.in(int(pid))
+	if !(uok && gok && (global == p.PID || c.nsCapable(c.User, capSysAdmin)) && // W39-S03: the claim in the sender's numbers
+		(c.UID.has(uid) || c.nsCapable(c.User, capSetuid)) && (c.GID.has(gid) || c.nsCapable(c.User, capSetgid))) {
+		return nil
+	}
+	return &peerCred{pid: int32(global), uid: uid, gid: gid}
 }

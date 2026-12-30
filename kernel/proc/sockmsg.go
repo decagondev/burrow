@@ -66,53 +66,51 @@ func (p *Process) iovecs(va, n uint64) ([][2]uint64, int64) {
 func cmsgAlign(n uint64) uint64 { return (n + 7) &^ 7 }
 
 // controlFDs reads a sender's control messages: the descriptors of its
-// SCM_RIGHTS (referenced; the caller owns them), or -errno.
-func (p *Process) controlFDs(va, n uint64) ([]*file, int64) {
+// SCM_RIGHTS (referenced; the caller owns them) and who it says it is
+// (SCM_CREDENTIALS, else msgCred), or -errno.
+func (p *Process) controlFDs(va, n uint64) (fds []*file, as peerCred, e int64) {
+	as = p.msgCred()
 	if n == 0 {
-		return nil, 0
+		return nil, as, 0
 	}
 	if n > 4096 {
-		return nil, -int64(syscall.ENOBUFS)
+		return nil, as, -int64(syscall.ENOBUFS)
 	}
 	b := make([]byte, n)
 	if err := p.mem.CopyIn(va, b); err != nil {
-		return nil, errno(err)
+		return nil, as, errno(err)
 	}
 	le := binary.LittleEndian
-	var fds []*file
+	refuse := func(e syscall.Errno) ([]*file, peerCred, int64) { unrefAll(fds); return nil, as, -int64(e) }
 	for o := uint64(0); o+cmsgHdrBytes <= n; {
 		l, level, typ := le.Uint64(b[o:]), le.Uint32(b[o+8:]), le.Uint32(b[o+12:])
 		if l < cmsgHdrBytes || l > n-o || level != solSocket {
-			unrefAll(fds)
-			return nil, -int64(syscall.EINVAL)
+			return refuse(syscall.EINVAL)
 		}
 		switch {
 		case typ == scmRights:
 			for i := o + cmsgHdrBytes; i+4 <= o+l; i += 4 {
 				f := p.fds.get(uint64(le.Uint32(b[i:])))
 				if f == nil || len(fds) == scmMaxFD {
-					unrefAll(fds)
 					if f == nil {
-						return nil, -int64(syscall.EBADF)
+						return refuse(syscall.EBADF)
 					}
-					return nil, -int64(syscall.EINVAL)
+					return refuse(syscall.EINVAL)
 				}
 				fds = append(fds, f.ref())
 			}
 		case typ == scmCredentials && l == cmsgHdrBytes+ucredBytes:
-			// W19-S03: a claim must be the sender's own (root may claim any);
-			// the receiver is given the sender's pid and effective ids
-			if !p.mayClaim(b[o+cmsgHdrBytes : o+l]) {
-				unrefAll(fds)
-				return nil, -int64(syscall.EPERM)
+			c := p.claim(b[o+cmsgHdrBytes : o+l]) // W19-S03: its own (root may claim any)
+			if c == nil {
+				return refuse(syscall.EPERM)
 			}
+			as = *c
 		default:
-			unrefAll(fds)
-			return nil, -int64(syscall.EINVAL)
+			return refuse(syscall.EINVAL)
 		}
 		o += cmsgAlign(l)
 	}
-	return fds, 0
+	return fds, as, 0
 }
 
 func sysSendmsgFn(t *Thread, a [6]uint64) (int64, bool) {
@@ -143,11 +141,11 @@ func sysSendmsgFn(t *Thread, a [6]uint64) (int64, bool) {
 		}
 		return ok(int64(n))
 	}
-	fds, e := p.controlFDs(h.control, h.controllen)
+	fds, as, e := p.controlFDs(h.control, h.controllen)
 	if e < 0 {
 		return ok(e)
 	}
-	return ok(t.sendBytes(a[0], all, fds, a[2], h.name, h.namelen))
+	return ok(t.sendBytes(a[0], all, fds, as, a[2], h.name, h.namelen))
 }
 
 func sysRecvmsgFn(t *Thread, a [6]uint64) (int64, bool) {

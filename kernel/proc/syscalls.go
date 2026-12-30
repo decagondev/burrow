@@ -134,7 +134,7 @@ func (t *Thread) writeFile(fd uint64, b []byte) int64 {
 	block := f.flags&oNonblock == 0
 	switch w := device(f).(type) {
 	case *sockEnd: // a socket: the chunk carries the writer's pid (SCM_CREDENTIALS)
-		n, err = w.sendFrom(b, p.peerCred(), block, t.cancel())
+		n, err = w.sendFrom(b, p.msgCred(), block, t.cancel())
 	case *inetSock: // O_NONBLOCK writes what fits (BUG-0049)
 		n, err = w.send(b, tcpip.WriteOptions{}, block, t.cancel())
 	case nowWriter: // a pipe: O_NONBLOCK writes what fits (BUG-0044)
