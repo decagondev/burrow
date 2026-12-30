@@ -37,12 +37,6 @@ flowchart LR
 - **Symptom:** `SCM_CREDENTIALS` gives the sender's own ids even if root names another's; control messages of another level are passed over on AF_UNIX sockets; `IP_PKTINFO` is not taken when sending; a connected AF_UNIX datagram socket hears only its peer; `MSG_PEEK` does not show descriptors; an AF_INET `bind` with `AF_UNSPEC` is refused; the thread number that `SECCOMP_FILTER_FLAG_TSYNC` answers is not the pid namespace's; one receive gives at most 1 MiB, also with `MSG_WAITALL`; `PTRACE_PEEKDATA` reads `PROT_NONE` memory not at all.
 - **Next:** one at a time, when something wants it. The pages say the ones a program could meet.
 
-### BUG-0328: the end of a session's leader sends no SIGHUP (open)
-- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
-- **Severity:** minor. A job left in a closed terminal runs on, or stays stopped for ever.
-- **Symptom:** Linux sends `SIGHUP` to the terminal's foreground group when the session's leader ends, and `SIGHUP` with `SIGCONT` to a stopped group that nobody is left to continue. Burrow does neither. Opening a terminal without `O_NOCTTY` does not make it the leader's either; only `TIOCSCTTY` does.
-- **Next:** both belong together with `kernel/tty`'s sessions and want a slice, since every shell and every login goes through them. `setsid(2)` and `_exit(2)` say it.
-
 ### BUG-0314: `/etc/net.conf` on the root is never read (open)
 - **Found:** 2026-12-30, W58-S06, by a reader of `net.conf(5)` with the code beside it.
 - **Symptom:** the kernel starts the network before it mounts the root, so it reads the initrd's copy. Changing the file on the disk does nothing, now or at the next start, and a real PC cannot be given a fixed address that lasts. `dns` lines are also not used with a fixed address: only a lease writes `/etc/resolv.conf`.
@@ -940,6 +934,14 @@ flowchart LR
 - Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
 
 ## Closed
+
+### BUG-0328: the end of a session's leader sent no SIGHUP
+- **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
+- **Severity:** minor. A job left in a closed terminal ran on, or stayed stopped for ever.
+- **Symptom:** Linux sends `SIGHUP` to the terminal's foreground group when the session's leader ends, and `SIGHUP` with `SIGCONT` to a stopped group that nobody is left to continue. Burrow did neither, `TIOCSCTTY` took any terminal for any process, and opening a terminal without `O_NOCTTY` did not make it the leader's.
+- **Cause:** a process knew its terminal, but a terminal did not know its session.
+- **Fix:** W59-S02: `kernel/tty/session.go` keeps the session's number, and `kernel/proc/session.go` is the one place where a session gets a terminal (`TIOCSCTTY`, an open, the kernel's console) and lets go of it (the leader's end, `TIOCNOTTY`, the other end closed), with the signals of each.
+- **Regression:** `TestBUG0328...` (six, `kernel/proc/session_test.go`); `user/sessiontest`, with the same answers on the host's Linux and on Burrow, in `make ports-smoke`.
 
 ### BUG-0283: a blocking call answered EINTR where Linux restarts it
 - **Found:** 2026-12-23, W55-S04, by running the host test `TestStopSigchldAndWaitid` 7,200 times on a loaded machine: `waitid` returned `EINTR` once or twice although `SIGCHLD`'s handler has `SA_RESTART`.

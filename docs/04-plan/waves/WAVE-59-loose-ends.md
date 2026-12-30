@@ -20,9 +20,10 @@ Design:
 - **Proof:** a host test in which a second thread takes the signal, seen to fail; one with an `EINTR` of seccomp's, which stays; `TestStopSigchldAndWaitid` many times on a loaded machine.
 - **Done:** 2026-12-30. `takeSignal` says whether the thread had been woken, and `finishUnsignalled` (`kernel/proc/restart.go`) runs the call again. `TestStopSigchldAndWaitid` ran 21,600 times, 24 at once on 16 CPUs, without a failure; it had failed once or twice in 7,200.
 
-### [ ] W59-S02 Sessions and their terminal (E70.F02, BUG-0328)
+### [x] W59-S02 Sessions and their terminal (E70.F02, BUG-0328)
 - **What:** `TIOCSCTTY` with Linux's rules, a terminal by opening it, `SIGHUP` at the leader's end and when the other end closes, `SIGHUP` and `SIGCONT` for a stopped group that is left alone; `TIOCGSID` and `TIOCGPGRP` answer for the caller's terminal only.
 - **Proof:** host tests for each; `user/sessiontest` with the same answers on the host's Linux and on Burrow; the smokes that live on terminals (ssh, tmux, st, podman, bash).
+- **Done:** 2026-12-30. `kernel/tty/session.go`, `kernel/proc/session.go`; `user/sessiontest` answers the same on Linux and on Burrow. The smokes that live on terminals pass on 4 CPUs and on 1.
 
 ### [ ] W59-S03 The address on the disk (E70.F03, BUG-0314)
 - **What:** the root's `/etc/net.conf` is read when the root is mounted and the cards that it changes get their new settings; `dns` lines of a fixed address go into `/etc/resolv.conf`; `net=dhcp` in the kargs still wins.

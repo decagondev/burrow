@@ -46,6 +46,9 @@ Do not wait: for a named pipe's other end now, or later in
 .Xr read 2
 and
 .Xr write 2 .
+.It Dv O_NOCTTY
+Do not take a terminal as the session's; see
+.Xr setsid 2 .
 .It Dv O_CLOEXEC
 Close it at
 .Xr execve 2 .

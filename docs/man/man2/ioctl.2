@@ -41,7 +41,8 @@ Terminals take the requests behind the C library's
 .Fn tcdrain
 and
 .Fn tcflush ,
-those for the window's size and the controlling terminal, and the console those
+those for the window's size and for the terminal's session
+.Pq Dv TIOCSCTTY , TIOCNOTTY , TIOCGSID , TIOCGPGRP , TIOCSPGRP , and the console those
 of virtual terminals.
 Sockets take the ones about network interfaces.
 .Sh RETURN VALUES

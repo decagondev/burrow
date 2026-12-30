@@ -19,7 +19,7 @@ func TestBug0144NoTerminalNoForeground(t *testing.T) {
 	term := tty.New(r.console, 30, 100)
 	r.sys.SetTerminal(term)
 	p := r.spawn()
-	term.SetForeground(p.PGID)
+	p.TakeConsole()
 	const nrOpen, nrIoctl, nrFork, nrSetsid, tiocspgrp = 2, 16, 57, 112, 0x5410
 	devTTY := r.str(p, scratch, "/dev/tty")
 	tty1 := r.str(p, scratch+64, "/dev/tty1")

@@ -26,6 +26,16 @@ and an ssh server.
 The other end of such a pair.
 .El
 .Pp
+A terminal serves one session,
+.Xr setsid 2 .
+When a login ends, a window is closed or an ssh connection is cut, the programs
+in the foreground and the session's leader, a shell most often, get
+.Dv SIGHUP
+and end, unless they take care of it; so do stopped jobs.
+A job in the background goes on.
+.Ic nohup
+starts a program that does not mind.
+.Pp
 A program sets a terminal with the C library's
 .Fn tcgetattr
 and

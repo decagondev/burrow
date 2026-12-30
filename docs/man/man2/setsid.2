@@ -17,10 +17,23 @@ A session is the process groups of one login or one terminal window.
 .Fn setsid
 starts a new one, with the caller as its leader and the only process of a new
 group.
-The session has no terminal until its leader asks for one with the
+The session has no terminal at first.
+The first one its leader opens to read becomes the session's, unless another
+session has it or the leader says
+.Dv O_NOCTTY ;
+the
 .Dv TIOCSCTTY
 request of
-.Xr ioctl 2 .
+.Xr ioctl 2
+asks for one that is open already.
+.Pp
+The session loses its terminal when the leader ends or gives it up with
+.Dv TIOCNOTTY .
+The processes in the terminal's foreground then get
+.Dv SIGHUP .
+If the other end of a pseudo-terminal is closed, the leader gets it too; see
+.Xr tty 4 .
+.Pp
 A process that leads a group cannot do this, so a daemon calls
 .Xr fork 2
 first.
@@ -45,10 +58,10 @@ there is no such process.
 .Sh SEE ALSO
 .Xr fork 2 ,
 .Xr ioctl 2 ,
-.Xr setpgid 2
+.Xr open 2 ,
+.Xr setpgid 2 ,
+.Xr tty 4
 .Sh STANDARDS
-On Linux the first terminal that the leader opens without
-.Dv O_NOCTTY
-becomes the session's too.
+As on Linux.
 .Sh HISTORY
-In Burrow since W10.
+In Burrow since W10, the signals and the terminal by opening it since W59.

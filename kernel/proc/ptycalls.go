@@ -5,8 +5,7 @@ package proc
 // /dev/pts/N its slave, a terminal like the console with its own line
 // discipline, foreground group and size. musl's openpty asks TIOCSPTLCK
 // and TIOCGPTN on the master. A process has a controlling terminal
-// (TIOCSCTTY on a slave makes it so, for its whole session's children):
-// /dev/tty opens it, else the console. Never blocks a writer on echo; the
+// (session.go): /dev/tty opens it, else the console. Never blocks a writer on echo; the
 // pair's rules are in kernel/tty/pty.go. Docs: POSIX_COVERAGE.md.
 
 import (
@@ -50,7 +49,9 @@ func (f ptmFile) Close() error {
 	delete(f.sys.ptys, f.n)
 	delete(f.sys.ptyAttrs, f.n)
 	f.sys.mu.Unlock()
-	return f.m.Close()
+	err := f.m.Close()
+	f.sys.hungUp(f.m.Slave())
+	return err
 }
 
 // openPTY is /dev/ptmx (a new pair, the lowest free number) or /dev/pts/N.
@@ -113,15 +114,12 @@ func (p *Process) ptyIoctl(t *tty.TTY, master *ptmFile, req, arg uint64) (int64,
 	case master != nil && req == fionread:
 		return putInt(master.m.Pending()), true
 	case req == tiocsctty:
-		p.mu.Lock()
-		p.ctty, p.noCtty = t, false
-		p.mu.Unlock()
-		t.SetForeground(p.PGID)
-		return 0, true
+		return p.setTerminal(t, arg == 1), true
 	case req == tiocnotty:
-		p.mu.Lock()
-		p.ctty, p.noCtty = nil, true
-		p.mu.Unlock()
+		if p.terminalOf() != t || master != nil {
+			return -int64(syscall.ENOTTY), true
+		}
+		p.letGoTerminal(false)
 		return 0, true
 	}
 	return 0, false

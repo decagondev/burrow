@@ -166,3 +166,10 @@ func (p *Process) StopOnly() {
 	defer p.mu.Unlock()
 	p.stopped, p.contCh, p.stopSig = true, make(chan struct{}), sigSTOP
 }
+
+// ByPID is process pid, a fork's child for instance.
+func (s *System) ByPID(pid int) *Process {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.byPID[pid]
+}

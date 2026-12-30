@@ -239,7 +239,7 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64, id
 		}
 		c.rlims[r] = l
 	}
-	c.ctty, c.noCtty = p.ctty, p.noCtty
+	c.ctty, c.noCtty, c.lostTTY = p.ctty, p.noCtty, p.lostTTY
 	c.argv, c.envp = p.argv, p.envp // never changed in place: execve replaces them
 	c.cred = p.cred.clone()
 	if newUser != nil {

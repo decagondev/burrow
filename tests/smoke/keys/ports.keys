@@ -280,5 +280,10 @@ type run /bin/futextest
 key ret
 wait futextest: ok
 wait burrow>
+# W59-S02: sessions and their terminal (passed on the host's Linux first)
+type run /bin/sessiontest
+key ret
+wait sessiontest: ok
+wait burrow>
 type poweroff
 key ret

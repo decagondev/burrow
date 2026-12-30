@@ -48,12 +48,13 @@ func runWithTerm(k *kernel, args []string, out io.Writer, term string) {
 		fmt.Fprintf(out, "run: %s: %v\n", args[0], err)
 		return
 	}
-	k.tty.SetForeground(p.PGID)
+	p.TakeConsole() // W59-S02: the console serves its session until it ends
 	stop := make(chan []byte)
 	go forwardInput(k, stop)
 	status, reason := p.Wait()
 	stop <- nil
 	k.con.Unread(<-stop) // typed ahead, never read: back to the console
+	p.LeaveConsole()
 	k.tty.SetForeground(0)
 	switch {
 	case reason != "":

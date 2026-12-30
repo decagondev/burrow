@@ -56,6 +56,7 @@ type Process struct {
 	ptimers          map[int32]*ptimer            // timer_create's, by id (posixtimer.go, W46-S03)
 	cpuWatch         bool                         // a goroutine watches the CPU-time timers (itimer.go)
 	ctty             *tty.TTY                     // the controlling terminal (TIOCSCTTY, ptycalls.go); nil: the console
+	lostTTY          *tty.TTY                     // the console its session had until its leader ended (session.go): it may not read it
 	noCtty           bool                         // none at all: setsid or TIOCNOTTY, until TIOCSCTTY (BUG-0117)
 	argv, envp       []string                     // as execve gave them, for /proc/<pid>/cmdline and environ (W23-S01)
 	start            time.Duration                // since boot (/proc/<pid>/stat's starttime)
@@ -211,7 +212,9 @@ func (p *Process) exit(code, sig int, reason string) {
 		s.log.Warnf("pid %d (%s) killed: %s", p.PID, path.Base(p.Path), reason)
 	}
 	p.untraceAll() // W35-S02: its tracees go on
+	p.letGoTerminal(true)
 	s.mu.Lock()
+	groups := p.leavesLocked()
 	p.exitCode, p.termSig, p.reason = code, sig, reason
 	tracers := p.endTracedLocked(threads)
 	var adopted []*Process
@@ -249,6 +252,7 @@ func (p *Process) exit(code, sig int, reason string) {
 		p.pidSpace().drop(p.PID)
 	}
 	s.mu.Unlock()
+	s.hangupOrphans(groups)
 	sendPdeath(orphans, deathSigs, p.PID)
 	notifyAdopted(reaper, adopted) // W41-S05 (subreaper.go)
 	p.endNamespace()               // W39-S03: an init takes its namespace with it

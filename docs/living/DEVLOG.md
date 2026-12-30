@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-30 — W59-S02: a terminal knows its session
+Did:       `TIOCSCTTY` with its rules, a terminal by opening it, `SIGHUP` at the leader's end and when the other end closes, `SIGHUP` and `SIGCONT` for a stopped group left alone (BUG-0328).
+Surprise:  `user/sessiontest` hung at first, on Linux too: its jobs held the pipe whose end the leader waited for.
+Learned:   One place that lets go of a terminal, with three ways into it, is easier to hold against Linux than a signal here and there.
+Next:      W59-S03, the address on the disk.
+Links:     BUG-0328, WAVE-59-loose-ends.md
+
 ## 2026-12-30 — W59-S01: a wait nobody meant to end
 Did:       a call woken for a signal that another thread took runs again (BUG-0283).
 Learned:   "No signal left" and "never woken" both answered `EINTR`. Only the first may start over: a seccomp filter's `EINTR` would have gone round for ever.

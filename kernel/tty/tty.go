@@ -77,6 +77,7 @@ type TTY struct {
 	eof     int    // pending end-of-file marks (^D on an empty line)
 	changed chan struct{}
 	fg      int // foreground process group
+	sid     int // the session it serves, 0 for none (session.go)
 	readers int // blocked in ReadCancel
 	rows    uint16
 	cols    uint16

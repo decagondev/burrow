@@ -31,6 +31,16 @@ The parent gets
 Until the parent asks for the status the process stays as a
 .Dq zombie .
 .Pp
+When the leader of a session ends, the processes in the foreground of its
+terminal get
+.Dv SIGHUP ,
+and the session has no terminal any more; see
+.Xr setsid 2 .
+A process group with a stopped process that nobody is left to continue gets
+.Dv SIGHUP
+and
+.Dv SIGCONT .
+.Pp
 There are two system calls.
 .Fn _exit
 uses
@@ -43,10 +53,11 @@ None: the call does not return.
 .Xr fork 2 ,
 .Xr kill 2 ,
 .Xr set_tid_address 2 ,
+.Xr setsid 2 ,
 .Xr wait4 2
 .Sh STANDARDS
-On Linux the end of a session's leader also sends
-.Dv SIGHUP
-to the terminal's foreground group; on Burrow it does not.
+As on Linux, except that what a login on the console leaves running can still
+write to the console.
 .Sh HISTORY
-In Burrow since W9, threads since W12.
+In Burrow since W9, threads since W12, the signals
+of a session's end since W59.

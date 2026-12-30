@@ -26,17 +26,11 @@ func (p *Process) cttyNone() bool {
 // mayForeground is 0 when p may make pg t's foreground group, else -errno.
 func (p *Process) mayForeground(t *tty.TTY, pg int) int64 {
 	s := p.sys
-	p.mu.Lock()
-	ctty, none := p.ctty, p.noCtty
-	p.mu.Unlock()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if ctty == nil && !none {
-		ctty = s.tty // the console is a process's terminal until setsid
-	}
-	if none || ctty != t {
+	if p.terminalOf() != t {
 		return -int64(syscall.ENOTTY)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if pg <= 0 {
 		return -int64(syscall.EINVAL)
 	}

@@ -160,6 +160,9 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		t.SetSize(le.Uint16(b[0:]), le.Uint16(b[2:]))
 		return ok(0)
 	case tiocgpgrp:
+		if master == nil && p.terminalOf() != t { // W59-S02: another session's, as Linux's ENOTTY
+			return ok(-int64(syscall.ENOTTY))
+		}
 		b := make([]byte, 4)
 		le.PutUint32(b, uint32(p.out(t.Foreground())))
 		return put(b)
@@ -179,8 +182,12 @@ func sysIoctlFn(p *Process, a [6]uint64) (int64, bool) {
 		le.PutUint32(b, uint32(t.Pending()))
 		return put(b)
 	case tiocgsid:
+		sid := t.Session()
+		if sid == 0 || master == nil && p.terminalOf() != t {
+			return ok(-int64(syscall.ENOTTY))
+		}
 		b := make([]byte, 4)
-		le.PutUint32(b, uint32(p.out(p.SID)))
+		le.PutUint32(b, uint32(p.out(sid)))
 		return put(b)
 	}
 	if master == nil {
@@ -271,7 +278,7 @@ func sysSetsidFn(p *Process, _ [6]uint64) (int64, bool) {
 		}
 	}
 	p.SID, p.PGID = p.PID, p.PID
-	p.ctty, p.noCtty = nil, true // a new session has no controlling terminal until TIOCSCTTY (BUG-0117)
+	p.ctty, p.noCtty, p.lostTTY = nil, true, nil // a new session has no controlling terminal until TIOCSCTTY (BUG-0117)
 	return ok(int64(p.out(p.PID)))
 }
 

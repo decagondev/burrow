@@ -43,7 +43,7 @@ func (t *Thread) backgroundWrite(term *tty.TTY) int64 {
 func (t *Thread) background(term *tty.TTY, sig int) int64 {
 	p, s := t.p, t.p.sys
 	p.mu.Lock()
-	ctty, none := p.ctty, p.noCtty
+	lost := p.lostTTY
 	pgid := p.PGID
 	ignored := p.actions[sig].handler == sigIGN
 	blocked := t.sigMask&bit(sig) != 0
@@ -51,17 +51,17 @@ func (t *Thread) background(term *tty.TTY, sig int) int64 {
 	s.mu.Lock()
 	console, v := s.tty, s.vt
 	s.mu.Unlock()
-	if none {
-		return 0 // BUG-0117: no controlling terminal, so no background
-	}
-	if ctty == nil {
-		ctty = console // the console is everyone's until setsid or TIOCSCTTY
-	}
-	if term != ctty {
-		return 0
+	if ctty := p.terminalOf(); ctty != term && lost != term {
+		return 0 // BUG-0117: not its controlling terminal, so no background
 	}
 	if term == console && v != nil && v.KeyboardOwner() == p.PID {
 		return 0 // BUG-0058: its own VT on Linux (an X server in the background)
+	}
+	if lost == term {
+		if sig == sigTTOU {
+			return 0
+		}
+		return -int64(syscall.EIO) // its session is over: the keys are the next login's
 	}
 	if fg := term.Foreground(); fg == 0 || fg == pgid {
 		return 0

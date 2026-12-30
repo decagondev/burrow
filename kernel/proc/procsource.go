@@ -106,7 +106,7 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 		out.SigPending |= p.main.pending
 	}
 	out.SigIgnored, out.SigCaught = p.sigSets()
-	mem, ctty, cwd, brkStart, brk := p.mem, p.ctty, p.cwd, p.brkStart, p.brk
+	mem, ctty, none, cwd, brkStart, brk := p.mem, p.ctty, p.noCtty, p.cwd, p.brkStart, p.brk
 	p.mu.Unlock()
 	if !out.Kernel {
 		out.Exe, out.Cwd, out.Root = p.Path, cwd, p.root()
@@ -132,7 +132,9 @@ func (s *System) Process(pid int) (procfs.Proc, bool) {
 		}
 		out.MoreFiles = func(o *procfs.Proc) { o.Files = p.fds.snapshot(p.out) } // BUG-0262
 	}
-	out.TTY, out.TPGID = s.ttyOf(ctty)
+	if out.TPGID = -1; !none { // W59-S02: tty_nr 0 and tpgid -1 without a terminal
+		out.TTY, out.TPGID = s.ttyOf(ctty)
+	}
 	out.LoginUID, out.SessionID = p.Login()
 	out.OOMScoreAdj = p.OOMScoreAdj()   // W41-S05
 	out.CoredumpFilter = p.CoreFilter() // W44-S05

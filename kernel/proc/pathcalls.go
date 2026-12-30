@@ -23,6 +23,7 @@ const (
 	oAppend    = 0x400
 	oDirectory = 0x10000
 	oCloexec   = 0x80000
+	oNoctty    = 0x100
 
 	atFDCWD          = -100
 	atRemoveDir      = 0x200
@@ -149,6 +150,7 @@ func (p *Process) openName(name string, slash bool, flags int, mode uint32, canc
 			tf.unref()
 			return errno(err)
 		}
+		p.openedTerminal(tf, name, flags) // W59-S02: a leader without a terminal has one now
 		return int64(n)
 	}
 	fsys := p.files()

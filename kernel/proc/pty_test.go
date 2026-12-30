@@ -94,7 +94,7 @@ func TestPseudoTerminalOwner(t *testing.T) {
 	if uid, gid, _, _ := stat(); uid != 1000 || gid != 5 {
 		t.Fatalf("after chown: uid %d gid %d", uid, gid)
 	}
-	s := uint64(r.call(p, 2, r.str(p, scratch, "/dev/pts/0"), rdwr))
+	s := uint64(r.call(p, 2, r.str(p, scratch, "/dev/pts/0"), rdwr|oNOCTTY)) // not its terminal: closing the master would end it
 	_, _, _, ino := stat()
 	r.call(p, 5, s, statBuf) // fstat
 	if b := read(p, statBuf, 144); le.Uint64(b[8:]) != ino || le.Uint32(b[28:]) != 1000 {

@@ -652,4 +652,15 @@ futextest: given-up ok
 futextest: shared ok
 futextest: quick ok
 futextest: ok
+burrow> run /bin/sessiontest
+sessiontest: opening-gives-it ok
+sessiontest: leaders-only ok
+sessiontest: tiocsctty-rules ok
+sessiontest: exit-foreground ok
+sessiontest: exit-stopped ok
+sessiontest: exit-background ok
+sessiontest: tiocnotty ok
+sessiontest: hangup ok
+sessiontest: hangup-jobs ok
+sessiontest: ok
 burrow> poweroff
