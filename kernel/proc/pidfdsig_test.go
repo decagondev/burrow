@@ -7,6 +7,7 @@ package proc_test
 import (
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestPidfdSendSignal(t *testing.T) {
@@ -25,8 +26,13 @@ func TestPidfdSendSignal(t *testing.T) {
 	if st, why := wait(t, child); st != 128+9 {
 		t.Errorf("the child ended with %d (%s), want SIGKILL", st, why)
 	}
-	if e := r.call(p, 424, uint64(fd), 0, 0, 0); e != -int64(syscall.ESRCH) {
-		t.Errorf("pidfd_send_signal to an ended process = %d, want ESRCH", e)
+	// ended, it still counts until init has waited for it (BUG-0319)
+	e := r.call(p, 424, uint64(fd), 0, 0, 0)
+	for end := time.Now().Add(5 * time.Second); e == 0 && time.Now().Before(end); e = r.call(p, 424, uint64(fd), 0, 0, 0) {
+		time.Sleep(time.Millisecond)
+	}
+	if e != -int64(syscall.ESRCH) {
+		t.Errorf("pidfd_send_signal to a process that was waited for = %d, want ESRCH", e)
 	}
 }
 

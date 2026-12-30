@@ -46,6 +46,7 @@ type Thread struct {
 	Interrupts       int                        // nu_uthread_interrupt calls
 	busy             bool                       // a request is outstanding (Inject .. Reply)
 	stopAfter        bool                       // interrupted while busy: stop after the reply
+	stopping         bool                       // in an interrupt stop that has no answer yet
 	lastNr           uint64                     // the outstanding request's number
 	XState           [proc.XStateBytes]byte     // what nu_uthread_xstate reads and writes (W35-S02)
 	DebugRegs        [proc.DebugRegCount]uint64 // what nu_uthread_debugregs keeps (W35-S06)
@@ -451,6 +452,7 @@ func (f *Fake) Reply(tid uint64, result int64) error {
 	}
 	stop := t.stopAfter
 	t.stopAfter = false
+	t.stopping = stop // before the test hears the answer
 	rip := t.Regs.RIP
 	wasStop := t.lastNr == proc.InterruptNr
 	f.mu.Unlock()
@@ -466,11 +468,27 @@ func (f *Fake) Reply(tid uint64, result int64) error {
 // Inject is a user thread making a system call (or taking a fault).
 func (f *Fake) Inject(r proc.Request) {
 	if t := f.Thread(r.TID); t != nil {
+		f.settle(t, r.Nr)
 		f.mu.Lock()
-		t.busy, t.lastNr = true, r.Nr
+		t.busy, t.lastNr, t.stopping = true, r.Nr, r.Nr == proc.InterruptNr
 		f.mu.Unlock()
 	}
 	f.reqs <- r
+}
+
+// settle waits until the stop t is in has its answer: on the nucleus a
+// thread makes no call before that, and here the stop's answer would pass
+// for the call's. A thread that stays stopped is let through after a while.
+func (f *Fake) settle(t *Thread, nr uint64) {
+	for i := 0; i < 100 && nr != proc.InterruptNr; i++ {
+		f.mu.Lock()
+		stopping := t.stopping
+		f.mu.Unlock()
+		if !stopping {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // ReplyWait is Reply then Wait, as the nucleus does it in one call.

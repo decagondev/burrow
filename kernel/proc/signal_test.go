@@ -93,8 +93,13 @@ func TestDefaultActionsAndIgnore(t *testing.T) {
 	if st, _ := wait(t, p); st != 128+sigTERM {
 		t.Errorf("SIGTERM: status %d", st)
 	}
-	if err := r.sys.Kill(int64(p.PID), sigTERM); err != nil { // BUG-0319: there until it is waited for
-		t.Errorf("kill of a process not waited for = %v", err)
+	// there until init has waited for it (BUG-0319), and then no more
+	err := r.sys.Kill(int64(p.PID), sigTERM)
+	for end := time.Now().Add(5 * time.Second); err == nil && time.Now().Before(end); err = r.sys.Kill(int64(p.PID), sigTERM) {
+		time.Sleep(time.Millisecond)
+	}
+	if err == nil {
+		t.Error("kill still finds a process that was waited for")
 	}
 }
 
