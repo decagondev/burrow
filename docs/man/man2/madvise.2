@@ -14,9 +14,12 @@ is about the pages from
 .Fa addr ,
 a multiple of the page size.
 .Bl -tag -width Ds
-.It Dv MADV_DONTNEED , MADV_FREE , MADV_REMOVE
+.It Dv MADV_DONTNEED , MADV_FREE , MADV_DONTNEED_LOCKED
 Give the memory back.
 The pages read as zeros afterwards, or as the file they map.
+Shared memory keeps what it holds.
+.It Dv MADV_REMOVE
+The same, but shared memory is made zeros for everyone who has it.
 .It Dv MADV_POPULATE_READ , MADV_POPULATE_WRITE
 Get memory for every page now, as reading or writing them would.
 .It Dv MADV_DONTFORK , MADV_WIPEONFORK
@@ -60,6 +63,6 @@ On Linux
 .Dv MADV_FREE
 gives the memory back only when it is short, and
 .Dv MADV_REMOVE
-makes a hole in the file.
+also makes holes in files on a disk.
 .Sh HISTORY
 In Burrow since W12, most of it since W44.

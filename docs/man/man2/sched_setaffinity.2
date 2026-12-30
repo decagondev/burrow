@@ -33,10 +33,13 @@ returns the bytes it wrote, 8.
 .Fa set
 has no processor the computer has, or
 .Fa size
-is not a multiple of 8, or 0.
+is 0, or for
+.Fn sched_getaffinity
+not a multiple of 8.
 .It Bq Er EPERM
-The caller may not send the process a signal; see
-.Xr kill 2 .
+.Fn sched_setaffinity :
+the thread is another user's, and the caller lacks
+.Dv CAP_SYS_NICE .
 .It Bq Er ESRCH
 There is no such thread.
 .El

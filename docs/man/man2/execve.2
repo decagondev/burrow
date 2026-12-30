@@ -50,16 +50,20 @@ effective ids of its owner or group, unless its file system is mounted
 .Cm nosuid
 or the process has set
 .Dv PR_SET_NO_NEW_PRIVS
-.Pq Xr prctl 2 .
+.Pq Xr prctl 2
+or given
+.Fa execpromises
+to
+.Xr pledge 2 .
 .Pp
 .Fn execveat
 takes a path from
 .Fa dirfd .
 With
 .Dv AT_EMPTY_PATH
-and an empty path it runs the file that
+and an empty path it runs the file that is now at the path
 .Fa dirfd
-has open; with
+was opened by; with
 .Dv AT_SYMLINK_NOFOLLOW
 it does not follow a symbolic link.
 .Sh RETURN VALUES
@@ -71,11 +75,15 @@ Besides those of
 .Xr intro 2 :
 .Bl -tag -width Er
 .It Bq Er E2BIG
-The arguments and the environment are too long.
+The arguments and the environment are over 2 MiB together, or one string is over
+128 KiB.
 .It Bq Er EACCES
 The file may not be executed, is not a regular file, or its file system is
 mounted
-.Cm noexec .
+.Cm noexec ,
+or
+.Fa dirfd
+is a file without a path.
 .It Bq Er EAGAIN
 Another thread of the process was first.
 .It Bq Er EINVAL
@@ -93,6 +101,7 @@ There is no memory for it.
 .Sh SEE ALSO
 .Xr fork 2 ,
 .Xr open 2 ,
+.Xr pledge 2 ,
 .Xr prctl 2 ,
 .Xr ptrace 2
 .Sh STANDARDS

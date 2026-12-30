@@ -42,6 +42,12 @@ with which an empty
 means
 .Fa dirfd
 itself.
+.Dv AT_NO_AUTOMOUNT ,
+and for
+.Fn statx
+the
+.Dv AT_STATX_*SYNC
+flags, are accepted and change nothing.
 .Pp
 .Fn statx
 gives the same fields whatever
@@ -53,7 +59,10 @@ There is no birth time.
 Where a file system keeps no inode numbers
 .Pq the initial RAM disk, Pa /dev , FAT
 .Va st_ino
-is made from the path, and root owns everything.
+is made from the path, and root owns everything, but that some devices have a
+group of their own and a terminal in
+.Pa /dev/pts
+its user.
 .Va st_dev
 is a number for the mount, or the disk's own.
 .Sh RETURN VALUES

@@ -45,8 +45,10 @@ The disk is full.
 .Sh STANDARDS
 On Linux
 .Fn fdatasync
-may leave out times and the like, and
+may leave out times and the like,
 .Fn fsync
-does not promise a new file's name.
+does not promise a new file's name, and both fail with
+.Er EINVAL
+on a pipe or a socket, where Burrow writes every file system.
 .Sh HISTORY
 In Burrow since W13.

@@ -19,9 +19,19 @@ its kind
 .Pq Va f_type ,
 its size and what is free in blocks of 4096 bytes
 .Pq Va f_blocks , f_bfree , f_bavail ,
-and the longest name
-.Pq Va f_namelen .
+the longest name
+.Pq Va f_namelen
+and the mount's flags
+.Pq Va f_flags : Dv ST_RDONLY , ST_NOSUID , ST_NODEV , ST_NOEXEC .
+.Va f_bsize
+and
+.Va f_frsize
+are 4096.
 The other fields are 0, the numbers of inodes among them.
+.Pp
+For a descriptor without a path, such as a pipe,
+.Fn fstatfs
+tells about the root's file system.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -36,6 +46,6 @@ is not open.
 .Xr mount 2 ,
 .Xr stat 2
 .Sh STANDARDS
-Linux also counts the inodes and gives the mount's flags.
+Linux also counts the inodes.
 .Sh HISTORY
 In Burrow since W16.

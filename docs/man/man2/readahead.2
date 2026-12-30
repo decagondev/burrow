@@ -36,7 +36,9 @@ is not open, or for
 not open for reading.
 .It Bq Er EINVAL
 .Fa advice
-is not in the list, or
+is not in the list,
+.Fa len
+is negative, or
 .Fn readahead
 was given something other than a regular file.
 .It Bq Er ESPIPE
@@ -49,4 +51,6 @@ on a pipe or a socket.
 .Sh STANDARDS
 Linux reads ahead or drops pages as asked.
 .Sh HISTORY
-In Burrow since W16.
+In Burrow since W16,
+.Fn readahead
+since W52.

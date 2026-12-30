@@ -47,6 +47,11 @@ Besides those of
 .Bl -tag -width Er
 .It Bq Er EACCES
 One of the directories may not be written.
+.It Bq Er EBUSY
+One of them is a mount point, or ends in
+.Dq \&.
+or
+.Dq .. .
 .It Bq Er EEXIST
 .Dv RENAME_NOREPLACE
 was given, and
@@ -60,6 +65,8 @@ has another bit, or a directory would go below itself.
 is a directory and
 .Fa from
 is not.
+.It Bq Er ENOSPC
+The disk has no room for the new name.
 .It Bq Er ENOTDIR
 .Fa from
 is a directory and

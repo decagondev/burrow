@@ -49,7 +49,7 @@ set.
 .It Bq Er EAGAIN
 The process's cgroup holds as many as its
 .Pa pids.max
-allows.
+allows, or the computer has 4096 threads.
 .It Bq Er ENOMEM
 There is no memory, or the first process of the pid namespace has ended.
 .El
@@ -59,7 +59,9 @@ There is no memory, or the first process of the pid namespace has ended.
 .Xr execve 2 ,
 .Xr wait4 2
 .Sh STANDARDS
-As on Linux.
+On Linux
+.Dv RLIMIT_NPROC
+bounds a user's processes.
 .Sh HISTORY
 In Burrow since W10;
 .Fn vfork

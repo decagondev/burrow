@@ -27,8 +27,8 @@ A process that does something else there gets
 .Sh ERRORS
 .Bl -tag -width Er
 .It Bq Er EACCES
-The memory is a file's that may not be written, or it would be writable and
-executable at once; see
+The memory was mapped shared from a descriptor open only for reading and would
+be writable, or it would be writable and executable at once; see
 .Xr mmap 2 .
 .It Bq Er EINVAL
 .Fa addr

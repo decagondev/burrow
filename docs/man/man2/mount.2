@@ -44,6 +44,8 @@ appears at the directory
 and hides what was there.
 .Pa /proc/filesystems
 lists the types.
+A disk has the file system that Burrow found on it at the start or when it was
+plugged in.
 .Fa data
 holds options, separated by commas, that depend on the type.
 .Pp
@@ -60,6 +62,8 @@ and
 .Pq programs do not run .
 A bind mount ignores them, and needs a second call with
 .Dv MS_REMOUNT .
+The flags for access times and for writing at once are accepted and change
+nothing.
 .Pp
 The caller needs
 .Dv CAP_SYS_ADMIN
@@ -67,7 +71,15 @@ in the user namespace that owns its mount namespace.
 In a user namespace of its own it can mount only
 .Sy tmpfs , proc , sysfs , devpts , mqueue , overlay
 and
-.Sy cgroup2 .
+.Sy cgroup2 ;
+.Sy proc
+needs a pid namespace that belongs to it,
+.Sy sysfs
+a network and
+.Sy cgroup2
+a cgroup namespace.
+The mounts it got from the namespace before stay as they are: their flags cannot
+be taken off, and what they hide cannot be shown.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -84,13 +96,25 @@ was asked for, or the file system does not take
 .Fa source
 or
 .Fa data .
+Or
+.Fa source
+is unbindable, or was to be bound without
+.Dv MS_REC
+though mounts from the user namespace before lie below it.
 .It Bq Er ENODEV
 Burrow has no such
 .Fa type .
+.It Bq Er ENOTBLK
+.Fa source
+is not a disk with a file system that Burrow found.
 .It Bq Er ENOTDIR
 A directory was to go on something else, or the other way round.
 .It Bq Er EPERM
-The caller may not mount this.
+The caller may not mount this, would take off a flag it may not, or is confined
+by
+.Xr unveil 2
+or
+.Xr landlock_restrict_self 2 .
 .El
 .Sh SEE ALSO
 .Xr mount_setattr 2 ,
@@ -99,7 +123,7 @@ The caller may not mount this.
 .Xr unshare 2
 .Sh STANDARDS
 Linux also moves a mount
-.Pq Dv MS_MOVE
-and has flags for access times and for writing at once.
+.Pq Dv MS_MOVE ,
+and its flags for access times and for writing at once have an effect.
 .Sh HISTORY
 In Burrow since W39.

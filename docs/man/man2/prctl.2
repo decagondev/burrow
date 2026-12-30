@@ -33,6 +33,8 @@ The filter of system calls; see
 .Xr seccomp 2 .
 .It Dv PR_SET_KEEPCAPS , PR_GET_KEEPCAPS
 Whether the permitted capabilities stay when the process leaves user 0.
+.Xr execve 2
+forgets it.
 .It Dv PR_CAPBSET_READ , PR_CAPBSET_DROP
 Ask for, or drop for good, a capability of the bounding set, past which no
 program started later can go.
@@ -63,12 +65,18 @@ On failure \-1, with
 set.
 .Sh ERRORS
 .Bl -tag -width Er
+.It Bq Er EACCES
+A filter needs
+.Dv PR_SET_NO_NEW_PRIVS
+or
+.Dv CAP_SYS_ADMIN .
 .It Bq Er EINVAL
 The option is unknown, or an argument is not one it takes.
 .It Bq Er EPERM
 The option needs
 .Dv CAP_SETPCAP ,
-or the setting is locked.
+the setting is locked, a secure bit is unknown, or a capability to raise in the
+ambient set is not both permitted and inheritable.
 .El
 .Sh SEE ALSO
 .Xr capget 2 ,
@@ -78,6 +86,7 @@ or the setting is locked.
 Linux has many more options.
 There,
 .Dv PR_SET_PDEATHSIG
-goes by the thread that made the child and not by its process.
+goes by the thread that made the child and not by its process, and the settings
+about capabilities, new privileges and filters are each thread's.
 .Sh HISTORY
 In Burrow since W12.

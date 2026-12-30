@@ -53,7 +53,7 @@ Leave what is read to be read again.
 .It Dv MSG_WAITALL
 Wait until a stream has given all
 .Fa length
-bytes.
+bytes, or 1 MiB if that is less.
 .It Dv MSG_TRUNC
 Return the whole length of a message, also if it did not fit.
 From TCP, throw the bytes away.
@@ -102,8 +102,14 @@ is up.
 An earlier message found nobody at its address.
 .It Bq Er ECONNRESET
 The other side dropped the connection.
+.It Bq Er EINVAL
+The socket is an
+.Dv AF_UNIX
+stream and not connected.
+.It Bq Er EMSGSIZE
+There are more than 1024 pieces.
 .It Bq Er ENOTCONN
-The socket is a stream and not connected.
+The socket is a TCP one and not connected.
 .It Bq Er ENOTSOCK
 .Fa fd
 is not a socket.
@@ -125,5 +131,7 @@ since W52.
 .Fn recvmmsg
 ignores
 .Fa timeout .
+A call gives at most 1 MiB, also with
+.Dv MSG_WAITALL .
 There is no urgent data,
 .Dv MSG_OOB .

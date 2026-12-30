@@ -41,6 +41,7 @@ GUESS_S = {
     'virtio-smoke': 1110, 'storage-smoke': 1080, 'reboot-smoke': 780, 'uefi-ktest': 630,
     'java-demo-smoke': 1800, 'java-swing-smoke': 600,  # W45-S08, S09: their smoke timeouts
     'man-smoke': 400,  # W58-S01: the same
+    'man-demo-smoke': 400,
     'bash-smoke': 400,  # W46-S01: its smoke's timeout
     'bash-tests': 600,  # W46-S02: the host's run, then ~3 min on Burrow
     'gnu-smoke': 300,  # W46-S03

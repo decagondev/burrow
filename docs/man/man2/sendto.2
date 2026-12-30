@@ -62,6 +62,7 @@ The receiver gets its own for the same open files.
 .It Dv SCM_CREDENTIALS
 The process, user and group of the sender.
 It may name only itself, unless it has the capabilities to be another.
+The receiver gets the sender's own in any case.
 .El
 .Pp
 and on an
@@ -83,26 +84,42 @@ of messages, or \-1 with
 set.
 .Sh ERRORS
 .Bl -tag -width Er
+.It Bq Er EACCES
+The mode of the socket's file does not allow it, or the address is for
+everyone and
+.Dv SO_BROADCAST
+is not set.
 .It Bq Er EAGAIN
-There is no room, and the caller does not want to wait.
+There is no room, and the caller does not want to wait or the time of
+.Dv SO_SNDTIMEO
+is up.
 .It Bq Er EBADF
 A descriptor to pass is not open.
 .It Bq Er ECONNREFUSED
 Nobody has that name, or an earlier message found nobody.
 .It Bq Er ECONNRESET
 The other side dropped the connection.
+.It Bq Er EDESTADDRREQ
+The socket is a UDP one, not connected, and there is no
+.Fa to .
 .It Bq Er EINVAL
 A control message is not whole, has a value it cannot have, or passes too many
-descriptors, or there are too many pieces.
+descriptors.
 .It Bq Er EISCONN
 .Fa to
 is given and the
 .Dv AF_UNIX
 socket is connected.
 .It Bq Er EMSGSIZE
-The message is too long.
+The message is too long, or there are more than 1024 pieces.
+.It Bq Er ENETUNREACH , EHOSTUNREACH
+No route leads there, or nobody answers for the address.
+.It Bq Er ENOBUFS
+There are more than 4096 bytes of control messages.
 .It Bq Er ENOTCONN
-The socket is not connected and there is no
+The socket is an
+.Dv AF_UNIX
+one, not connected, and there is no
 .Fa to .
 .It Bq Er ENOTSOCK
 .Fa fd
@@ -111,9 +128,13 @@ is not a socket.
 .Dv SCM_CREDENTIALS
 names another.
 .It Bq Er EPIPE
-The other side is gone, or
+The other side is gone,
 .Xr shutdown 2
-was called.
+was called, or the socket is a TCP one that is not connected.
+.It Bq Er EPROTOTYPE
+The
+.Dv AF_UNIX
+socket of that name is of another type.
 .El
 .Sh SEE ALSO
 .Xr recvfrom 2 ,

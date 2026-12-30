@@ -37,7 +37,7 @@ $ exit                       logged out: the burrow> console; poweroff ends the 
 
 Everything is on the disk at once: after a reboot alice logs in, and burrow's home is closed to her (`ls: can't open '/home/burrow': Permission denied`). The tools are busybox's: `id`, `su`, `passwd`, `adduser`/`deluser`, `addgroup`/`delgroup`, `chmod`, `chown`, `chgrp`, `stat`, `ln`, `readlink`.
 
-The manual is on the disk too (W58): `man burrow` is where it starts, `man 2 pledge` shows a system call, `apropos word` looks for one. A root disk made before W58 has none; delete `burrow-root.img` to make a new one.
+The manual is on the disk too (W58): `man burrow` is where it starts, `man 2 pledge` shows a system call, `apropos word` looks for one. A root disk made before W58 has none; delete `burrow-root.img` to make a new one. More in [MANUAL.md](MANUAL.md).
 
 ## How it works
 

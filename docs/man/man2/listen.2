@@ -20,13 +20,18 @@ They queue until
 .Xr accept 2
 fetches them.
 .Fa backlog
-is how many may wait, at most 4096.
+is how many may wait, at most 4096, which a negative number means too.
+A TCP socket without an address gets a free port.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
 .Bl -tag -width Er
+.It Bq Er EADDRINUSE
+Another socket listens at the port.
 .It Bq Er EINVAL
-The socket has no address, or is connected.
+The
+.Dv AF_UNIX
+socket has no address, or the socket is connected.
 .It Bq Er ENOTSOCK
 .Fa fd
 is not a socket.

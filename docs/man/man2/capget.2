@@ -49,7 +49,13 @@ Files carry none.
 .Bl -tag -width Er
 .It Bq Er EINVAL
 The version is unknown; the one to use is written to
-.Fa header .
+.Fa header ,
+and with a
+.Fa data
+of
+.Dv NULL
+that is no error for
+.Fn capget .
 Or the process number is negative.
 .It Bq Er EPERM
 The new sets have more than the caller may give itself, or

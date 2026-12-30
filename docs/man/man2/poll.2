@@ -37,6 +37,8 @@ would not wait.
 .It Dv POLLHUP
 The other end is gone.
 Always reported.
+.It Dv POLLRDHUP
+The other end of a stream socket sends nothing more.
 .It Dv POLLERR
 Something failed, or a pipe has no reader left.
 Always reported.
@@ -83,7 +85,7 @@ is out of range.
 .Xr epoll_wait 2 ,
 .Xr select 2
 .Sh STANDARDS
-Linux also has
-.Dv POLLRDHUP .
+Linux also tells about urgent data
+.Pq Dv POLLPRI .
 .Sh HISTORY
 In Burrow since W10.

@@ -11,7 +11,9 @@
 .Sh DESCRIPTION
 The permission bits in
 .Fa mask
-are taken off every file, directory and named pipe the process makes.
+are taken off every file, directory and named pipe the process makes, in
+.Pa /dev/shm
+too.
 Children inherit it, and
 .Xr execve 2
 keeps it.

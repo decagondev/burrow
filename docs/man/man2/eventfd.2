@@ -13,7 +13,7 @@
 makes a file that holds a 64-bit number, at first
 .Fa initval .
 .Xr write 2
-adds the 8-byte number it is given.
+adds the 8-byte number it is given, and waits while the sum would not fit.
 .Xr read 2
 gives the number and sets it to 0, and waits while it is 0.
 .Xr poll 2

@@ -129,7 +129,7 @@ ALIASES = {
 }
 WRAPPER = "a script of Burrow's that starts the program with its settings; see the page of the program"
 NO_PAGE = {
-    'root': {'doom': HELP % 'its menu', 'freedoom': HELP % 'its menu', 'kilo': HELP % 'its last line', 'cxxtest': OWN,
+    'root': {'doom': HELP % 'its menu', 'freedoom': HELP % 'its menu', 'kilo': HELP % 'its last line', 'cxxtest': OWN, 'dynhello': OWN, 'wxtest-needed': OWN,
              'burrow-oci-enter': 'burrow-oci(8) starts it, nobody else does', 'Xorg': 'its page is on the X disk', 'Xfbdev': 'its page is on the X disk'},  # and the tests: manpages.py
     'x11': dict({p: OWN for p in ('xaccel', 'xbench', 'xfocus', 'xhello', 'xi2test', 'xshot')},
                 doom=HELP % 'its menu', Xfbdev='the X server for when Xorg is not there; Xserver(1)'),

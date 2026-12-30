@@ -50,6 +50,9 @@ The file, or a directory on the way, does not allow it.
 or
 .Fa flags
 has another bit.
+.It Bq Er EROFS
+.Dv W_OK
+was asked, and the file is on a mount that is only read.
 .El
 .Sh SEE ALSO
 .Xr chmod 2 ,

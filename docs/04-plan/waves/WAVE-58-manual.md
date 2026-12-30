@@ -1,4 +1,4 @@
-# W58 Burrow's manual  (M58)  — status: planned (2026-12-30)
+# W58 Burrow's manual  (M58)  — status: done (2026-12-30)
 
 Goal: `man` answers on Burrow, about Burrow. Every system call the kernel serves has a page that says what Burrow does, every program we ship has its page, and a check fails when either is missing. It takes E47 from the backlog.
 
@@ -67,8 +67,13 @@ Done (2026-12-30): 73 pages, `ptrace` and System V's shared memory and semaphore
 - **Different from the plan:** the pages are found after the ports are built, not kept by each port's script: one list is easier to check. busybox has a page for each of its programs, so that `man ls` finds something on a root without the GNU tools. Pages under the GNU Free Documentation License (gcc, binutils, gdb) are not changed at all, since the licence asks more of a changed copy than a header is worth; `gfdl(7)` is on the same disks. The pages that exist only as DocBook (dbus, GTK's tools, `notify-send`) are left out: they would need an XSLT toolchain.
 - **Growth in KiB:** dev 5,483, gcc 3,823, pod 1,512, node 791, java 758, the root 526, dotnet 421, rust 400, emu 387, net 280, x11 196, gtk 80, python 25, ports 16. The boot images are as they were (`make sizes`).
 
-### [ ] W58-S08 M58
+### [x] W58-S08 M58
 - **What:** the demo; an HTML copy on the docs site if mandoc's output fits the site's build without much work; ARCHITECTURE.md §7.43, `docs/06-guides/MANUAL.md` (how to write a page), PORTING.md (a port brings its pages), the full suite, the wave's docs.
+- **Done:** 2026-12-30. `make man-demo-smoke`, `docs/06-guides/MANUAL.md`, ARCHITECTURE.md §7.43. The example is cut out of the page with `sed` rather than typed in, so it is the page's own text that is compiled. The audit log names the promise the program lacked.
+- **Left out:** the HTML copy on the docs site. mandoc writes HTML, but the site is built where mandoc is not, so the pages would have to be kept twice.
+- **BUG-0316** came out of this wave's suites: `remote-smoke` stopped once, and again in the ninth of fourteen runs beside other jobs. A socket option and an arriving segment waited for each other, and with them every connection.
+- **A second reader** went through 20 of section 2's 151 pages and all 34 of S06: 34 of those 54 needed a correction. In S08 the other 130 had theirs: 82 needed one. Where the page was right and Burrow was not, Burrow was changed: BUG-0317 to BUG-0327, among them a `futex` call with which any program could stop the machine, a read-only shared mapping that `mprotect` made writable, and mounts that let a process out of `unveil`. BUG-0328 and BUG-0329 stay open.
+- **Two calls more**, `rt_sigqueueinfo` and `rt_tgsigqueueinfo` (`sigqueue(2)`): `sigqueue` of the C library had answered `ENOSYS`.
 
 Exit: **M58 demo — ask Burrow.** `make man-demo-smoke`: in st on dwm a user looks for a word with `apropos`, reads `man 2 pledge`, types in the page's example, builds it with Burrow's gcc, and it does what the page says; then `man 8 svc` on the console. `make man-lint` finds a page for each of the kernel's calls.
 

@@ -17,6 +17,18 @@ the programs it starts.
 What is refused fails with
 .Er EACCES
 and goes to the audit log.
+A move between directories may instead fail with
+.Er EXDEV ,
+and a signal or an abstract socket that the ruleset scopes with
+.Er EPERM ;
+these are not logged.
+If the ruleset controls files, mounts cannot be changed either:
+.Xr mount 2 ,
+.Xr umount 2 ,
+.Xr pivot_root 2 ,
+.Xr mount_setattr 2
+and joining a mount namespace fail with
+.Er EPERM .
 Descriptors that are open stay as they are.
 .Pp
 Another call restricts further, up to 16 times.

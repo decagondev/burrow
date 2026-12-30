@@ -20,7 +20,8 @@ Both may be the same directory; the old root is then on top, ready for
 with
 .Dv MNT_DETACH .
 .Pp
-Every process in the namespace keeps its open files and its working directory.
+Every process in the namespace keeps its open files.
+One whose root or working directory was the old root has the new one.
 This is how a container gets a root it cannot leave.
 .Sh RETURN VALUES
 .Rv -std
@@ -30,7 +31,8 @@ Besides those of
 .Bl -tag -width Er
 .It Bq Er EINVAL
 .Fa new
-is not a mount,
+is not a mount, is the root already, or is a mount that a user namespace got
+from the one before,
 .Fa old
 is not below it, or the mount one of them lies on is shared
 .Pq Dv MS_SHARED .
@@ -38,13 +40,21 @@ is not below it, or the mount one of them lies on is shared
 One of them is not a directory.
 .It Bq Er EPERM
 The caller lacks
-.Dv CAP_SYS_ADMIN .
+.Dv CAP_SYS_ADMIN ,
+or is confined by
+.Xr unveil 2
+or
+.Xr landlock_restrict_self 2 .
 .El
 .Sh SEE ALSO
 .Xr chroot 2 ,
 .Xr mount 2 ,
 .Xr unshare 2
 .Sh STANDARDS
-As on Linux.
+Linux gives
+.Er EBUSY
+if
+.Fa new
+is the root already.
 .Sh HISTORY
 In Burrow since W39.

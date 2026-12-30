@@ -19,5 +19,5 @@ Read in this order the first time:
 | `03-decisions` | ADRs (immutable once accepted) | a significant decision |
 | `04-plan` | backlog, roadmap, waves, slices | every slice (status) |
 | `05-testing` | test strategy, the parallel suite, every make target (MAKE_TARGETS) | new test kind |
-| `06-guides` | setup, workflow, standards, glossary; using Burrow: porting, the desktop, networking, Unix, developing, debugging, real hardware, audit, sandboxing, jails, containers, games, remote desktops | as needed |
+| `06-guides` | setup, workflow, standards, glossary; using Burrow: porting, the manual, the desktop, networking, Unix, developing, debugging, real hardware, audit, sandboxing, jails, containers, games, remote desktops | as needed |
 | `living` | **DEVLOG, BUGS_AND_MITIGATIONS, RISKS**, WAVE_HISTORY | every session |

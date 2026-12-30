@@ -45,6 +45,8 @@ None: the call does not return.
 .Xr set_tid_address 2 ,
 .Xr wait4 2
 .Sh STANDARDS
-As on Linux.
+On Linux the end of a session's leader also sends
+.Dv SIGHUP
+to the terminal's foreground group; on Burrow it does not.
 .Sh HISTORY
 In Burrow since W9, threads since W12.

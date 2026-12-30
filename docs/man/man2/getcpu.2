@@ -5,9 +5,10 @@
 .Nm getcpu
 .Nd the processor the thread is on
 .Sh SYNOPSIS
-.In sched.h
-.Ft int
-.Fn getcpu "unsigned int *cpu" "unsigned int *node"
+.In sys/syscall.h
+.In unistd.h
+.Ft long
+.Fn syscall SYS_getcpu "unsigned int *cpu" "unsigned int *node" NULL
 .Sh DESCRIPTION
 .Fa cpu
 gets the number of the processor the caller runs on and
@@ -16,7 +17,10 @@ that of its memory, always 0.
 Either may be
 .Dv NULL .
 The answer may be out of date when it arrives.
-The C library asks without entering the kernel.
+.Pp
+The C library has only
+.Fn sched_getcpu ,
+which returns the processor's number and asks without entering the kernel.
 .Sh RETURN VALUES
 .Rv -std
 .Sh SEE ALSO

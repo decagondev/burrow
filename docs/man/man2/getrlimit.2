@@ -76,7 +76,10 @@ processes use a cgroup, under
 .Fa resource
 is unknown, or the soft limit is above the hard one.
 .It Bq Er EPERM
-The hard limit may not be raised, or the process is another user's.
+The hard limit may not be raised, which for
+.Dv RLIMIT_STACK
+nobody may above 8 MiB, or the process is another user's and the caller lacks
+.Dv CAP_SYS_RESOURCE .
 .It Bq Er ESRCH
 There is no such process.
 .El

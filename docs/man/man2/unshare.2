@@ -20,6 +20,9 @@ The process gets a new one of each kind in
 Mounts: a copy of the tree, where
 .Xr mount 2
 does not reach others.
+Together with a new user namespace, or in one, the mounts that are there cannot
+be taken away or lose a flag, and mounts made outside still show in the copy but
+not the other way round.
 .It Dv CLONE_NEWUTS
 The names of
 .Xr sethostname 2 ,
@@ -68,7 +71,7 @@ joins one.
 A flag is unknown, or a process of several threads asked for
 .Dv CLONE_NEWUSER .
 .It Bq Er ENOSPC
-There are 32 user namespaces inside one another, or
+There are 32 user or pid namespaces inside one another, or
 .Pa /proc/sys/user/max_user_namespaces
 is 0.
 .It Bq Er EPERM
@@ -87,10 +90,9 @@ its user or group has no number here, or its root was changed with
 On Linux each thread has namespaces of its own.
 On Burrow they are the process's, except that a thread can have a network of its
 own.
-.Dv CLONE_FS ,
-.Dv CLONE_FILES
+.Dv CLONE_FS , CLONE_FILES , CLONE_SYSVSEM , CLONE_THREAD , CLONE_SIGHAND
 and
-.Dv CLONE_SYSVSEM
+.Dv CLONE_VM
 do nothing here, and
 .Dv CLONE_NEWTIME
 is not served.

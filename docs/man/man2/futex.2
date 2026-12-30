@@ -49,6 +49,11 @@ is
 .Fa val3 .
 .It Dv FUTEX_LOCK_PI , FUTEX_LOCK_PI2 , FUTEX_TRYLOCK_PI , FUTEX_UNLOCK_PI
 Take and give up a lock whose word is the number of the thread that has it.
+.Fa arg4
+is the time to wait until, by the clock on the wall for
+.Dv FUTEX_LOCK_PI
+and by the one that only counts up for
+.Dv FUTEX_LOCK_PI2 .
 .El
 .Pp
 .Dv FUTEX_PRIVATE_FLAG
@@ -59,6 +64,8 @@ measures the time by the clock on the wall, and not by the one that only counts
 up.
 .Sh RETURN VALUES
 Who waits gets 0 when woken; who wakes gets the number woken, and with
+.Dv FUTEX_REQUEUE
+and
 .Dv FUTEX_CMP_REQUEUE
 also those moved.
 On failure \-1, with
@@ -74,7 +81,8 @@ is not the value given, or the lock is taken and the caller only tried.
 The caller has the lock already.
 .It Bq Er EINVAL
 .Fa word
-is not a multiple of 4, the bits are 0, or the time is not valid.
+is not a multiple of 4, the bits are 0, the time is not valid, or a number to
+wake or move is negative.
 .It Bq Er ENOSYS
 The operation is another.
 .It Bq Er EPERM

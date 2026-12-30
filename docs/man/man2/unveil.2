@@ -27,9 +27,12 @@ make and remove files.
 .El
 .Pp
 An empty string lets it do nothing there.
+Of several paths that were named, the nearest one above a file decides for it.
+Naming a path again adds to what it may do there.
 A
 .Fa path
-that does not exist yet is taken for a directory to come.
+that does not exist yet can be made, as a file or a directory, with
+.Cm c .
 .Pp
 .Fn unveil
 with
@@ -44,6 +47,13 @@ Children have what their parent has.
 .Xr execve 2
 forgets it, so that a new program sees all files again.
 What is refused goes to the audit log.
+.Pp
+Mounts are out of reach too:
+.Xr mount 2 ,
+.Xr umount 2
+and their like fail with
+.Er EPERM .
+A file does not move between two directories that have different permissions.
 .Sh RETURN VALUES
 .Rv -std
 .Sh EXAMPLES
@@ -68,7 +78,14 @@ A permission is unknown, or one argument is
 .It Bq Er EPERM
 A call with
 .Dv NULL
-twice came before.
+twice came before, or a
+.Xr pledge 2
+without
+.Cm unveil .
+.It Bq Er EXDEV
+A call of the process, not of
+.Nm
+itself: a file was to move to where other permissions hold.
 .El
 .Sh SEE ALSO
 .Xr landlock_create_ruleset 2 ,
@@ -79,9 +96,12 @@ The call is that of
 There a hidden file gives
 .Er ENOENT ,
 and on Burrow
-.Er EACCES ;
+.Er EACCES .
+Calls that do not open, list, make or remove a file, such as
 .Xr stat 2
-still finds it here.
+and
+.Xr chmod 2 ,
+still reach it here.
 Linux does not have the call.
 .Sh HISTORY
 In Burrow since W38.

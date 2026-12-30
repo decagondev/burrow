@@ -13,8 +13,8 @@
 .It Dv IPC_STAT
 Fill
 .Fa buf :
-the size, the mode, the owner and the maker, who attached last, and how many
-have it attached.
+the size, the mode, the owner and the maker, which process attached or detached
+last, and how many have it attached.
 .It Dv IPC_SET
 Set the owner, the group and the mode from
 .Fa buf .
@@ -33,7 +33,8 @@ To change or remove it the caller must be its owner or its maker, or have
 .It Bq Er EACCES
 The mode does not allow the caller to read.
 .It Bq Er EINVAL
-There is no such segment, or the command is unknown.
+There is no such segment, the command is unknown, or the new owner has no number
+in the caller's user namespace.
 .It Bq Er EPERM
 The caller may not change it.
 .El

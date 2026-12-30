@@ -15,9 +15,13 @@ which the program declares itself.
 .Bl -tag -width IPC_STAT
 .It Dv GETVAL , SETVAL
 One semaphore's value.
+Setting it cancels what
+.Dv SEM_UNDO
+was to take back from it.
 .It Dv GETALL , SETALL
 All of them, in an array of
 .Vt unsigned short .
+Setting cancels as for one.
 .It Dv GETPID
 The process that changed the semaphore last.
 .It Dv IPC_STAT
@@ -44,7 +48,8 @@ set.
 .It Bq Er EACCES
 The mode does not allow it.
 .It Bq Er EINVAL
-There is no such set or semaphore, or the command is unknown.
+There is no such set or semaphore, the command is unknown, or the new owner has
+no number in the caller's user namespace.
 .It Bq Er EPERM
 The caller may not change the set.
 .It Bq Er ERANGE

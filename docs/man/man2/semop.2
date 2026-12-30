@@ -61,6 +61,11 @@ or the time is up.
 The set has no semaphore of that number.
 .It Bq Er EIDRM
 The set was removed while the caller waited.
+.It Bq Er EINTR
+A handler ran while the caller waited.
+The call never starts again by itself;
+.Dv SA_RESTART
+does not change that.
 .It Bq Er EINVAL
 There is no such set, there are no operations, or the time is not valid.
 .It Bq Er ERANGE

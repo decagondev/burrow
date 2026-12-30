@@ -28,6 +28,16 @@ or the end
 .Pq Dv SEEK_END .
 Past the end is allowed; a write there leaves a gap that reads as zeros.
 .Pp
+.Dv SEEK_DATA
+goes to the next data from
+.Fa offset
+on, and
+.Dv SEEK_HOLE
+to the next gap.
+Burrow does not look for gaps: the first is
+.Fa offset
+itself, and the second the file's end.
+.Pp
 On a directory,
 .Dv SEEK_SET
 to 0 lists it afresh, and to a
@@ -49,7 +59,12 @@ is not open.
 .It Bq Er EINVAL
 The offset would be negative, or
 .Fa whence
-is not one of the three.
+is none of these.
+.It Bq Er ENXIO
+.Dv SEEK_DATA
+or
+.Dv SEEK_HOLE
+from the file's end or past it.
 .It Bq Er ESPIPE
 .Fa fd
 is a pipe, a socket or a terminal.
@@ -58,9 +73,6 @@ is a pipe, a socket or a terminal.
 .Xr getdents 2 ,
 .Xr read 2
 .Sh STANDARDS
-Linux also has
-.Dv SEEK_DATA
-and
-.Dv SEEK_HOLE .
+Linux finds the gaps on file systems that can tell.
 .Sh HISTORY
 In Burrow since W9.

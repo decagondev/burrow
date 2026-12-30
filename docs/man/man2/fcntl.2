@@ -75,7 +75,8 @@ and
 .Dv F_SEAL_FUTURE_WRITE
 writing,
 .Dv F_SEAL_EXEC
-changing the execute bits,
+changing the execute bits
+.Pq remembered, but no such file has any ,
 .Dv F_SEAL_SEAL
 adding seals.
 .Sh RETURN VALUES
@@ -97,7 +98,9 @@ writable.
 .It Bq Er EINVAL
 .Fa cmd
 is not served, the first number for a new descriptor is past the limit, a lock's
-type or range makes no sense, or a file cannot be sealed.
+type or range makes no sense, the
+.Va l_pid
+of a lock that belongs to the open file is not 0, or a file cannot be sealed.
 .It Bq Er EMFILE
 .Dv RLIMIT_NOFILE
 descriptors are open.
@@ -122,5 +125,4 @@ where two waiting processes would wait for ever.
 .Sh HISTORY
 In Burrow since W10, with locks that are kept since W29.
 .Sh BUGS
-A file is known by its path, so locks taken through two hard links do not meet.
 Two processes that wait for each other's locks wait until a signal comes.

@@ -48,7 +48,7 @@ is not 0.
 .It Bq Er EPERM
 The caller may not signal the process.
 .It Bq Er ESRCH
-The process has ended.
+The process has ended and has been waited for.
 .El
 .Sh SEE ALSO
 .Xr kill 2 ,
@@ -56,6 +56,8 @@ The process has ended.
 .Sh STANDARDS
 Linux takes an
 .Fa info
-that says who sent the signal.
+that says who sent the signal, and
+.Fa flags
+for one thread or a whole group.
 .Sh HISTORY
 In Burrow since W29.

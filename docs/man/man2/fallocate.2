@@ -38,7 +38,10 @@ makes the range read as zeros, through every descriptor and mapping.
 .Fa fd
 is not open for writing.
 .It Bq Er EFBIG
-The file would be too long.
+The file would be longer than
+.Dv RLIMIT_FSIZE ,
+or past 256 MiB on a file system that stores files whole
+.Pq FAT and exFAT, and files in memory .
 .It Bq Er EINVAL
 .Fa offset
 is negative, or

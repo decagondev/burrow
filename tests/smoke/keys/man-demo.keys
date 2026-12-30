@@ -1,0 +1,76 @@
+# W58-S08, M58 (make man-demo-smoke): ask Burrow. burrow on go-unix.img (a
+# fresh root, the X and GCC disks) starts dwm, and in st looks for a word
+# with apropos, reads man 2 pledge, cuts the example out of the page, builds
+# it with Burrow's gcc and runs it: it prints the greeting and is killed at
+# the fopen the page says it is killed at, and the audit log names the
+# promise it lacked. Then the page of a program of someone else's, gcc's own,
+# and on the console man 8 svc. Pixels in expect/man-demo.screen. What st
+# shows goes to the console too (/dev/tty1).
+wait login:
+type burrow
+key ret
+wait Password:
+type burrow
+key ret
+wait $
+type printf '%s\n' 'dwm &' '(xfocus -w -t 120 st-256color && echo man-de''mo: st u''p) > /dev/tty1 &' 'exec st' > ~/.xinitrc; startx
+key ret
+wait man-demo: st up
+sleep 3
+# keyslint: typed into X
+type apropos 'give up' | tee /dev/tty1
+key ret
+wait pledge(2) - give up the system calls a program does not need
+sleep 1
+# keyslint: typed into X
+type man 2 pledge; echo man-demo: read $? > /dev/tty1
+key ret
+sleep 5
+# keyslint: typed into less
+# echocheck: off
+type /EXAMPLES
+key ret
+sleep 2
+screendump build/screen-man-demo-page.ppm
+type q
+# echocheck: on
+wait man-demo: read 0
+sleep 1
+# keyslint: typed into X
+type man 2 pledge | sed -n '/#include <burrow/,/^ *}$/p' > try.c
+key ret
+sleep 2
+# keyslint: typed into X
+type gcc -Wall -Werror -o try try.c; echo man-demo: gcc $? > /dev/tty1
+key ret
+wait man-demo: gcc 0
+# keyslint: typed into X
+type clear; ./try; echo man-demo: status $? > /dev/tty1
+key ret
+wait man-demo: status 134
+sleep 1
+screendump build/screen-man-demo-run.ppm
+# keyslint: typed into X
+type man gcc | head -n 4 | tee /dev/tty1; echo man-demo: colophon $(man ls | grep -c "comes with busybox") > /dev/tty1
+key ret
+wait man-demo: colophon 1
+sleep 1
+# keyslint: typed into X
+type exit
+key ret
+wait startx: done
+type man 8 svc; echo man-de''mo: svc read $?
+key ret
+wait NAME
+sleep 2
+screendump build/screen-man-demo-svc.ppm
+# keyslint: typed into less
+# echocheck: off
+type q
+# echocheck: on
+wait man-demo: svc read 0
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

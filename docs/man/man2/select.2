@@ -13,10 +13,12 @@
 .Fn pselect "int nfds" "fd_set *readfds" "fd_set *writefds" "fd_set *exceptfds" "const struct timespec *timeout" "const sigset_t *mask"
 .Sh DESCRIPTION
 .Fn select
-waits until a descriptor in one of the sets is ready to be read, ready to be
-written, or has urgent data, or until
+waits until a descriptor in one of the first two sets is ready to be read or
+written, or until
 .Fa timeout
 has passed.
+Nothing is ever ready in
+.Fa exceptfds .
 It then leaves only the ready ones in the sets.
 .Fa nfds
 is one more than the highest descriptor in them.
@@ -63,6 +65,9 @@ out of range.
 Linux writes the time that is left into the
 .Fa timeout
 of
-.Fn select .
+.Fn select ,
+and uses
+.Fa exceptfds
+for a socket's urgent data.
 .Sh HISTORY
 In Burrow since W14.

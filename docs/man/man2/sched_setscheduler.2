@@ -50,6 +50,20 @@ and
 always 0.
 The two last calls give the range of priorities a policy has, 1 to 99 for the
 real-time ones and 0 for the others.
+.Pp
+The C library's
+.Fn sched_setscheduler ,
+.Fn sched_getscheduler ,
+.Fn sched_setparam
+and
+.Fn sched_getparam
+always fail with
+.Er ENOSYS ;
+use
+.Fn syscall
+with
+.Dv SYS_sched_setscheduler
+and so on.
 .Sh RETURN VALUES
 The policy, the priority, or 0; on failure \-1, with
 .Va errno
@@ -57,7 +71,12 @@ set.
 .Sh ERRORS
 .Bl -tag -width Er
 .It Bq Er EINVAL
-The policy is unknown, or it does not have the priority.
+The policy is unknown, or it does not have the priority,
+.Fa pid
+is negative, or
+.Fa p
+is
+.Dv NULL .
 .It Bq Er EPERM
 A real-time policy was asked for.
 .It Bq Er ESRCH

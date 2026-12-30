@@ -49,7 +49,9 @@ and how often after that
 .Va it_value
 counts from now, or with
 .Dv TFD_TIMER_ABSTIME
-is the clock's own time.
+is the clock's own time; one of
+.Dv CLOCK_REALTIME
+follows when that clock is set.
 The setting before goes to
 .Fa old ,
 unless that is

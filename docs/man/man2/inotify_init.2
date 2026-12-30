@@ -68,6 +68,8 @@ Give one event, and end the watch.
 Add to the mask there is.
 .It Dv IN_MASK_CREATE
 Fail if there is a watch already.
+.It Dv IN_EXCL_UNLINK
+Accepted, and changes nothing.
 .El
 .Pp
 .Xr read 2
@@ -108,7 +110,10 @@ is not an inotify file,
 .Fa wd
 is not one of its watches, or
 .Fa mask
-has no event or an unknown bit.
+has no event, an unknown bit, or both
+.Dv IN_MASK_ADD
+and
+.Dv IN_MASK_CREATE .
 A read too small for the next event gives this too.
 .It Bq Er EMFILE
 .Dv RLIMIT_NOFILE
@@ -129,4 +134,9 @@ In Burrow since W31.
 .Sh BUGS
 A watch is on a path: what happens through another hard link is not seen.
 .Dv IN_UNMOUNT
-is never sent.
+is never sent, and only
+.Xr read 2
+and
+.Xr readv 2
+of a file count as
+.Dv IN_ACCESS .

@@ -22,8 +22,9 @@ learns of it.
 with
 .Dv CLONE_CHILD_CLEARTID
 does the same for a new thread.
-.Xr execve 2
-forgets the address.
+The same happens when the process ends or calls
+.Xr execve 2 ,
+if others share its memory; a new program starts without the address.
 .Pp
 The C library calls this when a program starts.
 .Sh RETURN VALUES

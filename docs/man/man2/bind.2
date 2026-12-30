@@ -48,11 +48,14 @@ Those of a path, in
 and:
 .Bl -tag -width Er
 .It Bq Er EACCES
-The port is below 1024, or a file may not be made there.
+The port is below 1024, a file may not be made there, or the file system cannot
+hold sockets.
 .It Bq Er EADDRINUSE
 The path or the name exists, or the port is taken.
 .It Bq Er EADDRNOTAVAIL
 The computer does not have that address.
+.It Bq Er EAFNOSUPPORT
+The address is not of the socket's family.
 .It Bq Er EINVAL
 The socket has an address, or
 .Fa length
@@ -60,8 +63,6 @@ does not fit the address.
 .It Bq Er ENOTSOCK
 .Fa fd
 is not a socket.
-.It Bq Er EPERM
-The file system cannot hold sockets.
 .El
 .Sh SEE ALSO
 .Xr connect 2 ,

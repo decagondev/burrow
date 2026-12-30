@@ -56,12 +56,16 @@ or the time of
 .Dv SO_RCVTIMEO
 is up.
 .It Bq Er EINVAL
-The socket does not listen, or a flag is unknown.
+The socket does not listen, or no more since
+.Xr shutdown 2 ,
+or a flag is unknown.
 .It Bq Er EMFILE
 The process has too many descriptors.
 .It Bq Er ENOTSOCK
 .Fa fd
 is not a socket.
+.It Bq Er EOPNOTSUPP
+The socket is of a type that has no connections.
 .El
 .Sh SEE ALSO
 .Xr connect 2 ,

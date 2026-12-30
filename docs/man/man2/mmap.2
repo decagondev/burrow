@@ -63,7 +63,9 @@ or later.
 .It Dv MAP_SHARED_VALIDATE
 As
 .Dv MAP_SHARED ,
-but unknown flags are refused.
+but
+.Dv MAP_SYNC
+is refused.
 .El
 .Pp
 and may have:
@@ -89,6 +91,12 @@ the mapping goes to
 if that is not
 .Dv NULL
 and the place is free, and else to a place of Burrow's choice.
+.Pp
+A shared mapping of a descriptor that is open only for reading stays read-only;
+.Xr mprotect 2
+does not change that.
+While a file that is open for writing is mapped shared, all of it is held in
+memory.
 .Pp
 Framebuffers and other devices with memory can be mapped with
 .Dv MAP_SHARED .
@@ -134,6 +142,7 @@ if (table == MAP_FAILED)
 is not open for reading, or a shared mapping would be writable and
 .Fa fd
 is not open for both.
+This also goes for devices.
 Or the memory would be writable and executable at once.
 .It Bq Er EBADF
 .Fa fd
@@ -143,30 +152,41 @@ is not open.
 was given and something is there.
 .It Bq Er EINVAL
 .Fa length
-is 0 or over 64 TiB, or
-.Fa addr
-or
+is 0,
 .Fa offset
+or, with
+.Dv MAP_FIXED ,
+.Fa addr
 is not a multiple of the page size, or neither
 .Dv MAP_PRIVATE
 nor
 .Dv MAP_SHARED
 was given.
+A device was to be mapped with
+.Dv MAP_PRIVATE
+or past its memory.
+Or the range of
+.Fn munmap
+does not start at a page, is empty, or leaves the address space.
 .It Bq Er ENODEV
 .Fa fd
 is something that cannot be mapped, such as a pipe or a directory.
 .It Bq Er ENOMEM
-There is no room, or
+There is no room,
+.Fa length
+is over 64 TiB,
 .Dv RLIMIT_AS
-does not allow it.
+does not allow it, or there is no memory for a shared file, see below.
 .It Bq Er EOPNOTSUPP
 .Dv MAP_SHARED_VALIDATE
-came with an unknown flag, or with
+came with
 .Dv MAP_SYNC .
 .It Bq Er EPERM
-The mapping would be writable and
+The mapping would be shared and writable and
 .Fa fd
-is sealed against writes.
+is sealed against writes, or it would be executable and the file is on a mount
+with
+.Dv MS_NOEXEC .
 .El
 .Sh SEE ALSO
 .Xr madvise 2 ,
@@ -189,3 +209,6 @@ give plain memory.
 Linux allows memory that is writable and executable.
 .Sh HISTORY
 In Burrow since W9, files since W14, shared ones since W43.
+.Sh BUGS
+A shared mapping made while nobody had the file open for writing may not show
+what is written to the file later.

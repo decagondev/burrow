@@ -1,0 +1,14 @@
+# Pixels of M58 (W58-S08), dumped by tests/smoke/keys/man-demo.keys (make
+# man-demo-smoke): pledge(2)'s example in less in st, "EXAMPLES" found; the
+# example run, its greeting and bash's "Aborted"; svc(8) on the console.
+# Append-only.
+size  build/screen-man-demo-page.ppm 1024 768
+pixel build/screen-man-demo-page.ppm 3 24 #00ff00
+pixel build/screen-man-demo-page.ppm 5 426 #00ffff
+pixel build/screen-man-demo-page.ppm 67 679 #00ffff
+size  build/screen-man-demo-run.ppm 1024 768
+pixel build/screen-man-demo-run.ppm 55 46 #e5e5e5
+pixel build/screen-man-demo-run.ppm 7 160 #e5e5e5
+size  build/screen-man-demo-svc.ppm 1024 768
+pixel build/screen-man-demo-svc.ppm 62 160 #00ffff
+pixel build/screen-man-demo-svc.ppm 256 216 #00ff00

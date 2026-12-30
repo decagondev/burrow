@@ -27,6 +27,7 @@ is one too, and becomes the promises of the program the process starts with
 Without
 .Fa execpromises
 that program runs unpledged.
+With them its set-user-ID and set-group-ID bits do not count.
 Either argument may be
 .Dv NULL ,
 which leaves that set as it is.
@@ -50,7 +51,8 @@ The promises are:
 Reading, writing and polling descriptors that are open already, memory
 without
 .Dv PROT_EXEC ,
-threads, futexes, pipes, socket pairs, signals of its own, clocks, timers,
+threads, futexes, pipes, socket pairs, signals of its own, clocks, interval
+timers,
 asking for ids and limits, and asking a terminal its modes and size.
 .It Cm rpath
 Opening files to read, listing directories, asking about files,
@@ -61,6 +63,10 @@ Opening files to write,
 .Xr truncate 2 .
 .It Cm cpath
 Making, renaming and removing files, directories and links.
+.Fn creat
+needs
+.Cm wpath
+too.
 .It Cm dpath
 .Xr mknod 2 .
 .It Cm fattr
@@ -82,8 +88,9 @@ and
 Sockets of
 .Dv AF_UNIX .
 .It Cm dns
-Internet sockets to ask a name server: connecting, but no
+Internet sockets to ask a name server: connecting and
 .Xr bind 2 ,
+but no
 .Xr listen 2
 or
 .Xr accept 2 .
@@ -95,6 +102,8 @@ requests that change it: modes, window size, foreground group.
 .Xr fork 2 ,
 .Xr kill 2 ,
 process groups and sessions, priorities.
+Also threads made with
+.Fn clone3 .
 .It Cm exec
 .Xr execve 2 .
 .It Cm id
@@ -162,6 +171,8 @@ int main(void) {
 A string lies outside the process's memory.
 .It Bq Er EINVAL
 A word is not a promise.
+.It Bq Er ENAMETOOLONG
+A string is longer than 1023 bytes.
 .It Bq Er EPERM
 A word was given up before, or was never in the set.
 .El

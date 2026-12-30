@@ -24,12 +24,15 @@ Besides those of
 .Bl -tag -width Er
 .It Bq Er EACCES
 The directory above may not be written.
+.It Bq Er EBUSY
+.Fa path
+is a mount point.
 .It Bq Er EINVAL
 The path ends in
 .Dq \&. .
 .It Bq Er ENOTDIR
 .Fa path
-is not a directory.
+is not a directory, or a symbolic link to one with a slash after it.
 .It Bq Er ENOTEMPTY
 It is not empty, or the path ends in
 .Dq .. .

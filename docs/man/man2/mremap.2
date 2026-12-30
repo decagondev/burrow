@@ -40,7 +40,7 @@ Part of the old range is not mapped.
 An address is not a multiple of the page size, a length is 0, a flag is
 unknown,
 .Dv MREMAP_FIXED
-came alone, or the new range overlaps the old one.
+came alone, or the new range overlaps the old one or leaves the address space.
 .It Bq Er ENOMEM
 There is no room to grow and the mapping may not move, or
 .Dv RLIMIT_AS

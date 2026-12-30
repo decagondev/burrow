@@ -45,6 +45,10 @@ exists.
 .It Bq Er EINVAL
 .Fa flags
 has another bit.
+.It Bq Er EMLINK
+The file has 65000 names already.
+.It Bq Er ENOSPC
+The disk is full.
 .It Bq Er EPERM
 .Fa from
 is a directory, or not the caller's, or the file system has no hard links

@@ -38,7 +38,7 @@ With
 .Dv O_CREAT :
 fail if the name exists, a symbolic link too.
 .It Dv O_TRUNC
-Empty the file.
+Empty the file, if it is opened to be written.
 .It Dv O_APPEND
 Write always at the end.
 .It Dv O_NONBLOCK
@@ -52,7 +52,9 @@ Close it at
 .It Dv O_DIRECTORY
 Fail unless it is a directory.
 .It Dv O_NOFOLLOW
-Fail if the last part is a symbolic link.
+Fail if the last part is a symbolic link; with
+.Dv O_PATH ,
+name the link itself.
 .It Dv O_PATH
 Only name the file.
 The descriptor serves
@@ -104,9 +106,10 @@ for the root directory.
 .It Dv RESOLVE_NO_SYMLINKS
 Follow no symbolic link.
 .It Dv RESOLVE_NO_MAGICLINKS
-Do not follow the links of
+Do not follow the links in a process's directory in
 .Pa /proc
-that lead to a descriptor or a namespace.
+that lead to a descriptor, a namespace, a mapped file, its program or its
+directories.
 .It Dv RESOLVE_NO_XDEV
 Stay in one mount.
 .El
@@ -134,7 +137,11 @@ and
 .Dv O_EXCL .
 .It Bq Er EINVAL
 .Fn openat2
-was given an unknown flag, a mode without
+was given a
+.Fa size
+below 24, an unknown flag, a flag that does not go with
+.Dv O_PATH ,
+a mode without
 .Dv O_CREAT ,
 or rules that exclude each other.
 .It Bq Er EISDIR
@@ -146,6 +153,8 @@ met a symbolic link, or a rule forbade one.
 .It Bq Er EMFILE
 .Dv RLIMIT_NOFILE
 descriptors are open.
+.It Bq Er ENOSPC
+The disk has no room for a new file.
 .It Bq Er ENOTDIR
 .Dv O_DIRECTORY ,
 or a name that ends in a slash, met something else.
@@ -170,7 +179,8 @@ rule kept the walk inside.
 .Xr stat 2 ,
 .Xr umask 2
 .Sh STANDARDS
-As on Linux, but for the flags Burrow ignores.
+As on Linux, but for the flags Burrow ignores, and a program that runs may be
+opened for writing.
 .Dv O_TMPFILE
 fails with
 .Er EISDIR ,

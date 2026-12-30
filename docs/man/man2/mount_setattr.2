@@ -21,7 +21,10 @@ and
 .Dv MOUNT_ATTR_NOEXEC ,
 which mean what they do for
 .Xr mount 2 .
-Those about access times are accepted and change nothing.
+Those about access times are accepted and change nothing; to set one,
+.Va attr_clr
+must have
+.Dv MOUNT_ATTR__ATIME .
 .Va attr->propagation
 is 0 or one of
 .Dv MS_SHARED , MS_SLAVE , MS_PRIVATE
@@ -37,8 +40,11 @@ with which an empty
 .Fa path
 means
 .Fa dirfd
-itself, and
-.Dv AT_SYMLINK_NOFOLLOW .
+itself,
+.Dv AT_SYMLINK_NOFOLLOW ,
+and
+.Dv AT_NO_AUTOMOUNT ,
+which does nothing.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -47,7 +53,8 @@ Besides those of
 .Bl -tag -width Er
 .It Bq Er E2BIG
 .Fa size
-is larger than the structure Burrow knows, and the rest is not zero.
+is over 4096, or larger than the structure Burrow knows and the rest is not
+zero.
 .It Bq Er EINVAL
 .Fa path
 is not a mount, a flag or attribute is unknown, or
@@ -59,7 +66,13 @@ and
 give this too.
 .It Bq Er EPERM
 The caller lacks
-.Dv CAP_SYS_ADMIN .
+.Dv CAP_SYS_ADMIN ,
+is confined by
+.Xr unveil 2
+or
+.Xr landlock_restrict_self 2 ,
+or would take off a flag of a mount that its user namespace got from the one
+before.
 .El
 .Sh SEE ALSO
 .Xr mount 2

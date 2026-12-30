@@ -48,7 +48,9 @@ set on failure.
 The mode does not allow it.
 .It Bq Er EINVAL
 There is no such segment, nothing is attached at the address, the address is not
-a multiple of 4096, or something is mapped there.
+a multiple of 4096, something is mapped there, or
+.Dv SHM_REMAP
+came without an address.
 .It Bq Er ENOMEM
 There is no room, or
 .Dv RLIMIT_AS
@@ -59,6 +61,7 @@ does not allow it.
 .Xr shmctl 2 ,
 .Xr shmget 2
 .Sh STANDARDS
-As on Linux.
+Linux also has
+.Dv SHM_EXEC .
 .Sh HISTORY
 In Burrow since W18.

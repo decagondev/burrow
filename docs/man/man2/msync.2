@@ -11,16 +11,20 @@
 .Sh DESCRIPTION
 What was changed in the range, in files mapped with
 .Dv MAP_SHARED ,
-is written to them before the call returns.
+is written to them before the call returns, so that
+.Xr read 2
+gives it.
 .Fa addr
 is a multiple of the page size.
 .Pp
 .Fa flags
 is
-.Dv MS_SYNC
+.Dv MS_SYNC ,
+to have it on the disk as well, as after
+.Xr fsync 2 ,
 or
 .Dv MS_ASYNC ,
-which do the same, and may have
+and may have
 .Dv MS_INVALIDATE ,
 which does nothing.
 .Sh RETURN VALUES
@@ -44,6 +48,6 @@ Part of the range is not mapped.
 .Sh STANDARDS
 On Linux
 .Dv MS_ASYNC
-does not wait.
+does nothing: there a file and its mapping are the same memory.
 .Sh HISTORY
 In Burrow since W29, for files since W43.

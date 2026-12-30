@@ -43,13 +43,19 @@ Besides those of
 .It Bq Er EBUSY
 A process has a file open there, its working or root directory, or its
 program, or it is the root of the file tree.
+Or another file system is mounted below it, and
+.Dv MNT_DETACH
+was not given.
 .It Bq Er EINVAL
 .Fa target
-is not a mount, or
+is not a mount, or is one that a user namespace got from the one before, or
 .Fa flags
 has another bit.
 .It Bq Er EPERM
-The caller may not unmount.
+The caller may not unmount, or is confined by
+.Xr unveil 2
+or
+.Xr landlock_restrict_self 2 .
 .El
 .Sh SEE ALSO
 .Xr mount 2 ,

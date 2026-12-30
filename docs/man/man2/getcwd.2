@@ -13,8 +13,9 @@
 writes the working directory's path into
 .Fa buf ,
 as seen from the process's root directory.
-If it lies outside that root, the path starts with
-.Dq (unreachable) .
+If it lies outside that root, the system call's path starts with
+.Dq (unreachable) ,
+and the C library's function fails.
 .Sh RETURN VALUES
 .Fa buf ,
 or
@@ -26,7 +27,7 @@ The system call itself returns the path's length with its final NUL.
 .Sh ERRORS
 .Bl -tag -width Er
 .It Bq Er ENOENT
-The directory has been removed.
+The directory has been removed, or lies outside the root directory.
 .It Bq Er ERANGE
 The path does not fit in
 .Fa size

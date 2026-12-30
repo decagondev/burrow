@@ -58,7 +58,8 @@ has another bit, or a
 .Va tv_nsec
 is out of range.
 .It Bq Er EPERM
-The times are not both now, and the caller does not own the file.
+The times are not both now, and the caller does not own the file, or it is
+append-only or immutable.
 .El
 .Sh SEE ALSO
 .Xr stat 2

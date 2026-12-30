@@ -62,7 +62,7 @@
 | M55 | Fewer requests | first touches of anonymous memory, and the futex calls that wait for nothing, answered without the Go kernel; ripgrep's build in 220 s on four CPUs, from 279 s (done 2026-12-23, E69; `waves/WAVE-55-fewer-requests.md`) | W55 |
 | M56 | Everyday pieces | a letter typed on a German keyboard, with an emoji, saved to an exFAT stick and printed to a network printer, while the desktop is watched over RDP through WireGuard, in `make everyday-demo-smoke`; NTFS read (done 2026-12-29; E65, E61, E62, E66, E57; `waves/WAVE-56-everyday-pieces.md`) | W56 |
 | M57 | A Linux disk, and a pulled plug | ext3 and ext4 read and written, checksums and Linux's journal; Burrow boots from an ext4 root, loses its power in the middle of a build, and boots again without `e2fsck`; then Linux writes to the same disk and Burrow replays its journal, in `make ext4-demo-smoke` (done 2026-12-29; E31; `waves/WAVE-57-ext4.md`) | W57 |
-| M58 | Burrow's manual | `man` on the console and in st, a page for every system call the kernel serves, checked against its tables (E47) | W58 |
+| M58 | Ask Burrow | a word looked up with `apropos`, `man 2 pledge` read in st, its example cut out of the page, built with Burrow's gcc and killed where the page says, in `make man-demo-smoke`; a page for every system call the kernel serves, checked against its tables (done 2026-12-30; E47; `waves/WAVE-58-manual.md`) | W58 |
 
 ```mermaid
 flowchart TB
@@ -86,8 +86,7 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54,W55,W56,W57 done;
-    class W58 next;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54,W55,W56,W57,W58 done;
     class X later;
 ```
 

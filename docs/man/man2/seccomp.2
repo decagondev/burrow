@@ -22,8 +22,12 @@ itself; browsers and containers bring filters.
 From now on the thread may only
 .Xr read 2 ,
 .Xr write 2 ,
-end, and return from a signal handler.
-Anything else kills it.
+end with
+.Dv SYS_exit ,
+and return from a signal handler.
+Anything else, also the
+.Fn _exit
+of the C library, kills the process.
 .It Dv SECCOMP_SET_MODE_FILTER
 .Fa args
 is a
@@ -38,7 +42,7 @@ is known.
 The sizes of three structures.
 .El
 .Pp
-The process must have set
+For a filter the process must have set
 .Dv PR_SET_NO_NEW_PRIVS
 .Pq Xr prctl 2
 or have
@@ -64,6 +68,8 @@ Allow it, and write to the audit log.
 .It Dv SECCOMP_RET_ALLOW
 Allow it.
 .El
+.Pp
+Another answer kills the process.
 .Pp
 .Fa flags
 may have

@@ -41,7 +41,8 @@ is given without
 .Dv MPOL_F_ADDR ,
 or
 .Fa maxnode
-is too small.
+is 0 or over 32769 with a
+.Fa nodemask .
 .El
 .Sh SEE ALSO
 .Xr getcpu 2 ,

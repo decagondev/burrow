@@ -21,6 +21,12 @@ There is no swap, so its fields are 0.
 .Xr getrusage 2 ,
 .Xr uname 2
 .Sh STANDARDS
-As on Linux.
+Linux counts threads in
+.Va procs
+and fills
+.Va sharedram
+and
+.Va bufferram ,
+which are 0 here.
 .Sh HISTORY
 In Burrow since W14.

@@ -11,8 +11,8 @@
 .Fn syscall SYS_restart_syscall
 .Sh DESCRIPTION
 Programs have no use for this call.
-Burrow itself goes on with a call that a stop interrupted, and there is never
-one left over to restart.
+Burrow itself makes a call again that a stop interrupted, with the time it had
+left, and there is never one left over to restart.
 .Sh RETURN VALUES
 Always \-1, with
 .Va errno

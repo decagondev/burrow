@@ -38,6 +38,9 @@ and
 .Fa left
 is not used.
 A program that does something every second sleeps that way and does not drift.
+If
+.Dv CLOCK_REALTIME
+is set meanwhile, a sleep until one of its times goes by the new time.
 .Sh RETURN VALUES
 .Fn nanosleep
 returns 0, or \-1 with

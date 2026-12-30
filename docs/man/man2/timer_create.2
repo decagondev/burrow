@@ -89,7 +89,9 @@ set on failure.
 .It Bq Er EAGAIN
 The process has 4096 timers.
 .It Bq Er EINVAL
-There is no such timer, clock, signal or thread, a flag is unknown, or a time is
+There is no such timer, clock, signal or thread, the clock is
+.Dv CLOCK_MONOTONIC_RAW
+or another that a timer cannot have, a flag is unknown, or a time is
 not valid.
 .It Bq Er EPERM
 The clock would wake the computer, which
@@ -104,7 +106,10 @@ do.
 .Xr sigaction 2 ,
 .Xr timerfd_create 2
 .Sh STANDARDS
-Linux also has timers on the clocks of processor time.
+Linux also has timers on the clocks of processor time, and on the
+.Dq ALARM
+ones for who has
+.Dv CAP_WAKE_ALARM .
 There, setting the clock moves a timer that waits for a time of
 .Dv CLOCK_REALTIME .
 .Sh HISTORY

@@ -23,14 +23,19 @@ and
 are accepted and do nothing.
 .Pp
 What the file systems hold back is written first.
-Programs get no warning; the
-.Sy reboot
-and
-.Sy poweroff
-commands ask nicely before.
+Programs get no warning.
+.Pp
+In a pid namespace of its own, such as a container's, the call ends only that
+one, and the parent of its process 1 reads from
+.Xr wait4 2
+that
+.Dv SIGHUP
+ended it for a restart, or
+.Dv SIGINT .
 .Pp
 The caller needs
-.Dv CAP_SYS_BOOT .
+.Dv CAP_SYS_BOOT ,
+in a pid namespace over the user namespace that owns it.
 The system call takes two magic numbers before the command, which the C
 library adds.
 .Sh RETURN VALUES
@@ -48,7 +53,8 @@ The caller lacks
 .El
 .Sh SEE ALSO
 .Xr kill 2 ,
-.Xr sync 2
+.Xr sync 2 ,
+.Xr unshare 2
 .Sh STANDARDS
 Linux writes nothing first, has a halted state, and can start another kernel
 .Pq Dv RB_KEXEC .

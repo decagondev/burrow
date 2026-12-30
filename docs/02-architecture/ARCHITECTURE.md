@@ -1253,6 +1253,17 @@ Three judges check it: `e2fsck`, Linux's own driver (`make ext4-interop`, in bot
 
 `make ext4-demo-smoke` (M57): Burrow builds Lua on its ext4 root and loses its power in the middle of the next build. It boots without `e2fsck`, finds all it had synced, and is cut off again. Linux replays Burrow's journal, runs that Lua, adds files and is cut off too; Burrow replays Linux's journal and reads them.
 
+### 7.43 The manual (Wave 58)
+
+`man` answers about Burrow, and a check fails when something new has no page.
+
+- **The programs** (S01): mandoc is `man`, `apropos`, `whatis` and `makewhatis` in one static program, under Burrow's `pledge`; `less` shows the page. Pages and their database are made on the host, with the image.
+- **Section 2 is written from the handlers** (S02 to S05): 151 pages for every call in `kernel/proc`'s two tables. `TestManualHasEveryCall` compares the tables with the pages in both directions, and each page's example is compiled.
+- **What is Burrow's alone** (S06): devices, files, kargs, console commands, settings and our own programs. `scripts/man-lint.py` reads their names out of the source, so a new one without a word in a page fails.
+- **Other people's pages** (S07) stay on the disk of their program, in their authors' words, with Burrow's header and a colophon that names source and licence. Nothing on a root disk is without a page or a stated reason.
+
+`make man-demo-smoke` (M58): in st a user finds `pledge` with `apropos`, reads its page, cuts the example out of it, builds it with Burrow's gcc, and is killed where the page says. How to read and write pages: [MANUAL.md](../06-guides/MANUAL.md).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

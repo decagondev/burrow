@@ -27,12 +27,15 @@ has one flag or more, and the process joins those namespaces of the other.
 .Pp
 After joining a mount namespace the root and the working directory are its
 .Pa / .
-After joining a pid namespace, which must be below the caller's, only new
+After joining a pid namespace, which must be the caller's or below it, only new
 children are in it.
+All threads of the process move; only a network namespace that is joined alone
+is the calling thread's.
 .Pp
 The caller needs
 .Dv CAP_SYS_ADMIN
 in its own user namespace and in the one the new namespace belongs to.
+For a user namespace it needs it only in that one.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -49,7 +52,15 @@ and wants to join a user namespace, or the pid namespace is not below the
 caller's.
 .It Bq Er EPERM
 The caller lacks
-.Dv CAP_SYS_ADMIN .
+.Dv CAP_SYS_ADMIN ,
+or wants to join a mount namespace and is confined by
+.Xr unveil 2
+or
+.Xr landlock_restrict_self 2 .
+.It Bq Er ESRCH
+The process of the
+.Xr pidfd_open 2
+descriptor has ended.
 .El
 .Sh SEE ALSO
 .Xr clone 2 ,

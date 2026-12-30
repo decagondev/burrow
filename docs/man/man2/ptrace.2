@@ -70,6 +70,10 @@ Leave a seized thread stopped until
 .Bl -tag -width PTRACE_INTERRUPT
 .It Dv PTRACE_PEEKDATA , PTRACE_POKEDATA
 Read or write a word of memory, also where the process itself may not write.
+.Dv PTRACE_PEEKTEXT
+and
+.Dv PTRACE_POKETEXT
+are the same.
 .Pa /proc/ Ns Ar pid Ns Pa /mem
 and
 .Xr process_vm_readv 2
@@ -89,7 +93,10 @@ and
 .It Dv PTRACE_GETSIGINFO
 The signal that stopped it.
 .It Dv PTRACE_GET_SYSCALL_INFO
-The system call it is at.
+The system call it is at;
+.Fa addr
+is the size of the structure at
+.Fa data .
 .It Dv PTRACE_GETEVENTMSG
 What an event is about, such as the new process's number.
 .El
@@ -110,6 +117,14 @@ and
 .Dv PTRACE_O_TRACESECCOMP ,
 each of which adds a stop at that event.
 A new process or thread is then traced too.
+.Pp
+After
+.Xr execve 2
+a process gets a
+.Dv SIGTRAP ,
+unless it was seized or
+.Dv PTRACE_O_TRACEEXEC
+is set.
 .Sh RETURN VALUES
 0, or the word for a
 .Dv PEEK
@@ -125,10 +140,20 @@ to 0 before.
 .Fa data
 is not in the caller's memory.
 .It Bq Er EINVAL
-An option or a set of registers is unknown.
+An option or a set of registers is unknown, a debug register was to watch what
+the processor cannot, or
+.Dv PTRACE_GETSIGINFO
+came while the thread is stopped with its whole process.
 .It Bq Er EIO
 The request is unknown, the address is not mapped in the target, or a register
 cannot have the value.
+The signal to deliver is above 64.
+.Dv PTRACE_SEIZE
+came with an unknown option or an address,
+.Dv PTRACE_INTERRUPT
+for a thread that was not seized, or
+.Dv PTRACE_LISTEN
+for one that was not or is not stopped with its process.
 .It Bq Er EPERM
 The caller may not trace the process, it is traced already, or it is the
 caller's own.
@@ -144,7 +169,11 @@ stopped.
 .Sh STANDARDS
 The requests are Linux's.
 Linux has more, for saving a process whole
-.Pq Dv PTRACE_PEEKSIGINFO , PTRACE_SECCOMP_GET_FILTER
+.Pq Dv PTRACE_PEEKSIGINFO , PTRACE_SECCOMP_GET_FILTER ,
+for changing signals
+.Pq Dv PTRACE_SETSIGINFO , PTRACE_GETSIGMASK , PTRACE_SETSIGMASK ,
+for running to a branch or without system calls
+.Pq Dv PTRACE_SINGLEBLOCK , PTRACE_SYSEMU ,
 and for older processors.
 .Sh HISTORY
 In Burrow since W35.

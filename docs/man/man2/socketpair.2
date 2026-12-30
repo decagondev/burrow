@@ -21,7 +21,10 @@ one of
 .Dv SOCK_STREAM ,
 .Dv SOCK_DGRAM
 and
-.Dv SOCK_SEQPACKET ,
+.Dv SOCK_SEQPACKET
+.Dv ( SOCK_RAW
+is taken as
+.Dv SOCK_DGRAM ) ,
 to which
 .Dv SOCK_CLOEXEC
 and
@@ -47,7 +50,8 @@ or
 .Dv AF_INET6 .
 .It Bq Er EPROTONOSUPPORT
 .Fa protocol
-is not 0.
+is neither 0 nor
+.Dv AF_UNIX .
 .It Bq Er ESOCKTNOSUPPORT
 The type is unknown.
 .El

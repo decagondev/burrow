@@ -32,22 +32,27 @@ Besides those of
 The file may not be written.
 .It Bq Er EBADF
 .Fa fd
-is not open for writing.
+is not open.
 .It Bq Er EFBIG
 .Fa length
 is over
 .Dv RLIMIT_FSIZE ,
 which also sends
 .Dv SIGXFSZ ,
-or over what the file system keeps.
+or over what the file system keeps: 256 MiB where it stores files whole.
 .It Bq Er EINVAL
 .Fa length
 is negative, or
 .Fa fd
-is not a regular file.
+is not a regular file, or not open for writing.
 .It Bq Er EISDIR
 .Fa path
 is a directory.
+.It Bq Er EMFILE
+.Fn truncate
+opens the file for a moment, and
+.Dv RLIMIT_NOFILE
+descriptors are open.
 .It Bq Er EPERM
 The file is append-only, immutable, or sealed against the change.
 .El

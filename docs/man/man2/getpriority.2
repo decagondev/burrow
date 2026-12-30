@@ -55,12 +55,14 @@ is unknown.
 .It Bq Er EPERM
 A process is another user's.
 .It Bq Er ESRCH
-There is no such process.
+There is no such process; process 1 is not one for this call.
 .El
 .Sh SEE ALSO
 .Xr sched_setscheduler 2
 .Sh STANDARDS
-On Linux a lower value gives more of the processor.
+On Linux a lower value gives more of the processor, each thread has its own, and
+.Dv RLIMIT_NICE
+can let a process go lower.
 The system calls there and here return 20 minus the value, and the C library
 turns it round.
 .Sh HISTORY

@@ -110,20 +110,34 @@ is negative, or
 and
 .Dv RWF_NOAPPEND
 stand together.
+.It Bq Er EIO
+The disk failed, or a process in the background writes to a terminal that stops
+such writes and cannot be stopped.
 .It Bq Er ENOSPC
 The disk is full.
+When a file on a disk grows, a later
+.Fn write ,
+.Xr fsync 2
+or
+.Xr close 2
+may be the first to say so.
 .It Bq Er EOPNOTSUPP
 .Fn pwritev2
 was given another flag.
+.It Bq Er EPERM
+The file is sealed against writing.
 .It Bq Er EPIPE
 The pipe or socket has no reader left.
 .Dv SIGPIPE
 is sent as well.
+.It Bq Er EROFS
+.Fa fd
+is a disk that is only read.
 .It Bq Er ESPIPE
 .Fn pwrite
 or
 .Fn pwritev
-on a pipe, a socket or a terminal.
+on a pipe, a socket, a terminal or another device without positions.
 .El
 .Sh SEE ALSO
 .Xr fsync 2 ,

@@ -19,6 +19,10 @@ to receive no more, or
 for both.
 It counts for every descriptor of the socket, in every process; the socket is
 still to be closed.
+On a socket that listens it ends the listening, and who waits in
+.Xr accept 2
+gets
+.Er EINVAL .
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -27,7 +31,7 @@ still to be closed.
 .Fa how
 is something else.
 .It Bq Er ENOTCONN
-The socket is not connected.
+The socket is an internet one and not connected.
 .It Bq Er ENOTSOCK
 .Fa fd
 is not a socket.

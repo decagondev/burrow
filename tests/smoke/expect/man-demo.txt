@@ -1,0 +1,12 @@
+# Ordered markers for M58, ask Burrow (W58-S08, make man-demo-smoke,
+# tests/smoke/keys/man-demo.keys). Pixels in man-demo.screen. Append-only.
+burrow login: burrow
+startx: /home/burrow/.xinitrc
+man-demo: st up
+pledge(2) - give up the system calls a program does not need
+man-demo: read 0
+man-demo: gcc 0
+man-demo: status 134
+man-demo: colophon 1
+startx: done
+man-demo: svc read 0

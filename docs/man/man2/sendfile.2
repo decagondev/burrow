@@ -50,13 +50,20 @@ not for writing.
 .Fa in
 is a pipe, a socket or a terminal, or
 .Fa *offset
-is negative.
+is negative, or
+.Fa out
+has
+.Dv O_APPEND .
 .It Bq Er EPIPE
 .Fa out
 has no reader left;
 .Dv SIGPIPE
 is sent as well.
 .El
+.Pp
+The errors of
+.Xr write 2
+for a full disk and a file that is too long come here too.
 .Sh SEE ALSO
 .Xr copy_file_range 2 ,
 .Xr splice 2 ,

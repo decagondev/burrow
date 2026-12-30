@@ -28,6 +28,10 @@ A device node with the number
 It needs
 .Dv CAP_MKNOD ,
 but for a character device 0/0, which an overlay takes for a removed file.
+Only the nodes in
+.Pa /dev
+lead to a driver; opening another fails with
+.Er ENXIO .
 .El
 .Sh RETURN VALUES
 .Rv -std
@@ -42,6 +46,8 @@ The name exists.
 .It Bq Er EINVAL
 .Fa mode
 has another type.
+.It Bq Er ENOSPC
+The disk is full.
 .It Bq Er EPERM
 The caller may not make a device, a socket was asked for
 .Pq Xr bind 2 No makes those ,

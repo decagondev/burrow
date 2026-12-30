@@ -43,8 +43,14 @@ Addresses are four bytes in the order they are written; the ports are ordinary
 numbers.
 Only IPv4 is translated.
 .Pp
+The first rule also has the namespace pass IPv4 packets on between its
+interfaces, and
+.Dv BURROW_NAT_CLEAR
+does not undo that.
+.Pp
 The caller needs
-.Dv CAP_NET_ADMIN .
+.Dv CAP_NET_ADMIN
+in the first user namespace.
 For anything more use
 .Sy nft .
 .Sh RETURN VALUES
@@ -80,7 +86,9 @@ is unknown,
 .Fa prefix
 is over 32,
 .Fa ifname
-is empty, or a port is 0.
+is empty, or a port of
+.Dv BURROW_NAT_FORWARD
+is 0.
 .It Bq Er ENODEV
 The network has not started.
 .It Bq Er EPERM
