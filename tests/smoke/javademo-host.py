@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 
 WAIT_S = 1500  # boot, login, Maven's build and tests, X, then the program (TCG)
+WINDOW_S = 10  # BUG-0330: the window stays up for the screendump
 POLL_S = 3
 LIMIT = 2000000  # Report.LIMIT
 
@@ -71,6 +72,7 @@ def main():
         if not good:
             failed.append(name)
     # The program exits as it answers, so a dropped reply is no failure.
+    time.sleep(WINDOW_S)
     get(port, "demo-done")
     if failed:
         print("JAVADEMO HOST FAIL: " + ", ".join(failed))

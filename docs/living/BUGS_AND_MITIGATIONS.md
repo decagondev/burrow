@@ -948,6 +948,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0330: java-demo-smoke closed the window before it looked at it
+- **Found:** 2026-12-30, W58's suite on four CPUs: `javademo: done`, then a wait for the green window until the job was stopped.
+- **Severity:** minor, the test's own.
+- **Cause:** the host reads the report and at once asks for `/demo-done`, which ends the program. sendkeys only then dumped the screen; on a fast run the window was gone.
+- **Fix:** the host leaves the window up for 10 s (`tests/smoke/javademo-host.py`).
+- **Regression:** `java-demo-smoke`.
+
 ### BUG-0327: four answers about namespaces and tracing
 - **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
 - **Symptom:** a descriptor open on `/proc/PID/ns/net` did not keep the namespace; `setns` with a pidfd of an ended process went on; `PTRACE_GETSIGINFO` in a group stop and `PTRACE_GET_SYSCALL_INFO` at a seccomp stop told the wrong thing; `/proc/filesystems` did not list what `mount` takes.
