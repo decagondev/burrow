@@ -5,6 +5,8 @@ package amd64
 import (
 	"syscall"
 	"unsafe"
+
+	"burrow/kernel/handoff"
 )
 
 // Nucleus-private calls for interrupt lines (NUCLEUS_ABI.md, nucleus/irq.c).
@@ -45,10 +47,10 @@ type IRQ struct{ line uintptr }
 func NewIRQ(line int) *IRQ { return &IRQ{line: uintptr(line)} }
 
 // Wait blocks until the line fires (at once if it fired since the last
-// Wait). syscall.Syscall, not RawSyscall: the runtime sees a blocking call
-// and hands this thread's P to another thread, so other goroutines run.
+// Wait). The P goes to another thread first, so other goroutines run
+// meanwhile (BUG-0340; syscall.Syscall would keep it until sysmon looks).
 func (q *IRQ) Wait() error {
-	if _, _, errno := syscall.Syscall(nrIRQWait, q.line, 0, 0); errno != 0 {
+	if _, errno := handoff.Syscall6(nrIRQWait, q.line, 0, 0, 0, 0, 0); errno != 0 {
 		return errno
 	}
 	return nil

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — BUG-0340: the P a waiting goroutine kept
+Did:       `kernel/handoff`, used by interrupt waits, blocking nucleus calls and the dispatcher; `getrusage` without the walk over every page (BUG-0341).
+Surprise:  the one-CPU sound stalls were neither the nucleus nor the load. They were `sysmon`'s 10 ms look, and only a profile of the stalls alone showed it.
+Learned:   a number seen once is not a baseline. `syslat` says 4 us or 17 us for the same kernel, so "the fix costs 13 us" was wrong until each version had run 24 times.
+Next:      W60-S05's commit, then S06.
+Links:     BUG-0062, BUG-0340, BUG-0341
+
 ## 2026-12-31 — W60-S03: Firefox is heard
 Did:       sound in a page, through PulseAudio in the container; ALSA for the others. `make browser-sound-smoke`.
 Surprise:  silence had three causes on top of each other: a package not installed, a format nobody converted, and a `poll` that counted what the mixer had and not what was heard.

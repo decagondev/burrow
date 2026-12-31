@@ -173,3 +173,9 @@ func (s *System) ByPID(pid int) *Process {
 	defer s.mu.Unlock()
 	return s.byPID[pid]
 }
+
+// Resident is resident's answer and the one usage gets page by page (BUG-0341).
+func (m *Mem) Resident() (quick, walked uint64) {
+	_, walked = m.usage()
+	return m.resident(), walked
+}

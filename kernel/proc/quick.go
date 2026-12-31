@@ -3,8 +3,8 @@ package proc
 // quick.go - calls answered on the dispatcher itself (W25-S03): a request
 // whose handler can never block (it only reads a process's or thread's
 // state under a short lock) is served where the dispatcher took it, with
-// no goroutine started for it and no Gosched before the next one runs,
-// which is most of what such a call cost (W25-S01's trace). Its answer goes
+// no goroutine started for it, which is most of what such a call cost
+// (W25-S01's trace). Its answer goes
 // to the nucleus with the dispatcher's next wait, in one crossing
 // (nu_syscall_reply_wait). Everything a call's ending does is kept: the
 // thread's state for /proc and the dump, the signals that run before the

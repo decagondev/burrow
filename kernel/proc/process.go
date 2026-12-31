@@ -202,7 +202,7 @@ func (p *Process) exit(code, sig int, reason string) {
 		t.clearChildTID() // BUG-0318: a process that shares its memory still tells the others
 	}
 	p.semExit() // SEM_UNDO (W23-S06)
-	_, p.finalRSS = p.mem.usage()
+	p.finalRSS = p.mem.resident()
 	if err := p.mem.Close(); err != nil {
 		s.log.Errorf("pid %d: free memory: %v", p.PID, err)
 	}

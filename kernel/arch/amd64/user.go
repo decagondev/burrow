@@ -4,10 +4,12 @@ package amd64
 
 import (
 	"runtime"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
 
+	"burrow/kernel/handoff"
 	"burrow/kernel/proc"
 )
 
@@ -60,14 +62,14 @@ func raw(nr uintptr, a ...uintptr) (uintptr, error) {
 	return r, nil
 }
 
-// blocking is for calls that wait (the runtime moves the P elsewhere); its
+// blocking is for calls that wait: the P goes elsewhere at once (BUG-0340); its
 // buffers stay on the heap for the call, as raw's (BUG-0034).
 //
 //go:uintptrescapes
 func blocking(nr uintptr, a ...uintptr) (uintptr, error) {
 	var args [6]uintptr
 	copy(args[:], a)
-	r, _, errno := syscall.Syscall6(nr, args[0], args[1], args[2], args[3], args[4], args[5])
+	r, errno := handoff.Syscall6(nr, args[0], args[1], args[2], args[3], args[4], args[5])
 	if errno != 0 {
 		return 0, errno
 	}
@@ -171,16 +173,53 @@ func (Nucleus) Reply(tid uint64, result int64) error {
 	return err
 }
 
+// emptyYield is the cycles (some 2 us) within which a yield returns when no
+// other goroutine is ready; one that takes longer ran somebody.
+const emptyYield = 6000
+
+// crowded: other goroutines had work when the dispatcher last yielded.
+var crowded atomic.Bool
+
+// waitForRequests is the dispatcher's wait (BUG-0340). It lets whoever is
+// ready run first (BUG-0014). If nobody was, the P stays with this thread:
+// giving it away means waking another thread, some 3 us more on a system
+// call that takes 12 us with one CPU. If somebody was, there may be more
+// behind them, and the P goes to them.
+//
+//go:uintptrescapes
+func waitForRequests(nr uintptr, a ...uintptr) (uintptr, error) {
+	start := rdtsc()
+	runtime.Gosched()
+	busy := rdtsc()-start > emptyYield
+	crowded.Store(busy)
+	if busy {
+		return blocking(nr, a...)
+	}
+	var args [6]uintptr
+	copy(args[:], a)
+	r, _, errno := syscall.Syscall6(nr, args[0], args[1], args[2], args[3], args[4], args[5])
+	if errno != 0 {
+		return 0, errno
+	}
+	return r, nil
+}
+
 // Wait copies requests straight into reqs (proc.Request is the nucleus's
 // 64-byte layout: tid, nr, args[6]).
 func (Nucleus) Wait(reqs []proc.Request) (int, error) {
-	r, err := blocking(nrSyscallWait, uintptr(unsafe.Pointer(&reqs[0])), uintptr(len(reqs)))
+	r, err := waitForRequests(nrSyscallWait, uintptr(unsafe.Pointer(&reqs[0])), uintptr(len(reqs)))
 	return int(r), err
 }
 
 // ReplyWait answers tid, then waits as Wait does (nu_syscall_reply_wait, W25-S03).
-func (Nucleus) ReplyWait(tid uint64, result int64, reqs []proc.Request) (int, error) {
-	r, err := blocking(nrSyscallReplyWait, uintptr(tid), uintptr(result), uintptr(unsafe.Pointer(&reqs[0])), uintptr(len(reqs)))
+func (n Nucleus) ReplyWait(tid uint64, result int64, reqs []proc.Request) (int, error) {
+	if crowded.Load() { // the answer first: whoever else is ready may take long
+		if err := n.Reply(tid, result); err != nil {
+			return 0, err
+		}
+		return n.Wait(reqs)
+	}
+	r, err := waitForRequests(nrSyscallReplyWait, uintptr(tid), uintptr(result), uintptr(unsafe.Pointer(&reqs[0])), uintptr(len(reqs)))
 	return int(r), err
 }
 

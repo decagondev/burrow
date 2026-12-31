@@ -32,6 +32,7 @@ type Mem struct {
 	nu      Nucleus
 	as      uint64
 	pages   map[uint64]page     // page-aligned va -> its frame
+	devices bool                // some pages may be a device's (MapDevice, or the parent's): resident counts them
 	areas   []area              // sorted, disjoint
 	refs    *frameRefs          // owners of shared frames, one table per family
 	sysv    map[uint64]*sysvSeg // SysV segments attached here, by address (W18-S04)
@@ -146,6 +147,7 @@ func (m *Mem) MapDevice(va, pa, n uint64, prot Prot) error {
 	if err := m.nu.Map(m.as, va, pa, n, prot); err != nil {
 		return err
 	}
+	m.devices = true
 	for off := uint64(0); off < n; off += PageSize {
 		m.pages[va+off] = page{pa: pa + off, prot: prot, device: true}
 	}
@@ -320,6 +322,7 @@ func (m *Mem) Clone() (*Mem, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var skip func(va uint64) bool
+	c.devices = m.devices
 	c.areas, skip = m.forkAreasLocked() // W44-S03: MADV_DONTFORK and WIPEONFORK left out
 	c.holdAreasLocked()                 // the child's areas hold their objects too (BUG-0039)
 	for at, g := range m.sysv {         // the child is attached too (shm_nattch counts it)

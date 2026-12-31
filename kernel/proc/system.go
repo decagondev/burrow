@@ -280,9 +280,9 @@ func (s *System) Serve() error {
 				started = true
 			}
 		}
-		// Let the handlers run before blocking again (BUG-0014): Wait is a
-		// blocking syscall that keeps this M's P, so with one P a handler
-		// queued now would wait for sysmon to take the P back (2 ms).
+		// Let the handlers run before blocking again (BUG-0014): with one P
+		// a handler queued now would wait until the dispatcher's comes back.
+		// Wait itself does the same for everybody else (BUG-0340).
 		if started {
 			runtime.Gosched()
 		}

@@ -233,6 +233,23 @@ func (m *Mem) usage() (size, rss uint64) {
 	return size, rss
 }
 
+// resident is usage's rss alone, without looking at every page unless some
+// may be a device's: Firefox asks getrusage many times a second, and with
+// a hundred thousand pages that was 7 % of the only CPU (BUG-0341).
+func (m *Mem) resident() uint64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := len(m.pages)
+	if m.devices {
+		for _, pg := range m.pages {
+			if pg.device {
+				n--
+			}
+		}
+	}
+	return uint64(n) * PageSize
+}
+
 // dataStack is Linux's VmData and VmStk: private writable memory that is
 // not the stack, and the stack (areas and the pages outside them; W48-S04:
 // .NET's Process.PrivateMemorySize64 is VmData, and 0 failed its tests).

@@ -105,8 +105,7 @@ func (p *Process) rss() uint64 {
 	if mem == nil {
 		return 0
 	}
-	_, r := mem.usage()
-	return r
+	return mem.resident()
 }
 
 // times(buf): the caller's and its reaped children's times in ticks, and

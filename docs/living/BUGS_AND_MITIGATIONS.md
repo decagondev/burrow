@@ -928,15 +928,30 @@ flowchart LR
 - Next: time one command with `/dev/lattrace`-style stamps; try waiting on the IDE interrupt instead of polling; look for a thread spinning while the pool runs (the hang dump's thread list, or `top`).
 - More (W47-S03, 2026-12-11, `make disk-bench` under KVM): IDE's writes are now 0.2 MiB/s (6 minutes for the 64 MiB; 1.1 MiB/s on 2026-11-06), a single 4 KiB write 22-24 ms, reads 0.5 ms, with the image on `/mnt/c` or on WSL's own disk alike and with or without BUG-0196's and BUG-0197's fixes. `drivers/ata` polls the status port for every sector, each poll an exit; what slowed it since November is not known. disk-bench's IDE boot has 900 s.
 
-### BUG-0062: Beside busy workers on one CPU, a system call's round trip can take over 10 ms
-- Found: 2026-11-21, checking BUG-0059's fix: `python-smoke` with its five files at once (`-j0`) on one CPU under KVM still fails `test_epoll`'s 10 ms limits in about four runs of five, with each version of the scheduler (three, four and five of five).
-- Severity: minor (latency under load on one CPU only).
-- Symptom: as BUG-0059's: an `epoll_wait` that need not wait, or one for loopback data, takes more than 10 ms while `test_stat`, `test_poll` and `test_fcntl` run beside it.
-- Root cause: not known. The nucleus runs a woken thread within a tick (BUG-0059's ktests), so the time goes elsewhere in the round trip: the Go kernel's one P on one CPU serving three busy processes' calls, gVisor's loopback delivery, or the collector.
-- Mitigation: `python-smoke` runs its files one at a time (`-j1`) again, and the two cases are in `tests/py/skips.txt`.
-- Next: measure it with `/dev/lattrace` (W25-S01's stamps along a request) under the same load, and fix where the time goes.
-
 ## Closed
+
+### BUG-0340: a goroutine that waits in the nucleus kept the only P for 10 to 20 ms
+- **Found:** 2026-12-31, W60-S05: on one CPU a WebRTC call in Firefox had 9.2 s of clean sound in 21 s, and `/dev/dsp` stalled for 10 or 20 ms at a time with the CPU not even full.
+- **Severity:** major on one CPU (sound, calls, anything with a deadline); little on several.
+- **Cause:** Go's scheduler, not the nucleus's. `syscall.Syscall` leaves the P with the thread that waits, for `sysmon` to take back. `sysmon` looks every 20 us at first and only every 10 ms once nothing happens, and takes the P when it sees the same call twice. With one P everybody queued behind the waiting goroutine (the dispatcher behind a sound or network interrupt's) waits for that. W9's and W47's `Gosched` before waiting (BUG-0014) let one goroutine through, not those behind it.
+- **Fix:** `kernel/handoff`: `entersyscallblock`, the call, `exitsyscall`, which is how the runtime itself gives its P away before a futex sleep. Interrupt waits and the blocking nucleus calls use it. The dispatcher yields first and gives the P away only when somebody was ready: doing it always made a system call 3 us slower on one CPU.
+- **Measured:** a ready goroutine behind a waiting one runs after 73 us, 6.9 ms before (host test). One CPU: the call above has 21 s of clean sound in 21 s, 0.5 % of its samples made up, sound at the right speed. `getpid` over 24 runs of `syslat` each: 13.5 us, 12.4 before; both jump between 4 and 18 us from run to run, so one run says nothing.
+- **Regression:** `TestBUG0340AReadyGoroutineRunsWhileTheOnlyPWaits` (`kernel/handoff`), `browser-sound-smoke` and `call-smoke` on one CPU.
+- **Lesson:** a wait that lasts a multiple of 10 ms on an idle CPU is a timer looking around, not work.
+
+### BUG-0341: getrusage counted a process's memory page by page
+- **Found:** 2026-12-31, W60-S05: a profile of the kernel while Firefox played sound on one CPU. 7 % of the CPU went to `getrusage`.
+- **Severity:** minor (speed; right answers).
+- **Cause:** `ru_maxrss` walked every page of the process to leave out device memory. Firefox asks many times a second.
+- **Fix:** a memory remembers whether it ever mapped a device (`Mem.devices`); without one the page count is the answer (`resident`, `kernel/proc/procsource.go`).
+- **Regression:** `TestBUG0341ResidentIsUsagesAnswer`, `kernel/proc/bug0341_test.go`.
+
+### BUG-0062: Beside busy workers on one CPU, a system call's round trip could take over 10 ms
+- **Found:** 2026-11-21, checking BUG-0059's fix: `python-smoke` with its five files at once (`-j0`) on one CPU under KVM failed `test_epoll`'s 10 ms limits in about four runs of five.
+- **Severity:** minor (latency under load on one CPU only).
+- **Cause:** very probably BUG-0340's: a goroutine that waits in the nucleus kept the only P until `sysmon` took it back, 10 or 20 ms later. It could not be shown any more: on 2026-12-31 eight rounds of eight passed with BUG-0340's fix and eight of eight without it, on another test machine than in November, so something between W29 and W59 (W47-S03's yield, W55's calls answered in the nucleus) had made it rare already.
+- **Fix:** BUG-0340.
+- **Regression:** `TestBUG0340AReadyGoroutineRunsWhileTheOnlyPWaits` for the cause. `python-smoke` still runs its files one at a time: a 10 ms limit on a loaded host fails for the host's reasons (PIT-115), and so the two cases stay in `tests/py/skips.txt`.
 
 ### BUG-0339: a reader one whole buffer behind saw nothing to read, for ever
 - **Found:** 2026-12-31, W60-S05, with PulseAudio reading by `SNDCTL_DSP_GETIPTR`.
@@ -944,6 +959,13 @@ flowchart LR
 - **Cause:** the pointer goes round with the buffer, so a reader exactly one buffer behind sees it where it was, while `poll` says there is sound to read.
 - **Fix:** for such a reader the oldest sound is dropped, as a card's ring would have been written over (`dropLaps`, `kernel/sound/mic.go`).
 - **Regression:** `kernel/sound/bug0337_test.go`.
+
+### BUG-0338: a netlink dump asked with one of its two flags was refused
+- **Found:** 2026-12-31, W60-S05: a WebRTC call in Firefox had no address of its own to offer.
+- **Severity:** minor.
+- **Cause:** `NLM_F_DUMP` is two bits, and Burrow wanted both. Firefox's `addrs-netlink.cpp` sends `NLM_F_ROOT` only; Linux takes either.
+- **Fix:** either bit makes a dump (`kernel/proc/netlinkmsg.go`).
+- **Regression:** `TestBUG0338HalfADumpFlag`.
 
 ### BUG-0337: poll for sound to read did not start a recording
 - **Found:** 2026-12-31, W60-S05: PulseAudio over `/dev/dsp` recorded nothing.
