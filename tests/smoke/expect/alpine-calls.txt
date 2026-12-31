@@ -1,0 +1,20 @@
+# Ordered markers for make calls-demo-smoke, the M60 demo (W60-S10,
+# tests/smoke/keys/alpine-calls.keys, tests/smoke/alpine-calls-session.sh).
+# Append-only.
+interface 0: camera /dev/video0
+alpine: created
+alpine: added 0
+alpine: webapp made
+alpine: calls ready
+alpine: the host is calling
+audio, plays 48000 Hz
+alpine: in the call
+alpine: press F8
+alpine: showing the screen
+alpine: pull it out
+the USB sound device is gone
+alpine: the call is over
+alpine: the music played on
+alpine: calls closed
+alpine: session done
+burrow> poweroff

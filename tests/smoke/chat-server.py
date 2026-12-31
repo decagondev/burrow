@@ -41,6 +41,8 @@ MAX_FILE = 64 << 20
 AWAY_S = 1.0  # how long after the cut the missed message is written
 REPLIES = {'hello from burrow': 'Hello Burrow \U0001F44B from the host'}
 MISSED = 'written while you were away'
+# the demo's (W60-S10): its answer, and then a call that rings
+RING_AFTER = {'on my way': 'Good, I am calling you'}
 
 
 def say(*words):
@@ -85,6 +87,11 @@ class Room:
             p.send(m)
 
     def answer(self, page, text):
+        if text in RING_AFTER:
+            self.post('host', RING_AFTER[text])
+            time.sleep(AWAY_S)
+            page.send({'t': 'signal', 'ring': True})
+            return
         reply = REPLIES.get(text)
         if reply is None:
             return

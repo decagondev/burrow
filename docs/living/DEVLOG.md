@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S10: M60, chat and calls
+Did:       `make calls-demo-smoke`: a chat page started from dmenu, a message, music, a call on a USB headset with the webcam on, the screen shown, the headset pulled out in mid-call. The guide to calls, the wave's docs.
+Surprise:  the music was never there. `tone 440 600000` counted its samples in an `int`, so ten minutes were none, and it said `ok`. Only a check that follows the sound through the whole story heard that.
+Suite:     `make ACCEL=kvm FULL=1 test-par` on the test machine: 286 of 292 jobs in 270 min, `86box-smoke` on one CPU among them. Six failed for the tests' own reasons and pass since: the initrd has two more files than `boot_to_go.txt` counted (`go-smoke`, `self-build-smoke`), Firefox sometimes offers the last session's tabs in a bar of its own (`webapp-smoke`; off in a web app now), and `sessiontest` took one job for another (BUG-0344).
+Not done:  real headsets, real webcams, and the services behind their sign-in: by hand, the owner's (HANDOFF.md).
+Next:      the owner chooses.
+Links:     BUG-0344, ADR-0022, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S09: a page as a program
 Did:       `burrow-apk webapp`. `make webapp-smoke`.
 Surprise:  a job that failed once on one CPU showed a third visit to the page in the server's log, with nothing kept. Firefox was taking its picture for the new tab's page.

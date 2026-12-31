@@ -1,0 +1,16 @@
+# The M60 demo (W60-S10, tests/smoke/keys/alpine-calls.keys): dunst's
+# notification that somebody calls; the call, the camera's bars beside the
+# caller's blue picture; and the screen in the camera's place. Append-only.
+size  build/screen-alpine-calls-ring.ppm 1024 768
+near  build/screen-alpine-calls-ring.ppm 720 80 #285577 8
+size  build/screen-alpine-calls-call.ppm 1024 768
+near  build/screen-alpine-calls-call.ppm 20 110 #ebebeb 24
+near  build/screen-alpine-calls-call.ppm 80 110 #0fffe9 40
+near  build/screen-alpine-calls-call.ppm 160 110 #f100fc 40
+near  build/screen-alpine-calls-call.ppm 235 110 #101010 24
+near  build/screen-alpine-calls-call.ppm 280 110 #143ca0 24
+near  build/screen-alpine-calls-call.ppm 650 80 #e03030 8
+size  build/screen-alpine-calls-shown.ppm 1024 768
+near  build/screen-alpine-calls-shown.ppm 185 122 #e0312f 60
+near  build/screen-alpine-calls-shown.ppm 210 122 #2fc150 60
+near  build/screen-alpine-calls-shown.ppm 280 110 #143ca0 24

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- calls.html - the page of the M60 demo (W60-S10, make calls-demo-smoke),
+     served by tests/smoke/chat-server.py; calls.js does the work. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>calls</title>
+<style>
+  body { margin: 0; font: 18px sans-serif; background: #ffffff; }
+  header { height: 60px; line-height: 60px; padding-left: 10px; background: #4a154b; color: #fff; }
+  video { width: 240px; height: 180px; background: #000; margin: 10px 0 0 10px; }
+  input { position: fixed; bottom: 10px; left: 10px; width: 90%; font: inherit; padding: 8px; }
+  .msg b { padding: 0 8px 0 10px; }
+  .check { color: #606060; font-size: 12px; padding-left: 10px; }
+</style>
+</head>
+<body>
+<header id="state">calls</header>
+<video id="own" muted playsinline></video><video id="far" playsinline></video>
+<div id="log"></div>
+<input id="box" autofocus placeholder="Message">
+<script src="report.js"></script>
+<script src="rtc.js"></script>
+<script src="calls.js"></script>
+</body>
+</html>

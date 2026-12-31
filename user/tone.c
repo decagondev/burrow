@@ -40,8 +40,9 @@ static int play(int fd, int hz, int ms, int rate, int s16) {
     double c, s, x = 1, y = 0;   /* the point (x, y) turns by w each sample */
     step(2 * PI * hz / rate, &c, &s);
     uint8_t buf[4096];
-    int n = 0, frames = rate * ms / 1000;
-    for (int i = 0; i < frames; i++) {
+    int n = 0;
+    long frames = (long)rate * ms / 1000;   /* ten minutes of it do not fit an int */
+    for (long i = 0; i < frames; i++) {
         double nx = x * c - y * s;
         y = x * s + y * c;
         x = nx;

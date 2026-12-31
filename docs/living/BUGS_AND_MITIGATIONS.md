@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0344: sessiontest took one job for another (fixed)
+- Found: 2026-12-31, W60's full suite: `sessiontest: tiocnotty FAIL` in `ports-smoke` on one CPU.
+- Severity: minor (the test's own).
+- Root cause: each of the three jobs wrote its number into one pipe, and the test took the first for the foreground job. On one CPU the stopped job can be first, and then the leader's own child is waited for by somebody else.
+- Fix: the leader waits until a job has taken its place and writes the number itself, in the order they were started (`user/sessiontest.c`).
+- Regression test: `sessiontest` on the host with the foreground job held up for 60 ms: four cases failed before, none now.
+
 ### BUG-0342: a USB device whose configuration says it is shorter than its own head crashed the kernel
 - **Found:** 2026-12-31, W60-S06, by fuzzing the audio descriptors on the host.
 - **Severity:** latent; a broken or hostile device could stop the machine. Since W27.

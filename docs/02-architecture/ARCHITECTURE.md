@@ -1275,6 +1275,31 @@ Three faults that W58's readers and W55's tests had left written down, each on a
 
 `make loose-ends-demo-smoke` (M59): a root gets a fixed address in its own file and starts with it; over ssh to that address a user leaves one job in the foreground, one stopped and one under `nohup`, and the connection is cut. Only the last is left.
 
+### 7.45 Chat and calls (Wave 60)
+
+Web pages that chat and call run in Alpine's Firefox. What was missing lay below it: sound that several programs share, sound that comes in, and devices that arrive in the middle of a call.
+
+- **A page that stays connected** (S01): WebSockets, a service worker, IndexedDB, notifications and files, tried against a chat server of the project's own (`tests/smoke/chat-server.py`).
+- **One mixer for everybody** (S02, ADR-0022): `kernel/sound` gives each open `/dev/dsp` a stream with its own rate and format, and the card one queue that is as short as it can be without running dry.
+- **The microphone** (S04): `sound.Mic` hands what the card hears to every listener. Recording takes the group `audio`.
+- **USB sound** (S06): isochronous rings in `kernel/drivers/xhci/iso.go`, the audio class in `kernel/usb/audio*.go`, and `kernel/sound/desk.go`, which moves `/dev/dsp` to what is plugged in and back while programs keep it open.
+- **Webcams** (S07): the video class in `kernel/usb/video*.go`, and `kernel/v4l2`, which answers for `/dev/video0` as Linux's uvcvideo does. A picture is passed on as the camera made it. Its buffers are shared memory that outlives the device (`kernel/proc/devbuffer.go`).
+- **A goroutine that waits gives its P away** (BUG-0340): `kernel/handoff`. A call on one CPU was what showed that a blocking nucleus call kept it for up to 10 ms.
+- **A page as a program** (S09): `burrow-apk webapp`.
+
+```mermaid
+flowchart LR
+    P["Firefox: WebRTC"] --> DSP["/dev/dsp"] --> MIX["kernel/sound<br/>mixer, microphone, desk"]
+    M["another program"] --> DSP
+    MIX --> A["AC'97, HD Audio"]
+    MIX --> UA["kernel/usb audio"]
+    P --> V["/dev/video0<br/>kernel/v4l2"] --> UV["kernel/usb video"]
+    UA --> X["xHCI, isochronous"]
+    UV --> X
+```
+
+The USB devices of the tests are programs that speak `usb-redir` with real devices' descriptors (`tests/smoke/usbredir`). `make calls-demo-smoke` (M60): the chat page is started from dmenu, a message is answered while music plays, a call comes and is taken on a USB headset with the webcam on, the screen is shown, the headset is pulled out and the call goes on, and the music is still there at the end. How to use it all: [CALLS.md](../06-guides/CALLS.md).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

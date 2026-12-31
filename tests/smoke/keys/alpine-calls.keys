@@ -1,0 +1,85 @@
+# The M60 demo, a working morning (W60-S10, make calls-demo-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=calls): burrow logs in and types
+# `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-calls-session.sh, its lines on /dev/tty1). dmenu
+# starts the chat page as a program; a message is written and answered;
+# the headset is plugged in and F9 takes the call; F8 shows the screen,
+# chosen in Firefox's own dialog; the headset is pulled out and F2 pressed
+# for the page to look whether the call goes on. Then dwm quits and Burrow
+# powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: webapp made
+screen 1024 768
+# echocheck: off (typed into X)
+key alt-p
+sleep 2
+# keyslint: typed into X
+type calls
+sleep 1
+key ret
+wait alpine: calls ready
+sleep 4
+# keyslint: typed into X
+type on my way
+key ret
+wait alpine: the host is calling
+sleep 2
+screendump build/screen-alpine-calls-ring.ppm
+monitor device_add usb-redir,chardev=ear,id=headset,bus=xhci.0,port=2
+wait audio, plays 48000 Hz
+sleep 3
+key f9
+wait alpine: in the call
+sleep 10
+screendump build/screen-alpine-calls-call.ppm
+wait alpine: press F8
+sleep 2
+key f8
+sleep 5
+screendump build/screen-alpine-calls-ask.ppm
+abs 405 122
+sleep 1
+click left
+sleep 2
+screendump build/screen-alpine-calls-ask2.ppm
+key down 3
+sleep 1
+key ret
+sleep 10
+screendump build/screen-alpine-calls-ask3.ppm
+key alt-a
+sleep 2
+abs 545 517
+sleep 1
+click left
+wait alpine: showing the screen
+sleep 6
+screendump build/screen-alpine-calls-shown.ppm
+abs 300 600
+wait alpine: pull it out
+monitor device_del headset
+wait the USB sound device is gone
+sleep 3
+key f2
+wait alpine: the call is over
+wait alpine: the music played on
+screendump build/screen-alpine-calls-over.ppm
+key alt-shift-c
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

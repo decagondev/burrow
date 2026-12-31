@@ -251,6 +251,12 @@ CAPTIONS = {
     'print-qtpad': "Qt's own print dialog in qtpad, with the same printer.",
     'print-writer': "LibreOffice Writer from Alpine's packages, in its container: the printer comes through cupsd's socket.",
     'print-zathura': "zathura, also in the container, about to print a PDF with a red page.",
+    'alpine-camera': "A USB webcam in mpv: the test's software Logitech C920 sends eight coloured bars, and /dev/video0 hands its pictures to Alpine's programs as Linux would.",
+    'alpine-webapp-ready': "burrow-apk webapp makes a program of a web page: started from dmenu, in a window without tabs or address bar.",
+    'alpine-video-window': "One window shown in the camera's place while the far end's own moving picture plays beside it.",
+    'alpine-calls-ring': "The M60 demo: a message answered in a chat page that runs as a program of its own, and a notification that the other end is calling.",
+    'alpine-calls-call': "The M60 demo: the call, taken on a USB headset with the webcam on, while music plays from another program.",
+    'alpine-calls-shown': "The M60 demo: the whole screen shown in the call; the headset is pulled out next, and the call goes on.",
     'everyday-letter': "The M56 demo: a letter typed on a German keyboard in gedit and saved to an exFAT stick, while another machine watches this screen over RDP through a WireGuard tunnel.",
     'everyday-print': "The same letter on its way to the network printer; its page came out with the emoji in colour.",
 }

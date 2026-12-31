@@ -191,7 +191,7 @@ webapp() {
 	running
 	ff=$(podman exec "$NAME" sh -c 'command -v firefox-esr || command -v firefox') || die "webapp: no Firefox in $NAME: burrow-apk add firefox-esr first"
 	mkdir -p "$HOME/.local/bin" "$d/chrome" || die "webapp: cannot make $d"
-	# without the last three Firefox loads the page again, unseen and signed
+	# without the three about new tabs Firefox loads the page again, unseen and signed
 	# out, for a small picture of it on the new tab's page
 	cat > "$d/user.js" <<-'END'
 	user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
@@ -200,6 +200,7 @@ webapp() {
 	user_pref("startup.homepage_welcome_url", "");
 	user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
 	user_pref("browser.sessionstore.resume_from_crash", false);
+	user_pref("browser.startup.couldRestoreSession.count", -1);
 	user_pref("browser.shell.checkDefaultBrowser", false);
 	user_pref("browser.newtab.preload", false);
 	user_pref("browser.newtabpage.enabled", false);

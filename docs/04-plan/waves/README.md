@@ -62,7 +62,7 @@
 | W57 | ext3 and ext4 | M57 | done | [WAVE-57](WAVE-57-ext4.md) |
 | W58 | Burrow's manual | M58 | done | [WAVE-58](WAVE-58-manual.md) |
 | W59 | loose ends | M59 | done | [WAVE-59](WAVE-59-loose-ends.md) |
-| W60 | chat and calls | M60 | in progress | [WAVE-60](WAVE-60-chat-and-calls.md) |
+| W60 | chat and calls | M60 | done | [WAVE-60](WAVE-60-chat-and-calls.md) |
 
 **Learning mode for W1-W3.** The starter kit ships working code for these waves. To learn by typing, run `git switch -c learn`, delete the file a slice creates, and rebuild it from the slice steps. `make smoke` tells you when you match the reference behaviour; `git diff main -- <file>` shows the reference.
 

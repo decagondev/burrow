@@ -1,4 +1,4 @@
-# W60 Chat and calls  (M60)  — status: in progress
+# W60 Chat and calls  (M60)  — status: done (2026-12-31)
 
 Goal: the web programs people work in (Slack, Teams, Zoom, Meet) run in Firefox on Burrow: first the messages, then the sound, then a call with a microphone, a headset and a webcam. Several programs can be heard at once, and a chat program can have a window of its own.
 
@@ -17,7 +17,7 @@ Design:
 - **A card is an `Output` and maybe an `Input`.** AC'97, HD Audio and USB sound differ only below that line. A headset that is plugged in takes over from the built-in card, and gives it back when it is pulled out.
 - **Isochronous transfers are one more endpoint type** in `drivers/xhci`, with the frame arithmetic in pure code. The classes (`usb/audio`, `usb/video`) know nothing of the controller.
 - **V4L2 as Linux's `uvcvideo` answers it**, for one camera: the formats it has, `mmap`ped buffers, `poll`. The kernel passes MJPEG on and never decodes it.
-- **The microphone and the camera are not open to everyone.** Recording needs the `audio` group and the camera the `video` group, as on Linux; `burrow-apk` passes the devices in only when told to.
+- **The microphone and the camera are not open to everyone.** Recording needs the `audio` group and the camera a group of its own, `camera` (Linux uses `video`, whose members may read the screen here); in a container the same groups decide.
 - **The suite still never reaches the internet.** It has a chat server and a call of its own on the host. The real sites are looked at by hand, only as far as their sign-in pages, and what was seen is written down with its date.
 
 ### [x] W60-S01 What a chat program asks of a browser (E71.F01)
@@ -77,8 +77,9 @@ Design:
 - **Done:** `burrow-apk webapp NAME URL` (`user/pod/burrow-apk`) writes a launcher into `~/.local/bin`, which is in a user's `PATH` now, so dmenu lists it. The page has a Firefox profile of its own, whose style hides the tabs while there is one and the address bar until Ctrl+L, and the name as its window class. Firefox's small pictures for the new tab's page are off: they loaded the page a second time, unseen and signed out.
   `make webapp-smoke`: the chat page is made a program, started from dmenu, written in, closed and started again with its messages; an address that is none is refused; the page is loaded as often as it was started. On one CPU and on four.
 
-### [ ] W60-S10 M60
+### [x] W60-S10 M60
 - **What:** the demo, `docs/06-guides/CALLS.md`, manual pages for the new devices and settings, ARCHITECTURE.md §7.45, the gallery, the full suite, the wave's docs.
+- **Done:** 2026-12-31. `make calls-demo-smoke` boots four CPUs (two are enough, one is not). The caller hears the headset's microphone and then the webcam's, which is the next best once the headset is out. `docs/06-guides/CALLS.md`, ARCHITECTURE.md §7.45, the gallery. The full suite: 286 of 292 jobs in 270 minutes; the other six were the tests' own and pass since (DEVLOG).
 
 Exit: **M60 demo — a working morning.** `make calls-demo-smoke`: the chat page is started from dmenu as its own window; a message comes in and is answered; music plays from another program; a call comes, taken on the USB headset with the webcam on; the screen is shown; the headset is pulled out and the call goes on from the built-in card; the call ends and the music is still there.
 

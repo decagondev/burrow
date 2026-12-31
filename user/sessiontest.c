@@ -113,9 +113,14 @@ static int rules(void) {
 
 // ---- who hears of the end ----
 
-static int pids[2]; // a pipe: the children tell their numbers through it
+static int pids[2]; // a pipe: the leader tells its jobs' numbers through it
 
+// job starts one and waits until it has taken its place, so that their
+// numbers come in the order they were started in (BUG-0344).
 static pid_t job(int foreground, int stop) {
+    int ready[2];
+    char c = 0;
+    pipe(ready);
     pid_t p = fork();
     if (p == 0) {
         setpgid(0, 0);
@@ -124,8 +129,7 @@ static pid_t job(int foreground, int stop) {
             tcsetpgrp(slave, getpid());
         signal(SIGTTOU, SIG_DFL);
         close(master);
-        pid_t me = getpid();
-        write(pids[1], &me, sizeof me);
+        write(ready[1], &c, 1);
         if (stop)
             raise(SIGSTOP);
         for (;;)
@@ -134,6 +138,10 @@ static pid_t job(int foreground, int stop) {
     int st;
     if (stop)
         waitpid(p, &st, WUNTRACED);
+    read(ready[0], &c, 1);
+    close(ready[0]);
+    close(ready[1]);
+    write(pids[1], &p, sizeof p);
     return p;
 }
 
