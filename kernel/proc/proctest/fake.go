@@ -27,6 +27,7 @@ type Fake struct {
 	unmapCalls int                         // Unmap calls (BUG-0275)
 	killCalls  map[uint64]int              // Kill calls per thread, ESRCH ones too (BUG-0023)
 	holdKill   func(tid uint64)            // HoldKill's hook (BUG-0282)
+	holdRegs   func(tid uint64)            // HoldRegs's hook (BUG-0343)
 	times      map[uint64][2]time.Duration // SetTimes: user and system per thread (W23-S02)
 	barriers   []uint64                    // Barrier calls' spaces (W44-S03, barrier.go)
 	cpu        int                         // what CPUOf answers (W44-S04, barrier.go)
@@ -282,7 +283,21 @@ func (f *Fake) StartThreadFrom(as uint64, r *proc.Regs) (uint64, error) {
 	return tid, nil
 }
 
+// HoldRegs has every Regs call fn last, which may block: a clone or a fork
+// that has read its caller's registers and gets no further.
+func (f *Fake) HoldRegs(fn func(tid uint64)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holdRegs = fn
+}
+
 func (f *Fake) Regs(tid uint64, r *proc.Regs, write bool) error {
+	f.mu.Lock()
+	hold := f.holdRegs
+	f.mu.Unlock()
+	if hold != nil {
+		defer hold(tid)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	t, ok := f.threads[tid]

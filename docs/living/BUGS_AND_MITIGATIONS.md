@@ -930,6 +930,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0343: a clone or a fork at the moment another thread ended the process lost its memory, or crashed the kernel
+- **Found:** 2026-12-31, W60-S06's suite: `chat-smoke` on four CPUs failed for `[proc] ERROR: pid 1231: free memory: device or resource busy` when Firefox was closed. Every check in the page had passed.
+- **Severity:** major. A clone lost all of the process's memory, with a thread still running in it; a fork, a little later, would have stopped the machine (`assignment to entry in nil map`, seen only in the host test). Possible since W12.
+- **Cause:** `exit` lists the threads to kill once. A clone that had already read its caller's registers started its thread after that, and nobody ended it. A fork gave its child to a process that had already handed its children on. `execve` had the clone's gap too.
+- **Fix:** a thread starts and joins its process's list under the lock `exit` and `execve` take that list with, and not at all once they have (`Thread.startBeside`); a fork is refused the same way (`Thread.ending`).
+- **Regression:** `TestBUG0343CloneWhileTheProcessEnds`, `TestBUG0343ForkWhileTheProcessEnds`. Both fail on the old code.
+- **Lesson:** BUG-0153 and BUG-0282 were the same message by other ways. The list of who runs in a memory has three doors, and each was found alone.
+
 ### BUG-0340: a goroutine that waits in the nucleus kept the only P for 10 to 20 ms
 - **Found:** 2026-12-31, W60-S05: on one CPU a WebRTC call in Firefox had 9.2 s of clean sound in 21 s, and `/dev/dsp` stalled for 10 or 20 ms at a time with the CPU not even full.
 - **Severity:** major on one CPU (sound, calls, anything with a deadline); little on several.

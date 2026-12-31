@@ -134,16 +134,15 @@ func (t *Thread) cloneThread(flags, stack, parentTID, childTID, tls uint64, f *f
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	nt, err := s.nu.StartThreadFrom(p.mem.Space(), &regs)
+	c, err := t.startBeside(tid, &regs)
 	if err != nil {
 		p.pidSpace().drop(tid)
 		g.Tree().UnchargePids(g, 1)
 		return errno(err)
 	}
-	c := p.addThread(nt, tid)
 	c.inheritSec(t)                   // W38-S02: its creator's seccomp chain
 	c.slackNs.Store(t.slackNs.Load()) // W45-S03: and its timer slack
-	p.placeThread(nt)                 // W39-S05: its process's cpu group
+	p.placeThread(c.nt)               // W39-S05: its process's cpu group
 	p.mu.Lock()
 	c.name = t.name                              // BUG-0318: a thread is called what its creator is
 	c.sigMask, c.fs, c.affinity = mask, fs, cpus // the alternate signal stack is not inherited (Linux)
@@ -278,7 +277,10 @@ func (t *Thread) forkFollowed(stack uint64, f *follow, j *Jail, share uint64, id
 	ids.tellFork(p, c, mem)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tid, err := s.nu.StartThreadFrom(mem.Space(), &regs)
+	tid, err := uint64(0), error(syscall.EINTR)
+	if !t.ending() { // BUG-0343: a process that has ended adopts nobody
+		tid, err = s.nu.StartThreadFrom(mem.Space(), &regs)
+	}
 	if err != nil {
 		kids.drop(c.PID)
 		mem.Close()

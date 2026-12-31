@@ -85,17 +85,48 @@ var ttable = map[uint64]thandler{}
 // addThread makes nucleus thread nt thread tid of p and publishes it
 // (s.mu held).
 func (p *Process) addThread(nt uint64, tid int) *Thread {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.addThreadLocked(nt, tid)
+}
+
+// addThreadLocked is addThread with p.mu held too.
+func (p *Process) addThreadLocked(nt uint64, tid int) *Thread {
 	t := &Thread{p: p, nt: nt, TID: tid, sigWake: make(chan struct{}), start: time.Since(bootTime)}
 	t.inNr.Store(-1)
-	p.mu.Lock()
 	p.threads[tid] = t
 	if tid == p.PID {
 		p.main = t
 	}
-	p.mu.Unlock()
 	p.sys.byTID[nt] = t
 	delete(p.sys.gone, nt) // a reused nucleus thread number is live again
 	return t
+}
+
+// ending says that t, or its process, is being ended by another thread.
+func (t *Thread) ending() bool {
+	t.p.mu.Lock()
+	defer t.p.mu.Unlock()
+	return t.exited || t.p.exited
+}
+
+// startBeside starts thread tid of t's process from r (s.mu held), unless
+// the process, or t, is being ended by another thread. An exit takes the
+// list of threads to kill under p.mu, so one is either on that list or never
+// started: BUG-0343's ran on in the process's memory, which then could not
+// be freed. EINTR is an answer nobody reads.
+func (t *Thread) startBeside(tid int, r *Regs) (*Thread, error) {
+	p := t.p
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if t.exited || p.exited {
+		return nil, syscall.EINTR
+	}
+	nt, err := p.sys.nu.StartThreadFrom(p.mem.Space(), r)
+	if err != nil {
+		return nil, err
+	}
+	return p.addThreadLocked(nt, tid), nil
 }
 
 // cancel is closed when a signal interrupts t's blocking calls (EINTR).
