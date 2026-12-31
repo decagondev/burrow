@@ -670,7 +670,7 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 - [x] E71.F03 (W60-S03) As a user, I want Firefox's sound and video heard, so that web pages are not silent.
 - [x] E71.F04 (W60-S05) As a user, I want a voice call in Firefox (WebRTC), so that I can talk to somebody from Burrow.
 - [x] E71.F05 (W60-S08) As a user, I want a video call and my screen shown in it, so that a meeting works.
-- [ ] E71.F06 (W60-S09) As a user, I want a web program in a window of its own, started from dmenu, so that it is used like any other program.
+- [x] E71.F06 (W60-S09) As a user, I want a web program in a window of its own, started from dmenu, so that it is used like any other program.
 
 ## E12 Hardening & Evolution
 *Exit: a platform worth extending.* [W20, then later]

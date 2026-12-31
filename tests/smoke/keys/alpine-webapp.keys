@@ -1,0 +1,57 @@
+# A page as a program of its own (W60-S09, make webapp-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=webapp): burrow logs in and types
+# `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-webapp-session.sh, its lines on /dev/tty1). When the
+# launcher is made, dmenu starts it: a window without tabs and address bar,
+# into which a line is typed; Ctrl+L shows the address bar. Closed, and
+# started from dmenu again. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: webapp made
+# echocheck: off (typed into X)
+key alt-p
+sleep 2
+# keyslint: typed into X
+type chat
+sleep 1
+key ret
+wait alpine: chat ready
+sleep 3
+screendump build/screen-alpine-webapp-ready.ppm
+# keyslint: typed into X
+type hello from burrow
+key ret
+wait alpine: chat back
+key ctrl-l
+sleep 2
+screendump build/screen-alpine-webapp-address.ppm
+key alt-shift-c
+wait alpine: chat closed
+key alt-p
+sleep 2
+# keyslint: typed into X
+type chat
+sleep 1
+key ret
+wait alpine: chat again
+sleep 3
+screendump build/screen-alpine-webapp-again.ppm
+key alt-shift-c
+wait alpine: chat closed again
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

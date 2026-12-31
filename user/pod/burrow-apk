@@ -10,6 +10,8 @@
 #   burrow-apk run PROGRAM [args] a program, as the user, in the cwd (with
 #                                 DISPLAY set, in a dbus-run-session)
 #   burrow-apk export PROGRAM     a launcher in ~/.local/bin
+#   burrow-apk webapp NAME URL    a launcher that opens the page in a window
+#                                 of its own, its sign-in kept (W60-S09)
 #   burrow-apk rm                 the container and everything installed
 # Settings: /etc/burrow-apk.conf, else /opt/pod/etc/burrow-apk.conf (the
 # image and the repositories); BURROW_APK_NAME names the container
@@ -175,6 +177,47 @@ export_() {
 	echo "burrow-apk: $f"
 }
 
+# webapp: a page as a program: Firefox with a profile, a window class and a
+# launcher of the page's own. The profile's style hides the tabs while there
+# is one, and the address bar until Ctrl+L (it keeps its place, since
+# Firefox hangs its questions about the microphone there)
+WEBAPPS=$HOME/.local/share/webapps
+webapp() {
+	[ $# -eq 2 ] || die "webapp: a name and an address wanted"
+	case $1 in '' | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*) die "webapp: a name of letters, digits, . _ and - wanted, not '$1'" ;; esac
+	case $2 in *[!A-Za-z0-9:/.?\&=%_~+,@#-]*) die "webapp: a character in the address needs its %-form" ;; https://?* | http://?*) ;; *) die "webapp: an address with https:// wanted" ;; esac
+	f=$HOME/.local/bin/$1 d=$WEBAPPS/$1
+	[ ! -e "$f" ] || grep -q '^# .* (burrow-apk webapp)$' "$f" || die "webapp: $f is another program's"
+	running
+	ff=$(podman exec "$NAME" sh -c 'command -v firefox-esr || command -v firefox') || die "webapp: no Firefox in $NAME: burrow-apk add firefox-esr first"
+	mkdir -p "$HOME/.local/bin" "$d/chrome" || die "webapp: cannot make $d"
+	# without the last three Firefox loads the page again, unseen and signed
+	# out, for a small picture of it on the new tab's page
+	cat > "$d/user.js" <<-'END'
+	user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+	user_pref("browser.aboutwelcome.enabled", false);
+	user_pref("browser.startup.homepage_override.mstone", "ignore");
+	user_pref("startup.homepage_welcome_url", "");
+	user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+	user_pref("browser.sessionstore.resume_from_crash", false);
+	user_pref("browser.shell.checkDefaultBrowser", false);
+	user_pref("browser.newtab.preload", false);
+	user_pref("browser.newtabpage.enabled", false);
+	user_pref("browser.pagethumbnails.capturing_disabled", true);
+	user_pref("browser.tabs.warnOnClose", false);
+	user_pref("browser.toolbars.bookmarks.visibility", "never");
+	END
+	cat > "$d/chrome/userChrome.css" <<-'END'
+	#TabsToolbar:not(:has(.tabbrowser-tab ~ .tabbrowser-tab)) { visibility: collapse !important; }
+	#nav-bar:not(:focus-within) #urlbar { opacity: 0 !important; }
+	#nav-bar:not(:focus-within) { margin-bottom: -40px !important; opacity: 0 !important; pointer-events: none !important; }
+	#navigator-toolbox { border-bottom: none !important; }
+	END
+	printf '#!/bin/sh\n# %s (burrow-apk webapp)\ncd "$HOME" && BURROW_APK_NAME=%s exec /opt/pod/bin/burrow-apk run %s --profile "%s" --class "%s" --name "%s" "${1:-%s}"\n' \
+		"$1" "$NAME" "${ff##*/}" "$d" "$1" "$1" "$2" > "$f" && chmod 755 "$f" || die "webapp: cannot write $f"
+	echo "burrow-apk: $f"
+}
+
 remove() {
 	ours || die "no container $NAME"
 	quiet "rm $NAME" podman rm -f -t 0 "$NAME"
@@ -188,6 +231,7 @@ create) create ;;
 add | del | search | upgrade | info) apk_ "$cmd" "$@" ;;
 run) run "$@" ;;
 export) export_ "$@" ;;
+webapp) webapp "$@" ;;
 rm) remove ;;
-*) die "usage: burrow-apk create | add|del|search|upgrade|info [args] | run PROGRAM [args] | export PROGRAM | rm" ;;
+*) die "usage: burrow-apk create | add|del|search|upgrade|info [args] | run PROGRAM [args] | export PROGRAM | webapp NAME URL | rm" ;;
 esac

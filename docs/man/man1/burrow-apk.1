@@ -18,6 +18,9 @@
 .Nm burrow-apk
 .Cm export
 .Ar program
+.Nm burrow-apk
+.Cm webapp
+.Ar name url
 .Sh DESCRIPTION
 Alpine is a system with many thousand programs, such as Firefox, LibreOffice and
 GIMP.
@@ -48,6 +51,21 @@ is started first.
 Put a small script in
 .Pa ~/.local/bin ,
 so that the program starts by its name, in a shell or from dmenu.
+.It Cm webapp
+Make a program called
+.Ar name
+of the page at
+.Ar url :
+it opens in a window of its own, without tabs and address bar, and stays
+signed in.
+.Ic Ctrl+L
+shows the address bar until you leave it.
+The page asks before it uses the microphone or the webcam.
+Say it again with another address to change it.
+To forget it, delete
+.Pa ~/.local/bin/ Ns Ar name
+and
+.Pa ~/.local/share/webapps/ Ns Ar name .
 .It Cm rm
 Remove the container and all that was installed in it.
 Your own files stay.
@@ -88,6 +106,7 @@ those in use if there is no such file
 burrow-apk create
 burrow-apk add firefox-esr font-dejavu dbus
 burrow-apk run firefox-esr
+burrow-apk webapp slack https://app.slack.com/client
 .Ed
 .Sh SEE ALSO
 .Xr containers 7

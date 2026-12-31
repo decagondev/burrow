@@ -35,6 +35,7 @@ The settings are `/etc/burrow-apk.conf`, else `/opt/pod/etc/burrow-apk.conf`, in
 | `add`, `del`, `search`, `upgrade`, `info` | apk with those arguments, then the W^X preference for Firefox and Thunderbird if they are there | the container's root |
 | `run PROGRAM [args]` | the program in the current directory with `DISPLAY`, `TERM`, `LANG`; a GUI program gets its own `dbus-run-session` when Alpine has one | the user |
 | `export PROGRAM` | a two-line launcher in `~/.local/bin` that runs `burrow-apk run PROGRAM` | the user |
+| `webapp NAME URL` | a launcher in `~/.local/bin` that opens the page in Firefox with a profile (`~/.local/share/webapps/NAME`) and a window class of its own, without tabs and address bar (W60) | the user |
 | `rm` | `podman rm -f`: the container and its packages; the image stays, as podman keeps it | podman |
 
 Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk` only touches containers it labelled itself, and never runs apk as the user.

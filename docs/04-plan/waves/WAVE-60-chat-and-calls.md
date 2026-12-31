@@ -71,9 +71,11 @@ Design:
 - **Done:** it needed nothing new of the kernel: Firefox takes `/dev/video0`, codes VP8 on the CPU, and catches the screen or a window through X11. `make video-call-smoke`: the host's peer (`tests/smoke/call_peer.py`, `call_eyes.py`) sees the camera's bars, then the whole screen, then xhello's window alone, each chosen in Firefox's own dialog, and hears the webcam's microphone, which is preferred to the built-in card's.
   640x480 both ways, on the test box: four CPUs send 24 pictures a second and get 30, nothing lost, 90 % busy; two send 23 and get 30, 100 % busy; one sends 3 and gets 5, which is no call. The screen goes at 4 to 13 pictures a second, a window at 17 to 21. So the job boots four CPUs and is left out on one (`tests/parallel.py`); sound alone is fine there (`call-smoke`).
 
-### [ ] W60-S09 A window of its own (E71.F06)
+### [x] W60-S09 A window of its own (E71.F06)
 - **What:** `burrow-apk webapp NAME URL`: a launcher for dwm and dmenu that opens the page in a Firefox profile of its own, without tabs and address bar, with its own window class, keeping its sign-in; notifications shown on the desktop. `burrow-apk` passes the microphone and camera on, also when they are plugged in later.
 - **Proof:** the chat page as a program of its own in S10's demo; the profile kept; a manual page.
+- **Done:** `burrow-apk webapp NAME URL` (`user/pod/burrow-apk`) writes a launcher into `~/.local/bin`, which is in a user's `PATH` now, so dmenu lists it. The page has a Firefox profile of its own, whose style hides the tabs while there is one and the address bar until Ctrl+L, and the name as its window class. Firefox's small pictures for the new tab's page are off: they loaded the page a second time, unseen and signed out.
+  `make webapp-smoke`: the chat page is made a program, started from dmenu, written in, closed and started again with its messages; an address that is none is refused; the page is loaded as often as it was started. On one CPU and on four.
 
 ### [ ] W60-S10 M60
 - **What:** the demo, `docs/06-guides/CALLS.md`, manual pages for the new devices and settings, ARCHITECTURE.md §7.45, the gallery, the full suite, the wave's docs.

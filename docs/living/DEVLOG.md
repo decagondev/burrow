@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S09: a page as a program
+Did:       `burrow-apk webapp`. `make webapp-smoke`.
+Surprise:  a job that failed once on one CPU showed a third visit to the page in the server's log, with nothing kept. Firefox was taking its picture for the new tab's page.
+Learned:   read the other end's log even when the run passes: the four-CPU run had the same visit and nobody had looked.
+Next:      W60-S10, the demo.
+Links:     WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S08: a video call
 Did:       the camera, the screen and one window in a call from Firefox. `make video-call-smoke`.
 Surprise:  the far end heard silence, and it was right to: a C920 has a microphone, Burrow prefers it, and the one of software said nothing. Two hours of looking for a sound bug that was in the test.

@@ -1,0 +1,12 @@
+# The chat page as a program (W60-S09, tests/smoke/keys/alpine-webapp.keys):
+# its header right under dwm's bar, no tabs and no address bar; Ctrl+L shows
+# the address bar and moves the page down. Append-only.
+size  build/screen-alpine-webapp-ready.ppm 1024 768
+pixel build/screen-alpine-webapp-ready.ppm 30 52 #20c040
+pixel build/screen-alpine-webapp-ready.ppm 600 75 #4a154b
+near  build/screen-alpine-webapp-ready.ppm 600 30 #4a154b 6
+size  build/screen-alpine-webapp-address.ppm 1024 768
+pixel build/screen-alpine-webapp-address.ppm 30 92 #20c040
+pixel build/screen-alpine-webapp-address.ppm 600 30 #ffffff
+size  build/screen-alpine-webapp-again.ppm 1024 768
+pixel build/screen-alpine-webapp-again.ppm 30 52 #20c040

@@ -1,0 +1,18 @@
+# Ordered markers for make webapp-smoke (W60-S09,
+# tests/smoke/keys/alpine-webapp.keys, tests/smoke/alpine-webapp-session.sh).
+# Append-only.
+alpine: early: burrow-apk: no container alpine
+alpine: created
+alpine: added 0
+alpine: burrow-apk: webapp: a name of letters
+alpine: burrow-apk: webapp: an address with https:// wanted
+alpine: burrow-apk: webapp: a character in the address
+alpine: webapp made
+alpine: a window of class chat
+alpine: chat ready
+alpine: chat back
+alpine: chat closed
+alpine: chat again
+alpine: chat closed again
+alpine: session done
+burrow> poweroff
