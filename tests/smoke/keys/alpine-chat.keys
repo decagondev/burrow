@@ -1,0 +1,57 @@
+# A chat page in Firefox in dwm (W60-S01, make chat-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=chat): burrow logs in and types
+# `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-chat-session.sh, its lines on /dev/tty1). Here: the
+# line typed into the page's box, cut and pasted back, and sent; F8 and
+# the path of the file to send in GTK's dialog; Alt+Shift+C (dwm's close)
+# for each of the two windows. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: chat ready
+sleep 3
+screendump build/screen-alpine-chat-ready.ppm
+# echocheck: off (typed into X)
+# keyslint: typed into X
+type hello from burrow
+sleep 1
+key ctrl-a
+key ctrl-x
+sleep 1
+key ctrl-v
+sleep 1
+key ret
+wait alpine: chat back
+sleep 2
+screendump build/screen-alpine-chat-back.ppm
+key f8
+wait alpine: file dialog up
+sleep 2
+# keyslint: typed into X
+type /home/burrow/report.bin
+sleep 1
+key ret
+wait alpine: chat file sent
+key alt-shift-c
+wait alpine: chat closed
+wait alpine: chat again
+sleep 3
+screendump build/screen-alpine-chat-again.ppm
+key alt-shift-c
+wait alpine: chat closed again
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

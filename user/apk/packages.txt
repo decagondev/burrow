@@ -77,3 +77,10 @@ xvfb
 lame
 # W53-S01: ffmpeg makes the census's video clip for mpv
 ffmpeg
+
+# W60 (E71, E58): chat and calls
+# dunst shows what a web page notifies, over D-Bus; Firefox asks libnotify
+dunst
+libnotify
+# v4l2-ctl for the webcam (W60-S07)
+v4l-utils

@@ -133,6 +133,29 @@ NetSurf, Burrow's native browser (W24), draws its first page in about 2.8 s unde
 - **No GPU:** Burrow has no GPU driver, so Firefox draws in software, as every X program on Burrow does.
 - **`strace -f` of Firefox** stops with a kernel error (BUG-0248, open); `strace` of one process works.
 
+### Chat programs (W60)
+
+```sh
+burrow-apk add firefox-esr font-dejavu dbus dunst libnotify
+burrow-apk run firefox-esr https://app.slack.com/client
+```
+
+`dunst` draws what a page notifies in the desktop's corner; D-Bus starts it when the first notification comes. Without `dunst` and `libnotify` a page is told that its notification could not be shown.
+
+`make chat-smoke` runs a chat page of our own (`tests/smoke/chat/`) that asks of the browser what such programs do: a WebSocket that the server cuts and the page opens again, a service worker, messages kept in IndexedDB over a restart, WebAssembly in a worker, colour emoji (Firefox brings its own), a notification, cut and paste, a file chosen in GTK's dialog, sent and fetched. All of it works on Burrow as it is.
+
+The real services were looked at by hand on 2026-12-31, on a machine with the internet and without an account. None turned Firefox on Burrow away:
+
+| Site | What came up |
+|---|---|
+| Slack (`slack.com/signin`, `app.slack.com/client`) | the sign-in page; the client's page asks for the workspace |
+| Teams (`teams.microsoft.com/v2/`) | its start page; Firefox asks whether `login.microsoftonline.com` may use its cookies there, and waits for Allow |
+| Zoom (`app.zoom.us/wc/join`) | the box for a meeting's number |
+| Google Meet (`meet.google.com`) | its front page |
+| Discord (`discord.com/login`) | the sign-in page with its QR code |
+
+What comes after signing in was not tried: that takes an account.
+
 ### If it breaks
 
 - pasta, rootless podman's network, logs only to syslog when it runs in the background, and Burrow has none. Give it a log file before `burrow-apk create`:

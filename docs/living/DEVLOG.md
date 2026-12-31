@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S01: what a chat program asks of a browser
+Did:       a chat server and page of our own (`tests/smoke/chat-server.py`, `tests/smoke/chat/`), run by Firefox in `make chat-smoke`; the sign-in pages of Slack, Teams, Zoom, Meet and Discord looked at by hand.
+Surprise:  nothing in Burrow had to change. A notification needs somebody on the desktop to draw it: `dunst`.
+Learned:   Firefox loads a page a second time, unseen and with storage of its own, to make its thumbnail; a server that counts its visitors counts that one too.
+Next:      W60-S02, several programs at once.
+Links:     WAVE-60-chat-and-calls.md, ALPINE.md
+
 ## 2026-12-31 — W59-S05: M59, close the lid
 Did:       `make loose-ends-demo-smoke`: a root's own address, an ssh connection cut, and only the job under `nohup` is left. The wave's docs.
 Surprise:  busybox had no `nohup`. Nobody had missed it: until S02 every job outlived its session.

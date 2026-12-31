@@ -1,0 +1,15 @@
+# Ordered markers for make chat-smoke (W60-S01,
+# tests/smoke/keys/alpine-chat.keys, tests/smoke/alpine-chat-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: chat ready
+alpine: chat back
+alpine: file dialog up
+alpine: chat file sent
+alpine: chat closed 0
+alpine: chat again
+alpine: chat closed again 0
+alpine: session done
+burrow> poweroff

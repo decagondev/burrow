@@ -1,0 +1,15 @@
+# The chat page in Firefox (W60-S01, tests/smoke/keys/alpine-chat.keys).
+# Append-only.
+# The page's header, its square green while the connection is up, and
+# dunst's box for the page's notification over Firefox's bar.
+size  build/screen-alpine-chat-ready.ppm 1024 768
+pixel build/screen-alpine-chat-ready.ppm 30 137 #20c040
+pixel build/screen-alpine-chat-ready.ppm 500 137 #4a154b
+pixel build/screen-alpine-chat-ready.ppm 980 88 #285577
+# The connection was cut and is back: green again.
+size  build/screen-alpine-chat-back.ppm 1024 768
+pixel build/screen-alpine-chat-back.ppm 30 137 #20c040
+# At the second start Firefox may offer the last tabs in a bar 52 pixels
+# high above the page: row 163 is the header with it and without.
+size  build/screen-alpine-chat-again.ppm 1024 768
+pixel build/screen-alpine-chat-again.ppm 500 163 #4a154b

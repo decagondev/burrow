@@ -20,9 +20,10 @@ Design:
 - **The microphone and the camera are not open to everyone.** Recording needs the `audio` group and the camera the `video` group, as on Linux; `burrow-apk` passes the devices in only when told to.
 - **The suite still never reaches the internet.** It has a chat server and a call of its own on the host. The real sites are looked at by hand, only as far as their sign-in pages, and what was seen is written down with its date.
 
-### [ ] W60-S01 What a chat program asks of a browser (E71.F01)
+### [x] W60-S01 What a chat program asks of a browser (E71.F01)
 - **What:** a small chat server on the host (`tests/smoke/chat-server.py`) whose page uses what Slack's does: a WebSocket kept open and reopened, a service worker, IndexedDB, notifications, emoji, paste, a file sent and fetched. Firefox runs it on Burrow; what fails is mended. Then the sign-in pages of Slack, Teams, Zoom and Meet by hand on a machine with the internet.
 - **Proof:** `make chat-smoke`: a message each way between the page and the host, the connection cut and back by itself, a file compared, the messages still there after Firefox starts again. A table in ALPINE.md of what each real site showed.
+- **Done:** 2026-12-31. `make chat-smoke` on 4 CPUs and on 1: everything the page asks for works in Firefox as Burrow is, but notifications, which need `dunst` and `libnotify` in the container (both in the mirror now). Slack, Teams, Zoom, Meet and Discord come up on Burrow as far as their sign-in pages (`docs/06-guides/ALPINE.md`).
 
 ### [ ] W60-S02 Several programs at once (E71.F02)
 - **What:** ADR-0022 and `kernel/sound/mix.go`: streams with their own rate and format, resampled, added without wrapping round, with the level `/dev/mixer` sets applied at last. A queue of tens of milliseconds, and silence rather than a stop when one stream runs dry.
