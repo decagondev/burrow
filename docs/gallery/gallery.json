@@ -23,7 +23,7 @@
       "slice_label": "W8-S05",
       "slice_title": "W8-S05 Framebuffer: BGA + text console (E07.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-08-files-pixels.md#w8-s05-framebuffer-bga--text-console-e07f04",
-      "commit": "a75ad2e",
+      "commit": "a75ad2e4",
       "date": "2026-11-02",
       "subject": "W8-S05: BGA framebuffer, gfx with a bitmap font, console on screen"
     },
@@ -46,7 +46,7 @@
       "slice_label": "W8-S05",
       "slice_title": "W8-S05 Framebuffer: BGA + text console (E07.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-08-files-pixels.md#w8-s05-framebuffer-bga--text-console-e07f04",
-      "commit": "a75ad2e",
+      "commit": "a75ad2e4",
       "date": "2026-11-02",
       "subject": "W8-S05: BGA framebuffer, gfx with a bitmap font, console on screen"
     },
@@ -69,7 +69,7 @@
       "slice_label": "W11-S01",
       "slice_title": "W11-S01 /dev/fb0: fbdev ioctls and MAP_SHARED device memory (E10.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-11-doom.md#w11-s01-devfb0-fbdev-ioctls-and-map_shared-device-memory-e10f01",
-      "commit": "7774874",
+      "commit": "77748747",
       "date": "2026-11-03",
       "subject": "W11-S01: /dev/fb0 - fbdev ioctls and MAP_SHARED device memory"
     },
@@ -92,7 +92,7 @@
       "slice_label": "W11-S01",
       "slice_title": "W11-S01 /dev/fb0: fbdev ioctls and MAP_SHARED device memory (E10.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-11-doom.md#w11-s01-devfb0-fbdev-ioctls-and-map_shared-device-memory-e10f01",
-      "commit": "7774874",
+      "commit": "77748747",
       "date": "2026-11-03",
       "subject": "W11-S01: /dev/fb0 - fbdev ioctls and MAP_SHARED device memory"
     },
@@ -115,7 +115,7 @@
       "slice_label": "W11-S03..S06",
       "slice_title": "W11-S03 doomgeneric with the Burrow backend (E10.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-11-doom.md#w11-s03-doomgeneric-with-the-burrow-backend-e10f03",
-      "commit": "6c817a7",
+      "commit": "6c817a72",
       "date": "2026-11-03",
       "subject": "W11-S03-S06: Doom runs on Burrow"
     },
@@ -138,7 +138,7 @@
       "slice_label": "W11-S03..S06",
       "slice_title": "W11-S03 doomgeneric with the Burrow backend (E10.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-11-doom.md#w11-s03-doomgeneric-with-the-burrow-backend-e10f03",
-      "commit": "6c817a7",
+      "commit": "6c817a72",
       "date": "2026-11-03",
       "subject": "W11-S03-S06: Doom runs on Burrow"
     },
@@ -167,7 +167,7 @@
       "slice_label": "W13-S02",
       "slice_title": "W13-S02 The screen console speaks VT100 (E13)",
       "slice_link": "docs/04-plan/waves/WAVE-13-workbench.md#w13-s02-the-screen-console-speaks-vt100-e13",
-      "commit": "1aafce0",
+      "commit": "1aafce02",
       "date": "2026-11-03",
       "subject": "W13-S02: the screen console speaks VT100"
     },
@@ -197,7 +197,7 @@
       "slice_label": "W13-S06",
       "slice_title": "W13-S06 kilo, a small editor with syntax highlighting (E13)",
       "slice_link": "docs/04-plan/waves/WAVE-13-workbench.md#w13-s06-kilo-a-small-editor-with-syntax-highlighting-e13",
-      "commit": "1cd727b",
+      "commit": "1cd727bd",
       "date": "2026-11-03",
       "subject": "W13-S06: kilo, with VMIN and VTIME in the TTY; Wave 13 done"
     },
@@ -220,7 +220,7 @@
       "slice_label": "W14-S02",
       "slice_title": "W14-S02 A PS/2 mouse (E14)",
       "slice_link": "docs/04-plan/waves/WAVE-14-desktop-groundwork.md#w14-s02-a-ps2-mouse-e14",
-      "commit": "1325f06",
+      "commit": "1325f068",
       "date": "2026-11-03",
       "subject": "W14-S02: a PS/2 mouse - /dev/input/event1 and /dev/input/mice"
     },
@@ -243,7 +243,7 @@
       "slice_label": "W14-S08",
       "slice_title": "W14-S08 Graphics programs take the screen (E14)",
       "slice_link": "docs/04-plan/waves/WAVE-14-desktop-groundwork.md#w14-s08-graphics-programs-take-the-screen-e14",
-      "commit": "3f8cc90",
+      "commit": "3f8cc909",
       "date": "2026-11-03",
       "subject": "W14-S08: graphics programs take the screen; Wave 14 done (M14)"
     },
@@ -266,7 +266,7 @@
       "slice_label": "W14-S08",
       "slice_title": "W14-S08 Graphics programs take the screen (E14)",
       "slice_link": "docs/04-plan/waves/WAVE-14-desktop-groundwork.md#w14-s08-graphics-programs-take-the-screen-e14",
-      "commit": "3f8cc90",
+      "commit": "3f8cc909",
       "date": "2026-11-03",
       "subject": "W14-S08: graphics programs take the screen; Wave 14 done (M14)"
     },
@@ -289,7 +289,7 @@
       "slice_label": "W14-S08",
       "slice_title": "W14-S08 Graphics programs take the screen (E14)",
       "slice_link": "docs/04-plan/waves/WAVE-14-desktop-groundwork.md#w14-s08-graphics-programs-take-the-screen-e14",
-      "commit": "3f8cc90",
+      "commit": "3f8cc909",
       "date": "2026-11-03",
       "subject": "W14-S08: graphics programs take the screen; Wave 14 done (M14)"
     },
@@ -312,7 +312,7 @@
       "slice_label": "W15-S03",
       "slice_title": "W15-S03 Pixels: QtGui on /dev/fb0 (E15)",
       "slice_link": "docs/04-plan/waves/WAVE-15-qt.md#w15-s03-pixels-qtgui-on-devfb0-e15",
-      "commit": "0962b28",
+      "commit": "0962b282",
       "date": "2026-11-03",
       "subject": "W15-S03: Qt draws on /dev/fb0"
     },
@@ -335,7 +335,7 @@
       "slice_label": "W15-S03",
       "slice_title": "W15-S03 Pixels: QtGui on /dev/fb0 (E15)",
       "slice_link": "docs/04-plan/waves/WAVE-15-qt.md#w15-s03-pixels-qtgui-on-devfb0-e15",
-      "commit": "0962b28",
+      "commit": "0962b282",
       "date": "2026-11-03",
       "subject": "W15-S03: Qt draws on /dev/fb0"
     },
@@ -358,7 +358,7 @@
       "slice_label": "W15-S03",
       "slice_title": "W15-S03 Pixels: QtGui on /dev/fb0 (E15)",
       "slice_link": "docs/04-plan/waves/WAVE-15-qt.md#w15-s03-pixels-qtgui-on-devfb0-e15",
-      "commit": "0962b28",
+      "commit": "0962b282",
       "date": "2026-11-03",
       "subject": "W15-S03: Qt draws on /dev/fb0"
     },
@@ -381,7 +381,7 @@
       "slice_label": "W15-S04",
       "slice_title": "W15-S04 Input: keyboard and mouse into widgets (E15)",
       "slice_link": "docs/04-plan/waves/WAVE-15-qt.md#w15-s04-input-keyboard-and-mouse-into-widgets-e15",
-      "commit": "3d9a038",
+      "commit": "3d9a038b",
       "date": "2026-11-03",
       "subject": "W15-S04: keyboard and mouse into Qt widgets"
     },
@@ -404,7 +404,7 @@
       "slice_label": "W15-S06",
       "slice_title": "W15-S06 qtpad, and make run-qt (E15)",
       "slice_link": "docs/04-plan/waves/WAVE-15-qt.md#w15-s06-qtpad-and-make-run-qt-e15",
-      "commit": "7ba4ff0",
+      "commit": "7ba4ff09",
       "date": "2026-11-03",
       "subject": "W15-S06: qtpad and make run-qt; Wave 15 done (M15)"
     },
@@ -427,7 +427,7 @@
       "slice_label": "W16-S02",
       "slice_title": "W16-S02 Xfbdev on Burrow (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s02-xfbdev-on-burrow-e16",
-      "commit": "fe700c5",
+      "commit": "fe700c5a",
       "date": "2026-11-03",
       "subject": "W16-S02: Xfbdev on Burrow; BUG-0018: /dev/input/mice answers like mousedev"
     },
@@ -450,7 +450,7 @@
       "slice_label": "W16-S02",
       "slice_title": "W16-S02 Xfbdev on Burrow (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s02-xfbdev-on-burrow-e16",
-      "commit": "fe700c5",
+      "commit": "fe700c5a",
       "date": "2026-11-03",
       "subject": "W16-S02: Xfbdev on Burrow; BUG-0018: /dev/input/mice answers like mousedev"
     },
@@ -475,7 +475,7 @@
       "slice_label": "W16-S03",
       "slice_title": "W16-S03 Clients: xhello and st (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s03-clients-xhello-and-st-e16",
-      "commit": "7b9f876",
+      "commit": "7b9f8762",
       "date": "2026-11-03",
       "subject": "W16-S03: st on a pseudo-terminal; BUG-0019: ioctl requests are 32 bits; BUG-0020: flush input on keyboard mode changes"
     },
@@ -498,7 +498,7 @@
       "slice_label": "W16-S04",
       "slice_title": "W16-S04 dwm and dmenu (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s04-dwm-and-dmenu-e16",
-      "commit": "52d525f",
+      "commit": "52d525fc",
       "date": "2026-11-04",
       "subject": "W16-S04: dwm and dmenu; #! scripts in execve"
     },
@@ -521,7 +521,7 @@
       "slice_label": "W16-S04",
       "slice_title": "W16-S04 dwm and dmenu (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s04-dwm-and-dmenu-e16",
-      "commit": "52d525f",
+      "commit": "52d525fc",
       "date": "2026-11-04",
       "subject": "W16-S04: dwm and dmenu; #! scripts in execve"
     },
@@ -544,7 +544,7 @@
       "slice_label": "W16-S05",
       "slice_title": "W16-S05 Doom in a window, and fast enough (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s05-doom-in-a-window-and-fast-enough-e16",
-      "commit": "8a05bc3",
+      "commit": "8a05bc30",
       "date": "2026-11-04",
       "subject": "W16-S05: Doom in a window, and make x11-bench"
     },
@@ -567,7 +567,7 @@
       "slice_label": "W16-S05",
       "slice_title": "W16-S05 Doom in a window, and fast enough (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s05-doom-in-a-window-and-fast-enough-e16",
-      "commit": "8a05bc3",
+      "commit": "8a05bc30",
       "date": "2026-11-04",
       "subject": "W16-S05: Doom in a window, and make x11-bench"
     },
@@ -590,7 +590,7 @@
       "slice_label": "W16-S05",
       "slice_title": "W16-S05 Doom in a window, and fast enough (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s05-doom-in-a-window-and-fast-enough-e16",
-      "commit": "8a05bc3",
+      "commit": "8a05bc30",
       "date": "2026-11-04",
       "subject": "W16-S05: Doom in a window, and make x11-bench"
     },
@@ -613,7 +613,7 @@
       "slice_label": "W16-S06",
       "slice_title": "W16-S06 startx, make run-desktop, and the desktop guide (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s06-startx-make-run-desktop-and-the-desktop-guide-e16",
-      "commit": "8320221",
+      "commit": "83202210",
       "date": "2026-11-04",
       "subject": "W16-S06: startx, make run-desktop, and the desktop guide; Wave 16 done (M16)"
     },
@@ -638,7 +638,7 @@
       "slice_label": "W16-S06",
       "slice_title": "W16-S06 startx, make run-desktop, and the desktop guide (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s06-startx-make-run-desktop-and-the-desktop-guide-e16",
-      "commit": "8320221",
+      "commit": "83202210",
       "date": "2026-11-04",
       "subject": "W16-S06: startx, make run-desktop, and the desktop guide; Wave 16 done (M16)"
     },
@@ -661,7 +661,7 @@
       "slice_label": "W16-S06",
       "slice_title": "W16-S06 startx, make run-desktop, and the desktop guide (E16)",
       "slice_link": "docs/04-plan/waves/WAVE-16-x11-desktop.md#w16-s06-startx-make-run-desktop-and-the-desktop-guide-e16",
-      "commit": "8320221",
+      "commit": "83202210",
       "date": "2026-11-04",
       "subject": "W16-S06: startx, make run-desktop, and the desktop guide; Wave 16 done (M16)"
     },
@@ -684,7 +684,7 @@
       "slice_label": "W21-S05",
       "slice_title": "W21-S05 A hostile geometry, M21 (E07.F04.S04)",
       "slice_link": "docs/04-plan/waves/WAVE-21-framebuffer.md#w21-s05-a-hostile-geometry-m21-e07f04s04",
-      "commit": "9930477",
+      "commit": "9930477f",
       "date": "2026-11-05",
       "subject": "W21-S05: a hostile geometry, M21"
     },
@@ -707,7 +707,7 @@
       "slice_label": "W21-S05",
       "slice_title": "W21-S05 A hostile geometry, M21 (E07.F04.S04)",
       "slice_link": "docs/04-plan/waves/WAVE-21-framebuffer.md#w21-s05-a-hostile-geometry-m21-e07f04s04",
-      "commit": "9930477",
+      "commit": "9930477f",
       "date": "2026-11-05",
       "subject": "W21-S05: a hostile geometry, M21"
     },
@@ -730,7 +730,7 @@
       "slice_label": "W21-S05",
       "slice_title": "W21-S05 A hostile geometry, M21 (E07.F04.S04)",
       "slice_link": "docs/04-plan/waves/WAVE-21-framebuffer.md#w21-s05-a-hostile-geometry-m21-e07f04s04",
-      "commit": "9930477",
+      "commit": "9930477f",
       "date": "2026-11-05",
       "subject": "W21-S05: a hostile geometry, M21"
     },
@@ -753,7 +753,7 @@
       "slice_label": "W21-S05",
       "slice_title": "W21-S05 A hostile geometry, M21 (E07.F04.S04)",
       "slice_link": "docs/04-plan/waves/WAVE-21-framebuffer.md#w21-s05-a-hostile-geometry-m21-e07f04s04",
-      "commit": "9930477",
+      "commit": "9930477f",
       "date": "2026-11-05",
       "subject": "W21-S05: a hostile geometry, M21"
     },
@@ -776,7 +776,7 @@
       "slice_label": "W21-S05",
       "slice_title": "W21-S05 A hostile geometry, M21 (E07.F04.S04)",
       "slice_link": "docs/04-plan/waves/WAVE-21-framebuffer.md#w21-s05-a-hostile-geometry-m21-e07f04s04",
-      "commit": "9930477",
+      "commit": "9930477f",
       "date": "2026-11-05",
       "subject": "W21-S05: a hostile geometry, M21"
     },
@@ -799,7 +799,7 @@
       "slice_label": "W22-S05",
       "slice_title": "W22-S05 An absolute pointer everywhere (E18.F06)",
       "slice_link": "docs/04-plan/waves/WAVE-22-sound-tablet.md#w22-s05-an-absolute-pointer-everywhere-e18f06",
-      "commit": "f19cd59",
+      "commit": "f19cd59a",
       "date": "2026-11-06",
       "subject": "W22-S05: an absolute pointer everywhere"
     },
@@ -825,7 +825,7 @@
       "slice_label": "W24-S04",
       "slice_title": "W24-S04 NetSurf: the spike and a first page (E21.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-24-ssh-browser.md#w24-s04-netsurf-the-spike-and-a-first-page-e21f04",
-      "commit": "291220d",
+      "commit": "291220d3",
       "date": "2026-11-10",
       "subject": "W24-S04: NetSurf: the spike and a first page"
     },
@@ -848,7 +848,7 @@
       "slice_label": "W24-S05",
       "slice_title": "W24-S05 Browsing: clicks, keys and TLS (E21.F04, F05)",
       "slice_link": "docs/04-plan/waves/WAVE-24-ssh-browser.md#w24-s05-browsing-clicks-keys-and-tls-e21f04-f05",
-      "commit": "c4efe48",
+      "commit": "c4efe487",
       "date": "2026-11-10",
       "subject": "W24-S05: browsing: clicks, keys and TLS"
     },
@@ -871,7 +871,7 @@
       "slice_label": "W24-S05",
       "slice_title": "W24-S05 Browsing: clicks, keys and TLS (E21.F04, F05)",
       "slice_link": "docs/04-plan/waves/WAVE-24-ssh-browser.md#w24-s05-browsing-clicks-keys-and-tls-e21f04-f05",
-      "commit": "c4efe48",
+      "commit": "c4efe487",
       "date": "2026-11-10",
       "subject": "W24-S05: browsing: clicks, keys and TLS"
     },
@@ -894,7 +894,7 @@
       "slice_label": "W24-S05",
       "slice_title": "W24-S05 Browsing: clicks, keys and TLS (E21.F04, F05)",
       "slice_link": "docs/04-plan/waves/WAVE-24-ssh-browser.md#w24-s05-browsing-clicks-keys-and-tls-e21f04-f05",
-      "commit": "c4efe48",
+      "commit": "c4efe487",
       "date": "2026-11-10",
       "subject": "W24-S05: browsing: clicks, keys and TLS"
     },
@@ -917,7 +917,7 @@
       "slice_label": "W24-S05",
       "slice_title": "W24-S05 Browsing: clicks, keys and TLS (E21.F04, F05)",
       "slice_link": "docs/04-plan/waves/WAVE-24-ssh-browser.md#w24-s05-browsing-clicks-keys-and-tls-e21f04-f05",
-      "commit": "c4efe48",
+      "commit": "c4efe487",
       "date": "2026-11-10",
       "subject": "W24-S05: browsing: clicks, keys and TLS"
     },
@@ -940,7 +940,7 @@
       "slice_label": "W24-S05",
       "slice_title": "W24-S05 Browsing: clicks, keys and TLS (E21.F04, F05)",
       "slice_link": "docs/04-plan/waves/WAVE-24-ssh-browser.md#w24-s05-browsing-clicks-keys-and-tls-e21f04-f05",
-      "commit": "c4efe48",
+      "commit": "c4efe487",
       "date": "2026-11-10",
       "subject": "W24-S05: browsing: clicks, keys and TLS"
     },
@@ -966,7 +966,7 @@
       "slice_label": "W26-S04",
       "slice_title": "W26-S04 The screen from GOP (E23.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-26-uefi.md#w26-s04-the-screen-from-gop-e23f04",
-      "commit": "0cd3128",
+      "commit": "0cd31286",
       "date": "2026-11-13",
       "subject": "W26-S04: the screen from GOP, the loader's and nucleus's lines on it, go-uefi.img to the console"
     },
@@ -989,7 +989,7 @@
       "slice_label": "W27-S03",
       "slice_title": "W27-S03 xHCI and USB keyboards and mice (E24.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-27-real-pc.md#w27-s03-xhci-and-usb-keyboards-and-mice-e24f03",
-      "commit": "c3a8e3c",
+      "commit": "c3a8e3ce",
       "date": "2026-11-14",
       "subject": "W27-S03: xHCI and a USB stack: HID boot keyboards on the PS/2 path and boot mice, make usb-smoke with an X session"
     },
@@ -1012,7 +1012,7 @@
       "slice_label": "W27-S05",
       "slice_title": "W27-S05 One stick, on q35 and on a real PC (E24.F05)",
       "slice_link": "docs/04-plan/waves/WAVE-27-real-pc.md#w27-s05-one-stick-on-q35-and-on-a-real-pc-e24f05",
-      "commit": "f6b9068",
+      "commit": "f6b90685",
       "date": "2026-11-14",
       "subject": "W27-S05: one stick on q35 and a real PC: the desktop booted from USB alone, a hardware report, the initrd-only stick, REAL_HARDWARE.md"
     },
@@ -1035,7 +1035,7 @@
       "slice_label": "W29-S05",
       "slice_title": "W29-S05 The REPL, processes and packages (E26.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-29-python.md#w29-s05-the-repl-processes-and-packages-e26f04",
-      "commit": "82c9380",
+      "commit": "82c93803",
       "date": "2026-11-21",
       "subject": "W29-S05: Python's REPL, processes and packages: 3.14's REPL on the console and in st (terminfo entries on the PYDATA disk, the console's insert, delete and erase character), multiprocessing with fork, forkserver and spawn, a venv with pip on an ext2 home, pip installing the host's wheel; ensurepip and venv kept out of the zip; BUG-0065: a write-through block cache under every ext2 mount; BUG-0066 open (an IDE command takes about 3.5 ms under KVM)"
     },
@@ -1058,7 +1058,7 @@
       "slice_label": "W29-S05",
       "slice_title": "W29-S05 The REPL, processes and packages (E26.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-29-python.md#w29-s05-the-repl-processes-and-packages-e26f04",
-      "commit": "82c9380",
+      "commit": "82c93803",
       "date": "2026-11-21",
       "subject": "W29-S05: Python's REPL, processes and packages: 3.14's REPL on the console and in st (terminfo entries on the PYDATA disk, the console's insert, delete and erase character), multiprocessing with fork, forkserver and spawn, a venv with pip on an ext2 home, pip installing the host's wheel; ensurepip and venv kept out of the zip; BUG-0065: a write-through block cache under every ext2 mount; BUG-0066 open (an IDE command takes about 3.5 ms under KVM)"
     },
@@ -1081,7 +1081,7 @@
       "slice_label": "W32-S03",
       "slice_title": "W32-S03 GTK3 on Burrow (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s03-gtk3-on-burrow-e29f03",
-      "commit": "7af86ed",
+      "commit": "7af86ed4",
       "date": "2026-11-24",
       "subject": "W32-S03: GTK 3 on Burrow: make gtk-smoke (in make test; tests/smoke/keys/gtk.keys, expect/gtk.txt, gtk.screen) boots go-dev.img with the X and GTK disks and the tablet: Xorg and dwm tile GTK's widget factory, typed text replaces its first entry's selection, the tablet turns a switch on and opens Page 2, each step a waitpixel; then gtk3-demo started from st opens its Builder demo in a second window; 19 pixel checks, four runs on four CPUs and on one. BUG-0097: glib's file monitor called inotify_add_watch again and again because Burrow refused IN_UNMOUNT; the watch flags are Linux's ALL_INOTIFY_BITS and at least one event bit, IN_UNMOUNT among them, must be there (kernel/proc/inotifywatch.go, inotify.go; TestInotifyUnmountBitBug0097). The widget factory's busy main thread is its animations, as on the host. Left for S04: an icon theme, an SVG loader and /opt/gtk/bin in PATH. The parallel suite lost python-smoke on four CPUs to a key dropped while typing, which passes alone. DESKTOP.md's GTK section, PIT-129, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1104,7 +1104,7 @@
       "slice_label": "W32-S03",
       "slice_title": "W32-S03 GTK3 on Burrow (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s03-gtk3-on-burrow-e29f03",
-      "commit": "7af86ed",
+      "commit": "7af86ed4",
       "date": "2026-11-24",
       "subject": "W32-S03: GTK 3 on Burrow: make gtk-smoke (in make test; tests/smoke/keys/gtk.keys, expect/gtk.txt, gtk.screen) boots go-dev.img with the X and GTK disks and the tablet: Xorg and dwm tile GTK's widget factory, typed text replaces its first entry's selection, the tablet turns a switch on and opens Page 2, each step a waitpixel; then gtk3-demo started from st opens its Builder demo in a second window; 19 pixel checks, four runs on four CPUs and on one. BUG-0097: glib's file monitor called inotify_add_watch again and again because Burrow refused IN_UNMOUNT; the watch flags are Linux's ALL_INOTIFY_BITS and at least one event bit, IN_UNMOUNT among them, must be there (kernel/proc/inotifywatch.go, inotify.go; TestInotifyUnmountBitBug0097). The widget factory's busy main thread is its animations, as on the host. Left for S04: an icon theme, an SVG loader and /opt/gtk/bin in PATH. The parallel suite lost python-smoke on four CPUs to a key dropped while typing, which passes alone. DESKTOP.md's GTK section, PIT-129, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1127,7 +1127,7 @@
       "slice_label": "W32-S03",
       "slice_title": "W32-S03 GTK3 on Burrow (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s03-gtk3-on-burrow-e29f03",
-      "commit": "7af86ed",
+      "commit": "7af86ed4",
       "date": "2026-11-24",
       "subject": "W32-S03: GTK 3 on Burrow: make gtk-smoke (in make test; tests/smoke/keys/gtk.keys, expect/gtk.txt, gtk.screen) boots go-dev.img with the X and GTK disks and the tablet: Xorg and dwm tile GTK's widget factory, typed text replaces its first entry's selection, the tablet turns a switch on and opens Page 2, each step a waitpixel; then gtk3-demo started from st opens its Builder demo in a second window; 19 pixel checks, four runs on four CPUs and on one. BUG-0097: glib's file monitor called inotify_add_watch again and again because Burrow refused IN_UNMOUNT; the watch flags are Linux's ALL_INOTIFY_BITS and at least one event bit, IN_UNMOUNT among them, must be there (kernel/proc/inotifywatch.go, inotify.go; TestInotifyUnmountBitBug0097). The widget factory's busy main thread is its animations, as on the host. Left for S04: an icon theme, an SVG loader and /opt/gtk/bin in PATH. The parallel suite lost python-smoke on four CPUs to a key dropped while typing, which passes alone. DESKTOP.md's GTK section, PIT-129, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1152,7 +1152,7 @@
       "slice_label": "W32-S03",
       "slice_title": "W32-S03 GTK3 on Burrow (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s03-gtk3-on-burrow-e29f03",
-      "commit": "7af86ed",
+      "commit": "7af86ed4",
       "date": "2026-11-24",
       "subject": "W32-S03: GTK 3 on Burrow: make gtk-smoke (in make test; tests/smoke/keys/gtk.keys, expect/gtk.txt, gtk.screen) boots go-dev.img with the X and GTK disks and the tablet: Xorg and dwm tile GTK's widget factory, typed text replaces its first entry's selection, the tablet turns a switch on and opens Page 2, each step a waitpixel; then gtk3-demo started from st opens its Builder demo in a second window; 19 pixel checks, four runs on four CPUs and on one. BUG-0097: glib's file monitor called inotify_add_watch again and again because Burrow refused IN_UNMOUNT; the watch flags are Linux's ALL_INOTIFY_BITS and at least one event bit, IN_UNMOUNT among them, must be there (kernel/proc/inotifywatch.go, inotify.go; TestInotifyUnmountBitBug0097). The widget factory's busy main thread is its animations, as on the host. Left for S04: an icon theme, an SVG loader and /opt/gtk/bin in PATH. The parallel suite lost python-smoke on four CPUs to a key dropped while typing, which passes alone. DESKTOP.md's GTK section, PIT-129, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1175,7 +1175,7 @@
       "slice_label": "W32-S04",
       "slice_title": "W32-S04 gedit (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s04-gedit-e29f03",
-      "commit": "cb21c9b",
+      "commit": "cb21c9b2",
       "date": "2026-11-25",
       "subject": "W32-S04: gedit: scripts/gtk-gedit.sh builds gedit 51.1 with its libraries for musl into the GTK tree: libgedit-gfls 0.5.1, -amtk 5.11.0, -gtksourceview 299.8.0 and -tepl 6.15.0 (GitLab's tag archives, as they publish no tarballs), libpeas 1.38.1 with C plugins only, gspell 1.14.6 over enchant 2.8.21 with no providers, libhandy 1.8.3, gsettings-desktop-schemas 51.0 and ICU 79.1 (cross-built from a host build of itself; its 31 MB of data is built only with its tools), with gettext 1.0's msgfmt for the host; user/gtk/patches/gedit-no-gir.patch makes gedit's introspection data optional; programs over ICU link with -rpath-link to libstdc++'s directory. scripts/gtk-icons.sh: Adwaita 51's symbolic icons as GTK 3's .symbolic.png at 16, 24, 32 and 48 pixels, 2,584 of them, made by the host's gtk-encode-symbolic-svg (Burrow has no SVG loader; the user chose this over Rust and librsvg), with an index.theme and icon cache; hicolor gets no index, which would hide GTK's own icons. The GTK disk is 256 MB; scripts/mkroot.py's /etc/profile reads gtk.env and puts /opt/gtk/bin in a login's PATH. make gtk-census also runs gedit (a file saved: dup, fchmod, fchown, fsync; 68 calls, all served). make gtk-editor-smoke (in make test): burrow on go-unix.img with a fresh ext2 root and the X and GTK disks types a line into gedit and saves ~/notes.txt; after a reboot the file has both lines and gedit opens it with the cursor where it was; 23 pixel checks, no GLib CRITICAL in gedit's log, e2fsck and debugfs on the host; on four CPUs and on one. BUG-0100: faccessat2 refused AT_SYMLINK_NOFOLLOW, which glib passes (TestFaccessat2NoFollowBug0100). gtk-smoke's Builder toolbar now draws Adwaita's icons, so gtk.screen's icon pixel moved to 210,65 (the user's decision). The parallel suite: 100 of 101 jobs passed; x11-smoke on one CPU lost dwm's Alt+Shift+Enter once (BUG-0101, open) and passed alone. POSIX_COVERAGE.md, PORTING.md's gedit paragraph, DESKTOP.md, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1198,7 +1198,7 @@
       "slice_label": "W32-S04",
       "slice_title": "W32-S04 gedit (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s04-gedit-e29f03",
-      "commit": "cb21c9b",
+      "commit": "cb21c9b2",
       "date": "2026-11-25",
       "subject": "W32-S04: gedit: scripts/gtk-gedit.sh builds gedit 51.1 with its libraries for musl into the GTK tree: libgedit-gfls 0.5.1, -amtk 5.11.0, -gtksourceview 299.8.0 and -tepl 6.15.0 (GitLab's tag archives, as they publish no tarballs), libpeas 1.38.1 with C plugins only, gspell 1.14.6 over enchant 2.8.21 with no providers, libhandy 1.8.3, gsettings-desktop-schemas 51.0 and ICU 79.1 (cross-built from a host build of itself; its 31 MB of data is built only with its tools), with gettext 1.0's msgfmt for the host; user/gtk/patches/gedit-no-gir.patch makes gedit's introspection data optional; programs over ICU link with -rpath-link to libstdc++'s directory. scripts/gtk-icons.sh: Adwaita 51's symbolic icons as GTK 3's .symbolic.png at 16, 24, 32 and 48 pixels, 2,584 of them, made by the host's gtk-encode-symbolic-svg (Burrow has no SVG loader; the user chose this over Rust and librsvg), with an index.theme and icon cache; hicolor gets no index, which would hide GTK's own icons. The GTK disk is 256 MB; scripts/mkroot.py's /etc/profile reads gtk.env and puts /opt/gtk/bin in a login's PATH. make gtk-census also runs gedit (a file saved: dup, fchmod, fchown, fsync; 68 calls, all served). make gtk-editor-smoke (in make test): burrow on go-unix.img with a fresh ext2 root and the X and GTK disks types a line into gedit and saves ~/notes.txt; after a reboot the file has both lines and gedit opens it with the cursor where it was; 23 pixel checks, no GLib CRITICAL in gedit's log, e2fsck and debugfs on the host; on four CPUs and on one. BUG-0100: faccessat2 refused AT_SYMLINK_NOFOLLOW, which glib passes (TestFaccessat2NoFollowBug0100). gtk-smoke's Builder toolbar now draws Adwaita's icons, so gtk.screen's icon pixel moved to 210,65 (the user's decision). The parallel suite: 100 of 101 jobs passed; x11-smoke on one CPU lost dwm's Alt+Shift+Enter once (BUG-0101, open) and passed alone. POSIX_COVERAGE.md, PORTING.md's gedit paragraph, DESKTOP.md, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1221,7 +1221,7 @@
       "slice_label": "W32-S04",
       "slice_title": "W32-S04 gedit (E29.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s04-gedit-e29f03",
-      "commit": "cb21c9b",
+      "commit": "cb21c9b2",
       "date": "2026-11-25",
       "subject": "W32-S04: gedit: scripts/gtk-gedit.sh builds gedit 51.1 with its libraries for musl into the GTK tree: libgedit-gfls 0.5.1, -amtk 5.11.0, -gtksourceview 299.8.0 and -tepl 6.15.0 (GitLab's tag archives, as they publish no tarballs), libpeas 1.38.1 with C plugins only, gspell 1.14.6 over enchant 2.8.21 with no providers, libhandy 1.8.3, gsettings-desktop-schemas 51.0 and ICU 79.1 (cross-built from a host build of itself; its 31 MB of data is built only with its tools), with gettext 1.0's msgfmt for the host; user/gtk/patches/gedit-no-gir.patch makes gedit's introspection data optional; programs over ICU link with -rpath-link to libstdc++'s directory. scripts/gtk-icons.sh: Adwaita 51's symbolic icons as GTK 3's .symbolic.png at 16, 24, 32 and 48 pixels, 2,584 of them, made by the host's gtk-encode-symbolic-svg (Burrow has no SVG loader; the user chose this over Rust and librsvg), with an index.theme and icon cache; hicolor gets no index, which would hide GTK's own icons. The GTK disk is 256 MB; scripts/mkroot.py's /etc/profile reads gtk.env and puts /opt/gtk/bin in a login's PATH. make gtk-census also runs gedit (a file saved: dup, fchmod, fchown, fsync; 68 calls, all served). make gtk-editor-smoke (in make test): burrow on go-unix.img with a fresh ext2 root and the X and GTK disks types a line into gedit and saves ~/notes.txt; after a reboot the file has both lines and gedit opens it with the cursor where it was; 23 pixel checks, no GLib CRITICAL in gedit's log, e2fsck and debugfs on the host; on four CPUs and on one. BUG-0100: faccessat2 refused AT_SYMLINK_NOFOLLOW, which glib passes (TestFaccessat2NoFollowBug0100). gtk-smoke's Builder toolbar now draws Adwaita's icons, so gtk.screen's icon pixel moved to 210,65 (the user's decision). The parallel suite: 100 of 101 jobs passed; x11-smoke on one CPU lost dwm's Alt+Shift+Enter once (BUG-0101, open) and passed alone. POSIX_COVERAGE.md, PORTING.md's gedit paragraph, DESKTOP.md, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1244,7 +1244,7 @@
       "slice_label": "W32-S05",
       "slice_title": "W32-S05 Qt's xcb platform beside GTK (E29.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s05-qts-xcb-platform-beside-gtk-e29f04",
-      "commit": "bbfa16e",
+      "commit": "bbfa16e0",
       "date": "2026-11-25",
       "subject": "W32-S05: Qt's xcb platform beside linuxfb: scripts/qt-xcb.sh builds xcb-util 0.4.1, -image, -keysyms, -wm, -renderutil 0.3.10, -cursor 0.1.6 and libxkbcommon 1.13.2 with its X11 half (GNU bison 3.8.2 built for the host for its grammar; keymaps from Xorg's /opt/x11/share/X11/xkb) static with the ports' toolchain over W16's X sysroot, and gathers them with libxcb into one sysroot whose pkg-config files name it as /, which the target build's CMake searches (CMAKE_FIND_ROOT_PATH and PKG_CONFIG_SYSROOT_DIR; a root of / found the host's X headers); Qt's FindXCB links only libxcb.a, so libXau's and libXdmcp's objects go into that copy. qtbase 6.12 is rebuilt static with -xcb -xkbcommon beside linuxfb; qtdemo and qtpad import the xcb plugin and show a plain window over xcb, as dwm keeps the focus on a full-screen one; startx sets QT_QPA_PLATFORM=xcb for its session. make qt-census also runs qtpad over xcb on the host's Xvfb (55 calls, all served). make qt-x11-smoke (in make test): burrow on go-unix.img with a fresh ext2 root and the X and Qt disks starts X; dwm tiles qtpad and qtdemo, a line typed into qtpad is saved, Alt+j gives qtdemo the focus and a line is added to its list, both quit; 15 pixel checks and e2fsck; on four CPUs and on one; qt-smoke and tablet-smoke's Qt half still pass on linuxfb. BUG-0102: sendmsg and recvmsg refused iovecs past 1 MiB with EINVAL, and Xorg, reading Qt's 3 MB image request at once, dropped the client; they are cut to a short read or write (TestRecvmsgPastMaxIOBug0102). The parallel suite: 100 of 103 jobs passed; on one CPU go-smoke (a key that echoed nothing), desktop-smoke (BUG-0101 again) and usb-desktop-smoke (keys lost through QEMU's usb-kbd queue) failed and passed alone. POSIX_COVERAGE.md, PORTING.md's Qt over xcb paragraph, DESKTOP.md, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1267,7 +1267,7 @@
       "slice_label": "W32-S05",
       "slice_title": "W32-S05 Qt's xcb platform beside GTK (E29.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s05-qts-xcb-platform-beside-gtk-e29f04",
-      "commit": "bbfa16e",
+      "commit": "bbfa16e0",
       "date": "2026-11-25",
       "subject": "W32-S05: Qt's xcb platform beside linuxfb: scripts/qt-xcb.sh builds xcb-util 0.4.1, -image, -keysyms, -wm, -renderutil 0.3.10, -cursor 0.1.6 and libxkbcommon 1.13.2 with its X11 half (GNU bison 3.8.2 built for the host for its grammar; keymaps from Xorg's /opt/x11/share/X11/xkb) static with the ports' toolchain over W16's X sysroot, and gathers them with libxcb into one sysroot whose pkg-config files name it as /, which the target build's CMake searches (CMAKE_FIND_ROOT_PATH and PKG_CONFIG_SYSROOT_DIR; a root of / found the host's X headers); Qt's FindXCB links only libxcb.a, so libXau's and libXdmcp's objects go into that copy. qtbase 6.12 is rebuilt static with -xcb -xkbcommon beside linuxfb; qtdemo and qtpad import the xcb plugin and show a plain window over xcb, as dwm keeps the focus on a full-screen one; startx sets QT_QPA_PLATFORM=xcb for its session. make qt-census also runs qtpad over xcb on the host's Xvfb (55 calls, all served). make qt-x11-smoke (in make test): burrow on go-unix.img with a fresh ext2 root and the X and Qt disks starts X; dwm tiles qtpad and qtdemo, a line typed into qtpad is saved, Alt+j gives qtdemo the focus and a line is added to its list, both quit; 15 pixel checks and e2fsck; on four CPUs and on one; qt-smoke and tablet-smoke's Qt half still pass on linuxfb. BUG-0102: sendmsg and recvmsg refused iovecs past 1 MiB with EINVAL, and Xorg, reading Qt's 3 MB image request at once, dropped the client; they are cut to a short read or write (TestRecvmsgPastMaxIOBug0102). The parallel suite: 100 of 103 jobs passed; on one CPU go-smoke (a key that echoed nothing), desktop-smoke (BUG-0101 again) and usb-desktop-smoke (keys lost through QEMU's usb-kbd queue) failed and passed alone. POSIX_COVERAGE.md, PORTING.md's Qt over xcb paragraph, DESKTOP.md, the wave file, the DEVLOG entry, the repository guide at the root."
     },
@@ -1297,7 +1297,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1320,7 +1320,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1343,7 +1343,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1366,7 +1366,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1389,7 +1389,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1412,7 +1412,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1435,7 +1435,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1458,7 +1458,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1481,7 +1481,7 @@
       "slice_label": "W32-S06",
       "slice_title": "W32-S06 M32",
       "slice_link": "docs/04-plan/waves/WAVE-32-gtk.md#w32-s06-m32",
-      "commit": "3e5cce4",
+      "commit": "3e5cce4e",
       "date": "2026-11-25",
       "subject": "W32-S06: M32, GTK beside Qt, st, NetSurf and Doom in one dwm session; make gtk-bench; BUG-0101's real cause make gtk-demo-smoke (in make test; tests/smoke/keys/gtk-demo.keys, expect/gtk-demo.txt, gtk-demo.screen, 24 pixel checks): burrow logs in on go-unix.img with a fresh ext2 root, the X and GTK disks on IDE, the Qt and NETDATA disks on virtio-blk and the tablet, and runs startx; ~/demo.sh starts GTK's widget factory, st, qtpad over xcb, NetSurf on a page in the home (waited for by its log: its window has no name) and gedit, each after the one before has its window, and dwm tiles them. Alt+m is the first chord; NetSurf goes to tag 2; in monocle gedit and qtpad each save a typed line, st runs one, the tablet turns on a switch in the widget factory; on tag 2 Doom from dmenu floats over NetSurf's page until Quit Game; tiled again, Alt+Shift+q. e2fsck, and debugfs finds both lines; on four CPUs and on one. BUG-0101: the demo's first Alt+m did nothing in three boots of three (Alt+f too), every later chord worked, and one Shift press first made it work: the first key Xorg reads switches the core keyboard and sends a MappingNotify, and dwm 6.5's grabkeys() ungrabbed every key and made a round trip before grabbing again, so the chord's second key fell in the gap. user/x11/patches/dwm-grab-in-place.patch grabs the bound keycodes in place and ungrabs only keycodes no key binds; the first chord then worked in two boots of two. The morning's bar-order patch stays. make gtk-bench (not in make test): user/gtk/gtkbench.c (built by make gtk with any user/gtk/*.c) through stopwatch, three runs, and gedit's start to its window twice (xfocus -e prints the time from stopwatch's exec), on go-dev.img with the X and GTK disks and on the host's Xvfb with the same build (tests/smoke/gtk-bench-host.sh), against tests/smoke/gtk-budgets.py per ACCEL. Under KVM a first frame takes 2.1-2.6 s (the host 0.26 s), a redraw 12-22 ms (7 ms), gedit 4.2 s (0.55 s); on TCG 8.8 s, 290 ms and 19 s. make run-unix attaches the GTK and Qt disks. The parallel suite: 105 of 105 jobs passed. ARCHITECTURE.md section 7.17, PORTING.md's own-GTK-program paragraph, DESKTOP.md's Everything at once, RISKS R-13, PIT-127 and PIT-128, BUG-0101's entry, the wave file (W32 done), the DEVLOG slice and wave entries, the repository guide at the root."
     },
@@ -1504,7 +1504,7 @@
       "slice_label": "W34-S04",
       "slice_title": "W34-S04 Neovim on Burrow, and TERM=linux (E34.F02, E32.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s04-neovim-on-burrow-and-termlinux-e34f02-e32f04",
-      "commit": "7fe925b",
+      "commit": "7fe925bf",
       "date": "2026-11-26",
       "subject": "W34-S04: Neovim on Burrow, and TERM=linux"
     },
@@ -1529,7 +1529,7 @@
       "slice_label": "W34-S04",
       "slice_title": "W34-S04 Neovim on Burrow, and TERM=linux (E34.F02, E32.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s04-neovim-on-burrow-and-termlinux-e34f02-e32f04",
-      "commit": "7fe925b",
+      "commit": "7fe925bf",
       "date": "2026-11-26",
       "subject": "W34-S04: Neovim on Burrow, and TERM=linux"
     },
@@ -1552,7 +1552,7 @@
       "slice_label": "W34-S05",
       "slice_title": "W34-S05 Geany (E34.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s05-geany-e34f03",
-      "commit": "c0709af",
+      "commit": "c0709af8",
       "date": "2026-11-26",
       "subject": "W34-S05: Geany on Burrow"
     },
@@ -1575,7 +1575,7 @@
       "slice_label": "W34-S05",
       "slice_title": "W34-S05 Geany (E34.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s05-geany-e34f03",
-      "commit": "c0709af",
+      "commit": "c0709af8",
       "date": "2026-11-26",
       "subject": "W34-S05: Geany on Burrow"
     },
@@ -1598,7 +1598,7 @@
       "slice_label": "W34-S05",
       "slice_title": "W34-S05 Geany (E34.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s05-geany-e34f03",
-      "commit": "c0709af",
+      "commit": "c0709af8",
       "date": "2026-11-26",
       "subject": "W34-S05: Geany on Burrow"
     },
@@ -1621,7 +1621,7 @@
       "slice_label": "W34-S06",
       "slice_title": "W34-S06 tmux, fzf, ripgrep and fd (E34.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s06-tmux-fzf-ripgrep-and-fd-e34f04",
-      "commit": "cd10242",
+      "commit": "cd102429",
       "date": "2026-11-26",
       "subject": "W34-S06: tmux, fzf, ripgrep and fd on Burrow"
     },
@@ -1644,7 +1644,7 @@
       "slice_label": "W34-S06",
       "slice_title": "W34-S06 tmux, fzf, ripgrep and fd (E34.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s06-tmux-fzf-ripgrep-and-fd-e34f04",
-      "commit": "cd10242",
+      "commit": "cd102429",
       "date": "2026-11-26",
       "subject": "W34-S06: tmux, fzf, ripgrep and fd on Burrow"
     },
@@ -1667,7 +1667,7 @@
       "slice_label": "W34-S07",
       "slice_title": "W34-S07 M34",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s07-m34",
-      "commit": "56bb06a",
+      "commit": "56bb06a4",
       "date": "2026-11-26",
       "subject": "W34-S07: M34, developing on Burrow"
     },
@@ -1690,7 +1690,7 @@
       "slice_label": "W34-S07",
       "slice_title": "W34-S07 M34",
       "slice_link": "docs/04-plan/waves/WAVE-34-dev-tools.md#w34-s07-m34",
-      "commit": "56bb06a",
+      "commit": "56bb06a4",
       "date": "2026-11-26",
       "subject": "W34-S07: M34, developing on Burrow"
     },
@@ -1713,7 +1713,7 @@
       "slice_label": "W35-S06",
       "slice_title": "W35-S06 gdb on Burrow (E35.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-35-debugging.md#w35-s06-gdb-on-burrow-e35f03",
-      "commit": "ce7e636",
+      "commit": "ce7e6361",
       "date": "2026-11-27",
       "subject": "W35-S06: gdb on Burrow"
     },
@@ -1736,7 +1736,7 @@
       "slice_label": "W40-S01",
       "slice_title": "W40-S01 SDL2 on X11 and OSS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s01-sdl2-on-x11-and-oss",
-      "commit": "3af2da8",
+      "commit": "3af2da82",
       "date": "2026-11-29",
       "subject": "W40-S01: SDL2 on X11 and OSS"
     },
@@ -1759,7 +1759,7 @@
       "slice_label": "W40-S01",
       "slice_title": "W40-S01 SDL2 on X11 and OSS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s01-sdl2-on-x11-and-oss",
-      "commit": "3af2da8",
+      "commit": "3af2da82",
       "date": "2026-11-29",
       "subject": "W40-S01: SDL2 on X11 and OSS"
     },
@@ -1784,7 +1784,7 @@
       "slice_label": "W40-S02",
       "slice_title": "W40-S02 SDL on the console",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s02-sdl-on-the-console",
-      "commit": "0c44c63",
+      "commit": "0c44c636",
       "date": "2026-11-29",
       "subject": "W40-S02: SDL on the console"
     },
@@ -1807,7 +1807,7 @@
       "slice_label": "W40-S02",
       "slice_title": "W40-S02 SDL on the console",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s02-sdl-on-the-console",
-      "commit": "0c44c63",
+      "commit": "0c44c636",
       "date": "2026-11-29",
       "subject": "W40-S02: SDL on the console"
     },
@@ -1833,7 +1833,7 @@
       "slice_label": "W40-S02",
       "slice_title": "W40-S02 SDL on the console",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s02-sdl-on-the-console",
-      "commit": "0c44c63",
+      "commit": "0c44c636",
       "date": "2026-11-29",
       "subject": "W40-S02: SDL on the console"
     },
@@ -1856,7 +1856,7 @@
       "slice_label": "W40-S02",
       "slice_title": "W40-S02 SDL on the console",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s02-sdl-on-the-console",
-      "commit": "0c44c63",
+      "commit": "0c44c636",
       "date": "2026-11-29",
       "subject": "W40-S02: SDL on the console"
     },
@@ -1879,7 +1879,7 @@
       "slice_label": "W40-S02",
       "slice_title": "W40-S02 SDL on the console",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s02-sdl-on-the-console",
-      "commit": "0c44c63",
+      "commit": "0c44c636",
       "date": "2026-11-29",
       "subject": "W40-S02: SDL on the console"
     },
@@ -1904,7 +1904,7 @@
       "slice_label": "W40-S04",
       "slice_title": "W40-S04 SDL games",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s04-sdl-games",
-      "commit": "0265222",
+      "commit": "02652221",
       "date": "2026-11-29",
       "subject": "W40-S04: SDL games"
     },
@@ -1927,7 +1927,7 @@
       "slice_label": "W40-S04",
       "slice_title": "W40-S04 SDL games",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s04-sdl-games",
-      "commit": "0265222",
+      "commit": "02652221",
       "date": "2026-11-29",
       "subject": "W40-S04: SDL games"
     },
@@ -1950,7 +1950,7 @@
       "slice_label": "W40-S04",
       "slice_title": "W40-S04 SDL games",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s04-sdl-games",
-      "commit": "0265222",
+      "commit": "02652221",
       "date": "2026-11-29",
       "subject": "W40-S04: SDL games"
     },
@@ -1973,7 +1973,7 @@
       "slice_label": "W40-S04",
       "slice_title": "W40-S04 SDL games",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s04-sdl-games",
-      "commit": "0265222",
+      "commit": "02652221",
       "date": "2026-11-29",
       "subject": "W40-S04: SDL games"
     },
@@ -1996,7 +1996,7 @@
       "slice_label": "W40-S04",
       "slice_title": "W40-S04 SDL games",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s04-sdl-games",
-      "commit": "0265222",
+      "commit": "02652221",
       "date": "2026-11-29",
       "subject": "W40-S04: SDL games"
     },
@@ -2019,7 +2019,7 @@
       "slice_label": "W40-S05",
       "slice_title": "W40-S05 Mesa's software OpenGL",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s05-mesas-software-opengl",
-      "commit": "76c3b0d",
+      "commit": "76c3b0da",
       "date": "2026-11-30",
       "subject": "W40-S05: Mesa's software OpenGL"
     },
@@ -2042,7 +2042,7 @@
       "slice_label": "W40-S06",
       "slice_title": "W40-S06 DOSBox Staging",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s06-dosbox-staging",
-      "commit": "6101e3a",
+      "commit": "6101e3a9",
       "date": "2026-11-30",
       "subject": "W40-S06: DOSBox Staging"
     },
@@ -2065,7 +2065,7 @@
       "slice_label": "W40-S06",
       "slice_title": "W40-S06 DOSBox Staging",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s06-dosbox-staging",
-      "commit": "6101e3a",
+      "commit": "6101e3a9",
       "date": "2026-11-30",
       "subject": "W40-S06: DOSBox Staging"
     },
@@ -2088,7 +2088,7 @@
       "slice_label": "W40-S06",
       "slice_title": "W40-S06 DOSBox Staging",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s06-dosbox-staging",
-      "commit": "6101e3a",
+      "commit": "6101e3a9",
       "date": "2026-11-30",
       "subject": "W40-S06: DOSBox Staging"
     },
@@ -2111,7 +2111,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2134,7 +2134,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2157,7 +2157,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2180,7 +2180,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2203,7 +2203,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2226,7 +2226,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2249,7 +2249,7 @@
       "slice_label": "W40-S07",
       "slice_title": "W40-S07 ScummVM",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s07-scummvm",
-      "commit": "a428862",
+      "commit": "a4288622",
       "date": "2026-11-30",
       "subject": "W40-S07: ScummVM"
     },
@@ -2272,7 +2272,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2295,7 +2295,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2318,7 +2318,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2341,7 +2341,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2364,7 +2364,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2387,7 +2387,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2410,7 +2410,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2433,7 +2433,7 @@
       "slice_label": "W40-S08",
       "slice_title": "W40-S08 Amiberry and AROS",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s08-amiberry-and-aros",
-      "commit": "265545a",
+      "commit": "265545a6",
       "date": "2026-11-30",
       "subject": "W40-S08: Amiberry and AROS"
     },
@@ -2456,7 +2456,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2479,7 +2479,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2502,7 +2502,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2525,7 +2525,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2548,7 +2548,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2571,7 +2571,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2594,7 +2594,7 @@
       "slice_label": "W40-S10",
       "slice_title": "W40-S10 M40",
       "slice_link": "docs/04-plan/waves/WAVE-40-sdl-emulators.md#w40-s10-m40",
-      "commit": "b3af71f",
+      "commit": "b3af71f1",
       "date": "2026-12-01",
       "subject": "W40-S10: M40"
     },
@@ -2617,7 +2617,7 @@
       "slice_label": "W45-S08",
       "slice_title": "W45-S08 AWT and Swing on X (E36.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-45-java.md#w45-s08-awt-and-swing-on-x-e36f02",
-      "commit": "86b76fe",
+      "commit": "86b76fe2",
       "date": "2026-12-08",
       "subject": "W45-S08: AWT and Swing on X"
     },
@@ -2640,7 +2640,7 @@
       "slice_label": "W45-S08",
       "slice_title": "W45-S08 AWT and Swing on X (E36.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-45-java.md#w45-s08-awt-and-swing-on-x-e36f02",
-      "commit": "86b76fe",
+      "commit": "86b76fe2",
       "date": "2026-12-08",
       "subject": "W45-S08: AWT and Swing on X"
     },
@@ -2663,7 +2663,7 @@
       "slice_label": "W45-S08",
       "slice_title": "W45-S08 AWT and Swing on X (E36.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-45-java.md#w45-s08-awt-and-swing-on-x-e36f02",
-      "commit": "86b76fe",
+      "commit": "86b76fe2",
       "date": "2026-12-08",
       "subject": "W45-S08: AWT and Swing on X"
     },
@@ -2686,7 +2686,7 @@
       "slice_label": "W45-S09",
       "slice_title": "W45-S09 M45",
       "slice_link": "docs/04-plan/waves/WAVE-45-java.md#w45-s09-m45",
-      "commit": "b2f3be7",
+      "commit": "b2f3be77",
       "date": "2026-12-08",
       "subject": "W45-S09: M45"
     },
@@ -2709,7 +2709,7 @@
       "slice_label": "W46-S01",
       "slice_title": "W46-S01 bash (E45.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-46-bash-gnu.md#w46-s01-bash-e45f01",
-      "commit": "c7f0ed7",
+      "commit": "c7f0ed79",
       "date": "2026-12-08",
       "subject": "W46-S01: bash"
     },
@@ -2732,7 +2732,7 @@
       "slice_label": "W48-S07",
       "slice_title": "W48-S07 PowerShell (E36.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-48-dotnet.md#w48-s07-powershell-e36f03",
-      "commit": "d869cf1",
+      "commit": "d869cf1b",
       "date": "2026-12-13",
       "subject": "W48-S07: PowerShell"
     },
@@ -2755,7 +2755,7 @@
       "slice_label": "W48-S09",
       "slice_title": "W48-S09 Avalonia in dwm (E36.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-48-dotnet.md#w48-s09-avalonia-in-dwm-e36f03",
-      "commit": "ba44727",
+      "commit": "ba44727c",
       "date": "2026-12-13",
       "subject": "W48-S09: Avalonia in dwm"
     },
@@ -2778,7 +2778,7 @@
       "slice_label": "W48-S09",
       "slice_title": "W48-S09 Avalonia in dwm (E36.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-48-dotnet.md#w48-s09-avalonia-in-dwm-e36f03",
-      "commit": "ba44727",
+      "commit": "ba44727c",
       "date": "2026-12-13",
       "subject": "W48-S09: Avalonia in dwm"
     },
@@ -2801,7 +2801,7 @@
       "slice_label": "W48-S09",
       "slice_title": "W48-S09 Avalonia in dwm (E36.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-48-dotnet.md#w48-s09-avalonia-in-dwm-e36f03",
-      "commit": "ba44727",
+      "commit": "ba44727c",
       "date": "2026-12-13",
       "subject": "W48-S09: Avalonia in dwm"
     },
@@ -2824,7 +2824,7 @@
       "slice_label": "W48-S10",
       "slice_title": "W48-S10 M48",
       "slice_link": "docs/04-plan/waves/WAVE-48-dotnet.md#w48-s10-m48",
-      "commit": "d26b8b5",
+      "commit": "d26b8b53",
       "date": "2026-12-14",
       "subject": "W48-S10: M48"
     },
@@ -2847,7 +2847,7 @@
       "slice_label": "W49-S02",
       "slice_title": "W49-S02 xfreerdp in dwm (E44.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s02-xfreerdp-in-dwm-e44f02",
-      "commit": "2edbccc",
+      "commit": "2edbccce",
       "date": "2026-12-15",
       "subject": "W49-S02: xfreerdp in dwm"
     },
@@ -2870,7 +2870,7 @@
       "slice_label": "W49-S03",
       "slice_title": "W49-S03 Clipboard, a drive, sound and a resize (E44.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s03-clipboard-a-drive-sound-and-a-resize-e44f03",
-      "commit": "853dca6",
+      "commit": "853dca67",
       "date": "2026-12-15",
       "subject": "W49-S03: clipboard, a drive, sound and resizes"
     },
@@ -2893,7 +2893,7 @@
       "slice_label": "W49-S03",
       "slice_title": "W49-S03 Clipboard, a drive, sound and a resize (E44.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s03-clipboard-a-drive-sound-and-a-resize-e44f03",
-      "commit": "853dca6",
+      "commit": "853dca67",
       "date": "2026-12-15",
       "subject": "W49-S03: clipboard, a drive, sound and resizes"
     },
@@ -2916,7 +2916,7 @@
       "slice_label": "W49-S04",
       "slice_title": "W49-S04 The console, a bench, the sticks (E44.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s04-the-console-a-bench-the-sticks-e44f04",
-      "commit": "5058416",
+      "commit": "5058416e",
       "date": "2026-12-15",
       "subject": "W49-S04: sdl-freerdp on the console, rdp-bench, the sticks"
     },
@@ -2939,7 +2939,7 @@
       "slice_label": "W49-S04",
       "slice_title": "W49-S04 The console, a bench, the sticks (E44.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s04-the-console-a-bench-the-sticks-e44f04",
-      "commit": "5058416",
+      "commit": "5058416e",
       "date": "2026-12-15",
       "subject": "W49-S04: sdl-freerdp on the console, rdp-bench, the sticks"
     },
@@ -2964,7 +2964,7 @@
       "slice_label": "W49-S05",
       "slice_title": "W49-S05 RemoteApp, and M49 (E44.F05)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s05-remoteapp-and-m49-e44f05",
-      "commit": "2cde555",
+      "commit": "2cde5554",
       "date": "2026-12-15",
       "subject": "W49-S05: RemoteApp, and M49"
     },
@@ -2987,7 +2987,7 @@
       "slice_label": "W49-S05",
       "slice_title": "W49-S05 RemoteApp, and M49 (E44.F05)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s05-remoteapp-and-m49-e44f05",
-      "commit": "2cde555",
+      "commit": "2cde5554",
       "date": "2026-12-15",
       "subject": "W49-S05: RemoteApp, and M49"
     },
@@ -3010,7 +3010,7 @@
       "slice_label": "W49-S05",
       "slice_title": "W49-S05 RemoteApp, and M49 (E44.F05)",
       "slice_link": "docs/04-plan/waves/WAVE-49-rdp.md#w49-s05-remoteapp-and-m49-e44f05",
-      "commit": "2cde555",
+      "commit": "2cde5554",
       "date": "2026-12-15",
       "subject": "W49-S05: RemoteApp, and M49"
     },
@@ -3033,7 +3033,7 @@
       "slice_label": "W50-S03",
       "slice_title": "W50-S03 Copy, screenshots and a screen lock (E49.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s03-copy-screenshots-and-a-screen-lock-e49f01",
-      "commit": "a6b026f",
+      "commit": "a6b026f4",
       "date": "2026-12-16",
       "subject": "W50-S03: copy, screenshots and a screen lock"
     },
@@ -3058,7 +3058,7 @@
       "slice_label": "W50-S03",
       "slice_title": "W50-S03 Copy, screenshots and a screen lock (E49.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s03-copy-screenshots-and-a-screen-lock-e49f01",
-      "commit": "a6b026f",
+      "commit": "a6b026f4",
       "date": "2026-12-16",
       "subject": "W50-S03: copy, screenshots and a screen lock"
     },
@@ -3081,7 +3081,7 @@
       "slice_label": "W50-S03",
       "slice_title": "W50-S03 Copy, screenshots and a screen lock (E49.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s03-copy-screenshots-and-a-screen-lock-e49f01",
-      "commit": "a6b026f",
+      "commit": "a6b026f4",
       "date": "2026-12-16",
       "subject": "W50-S03: copy, screenshots and a screen lock"
     },
@@ -3104,7 +3104,7 @@
       "slice_label": "W50-S03",
       "slice_title": "W50-S03 Copy, screenshots and a screen lock (E49.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s03-copy-screenshots-and-a-screen-lock-e49f01",
-      "commit": "a6b026f",
+      "commit": "a6b026f4",
       "date": "2026-12-16",
       "subject": "W50-S03: copy, screenshots and a screen lock"
     },
@@ -3127,7 +3127,7 @@
       "slice_label": "W50-S04",
       "slice_title": "W50-S04 Notifications and a status bar (E49.F02, F03)",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s04-notifications-and-a-status-bar-e49f02-f03",
-      "commit": "4a8bf3e",
+      "commit": "4a8bf3ed",
       "date": "2026-12-16",
       "subject": "W50-S04: notifications and a status bar"
     },
@@ -3150,7 +3150,7 @@
       "slice_label": "W50-S04",
       "slice_title": "W50-S04 Notifications and a status bar (E49.F02, F03)",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s04-notifications-and-a-status-bar-e49f02-f03",
-      "commit": "4a8bf3e",
+      "commit": "4a8bf3ed",
       "date": "2026-12-16",
       "subject": "W50-S04: notifications and a status bar"
     },
@@ -3173,7 +3173,7 @@
       "slice_label": "W50-S05",
       "slice_title": "W50-S05 M50",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s05-m50",
-      "commit": "dca5b12",
+      "commit": "dca5b12d",
       "date": "2026-12-16",
       "subject": "W50-S05: M50"
     },
@@ -3196,7 +3196,7 @@
       "slice_label": "W50-S05",
       "slice_title": "W50-S05 M50",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s05-m50",
-      "commit": "dca5b12",
+      "commit": "dca5b12d",
       "date": "2026-12-16",
       "subject": "W50-S05: M50"
     },
@@ -3219,7 +3219,7 @@
       "slice_label": "W50-S05",
       "slice_title": "W50-S05 M50",
       "slice_link": "docs/04-plan/waves/WAVE-50-everyday-basics.md#w50-s05-m50",
-      "commit": "dca5b12",
+      "commit": "dca5b12d",
       "date": "2026-12-16",
       "subject": "W50-S05: M50"
     },
@@ -3246,7 +3246,7 @@
       "slice_label": "W51-S01",
       "slice_title": "W51-S01 Scrollback on the screen console (E32.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s01-scrollback-on-the-screen-console-e32f02",
-      "commit": "2c7422e",
+      "commit": "2c7422e7",
       "date": "2026-12-16",
       "subject": "W51-S01: scrollback on the screen console"
     },
@@ -3269,7 +3269,7 @@
       "slice_label": "W51-S01",
       "slice_title": "W51-S01 Scrollback on the screen console (E32.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s01-scrollback-on-the-screen-console-e32f02",
-      "commit": "2c7422e",
+      "commit": "2c7422e7",
       "date": "2026-12-16",
       "subject": "W51-S01: scrollback on the screen console"
     },
@@ -3292,7 +3292,7 @@
       "slice_label": "W51-S01",
       "slice_title": "W51-S01 Scrollback on the screen console (E32.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s01-scrollback-on-the-screen-console-e32f02",
-      "commit": "2c7422e",
+      "commit": "2c7422e7",
       "date": "2026-12-16",
       "subject": "W51-S01: scrollback on the screen console"
     },
@@ -3318,7 +3318,7 @@
       "slice_label": "W51-S02",
       "slice_title": "W51-S02 The monitor's native resolution (E32.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s02-the-monitors-native-resolution-e32f03",
-      "commit": "c2a9240",
+      "commit": "c2a9240c",
       "date": "2026-12-16",
       "subject": "W51-S02: the monitor's native resolution"
     },
@@ -3341,7 +3341,7 @@
       "slice_label": "W51-S04",
       "slice_title": "W51-S04 btop (E32.F08)",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s04-btop-e32f08",
-      "commit": "ac5f012",
+      "commit": "ac5f0125",
       "date": "2026-12-16",
       "subject": "W51-S04: btop and UTF-8 on the console"
     },
@@ -3364,7 +3364,7 @@
       "slice_label": "W51-S04",
       "slice_title": "W51-S04 btop (E32.F08)",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s04-btop-e32f08",
-      "commit": "ac5f012",
+      "commit": "ac5f0125",
       "date": "2026-12-16",
       "subject": "W51-S04: btop and UTF-8 on the console"
     },
@@ -3387,7 +3387,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3410,7 +3410,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3433,7 +3433,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3456,7 +3456,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3479,7 +3479,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3502,7 +3502,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3525,7 +3525,7 @@
       "slice_label": "W51-S05",
       "slice_title": "W51-S05 M51",
       "slice_link": "docs/04-plan/waves/WAVE-51-quality-of-life.md#w51-s05-m51",
-      "commit": "e0ac421",
+      "commit": "e0ac421b",
       "date": "2026-12-17",
       "subject": "W51-S05: M51, the quality-of-life demo"
     },
@@ -3548,7 +3548,7 @@
       "slice_label": "W52-S03",
       "slice_title": "W52-S03 burrow-apk and keep-id (E53.F01)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s03-burrow-apk-and-keep-id-e53f01",
-      "commit": "52c6a23",
+      "commit": "52c6a230",
       "date": "2026-12-18",
       "subject": "W52-S03: burrow-apk and keep-id"
     },
@@ -3571,7 +3571,7 @@
       "slice_label": "W52-S04",
       "slice_title": "W52-S04 GTK and Qt from Alpine in dwm (E53.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s04-gtk-and-qt-from-alpine-in-dwm-e53f02",
-      "commit": "1ea4298",
+      "commit": "1ea4298b",
       "date": "2026-12-20",
       "subject": "W52-S04: GTK and Qt from the Alpine container in dwm"
     },
@@ -3594,7 +3594,7 @@
       "slice_label": "W52-S04",
       "slice_title": "W52-S04 GTK and Qt from Alpine in dwm (E53.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s04-gtk-and-qt-from-alpine-in-dwm-e53f02",
-      "commit": "1ea4298",
+      "commit": "1ea4298b",
       "date": "2026-12-20",
       "subject": "W52-S04: GTK and Qt from the Alpine container in dwm"
     },
@@ -3617,7 +3617,7 @@
       "slice_label": "W52-S04",
       "slice_title": "W52-S04 GTK and Qt from Alpine in dwm (E53.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s04-gtk-and-qt-from-alpine-in-dwm-e53f02",
-      "commit": "1ea4298",
+      "commit": "1ea4298b",
       "date": "2026-12-20",
       "subject": "W52-S04: GTK and Qt from the Alpine container in dwm"
     },
@@ -3640,7 +3640,7 @@
       "slice_label": "W52-S04",
       "slice_title": "W52-S04 GTK and Qt from Alpine in dwm (E53.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s04-gtk-and-qt-from-alpine-in-dwm-e53f02",
-      "commit": "1ea4298",
+      "commit": "1ea4298b",
       "date": "2026-12-20",
       "subject": "W52-S04: GTK and Qt from the Alpine container in dwm"
     },
@@ -3663,7 +3663,7 @@
       "slice_label": "W52-S06",
       "slice_title": "W52-S06 Firefox ESR, tried and written down (E53.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s06-firefox-esr-tried-and-written-down-e53f03",
-      "commit": "7baec65",
+      "commit": "7baec655",
       "date": "2026-12-21",
       "subject": "W52-S06: Firefox ESR from Alpine"
     },
@@ -3686,7 +3686,7 @@
       "slice_label": "W52-S06",
       "slice_title": "W52-S06 Firefox ESR, tried and written down (E53.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s06-firefox-esr-tried-and-written-down-e53f03",
-      "commit": "7baec65",
+      "commit": "7baec655",
       "date": "2026-12-21",
       "subject": "W52-S06: Firefox ESR from Alpine"
     },
@@ -3709,7 +3709,7 @@
       "slice_label": "W52-S06",
       "slice_title": "W52-S06 Firefox ESR, tried and written down (E53.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s06-firefox-esr-tried-and-written-down-e53f03",
-      "commit": "7baec65",
+      "commit": "7baec655",
       "date": "2026-12-21",
       "subject": "W52-S06: Firefox ESR from Alpine"
     },
@@ -3732,7 +3732,7 @@
       "slice_label": "W52-S07",
       "slice_title": "W52-S07 M52, Alpine's programs beside Burrow's (E53)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s07-m52-alpines-programs-beside-burrows-e53",
-      "commit": "2133a7f",
+      "commit": "2133a7ff",
       "date": "2026-12-21",
       "subject": "W52-S07: M52, Alpine's programs beside Burrow's"
     },
@@ -3755,7 +3755,7 @@
       "slice_label": "W52-S07",
       "slice_title": "W52-S07 M52, Alpine's programs beside Burrow's (E53)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s07-m52-alpines-programs-beside-burrows-e53",
-      "commit": "2133a7f",
+      "commit": "2133a7ff",
       "date": "2026-12-21",
       "subject": "W52-S07: M52, Alpine's programs beside Burrow's"
     },
@@ -3778,7 +3778,7 @@
       "slice_label": "W52-S07",
       "slice_title": "W52-S07 M52, Alpine's programs beside Burrow's (E53)",
       "slice_link": "docs/04-plan/waves/WAVE-52-alpine-containers.md#w52-s07-m52-alpines-programs-beside-burrows-e53",
-      "commit": "2133a7f",
+      "commit": "2133a7ff",
       "date": "2026-12-21",
       "subject": "W52-S07: M52, Alpine's programs beside Burrow's"
     },
@@ -3801,7 +3801,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3824,7 +3824,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3847,7 +3847,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3870,7 +3870,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3893,7 +3893,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3916,7 +3916,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3939,7 +3939,7 @@
       "slice_label": "W53-S02",
       "slice_title": "W53-S02 Documents and pictures (E68.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s02-documents-and-pictures-e68f02",
-      "commit": "e11cb94",
+      "commit": "e11cb948",
       "date": "2026-12-21",
       "subject": "W53-S02: documents and pictures from Alpine"
     },
@@ -3962,7 +3962,7 @@
       "slice_label": "W53-S03",
       "slice_title": "W53-S03 Office documents (E68.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s03-office-documents-e68f03",
-      "commit": "03f6946",
+      "commit": "03f6946b",
       "date": "2026-12-21",
       "subject": "W53-S03: office documents from Alpine"
     },
@@ -3985,7 +3985,7 @@
       "slice_label": "W53-S03",
       "slice_title": "W53-S03 Office documents (E68.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s03-office-documents-e68f03",
-      "commit": "03f6946",
+      "commit": "03f6946b",
       "date": "2026-12-21",
       "subject": "W53-S03: office documents from Alpine"
     },
@@ -4008,7 +4008,7 @@
       "slice_label": "W53-S03",
       "slice_title": "W53-S03 Office documents (E68.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s03-office-documents-e68f03",
-      "commit": "03f6946",
+      "commit": "03f6946b",
       "date": "2026-12-21",
       "subject": "W53-S03: office documents from Alpine"
     },
@@ -4031,7 +4031,7 @@
       "slice_label": "W53-S03",
       "slice_title": "W53-S03 Office documents (E68.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s03-office-documents-e68f03",
-      "commit": "03f6946",
+      "commit": "03f6946b",
       "date": "2026-12-21",
       "subject": "W53-S03: office documents from Alpine"
     },
@@ -4054,7 +4054,7 @@
       "slice_label": "W53-S04",
       "slice_title": "W53-S04 Passwords and keys (E68.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s04-passwords-and-keys-e68f04",
-      "commit": "5220c5d",
+      "commit": "5220c5d7",
       "date": "2026-12-21",
       "subject": "W53-S04: passwords and keys from Alpine"
     },
@@ -4077,7 +4077,7 @@
       "slice_label": "W53-S04",
       "slice_title": "W53-S04 Passwords and keys (E68.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s04-passwords-and-keys-e68f04",
-      "commit": "5220c5d",
+      "commit": "5220c5d7",
       "date": "2026-12-21",
       "subject": "W53-S04: passwords and keys from Alpine"
     },
@@ -4100,7 +4100,7 @@
       "slice_label": "W53-S04",
       "slice_title": "W53-S04 Passwords and keys (E68.F04)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s04-passwords-and-keys-e68f04",
-      "commit": "5220c5d",
+      "commit": "5220c5d7",
       "date": "2026-12-21",
       "subject": "W53-S04: passwords and keys from Alpine"
     },
@@ -4123,7 +4123,7 @@
       "slice_label": "W53-S06",
       "slice_title": "W53-S06 Video, sound and pictures to draw (E68.F06)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s06-video-sound-and-pictures-to-draw-e68f06",
-      "commit": "d9dff41",
+      "commit": "d9dff412",
       "date": "2026-12-22",
       "subject": "W53-S06: video, sound and drawing from Alpine"
     },
@@ -4146,7 +4146,7 @@
       "slice_label": "W53-S06",
       "slice_title": "W53-S06 Video, sound and pictures to draw (E68.F06)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s06-video-sound-and-pictures-to-draw-e68f06",
-      "commit": "d9dff41",
+      "commit": "d9dff412",
       "date": "2026-12-22",
       "subject": "W53-S06: video, sound and drawing from Alpine"
     },
@@ -4169,7 +4169,7 @@
       "slice_label": "W53-S06",
       "slice_title": "W53-S06 Video, sound and pictures to draw (E68.F06)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s06-video-sound-and-pictures-to-draw-e68f06",
-      "commit": "d9dff41",
+      "commit": "d9dff412",
       "date": "2026-12-22",
       "subject": "W53-S06: video, sound and drawing from Alpine"
     },
@@ -4196,7 +4196,7 @@
       "slice_label": "W53-S07",
       "slice_title": "W53-S07 Mail, news and a calendar (E68.F07)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s07-mail-news-and-a-calendar-e68f07",
-      "commit": "9ce7911",
+      "commit": "9ce79119",
       "date": "2026-12-22",
       "subject": "W53-S07: mail, news and a calendar from Alpine"
     },
@@ -4219,7 +4219,7 @@
       "slice_label": "W53-S07",
       "slice_title": "W53-S07 Mail, news and a calendar (E68.F07)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s07-mail-news-and-a-calendar-e68f07",
-      "commit": "9ce7911",
+      "commit": "9ce79119",
       "date": "2026-12-22",
       "subject": "W53-S07: mail, news and a calendar from Alpine"
     },
@@ -4242,7 +4242,7 @@
       "slice_label": "W53-S07",
       "slice_title": "W53-S07 Mail, news and a calendar (E68.F07)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s07-mail-news-and-a-calendar-e68f07",
-      "commit": "9ce7911",
+      "commit": "9ce79119",
       "date": "2026-12-22",
       "subject": "W53-S07: mail, news and a calendar from Alpine"
     },
@@ -4265,7 +4265,7 @@
       "slice_label": "W53-S07",
       "slice_title": "W53-S07 Mail, news and a calendar (E68.F07)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s07-mail-news-and-a-calendar-e68f07",
-      "commit": "9ce7911",
+      "commit": "9ce79119",
       "date": "2026-12-22",
       "subject": "W53-S07: mail, news and a calendar from Alpine"
     },
@@ -4288,7 +4288,7 @@
       "slice_label": "W53-S07",
       "slice_title": "W53-S07 Mail, news and a calendar (E68.F07)",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s07-mail-news-and-a-calendar-e68f07",
-      "commit": "9ce7911",
+      "commit": "9ce79119",
       "date": "2026-12-22",
       "subject": "W53-S07: mail, news and a calendar from Alpine"
     },
@@ -4314,7 +4314,7 @@
       "slice_label": "W53-S08",
       "slice_title": "W53-S08 M53",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s08-m53",
-      "commit": "a0532ca",
+      "commit": "a0532ca5",
       "date": "2026-12-22",
       "subject": "W53-S08: the M53 demo, and the wave's end"
     },
@@ -4337,7 +4337,7 @@
       "slice_label": "W53-S08",
       "slice_title": "W53-S08 M53",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s08-m53",
-      "commit": "a0532ca",
+      "commit": "a0532ca5",
       "date": "2026-12-22",
       "subject": "W53-S08: the M53 demo, and the wave's end"
     },
@@ -4360,7 +4360,7 @@
       "slice_label": "W53-S08",
       "slice_title": "W53-S08 M53",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s08-m53",
-      "commit": "a0532ca",
+      "commit": "a0532ca5",
       "date": "2026-12-22",
       "subject": "W53-S08: the M53 demo, and the wave's end"
     },
@@ -4383,7 +4383,7 @@
       "slice_label": "W53-S08",
       "slice_title": "W53-S08 M53",
       "slice_link": "docs/04-plan/waves/WAVE-53-alpine-programs.md#w53-s08-m53",
-      "commit": "a0532ca",
+      "commit": "a0532ca5",
       "date": "2026-12-22",
       "subject": "W53-S08: the M53 demo, and the wave's end"
     },
@@ -4431,7 +4431,7 @@
       "slice_label": "W56-S01",
       "slice_title": "W56-S01 Fonts, emoji and a UTF-8 locale (E65.F01, F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s01-fonts-emoji-and-a-utf-8-locale-e65f01-f02",
-      "commit": "c86754c",
+      "commit": "c86754c7",
       "date": "2026-12-28",
       "subject": "W56-S01: Noto fonts, colour emoji and a UTF-8 locale"
     },
@@ -4479,7 +4479,7 @@
       "slice_label": "W56-S01",
       "slice_title": "W56-S01 Fonts, emoji and a UTF-8 locale (E65.F01, F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s01-fonts-emoji-and-a-utf-8-locale-e65f01-f02",
-      "commit": "c86754c",
+      "commit": "c86754c7",
       "date": "2026-12-28",
       "subject": "W56-S01: Noto fonts, colour emoji and a UTF-8 locale"
     },
@@ -4527,7 +4527,7 @@
       "slice_label": "W56-S01",
       "slice_title": "W56-S01 Fonts, emoji and a UTF-8 locale (E65.F01, F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s01-fonts-emoji-and-a-utf-8-locale-e65f01-f02",
-      "commit": "c86754c",
+      "commit": "c86754c7",
       "date": "2026-12-28",
       "subject": "W56-S01: Noto fonts, colour emoji and a UTF-8 locale"
     },
@@ -4557,7 +4557,7 @@
       "slice_label": "W56-S02",
       "slice_title": "W56-S02 Keyboard layouts and accents (E65.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s02-keyboard-layouts-and-accents-e65f03",
-      "commit": "e8f6ede",
+      "commit": "e8f6ede7",
       "date": "2026-12-28",
       "subject": "W56-S02: keyboard layouts, dead keys and Compose on the console and in X"
     },
@@ -4580,7 +4580,7 @@
       "slice_label": "W56-S02",
       "slice_title": "W56-S02 Keyboard layouts and accents (E65.F03)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s02-keyboard-layouts-and-accents-e65f03",
-      "commit": "e8f6ede",
+      "commit": "e8f6ede7",
       "date": "2026-12-28",
       "subject": "W56-S02: keyboard layouts, dead keys and Compose on the console and in X"
     },
@@ -4603,7 +4603,7 @@
       "slice_label": "W56-S08",
       "slice_title": "W56-S08 Printing from programs (E57.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s08-printing-from-programs-e57f02",
-      "commit": "c4e93df",
+      "commit": "c4e93df4",
       "date": "2026-12-29",
       "subject": "W56-S08: printing from programs"
     },
@@ -4626,7 +4626,7 @@
       "slice_label": "W56-S08",
       "slice_title": "W56-S08 Printing from programs (E57.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s08-printing-from-programs-e57f02",
-      "commit": "c4e93df",
+      "commit": "c4e93df4",
       "date": "2026-12-29",
       "subject": "W56-S08: printing from programs"
     },
@@ -4649,7 +4649,7 @@
       "slice_label": "W56-S08",
       "slice_title": "W56-S08 Printing from programs (E57.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s08-printing-from-programs-e57f02",
-      "commit": "c4e93df",
+      "commit": "c4e93df4",
       "date": "2026-12-29",
       "subject": "W56-S08: printing from programs"
     },
@@ -4672,7 +4672,7 @@
       "slice_label": "W56-S08",
       "slice_title": "W56-S08 Printing from programs (E57.F02)",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s08-printing-from-programs-e57f02",
-      "commit": "c4e93df",
+      "commit": "c4e93df4",
       "date": "2026-12-29",
       "subject": "W56-S08: printing from programs"
     },
@@ -4695,7 +4695,7 @@
       "slice_label": "W56-S09",
       "slice_title": "W56-S09 M56",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s09-m56",
-      "commit": "13af38a",
+      "commit": "13af38a3",
       "date": "2026-12-29",
       "subject": "W56-S09: M56, the everyday demo, and the wave's docs"
     },
@@ -4718,9 +4718,147 @@
       "slice_label": "W56-S09",
       "slice_title": "W56-S09 M56",
       "slice_link": "docs/04-plan/waves/WAVE-56-everyday-pieces.md#w56-s09-m56",
-      "commit": "13af38a",
+      "commit": "13af38a3",
       "date": "2026-12-29",
       "subject": "W56-S09: M56, the everyday demo, and the wave's docs"
+    },
+    {
+      "name": "alpine-camera",
+      "image": "docs/gallery/alpine-camera.png",
+      "thumb": "docs/gallery/thumbs/alpine-camera.png",
+      "width": 1024,
+      "height": 768,
+      "caption": "A USB webcam in mpv: the test's software Logitech C920 sends eight coloured bars, and /dev/video0 hands its pictures to Alpine's programs as Linux would.",
+      "shows": "",
+      "checks": [],
+      "test": "alpine-camera",
+      "keys": "tests/smoke/keys/alpine-camera.keys",
+      "screen": "tests/smoke/expect/alpine-camera.screen",
+      "wave": "W60",
+      "wave_title": "Chat and calls",
+      "wave_file": "docs/04-plan/waves/WAVE-60-chat-and-calls.md",
+      "slice": "W60-S07",
+      "slice_label": "W60-S07",
+      "slice_title": "W60-S07 Webcams (E58.F03)",
+      "slice_link": "docs/04-plan/waves/WAVE-60-chat-and-calls.md#w60-s07-webcams-e58f03",
+      "commit": "e0b1b6a9",
+      "date": "2026-12-31",
+      "subject": "W60-S07: webcams: the USB video class and V4L2's /dev/video0, /bin/cam (webcam-smoke, camera-programs-smoke)"
+    },
+    {
+      "name": "alpine-video-window",
+      "image": "docs/gallery/alpine-video-window.png",
+      "thumb": "docs/gallery/thumbs/alpine-video-window.png",
+      "width": 1024,
+      "height": 768,
+      "caption": "One window shown in the camera's place while the far end's own moving picture plays beside it.",
+      "shows": "",
+      "checks": [],
+      "test": "alpine-video",
+      "keys": "tests/smoke/keys/alpine-video.keys",
+      "screen": "tests/smoke/expect/alpine-video.screen",
+      "wave": "W60",
+      "wave_title": "Chat and calls",
+      "wave_file": "docs/04-plan/waves/WAVE-60-chat-and-calls.md",
+      "slice": "W60-S08",
+      "slice_label": "W60-S08",
+      "slice_title": "W60-S08 A video call, and a screen shown (E71.F05)",
+      "slice_link": "docs/04-plan/waves/WAVE-60-chat-and-calls.md#w60-s08-a-video-call-and-a-screen-shown-e71f05",
+      "commit": "d2afa602",
+      "date": "2026-12-31",
+      "subject": "W60-S08: a video call from Firefox, and the screen or a window shown in it (video-call-smoke)"
+    },
+    {
+      "name": "alpine-webapp-ready",
+      "image": "docs/gallery/alpine-webapp-ready.png",
+      "thumb": "docs/gallery/thumbs/alpine-webapp-ready.png",
+      "width": 1024,
+      "height": 768,
+      "caption": "burrow-apk webapp makes a program of a web page: started from dmenu, in a window without tabs or address bar.",
+      "shows": "",
+      "checks": [],
+      "test": "alpine-webapp",
+      "keys": "tests/smoke/keys/alpine-webapp.keys",
+      "screen": "tests/smoke/expect/alpine-webapp.screen",
+      "wave": "W60",
+      "wave_title": "Chat and calls",
+      "wave_file": "docs/04-plan/waves/WAVE-60-chat-and-calls.md",
+      "slice": "W60-S09",
+      "slice_label": "W60-S09",
+      "slice_title": "W60-S09 A window of its own (E71.F06)",
+      "slice_link": "docs/04-plan/waves/WAVE-60-chat-and-calls.md#w60-s09-a-window-of-its-own-e71f06",
+      "commit": "7d5a3d4c",
+      "date": "2026-12-31",
+      "subject": "W60-S09: burrow-apk webapp: a page as a program of its own, started from dmenu (webapp-smoke)"
+    },
+    {
+      "name": "alpine-calls-ring",
+      "image": "docs/gallery/alpine-calls-ring.png",
+      "thumb": "docs/gallery/thumbs/alpine-calls-ring.png",
+      "width": 1024,
+      "height": 768,
+      "caption": "The M60 demo: a message answered in a chat page that runs as a program of its own, and a notification that the other end is calling.",
+      "shows": "",
+      "checks": [],
+      "test": "alpine-calls",
+      "keys": "tests/smoke/keys/alpine-calls.keys",
+      "screen": "tests/smoke/expect/alpine-calls.screen",
+      "wave": "W60",
+      "wave_title": "Chat and calls",
+      "wave_file": "docs/04-plan/waves/WAVE-60-chat-and-calls.md",
+      "slice": "W60-S10",
+      "slice_label": "W60-S10",
+      "slice_title": "W60-S10 M60",
+      "slice_link": "docs/04-plan/waves/WAVE-60-chat-and-calls.md#w60-s10-m60",
+      "commit": "626557fc",
+      "date": "2026-12-31",
+      "subject": "W60-S10: M60, chat and calls: calls-demo-smoke, the guide to calls, the wave's docs; sessiontest keeps its jobs apart (BUG-0344)"
+    },
+    {
+      "name": "alpine-calls-call",
+      "image": "docs/gallery/alpine-calls-call.png",
+      "thumb": "docs/gallery/thumbs/alpine-calls-call.png",
+      "width": 1024,
+      "height": 768,
+      "caption": "The M60 demo: the call, taken on a USB headset with the webcam on, while music plays from another program.",
+      "shows": "",
+      "checks": [],
+      "test": "alpine-calls",
+      "keys": "tests/smoke/keys/alpine-calls.keys",
+      "screen": "tests/smoke/expect/alpine-calls.screen",
+      "wave": "W60",
+      "wave_title": "Chat and calls",
+      "wave_file": "docs/04-plan/waves/WAVE-60-chat-and-calls.md",
+      "slice": "W60-S10",
+      "slice_label": "W60-S10",
+      "slice_title": "W60-S10 M60",
+      "slice_link": "docs/04-plan/waves/WAVE-60-chat-and-calls.md#w60-s10-m60",
+      "commit": "626557fc",
+      "date": "2026-12-31",
+      "subject": "W60-S10: M60, chat and calls: calls-demo-smoke, the guide to calls, the wave's docs; sessiontest keeps its jobs apart (BUG-0344)"
+    },
+    {
+      "name": "alpine-calls-shown",
+      "image": "docs/gallery/alpine-calls-shown.png",
+      "thumb": "docs/gallery/thumbs/alpine-calls-shown.png",
+      "width": 1024,
+      "height": 768,
+      "caption": "The M60 demo: the whole screen shown in the call; the headset is pulled out next, and the call goes on.",
+      "shows": "",
+      "checks": [],
+      "test": "alpine-calls",
+      "keys": "tests/smoke/keys/alpine-calls.keys",
+      "screen": "tests/smoke/expect/alpine-calls.screen",
+      "wave": "W60",
+      "wave_title": "Chat and calls",
+      "wave_file": "docs/04-plan/waves/WAVE-60-chat-and-calls.md",
+      "slice": "W60-S10",
+      "slice_label": "W60-S10",
+      "slice_title": "W60-S10 M60",
+      "slice_link": "docs/04-plan/waves/WAVE-60-chat-and-calls.md#w60-s10-m60",
+      "commit": "626557fc",
+      "date": "2026-12-31",
+      "subject": "W60-S10: M60, chat and calls: calls-demo-smoke, the guide to calls, the wave's docs; sessiontest keeps its jobs apart (BUG-0344)"
     }
   ]
 }
