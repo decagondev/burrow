@@ -74,15 +74,15 @@ func (h *hdaDriver) Start(env *driver.Env) error {
 		handler = func() bool { s.Interrupt(); return true } // a message is this controller's alone
 	}
 	pci.Serve(env, vec, "hdaudio", handler)
-	name := "dsp"
-	if err := env.Dev.Register(name, sound.NewDSP(s), 0o666); err != nil {
+	name, mix := "dsp", sound.NewMix(s)
+	if err := env.Dev.Register(name, sound.NewDSP(mix), 0o666); err != nil {
 		name = "dsp1"
-		if err := env.Dev.Register(name, sound.NewDSP(s), 0o666); err != nil {
+		if err := env.Dev.Register(name, sound.NewDSP(mix), 0o666); err != nil {
 			return err
 		}
 	}
 	// its mixer beside it: /dev/mixer, or /dev/mixer1 with /dev/dsp1 (W49-S03)
-	if err := env.Dev.Register("mixer"+strings.TrimPrefix(name, "dsp"), sound.NewMixer("HDA"), 0o666); err != nil {
+	if err := env.Dev.Register("mixer"+strings.TrimPrefix(name, "dsp"), sound.NewMixer("HDA", mix), 0o666); err != nil {
 		return err
 	}
 	detail := fmt.Sprintf("codec %d %08x, %s, %v", codec.CAd, codec.Vendor, codec.String(path), vec)

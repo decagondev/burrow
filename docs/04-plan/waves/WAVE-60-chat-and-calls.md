@@ -25,9 +25,10 @@ Design:
 - **Proof:** `make chat-smoke`: a message each way between the page and the host, the connection cut and back by itself, a file compared, the messages still there after Firefox starts again. A table in ALPINE.md of what each real site showed.
 - **Done:** 2026-12-31. `make chat-smoke` on 4 CPUs and on 1: everything the page asks for works in Firefox as Burrow is, but notifications, which need `dunst` and `libnotify` in the container (both in the mirror now). Slack, Teams, Zoom, Meet and Discord come up on Burrow as far as their sign-in pages (`docs/06-guides/ALPINE.md`).
 
-### [ ] W60-S02 Several programs at once (E71.F02)
+### [x] W60-S02 Several programs at once (E71.F02)
 - **What:** ADR-0022 and `kernel/sound/mix.go`: streams with their own rate and format, resampled, added without wrapping round, with the level `/dev/mixer` sets applied at last. A queue of tens of milliseconds, and silence rather than a stop when one stream runs dry.
 - **Proof:** host tests on the arithmetic (two tones in, two tones out, nothing else above a limit); `make sound-smoke` with two programs at once, both tones heard in the recording; Doom, FreeRDP, mpv and 86Box's smokes still pass; the delay measured.
+- **Done:** `kernel/sound` (ADR-0022): `stream.go` (one open of `/dev/dsp`), `resample.go` (a 32-tap windowed sinc, exact phases), `mix.go` (a goroutine a card, 10 ms periods at 48 kHz, a limiter, a queue of 40 ms that doubles up to 160 when it ran dry), `dspioctl.go`. `/dev/mixer`'s levels are heard. `make sound-smoke` and `hda-smoke` hear 440 and 660 Hz from two programs at once: both at about 9,000 of 32,767, everything else at about 1. The 18 smokes that make sound, on 4 CPUs and on 1: all passed but `86box-smoke` on one CPU, and that one was the mixer's: 86Box writes its sound as it makes it, and once late it stayed late, 40 gaps in two seconds. A late program is now given a cushion and waited for while the card has sound left: no gap in the same test. What is written is heard after the program's own buffer and 40 ms.
 
 ### [ ] W60-S03 Firefox is heard (E71.F03)
 - **What:** a page's `<audio>`, `<video>` and WebAudio through ALSA to the mixer, beside another program; what cubeb asks of OSS that is missing.

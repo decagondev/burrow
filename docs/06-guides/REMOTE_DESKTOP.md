@@ -64,7 +64,7 @@ Each remote window is an X window whose class is `RAIL:<window id>`. dwm tiles t
 | `ERRCONNECT_CONNECT_TRANSPORT_FAILED` at once | nothing answers on port 3389: Remote Desktop is off, the PC is asleep, or its firewall drops the network |
 | `ERRCONNECT_LOGON_FAILURE` | the user or password is wrong; or a Windows Hello account without a usable password (section 2) |
 | `certificate not trusted` | `/cert:deny` with a PC FreeRDP does not know, or a certificate that changed since FreeRDP trusted it: check why before you remove its line in `~/.config/freerdp/server/` |
-| no sound | the session needs `/sound`; another program has `/dev/dsp` open (it takes one opener) |
+| no sound | the session needs `/sound`; `/dev/mixer`'s levels may be at 0 |
 | `sdl-freerdp` exits at once on the console | the user is not in `video` and `input`, or X is running on the screen |
 
 `/log-level:INFO` (or `DEBUG`) makes FreeRDP say what it is doing; its lines go to standard error.

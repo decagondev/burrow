@@ -5,3 +5,4 @@
 tone: 48000 Hz s16 stereo, 31 of 31 fragments of 4096 bytes free
 tone: 22050 Hz u8 mono
 tone: ok
+tone: two voices ok

@@ -50,7 +50,7 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 ## Limits
 
 - **x86_64 only.** The image is pinned by its amd64 digest; Burrow is x86-64.
-- **One sound opener.** `/dev/dsp` serves one program at a time; a second gets `EBUSY` at once (aplay says "Resource busy", mpg123 "Can't open default sound device"). There is no PulseAudio or PipeWire to mix them.
+- **No sound server.** Burrow's kernel mixes what the programs play (ADR-0022), so several are heard at once; there is no PulseAudio or PipeWire, and a program that speaks only to those stays silent.
 - **No GPU.** Burrow has no GPU driver (E41), so every program draws in software.
 - **Alpine moves on.** See Setting up: a fresh machine without the test cache gets newer builds than the tests pinned, and a new build can make a call Burrow lacks; `make alpine-census` is how such a call is found.
 - **Not tried:** Flatpak, Wayland, other distributions (Debian's and Fedora's programs are glibc ones and would need their own census).
@@ -129,7 +129,7 @@ NetSurf, Burrow's native browser (W24), draws its first page in about 2.8 s unde
 ### What does not, and why
 
 - **Content processes are not in user namespaces of their own** inside the container (BUG-0253, open): they unshare their mount namespace, but Firefox did not give them the user, pid and network namespaces it uses on Linux where it can. seccomp and the container still confine them.
-- **Video and sound in Firefox** were not tried here; they belong with E51 (media). mpv plays both (S06, above). `/dev/dsp` has one opener at a time (S05).
+- **Video and sound in Firefox** were not tried here; they belong with E51 (media). mpv plays both (S06, above).
 - **No GPU:** Burrow has no GPU driver, so Firefox draws in software, as every X program on Burrow does.
 - **`strace -f` of Firefox** stops with a kernel error (BUG-0248, open); `strace` of one process works.
 

@@ -5,5 +5,10 @@ type run /bin/tone
 key ret
 wait tone: ok
 wait burrow>
+# W60-S02: two programs at once
+type run /bin/tone two
+key ret
+wait tone: two voices ok
+wait burrow>
 type poweroff
 key ret

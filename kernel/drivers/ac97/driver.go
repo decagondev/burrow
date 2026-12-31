@@ -36,10 +36,11 @@ func (d *ac97Driver) Start(env *driver.Env) error {
 		return err
 	}
 	pci.Serve(env, vec, "ac97", card.Interrupt)
-	if err := env.Dev.Register("dsp", sound.NewDSP(card), 0o666); err != nil {
+	mix := sound.NewMix(card)
+	if err := env.Dev.Register("dsp", sound.NewDSP(mix), 0o666); err != nil {
 		return err
 	}
-	if err := env.Dev.Register("mixer", sound.NewMixer("AC97"), 0o666); err != nil { // W49-S03
+	if err := env.Dev.Register("mixer", sound.NewMixer("AC97", mix), 0o666); err != nil { // W49-S03
 		return err
 	}
 	vra := "fixed"

@@ -666,7 +666,7 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 *Exit: the web's chat programs run in Firefox on Burrow, with a call whose sound and picture go both ways while other programs are heard.* [W60, planned 2026-12-31: `docs/04-plan/waves/WAVE-60-chat-and-calls.md`, ten slices with E58 (the owner, 2026-12-31)]
 
 - [x] E71.F01 (W60-S01) As a user, I want what a chat page needs of a browser (a connection kept open, a service worker, kept messages, notifications, files) to work in Firefox on Burrow, so that Slack and Teams do.
-- [ ] E71.F02 (W60-S02) As a user, I want several programs heard at once through `/dev/dsp`, so that a call and music do not shut each other out.
+- [x] E71.F02 (W60-S02) As a user, I want several programs heard at once through `/dev/dsp`, so that a call and music do not shut each other out.
 - [ ] E71.F03 (W60-S03) As a user, I want Firefox's sound and video heard, so that web pages are not silent.
 - [ ] E71.F04 (W60-S05) As a user, I want a voice call in Firefox (WebRTC), so that I can talk to somebody from Burrow.
 - [ ] E71.F05 (W60-S08) As a user, I want a video call and my screen shown in it, so that a meeting works.

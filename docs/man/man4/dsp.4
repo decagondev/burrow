@@ -1,5 +1,5 @@
 .\" dsp.4 - written for Burrow.
-.Dd December 30, 2026
+.Dd December 31, 2026
 .Dt DSP 4
 .Os
 .Sh NAME
@@ -16,27 +16,32 @@ Unless it says otherwise that is one channel of 8-bit samples, 8000 a second.
 A second sound card is
 .Pa /dev/dsp1 .
 .Pp
-One program at a time can have it open; for others
-.Xr open 2
-fails with
-.Er EBUSY .
+Any number of programs can have it open at once.
+Each has its own format and speed, and all are heard together.
 .Xr write 2
-waits while the card has enough to play, and
+waits while the program's buffer is full, and
 .Xr close 2
 until all is played.
+With
+.Dv O_NONBLOCK
+a write takes what fits.
 .Pp
 The requests that matter, each with an
 .Vt int :
 .Bl -tag -width SNDCTL_DSP_CHANNELS
 .It Dv SNDCTL_DSP_SPEED
-Samples a second.
-What the card took comes back.
+Samples a second, 4000 to 192000.
+What will be used comes back.
 .It Dv SNDCTL_DSP_SETFMT
 .Dv AFMT_U8
 or
 .Dv AFMT_S16_LE .
 .It Dv SNDCTL_DSP_CHANNELS
 1 or 2.
+.It Dv SNDCTL_DSP_SETFRAGMENT
+The size of the buffer: the upper 16 bits say how many fragments, the
+lower ones the power of two of a fragment's bytes.
+It becomes no shorter than a tenth of a second.
 .It Dv SNDCTL_DSP_GETODELAY
 How many bytes are written and not yet played.
 .It Dv SNDCTL_DSP_SYNC , SNDCTL_DSP_RESET
@@ -44,7 +49,8 @@ Wait until all is played, or throw it away.
 .El
 .Pp
 .Pa /dev/mixer
-keeps levels of volume that programs set and read.
+has two levels, volume and PCM, from 0 to 100 for each side.
+They hold for everything the card plays.
 .Sh EXAMPLES
 Half a second of noise:
 .Pp
@@ -54,7 +60,4 @@ Half a second of noise:
 .Sh STANDARDS
 The Open Sound System of older Linux, for playing only.
 .Sh BUGS
-The levels of
-.Pa /dev/mixer
-do not change what is heard.
 Nothing records.

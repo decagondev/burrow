@@ -1,5 +1,6 @@
 # Ordered markers for make alpine-smoke (W52-S04, S05, tests/smoke/keys/alpine.keys,
-# tests/smoke/alpine-session.sh). Append-only.
+# tests/smoke/alpine-session.sh). Append-only (W60-S02 changed two lines on purpose: mpg123 and aplay
+# play while another program does, where they were refused, ADR-0022).
 alpine: created
 alpine: added 0
 alpine: x socket inside
@@ -21,8 +22,8 @@ alpine: mpg123 played
 alpine: aplay played
 alpine: play played
 alpine: amixer set pcm 40
-alpine: mpg123 refused: no device
-alpine: aplay refused: busy
+alpine: mpg123 played while held
+alpine: aplay played while held
 alpine: holder done
 alpine: note saved
 alpine: release 3.25

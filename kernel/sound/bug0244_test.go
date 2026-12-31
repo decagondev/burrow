@@ -8,15 +8,8 @@ package sound
 import (
 	"encoding/binary"
 	"testing"
+	"time"
 )
-
-// delayOut is fakeOut with the bytes still queued set by the test.
-type delayOut struct {
-	fakeOut
-	delay int
-}
-
-func (o *delayOut) Delay() int { return o.delay }
 
 // getOPtr is struct count_info: bytes, blocks, ptr.
 func getOPtr(t *testing.T, h *handle) (bytes, blocks, ptr int) {
@@ -30,26 +23,32 @@ func getOPtr(t *testing.T, h *handle) (bytes, blocks, ptr int) {
 }
 
 func TestBug0244GetOPtr(t *testing.T) {
-	out := &delayOut{fakeOut: fakeOut{changed: make(chan struct{})}}
-	dev, err := NewDSP(out).Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := dev.(*handle)
-	defer h.Close()
-	ioctlInt(t, h, SNDCTL_DSP_SETFMT, AFMT_S16_LE)
-	ioctlInt(t, h, SNDCTL_DSP_CHANNELS, 2)
+	c := newCard()
+	m := newMix(c)
+	h := opened(t, m, AFMT_S16_LE, 2, 48000)
 	ioctlInt(t, h, SNDCTL_DSP_SETFRAGMENT, 4<<16|12) // four fragments of 4096 bytes
 	if b, k, p := getOPtr(t, h); b != 0 || k != 0 || p != 0 {
 		t.Fatalf("before a write: bytes %d blocks %d ptr %d", b, k, p)
 	}
-	h.Write(make([]byte, 20000))
-	out.delay = 1000
-	if b, k, p := getOPtr(t, h); b != 19000 || k != 4 || p != 19000%16384 {
-		t.Fatalf("19000 played: bytes %d blocks %d ptr %d, want 19000 4 %d", b, k, p, 19000%16384)
+	// play has all but left bytes of what was written heard
+	play := func(left int) {
+		h.s.draining = true
+		for {
+			m.fill(time.Now())
+			_, frames := h.s.played()
+			if 4*frames <= left {
+				return
+			}
+			c.play(min(frames-left/4, fakePeriod))
+		}
 	}
-	out.delay = 0
-	if b, k, p := getOPtr(t, h); b != 20000 || k != 0 || p != 20000%16384 {
+	h.Write(make([]byte, 19200))
+	play(1200)
+	if b, k, p := getOPtr(t, h); b != 18000 || k != 4 || p != 18000%16384 {
+		t.Fatalf("18000 played: bytes %d blocks %d ptr %d, want 18000 4 %d", b, k, p, 18000%16384)
+	}
+	play(0)
+	if b, k, p := getOPtr(t, h); b != 19200 || k != 0 || p != 19200%16384 {
 		t.Fatalf("all played: bytes %d blocks %d ptr %d", b, k, p)
 	}
 	ioctlInt(t, h, SNDCTL_DSP_RESET, 0)
@@ -58,6 +57,7 @@ func TestBug0244GetOPtr(t *testing.T) {
 	}
 	ioctlInt(t, h, SNDCTL_DSP_CHANNELS, 1) // the program's bytes: half the card's
 	h.Write(make([]byte, 6000))
+	play(0)
 	if b, _, p := getOPtr(t, h); b != 6000 || p != 6000%16384 {
 		t.Fatalf("mono: bytes %d ptr %d, want 6000", b, p)
 	}

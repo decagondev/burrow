@@ -4820,6 +4820,7 @@ sound-smoke: $(BUILD)/go.img
 	MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="-audiodev wav,id=snd0,path=$(SOUND_WAV) -device AC97,audiodev=snd0" \
 		tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/sound.txt 120 tests/smoke/keys/sound.keys
 	python3 tests/smoke/checkwav.py $(SOUND_WAV) tone
+	python3 tests/smoke/checkwav.py $(SOUND_WAV) chord 1 440 660
 
 # W28-S03: sound-smoke's tone on Intel HD Audio with QEMU's output codec
 # (drivers/hda): go.img on pc with intel-hda, go-uefi.img on q35 with the
@@ -4832,11 +4833,12 @@ hda-smoke: $(BUILD)/go.img $(BUILD)/go-uefi.img
 	SMOKE_NAME=sound-hda MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call HDA_SOUND,$(HDA_WAV),intel-hda)" \
 		tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/sound-hda.txt 120 tests/smoke/keys/sound.keys
 	python3 tests/smoke/checkwav.py $(HDA_WAV) tone
+	python3 tests/smoke/checkwav.py $(HDA_WAV) chord 1 440 660
 	@if [ ! -f "$(OVMF_CODE)" ] || [ ! -f "$(OVMF_VARS)" ]; then echo "HDA Q35 SMOKE SKIP (no $(OVMF_CODE): apt install ovmf)"; else \
 	rm -f $(HDA_WAV) && SMOKE_NAME=sound-hda-q35 MACHINE=q35 MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) \
 		QEMU_EXTRA="$(call HDA_SOUND,$(HDA_WAV),ich9-intel-hda)" \
 		tests/smoke/smoke.sh $(BUILD)/go-uefi.img tests/smoke/expect/sound-hda.txt 120 tests/smoke/keys/sound.keys && \
-	python3 tests/smoke/checkwav.py $(HDA_WAV) tone; fi
+	python3 tests/smoke/checkwav.py $(HDA_WAV) tone && python3 tests/smoke/checkwav.py $(HDA_WAV) chord 1 440 660; fi
 	$(MAKE) --no-print-directory hda-smoke-doom
 hda-smoke-doom:
 	@if [ -f $(BUILD)/doom-root/doom ]; then $(MAKE) --no-print-directory hda-smoke-doom-run; \

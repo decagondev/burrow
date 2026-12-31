@@ -2,8 +2,8 @@
 // PCI 8086:2415; W22-S02): the codec through the mixer's registers (NAM,
 // I/O BAR 0) and playback through the bus master's PCM-out channel (NABM,
 // I/O BAR 1), a ring of 32 buffers in DMA pages described by a buffer
-// descriptor list. It is sound.Output for /dev/dsp. It never records, never
-// mixes two programs, and touches the card only through Ports.
+// descriptor list. It is sound.Output for /dev/dsp. It never records, and
+// touches the card only through Ports.
 // Reference: Intel 82801AA (ICH) datasheet, the AC'97 2.3 codec spec;
 // docs/04-plan/waves/WAVE-22-sound-tablet.md.
 package ac97
@@ -52,7 +52,7 @@ const (
 
 	// The ring: 32 descriptors of 8 bytes, each a DMA page of samples.
 	Buffers     = 32
-	BufferBytes = 4096 // a page: 1024 stereo 16-bit frames
+	BufferBytes = 1920 // the start of a page: 480 stereo 16-bit frames, 10 ms (W60-S02)
 	descBytes   = 8
 	descIOC     = 1 << 15 // interrupt when this buffer completes
 	minRate     = 8000

@@ -20,7 +20,7 @@ import (
 
 const (
 	Buffers     = 32
-	BufferBytes = pageBytes // 1024 frames of 16-bit stereo
+	BufferBytes = 1920 // the start of a page: 480 frames of 16-bit stereo, 10 ms (W60-S02)
 	stallLimit  = 5 * time.Second
 )
 
@@ -69,7 +69,7 @@ func NewStream(c *Controller, codec *Codec, path Path, page DMAPage) (*Stream, e
 		if err != nil {
 			return nil, err
 		}
-		s.bufs[i] = mem
+		s.bufs[i] = mem[:BufferBytes]
 		e := bdl[i*bdlEntry:]
 		le.PutUint64(e, pa)
 		le.PutUint32(e[8:], BufferBytes)

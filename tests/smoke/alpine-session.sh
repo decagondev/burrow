@@ -69,8 +69,8 @@ window qalculate-qt qalculate-qt
 # sound (S05): ~/tone.wav (440 Hz, then 880 Hz) through OSS (mpg123) and
 # ALSA's pcm_oss (aplay, sox's play; burrow-apk's /etc/asound.conf), each
 # heard by checkwav.py in QEMU's recording; amixer through ctl_oss. Then
-# /dev/dsp's one opener (PIT-216): while play holds it on a 300 Hz note,
-# mpg123 and aplay must fail and say so, and nothing may hang.
+# several at once (W60-S02, ADR-0022; until then /dev/dsp had one opener,
+# PIT-216): while play holds a 300 Hz note, mpg123 and aplay play too.
 # a program's own error is shown with FAIL and PANIC spelled apart, so the
 # smoke stops at a missing marker, not at sox's "play FAIL ..." line
 show() { tail -3 "$1" | sed 's/FAIL/F-AIL/g; s/PANIC/P-ANIC/g'; }
@@ -86,6 +86,7 @@ sleep 1
 $A run amixer -q sset PCM 40% > ~/amixer.log 2>&1
 $A run amixer sget PCM >> ~/amixer.log 2>&1
 grep -q '\[40%\]' ~/amixer.log && say amixer set pcm 40 || show ~/amixer.log
+$A run amixer -q sset PCM 100% # the level is heard now
 # the holder plays until ~/hold.stop appears, not for a fixed time: on one
 # CPU each program's start in the container takes seconds
 rm -f ~/hold.stop
@@ -93,12 +94,8 @@ $A run sh -c 'AUDIODRIVER=alsa play -q -n synth 120 sine 300 & p=$!
 	while [ ! -e ~/hold.stop ] && kill -0 $p; do sleep 0.2; done; kill $p; wait $p; :' > ~/hold.log 2>&1 &
 hold=$!
 sleep 3
-# (without -q: mpg123 names the device only then; musl's EBUSY is
-# "Resource busy", glibc's "Device or resource busy")
-$A run mpg123 -o oss ~/tone.mp3 > ~/busy-mpg123.log 2>&1 && say mpg123 played while held || {
-	grep -q "Can't open default sound device" ~/busy-mpg123.log && say mpg123 refused: no device || show ~/busy-mpg123.log; }
-$A run aplay -q ~/tone.wav > ~/busy-aplay.log 2>&1 && say aplay played while held || {
-	grep -q 'Resource busy' ~/busy-aplay.log && say aplay refused: busy || show ~/busy-aplay.log; }
+$A run mpg123 -q -o oss ~/tone.mp3 > ~/both-mpg123.log 2>&1 && say mpg123 played while held || show ~/both-mpg123.log
+$A run aplay -q ~/tone.wav > ~/both-aplay.log 2>&1 && say aplay played while held || show ~/both-aplay.log
 touch ~/hold.stop
 wait $hold && say holder done || show ~/hold.log
 

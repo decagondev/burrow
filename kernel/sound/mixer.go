@@ -2,8 +2,8 @@
 // before they play, as Linux's OSS emulation answers them for a card with a
 // master volume and a PCM level. FreeRDP's OSS sound plays nothing unless
 // /dev/mixer opens and answers SOUND_MIXER_READ_DEVMASK. The levels are
-// kept and read back, never applied to the card: /dev/dsp plays at full
-// level whatever they say. Any number of openers share one set of levels.
+// the mix's (W60-S02, ADR-0022): volume times PCM, each squared, so that
+// half way sounds about half as loud. Any number of openers share them.
 // Never touches the card.
 // Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03), BUG-0215.
 package sound
@@ -40,14 +40,15 @@ func mixerWrite(ch int) uint64 { return 0xc0044d00 | uint64(ch) }
 // Mixer is the /dev/mixer device of one card.
 type Mixer struct {
 	name     string
+	mix      *Mix
 	mu       sync.Mutex
 	levels   map[int]uint32 // left | right<<8, each 0..100
 	modified int32
 }
 
-// NewMixer makes a card's mixer; name is the card's (mixer_info's name).
-func NewMixer(name string) *Mixer {
-	return &Mixer{name: name, levels: map[int]uint32{
+// NewMixer makes the mixer device of mix; name is the card's (mixer_info's name).
+func NewMixer(name string, mix *Mix) *Mixer {
+	return &Mixer{name: name, mix: mix, levels: map[int]uint32{
 		soundMixerVolume: fullLevel | fullLevel<<8,
 		soundMixerPCM:    fullLevel | fullLevel<<8,
 	}}
@@ -55,6 +56,13 @@ func NewMixer(name string) *Mixer {
 
 func (m *Mixer) Read([]byte) (int, error)  { return 0, io.EOF }
 func (m *Mixer) Write([]byte) (int, error) { return 0, syscall.EINVAL }
+
+// gain is what the levels make of one side (its shift in a level).
+func (m *Mixer) gain(side int) float32 {
+	v := float32(m.levels[soundMixerVolume]>>side&0xff) / fullLevel
+	p := float32(m.levels[soundMixerPCM]>>side&0xff) / fullLevel
+	return v * v * p * p
+}
 
 func (m *Mixer) mask() uint32 { return 1<<soundMixerVolume | 1<<soundMixerPCM }
 
@@ -93,6 +101,7 @@ func (m *Mixer) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error) 
 		v := binary.LittleEndian.Uint32(b)
 		m.levels[ch] = min(v&0xff, fullLevel) | min(v>>8&0xff, fullLevel)<<8
 		m.modified++
+		m.mix.setLevel(m.gain(0), m.gain(8))
 	}
 	return putInt(m.levels[ch])
 }

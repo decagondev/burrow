@@ -5,8 +5,9 @@ Usage: checkwav.py <file.wav> tone
        checkwav.py <file.wav> tone-among
        checkwav.py <file.wav> tones <at-least>
        checkwav.py <file.wav> sounds <at-least>
+       checkwav.py <file.wav> chord <seconds> <hz> <hz> ...
 
-tone: the file must hold user/tone.c's two tones, in order: 440 Hz for at
+tone: the file must begin with user/tone.c's two tones, in order: 440 Hz for at
 least 0.9 s, then 880 Hz for at least 0.4 s, each within 2 %, told apart
 by the pitch of each 100 ms (they may follow each other with no silence).
 tone-among (W40-S10): the same two tones, one right after the other, among
@@ -18,12 +19,17 @@ mpg123, aplay and sox's play in turn; other sounds may come between).
 sounds: at least that many separate sounds (a game's effects: Doom's menu
 and a pistol shot in make doom-smoke).
 
+chord (W60-S02): all these tones at the same time for at least that long
+(several programs through one card), and no other note as strong as a
+twentieth of them in it (what a bad mix adds).
+
 Sounds are found as runs of 10 ms windows whose level is above a threshold;
 a run's pitch is its zero crossings per second over two. QEMU may leave the
 RIFF sizes at 0 if it was stopped hard, so the data is read to the end of
 the file. Exit 1 with the reason on any failure.
 Docs: docs/04-plan/waves/WAVE-22-sound-tablet.md.
 """
+import math
 import struct
 import sys
 
@@ -31,6 +37,7 @@ LEVEL = 1500          # 16-bit amplitude that counts as sound
 WINDOW_S = 0.010
 MIN_GAP_S = 0.030     # a shorter quiet stretch does not split a sound
 TOLERANCE = 0.02
+CHORD_WINDOW_S = 0.200
 PITCH_WINDOW_S = 0.100 # 44 periods of 440 Hz: one crossing more or less is 1 %
 
 
@@ -81,6 +88,39 @@ def pitch(rate, s):
     return crossings / 2 / (len(s) / rate)
 
 
+def strength(rate, s, hz):
+    """The amplitude of hz in s (one bin of a Hann-windowed DFT)."""
+    n, re, im = len(s), 0.0, 0.0
+    for i, v in enumerate(s):
+        w = v * (0.5 - 0.5 * math.cos(2 * math.pi * i / n))
+        re += w * math.cos(2 * math.pi * hz * i / rate)
+        im += w * math.sin(2 * math.pi * hz * i / rate)
+    return 4 * math.hypot(re, im) / n
+
+
+def chord(rate, left, seconds, notes):
+    """Fails unless the notes sound together for that long, by themselves."""
+    w = int(rate * CHORD_WINDOW_S)
+    together = 0.0
+    for i in range(0, len(left) - w + 1, w):
+        s = left[i:i + w]
+        if max(map(abs, s)) <= LEVEL:
+            continue
+        got = [strength(rate, s, hz) for hz in notes]
+        if min(got) < LEVEL:
+            continue
+        others = [hz for hz in range(100, 12000, 45) if all(abs(hz - n) > 25 for n in notes)]
+        worst = max(others, key=lambda hz: strength(rate, s, hz))
+        noise = strength(rate, s, worst)
+        print(f'checkwav: {i / rate:.1f} s: ' + ', '.join(f'{hz} Hz at {g:.0f}' for hz, g in zip(notes, got)) +
+              f'; else {worst} Hz at {noise:.0f}')
+        if noise * 20 < min(got):
+            together += CHORD_WINDOW_S
+    if together < seconds:
+        sys.exit(f'checkwav: FAIL {notes} Hz together for {together:.1f} s, want {seconds}')
+    print(f'checkwav: PASS ({" and ".join(map(str, notes))} Hz together for {together:.1f} s)')
+
+
 def main():
     path, mode = sys.argv[1], sys.argv[2]
     rate, left = read_wav(path)
@@ -116,7 +156,7 @@ def main():
         if mode == 'tone-among':
             if not pairs:
                 sys.exit('checkwav: FAIL want 440 Hz for 0.9 s, then at once 880 Hz for 0.4 s, among the sounds')
-        elif [hz for hz, _ in tones] != [440, 880] or tones[0][1] < 0.9 - PITCH_WINDOW_S or tones[1][1] < 0.4 - PITCH_WINDOW_S:
+        elif [hz for hz, _ in tones][:2] != [440, 880] or tones[0][1] < 0.9 - PITCH_WINDOW_S or tones[1][1] < 0.4 - PITCH_WINDOW_S:
             sys.exit('checkwav: FAIL want 440 Hz for 0.9 s, then 880 Hz for 0.4 s')
         print('checkwav: PASS (440 Hz, then 880 Hz)')
     elif mode == 'sounds':
@@ -124,6 +164,8 @@ def main():
         if len(found) < least:
             sys.exit(f'checkwav: FAIL {len(found)} separate sounds, want at least {least}')
         print(f'checkwav: PASS ({len(found)} separate sounds)')
+    elif mode == 'chord':
+        chord(rate, left, float(sys.argv[3]), [int(a) for a in sys.argv[4:]])
     else:
         sys.exit(f'checkwav: unknown mode {mode}')
 

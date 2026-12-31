@@ -141,7 +141,7 @@ Sound goes nowhere by default (`RUN_AUDIO ?= none`: the card is there and plays 
 make run-desktop RUN_AUDIO=pa     # PulseAudio; WSLg provides it on Windows
 ```
 
-Doom from dmenu then plays its effects. Only one program plays at a time (`/dev/dsp` has one opener), and there is no music or recording.
+Doom from dmenu then plays its effects. Several programs can play at once; Doom itself has no music.
 
 ## What to know
 

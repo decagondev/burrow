@@ -5,12 +5,16 @@
  * <linux/soundcard.h>: if Burrow's request numbers or audio_buf_info differ,
  * this fails (W52-S05: GETOPTR too). make sound-smoke records the card in a WAV file and
  * tests/smoke/checkwav.py measures both tones. No libm: the sine comes from
- * a rotation. Docs: docs/04-plan/waves/WAVE-22-sound-tablet.md. */
+ * a rotation. tone two (W60-S02): two processes, each with /dev/dsp open,
+ * play 440 Hz at 48000 Hz and 660 Hz at 44100 Hz for 1.5 s at once.
+ * Docs: docs/04-plan/waves/WAVE-22-sound-tablet.md, ADR-0022. */
 #include <fcntl.h>
 #include <linux/soundcard.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #define PI 3.14159265358979323846
@@ -53,7 +57,30 @@ static int play(int fd, int hz, int ms, int rate, int s16) {
     return 0;
 }
 
-int main(void) {
+/* One of tone two's programs: 1.5 s of hz at rate, 16-bit stereo. */
+static int voice(int hz, int rate) {
+    int fd = open("/dev/dsp", O_WRONLY);
+    if (fd < 0) { puts("tone: FAIL a second open of /dev/dsp"); return 1; }
+    if (set(fd, SNDCTL_DSP_SETFMT, AFMT_S16_LE, "SETFMT") != AFMT_S16_LE ||
+        set(fd, SNDCTL_DSP_CHANNELS, 2, "CHANNELS") != 2 ||
+        set(fd, SNDCTL_DSP_SPEED, rate, "SPEED") != rate) {
+        puts("tone: FAIL a voice's set-up");
+        return 1;
+    }
+    return play(fd, hz, 1500, rate, 1) || close(fd);
+}
+
+static int two(void) {
+    pid_t p = fork();
+    if (p == 0) _exit(voice(660, 44100));
+    int mine = voice(440, 48000), other = -1;
+    if (p < 0 || waitpid(p, &other, 0) != p || mine || other) { puts("tone: FAIL two voices"); return 1; }
+    puts("tone: two voices ok");
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "two") == 0) return two();
     int fd = open("/dev/dsp", O_WRONLY);
     if (fd < 0) { puts("tone: FAIL no /dev/dsp"); return 1; }
     if (set(fd, SNDCTL_DSP_SETFMT, AFMT_S16_LE, "SETFMT") != AFMT_S16_LE ||

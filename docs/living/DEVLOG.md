@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S02: several programs at once
+Did:       every open of `/dev/dsp` is a stream of its own, mixed in the kernel (ADR-0022). `EBUSY` is gone.
+Surprise:  `86box-smoke` failed on one CPU, as BUG-0284 has it do now and then. It looked like the old bug and was a new one: the old single queue of 650 ms had hidden that a program which is late once stays late.
+Learned:   a known flaky test is where a new fault hides best. Look at what it recorded before calling it by its old name.
+Next:      W60-S03, Firefox heard.
+Links:     ADR-0022, BUG-0284, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S01: what a chat program asks of a browser
 Did:       a chat server and page of our own (`tests/smoke/chat-server.py`, `tests/smoke/chat/`), run by Firefox in `make chat-smoke`; the sign-in pages of Slack, Teams, Zoom, Meet and Discord looked at by hand.
 Surprise:  nothing in Burrow had to change. A notification needs somebody on the desktop to draw it: `dunst`.

@@ -25,3 +25,4 @@ An ADR records one significant decision: context, options, choice, consequences.
 | [0019](ADR-0019-containers.md) | Real podman over Burrow's own OCI runtime (`burrow-oci`), Linux's container interfaces in the kernel (overlayfs, xattrs, propagation, nftables, user namespaces, tun); a container named in audit by its hostname | Accepted |
 | [0020](ADR-0020-quick-answers.md) | The nucleus answers what Go has already decided: first touches of memory from ranges Go shares, futex calls that wait for nothing | Accepted |
 | [0021](ADR-0021-ext4.md) | ext3 and ext4 as additions to ext2's package, with Linux's journal format | Accepted |
+| [0022](ADR-0022-sound-mixing.md) | The kernel mixes the programs' sound: a stream for each open of `/dev/dsp` | Accepted |
