@@ -1,4 +1,4 @@
-# W59 Loose ends  (M59)  — status: planned (2026-12-30)
+# W59 Loose ends  (M59)  — status: done (2026-12-31)
 
 Goal: three things that everyday use runs into, and that waited because each touches a path everything goes through. A terminal that closes ends what ran in it, a machine keeps the network address its disk gives it, and a wait is not cut short by a signal that somebody else took.
 
@@ -35,8 +35,9 @@ Design:
 - **Proof:** host tests.
 - **Done:** 2026-12-30. `TestBUG0329ClaimedCredentials`, `TestBUG0329BindAnyFamily`, `TestBUG0329TsyncNamesItsOwnNumber`. Six smaller ones stay listed in BUG-0329.
 
-### [ ] W59-S05 M59
+### [x] W59-S05 M59
 - **What:** the demo, the pages, ARCHITECTURE.md §7.44, the full suite, the wave's docs.
+- **Done:** 2026-12-31. `make loose-ends-demo-smoke` on 4 CPUs and on 1. It failed at first: busybox was built without `nohup`, so the job that should stay had never started (`user/busybox.config`). ARCHITECTURE.md §7.44.
 
 Exit: **M59 demo — close the lid.** `make loose-ends-demo-smoke`: a root is given a fixed address in its own `/etc/net.conf` and starts with it; over ssh to that address a user starts one job in the foreground and stops another, and the connection is cut: both are gone, and one started with `nohup` in the background is still there.
 

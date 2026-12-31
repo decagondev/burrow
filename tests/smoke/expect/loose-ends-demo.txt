@@ -1,0 +1,7 @@
+[net] INFO: the root's /etc/net.conf
+[net] INFO: eth0 10.0.2.77/24, gateway 10.0.2.2
+demo: inet 10.0.2.77/24
+demo: dropbear started
+demo: the cut connection ended both jobs and left the one with nohup
+demo: done
+burrow> poweroff

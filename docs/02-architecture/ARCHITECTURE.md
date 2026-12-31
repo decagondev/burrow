@@ -1264,6 +1264,17 @@ Three judges check it: `e2fsck`, Linux's own driver (`make ext4-interop`, in bot
 
 `make man-demo-smoke` (M58): in st a user finds `pledge` with `apropos`, reads its page, cuts the example out of it, builds it with Burrow's gcc, and is killed where the page says. How to read and write pages: [MANUAL.md](../06-guides/MANUAL.md).
 
+### 7.44 Loose ends (Wave 59)
+
+Three faults that W58's readers and W55's tests had left written down, each on a path that everything takes.
+
+- **A wait runs again** (S01): a signal for a process wakes one thread, and another may take it. The woken call is then set back to its `SYSCALL` (`kernel/proc/restart.go`); an `EINTR` that no wake-up caused stays (BUG-0283).
+- **A terminal knows its session** (S02): `kernel/tty/session.go` keeps the number, `kernel/proc/session.go` is the one place where a session gets a terminal and lets go of it. The leader's end and `TIOCNOTTY` send `SIGHUP` to the foreground group, a closed other end sends it to the leader too, and a stopped group that nobody is left to continue gets `SIGHUP` and `SIGCONT` (BUG-0328).
+- **The root's `net.conf`** (S03): the network starts before the disks are found, with the initrd's file. `kernel/cmd/kernel/netroot.go` reads the root's once it is mounted and rejoins the cards it names; one that repeats the initrd's file is passed over, so older roots keep their address (BUG-0314).
+- **Small answers** (S04): the credentials root names in `SCM_CREDENTIALS`, `bind` with `AF_UNSPEC`, the thread number of `SECCOMP_FILTER_FLAG_TSYNC` (part of BUG-0329).
+
+`make loose-ends-demo-smoke` (M59): a root gets a fixed address in its own file and starts with it; over ssh to that address a user leaves one job in the foreground, one stopped and one under `nohup`, and the connection is cut. Only the last is left.
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

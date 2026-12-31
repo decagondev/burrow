@@ -655,7 +655,7 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 - Later: a boot menu in the UEFI loader (normal, hardware report, one CPU, no login) · a Realtek RTL8111 driver for the E73 (ssh and `scp` into a real PC) · an installer to an internal disk (E31's later list).
 
 ## E70 Loose ends
-*Exit: a closed terminal ends what ran in it, a machine keeps the address its disk gives it, and no wait ends for a signal that somebody else took.* [W59: `docs/04-plan/waves/WAVE-59-loose-ends.md`, five slices (the owner, 2026-12-30)]
+*Exit: a closed terminal ends what ran in it, a machine keeps the address its disk gives it, and no wait ends for a signal that somebody else took.* [W59, done 2026-12-31: `docs/04-plan/waves/WAVE-59-loose-ends.md`, five slices (the owner, 2026-12-30)]
 
 - [x] E70.F01 (W59-S01) As a porter, I want a call to run again when the signal that woke it is gone (BUG-0283), so that programs do not take a stray `EINTR` for an error.
 - [x] E70.F02 (W59-S02) As a user, I want sessions as on Linux (a leader's controlling terminal, `SIGHUP` at its end or when the terminal closes, stopped groups left alone ended; BUG-0328), so that nothing is left behind by a closed window or a lost ssh connection.

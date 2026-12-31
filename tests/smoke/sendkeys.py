@@ -325,6 +325,8 @@ def main():
     except SystemExit as e:
         # W20-S01: before giving up, ask the kernel what everyone is doing
         # (SysRq prints every process and thread to the serial log)
+        # and keep the screen, where typing into X shows (BUG-0332)
+        s.sendall(f'screendump {os.path.abspath(log)}.last.ppm\n'.encode())
         s.sendall(b'sendkey alt-sysrq\n')  # plain sysrq is PrintScreen's sequence; Alt+SysRq is 0x54
         time.sleep(DUMP_WAIT_S)
         if isinstance(e, Failed):

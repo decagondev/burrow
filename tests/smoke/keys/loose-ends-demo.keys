@@ -1,0 +1,23 @@
+# M59, close the lid (W59-S05), second boot: the root's own address, an ssh
+# server on it, and the host's report (tests/smoke/loose-ends-host.py).
+wait login: 
+type root
+key ret
+wait Password:
+type root
+key ret
+wait # 
+type ip -4 addr show eth0 | grep -o 'inet [0-9./]*' | sed 's/^/demo: /'
+key ret
+wait demo: inet 10.0.2.77/24
+type /opt/net/bin/dropbear -R -F -E -p 22 2> /tmp/dropbear.log & echo demo: dropbear'' started
+key ret
+wait demo: dropbear started
+type while [ ! -f /tmp/demo-done ]; do sleep 1; done; cat /tmp/demo-report; echo demo: do''ne
+key ret
+wait demo: done
+type exit
+key ret
+wait burrow> 
+type poweroff
+key ret

@@ -14,6 +14,14 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W59-S05: M59, close the lid
+Did:       `make loose-ends-demo-smoke`: a root's own address, an ssh connection cut, and only the job under `nohup` is left. The wave's docs.
+Surprise:  busybox had no `nohup`. Nobody had missed it: until S02 every job outlived its session.
+Also:      `bash-smoke` lost five keys once, typed before the shell was up (BUG-0331, the test's own).
+Suite:     `make ACCEL=kvm FULL=1 test-par` on the test machine: 272 of 274 jobs in 260 min. `86box-smoke` on one CPU (BUG-0284) passed when run again; `python-smoke` on 4 (BUG-0332) passed eight times after, and a step that gives up now keeps its screen.
+Next:      the owner chooses.
+Links:     BUG-0331, BUG-0332, BUG-0284, WAVE-59-loose-ends.md
+
 ## 2026-12-30 — W59-S04: small answers
 Did:       three of BUG-0329's: root's `SCM_CREDENTIALS`, `bind` with `AF_UNSPEC`, the thread number of `SECCOMP_FILTER_FLAG_TSYNC`.
 Learned:   A message that names nobody carries the sender's real ids, `SO_PEERCRED` the effective ones. Burrow had the effective ones in both.

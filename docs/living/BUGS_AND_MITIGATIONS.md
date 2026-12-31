@@ -31,6 +31,13 @@ flowchart LR
 
 ## Open
 
+### BUG-0332: a line typed into Python's prompt in st was not answered, once (open)
+- **Found:** 2026-12-30, W59-S05's full suite, `python-smoke` on 4 CPUs beside another job.
+- **Severity:** minor. Eight more runs passed, five alone and three beside four other jobs.
+- **Symptom:** `st repl 152399025` never came. Python waited in `poll` for its next key, st and Xorg were idle and no lock was held.
+- **Cause:** not known. A lost key, as in BUG-0331, would look like this: lines typed into X cannot be checked by their echo. What was on the screen was not kept.
+- **Next:** `sendkeys.py` now saves the screen when a step gives up (`<log>.last.ppm`). The next time, read what the lines look like in st.
+
 ### BUG-0329: small answers of sockets and of others that differ from Linux (open)
 - **Found:** 2026-12-30, W58-S08, by readers of section 2 with the code beside it.
 - **Severity:** minor. No program we run is known to mind.
@@ -44,6 +51,7 @@ flowchart LR
 - Symptom: `checkwav: FAIL want 440 Hz for 0.9 s, then 880 Hz for 0.4 s`; one of the two notes is cut short or in pieces. Alone on an idle test box, 1 run of 15 failed.
 - Root cause: not known. 86Box, Xorg, dwm and the kernel share one CPU, so a sound buffer that runs dry is likely.
 - Next: record which of them runs when `/dev/dsp` runs dry. Whether W55 changed how often it happens was not measured.
+- Seen again: 2026-12-30, W59-S05's suite, one CPU; it passed alone.
 
 ### BUG-0253: Firefox's content processes in a container are not in user namespaces of their own (open)
 - Found: 2026-12-21, W52-S06's Firefox smoke: of Firefox ESR's 12 content processes in burrow's keep-id Alpine container, all ran under seccomp (`Seccomp: 2`) and none had a `/proc/<pid>/ns/user` other than the main process's, though Firefox's Linux sandbox puts them in user, pid and network namespaces of their own where it can. They did unshare their mount namespace and pivot (BUG-0252 shows it).
