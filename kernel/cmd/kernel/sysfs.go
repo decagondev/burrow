@@ -11,7 +11,7 @@ package main
 // are kernel/sysblock's tree (sysblock.go), and since W44-S03 kernel/mm's
 // page-size files (sysmm.go), since W44-S04 devices/system/cpu and node
 // (syscpu.go), since W48-S05 class/net (sysnet.go), since W51-S05 fb0's
-// virtual_size and bits_per_pixel. Never a sysfs: no uevents,
+// virtual_size and bits_per_pixel, since W60-S07 the cameras. Never a sysfs: no uevents,
 // nothing written. Docs: docs/04-plan/waves/WAVE-32-gtk.md, WAVE-42-usb-tethering.md.
 
 import (
@@ -24,6 +24,7 @@ import (
 	"burrow/kernel/fsattr"
 	"burrow/kernel/klog"
 	"burrow/kernel/sysblock"
+	"burrow/kernel/v4l2"
 )
 
 // mountSys mounts /sys; withFB adds fb0 on the platform bus.
@@ -46,6 +47,9 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	}
 	if err := addSysNet(m, now); err != nil { // W48-S05: class/net (sysnet.go)
 		log.Errorf("/sys/class/net: %v", err)
+	}
+	if err := v4l2.ShowIn(m); err != nil { // W60-S07: cameras, in class/video4linux
+		log.Errorf("/sys/class/video4linux: %v", err)
 	}
 	if withFB {
 		if err := m.MkdirAll("class/graphics/fb0/device", 0o755, now); err == nil {

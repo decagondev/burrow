@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S07: webcams
+Did:       the USB video class and V4L2: `/dev/video0`, `/bin/cam`, `make webcam-smoke` and `camera-programs-smoke`.
+Surprise:  `v4l2-compliance` read the kernel better than its writer. It wanted a heading above the controls, events when another program moves a slider, and a refusal for each kind of request a camera has not.
+Learned:   Linux's own conformance program is the cheapest reviewer there is, where one exists. Run it on the first day, not the last.
+Next:      W60-S08, a video call.
+Links:     ADR-0014, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S06: USB headsets
 Did:       isochronous transfers, the USB audio class, and a sound desk that hands `/dev/dsp` from card to card. `make headset-smoke`.
 Surprise:  QEMU speaks for a device over a socket (`usb-redir`), so a headset can be a Python program with a real one's descriptors. It wants three of the protocol's options before it lets one on an xHCI, and says only that some are missing.

@@ -8,7 +8,8 @@
 // hub.go), and since W40-S03 another HID interface whose report descriptor
 // is a gamepad's or a joystick's is an event device (pad.go), and since
 // W42-S01 a CDC-ECM function is a network card, ethN (cdcecm.go), and
-// since W60-S06 an audio function is the card behind /dev/dsp (audio.go);
+// since W60-S06 an audio function is the card behind /dev/dsp (audio.go),
+// since S07 a video function is /dev/videoN (video.go);
 // since W42-S03 an RNDIS function too (usbrndis.go), since S04 a CDC-NCM
 // function (usbncm.go). Each
 // interface's reports are read
@@ -82,6 +83,11 @@ func bindInterface(env *driver.Env, d Device, cfg Config, ifc Interface) (string
 		return "audio" + what, err
 	case ifc.Class == ClassAudio && ifc.SubClass == subclassStream:
 		return "audio stream", nil // its control interface's driver opens it
+	case ifc.Class == ClassVideo && ifc.SubClass == subclassVideoCtl: // W60-S07
+		what, err := startVideo(env, d, cfg, ifc)
+		return "camera" + what, err
+	case ifc.Class == ClassVideo && ifc.SubClass == subclassStream:
+		return "camera stream", nil // its control interface's driver opens it
 	case ifc.Class == ClassHub:
 		return startHub(env, d, ifc)
 	case ifc.Class == ClassHID: // W40-S03: a gamepad or joystick (pad.go)

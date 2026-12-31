@@ -297,7 +297,7 @@ func sysGetsidFn(p *Process, a [6]uint64) (int64, bool) {
 
 func init() {
 	for nr, h := range map[uint64]handler{
-		16: sysIoctlFn, 109: sysSetpgidFn, 111: sysGetpgrpFn, 112: sysSetsidFn,
+		109: sysSetpgidFn, 111: sysGetpgrpFn, 112: sysSetsidFn,
 		121: sysGetpgidFn, 124: sysGetsidFn,
 	} {
 		table[nr] = h

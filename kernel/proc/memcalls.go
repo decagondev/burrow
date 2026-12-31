@@ -82,6 +82,9 @@ func sysMmapFn(p *Process, a [6]uint64) (int64, bool) {
 		if _, isDev := device(f).(Mappable); isDev {
 			return ok(p.mmapDevice(a[4], a[5], n, flags, pr, flags&mapFixed != 0, addr))
 		}
+		if d, isBuf := device(f).(bufferMapper); isBuf { // W60-S07
+			return ok(p.mmapBuffer(f, d, a[5], n, flags, pr, prot&7 == 0, addr))
+		}
 		if sf, isShm := f.f.(*shmFile); isShm && flags&mapShared != 0 { // W18-S03
 			return ok(p.mmapShm(f, sf.o, a[5], n, flags, pr, prot&7 == 0, addr))
 		}

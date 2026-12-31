@@ -1,0 +1,6 @@
+# make webcam-smoke (W60-S07; keys tests/smoke/keys/webcam-bulk.keys).
+# Append-only.
+interface 0: camera /dev/video0, YUYV 4:2:2 up to 320x240, Motion-JPEG up to 640x480
+cam: 60 of 320x240 YUYV
+cam: 60 of 640x480 MJPG
+cam: 20 of 320x240 YUYV

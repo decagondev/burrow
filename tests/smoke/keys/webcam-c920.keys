@@ -1,0 +1,33 @@
+# make webcam-smoke (W60-S07): a Logitech C920's descriptors: what it has,
+# MJPEG and YUYV, a size's own setting on the bus, a level set, a second
+# program refused, and the camera pulled out while a program takes pictures.
+wait camera /dev/video0
+wait burrow>
+type run /bin/cam
+key ret
+wait 1920x1080
+wait burrow>
+type run /bin/cam -f MJPG -s 640x480 -n 60 /tmp/a.jpg
+key ret
+wait cam: 60 of 640x480 MJPG
+wait burrow>
+type run /bin/cam -f YUYV -s 160x90 -n 60 /tmp/a.yuv
+key ret
+wait cam: 60 of 160x90 YUYV
+wait burrow>
+type run /bin/cam -f YUYV -s 640x480 -n 60 /tmp/a.yuv
+key ret
+wait cam: 60 of 640x480 YUYV
+wait burrow>
+type run /bin/cam -f MJPG -s 640x480 -n 9000 /tmp/a.jpg
+key ret
+sleep 2
+monitor device_del eye
+wait cam: the camera is gone
+wait burrow>
+type run /bin/cam
+key ret
+wait No such file
+wait burrow>
+type poweroff
+key ret

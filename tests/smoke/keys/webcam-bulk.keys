@@ -1,0 +1,18 @@
+# make webcam-smoke (W60-S07): a camera on a bulk endpoint, started again
+# with another format.
+wait camera /dev/video0
+wait burrow>
+type run /bin/cam -n 60 /tmp/a.yuv
+key ret
+wait cam: 60 of 320x240 YUYV
+wait burrow>
+type run /bin/cam -f MJPG -n 60 /tmp/a.jpg
+key ret
+wait cam: 60 of 640x480 MJPG
+wait burrow>
+type run /bin/cam -f YUYV -n 20 /tmp/a.yuv
+key ret
+wait cam: 20 of 320x240 YUYV
+wait burrow>
+type poweroff
+key ret

@@ -56,6 +56,28 @@ class Sound(redir.Device):
               f"set {' '.join(self.set)}", flush=True)
 
 
+class Voice:
+    """What a microphone hears, a steady hz: a packet a millisecond of 16-bit
+    frames; hz 0 is silence."""
+
+    def __init__(self, hz, rate=RATE, channels=1):
+        self.hz, self.rate, self.channels = hz, rate, channels
+        self.said, self.sent, self.ident, self.start = 0, 0, 0, None
+
+    def tick(self, now, device, ep):
+        if ep not in device.streams:
+            self.start = None
+            return
+        if self.start is None:
+            self.start, self.sent = now, 0
+        n = self.rate // 1000
+        while self.sent < (now - self.start) * 1000:
+            step = 2 * math.pi * self.hz / self.rate
+            device.iso_in(ep, b"".join(struct.pack("<h", int(12000 * math.sin(step * (self.said + i)))) * self.channels
+                                       for i in range(n)), self.ident)
+            self.said, self.sent, self.ident = self.said + n, self.sent + 1, self.ident + 1
+
+
 class Razer(Sound):
     speed, play, interval_ms = redir.FULL, 0x02, 1
     device = redir.device_descriptor(0x1532, 0x0A02)
@@ -65,7 +87,7 @@ class Razer(Sound):
 
     def __init__(self, path):
         super().__init__(path)
-        self.said, self.ident, self.start = 0, 0, None
+        self.voice = Voice(VOICE_HZ)
 
     def request(self, kind, req, value, index, data, length):
         if kind == 0x22 and req == 1:        # an endpoint's rate
@@ -79,18 +101,7 @@ class Razer(Sound):
         return b"" if kind == 0x21 else None  # HID's
 
     def tick(self, now):
-        if self.mic not in self.streams:
-            self.start = None
-            return
-        if self.start is None:
-            self.start, self.sent = now, 0
-        while self.sent < (now - self.start) * 1000:
-            data = b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * VOICE_HZ * (self.said + i) / RATE)))
-                            for i in range(48))
-            self.said += 48
-            self.iso_in(self.mic, data, self.ident)
-            self.ident += 1
-            self.sent += 1
+        self.voice.tick(now, self, self.mic)
 
 
 class Khadas(Sound):

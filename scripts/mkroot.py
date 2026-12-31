@@ -47,6 +47,7 @@ USERS = [  # name, uid, gid, password, home
 SYSTEM_USERS = [('nobody', 65534, '/'), ('www', 80, '/var/www')]
 DEVICE_GROUPS = [('video', 44), ('input', 97)]  # W40-S10: kernel/cmd/kernel/initrd.go's gidVideo, gidInput
 AUDIO_GROUP = ('audio', 29)  # W60-S04: may record from /dev/dsp (kernel/cmd/kernel/initrd.go's gidAudio); burrow is in it
+CAMERA_GROUP = ('camera', 98)  # W60-S07: may use /dev/video0 to 7 (gidCamera); burrow is in it. Not video's, which may read the screen
 DISK_GROUP = ('disk', 6)  # BUG-0312: kernel/fs/devfs/blocks.go's DiskGID; nobody is in it
 SPECIAL = {  # path: (mode, uid, gid)
     'root': (0o040700, 0, 0),
@@ -90,7 +91,8 @@ SUBIDS = 'burrow:100000:65536\n'
 # /usr/sbin (logrotate) for root, as on Linux; W54-S01: the RUSTDATA
 # disk's rust.env and /opt/rust/bin (cargo, rustc and cc); W56-S01: LANG,
 # C.UTF-8 unless /etc/locale.conf (LANG=pt_PT.UTF-8) names another, and
-# where musl finds its messages (scripts/locales.py).
+# where musl finds its messages (scripts/locales.py); W60-S09: a user's own
+# ~/.local/bin (what burrow-apk export and webapp write), last.
 PROFILE = r'''for f in /opt/x11/x11.env /opt/net/net.env /opt/python/python.env /opt/qt/qt.env /opt/gcc/gcc.env /opt/node/node.env /opt/gtk/gtk.env /opt/dev/dev.env /opt/emu/emu.env /opt/pod/pod.env /opt/go/go.env /opt/java/java.env /opt/dotnet/dotnet.env /opt/rust/rust.env; do
 	[ -r "$f" ] || continue
 	while IFS= read -r line; do
@@ -115,7 +117,7 @@ PATH=/bin:/opt/net/bin
 [ -x /opt/dotnet/dotnet ] && PATH=$PATH:/opt/dotnet
 [ -d /opt/rust/bin ] && PATH=$PATH:/opt/rust/bin
 [ -d /opt/dev/bin ] && PATH=/opt/dev/bin:$PATH
-[ "$(id -u)" = 0 ] && PATH=$PATH:/usr/sbin
+if [ "$(id -u)" = 0 ]; then PATH=$PATH:/usr/sbin; else PATH=$PATH:$HOME/.local/bin; fi
 export PATH
 if [ -z "$LANG" ]; then
 	LANG=C.UTF-8
@@ -195,6 +197,7 @@ def etc_files(etc_src, etc, player=False):
             f.write('%s:x:%d:%s\n' % (name, gid, 'burrow' if player else ''))
         f.write('%s:x:%d:\n' % DISK_GROUP)
         f.write('%s:x:%d:burrow\n' % AUDIO_GROUP)
+        f.write('%s:x:%d:burrow\n' % CAMERA_GROUP)
     with open(os.path.join(etc, 'shadow'), 'w') as f:
         for name, _, _, password, _ in USERS:
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))

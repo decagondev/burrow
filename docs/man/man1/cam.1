@@ -1,0 +1,51 @@
+.\" cam.1 - written for Burrow.
+.Dd December 31, 2026
+.Dt CAM 1
+.Os
+.Sh NAME
+.Nm cam
+.Nd take pictures with a webcam
+.Sh SYNOPSIS
+.Nm
+.Op Fl d Ar device
+.Nm
+.Op Fl d Ar device
+.Op Fl f Ar format
+.Op Fl s Ar width Ns x Ns Ar height
+.Op Fl n Ar count
+.Ar file
+.Sh DESCRIPTION
+Without a
+.Ar file ,
+.Nm
+says what the camera is and which formats, sizes and rates it has.
+.Pp
+With one it takes a picture and writes it there as the camera made it:
+.Li MJPG
+is a JPEG file, and
+.Li YUYV
+bare pixels.
+.Bl -tag -width "-f format"
+.It Fl d Ar device
+The camera, unless it is
+.Pa /dev/video0 .
+.It Fl f Ar format
+One of the names of four letters it lists.
+.It Fl s Ar width Ns x Ns Ar height
+The camera's nearest size is used.
+.It Fl n Ar count
+Take that many and keep the last.
+Cameras need a few to find the right brightness.
+.El
+.Pp
+The last line says how many came a second, how many were missed because
+.Nm
+was not ready for them, and a CRC-32 of each different picture, eight at
+most.
+.Sh EXAMPLES
+.Dl cam -f MJPG -s 1280x720 -n 10 me.jpg
+.Sh SEE ALSO
+.Xr video 4
+.Sh BUGS
+It needs root or the group
+.Li video .

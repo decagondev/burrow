@@ -1,0 +1,11 @@
+# The webcam in mpv (W60-S07, tests/smoke/keys/alpine-camera.keys): the
+# camera's eight bars. Append-only.
+size  build/screen-alpine-camera.ppm 1024 768
+near  build/screen-alpine-camera.ppm 62 100 #ececec 24
+near  build/screen-alpine-camera.ppm 187 100 #ebeb00 24
+near  build/screen-alpine-camera.ppm 311 100 #4debec 24
+near  build/screen-alpine-camera.ppm 435 100 #47ea10 24
+near  build/screen-alpine-camera.ppm 559 100 #e73eed 24
+near  build/screen-alpine-camera.ppm 683 100 #e53218 24
+near  build/screen-alpine-camera.ppm 807 100 #2a30eb 24
+near  build/screen-alpine-camera.ppm 930 100 #1c1d1c 24

@@ -95,12 +95,15 @@ class Device:
             sel.register(self.sock, selectors.EVENT_READ)
             due = time.monotonic()
             while True:
-                if sel.select(max(0, due - time.monotonic())) and not self.receive():
+                try:
+                    if sel.select(max(0, due - time.monotonic())) and not self.receive():
+                        return
+                    now = time.monotonic()
+                    if now >= due:
+                        self.tick(now)
+                        due = max(due + TICK_S, now - 0.05)
+                except ConnectionError:  # it hung up while this was talking
                     return
-                now = time.monotonic()
-                if now >= due:
-                    self.tick(now)
-                    due = max(due + TICK_S, now - 0.05)
 
     def receive(self):
         try:

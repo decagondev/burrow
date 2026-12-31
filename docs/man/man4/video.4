@@ -1,0 +1,94 @@
+.\" video.4 - written for Burrow.
+.Dd December 31, 2026
+.Dt VIDEO 4
+.Os
+.Sh NAME
+.Nm video
+.Nd webcams
+.Sh SYNOPSIS
+.In linux/videodev2.h
+.Sh DESCRIPTION
+.Pa /dev/video0
+is there while a USB webcam is plugged in; a second one is
+.Pa /dev/video1 .
+It answers the capture calls of the V4L2 interface.
+Only root and the group
+.Li camera
+may open it.
+.Pp
+A program asks for buffers, maps them, queues them, starts the camera and
+takes them back filled:
+.Bl -tag -width VIDIOC_ENUM_FRAMEINTERVALS
+.It Dv VIDIOC_QUERYCAP
+What it is.
+.It Dv VIDIOC_ENUM_FMT , VIDIOC_ENUM_FRAMESIZES , VIDIOC_ENUM_FRAMEINTERVALS
+What it has.
+Pictures are
+.Li MJPG ,
+or uncompressed as
+.Li YUYV ,
+.Li UYVY ,
+.Li NV12
+or
+.Li GREY .
+.It Dv VIDIOC_S_FMT , VIDIOC_S_PARM
+Choose a format, size and rate.
+The nearest the camera has is used and comes back.
+.It Dv VIDIOC_REQBUFS , VIDIOC_QUERYBUF , VIDIOC_QBUF , VIDIOC_DQBUF
+Up to 32 buffers, mapped with
+.Xr mmap 2
+and
+.Dv MAP_SHARED .
+.Dv VIDIOC_DQBUF
+waits for a picture, or with
+.Dv O_NONBLOCK
+fails with
+.Er EAGAIN .
+.Xr poll 2
+says when there is one.
+.It Dv VIDIOC_STREAMON , VIDIOC_STREAMOFF
+Start and stop.
+The camera's light is on in between.
+.It Dv VIDIOC_QUERYCTRL , VIDIOC_G_CTRL , VIDIOC_S_CTRL
+Brightness, contrast, white balance and the like, as far as the camera has
+them.
+.It Dv VIDIOC_SUBSCRIBE_EVENT , VIDIOC_DQEVENT
+Say when another program changes a control
+.Pq Dv V4L2_EVENT_CTRL .
+.Xr poll 2
+says
+.Dv POLLPRI .
+.El
+.Pp
+Any number of programs may open a camera and ask about it.
+The first to choose a format or ask for buffers has it until it closes the
+file or asks for no buffers; the others get
+.Er EBUSY .
+.Pp
+A picture the camera sent while no buffer was queued is lost, and so is one
+of which a packet went missing on the bus.
+The number in
+.Fa sequence
+goes on, so a program can see the first kind.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBUSY
+Another program has the camera, or buffers are there and the format cannot
+change.
+.It Bq Er EIO
+The camera would not start.
+The kernel's log says why.
+.It Bq Er ENODEV
+It was pulled out.
+.El
+.Sh SEE ALSO
+.Xr cam 1 ,
+.Xr ioctl 2 ,
+.Xr dsp 4
+.Sh BUGS
+.Xr read 2 ,
+user pointers and
+.Dv VIDIOC_EXPBUF
+are not there.
+H.264 from a camera is not offered.
+A USB 3 camera's settings of more than 4096 bytes at a time are not used.

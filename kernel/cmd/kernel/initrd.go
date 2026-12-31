@@ -5,6 +5,7 @@ package main
 import (
 	"io"
 	"io/fs"
+	"strconv"
 
 	"burrow/kernel/arch/amd64"
 	"burrow/kernel/audit"
@@ -25,6 +26,10 @@ const (
 	gidAudio = 29
 	gidVideo = 44
 	gidInput = 97
+
+	// Linux gives cameras to video too. Here a user who may be seen is not
+	// thereby one who may read the screen, so they have their own (W60-S07)
+	gidCamera = 98
 )
 
 // mountFiles builds the file tree: the initrd at /, a ramfs at /tmp and
@@ -39,6 +44,9 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	dev.Group("fb0", gidVideo)
 	dev.Group("dsp", gidAudio) // W60-S04: who may listen to the microphone (sound.DSPMode)
 	dev.Group("dsp1", gidAudio)
+	for i := range 8 { // W60-S07: cameras (v4l2.DevMode)
+		dev.Group("video"+strconv.Itoa(i), gidCamera)
+	}
 	dev.Group("input/", gidInput)
 	dev.Group("uinput", gidInput)
 	dev.Register("null", devfs.Null{}, 0o666)

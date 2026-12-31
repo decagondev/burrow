@@ -1,0 +1,14 @@
+# Ordered markers for make camera-programs-smoke (W60-S07,
+# tests/smoke/keys/alpine-camera.keys, tests/smoke/alpine-camera-session.sh).
+# Append-only.
+interface 0: camera /dev/video0
+alpine: created
+alpine: added 0
+alpine: v4l2-ctl lists it
+alpine: brightness: brightness: 12
+Failed: 0
+alpine: ffmpeg took a picture
+alpine: mpv up
+alpine: mpv closed
+alpine: session done
+burrow> poweroff

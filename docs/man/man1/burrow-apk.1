@@ -23,8 +23,14 @@ Alpine is a system with many thousand programs, such as Firefox, LibreOffice and
 GIMP.
 .Nm
 keeps one in a container of yours, where its programs run as you, with your
-files, screen and sound.
+files, screen, sound and webcam.
 Its libraries never mix with Burrow's.
+A microphone or a webcam may be plugged in at any time; you must be in the
+group
+.Li audio
+or
+.Li camera
+to use it.
 .Bl -tag -width Ds
 .It Cm create
 Fetch Alpine and make the container.
@@ -41,7 +47,7 @@ is started first.
 .It Cm export
 Put a small script in
 .Pa ~/.local/bin ,
-so that the program starts by its name.
+so that the program starts by its name, in a shell or from dmenu.
 .It Cm rm
 Remove the container and all that was installed in it.
 Your own files stay.

@@ -7,6 +7,7 @@ flowchart LR
     U["burrow (uid 1000)"] -->|burrow-apk run| C["container 'alpine'<br/>Alpine 3.25, keep-id: uid 1000 inside"]
     C -->|"X socket, MIT-SHM (host IPC)"| X["Burrow's Xorg + dwm"]
     C -->|"/dev/dsp, /dev/mixer"| S["Burrow's OSS"]
+    C -->|"/dev/video0"| V["Burrow's V4L2 (USB webcams)"]
     C -->|"$HOME bind"| H["/home/burrow"]
     C -->|"pasta"| N["the network"]
     A["burrow-apk add"] -->|"apk as the container's root"| C
@@ -50,7 +51,7 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 ## Limits
 
 - **x86_64 only.** The image is pinned by its amd64 digest; Burrow is x86-64.
-- **No sound server.** Burrow's kernel mixes what the programs play (ADR-0022), so several are heard at once; there is no PulseAudio or PipeWire, and a program that speaks only to those stays silent.
+- **No sound server.** Burrow's kernel mixes what the programs play (ADR-0022), so several are heard at once; a program that speaks only to PulseAudio is heard once Firefox is installed, since `burrow-apk` then runs one over `/dev/dsp`; there is no PipeWire.
 - **No GPU.** Burrow has no GPU driver (E41), so every program draws in software.
 - **Alpine moves on.** See Setting up: a fresh machine without the test cache gets newer builds than the tests pinned, and a new build can make a call Burrow lacks; `make alpine-census` is how such a call is found.
 - **Not tried:** Flatpak, Wayland, other distributions (Debian's and Fedora's programs are glibc ones and would need their own census).
@@ -158,6 +159,19 @@ What comes after signing in was not tried: that takes an account.
 ### Sound in Firefox (W60)
 
 `<audio>`, `<video>` and WebAudio are heard beside whatever else plays; `make browser-sound-smoke` listens to all three. Nothing has to be installed for it: with a Firefox, `burrow-apk` installs PulseAudio, and `burrow-apk run` starts it in the container before the program (`/etc/pulse/burrow.pa`: `/dev/dsp` in and out; its log is `/tmp/pulseaudio.log`). Other programs may use it or go through ALSA to `/dev/dsp` themselves. Firefox could use ALSA too, but does not reliably find a microphone that way (BUG-0336).
+
+### The webcam (W60)
+
+A USB webcam is `/dev/video0` in the container too, whenever it is plugged in: the container has all of Burrow's `/dev` at `/run/burrow-dev`, and `burrow-apk` makes `/dev/video0` to `video3` lead there at each start. Who may open one is decided by the group `camera`, as outside (burrow is in it). Linux gives cameras to `video`; here that group may read the screen, so they have their own. A root disk made before W60 has not the group yet: `su -c 'addgroup -g 98 camera; addgroup burrow camera'`, then log in again. A container made before W60 has to be made again. What takes pictures:
+
+```sh
+burrow-apk add v4l-utils ffmpeg mpv
+burrow-apk run v4l2-ctl --list-formats-ext
+burrow-apk run mpv --vo=x11 --profile=low-latency --untimed av://v4l2:/dev/video0
+burrow-apk run ffmpeg -f v4l2 -input_format mjpeg -i /dev/video0 -frames:v 1 -c copy ~/me.jpg
+```
+
+`make camera-programs-smoke` tries all of them and `v4l2-compliance` on a Logitech C920 of software.
 
 ### If it breaks
 

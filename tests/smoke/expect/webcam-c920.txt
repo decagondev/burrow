@@ -1,0 +1,11 @@
+# make webcam-smoke (W60-S07; keys tests/smoke/keys/webcam-c920.keys).
+# Append-only.
+interface 0: camera /dev/video0, YUYV 4:2:2 up to 2304x1536, Motion-JPEG up to 1920x1080
+HD Pro Webcam C920 (usb-xhci-5)
+YUYV  YUYV 4:2:2
+MJPG  Motion-JPEG
+cam: 60 of 640x480 MJPG
+cam: 60 of 160x90 YUYV
+cam: 60 of 640x480 YUYV
+/dev/video0: the camera is gone
+cam: the camera is gone

@@ -50,6 +50,7 @@ import (
 	"burrow/kernel/proc"
 	"burrow/kernel/selftest"
 	"burrow/kernel/tty"
+	"burrow/kernel/v4l2"
 	"burrow/kernel/vfs"
 	"burrow/kernel/vt"
 )
@@ -201,6 +202,7 @@ func main() {
 	k.loadKeymap()         // W56-S02: /etc/vconsole.conf
 	k.loadHostname()       // BUG-0313: /etc/hostname
 	k.mountProc(log.With("procfs"))
+	v4l2.NewMemory = func(n int64) (v4l2.Memory, error) { return k.procs.NewDeviceBuffer(n), nil } // W60-S07
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)
 	k.procs.SetVT(keys.vt)
