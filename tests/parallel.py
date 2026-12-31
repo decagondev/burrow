@@ -57,7 +57,9 @@ GUESS_DEFAULT_S = 300
 # Targets that boot on 1 and 4 CPUs themselves (or always 4): run once.
 # bash-tests always boots 4 (W46-S02): on one CPU trap3.sub's pipeline
 # interleaves its xtrace writes and ifs-posix runs past its time limit.
-ONCE = {'ktest', 'uefi-ktest', 'acpi-smoke', 'bash-tests'}
+# A video call is too much for one CPU (W60-S08, S10): 3 pictures a second
+# each way, and no time left for the dialogs that are clicked.
+ONCE = {'ktest', 'uefi-ktest', 'acpi-smoke', 'bash-tests', 'video-call-smoke', 'calls-demo-smoke'}
 # Targets whose host halves use fixed names (ports-smoke runs socknames on
 # the host with /tmp/socknames.sock): never two of them at once.
 ALONE = {'ports-smoke'}

@@ -2,7 +2,7 @@
 # sourced: a PulseAudio of the smoke's own in the folder $1, that nothing
 # else on the machine uses. Its sink "room" hears what Burrow plays, into
 # $1/room.wav, and its source $PULSE_VOICE is what Burrow's microphone
-# hears: a steady 523 Hz, or with VOICE=<file.wav> that file over and over.
+# hears: a steady 523 Hz (VOICE_HZ), or with VOICE=<file.wav> that file over and over.
 # QEMU's -audiodev pa paces both by PulseAudio's clock, as a card does (its
 # "none" and "wav" drivers record only silence). pulse_ok says whether the
 # machine has what it takes. pulse_stop ends it. QEMU_SOUND is the audiodev
@@ -21,7 +21,7 @@ pulse_start() {
     --exit-idle-time=-1 --disallow-exit --log-target=stderr \
     -L "module-native-protocol-unix socket=$d/s auth-anonymous=1" \
     -L "module-null-sink sink_name=room rate=48000" \
-    -L "module-null-sink sink_name=voice rate=48000" ${tone:+-L "module-sine sink=voice frequency=523"} 2> "$1/pulse.log" &
+    -L "module-null-sink sink_name=voice rate=48000" ${tone:+-L "module-sine sink=voice frequency=${VOICE_HZ:-523}"} 2> "$1/pulse.log" &
   PULSE_PIDS=$!
   for _ in $(seq 50); do pactl info > /dev/null 2>&1 && break; sleep 0.1; done
   pactl info > /dev/null || { echo "pulse.sh: no PulseAudio: FAIL"; tail -5 "$1/pulse.log"; return 1; }

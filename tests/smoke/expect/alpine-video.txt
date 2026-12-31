@@ -1,0 +1,17 @@
+# Ordered markers for make video-call-smoke (W60-S08,
+# tests/smoke/keys/alpine-video.keys, tests/smoke/alpine-video-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: xhello up
+alpine: in a video call
+percent busy in a video call
+alpine: press s
+alpine: showing the screen
+alpine: press w
+alpine: showing the window
+alpine: video done
+alpine: firefox closed 0
+alpine: session done
+burrow> poweroff

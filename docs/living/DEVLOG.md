@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S08: a video call
+Did:       the camera, the screen and one window in a call from Firefox. `make video-call-smoke`.
+Surprise:  the far end heard silence, and it was right to: a C920 has a microphone, Burrow prefers it, and the one of software said nothing. Two hours of looking for a sound bug that was in the test.
+Learned:   a dialog grows when its picture arrives, so a click aimed at a button misses. Its own key (Alt+A) does not. And a stage that never comes must say FAIL, not leave the smoke waiting twenty minutes.
+Next:      W60-S09, a page as a program.
+Links:     WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S07: webcams
 Did:       the USB video class and V4L2: `/dev/video0`, `/bin/cam`, `make webcam-smoke` and `camera-programs-smoke`.
 Surprise:  `v4l2-compliance` read the kernel better than its writer. It wanted a heading above the controls, events when another program moves a slider, and a refusal for each kind of request a camera has not.

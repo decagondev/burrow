@@ -4,37 +4,10 @@
 // Then the microphone is asked for and sent to the host's peer
 // (tests/smoke/call_peer.py), whose 700 Hz plays here. The microphone comes
 // as it is: the browser's echo and noise filters would take a steady tone
-// for noise.
+// for noise. rtc.js has what it shares with video.js.
 'use strict';
 const CALL_MS = 20000;
 const plain = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-
-const once = (el, event) => new Promise((yes) => { el.addEventListener(event, yes, { once: true }); });
-
-async function connected(pc) {
-  while (pc.connectionState !== 'connected') {
-    must(pc.connectionState !== 'failed', 'the connection failed');
-    await once(pc, 'connectionstatechange');
-  }
-}
-
-// An offer or an answer with every address in it.
-async function described(pc, make) {
-  await pc.setLocalDescription(await make());
-  while (pc.iceGatheringState !== 'complete') await once(pc, 'icegatheringstatechange');
-  return pc.localDescription;
-}
-
-// The strongest frequency of a stream, over ms.
-async function pitch(ctx, stream, ms) {
-  const a = new AnalyserNode(ctx, { fftSize: 8192 });
-  new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }).connect(a);
-  await sleep(ms);
-  const bins = new Float32Array(a.frequencyBinCount);
-  a.getFloatFrequencyData(bins);
-  const top = bins.reduce((best, v, i) => (v > bins[best] ? i : best), 0);
-  return { hz: Math.round(top * ctx.sampleRate / a.fftSize), db: Math.round(bins[top]) };
-}
 
 async function loopback() {
   const ctx = new AudioContext();

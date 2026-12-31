@@ -6,6 +6,7 @@ Usage: checkwav.py <file.wav> tone
        checkwav.py <file.wav> tones <at-least>
        checkwav.py <file.wav> sounds <at-least>
        checkwav.py <file.wav> chord <seconds> <hz> <hz> ...
+       checkwav.py <file.wav> story <hz>[+<hz>...]:<seconds> ...
 
 tone: the file must begin with user/tone.c's two tones, in order: 440 Hz for at
 least 0.9 s, then 880 Hz for at least 0.4 s, each within 2 %, told apart
@@ -22,6 +23,9 @@ and a pistol shot in make doom-smoke).
 chord (W60-S02): all these tones at the same time for at least that long
 (several programs through one card), and no other note as strong as a
 twentieth of them in it (what a bad mix adds).
+story (W60-S10): these in turn, each for at least that long in all: of the
+notes named anywhere, just those, whatever else comes between (music, then
+music and a voice, then the music alone).
 
 Sounds are found as runs of 10 ms windows whose level is above a threshold;
 a run's pitch is its zero crossings per second over two. QEMU may leave the
@@ -121,9 +125,34 @@ def chord(rate, left, seconds, notes):
     print(f'checkwav: PASS ({" and ".join(map(str, notes))} Hz together for {together:.1f} s)')
 
 
+def story(rate, left, chapters):
+    """Fails unless the chapters, (notes, seconds), come in that order."""
+    w = int(rate * CHORD_WINDOW_S)
+    every = sorted({hz for notes, _ in chapters for hz in notes})
+    said, at, together = [], 0, 0.0
+    for i in range(0, len(left) - w + 1, w):
+        if at == len(chapters):
+            break
+        s = left[i:i + w]
+        heard = {hz for hz in every if max(map(abs, s)) > LEVEL and strength(rate, s, hz) >= LEVEL}
+        if not said or said[-1][1] != heard:
+            said.append((i / rate, heard))
+        if heard == set(chapters[at][0]):
+            together += CHORD_WINDOW_S
+            if together >= chapters[at][1]:
+                at, together = at + 1, 0.0
+    print('checkwav: ' + ', '.join(f'{t:.1f} s: {"+".join(map(str, sorted(h))) or "none"}' for t, h in said))
+    if at < len(chapters):
+        sys.exit(f'checkwav: FAIL chapter {at + 1}, {chapters[at][0]} Hz, only for {together:.1f} s of {chapters[at][1]}')
+    print(f'checkwav: PASS (all {len(chapters)} chapters)')
+
+
 def main():
     path, mode = sys.argv[1], sys.argv[2]
     rate, left = read_wav(path)
+    if mode == 'story':
+        spec = [a.split(':') for a in sys.argv[3:]]
+        return story(rate, left, [([int(hz) for hz in notes.split('+')], float(s)) for notes, s in spec])
     found = sounds(rate, left)
     desc = ', '.join(f'{a:.2f}-{b:.2f} s at {pitch(rate, x):.0f} Hz' for a, b, x in found)
     print(f'checkwav: {path}: {rate} Hz, {len(left) / rate:.2f} s, sounds: {desc or "none"}')

@@ -1,0 +1,78 @@
+# A video call in Firefox in dwm and the screen shown (W60-S08, make
+# video-call-smoke; tests/smoke/alpine.sh with ALPINE_PART=video): burrow
+# logs in and types `startx; exit`; ~/.xinitrc starts ~/session.sh beside
+# dwm (tests/smoke/alpine-video-session.sh, its lines on /dev/tty1). When
+# the page asks for it, s and w are pressed, and Firefox's own dialog is
+# answered: its list opened and the choice made with the arrow keys (the
+# windows come first, the entire screen last), then Allow by its key, or by
+# a click where it is once the preview has come. Then dwm quits and Burrow
+# powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: in a video call
+sleep 15
+screen 1024 768
+screendump build/screen-alpine-video.ppm
+wait alpine: press s
+# echocheck: off (typed into X)
+key s
+sleep 5
+abs 405 162
+sleep 1
+click left
+sleep 2
+key down 3
+sleep 1
+key ret
+sleep 10
+screendump build/screen-alpine-video-ask.ppm
+key alt-a
+sleep 2
+abs 545 561
+sleep 1
+click left
+wait alpine: showing the screen
+sleep 6
+screendump build/screen-alpine-video-screen.ppm
+wait alpine: press w
+sleep 5
+abs 300 600
+sleep 1
+key w
+sleep 5
+abs 405 162
+sleep 1
+click left
+sleep 2
+key down 1
+sleep 1
+key ret
+sleep 10
+screendump build/screen-alpine-video-askw.ppm
+key alt-a
+sleep 2
+abs 545 561
+sleep 1
+click left
+wait alpine: showing the window
+sleep 6
+screendump build/screen-alpine-video-window.ppm
+wait alpine: video done
+key alt-shift-c
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

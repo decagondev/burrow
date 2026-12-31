@@ -1,0 +1,18 @@
+# The video call (W60-S08, tests/smoke/keys/alpine-video.keys): the camera's
+# bars beside the far end's blue picture; then the screen in the camera's
+# place, its xhello and all; then xhello's window alone. Append-only.
+size  build/screen-alpine-video.ppm 1024 768
+near  build/screen-alpine-video.ppm 20 200 #ebebeb 24
+near  build/screen-alpine-video.ppm 80 200 #0fffe9 40
+near  build/screen-alpine-video.ppm 160 200 #f100fc 40
+near  build/screen-alpine-video.ppm 235 200 #101010 24
+near  build/screen-alpine-video.ppm 280 200 #143ca0 24
+near  build/screen-alpine-video.ppm 650 80 #e03030 8
+size  build/screen-alpine-video-screen.ppm 1024 768
+near  build/screen-alpine-video-screen.ppm 185 206 #e0312f 40
+near  build/screen-alpine-video-screen.ppm 210 206 #2fc150 40
+near  build/screen-alpine-video-screen.ppm 280 200 #143ca0 24
+size  build/screen-alpine-video-window.ppm 1024 768
+near  build/screen-alpine-video-window.ppm 144 190 #2fc150 60
+near  build/screen-alpine-video-window.ppm 20 220 #000000 24
+near  build/screen-alpine-video-window.ppm 280 200 #143ca0 24
