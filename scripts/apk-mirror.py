@@ -17,8 +17,12 @@ network), fetches each package and rewrites the lock. Alpine's stable
 branch keeps only a package's newest build (PIT-213): once a lock is
 written, the cache is the source of truth; copy it between machines.
 
+--extend does the same with the indexes that are pinned already: packages.txt
+gains a name and no other version moves (W60-S04). It works for as long as
+Alpine still has the pinned builds of what is new.
+
 Never writes outside the cache directory and the lock (with --relock).
-Usage: scripts/apk-mirror.py [--cache DIR] [--offline] [--relock] [--print-image]
+Usage: scripts/apk-mirror.py [--cache DIR] [--offline] [--relock | --extend] [--print-image]
 Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S01).
 """
 import argparse
@@ -187,11 +191,17 @@ def resolve(eng, image, idxdir, names):
     return pairs
 
 
-def relock(cache):
+def relock(cache, pinned):
     image, eng, indexes, avail, pkgs = image_ref(), engine(), {}, {}, []
     with tempfile.TemporaryDirectory(prefix='burrow-apk-relock.') as tmp:
         for r in REPOS:
-            data = urllib.request.urlopen('%s/%s' % (CDN, rel_path(r, 'APKINDEX.tar.gz')), timeout=120).read()
+            if pinned:
+                with open(os.path.join(cache, *rel_path(r, 'APKINDEX.tar.gz').split('/')), 'rb') as f:
+                    data = f.read()
+                if hashlib.sha256(data).hexdigest() != pinned[r]:
+                    raise MirrorError('the cached index of %s is not the locked one' % r)
+            else:
+                data = urllib.request.urlopen('%s/%s' % (CDN, rel_path(r, 'APKINDEX.tar.gz')), timeout=120).read()
             indexes[r], avail[r] = hashlib.sha256(data).hexdigest(), parse_index(data)
             os.makedirs(os.path.join(tmp, r, ARCH))
             with open(os.path.join(tmp, r, ARCH, 'APKINDEX.tar.gz'), 'wb') as f:
@@ -215,13 +225,14 @@ def main():
     ap.add_argument('--cache', default=os.path.expanduser('~/.cache/burrow-apk'))
     ap.add_argument('--offline', action='store_true', help='fail on a file that is not cached')
     ap.add_argument('--relock', action='store_true', help='resolve packages.txt again and rewrite the lock')
+    ap.add_argument('--extend', action='store_true', help='the same with the pinned indexes: only new names')
     ap.add_argument('--print-image', action='store_true', help='print the pinned image and exit')
     a = ap.parse_args()
     try:
         if a.print_image:
             return print(image_ref())
-        if a.relock:
-            relock(a.cache)
+        if a.relock or a.extend:
+            relock(a.cache, parse_lock(open(LOCK, encoding='utf-8').read())[1] if a.extend else None)
         fetched, cached = fill(a.cache, open(LOCK, encoding='utf-8').read(), None if a.offline else CDN)
     except (MirrorError, OSError, subprocess.CalledProcessError) as e:
         sys.exit('APK MIRROR FAIL: %s' % e)

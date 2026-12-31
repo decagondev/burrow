@@ -30,9 +30,10 @@ Design:
 - **Proof:** host tests on the arithmetic (two tones in, two tones out, nothing else above a limit); `make sound-smoke` with two programs at once, both tones heard in the recording; Doom, FreeRDP, mpv and 86Box's smokes still pass; the delay measured.
 - **Done:** `kernel/sound` (ADR-0022): `stream.go` (one open of `/dev/dsp`), `resample.go` (a 32-tap windowed sinc, exact phases), `mix.go` (a goroutine a card, 10 ms periods at 48 kHz, a limiter, a queue of 40 ms that doubles up to 160 when it ran dry), `dspioctl.go`. `/dev/mixer`'s levels are heard. `make sound-smoke` and `hda-smoke` hear 440 and 660 Hz from two programs at once: both at about 9,000 of 32,767, everything else at about 1. The 18 smokes that make sound, on 4 CPUs and on 1: all passed but `86box-smoke` on one CPU, and that one was the mixer's: 86Box writes its sound as it makes it, and once late it stayed late, 40 gaps in two seconds. A late program is now given a cushion and waited for while the card has sound left: no gap in the same test. What is written is heard after the program's own buffer and 40 ms.
 
-### [ ] W60-S03 Firefox is heard (E71.F03)
+### [x] W60-S03 Firefox is heard (E71.F03)
 - **What:** a page's `<audio>`, `<video>` and WebAudio through ALSA to the mixer, beside another program; what cubeb asks of OSS that is missing.
 - **Proof:** `make browser-sound-smoke`: tones from a page in QEMU's recording, with another program's tone under them.
+- **Done:** 2026-12-31. `burrow-apk` puts ALSA on `/dev/dsp` with a converter in front, and gives a Firefox PulseAudio, started by `burrow-apk run` in the container (BUG-0333, BUG-0336). Nothing was missing from OSS but two things were wrong: what `poll` calls full (BUG-0334), and a cushion longer than the program's buffer (BUG-0335). `make browser-sound-smoke` hears an `<audio>`, WebAudio at 700 Hz beside `tone` at 440, and a clip in VP8 and Opus that the page itself recorded.
 
 ### [x] W60-S04 The microphone (E58.F01)
 - **What:** `/dev/dsp`'s read side: the AC'97's PCM-in channel and an HD Audio input path found by search (PIT-108), full duplex, `SNDCTL_DSP_GETISPACE`, `SETTRIGGER`, `GETIPTR`, `/dev/mixer`'s recording source and gain; several readers get the same sound. `user/rec.c` records a WAV.

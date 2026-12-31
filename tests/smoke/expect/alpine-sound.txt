@@ -1,0 +1,12 @@
+# Ordered markers for make browser-sound-smoke (W60-S03,
+# tests/smoke/keys/alpine-sound.keys, tests/smoke/alpine-sound-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: webaudio plays
+alpine: tone 330 Hz ok
+alpine: sound done
+alpine: firefox closed 0
+alpine: session done
+burrow> poweroff

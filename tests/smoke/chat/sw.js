@@ -1,7 +1,7 @@
 // sw.js - the chat page's service worker (W60-S01): keeps the page's own
 // files for a start without the network, as Slack's does, and answers
 // /from-the-worker itself, which the page asks to see that it is in charge.
-const KEPT = ['/', '/chat.js', '/manifest.json'];
+const KEPT = ['/', '/report.js', '/chat.js', '/manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open('chat').then((c) => c.addAll(KEPT)).then(() => self.skipWaiting()));
 });

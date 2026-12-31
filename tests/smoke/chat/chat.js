@@ -6,39 +6,7 @@
 // server cut the connection and the page returned by itself, "chat file
 // sent". F8 opens the file dialog.
 'use strict';
-const $ = (id) => document.getElementById(id);
-const FILE_MAX_WAIT_MS = 20000;
-let ws, last = 0, cuts = 0, db;
-const waiting = []; // what is said while the connection is down
-
-const stage = (s) => { document.title = 'chat ' + s; $('state').textContent = s; };
-
-function line(cls, who, text) {
-  const d = document.createElement('div');
-  d.className = cls;
-  const b = document.createElement('b');
-  b.textContent = who;
-  d.append(b, text);
-  $('log').append(d);
-  d.scrollIntoView();
-}
-
-function send(m) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
-  else waiting.push(m);
-}
-
-function check(name, ok, info = '') {
-  line('check', (ok ? 'ok ' : 'NOT ok ') + name, String(info));
-  send({ t: 'check', name, ok: !!ok, info: String(info) });
-}
-
-// A check that throws, or never ends, is a check that failed.
-async function trial(name, f, ms = FILE_MAX_WAIT_MS) {
-  const late = new Promise((_, no) => setTimeout(() => no(new Error('nothing after ' + ms + ' ms')), ms));
-  try { check(name, true, (await Promise.race([f(), late])) ?? ''); } catch (e) { check(name, false, e); }
-}
-const must = (ok, why) => { if (!ok) throw new Error(why); };
+let last = 0, db;
 
 // Kept messages (IndexedDB).
 const asked = (r) => new Promise((yes, no) => { r.onsuccess = () => yes(r.result); r.onerror = () => no(r.error); });
@@ -52,25 +20,17 @@ async function openKept() {
 }
 const keep = (m) => asked(db.transaction('messages', 'readwrite').objectStore('messages').put(m));
 
-function connect() {
-  ws = new WebSocket('wss://' + location.host + '/ws');
-  ws.onopen = () => {
-    $('up').className = 'on';
-    ws.send(JSON.stringify({ t: 'join', last }));
-    while (waiting.length) ws.send(JSON.stringify(waiting.shift()));
-  };
-  ws.onmessage = async (e) => {
-    const m = JSON.parse(e.data);
-    if (m.t !== 'msg') return;
-    last = m.n;
-    line('msg', m.who, m.text);
-    await keep(m);
-    if (m.who !== 'host') return;
-    if (cuts === 0) stage('answered');
-    else { check('back', true, 'after ' + cuts + ' cut'); stage('back'); }
-  };
-  ws.onclose = () => { $('up').className = ''; cuts++; setTimeout(connect, 500); };
-}
+link.last = () => last;
+link.up = (on) => { $('up').className = on ? 'on' : ''; };
+link.message = async (m) => {
+  if (m.t !== 'msg') return;
+  last = m.n;
+  line('msg', m.who, m.text);
+  await keep(m);
+  if (m.who !== 'host') return;
+  if (link.cuts === 0) stage('chat answered');
+  else { check('back', true, 'after ' + link.cuts + ' cut'); stage('chat back'); }
+};
 
 // Emoji: a glyph from a colour font has pixels that are not grey.
 function emoji() {
@@ -129,7 +89,7 @@ async function sendFile(f) {
 
 $('box').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !$('box').value) return;
-  send({ t: 'say', text: $('box').value });
+  link.send({ t: 'say', text: $('box').value });
   $('box').value = '';
 });
 $('box').addEventListener('paste', (e) => check('paste', e.clipboardData.getData('text') !== '', e.clipboardData.getData('text')));
@@ -137,17 +97,17 @@ addEventListener('keydown', (e) => { if (e.key === 'F8') { e.preventDefault(); $
 $('file').addEventListener('change', async () => {
   await trial('file', () => sendFile($('file').files[0]));
   $('box').focus();
-  stage('file sent');
+  stage('chat file sent');
 });
 
 (async () => {
   let had = -1;
   await trial('kept', async () => { had = await openKept(); return had + ' messages'; });
-  connect();
+  link.open();
   check('secure', isSecureContext);
   await trial('emoji', async () => emoji());
   await trial('wasm', wasm);
   await trial('worker', worker);
   await trial('notification', notification);
-  stage(had > 0 ? 'again' : 'ready');
+  stage(had > 0 ? 'chat again' : 'chat ready');
 })();

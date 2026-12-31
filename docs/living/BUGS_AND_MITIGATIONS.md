@@ -952,6 +952,13 @@ flowchart LR
 - **Fix:** `DSP.WaitInput`, which `poll` calls; not for a program that has switched its input off by `SETTRIGGER`.
 - **Regression:** `kernel/sound/bug0337_test.go`.
 
+### BUG-0336: Firefox found the microphone by ALSA only now and then
+- **Found:** 2026-12-31, W60-S05: `getUserMedia` said there was no microphone about every other time.
+- **Severity:** minor. Not Burrow's fault: any Linux with ALSA alone has it.
+- **Cause:** cubeb's ALSA backend lists the devices with a `prefs` field nobody has set (`alsa_get_max_channel_count`), and gives up when the stack holds the wrong thing there.
+- **Fix:** Firefox tries PulseAudio before ALSA, so `burrow-apk` installs PulseAudio with it and starts it beside it, over `/dev/dsp`.
+- **Regression:** `make call-smoke`.
+
 ### BUG-0335: a late program was given a longer cushion than its own buffer can hold
 - **Found:** 2026-12-31, W60-S03: `browser-sound-smoke` on one CPU heard 60 ms of sound and 250 ms of silence, over and over. New with W60-S02's mixer.
 - **Severity:** major for sound on a busy machine.
@@ -965,6 +972,13 @@ flowchart LR
 - **Cause:** a program that goes by `SNDCTL_DSP_GETOPTR` (ALSA's `oss` plugin) counts what was heard. `poll` counted what the mixer had taken, which is up to 40 ms more.
 - **Fix:** for a program that has asked for the pointer, `poll` goes by the pointer and wakes as the card moves on (`kernel/sound/stream.go`, `writable`).
 - **Regression:** `kernel/sound/bug0334_test.go`.
+
+### BUG-0333: Firefox in the Alpine container made no sound
+- **Found:** 2026-12-31, W60-S03, the first page that played a tone.
+- **Severity:** minor.
+- **Cause:** `/etc/asound.conf` named ALSA's `oss` plugin, but the package with the plugin (`alsa-plugins`) was not installed; and the plugin takes integers only, while Firefox plays 32-bit float.
+- **Fix:** `burrow-apk` installs `alsa-plugins` as soon as a package has brought ALSA, and puts `plug` in front of `oss`, which converts.
+- **Regression:** `make browser-sound-smoke`.
 
 ### BUG-0331: bash-smoke typed before the shell it had logged in to was up
 - **Found:** 2026-12-30, W59-S02, `bash-smoke` on 4 CPUs beside three other jobs: `history | grep -c ...` arrived as `history p -c ...`, and the job waited until its limit.

@@ -30,7 +30,7 @@ The settings are `/etc/burrow-apk.conf`, else `/opt/pod/etc/burrow-apk.conf`, in
 
 | | does | as |
 |---|---|---|
-| `create` | pulls `IMAGE`, makes the container (`--userns=keep-id --ipc=host --init`, the home, X socket, `XDG_RUNTIME_DIR` and sound devices bound in), writes the repositories and an `asound.conf` for OSS, gives the user `/bin/sh` if keep-id copied a shell Alpine lacks | podman, rootless |
+| `create` | pulls `IMAGE`, makes the container (`--userns=keep-id --ipc=host --init`, the home, X socket, `XDG_RUNTIME_DIR` and sound devices bound in), writes the repositories, gives the user `/bin/sh` if keep-id copied a shell Alpine lacks | podman, rootless |
 | `add`, `del`, `search`, `upgrade`, `info` | apk with those arguments, then the W^X preference for Firefox and Thunderbird if they are there | the container's root |
 | `run PROGRAM [args]` | the program in the current directory with `DISPLAY`, `TERM`, `LANG`; a GUI program gets its own `dbus-run-session` when Alpine has one | the user |
 | `export PROGRAM` | a two-line launcher in `~/.local/bin` that runs `burrow-apk run PROGRAM` | the user |
@@ -44,7 +44,7 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 - **The home**, bound at the same path: documents, dotfiles and profiles are the user's, whatever program writes them, and survive `burrow-apk rm`.
 - **The X socket** (`/tmp/.X11-unix`) and **the host's IPC namespace** (`--ipc=host`): windows go to Burrow's Xorg through the real socket, and images through MIT-SHM rather than over the socket.
 - **`/run`**, read-only at `/run/host`: cupsd's socket is there once root runs `printing on`, and `CUPS_SERVER` names it, so Print in LibreOffice, Firefox or zathura reaches Burrow's printers ([PRINTING.md](PRINTING.md), W56-S08).
-- **`/dev/dsp` and `/dev/mixer`**: OSS directly (mpg123's `-o oss`) and ALSA through `alsa-plugins`' `pcm_oss` and `ctl_oss` (aplay, sox, amixer).
+- **`/dev/dsp` and `/dev/mixer`**: OSS directly (mpg123's `-o oss`) and ALSA through `alsa-plugins`' `pcm_oss` and `ctl_oss` (aplay, sox, amixer, Firefox). `burrow-apk add` writes `/etc/asound.conf` and installs `alsa-plugins` as soon as something brought ALSA's library in (BUG-0333). The microphone works for members of `audio` (burrow is one), whose groups the container keeps (`--group-add keep-groups`); a container made before W60 has to be made again to record.
 - **Not shared:** `/usr`, `/etc` and the rest of Burrow's root. Alpine's libraries never shadow Burrow's, and Alpine's programs never run outside the container.
 
 ## Limits
@@ -63,7 +63,7 @@ W53 tests the everyday programs a desktop is used for, a group at a time, each o
 - **Office** (S03, `ALPINE_PART=office`): `burrow-apk add libreoffice-writer libreoffice-calc font-liberation gnumeric`, about 1 GiB, so give the root room. LibreOffice's first start makes its profile and takes about 25 s on four CPUs (45 s on one); a window then takes 12-15 s. `soffice --headless --convert-to pdf|csv|docx|xlsx` and Gnumeric's `ssconvert` convert without a window. Gnumeric warns of "number format id '42'" in a sheet LibreOffice saved; the sheet is still read.
 - **Passwords and keys** (S04, `ALPINE_PART=keys`): `burrow-apk add gnupg pinentry pass keepassxc`. gpg-agent asks for a passphrase through pinentry-curses on the terminal gpg runs in (set `GPG_TTY=$(tty)` there). `burrow-apk export gpg` gives Burrow's git a `gpg.program`; give git a `TMPDIR` in your home, since the container cannot see Burrow's `/tmp`. KeePassXC's copied password clears from the clipboard after 10 s, as on Linux.
 - **Files and backup** (S05, `ALPINE_PART=files`): `burrow-apk add rsync restic rclone`. rsync needs an ssh inside the container: copy Burrow's static `dbclient` into your home and pass it with `-e "$HOME/dbclient -i <key>"`. restic's repository and rclone's configuration live in your home as on Linux.
-- **Video, sound and drawing** (S06, `ALPINE_PART=media`): `burrow-apk add mpv gimp inkscape ffmpeg alsa-plugins font-dejavu dbus`. mpv plays in a window with `mpv --vo=x11 --ao=alsa <file>`; if the sound breaks up on a busy machine add `--alsa-buffer-time=1000000` (mpv keeps only 85 ms at the card by itself); `alsa-plugins` carries ALSA's `oss` plugin, which `burrow-apk create` points at `/dev/dsp`. It also tells libpulse not to look for a server to start, since Burrow has none. On four CPUs, GIMP 3 and Inkscape with a picture take about 40 s until it is drawn. Both also export without one: `gimp-console -n -i --batch-interpreter=plug-in-script-fu-eval -b '...'` and `inkscape a.svg --export-filename=a.png`.
+- **Video, sound and drawing** (S06, `ALPINE_PART=media`): `burrow-apk add mpv gimp inkscape ffmpeg alsa-plugins font-dejavu dbus`. mpv plays in a window with `mpv --vo=x11 --ao=alsa <file>`; if the sound breaks up on a busy machine add `--alsa-buffer-time=1000000` (mpv keeps only 85 ms at the card by itself); `alsa-plugins` carries ALSA's `oss` plugin, which `burrow-apk add` points at `/dev/dsp`. It also tells libpulse not to look for a server to start, since Burrow has none. On four CPUs, GIMP 3 and Inkscape with a picture take about 40 s until it is drawn. Both also export without one: `gimp-console -n -i --batch-interpreter=plug-in-script-fu-eval -b '...'` and `inkscape a.svg --export-filename=a.png`.
 - **Mail, news and a calendar** (S07, `ALPINE_PART=mail`): `burrow-apk add neomutt msmtp newsboat calcurse thunderbird font-dejavu dbus`. neomutt, newsboat and calcurse run in st (`st -e burrow-apk run neomutt`) with their usual files in your home, which the container shares; neomutt sends through msmtp (`set sendmail="msmtp"`, `~/.msmtprc` with mode 600). Thunderbird is Firefox's engine and gets the same W^X preference from `burrow-apk add` (below); W^X stays on. Only a local account was tested, no IMAP server.
 - **Opening a PDF from Thunar:** Alpine's `zathura-pdf-mupdf.desktop` leaves `application/pdf` out of its MimeType, so a PDF has no default program, on Linux as on Burrow. Name zathura once: `mkdir -p ~/.config && burrow-apk run xdg-mime default org.pwmt.zathura.desktop application/pdf`. Thunar and `xdg-open` both read the `~/.config/mimeapps.list` it writes.
 
@@ -129,7 +129,6 @@ NetSurf, Burrow's native browser (W24), draws its first page in about 2.8 s unde
 ### What does not, and why
 
 - **Content processes are not in user namespaces of their own** inside the container (BUG-0253, open): they unshare their mount namespace, but Firefox did not give them the user, pid and network namespaces it uses on Linux where it can. seccomp and the container still confine them.
-- **Video and sound in Firefox** were not tried here; they belong with E51 (media). mpv plays both (S06, above).
 - **No GPU:** Burrow has no GPU driver, so Firefox draws in software, as every X program on Burrow does.
 - **`strace -f` of Firefox** stops with a kernel error (BUG-0248, open); `strace` of one process works.
 
@@ -155,6 +154,10 @@ The real services were looked at by hand on 2026-12-31, on a machine with the in
 | Discord (`discord.com/login`) | the sign-in page with its QR code |
 
 What comes after signing in was not tried: that takes an account.
+
+### Sound in Firefox (W60)
+
+`<audio>`, `<video>` and WebAudio are heard beside whatever else plays; `make browser-sound-smoke` listens to all three. Nothing has to be installed for it: with a Firefox, `burrow-apk` installs PulseAudio, and `burrow-apk run` starts it in the container before the program (`/etc/pulse/burrow.pa`: `/dev/dsp` in and out; its log is `/tmp/pulseaudio.log`). Other programs may use it or go through ALSA to `/dev/dsp` themselves. Firefox could use ALSA too, but does not reliably find a microphone that way (BUG-0336).
 
 ### If it breaks
 

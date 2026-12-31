@@ -1,0 +1,27 @@
+# Sound in Firefox in dwm (W60-S03, make browser-sound-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=sound): burrow logs in and types
+# `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-sound-session.sh, its lines on /dev/tty1). The page
+# plays by itself; Alt+Shift+C (dwm's close) ends Firefox. Then dwm quits
+# and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: sound done
+screendump build/screen-alpine-sound.ppm
+key alt-shift-c
+wait alpine: session done
+key alt-shift-q
+wait burrow>
+type poweroff
+key ret

@@ -84,3 +84,6 @@ dunst
 libnotify
 # v4l2-ctl for the webcam (W60-S07)
 v4l-utils
+# what Firefox plays and records through (W60-S04, BUG-0336)
+pulseaudio
+pulseaudio-utils

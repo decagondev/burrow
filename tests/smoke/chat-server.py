@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """chat-server.py - a small chat service for make chat-smoke (W60-S01):
 what Slack's or Teams' page asks of a browser, without the internet.
-Serves tests/smoke/chat/ over HTTPS on 127.0.0.1:<port>, a WebSocket at
-/ws, and files at /upload and /files/<n>.
+Serves tests/smoke/chat/ over HTTPS on 127.0.0.1:<port> (what is not there,
+from <outdir>), a WebSocket at /ws, and files at /upload and /files/<n>.
 
 Each page joins with {"t":"join","last":N}; it is sent every message after
 N, so a page whose connection was cut misses nothing. The host answers the
@@ -32,7 +32,7 @@ import threading
 import time
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'chat')
-TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png'}
+TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.wav': 'audio/wav'}
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 OP_TEXT, OP_CLOSE, OP_PING, OP_PONG = 1, 8, 9, 10
 HANDSHAKE_S = 30
@@ -187,7 +187,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path.startswith('/files/'):
             return self.file(os.path.join(self.out, os.path.basename(path)), 'application/octet-stream')
         name = os.path.basename(path) or 'index.html'
-        self.file(os.path.join(PAGES, name), TYPES.get(os.path.splitext(name)[1], 'application/octet-stream'))
+        where = PAGES if os.path.exists(os.path.join(PAGES, name)) else self.out
+        self.file(os.path.join(where, name), TYPES.get(os.path.splitext(name)[1], 'application/octet-stream'))
 
     def file(self, path, ctype):
         try:

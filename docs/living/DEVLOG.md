@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S03: Firefox is heard
+Did:       sound in a page, through PulseAudio in the container; ALSA for the others. `make browser-sound-smoke`.
+Surprise:  silence had three causes on top of each other: a package not installed, a format nobody converted, and a `poll` that counted what the mixer had and not what was heard.
+Learned:   WebAudio's clock is a good witness. It ran at 0.89 of the time on one CPU, which I took for a slow start; it was the mixer's cushion (BUG-0335).
+Next:      W60-S05, a call.
+Links:     BUG-0333, BUG-0334, BUG-0335, BUG-0336, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S04: the microphone
 Did:       `/dev/dsp` records, on AC'97 and HD Audio, while it plays; `rec`; the `audio` group, kept into the container.
 Surprise:  the container lost the group in two places, `burrow-oci-enter` and Go's own `Credential`, which clears the groups unless told not to.

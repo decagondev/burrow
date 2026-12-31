@@ -1,0 +1,4 @@
+# The sound page in Firefox (W60-S03, tests/smoke/keys/alpine-sound.keys):
+# its header, and the clip's last frame, green. Append-only.
+size  build/screen-alpine-sound.ppm 1024 768
+pixel build/screen-alpine-sound.ppm 700 137 #154a4b
