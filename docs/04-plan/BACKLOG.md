@@ -528,13 +528,13 @@ Why: Alpine's programs are built for musl, as Burrow's are, and W41 runs Alpine 
 The ten epics E58-E67 below were added together too (the user, 2026-12-13: "add all 10 to the backlog anyway"), a second list for a daily driver. None has a wave yet; the slice counts are estimates.
 
 ## E58 Sound in, USB headsets and webcams
-*Exit: Burrow records sound from the AC'97 and HD Audio cards and from USB headsets, and shows a USB webcam's picture.* [unscheduled (the user, 2026-12-13); about 3 slices]
+*Exit: Burrow records sound from the AC'97 and HD Audio cards and from USB headsets, and shows a USB webcam's picture.* [(the user, 2026-12-13); planned for W60 with E71 (2026-12-31)]
 
 Why: three backlog items wait on capture (sound in screen recordings, E38; the microphone over RDP, E44; calls), and a headset or webcam is everyday hardware.
 
-- [ ] E58.F01 As a user, I want OSS's `/dev/dsp` read side on the AC'97 and HD Audio cards (an input pin, a capture stream, `SNDCTL_DSP_*` for recording), checked by recording QEMU's audio input (a WAV the host feeds) and comparing it, so that a microphone works.
-- [ ] E58.F02 As a user, I want the USB audio class (UAC1 and UAC2: isochronous transfers on the xHCI, a headset's playback and capture as another `/dev/dsp`), so that USB headsets work.
-- [ ] E58.F03 As a user, I want UVC webcams as V4L2's `/dev/video0` (formats, `mmap`'d buffers, `VIDIOC_*`; MJPEG and YUYV), shown by `mpv av://v4l2:` (E51) or a small viewer, so that a camera works.
+- [ ] E58.F01 (W60-S04) As a user, I want OSS's `/dev/dsp` read side on the AC'97 and HD Audio cards (an input pin, a capture stream, `SNDCTL_DSP_*` for recording), checked by recording QEMU's audio input (a WAV the host feeds) and comparing it, so that a microphone works.
+- [ ] E58.F02 (W60-S06) As a user, I want the USB audio class (UAC1 and UAC2: isochronous transfers on the xHCI, a headset's playback and capture as another `/dev/dsp`), so that USB headsets work.
+- [ ] E58.F03 (W60-S07) As a user, I want UVC webcams as V4L2's `/dev/video0` (formats, `mmap`'d buffers, `VIDIOC_*`; MJPEG and YUYV), shown by `mpv av://v4l2:` (E51) or a small viewer, so that a camera works.
 
 ## E59 Bluetooth
 *Exit: a USB Bluetooth dongle pairs keyboards, mice and headphones with Burrow.* [unscheduled (the user, 2026-12-13); about 3-4 slices]
@@ -661,6 +661,16 @@ Why: the full suite takes about 3.5 hours for each CPU count, and most of a slic
 - [x] E70.F02 (W59-S02) As a user, I want sessions as on Linux (a leader's controlling terminal, `SIGHUP` at its end or when the terminal closes, stopped groups left alone ended; BUG-0328), so that nothing is left behind by a closed window or a lost ssh connection.
 - [x] E70.F03 (W59-S03) As a user, I want `/etc/net.conf` on the root to set the cards' addresses and DNS servers (BUG-0314), so that a PC keeps the address I gave it.
 - [x] E70.F04 (W59-S04) As a porter, I want the small answers of BUG-0329 that take little, so that sockets and seccomp answer as on Linux.
+
+## E71 Chat and calls
+*Exit: the web's chat programs run in Firefox on Burrow, with a call whose sound and picture go both ways while other programs are heard.* [W60, planned 2026-12-31: `docs/04-plan/waves/WAVE-60-chat-and-calls.md`, ten slices with E58 (the owner, 2026-12-31)]
+
+- [ ] E71.F01 (W60-S01) As a user, I want what a chat page needs of a browser (a connection kept open, a service worker, kept messages, notifications, files) to work in Firefox on Burrow, so that Slack and Teams do.
+- [ ] E71.F02 (W60-S02) As a user, I want several programs heard at once through `/dev/dsp`, so that a call and music do not shut each other out.
+- [ ] E71.F03 (W60-S03) As a user, I want Firefox's sound and video heard, so that web pages are not silent.
+- [ ] E71.F04 (W60-S05) As a user, I want a voice call in Firefox (WebRTC), so that I can talk to somebody from Burrow.
+- [ ] E71.F05 (W60-S08) As a user, I want a video call and my screen shown in it, so that a meeting works.
+- [ ] E71.F06 (W60-S09) As a user, I want a web program in a window of its own, started from dmenu, so that it is used like any other program.
 
 ## E12 Hardening & Evolution
 *Exit: a platform worth extending.* [W20, then later]

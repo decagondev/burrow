@@ -1,0 +1,74 @@
+# W60 Chat and calls  (M60)  — status: in progress
+
+Goal: the web programs people work in (Slack, Teams, Zoom, Meet) run in Firefox on Burrow: first the messages, then the sound, then a call with a microphone, a headset and a webcam. Several programs can be heard at once, and a chat program can have a window of its own.
+
+Why now (the owner, 2026-12-31): Firefox has run since W52 but was only shown pages. A chat program is the page that asks for everything, and three older wishes wait on the same work: sound going in (E58), sound from two programs at once, and a webcam.
+
+Where we start (read 2026-12-31):
+- **Firefox** is Alpine's ESR 153 in a rootless container (W52-S06). It was tested on simple pages. Whether WebSockets, service workers, kept storage, notifications and files dropped into a page work is not known.
+- **Its sound:** the build carries cubeb's PulseAudio and ALSA backends. Burrow has no PulseAudio, so it falls to ALSA, which `burrow-apk` points at `/dev/dsp` through ALSA's `oss` plugin. Never tried.
+- **`/dev/dsp`** has one opener at a time and only plays (`GETCAPS` answers 0). The cards' rings are 32 pages, 0.68 s at 48 kHz: too long a wait in a conversation.
+- **USB:** the xHCI driver has control, bulk and interrupt transfers, no isochronous ones, which USB sound and most webcams need.
+- **Its camera:** libwebrtc opens `/dev/video0` and speaks V4L2. Burrow has no such device.
+- **What the tests can use:** QEMU 10 has `hda-duplex`, whose input its ALSA backend can read from a file, and `usb-audio`, which only plays. It has no webcam. It has `usb-redir`: a USB device spoken for by a program at the other end of a socket. A headset with a microphone and a webcam are therefore written as host programs.
+
+Design:
+- **The kernel mixes** (ADR-0022), as FreeBSD's sound does, not a sound server: every open of `/dev/dsp` is a stream with its own rate, format and level, brought to the card's rate and added. OSS programs, ALSA's `oss` plugin and Firefox need no change. The mixer keeps the card's queue short.
+- **A card is an `Output` and maybe an `Input`.** AC'97, HD Audio and USB sound differ only below that line. A headset that is plugged in takes over from the built-in card, and gives it back when it is pulled out.
+- **Isochronous transfers are one more endpoint type** in `drivers/xhci`, with the frame arithmetic in pure code. The classes (`usb/audio`, `usb/video`) know nothing of the controller.
+- **V4L2 as Linux's `uvcvideo` answers it**, for one camera: the formats it has, `mmap`ped buffers, `poll`. The kernel passes MJPEG on and never decodes it.
+- **The microphone and the camera are not open to everyone.** Recording needs the `audio` group and the camera the `video` group, as on Linux; `burrow-apk` passes the devices in only when told to.
+- **The suite still never reaches the internet.** It has a chat server and a call of its own on the host. The real sites are looked at by hand, only as far as their sign-in pages, and what was seen is written down with its date.
+
+### [ ] W60-S01 What a chat program asks of a browser (E71.F01)
+- **What:** a small chat server on the host (`tests/smoke/chat-server.py`) whose page uses what Slack's does: a WebSocket kept open and reopened, a service worker, IndexedDB, notifications, emoji, paste, a file sent and fetched. Firefox runs it on Burrow; what fails is mended. Then the sign-in pages of Slack, Teams, Zoom and Meet by hand on a machine with the internet.
+- **Proof:** `make chat-smoke`: a message each way between the page and the host, the connection cut and back by itself, a file compared, the messages still there after Firefox starts again. A table in ALPINE.md of what each real site showed.
+
+### [ ] W60-S02 Several programs at once (E71.F02)
+- **What:** ADR-0022 and `kernel/sound/mix.go`: streams with their own rate and format, resampled, added without wrapping round, with the level `/dev/mixer` sets applied at last. A queue of tens of milliseconds, and silence rather than a stop when one stream runs dry.
+- **Proof:** host tests on the arithmetic (two tones in, two tones out, nothing else above a limit); `make sound-smoke` with two programs at once, both tones heard in the recording; Doom, FreeRDP, mpv and 86Box's smokes still pass; the delay measured.
+
+### [ ] W60-S03 Firefox is heard (E71.F03)
+- **What:** a page's `<audio>`, `<video>` and WebAudio through ALSA to the mixer, beside another program; what cubeb asks of OSS that is missing.
+- **Proof:** `make browser-sound-smoke`: tones from a page in QEMU's recording, with another program's tone under them.
+
+### [ ] W60-S04 The microphone (E58.F01)
+- **What:** `/dev/dsp`'s read side: the AC'97's PCM-in channel and an HD Audio input path found by search (PIT-108), full duplex, `SNDCTL_DSP_GETISPACE`, `SETTRIGGER`, `GETIPTR`, `/dev/mixer`'s recording source and gain; several readers get the same sound. `user/rec.c` records a WAV.
+- **Proof:** `make record-smoke`: a tone the host feeds QEMU's input is recorded by `rec` and by Alpine's `arecord` and measured, on both cards, while another tone plays.
+
+### [ ] W60-S05 A call (E71.F04)
+- **What:** WebRTC in Firefox: ICE over UDP, DTLS and SRTP, Opus, the microphone asked for and given. First two ends in one page, then Burrow and a peer on the host, signalled by S01's server.
+- **Proof:** `make call-smoke`: a tone into Burrow's microphone is heard at the host's end, and the host's tone in Burrow's recording; the delay and the CPU use written down.
+
+### [ ] W60-S06 USB headsets (E58.F02)
+- **What:** isochronous transfers in `drivers/xhci`; the USB audio class, 1.0 and 2.0 (`kernel/usb/audio*.go`): descriptors, rates, playback with the device's clock followed, capture, mute and level; the headset takes over `/dev/dsp` while it is there.
+- **Proof:** host tests on real headsets' descriptors; `make headset-smoke`: QEMU's `usb-audio` plays a tone; a headset written for `usb-redir` (`tests/smoke/usbredir/`) plays and records; pulled out in mid-tone, the sound goes on from the built-in card.
+
+### [ ] W60-S07 Webcams (E58.F03)
+- **What:** the USB video class (`kernel/usb/video*.go`): probe and commit, frames put together from isochronous and bulk packets, MJPEG and YUYV; V4L2's `/dev/video0` (`kernel/v4l2`).
+- **Proof:** `make webcam-smoke` with a webcam written for `usb-redir` that sends a known picture: `v4l2-ctl` lists it, `ffmpeg` grabs a frame that is compared, mpv shows it; pulled out while running, the program gets an error and the kernel goes on.
+
+### [ ] W60-S08 A video call, and a screen shown (E71.F05)
+- **What:** the camera in Firefox, a video call, and a window or the screen shown to the other end (X11 capture through MIT-SHM and XDamage).
+- **Proof:** `make video-call-smoke`: the host's end sees the test picture and then a coloured window from Burrow's desktop; frames a second and CPU use on four CPUs and on one.
+
+### [ ] W60-S09 A window of its own (E71.F06)
+- **What:** `burrow-apk webapp NAME URL`: a launcher for dwm and dmenu that opens the page in a Firefox profile of its own, without tabs and address bar, with its own window class, keeping its sign-in; notifications shown on the desktop. `burrow-apk` passes the microphone and camera on, also when they are plugged in later.
+- **Proof:** the chat page as a program of its own in S10's demo; the profile kept; a manual page.
+
+### [ ] W60-S10 M60
+- **What:** the demo, `docs/06-guides/CALLS.md`, manual pages for the new devices and settings, ARCHITECTURE.md §7.45, the gallery, the full suite, the wave's docs.
+
+Exit: **M60 demo — a working morning.** `make calls-demo-smoke`: the chat page is started from dmenu as its own window; a message comes in and is answered; music plays from another program; a call comes, taken on the USB headset with the webcam on; the screen is shown; the headset is pulled out and the call goes on from the built-in card; the call ends and the music is still there.
+
+Not in this wave:
+- **Signing in to the real services.** It takes the owner's accounts, so it is a check by hand for the owner, listed in HANDOFF.md.
+- **Chromium.** Only if S05 or S08 shows that a service refuses Firefox; then it gets its own slice or wave.
+- **Bluetooth headsets** (E59), a graphics driver (E41), hardware video coding, and the desktop programs of Slack, Teams and Zoom, which are built for glibc.
+
+Risks:
+- **The mixer is in every sound's path (S02).** BUG-0284 (86Box breaks up on one CPU) shows how little slack there is; a shorter queue makes it tighter. The queue's length is measured, not guessed, and grows when it runs dry.
+- **Software video is heavy.** One 640x480 call codes and decodes on the CPU with no graphics card. S08 gives numbers and says plainly what size works.
+- **Isochronous transfers are new and only emulated here (S06, S07).** Real headsets and webcams are a check by hand on the owner's machines.
+- **Firefox's sandbox** may refuse sound or the camera inside a rootless container; W52 found the same kind of thing three times.
+- **A site may turn Firefox away** or change after it was looked at. The suite tests what they are built on, never the sites.
