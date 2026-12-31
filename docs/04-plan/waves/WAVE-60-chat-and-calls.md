@@ -40,9 +40,19 @@ Design:
 - **Proof:** `make record-smoke`: a tone the host feeds QEMU's input is recorded by `rec` and by Alpine's `arecord` and measured, on both cards, while another tone plays.
 - **Done:** 2026-12-31. `kernel/sound/mic.go` (every open its own ear, at its own rate), `dspread.go`; `kernel/drivers/ac97/capture.go`; `kernel/drivers/hda/capture.go` and `inpath.go` (the way in, found by search); `/dev/dsp` is 0662 `root:audio`, so everyone plays and only `audio` listens, and `burrow` is in it. `rec` and `tone` on every root. `make record-smoke` hears the host's 523 Hz through both cards, at 48000 and 16000 Hz, while 440 Hz plays. In the container: `--group-add keep-groups`, which `burrow-oci` now knows.
 
-### [ ] W60-S05 A call (E71.F04)
+### [x] W60-S05 A call (E71.F04)
 - **What:** WebRTC in Firefox: ICE over UDP, DTLS and SRTP, Opus, the microphone asked for and given. First two ends in one page, then Burrow and a peer on the host, signalled by S01's server.
 - **Proof:** `make call-smoke`: a tone into Burrow's microphone is heard at the host's end, and the host's tone in Burrow's recording; the delay and the CPU use written down.
+- **Done:** 2026-12-31. A call from Firefox in Alpine to a peer on the host (aiortc), signalled by S01's server. The browser needed one thing of the kernel, a netlink dump asked with half its flag (BUG-0338); one CPU needed another, the P that waiting goroutines kept (BUG-0340), and `getrusage` made cheap (BUG-0341). `make call-smoke`, 21 s of call:
+
+| | 4 CPUs | 1 CPU |
+|---|---|---|
+| packets lost | 0 of 1053 | 0 of 1054 |
+| held back in the jitter buffer | 72 ms | 134 ms |
+| round trip | 2 ms | 15 ms |
+| samples made up by the browser | none | 0.5 % |
+
+  The microphone's 523 Hz is heard at the far end, and the far end's 700 Hz in the recording of Burrow's card. On four CPUs the call takes about half of what they have.
 
 ### [ ] W60-S06 USB headsets (E58.F02)
 - **What:** isochronous transfers in `drivers/xhci`; the USB audio class, 1.0 and 2.0 (`kernel/usb/audio*.go`): descriptors, rates, playback with the device's clock followed, capture, mute and level; the headset takes over `/dev/dsp` while it is there.

@@ -1,0 +1,27 @@
+# A call in Firefox in dwm (W60-S05, make call-smoke;
+# tests/smoke/alpine.sh with ALPINE_PART=call): burrow logs in and types
+# `startx; exit`; ~/.xinitrc starts ~/session.sh beside dwm
+# (tests/smoke/alpine-call-session.sh, its lines on /dev/tty1). The page
+# calls by itself; Alt+Shift+C (dwm's close) ends Firefox. Then dwm quits
+# and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: call done
+screendump build/screen-alpine-call.ppm
+key alt-shift-c
+wait alpine: session done
+key alt-shift-q
+wait burrow>
+type poweroff
+key ret

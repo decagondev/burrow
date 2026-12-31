@@ -28,7 +28,8 @@
 # alpine-programs-smoke) each have a session, keys and expect file named
 # after the part, and tests/smoke/alpine-<part>-host.sh, sourced here, adds
 # the part's files to the home and defines part_check, run after the boot
-# before e2fsck.
+# before e2fsck. It may set QEMU_SOUND, the audiodev snd0 (W60-S05: one
+# that records), and CLEANUP, run at the end.
 # Never reaches the internet.
 # Usage: tests/smoke/alpine.sh <img> <root.img> <x11-data.img> <pod-data.img> [timeout]
 # Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S04..S07).
@@ -45,7 +46,8 @@ EXPECT=${ALPINE_EXPECT:-tests/smoke/expect/alpine.txt}
 KEYS=${ALPINE_KEYS:-tests/smoke/keys/alpine.keys}
 HOMEFILES="session.sh .xinitrc red.png note.txt tone.wav"
 SERVERS=
-trap 'rm -rf "$D"; kill $REG $MIR $SERVERS 2>/dev/null || true' EXIT
+CLEANUP=   # a part's own (W60-S05)
+trap 'rm -rf "$D"; kill $REG $MIR $SERVERS 2>/dev/null || true; $CLEANUP' EXIT
 DIGEST=$(grep "'alpine325'" scripts/pod-images.py | grep -o 'sha256:[0-9a-f]*') || {
   echo "ALPINE SMOKE FAIL: no alpine325 in scripts/pod-images.py"; exit 1; }
 printf 'IMAGE=host:%s/alpine325@%s\nREPOS="http://10.0.2.2:%s/v3.25/main http://10.0.2.2:%s/v3.25/community"\nPULL_FLAGS=--tls-verify=false\n' \
@@ -129,7 +131,7 @@ REG=$!
 python3 tests/smoke/apk-mirror.py "$M" > "$W/apk-mirror.log" 2>&1 &
 MIR=$!
 WAV="$W/alpine.wav"
-QEMU_EXTRA="-drive file=$ROOT,format=raw,if=virtio -drive file=$X11,format=raw,if=virtio -drive file=$DATA,format=raw,if=virtio,snapshot=on -nic user,model=${NIC_MODEL:-e1000} -audiodev wav,id=snd0,path=$WAV -device AC97,audiodev=snd0 ${QEMU_MORE:-}" \
+QEMU_EXTRA="-drive file=$ROOT,format=raw,if=virtio -drive file=$X11,format=raw,if=virtio -drive file=$DATA,format=raw,if=virtio,snapshot=on -nic user,model=${NIC_MODEL:-e1000} ${QEMU_SOUND:--audiodev wav,id=snd0,path=$WAV} -device AC97,audiodev=snd0 ${QEMU_MORE:-}" \
   tests/smoke/smoke.sh "$IMG" "${ALPINE_EXPECT:-$EXPECT}" "$TIMEOUT" "$KEYS"
 if [ -n "$PART" ] && [ -f "$HOOK" ]; then
   part_check || exit 1

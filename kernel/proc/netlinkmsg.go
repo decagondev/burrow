@@ -20,7 +20,7 @@ const (
 	nlmFRequest   = 0x1
 	nlmFMulti     = 0x2
 	nlmFAck       = 0x4
-	nlmFDump      = 0x300
+	nlmFDump      = 0x300 // NLM_F_ROOT|NLM_F_MATCH; Linux takes either for a dump (BUG-0338)
 
 	rtmNewlink = 16
 	rtmGetlink = 18
@@ -213,7 +213,7 @@ func nlAnswer(req []byte, v nlView, pid uint32, change func(typ, flags uint16, b
 		}
 		switch {
 		case flags&nlmFRequest == 0: // not a request: nothing to answer
-		case typ == rtmGetlink && flags&nlmFDump == nlmFDump:
+		case typ == rtmGetlink && flags&nlmFDump != 0:
 			out = append(out, linkDump(v.nics, masterOf(req[nlmsgHdrBytes:l]), seq, pid))
 		case typ == rtmGetlink: // W41-S07: one link, by index or name
 			m, e := linkGet(v.nics, req[nlmsgHdrBytes:l], seq, pid)
@@ -223,9 +223,9 @@ func nlAnswer(req []byte, v nlView, pid uint32, change func(typ, flags uint16, b
 			} else {
 				out = append(out, m)
 			}
-		case typ == rtmGetaddr && flags&nlmFDump == nlmFDump:
+		case typ == rtmGetaddr && flags&nlmFDump != 0:
 			out = append(out, addrDump(v.nics, family, indexOf(req[nlmsgHdrBytes:l]), seq, pid))
-		case typ == rtmGetroute && flags&nlmFDump == nlmFDump: // W41-S07
+		case typ == rtmGetroute && flags&nlmFDump != 0: // W41-S07
 			out = append(out, routeDump(v.routes, family, seq, pid))
 		case typ == rtmGetroute: // W56-S05: the route to one address (routeget.go)
 			m, e := routeGet(v, req[nlmsgHdrBytes:l], seq, pid)

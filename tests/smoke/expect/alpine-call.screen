@@ -1,0 +1,4 @@
+# The call page in Firefox (W60-S05, tests/smoke/keys/alpine-call.keys): its
+# header. Append-only.
+size  build/screen-alpine-call.ppm 1024 768
+pixel build/screen-alpine-call.ppm 700 137 #4a154b

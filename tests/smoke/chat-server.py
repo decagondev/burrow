@@ -11,12 +11,13 @@ first answer, with a message written while the page is away: the page must
 come back by itself and get it. A page's own findings arrive as
 {"t":"check","name":...,"ok":...,"info":...} and are printed as
 "check <name> ok|not-ok <info>" for the smoke to read. {"t":"signal"}
-messages are passed to the other pages as they are (calls, W60-S05).
+messages are passed to the other pages as they are (calls, W60-S05); with
+--peer one of those is tests/smoke/call_peer.py, the far end of a call.
 
 Never listens beyond loopback, never keeps anything but the files sent to
 it, in <outdir>.
 
-Usage: chat-server.py <port> <outdir> <cert.pem> <key.pem>
+Usage: chat-server.py <port> <outdir> <cert.pem> <key.pem> [--peer]
 Docs: docs/04-plan/waves/WAVE-60-chat-and-calls.md (S01).
 """
 import base64
@@ -258,6 +259,10 @@ def main():
     server = Server(('127.0.0.1', port), Handler)
     server.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.ctx.load_cert_chain(sys.argv[3], sys.argv[4])
+    if '--peer' in sys.argv[5:]:
+        import call_peer
+        peer = call_peer.Peer(Handler.out, say, lambda m: ROOM.pass_on(peer, m))
+        ROOM.pages.append(peer)
     say('chat server up')
     server.serve_forever()
 

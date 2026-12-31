@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S05: a call
+Did:       WebRTC in Firefox to a peer on the host, sound both ways. `make call-smoke`.
+Surprise:  Firefox had no address of its own to offer: it asks for a netlink dump with one bit of a flag that is two (BUG-0338).
+Learned:   on one CPU the call was a better test of the scheduler than any we had (BUG-0340).
+Next:      W60-S06, USB headsets.
+Links:     BUG-0338, BUG-0340, BUG-0341, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — BUG-0340: the P a waiting goroutine kept
 Did:       `kernel/handoff`, used by interrupt waits, blocking nucleus calls and the dispatcher; `getrusage` without the walk over every page (BUG-0341).
 Surprise:  the one-CPU sound stalls were neither the nucleus nor the load. They were `sysmon`'s 10 ms look, and only a profile of the stalls alone showed it.

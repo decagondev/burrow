@@ -1,0 +1,13 @@
+# Ordered markers for make call-smoke (W60-S05,
+# tests/smoke/keys/alpine-call.keys, tests/smoke/alpine-call-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: arecord ok
+alpine: in a call
+percent busy in a call
+alpine: call done
+alpine: firefox closed 0
+alpine: session done
+burrow> poweroff

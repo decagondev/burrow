@@ -15,7 +15,7 @@ TP=$(free_port)
 CHATLOG="$W/alpine-$PART-server.log"
 CHATFILES="$D/chatfiles"
 mkdir "$CHATFILES"
-python3 tests/smoke/chat-server.py "$TP" "$CHATFILES" "$D/tls.pem" "$D/tls.key" > "$CHATLOG" 2> "$W/alpine-$PART-http.log" &
+python3 tests/smoke/chat-server.py "$TP" "$CHATFILES" "$D/tls.pem" "$D/tls.key" ${CHAT_FLAGS:-} > "$CHATLOG" 2> "$W/alpine-$PART-http.log" &
 SERVERS="$SERVERS $!"
 sed "s/@TLSPORT@/$TP/g" tests/smoke/alpine-web-lib.sh > "$D/web-lib.sh"
 HOMEFILES="$HOMEFILES web-lib.sh ca.pem"

@@ -104,6 +104,32 @@ func TestNetlinkRouteDumps(t *testing.T) {
 	}
 }
 
+// BUG-0338: Firefox's WebRTC asks for the addresses with NLM_F_ROOT alone,
+// half of NLM_F_DUMP. Linux dumps for either half; Burrow answered with an
+// error, and a call had no address to offer.
+func TestBUG0338HalfADumpFlag(t *testing.T) {
+	r := netRig(t)
+	p := r.spawn()
+	s := r.call(p, 41, afNetlink, 3|0x80000, 0)
+	for _, flags := range []uint16{0x101, 0x201} { // NLM_F_ROOT, NLM_F_MATCH
+		req := make([]byte, 24) // nlmsghdr and an empty ifaddrmsg
+		binary.LittleEndian.PutUint32(req, 24)
+		binary.LittleEndian.PutUint16(req[4:], 22) // RTM_GETADDR
+		binary.LittleEndian.PutUint16(req[6:], flags)
+		r.put(p, scratch, req)
+		if n := r.call(p, 44, uint64(s), scratch, 24, 0, 0, 0); n != 24 {
+			t.Fatalf("send = %d", n)
+		}
+		n := r.call(p, 45, uint64(s), scratch, 4096, 0x40, 0, 0)
+		if n <= 0 {
+			t.Fatalf("recv = %d", n)
+		}
+		if types, _ := nlMessages(read(p, scratch, int(n))); len(types) == 0 || types[0] != 20 { // RTM_NEWADDR
+			t.Errorf("flags %#x: %v, want RTM_NEWADDR first", flags, types)
+		}
+	}
+}
+
 func TestInterfaceIoctls(t *testing.T) {
 	r := netRig(t)
 	p := r.spawn()
