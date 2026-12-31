@@ -53,6 +53,8 @@ const (
 	DescInterface   = 4
 	DescEndpoint    = 5
 	DescCSInterface = 0x24 // a class-specific interface descriptor (CDC 1.2 §5.2.3)
+	DescCSEndpoint  = 0x25 // and one of an endpoint (audio 1.0 §4.6.1.2)
+	DescCompanion   = 0x30 // SuperSpeed's, after an endpoint (USB 3.2 §9.6.7)
 
 	langEnglishUS = 0x0409
 )

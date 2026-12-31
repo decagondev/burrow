@@ -1,0 +1,5 @@
+# make headset-smoke (W60-S06; keys tests/smoke/keys/headset-headset.keys).
+# What was heard is on rec's lines: headset-smoke.sh reads it. Append-only.
+interface 0: audio, plays 48000 Hz, 2 channels, 16 bits, records 48000 Hz, 1 channels, 16 bits
+rec: 2.0 s at 48000 Hz, 2 channels, peak
+rec: 1.0 s at 48000 Hz, 2 channels, peak

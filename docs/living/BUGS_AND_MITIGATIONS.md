@@ -930,6 +930,13 @@ flowchart LR
 
 ## Closed
 
+### BUG-0342: a USB device whose configuration says it is shorter than its own head crashed the kernel
+- **Found:** 2026-12-31, W60-S06, by fuzzing the audio descriptors on the host.
+- **Severity:** latent; a broken or hostile device could stop the machine. Since W27.
+- **Cause:** `ParseConfig` cut the buffer to the configuration's own `wTotalLength` and then read its first nine bytes.
+- **Fix:** a configuration of fewer than nine bytes is refused, and the device with it (`kernel/usb/desc.go`).
+- **Regression:** `TestBUG0342ConfigurationOfNoBytes`, `FuzzAudio` and its corpus.
+
 ### BUG-0343: a clone or a fork at the moment another thread ended the process lost its memory, or crashed the kernel
 - **Found:** 2026-12-31, W60-S06's suite: `chat-smoke` on four CPUs failed for `[proc] ERROR: pid 1231: free memory: device or resource busy` when Firefox was closed. Every check in the page had passed.
 - **Severity:** major. A clone lost all of the process's memory, with a thread still running in it; a fork, a little later, would have stopped the machine (`assignment to entry in nil map`, seen only in the host test). Possible since W12.

@@ -1,0 +1,10 @@
+# make headset-smoke (W60-S06): class 2.0 speakers at high speed, with a
+# clock of their own.
+wait audio, plays 48000 Hz
+wait burrow>
+type run /bin/tone 440 3000
+key ret
+wait tone: 440 Hz ok
+wait burrow>
+type poweroff
+key ret

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S06: USB headsets
+Did:       isochronous transfers, the USB audio class, and a sound desk that hands `/dev/dsp` from card to card. `make headset-smoke`.
+Surprise:  QEMU speaks for a device over a socket (`usb-redir`), so a headset can be a Python program with a real one's descriptors. It wants three of the protocol's options before it lets one on an xHCI, and says only that some are missing.
+Learned:   people publish `lsusb -v` of nearly everything. Four of those dumps tested more of the parser than any device here could.
+Next:      W60-S07, webcams, the same way.
+Links:     BUG-0342, ADR-0014, ADR-0022, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S05: a call
 Did:       WebRTC in Firefox to a peer on the host, sound both ways. `make call-smoke`.
 Surprise:  Firefox had no address of its own to offer: it asks for a netlink dump with one bit of a flag that is two (BUG-0338).

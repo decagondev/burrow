@@ -47,6 +47,11 @@ type Endpoint struct {
 	Attributes uint8 // bits 1:0: the transfer type
 	MaxPacket  uint16
 	Interval   uint8
+
+	// W60-S06, for isochronous endpoints
+	More        uint8  // more packets in the same microframe (high speed: 0 to 2)
+	Burst, Mult uint8  // from a USB 3 device's companion descriptor
+	Class       []byte // the class-specific endpoint descriptor, type byte first
 }
 
 // Transfer types (bmAttributes bits 1:0).
@@ -60,6 +65,10 @@ const (
 func (e Endpoint) In() bool    { return e.Address&0x80 != 0 }
 func (e Endpoint) Number() int { return int(e.Address & 0x0F) }
 func (e Endpoint) Type() int   { return int(e.Attributes & 3) }
+
+// Feedback says an isochronous endpoint carries the device's clock, not data
+// (USB 2.0 §9.6.6: usage type 1).
+func (e Endpoint) Feedback() bool { return e.Type() == XferIso && e.Attributes>>4&3 == 1 }
 
 // Interface is one interface (alternate setting 0) and its endpoints;
 // since W42-S01 also its class-specific descriptors (CDC's functional
@@ -88,6 +97,9 @@ func ParseConfig(b []byte) (Config, error) {
 		return Config{}, fmt.Errorf("usb: not a configuration descriptor")
 	}
 	c := Config{TotalLength: binary.LittleEndian.Uint16(b[2:]), Value: b[5]}
+	if c.TotalLength < configDescBytes { // BUG-0342: 0 crashed the kernel
+		return c, fmt.Errorf("usb: a configuration of %d bytes", c.TotalLength)
+	}
 	b = b[:min(len(b), int(c.TotalLength))]
 	var cur *Interface // the setting endpoints and class descriptors go to
 	for off := int(b[0]); off < len(b); {
@@ -101,7 +113,12 @@ func ParseConfig(b []byte) (Config, error) {
 			cur = c.addInterface(Interface{Number: d[2], AltSetting: d[3], Class: d[5], SubClass: d[6], Protocol: d[7]})
 		case d[1] == DescEndpoint && n >= 7 && cur != nil:
 			cur.Endpoints = append(cur.Endpoints, Endpoint{Address: d[2], Attributes: d[3],
-				MaxPacket: binary.LittleEndian.Uint16(d[4:]) & 0x7FF, Interval: d[6]})
+				MaxPacket: binary.LittleEndian.Uint16(d[4:]) & 0x7FF, More: d[5] >> 3 & 3, Interval: d[6]})
+		case d[1] == DescCompanion && n >= 6 && cur != nil && len(cur.Endpoints) > 0:
+			ep := &cur.Endpoints[len(cur.Endpoints)-1]
+			ep.Burst, ep.Mult = d[2]&0xF, d[3]&3
+		case d[1] == DescCSEndpoint && cur != nil && len(cur.Endpoints) > 0:
+			cur.Endpoints[len(cur.Endpoints)-1].Class = append([]byte(nil), d[1:]...)
 		case d[1] == DescCSInterface && cur != nil:
 			cur.Extra = append(cur.Extra, append([]byte(nil), d[1:]...))
 		}

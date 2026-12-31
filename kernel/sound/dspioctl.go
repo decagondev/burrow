@@ -72,7 +72,7 @@ func (h *handle) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error)
 	case SNDCTL_DSP_GETFMTS:
 		return put(AFMT_U8 | AFMT_S16_LE)
 	case SNDCTL_DSP_GETCAPS:
-		if h.mic == nil {
+		if !h.mic.present() {
 			return put(capTrigger)
 		}
 		return put(capTrigger | capDuplex)

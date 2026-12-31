@@ -60,6 +60,35 @@ func newMix(card Output) *Mix {
 		gain: [channels]float32{1, 1}, kick: make(chan struct{}, 1)}
 }
 
+// use has another card play from now on (W60-S06). What the old one had not
+// played yet is lost, and counts as heard; what the programs wrote and the
+// mixer has not taken is played by the new one.
+func (m *Mix) use(card Output) {
+	rate := card.SetRate(cardRate)
+	_, _, size := card.Space()
+	m.mu.Lock()
+	old := m.card
+	if old == card {
+		m.mu.Unlock()
+		return
+	}
+	m.card, m.given = card, 0
+	m.period = size / CardFrameBytes
+	m.acc = make([]float32, m.period*channels)
+	m.target, m.hungry = baseQueue, true
+	for s := range m.streams {
+		s.end = 0
+		if rate != m.rate {
+			s.retune(rate)
+		}
+		s.wake()
+	}
+	m.rate = rate
+	m.mu.Unlock()
+	old.Reset() // wakes who waits for it
+	m.wake()
+}
+
 // open is a new stream at OSS's rate.
 func (m *Mix) open() *stream {
 	m.mu.Lock()
@@ -90,8 +119,8 @@ func (m *Mix) wake() {
 
 func (m *Mix) run() {
 	for {
-		changed := m.card.Changed() // before the look, so nothing is missed
 		m.mu.Lock()
+		changed := m.card.Changed() // before the look, so nothing is missed
 		m.fill(time.Now())
 		m.mu.Unlock()
 		select {

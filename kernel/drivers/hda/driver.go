@@ -69,21 +69,18 @@ func (h *hdaDriver) Start(env *driver.Env) error {
 	if err != nil {
 		return err
 	}
-	rec, mic, heard := microphone(c, codec, DMAPage(env.DMAPage))
+	rec, heard := microphone(c, codec, DMAPage(env.DMAPage))
 	handler := func() bool {
 		played := s.Interrupt()
 		return rec.Interrupt() || played || vec.Kind != pci.INTx // a message is this controller's alone
 	}
 	pci.Serve(env, vec, "hdaudio", handler)
-	name, mix := "dsp", sound.NewMix(s)
-	if err := env.Dev.Register(name, sound.NewDSP(mix, mic), sound.DSPMode); err != nil {
-		name = "dsp1"
-		if err := env.Dev.Register(name, sound.NewDSP(mix, mic), sound.DSPMode); err != nil {
-			return err
-		}
+	var in sound.Input // nil, not a nil *Capture
+	if rec != nil {
+		in = rec
 	}
-	// its mixer beside it: /dev/mixer, or /dev/mixer1 with /dev/dsp1 (W49-S03)
-	if err := env.Dev.Register("mixer"+strings.TrimPrefix(name, "dsp"), sound.NewMixer("HDA", mix, mic), 0o666); err != nil {
+	name, err := sound.Install(env.Dev, "HDA", s, in) // dsp, or dsp1 beside an AC'97
+	if err != nil {
 		return err
 	}
 	detail := fmt.Sprintf("codec %d %08x, %s, %v", codec.CAd, codec.Vendor, codec.String(path), vec)
@@ -95,16 +92,16 @@ func (h *hdaDriver) Start(env *driver.Env) error {
 
 // microphone is the recording side on the codec that plays, and what it
 // hears; a codec with none leaves /dev/dsp to playing.
-func microphone(c *Controller, codec *Codec, page DMAPage) (*Capture, *sound.Mic, string) {
+func microphone(c *Controller, codec *Codec, page DMAPage) (*Capture, string) {
 	p, err := codec.InputPath()
 	if err != nil {
-		return nil, nil, "nothing: " + err.Error()
+		return nil, "nothing: " + err.Error()
 	}
 	rec, err := NewCapture(c, codec, p, page)
 	if err != nil {
-		return nil, nil, "nothing: " + err.Error()
+		return nil, "nothing: " + err.Error()
 	}
-	return rec, sound.NewMic(rec), codec.InputString(p)
+	return rec, codec.InputString(p)
 }
 
 // choose reads every codec and takes the first with an output path.

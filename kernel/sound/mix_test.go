@@ -256,8 +256,8 @@ func TestMixGoroutine(t *testing.T) {
 	}
 	h.Close()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	got := slices.DeleteFunc(slices.Clone(c.got), func(v int16) bool { return v == 0 })
+	c.mu.Unlock() // before the mixer's: the mixer takes the card's under its own
 	if !slices.Equal(got, want) {
 		t.Fatalf("the card got %d samples that are no silence, want %d", len(got), len(want))
 	}

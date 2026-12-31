@@ -43,11 +43,7 @@ func (d *ac97Driver) Start(env *driver.Env) error {
 		played, heard := card.Interrupt(), rec.Interrupt()
 		return played || heard
 	})
-	mix, mic := sound.NewMix(card), sound.NewMic(rec)
-	if err := env.Dev.Register("dsp", sound.NewDSP(mix, mic), sound.DSPMode); err != nil {
-		return err
-	}
-	if err := env.Dev.Register("mixer", sound.NewMixer("AC97", mix, mic), 0o666); err != nil { // W49-S03
+	if _, err := sound.Install(env.Dev, "AC97", card, rec); err != nil {
 		return err
 	}
 	vra := "fixed"

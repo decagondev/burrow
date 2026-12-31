@@ -53,6 +53,13 @@ func (s *stream) setRate(hz int) int {
 	return hz
 }
 
+// retune keeps what is queued for a card with another rate.
+func (s *stream) retune(card int) {
+	left := s.r.hist[s.r.back()*channels:]
+	s.r = newResampler(s.rate, card)
+	s.r.hist = append(s.r.hist, left...)
+}
+
 // speed is the program's rate.
 func (s *stream) speed() int { s.m.mu.Lock(); defer s.m.mu.Unlock(); return s.rate }
 

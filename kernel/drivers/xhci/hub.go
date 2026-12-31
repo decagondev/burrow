@@ -104,9 +104,14 @@ func (d *Device) release() {
 	for _, c := range kids {
 		c.release()
 	}
-	d.once.Do(func() { close(d.gone) })
+	last := false
+	d.once.Do(func() { close(d.gone); last = true })
 	if _, err := d.h.command(TRB{Control: cmdDisableSlot<<ctlTypeSh | uint32(d.Slot)<<ctlSlotSh}); err != nil && d.h.Warn != nil {
 		d.h.Warn("disable slot %d: %v", d.Slot, err)
 	}
 	le.PutUint64(d.h.dcbaa[8*d.Slot:], 0)
+	if last {
+		d.h.forgetIsos(d.Slot)
+		close(d.freed)
+	}
 }

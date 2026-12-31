@@ -28,7 +28,7 @@ func newFakeHC(t *testing.T) *fakeHC {
 	h := &Controller{r: regs, opBase: 0x20, rtBase: 0x1000, dbBase: 0x2000, waits: map[uint64]chan TRB{},
 		Warn: func(string, ...any) {}}
 	h.cmd = NewRing(page(0x10000), 0x10000, trbNoOp)
-	h.ev = NewEventRing(page(0x11000), 0x11000)
+	h.ev = NewEventRing(segment{page(0x11000), 0x11000})
 	d := &Device{h: h, Slot: 1, mps0: 64, data: page(0x13000), dataPA: 0x13000, gone: make(chan struct{})}
 	d.ep0 = NewRing(page(0x12000), 0x12000, trbNoOp)
 	f := &fakeHC{h: h, d: d, cmdBase: 0x10000, stop: make(chan struct{})}
@@ -56,7 +56,7 @@ func (f *fakeHC) run() {
 		for _, pa := range pas {
 			if pa >= f.cmdBase && pa < f.cmdBase+pageBytes {
 				answered[pa] = true
-				typ := int(le.Uint32(f.h.cmd.mem[pa-f.cmdBase+12:])>>ctlTypeSh) & 0x3F
+				typ := int(le.Uint32(f.h.cmd.segs[0].mem[pa-f.cmdBase+12:])>>ctlTypeSh) & 0x3F
 				f.mu.Lock()
 				f.commands = append(f.commands, typ)
 				f.mu.Unlock()
@@ -83,7 +83,7 @@ func TestBug0080SetupStageErrorIsSeen(t *testing.T) {
 	// Every try's Setup TRB (each try pushes setup, data, status): since
 	// BUG-0081 a lost setup is retried, so all of them fail here.
 	f.answer = func(pa uint64) (int, int, bool) {
-		return ccTransaction, 0, (pa-f.d.ep0.pa)/trbBytes%3 == 0
+		return ccTransaction, 0, (pa-f.d.ep0.base())/trbBytes%3 == 0
 	}
 	start := time.Now()
 	_, err := f.d.Control(getDescriptor8(), make([]byte, 8))
@@ -105,7 +105,7 @@ func TestBug0080SetupStageErrorIsSeen(t *testing.T) {
 func TestBug0080ControlStillWorks(t *testing.T) {
 	f := newFakeHC(t)
 	copy(f.d.data, []byte{18, 1, 0, 2, 0, 0, 0, 64})
-	data, status := f.d.ep0.pa+trbBytes, f.d.ep0.pa+2*trbBytes
+	data, status := f.d.ep0.base()+trbBytes, f.d.ep0.base()+2*trbBytes
 	f.answer = func(pa uint64) (int, int, bool) {
 		switch pa {
 		case data:
@@ -127,12 +127,12 @@ func TestBug0080ControlStillWorks(t *testing.T) {
 func TestBug0081LostSetupIsRetried(t *testing.T) {
 	f := newFakeHC(t)
 	copy(f.d.data, []byte{18, 1, 0, 2, 0, 0, 0, 64})
-	first := f.d.ep0.pa // the first try's Setup TRB
+	first := f.d.ep0.base() // the first try's Setup TRB
 	f.answer = func(pa uint64) (int, int, bool) {
 		if pa == first {
 			return ccTransaction, 0, true
 		}
-		switch (pa - f.d.ep0.pa) / trbBytes % 3 { // later tries: setup, data, status
+		switch (pa - f.d.ep0.base()) / trbBytes % 3 { // later tries: setup, data, status
 		case 1:
 			return ccShortPacket, 0, true
 		case 2:
@@ -152,7 +152,7 @@ func TestBug0081StallIsNotRetried(t *testing.T) {
 	f := newFakeHC(t)
 	tries := 0
 	f.answer = func(pa uint64) (int, int, bool) {
-		if (pa-f.d.ep0.pa)/trbBytes%3 == 1 { // a data stage
+		if (pa-f.d.ep0.base())/trbBytes%3 == 1 { // a data stage
 			tries++
 			return ccStall, 0, true
 		}

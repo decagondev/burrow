@@ -31,9 +31,14 @@ type Controller struct {
 
 	wmu      sync.Mutex
 	waits    map[uint64]chan TRB
-	PortHint chan int // ports whose status changed (hot plug), never blocking the handler
+	isos     map[int]*isoPipe // by slot and endpoint (isoKey)
+	spare    []segment        // pages closed isochronous pipes gave back
+	PortHint chan int         // ports whose status changed (hot plug), never blocking the handler
 	Warn     func(format string, a ...any)
 }
+
+// eventPages is the event ring's size, where the controller takes so many.
+const eventPages = 4
 
 var errTimeout = errors.New("xhci: timed out")
 
@@ -142,19 +147,22 @@ func (h *Controller) setup() error {
 	}
 	h.cmd = NewRing(cmd, cmdPA, cmdNoOp)
 	h.setOp64(opCRCR, cmdPA|crcrRCS)
-	ev, evPA, err := h.page()
-	if err != nil {
-		return err
+	var evs []segment
+	for range min(eventPages, 1<<(p2>>4&0xF)) {
+		mem, pa, err := h.page()
+		if err != nil {
+			return err
+		}
+		evs = append(evs, segment{mem[:pageBytes], pa})
 	}
 	erst, erstPA, err := h.page()
 	if err != nil {
 		return err
 	}
-	h.ev = NewEventRing(ev, evPA)
-	le.PutUint64(erst[0:], evPA)
-	le.PutUint32(erst[8:], ringTRBs)
-	h.r.W32(h.rtBase+irERSTSZ, 1)
-	h.setRT64(irERDP, evPA)
+	h.ev = NewEventRing(evs...)
+	h.ev.table(erst)
+	h.r.W32(h.rtBase+irERSTSZ, uint32(len(evs)))
+	h.setRT64(irERDP, h.ev.DequeuePA())
 	h.setRT64(irERSTBA, erstPA)
 	h.r.W32(h.rtBase+irIMOD, 0)
 	h.r.W32(h.rtBase+irIMAN, imanIP|imanIE)
@@ -213,6 +221,9 @@ func (h *Controller) drain() {
 func (h *Controller) dispatch(t TRB) {
 	switch t.typ() {
 	case evCommand, evTransfer:
+		if t.typ() == evTransfer && h.isoEvent(t) {
+			return
+		}
 		h.wmu.Lock()
 		ch := h.waits[t.Param]
 		delete(h.waits, t.Param)

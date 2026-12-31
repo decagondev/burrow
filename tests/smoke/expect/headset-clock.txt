@@ -1,0 +1,4 @@
+# make headset-smoke (W60-S06; keys tests/smoke/keys/headset-clock.keys).
+# Append-only.
+interface 0: audio, plays 48000 Hz, 2 channels, 32 bits, its own clock
+tone: 440 Hz ok

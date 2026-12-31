@@ -29,3 +29,6 @@ Option 3 (`kernel/sound`).
 - The kernel does floating-point work for each period with sound in it, and none without.
 - A sound is heard up to the program's own buffer plus the card's queue later. `SNDCTL_DSP_GETODELAY` says how much, both together.
 - A recording side, a USB headset and changing cards while playing (W60-S04, S06) attach to the same mixer.
+
+## Later
+- **W60-S06: which card.** A *desk* (`kernel/sound/desk.go`) stands between `/dev/dsp` and the cards. The mixer and the microphone keep their streams and listeners and are given another card: the one plugged in last plays, a headset's microphone comes before a webcam's, and the built-in card is what they go back to. A daemon that asks the user would be Linux's way; here plugging something in is the answer. With no built-in card a silent one keeps programs going when the headset is pulled out.

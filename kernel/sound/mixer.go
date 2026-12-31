@@ -82,7 +82,7 @@ func (m *Mixer) mask() uint32 { return 1<<soundMixerVolume | 1<<soundMixerPCM | 
 
 // sources is what there is to record from.
 func (m *Mixer) sources() uint32 {
-	if m.mic == nil {
+	if !m.mic.present() {
 		return 0
 	}
 	return 1 << soundMixerMic

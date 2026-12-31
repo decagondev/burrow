@@ -26,6 +26,7 @@ type Input interface {
 type Mic struct {
 	mu     sync.Mutex // the ears and their buffers
 	in     Input
+	absent bool // no microphone: in is silence for who was listening when it went
 	rate   int
 	ears   map[*ear]struct{}
 	level  [channels]float32 // /dev/mixer's
@@ -63,6 +64,9 @@ type ear struct {
 func (m *Mic) listen(rate, most int, poke func()) (*ear, error) {
 	m.starts.Lock()
 	defer m.starts.Unlock()
+	if m.absent {
+		return nil, syscall.EINVAL
+	}
 	if len(m.ears) == 0 {
 		hz, err := m.in.Start(m.heard)
 		if err != nil {
@@ -75,6 +79,54 @@ func (m *Mic) listen(rate, most int, poke func()) (*ear, error) {
 	e := &ear{m: m, rate: rate, poke: poke, r: newResampler(m.rate, rate), most: most, changed: make(chan struct{})}
 	m.ears[e] = struct{}{}
 	return e, nil
+}
+
+// use has another card record from now on, or none (nil): who is listening
+// hears that one, or silence (W60-S06).
+func (m *Mic) use(in Input) {
+	m.starts.Lock()
+	defer m.starts.Unlock()
+	m.mu.Lock()
+	old, on := m.in, len(m.ears) > 0
+	m.mu.Unlock()
+	if in == old {
+		return
+	}
+	if on {
+		old.Stop()
+	}
+	absent := in == nil
+	if absent {
+		in = newQuiet()
+	}
+	var hz int
+	if on {
+		var err error
+		if hz, err = in.Start(m.heard); err != nil { // silence, not an error in the middle of a call
+			q := newQuiet()
+			hz, _ = q.Start(m.heard)
+			in = q
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.in, m.absent = in, absent
+	if on && hz != m.rate {
+		m.rate = hz
+		for e := range m.ears {
+			e.r = newResampler(hz, e.rate)
+		}
+	}
+}
+
+// present says whether there is a microphone.
+func (m *Mic) present() bool {
+	if m == nil {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.absent
 }
 
 // close ends the ear, and the card's recording with the last one.

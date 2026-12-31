@@ -31,6 +31,7 @@ type Device struct {
 
 	place place         // where it is: root port, route, TT (W28-S02)
 	gone  chan struct{} // closed when the device is detached
+	freed chan struct{} // closed when its slot is given back: nothing of it is on the bus
 	once  sync.Once
 
 	cmu      sync.Mutex // children
@@ -48,6 +49,7 @@ type Device struct {
 	dataPA  uint64
 	mps0    int
 	lastDCI int
+	isoSet  uint32 // isochronous endpoints that were configured (bit: DCI)
 }
 
 // controlRetries are the pauses before each retry of a control transfer

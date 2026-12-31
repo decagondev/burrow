@@ -40,7 +40,13 @@ func (c *fakeCard) Write(p []byte) (int, error) {
 func (c *fakeCard) Space() (int, int, int) { return 31, 31, fakePeriod * CardFrameBytes }
 func (c *fakeCard) Delay() int             { c.mu.Lock(); defer c.mu.Unlock(); return c.ahead }
 func (c *fakeCard) Drain()                 {}
-func (c *fakeCard) Reset()                 {}
+func (c *fakeCard) Reset() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ahead = 0
+	close(c.changed)
+	c.changed = make(chan struct{})
+}
 func (c *fakeCard) Changed() <-chan struct{} {
 	c.mu.Lock()
 	defer c.mu.Unlock()

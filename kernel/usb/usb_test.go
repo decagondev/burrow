@@ -180,3 +180,12 @@ func TestBindKeyboard(t *testing.T) {
 		t.Fatalf("requests %+v", f.requests)
 	}
 }
+
+// BUG-0342: a device that says its configuration has no bytes is refused.
+func TestBUG0342ConfigurationOfNoBytes(t *testing.T) {
+	for total := range byte(configDescBytes) {
+		if _, err := ParseConfig([]byte{9, 2, total, 0, 1, 1, 0, 0x80, 50}); err == nil {
+			t.Errorf("wTotalLength %d is taken", total)
+		}
+	}
+}

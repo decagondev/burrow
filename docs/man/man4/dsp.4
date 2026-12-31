@@ -16,6 +16,12 @@ Unless it says otherwise that is one channel of 8-bit samples, 8000 a second.
 A second sound card is
 .Pa /dev/dsp1 .
 .Pp
+A USB headset, speaker or microphone takes over from the built-in card
+while it is plugged in, and programs that are playing or listening go on
+with it.
+When it is pulled out they go back to the built-in card.
+A headset's microphone is taken before a webcam's.
+.Pp
 Any number of programs can have it open at once.
 Each has its own format and speed, and all are heard together.
 .Xr write 2

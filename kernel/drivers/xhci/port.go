@@ -151,7 +151,7 @@ func (h *Controller) newDevice(slot int, p place, speed usb.Speed) (*Device, err
 		return nil, fmt.Errorf("slot %d out of range", slot)
 	}
 	d := &Device{h: h, Slot: slot, Port: p.rootPort, Speed: speed, lastDCI: 1, mps0: defaultMaxPacket0(speed),
-		place: p, gone: make(chan struct{}), children: map[int]*Device{}}
+		place: p, gone: make(chan struct{}), freed: make(chan struct{}), children: map[int]*Device{}}
 	var outPA, ringPA uint64
 	var err error
 	var ring []byte
@@ -177,7 +177,7 @@ func (d *Device) address() error {
 	l := d.h.ctx
 	l.inputControl(d.in, 1<<0|1<<1)
 	l.slotContext(d.in, d.slotInfo())
-	l.endpointContext(d.in, 1, epControl, d.mps0, 0, d.ep0.pa)
+	l.endpointContext(d.in, 1, epControl, d.mps0, 0, d.ep0.base())
 	_, err := d.h.command(TRB{Param: d.inPA, Control: cmdAddress<<ctlTypeSh | uint32(d.Slot)<<ctlSlotSh})
 	if err != nil {
 		return fmt.Errorf("address device: %w", err)
@@ -190,7 +190,7 @@ func (d *Device) address() error {
 func (d *Device) setMaxPacket0(m int) error {
 	l := d.h.ctx
 	l.inputControl(d.in, 1<<1)
-	l.endpointContext(d.in, 1, epControl, m, 0, d.ep0.pa)
+	l.endpointContext(d.in, 1, epControl, m, 0, d.ep0.base())
 	if _, err := d.h.command(TRB{Param: d.inPA, Control: cmdEvaluate<<ctlTypeSh | uint32(d.Slot)<<ctlSlotSh}); err != nil {
 		return fmt.Errorf("endpoint 0 packet size %d: %w", m, err)
 	}

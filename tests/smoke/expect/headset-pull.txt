@@ -1,0 +1,7 @@
+# make headset-smoke (W60-S06; keys tests/smoke/keys/headset-pull.keys).
+# Append-only.
+interface 0: audio, plays 48000 Hz, 2 channels, 16 bits
+/dev/dsp: the USB sound device is gone
+tone: 440 Hz ok
+interface 0: audio, plays 48000 Hz, 2 channels, 16 bits
+tone: 660 Hz ok

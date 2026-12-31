@@ -54,9 +54,10 @@ Design:
 
   The microphone's 523 Hz is heard at the far end, and the far end's 700 Hz in the recording of Burrow's card. On four CPUs the call takes about half of what they have.
 
-### [ ] W60-S06 USB headsets (E58.F02)
+### [x] W60-S06 USB headsets (E58.F02)
 - **What:** isochronous transfers in `drivers/xhci`; the USB audio class, 1.0 and 2.0 (`kernel/usb/audio*.go`): descriptors, rates, playback with the device's clock followed, capture, mute and level; the headset takes over `/dev/dsp` while it is there.
 - **Proof:** host tests on real headsets' descriptors; `make headset-smoke`: QEMU's `usb-audio` plays a tone; a headset written for `usb-redir` (`tests/smoke/usbredir/`) plays and records; pulled out in mid-tone, the sound goes on from the built-in card.
+- **Done:** 2026-12-31. `kernel/drivers/xhci/iso.go`: isochronous endpoints with groups of packets and an event ring of four pages. `kernel/usb/audio*.go`: descriptors of class 1.0 and 2.0, the best setting and rate chosen, mutes opened and levels set, the device's clock followed by its feedback endpoint, silence sent when nothing plays, the endpoint closed after two seconds of that. `kernel/sound/desk.go`: what is plugged in takes over from the built-in card and gives back. Host tests on four real devices' descriptors (published `lsusb -v`, `scripts/lsusb2desc.py`), one of which found BUG-0342 by fuzzing. `make headset-smoke` on 4 CPUs and on 1: QEMU's `usb-audio` pulled out in mid-tone, the rest from the AC'97; a Razer headset's descriptors at full speed, playing 440 Hz while it records 523; a Khadas Tone2's at high speed with a clock 0.2 % fast, given 48.09 frames a millisecond and no gap. No real headset has been tried yet.
 
 ### [ ] W60-S07 Webcams (E58.F03)
 - **What:** the USB video class (`kernel/usb/video*.go`): probe and commit, frames put together from isochronous and bulk packets, MJPEG and YUYV; V4L2's `/dev/video0` (`kernel/v4l2`).

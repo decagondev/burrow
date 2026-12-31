@@ -61,7 +61,7 @@ func TestRingKeepsTransferDescriptorsWhole(t *testing.T) {
 
 func TestEventRing(t *testing.T) {
 	mem := make([]byte, pageBytes)
-	e := NewEventRing(mem, ringPA)
+	e := NewEventRing(segment{mem, ringPA})
 	if _, ok := e.Next(); ok {
 		t.Fatal("an event in an empty ring")
 	}

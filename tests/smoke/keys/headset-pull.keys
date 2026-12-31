@@ -1,0 +1,19 @@
+# make headset-smoke (W60-S06): QEMU's usb-audio pulled out in mid-tone; the
+# AC'97 plays the rest. Plugged in again, it is the card once more.
+wait audio, plays 48000 Hz
+wait burrow>
+type run /bin/tone 440 5000
+key ret
+sleep 2.5
+monitor device_del usbsnd
+wait the USB sound device is gone
+wait tone: 440 Hz ok
+wait burrow>
+monitor device_add usb-audio,id=usbsnd2,audiodev=snd2,bus=xhci.0,port=2
+wait port 6: full-speed
+type run /bin/tone 660 1500
+key ret
+wait tone: 660 Hz ok
+wait burrow>
+type poweroff
+key ret

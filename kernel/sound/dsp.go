@@ -34,7 +34,7 @@ type Output interface {
 	Space() (free, total, size int)   // free and total buffers, bytes in one
 	Delay() int                       // bytes written and not yet played
 	Drain()                           // returns when everything written has played
-	Reset()                           // drops what is queued
+	Reset()                           // drops what is queued, and Changed is closed
 	Changed() <-chan struct{}         // closed when space frees up
 }
 

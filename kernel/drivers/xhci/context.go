@@ -9,6 +9,8 @@ import "burrow/kernel/usb"
 
 // Endpoint types in an endpoint context (spec Table 6-9).
 const (
+	epIsochOut     = 1
+	epIsochIn      = 5
 	epControl      = 4
 	epBulkOut      = 2
 	epBulkIn       = 6
@@ -84,6 +86,41 @@ func (l layout) endpointContext(page []byte, d, typ, maxPacket, interval int, ri
 		avg = maxPacket
 	}
 	le.PutUint32(e[16:], uint32(avg)|uint32(maxPacket)<<16) // max ESIT payload: one packet
+}
+
+// isochContext writes the context of an isochronous endpoint (W60-S06): no
+// retries, and what it may send in one interval, which the controller keeps
+// free on the bus for it.
+func (l layout) isochContext(page []byte, d int, s usb.Speed, ep usb.Endpoint, ring uint64) {
+	typ, exp := epIsochOut, min(max(int(ep.Interval), 1), 16)-1
+	if ep.In() {
+		typ = epIsochIn
+	}
+	if s == usb.SpeedFull {
+		exp = min(exp+3, 10) // in frames, not microframes
+	}
+	burst, mult := int(ep.More), 0
+	if s == usb.SpeedSuper {
+		burst, mult = int(ep.Burst), int(ep.Mult)
+	}
+	esit := isoBytes(s, ep)
+	e := l.in(page, 1+d)
+	clear(e)
+	le.PutUint32(e[0:], uint32(mult)<<8|uint32(exp)<<16)
+	le.PutUint32(e[4:], uint32(typ)<<3|uint32(burst)<<8|uint32(ep.MaxPacket)<<16)
+	le.PutUint64(e[8:], ring|1)
+	le.PutUint32(e[16:], uint32(esit)|uint32(esit)<<16)
+}
+
+// isoBytes is the most an isochronous endpoint moves in one interval.
+func isoBytes(s usb.Speed, ep usb.Endpoint) int {
+	switch s {
+	case usb.SpeedSuper:
+		return int(ep.MaxPacket) * (int(ep.Burst) + 1) * (int(ep.Mult) + 1)
+	case usb.SpeedHigh:
+		return int(ep.MaxPacket) * (int(ep.More) + 1)
+	}
+	return int(ep.MaxPacket)
 }
 
 // inputControl sets which contexts a command adds (bit i: entry i).

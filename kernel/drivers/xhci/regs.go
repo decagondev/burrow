@@ -5,8 +5,8 @@
 // where it has it), and run. Each connected root-hub port is reset, its
 // device given a slot and an address, its descriptors read, and the device
 // handed to package usb as a usb.Device: control transfers on endpoint 0,
-// pipes on the others. Only what HID and storage need: no isochronous
-// endpoints, no streams, no external hubs (WAVE-27's scope). Every ring,
+// pipes on the others, isochronous ones too since W60-S06 (iso.go), and
+// hubs since W28-S02; no streams. Every ring,
 // context and buffer the controller touches is a DMA page (PIT-44), never
 // Go heap. eXtensible Host Controller Interface 1.2 (the "spec" below).
 // Docs: docs/04-plan/waves/WAVE-27-real-pc.md (S03), ADR-0014.
