@@ -88,7 +88,7 @@ func initMain(args []string) int {
 	if s.Process == nil { // start refuses such a container; this is never reached
 		return 1
 	}
-	err = finish(s.Process, filter) // start reads EOF when execve closes conn
+	err = finish(s.Process, filter, keepGroups(s)) // start reads EOF when execve closes conn
 	conn.c.Write([]byte(err.Error()))
 	fmt.Fprintln(os.Stderr, "burrow-oci:", err)
 	return 127

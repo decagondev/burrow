@@ -1,9 +1,10 @@
 // Package ac97 drives an Intel AC'97 audio controller (QEMU's -device AC97,
 // PCI 8086:2415; W22-S02): the codec through the mixer's registers (NAM,
-// I/O BAR 0) and playback through the bus master's PCM-out channel (NABM,
-// I/O BAR 1), a ring of 32 buffers in DMA pages described by a buffer
-// descriptor list. It is sound.Output for /dev/dsp. It never records, and
-// touches the card only through Ports.
+// I/O BAR 0), playback through the bus master's PCM-out channel (NABM,
+// I/O BAR 1) and recording through its PCM-in channel (W60-S04), each a
+// ring of 32 buffers in DMA pages described by a buffer descriptor list.
+// They are sound.Output and sound.Input for /dev/dsp. It touches the card
+// only through Ports.
 // Reference: Intel 82801AA (ICH) datasheet, the AC'97 2.3 codec spec;
 // docs/04-plan/waves/WAVE-22-sound-tablet.md.
 package ac97
@@ -17,16 +18,30 @@ const (
 	// Mixer (NAM) registers, 16-bit.
 	namReset     = 0x00
 	namMaster    = 0x02 // bit 15 mute, then attenuation per channel (0 = loudest)
+	namMic       = 0x0E // bit 15 mute, bit 6 20 dB more, gain 4:0 (8 = 0 dB)
 	namPCMOut    = 0x18
+	namRecSelect = 0x1A // what the ADC hears, a side a byte
+	namRecGain   = 0x1C // bit 15 mute, 1.5 dB a step
 	namExtID     = 0x28 // bit 0: variable rate audio (VRA)
 	namExtCtrl   = 0x2A // bit 0: VRA on
 	namFrontRate = 0x2C // PCM front DAC rate, Hz
+	namADCRate   = 0x32 // PCM ADC rate, Hz
+	recMic       = 0
+	recGain      = 0x0808 // 12 dB, unmuted; QEMU takes 0 for silence, not for 0 dB
+	micZeroDB    = 8
+	micBoost     = 1 << 6 // a microphone's few millivolts want it
 
 	extVRA        = 1 << 0
 	volumeMax     = 0x0000
 	volumePCMGain = 0x0808 // PCM out at -12 dB, so a full-scale tone does not clip
 
 	// Bus master (NABM): the PCM-out channel's box, then the global registers.
+	// The PCM-in channel's is the same, at 0.
+	piBDBAR = 0x00
+	piCIV   = 0x04
+	piLVI   = 0x05
+	piSR    = 0x06
+	piCR    = 0x0B
 	poBDBAR = 0x10 // 32-bit: physical address of the descriptor list
 	poCIV   = 0x14 // 8-bit: the buffer playing
 	poLVI   = 0x15 // 8-bit: the last valid buffer

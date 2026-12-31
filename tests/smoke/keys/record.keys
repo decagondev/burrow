@@ -1,0 +1,17 @@
+# make record-smoke (W60-S04): the host's 523 Hz recorded three ways; the
+# expect file has what rec must have heard.
+wait burrow>
+type run /bin/rec /tmp/a.wav 2
+key ret
+wait rec: 2.0 s
+wait burrow>
+type run /bin/rec /tmp/b.wav 1 16000 1
+key ret
+wait rec: 1.0 s at 16000
+wait burrow>
+type run /bin/tone rec
+key ret
+wait rec: 1.0 s at 48000
+wait burrow>
+type poweroff
+key ret

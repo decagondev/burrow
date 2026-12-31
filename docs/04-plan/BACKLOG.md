@@ -532,7 +532,7 @@ The ten epics E58-E67 below were added together too (the user, 2026-12-13: "add 
 
 Why: three backlog items wait on capture (sound in screen recordings, E38; the microphone over RDP, E44; calls), and a headset or webcam is everyday hardware.
 
-- [ ] E58.F01 (W60-S04) As a user, I want OSS's `/dev/dsp` read side on the AC'97 and HD Audio cards (an input pin, a capture stream, `SNDCTL_DSP_*` for recording), checked by recording QEMU's audio input (a WAV the host feeds) and comparing it, so that a microphone works.
+- [x] E58.F01 (W60-S04) As a user, I want OSS's `/dev/dsp` read side on the AC'97 and HD Audio cards (an input pin, a capture stream, `SNDCTL_DSP_*` for recording), checked by recording QEMU's audio input (a WAV the host feeds) and comparing it, so that a microphone works.
 - [ ] E58.F02 (W60-S06) As a user, I want the USB audio class (UAC1 and UAC2: isochronous transfers on the xHCI, a headset's playback and capture as another `/dev/dsp`), so that USB headsets work.
 - [ ] E58.F03 (W60-S07) As a user, I want UVC webcams as V4L2's `/dev/video0` (formats, `mmap`'d buffers, `VIDIOC_*`; MJPEG and YUYV), shown by `mpv av://v4l2:` (E51) or a small viewer, so that a camera works.
 

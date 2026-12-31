@@ -84,27 +84,9 @@ func NewStream(c *Controller, codec *Codec, path Path, page DMAPage) (*Stream, e
 	return s, nil
 }
 
-// resetLocked stops the stream and resets its descriptor, then writes it
-// again (a reset clears it): the BDL, its length and last index, the
-// format and the tag, with completion interrupts on. RUN is cleared with
-// the stream number kept: the controller tells the codecs that stream
-// number stopped (QEMU's takes it from the value written, and a codec
-// never told goes on thinking its stream runs).
+// resetLocked stops the stream and silences its pages.
 func (s *Stream) resetLocked() {
-	r := s.c.r
-	r.W32(s.base+sdCTL, r.R32(s.base+sdCTL)&^ctlRUN&0xFFFFFF)
-	waitFor(resetWait, func() bool { return r.R32(s.base+sdCTL)&ctlRUN == 0 })
-	r.W32(s.base+sdCTL, ctlSRST)
-	waitFor(resetWait, func() bool { return r.R32(s.base+sdCTL)&ctlSRST != 0 })
-	r.W32(s.base+sdCTL, 0)
-	waitFor(resetWait, func() bool { return r.R32(s.base+sdCTL)&ctlSRST == 0 })
-	r.W32(s.base+sdBDPL, uint32(s.bdlPA))
-	r.W32(s.base+sdBDPU, uint32(s.bdlPA>>32))
-	r.W32(s.base+sdCBL, Buffers*BufferBytes)
-	r.W16(s.base+sdLVI, Buffers-1)
-	r.W16(s.base+sdFMT, s.format)
-	r.W32(s.base+sdCTL, streamTag<<ctlStrmSh|ctlIOCE)
-	r.W8(s.base+sdSTS, stsBCIS|stsErrors)
+	s.c.resetStream(s.base, s.bdlPA, s.format, streamTag)
 	for _, b := range s.bufs {
 		clear(b)
 	}

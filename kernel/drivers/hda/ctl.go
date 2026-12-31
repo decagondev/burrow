@@ -165,6 +165,29 @@ func (c *Controller) OutputBase(i int) uint32 {
 // OutputIndex is output stream i's bit in INTCTL and INTSTS.
 func (c *Controller) OutputIndex(i int) int { return c.iss + i }
 
+// resetStream stops the stream whose descriptor is at base and resets it,
+// then writes it again (a reset clears it): the BDL, its length and last
+// index, the format and the tag, with completion interrupts on. RUN is
+// cleared with the stream number kept: the controller tells the codecs that
+// stream number stopped (QEMU's takes it from the value written, and a
+// codec never told goes on thinking its stream runs).
+func (c *Controller) resetStream(base uint32, bdlPA uint64, format uint16, tag uint32) {
+	r := c.r
+	r.W32(base+sdCTL, r.R32(base+sdCTL)&^ctlRUN&0xFFFFFF)
+	waitFor(resetWait, func() bool { return r.R32(base+sdCTL)&ctlRUN == 0 })
+	r.W32(base+sdCTL, ctlSRST)
+	waitFor(resetWait, func() bool { return r.R32(base+sdCTL)&ctlSRST != 0 })
+	r.W32(base+sdCTL, 0)
+	waitFor(resetWait, func() bool { return r.R32(base+sdCTL)&ctlSRST == 0 })
+	r.W32(base+sdBDPL, uint32(bdlPA))
+	r.W32(base+sdBDPU, uint32(bdlPA>>32))
+	r.W32(base+sdCBL, Buffers*BufferBytes)
+	r.W16(base+sdLVI, Buffers-1)
+	r.W16(base+sdFMT, format)
+	r.W32(base+sdCTL, tag<<ctlStrmSh|ctlIOCE)
+	r.W8(base+sdSTS, stsBCIS|stsErrors)
+}
+
 func waitFor(d time.Duration, ok func() bool) bool {
 	for end := time.Now().Add(d); ; time.Sleep(50 * time.Microsecond) {
 		if ok() {

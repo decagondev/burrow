@@ -1,0 +1,31 @@
+.\" rec.1 - written for Burrow.
+.Dd December 31, 2026
+.Dt REC 1
+.Os
+.Sh NAME
+.Nm rec
+.Nd record from the microphone
+.Sh SYNOPSIS
+.Nm
+.Ar file
+.Ar seconds
+.Op Ar hz Op Ar channels
+.Sh DESCRIPTION
+.Nm
+records that many seconds into
+.Ar file ,
+a WAV file of 16-bit samples: 48000 a second and two channels, unless told
+otherwise.
+.Pp
+Then it says how loud the loudest sample was, of 32767, and roughly what
+pitch it heard.
+A peak near 0 means that nothing reached the microphone.
+.Sh EXAMPLES
+Three seconds, as a telephone would have them:
+.Pp
+.Dl rec /tmp/me.wav 3 8000 1
+.Sh SEE ALSO
+.Xr dsp 4
+.Sh BUGS
+It needs root or the group
+.Li audio .

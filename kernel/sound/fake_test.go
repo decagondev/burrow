@@ -88,7 +88,7 @@ func (c *fakeCard) playing(t *testing.T) {
 // opened is a handle on m with these settings.
 func opened(t *testing.T, m *Mix, format, ch, rate int) *handle {
 	t.Helper()
-	dev, err := NewDSP(m).Open()
+	dev, err := NewDSP(m, nil).Open()
 	if err != nil {
 		t.Fatal(err)
 	}

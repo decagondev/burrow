@@ -4,7 +4,8 @@
 // /dev/mixer opens and answers SOUND_MIXER_READ_DEVMASK. The levels are
 // the mix's (W60-S02, ADR-0022): volume times PCM, each squared, so that
 // half way sounds about half as loud. Any number of openers share them.
-// Never touches the card.
+// A card that records has a microphone level as well (W60-S04), squared too,
+// and is always listening to that one source. Never touches the card.
 // Docs: docs/04-plan/waves/WAVE-49-rdp.md (S03), BUG-0215.
 package sound
 
@@ -20,12 +21,14 @@ import (
 const (
 	soundMixerVolume = 0
 	soundMixerPCM    = 4
+	soundMixerMic    = 7
 
 	SOUND_MIXER_READ_DEVMASK    = 0x80044dfe
 	SOUND_MIXER_READ_STEREODEVS = 0x80044dfb
 	SOUND_MIXER_READ_RECMASK    = 0x80044dfd
 	SOUND_MIXER_READ_CAPS       = 0x80044dfc
 	SOUND_MIXER_READ_RECSRC     = 0x80044dff
+	SOUND_MIXER_WRITE_RECSRC    = 0xc0044dff
 	SOUND_MIXER_INFO            = 0x805c4d65 // struct mixer_info, 92 bytes
 	OSS_GETVERSION              = 0x80044d76
 
@@ -41,17 +44,22 @@ func mixerWrite(ch int) uint64 { return 0xc0044d00 | uint64(ch) }
 type Mixer struct {
 	name     string
 	mix      *Mix
+	mic      *Mic // nil: the card only plays
 	mu       sync.Mutex
 	levels   map[int]uint32 // left | right<<8, each 0..100
 	modified int32
 }
 
-// NewMixer makes the mixer device of mix; name is the card's (mixer_info's name).
-func NewMixer(name string, mix *Mix) *Mixer {
-	return &Mixer{name: name, mix: mix, levels: map[int]uint32{
+// NewMixer makes the mixer device of mix and mic; name is the card's (mixer_info's name).
+func NewMixer(name string, mix *Mix, mic *Mic) *Mixer {
+	m := &Mixer{name: name, mix: mix, mic: mic, levels: map[int]uint32{
 		soundMixerVolume: fullLevel | fullLevel<<8,
 		soundMixerPCM:    fullLevel | fullLevel<<8,
 	}}
+	if mic != nil {
+		m.levels[soundMixerMic] = fullLevel | fullLevel<<8
+	}
+	return m
 }
 
 func (m *Mixer) Read([]byte) (int, error)  { return 0, io.EOF }
@@ -64,7 +72,21 @@ func (m *Mixer) gain(side int) float32 {
 	return v * v * p * p
 }
 
-func (m *Mixer) mask() uint32 { return 1<<soundMixerVolume | 1<<soundMixerPCM }
+// hears is how loud one side of the microphone is.
+func (m *Mixer) hears(side int) float32 {
+	v := float32(m.levels[soundMixerMic]>>side&0xff) / fullLevel
+	return v * v
+}
+
+func (m *Mixer) mask() uint32 { return 1<<soundMixerVolume | 1<<soundMixerPCM | m.sources() }
+
+// sources is what there is to record from.
+func (m *Mixer) sources() uint32 {
+	if m.mic == nil {
+		return 0
+	}
+	return 1 << soundMixerMic
+}
 
 // Ioctl answers the mixer's requests (proc.Ioctler).
 func (m *Mixer) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error) (int64, error) {
@@ -78,7 +100,9 @@ func (m *Mixer) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error) 
 	switch req {
 	case SOUND_MIXER_READ_DEVMASK, SOUND_MIXER_READ_STEREODEVS:
 		return putInt(m.mask())
-	case SOUND_MIXER_READ_RECMASK, SOUND_MIXER_READ_CAPS, SOUND_MIXER_READ_RECSRC:
+	case SOUND_MIXER_READ_RECMASK, SOUND_MIXER_READ_RECSRC, SOUND_MIXER_WRITE_RECSRC:
+		return putInt(m.sources()) // the one there is, whatever was asked for
+	case SOUND_MIXER_READ_CAPS:
 		return putInt(0)
 	case OSS_GETVERSION:
 		return putInt(ossVersion)
@@ -102,6 +126,9 @@ func (m *Mixer) Ioctl(req, arg uint64, in, out func(va uint64, b []byte) error) 
 		m.levels[ch] = min(v&0xff, fullLevel) | min(v>>8&0xff, fullLevel)<<8
 		m.modified++
 		m.mix.setLevel(m.gain(0), m.gain(8))
+		if m.mic != nil {
+			m.mic.setLevel(m.hears(0), m.hears(8))
+		}
 	}
 	return putInt(m.levels[ch])
 }

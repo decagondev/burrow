@@ -74,3 +74,36 @@ func TestLateBesideAnother(t *testing.T) {
 		t.Errorf("played %d periods of 100", len(v)/fakePeriod)
 	}
 }
+
+// BUG-0335: a program that goes by GETOPTR writes no further ahead of what
+// was heard than its own buffer, here 43 ms (Firefox's through ALSA). A
+// cushion larger than that never came, and every gap lasted until the mixer
+// had waited long enough: on one CPU a fifth of the sound was left.
+func TestBUG0335CushionFitsTheProgramsBuffer(t *testing.T) {
+	c := newCard()
+	m := newMix(c)
+	h := opened(t, m, AFMT_S16_LE, 2, 48000)
+	ioctlInt(t, h, SNDCTL_DSP_SETFRAGMENT, 4<<16|11) // 4 of 512 frames
+	const ring = 2048
+	now := time.Now()
+	for tick := range 300 {
+		h.optr()
+		if tick%50 < 45 { // late by five periods, twice a second
+			_, left := h.s.played()
+			h.WriteNow(pcm(slices.Repeat([]int16{5000}, 2*max(0, ring-left))))
+		}
+		m.fill(now)
+		c.play(fakePeriod)
+		now = now.Add(10 * time.Millisecond)
+	}
+	silent := 0
+	for _, v := range c.left() {
+		if v == 0 {
+			silent++
+		}
+	}
+	// six times late, five periods each: a few more until it has its cushion
+	if most := 6 * 5 * fakePeriod; silent > most {
+		t.Errorf("%d periods silent in 300, want at most %d", silent/fakePeriod, most/fakePeriod)
+	}
+}

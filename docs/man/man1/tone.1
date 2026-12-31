@@ -1,0 +1,35 @@
+.\" tone.1 - written for Burrow.
+.Dd December 31, 2026
+.Dt TONE 1
+.Os
+.Sh NAME
+.Nm tone
+.Nd play a test tone
+.Sh SYNOPSIS
+.Nm
+.Op Ar hz ms
+.Nm
+.Cm two | rec
+.Sh DESCRIPTION
+.Nm
+says whether the sound works.
+By itself it plays an A for a second and the A above it for half a second.
+With
+.Ar hz
+and
+.Ar ms
+it plays one note of that pitch for that many milliseconds.
+.Bl -tag -width Ds
+.It Cm two
+Two programs play a note each at the same time.
+.It Cm rec
+.Xr rec 1
+records while a note plays.
+.El
+.Sh EXAMPLES
+Middle C for two seconds:
+.Pp
+.Dl tone 262 2000
+.Sh SEE ALSO
+.Xr rec 1 ,
+.Xr dsp 4

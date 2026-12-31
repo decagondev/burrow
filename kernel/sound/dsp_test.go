@@ -41,7 +41,7 @@ func TestConvertToFrames(t *testing.T) {
 func TestDSPHandle(t *testing.T) {
 	c := newCard()
 	m := newMix(c)
-	d := NewDSP(m)
+	d := NewDSP(m, nil)
 	dev, err := d.Open()
 	if err != nil {
 		t.Fatal(err)

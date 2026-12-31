@@ -92,7 +92,7 @@ TOLD = [
     ('setting', ['kernel/netstack/config.go'], r'^\tcase "([a-z_]+)":$', 'man5/net.conf.5', '%s'),
 ]
 # Burrow's own programs on a root or a program disk, besides the folders of user/go/root and user/root/bin
-OWN = ('auditctl', 'burrow-oci-enter', 'burrowfetch', 'burrow-apk', 'printing', 'remote-desktop')
+OWN = ('auditctl', 'burrow-oci-enter', 'burrowfetch', 'burrow-apk', 'printing', 'remote-desktop', 'rec', 'tone')
 
 
 def told(top, known):

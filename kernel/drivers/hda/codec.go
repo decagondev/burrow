@@ -47,6 +47,7 @@ const (
 	capOutAmp       = 1 << 2
 	capAmpOverride  = 1 << 3
 	pinCapOut       = 1 << 4
+	pinCapIn        = 1 << 5
 	pinCapEAPD      = 1 << 16
 	pinCtlOut       = 0x40
 	pinCtlHP        = 0x80

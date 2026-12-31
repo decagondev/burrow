@@ -27,7 +27,9 @@ type stream struct {
 	r        resampler
 	frag     int // frames in a fragment, and how many of them the buffer has
 	frags    int
+	own      int  // the buffer of a program that goes by GETOPTR (ALSA's pcm_oss); 0 of others
 	draining bool // what is left is played out, though it fills no period
+	held     bool // SETTRIGGER keeps what is written until it says so
 	written  int  // the program's frames, since the open or the last reset
 	heard    int  // of those, the ones known to have been heard
 	end      int64
@@ -50,6 +52,9 @@ func (s *stream) setRate(hz int) int {
 	}
 	return hz
 }
+
+// speed is the program's rate.
+func (s *stream) speed() int { s.m.mu.Lock(); defer s.m.mu.Unlock(); return s.rate }
 
 // setFragments takes the buffer a program asks for, made long enough.
 func (s *stream) setFragments(frames, count int) {
@@ -114,17 +119,23 @@ func (s *stream) pause(changed, away <-chan struct{}) error {
 func (s *stream) ready(now time.Time) bool {
 	q := s.r.queued()
 	switch {
+	case s.held:
+		return false
 	case s.draining:
 		return q > 0
 	case s.refill.IsZero() || now.After(s.refill):
 		return q >= s.r.needs(s.m.period)
 	}
-	return q >= min(s.r.needs(s.cushion*s.m.period), s.frag*s.frags*3/4)
+	most := s.frag * s.frags
+	if s.own > 0 { // it writes no more ahead than that (BUG-0335)
+		most = s.own
+	}
+	return q >= min(s.r.needs(s.cushion*s.m.period), most*3/4)
 }
 
 // playing: it gave the mix something a moment ago and is not at its end.
 func (s *stream) playing(now time.Time) bool {
-	return !s.draining && !s.last.IsZero() && now.Sub(s.last) < pauseAllowed
+	return !s.draining && !s.held && !s.last.IsZero() && now.Sub(s.last) < pauseAllowed
 }
 
 // ranDry: the program did not write in time, so there is a gap. It plays on
@@ -163,11 +174,21 @@ func (s *stream) played() (heard, left int) {
 	return s.heard, left
 }
 
+// pointer is the frames heard, for a program that takes its room from them
+// and has a buffer of own frames.
+func (s *stream) pointer(own int) int {
+	s.m.mu.Lock()
+	defer s.m.mu.Unlock()
+	s.own = own
+	s.delay()
+	return s.heard
+}
+
 // drain returns when everything written was heard.
 func (s *stream) drain(away <-chan struct{}) error {
 	for {
 		s.m.mu.Lock()
-		s.draining = true
+		s.draining, s.held = true, false
 		changed := s.m.card.Changed() // before the look, so nothing is missed
 		left := s.delay()
 		if s.m.hungry && s.ready(time.Now()) {
@@ -196,6 +217,21 @@ func (s *stream) reset() {
 	s.wake()
 }
 
+// hold keeps what is written, or lets it be played.
+func (s *stream) hold(on bool) {
+	s.m.mu.Lock()
+	defer s.m.mu.Unlock()
+	s.held = on
+	if s.m.hungry && s.ready(time.Now()) {
+		s.m.wake()
+	}
+}
+
+// poke wakes the pollers: the program's other side has news.
+func (s *stream) poke() { s.m.mu.Lock(); defer s.m.mu.Unlock(); s.wake() }
+
+func (s *stream) isHeld() bool { s.m.mu.Lock(); defer s.m.mu.Unlock(); return s.held }
+
 // wake tells writers and pollers that there is room. Caller holds the mutex.
 func (s *stream) wake() {
 	close(s.changed)
@@ -203,10 +239,15 @@ func (s *stream) wake() {
 }
 
 // writable says whether a fragment fits, and the channel that closes when
-// that may have changed.
+// that may have changed. A program that goes by GETOPTR (BUG-0334) has room
+// when a fragment was heard, not when the mixer took one.
 func (s *stream) writable() (bool, <-chan struct{}) {
 	s.m.mu.Lock()
 	defer s.m.mu.Unlock()
+	if s.own > 0 {
+		changed := s.m.card.Changed() // before the look
+		return s.room() >= s.frag && s.delay() <= max(0, s.own-s.frag), changed
+	}
 	return s.room() >= min(s.frag, s.frag*s.frags/2), s.changed
 }
 

@@ -257,6 +257,11 @@ func (t *Thread) readFile(fd, n uint64) ([]byte, int64) {
 	if _, isDir := f.f.(fs.ReadDirFile); isDir {
 		return nil, -int64(syscall.EISDIR) // BUG-0086: as Linux (Node's readFile of a directory)
 	}
+	if nr, isN := device(f).(nowReader); isN && f.flags&oNonblock != 0 { // W60-S04
+		buf := make([]byte, min(n, maxIO))
+		k, err := nr.ReadNow(buf)
+		return buf[:k], errno(err)
+	}
 	if wouldBlock(f, pollIn) {
 		return nil, -int64(syscall.EAGAIN)
 	}

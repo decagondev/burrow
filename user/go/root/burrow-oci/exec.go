@@ -135,15 +135,15 @@ func (o options) exec(args []string) (int, error) {
 			}
 		}
 	}
-	return o.runExec(e, s, p, cfg.Linux.Has("user"))
+	return o.runExec(e, s, p, cfg.Linux.Has("user"), keepGroups(cfg))
 }
 
 // runExec starts -exec, places it, hands it the process and waits for
 // its execve (the ready pipe closes empty) or its error.
-func (o options) runExec(e execOpts, s *spec.State, p *spec.Process, user bool) (int, error) {
+func (o options) runExec(e execOpts, s *spec.State, p *spec.Process, user, keep bool) (int, error) {
 	goR, goW, _ := os.Pipe()
 	readyR, readyW, _ := os.Pipe()
-	cmd, err := execCommand(s, e, user)
+	cmd, err := execCommand(s, e, user, keep)
 	if err != nil {
 		return 1, err
 	}
@@ -226,5 +226,5 @@ func execMain(args []string) int {
 	if err := setns("/proc/"+args[0]+"/ns/mnt", 0); err != nil {
 		return report(err)
 	}
-	return report(finish(&p, prog))
+	return report(finish(&p, prog, keepGroups(cfg)))
 }

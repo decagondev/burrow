@@ -40,6 +40,28 @@ func (f Format) sample16(p []byte, ch int) int16 {
 	return int16(uint16(p[2*ch]) | uint16(p[2*ch+1])<<8)
 }
 
+// Put appends frames (left and right) to dst in this format; one channel is
+// the middle of the two.
+func (f Format) Put(dst []byte, frames []int16) []byte {
+	one := func(v int) {
+		if f.Fmt == AFMT_U8 {
+			dst = append(dst, byte(v>>8+128))
+			return
+		}
+		dst = append(dst, byte(v), byte(v>>8))
+	}
+	for i := 0; i+1 < len(frames); i += channels {
+		l, r := int(frames[i]), int(frames[i+1])
+		if f.Channels == 1 {
+			one((l + r) >> 1)
+			continue
+		}
+		one(l)
+		one(r)
+	}
+	return dst
+}
+
 // Convert appends to dst the whole frames in src, left and right, and
 // returns them with the bytes of src it used (a partial frame stays behind).
 func (f Format) Convert(dst []int16, src []byte) ([]int16, int) {

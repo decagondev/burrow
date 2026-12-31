@@ -53,8 +53,16 @@ func compileSeccomp(p *seccomp.Profile, caps spec.Caps) ([]seccomp.Insn, error) 
 	return seccomp.Compile(p, env)
 }
 
+// keepGroups: podman's --group-add keep-groups (W60-S04), which asks by this
+// annotation, crun's: the program keeps the groups its caller has outside,
+// since a user namespace cannot name them (burrow-apk: the microphone).
+func keepGroups(s *spec.Spec) bool {
+	v := s.Annotations["run.oci.keep_original_groups"]
+	return v != "" && v != "0"
+}
+
 // finish turns this thread into p and executes it.
-func finish(p *spec.Process, filter []seccomp.Insn) error {
+func finish(p *spec.Process, filter []seccomp.Insn, keep bool) error {
 	runtime.LockOSThread()
 	caps, err := spec.ProcessCaps(p.Capabilities)
 	if err != nil {
@@ -79,7 +87,7 @@ func finish(p *spec.Process, filter []seccomp.Insn) error {
 			return fmt.Errorf("seccomp: %v", err)
 		}
 	}
-	if err := becomeUser(p.User, caps); err != nil {
+	if err := becomeUser(p.User, caps, keep); err != nil {
 		return err
 	}
 	if p.NoNewPrivileges {
@@ -108,8 +116,9 @@ func finish(p *spec.Process, filter []seccomp.Insn) error {
 }
 
 // becomeUser narrows the bounding set, changes the ids keeping the
-// capabilities, then sets the five sets.
-func becomeUser(u spec.User, c spec.Caps) error {
+// capabilities, then sets the five sets. With keep the groups stay as
+// they are.
+func becomeUser(u spec.User, c spec.Caps, keep bool) error {
 	for n := 0; n <= spec.CapLast; n++ {
 		if c.Bounding&(1<<n) == 0 {
 			if err := prctl(prCapbsetDrop, uintptr(n)); err != nil && err != syscall.EINVAL {
@@ -120,13 +129,10 @@ func becomeUser(u spec.User, c spec.Caps) error {
 	if err := prctl(prSetKeepcaps, 1); err != nil {
 		return fmt.Errorf("keepcaps: %v", err)
 	}
-	gids := append([]uint32{}, u.AdditionalGids...)
-	var gp uintptr
-	if len(gids) > 0 {
-		gp = uintptr(unsafe.Pointer(&gids[0]))
-	}
-	if _, _, e := syscall.RawSyscall(syscall.SYS_SETGROUPS, uintptr(len(gids)), gp, 0); e != 0 {
-		return fmt.Errorf("setgroups: %v", e)
+	if !keep {
+		if err := setGroups(u.AdditionalGids); err != nil {
+			return err
+		}
 	}
 	if _, _, e := syscall.RawSyscall(syscall.SYS_SETRESGID, uintptr(u.GID), uintptr(u.GID), uintptr(u.GID)); e != 0 {
 		return fmt.Errorf("setresgid %d: %v", u.GID, e)
@@ -150,6 +156,17 @@ func becomeUser(u spec.User, c spec.Caps) error {
 				return fmt.Errorf("ambient %s: %v", spec.CapNames[n], e)
 			}
 		}
+	}
+	return nil
+}
+
+func setGroups(gids []uint32) error {
+	var gp uintptr
+	if len(gids) > 0 {
+		gp = uintptr(unsafe.Pointer(&gids[0]))
+	}
+	if _, _, e := syscall.RawSyscall(syscall.SYS_SETGROUPS, uintptr(len(gids)), gp, 0); e != 0 {
+		return fmt.Errorf("setgroups: %v", e)
 	}
 	return nil
 }

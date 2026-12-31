@@ -34,9 +34,10 @@ Design:
 - **What:** a page's `<audio>`, `<video>` and WebAudio through ALSA to the mixer, beside another program; what cubeb asks of OSS that is missing.
 - **Proof:** `make browser-sound-smoke`: tones from a page in QEMU's recording, with another program's tone under them.
 
-### [ ] W60-S04 The microphone (E58.F01)
+### [x] W60-S04 The microphone (E58.F01)
 - **What:** `/dev/dsp`'s read side: the AC'97's PCM-in channel and an HD Audio input path found by search (PIT-108), full duplex, `SNDCTL_DSP_GETISPACE`, `SETTRIGGER`, `GETIPTR`, `/dev/mixer`'s recording source and gain; several readers get the same sound. `user/rec.c` records a WAV.
 - **Proof:** `make record-smoke`: a tone the host feeds QEMU's input is recorded by `rec` and by Alpine's `arecord` and measured, on both cards, while another tone plays.
+- **Done:** 2026-12-31. `kernel/sound/mic.go` (every open its own ear, at its own rate), `dspread.go`; `kernel/drivers/ac97/capture.go`; `kernel/drivers/hda/capture.go` and `inpath.go` (the way in, found by search); `/dev/dsp` is 0662 `root:audio`, so everyone plays and only `audio` listens, and `burrow` is in it. `rec` and `tone` on every root. `make record-smoke` hears the host's 523 Hz through both cards, at 48000 and 16000 Hz, while 440 Hz plays. In the container: `--group-add keep-groups`, which `burrow-oci` now knows.
 
 ### [ ] W60-S05 A call (E71.F04)
 - **What:** WebRTC in Firefox: ICE over UDP, DTLS and SRTP, Opus, the microphone asked for and given. First two ends in one page, then Burrow and a peer on the host, signalled by S01's server.

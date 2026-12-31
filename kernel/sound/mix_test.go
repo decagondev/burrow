@@ -127,7 +127,7 @@ func TestLimiter(t *testing.T) {
 func TestLevels(t *testing.T) {
 	c := newCard()
 	m := newMix(c)
-	mixer := NewMixer("test", m)
+	mixer := NewMixer("test", m, nil)
 	mixerCall(t, mixer, mixerWrite(soundMixerPCM), le32(50|100<<8))
 	h := opened(t, m, AFMT_S16_LE, 2, 48000)
 	v := make([]int16, 2*4800)

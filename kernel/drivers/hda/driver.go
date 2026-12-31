@@ -69,26 +69,42 @@ func (h *hdaDriver) Start(env *driver.Env) error {
 	if err != nil {
 		return err
 	}
-	handler := s.Interrupt
-	if vec.Kind != pci.INTx {
-		handler = func() bool { s.Interrupt(); return true } // a message is this controller's alone
+	rec, mic, heard := microphone(c, codec, DMAPage(env.DMAPage))
+	handler := func() bool {
+		played := s.Interrupt()
+		return rec.Interrupt() || played || vec.Kind != pci.INTx // a message is this controller's alone
 	}
 	pci.Serve(env, vec, "hdaudio", handler)
 	name, mix := "dsp", sound.NewMix(s)
-	if err := env.Dev.Register(name, sound.NewDSP(mix), 0o666); err != nil {
+	if err := env.Dev.Register(name, sound.NewDSP(mix, mic), sound.DSPMode); err != nil {
 		name = "dsp1"
-		if err := env.Dev.Register(name, sound.NewDSP(mix), 0o666); err != nil {
+		if err := env.Dev.Register(name, sound.NewDSP(mix, mic), sound.DSPMode); err != nil {
 			return err
 		}
 	}
 	// its mixer beside it: /dev/mixer, or /dev/mixer1 with /dev/dsp1 (W49-S03)
-	if err := env.Dev.Register("mixer"+strings.TrimPrefix(name, "dsp"), sound.NewMixer("HDA", mix), 0o666); err != nil {
+	if err := env.Dev.Register("mixer"+strings.TrimPrefix(name, "dsp"), sound.NewMixer("HDA", mix, mic), 0o666); err != nil {
 		return err
 	}
 	detail := fmt.Sprintf("codec %d %08x, %s, %v", codec.CAd, codec.Vendor, codec.String(path), vec)
 	pci.ClaimFor(h.dev, "hdaudio", detail)
 	env.Log.Infof("/dev/%s: %s, %d Hz", name, detail, s.Rate())
+	env.Log.Infof("/dev/%s: records %s", name, heard)
 	return nil
+}
+
+// microphone is the recording side on the codec that plays, and what it
+// hears; a codec with none leaves /dev/dsp to playing.
+func microphone(c *Controller, codec *Codec, page DMAPage) (*Capture, *sound.Mic, string) {
+	p, err := codec.InputPath()
+	if err != nil {
+		return nil, nil, "nothing: " + err.Error()
+	}
+	rec, err := NewCapture(c, codec, p, page)
+	if err != nil {
+		return nil, nil, "nothing: " + err.Error()
+	}
+	return rec, sound.NewMic(rec), codec.InputString(p)
 }
 
 // choose reads every codec and takes the first with an output path.

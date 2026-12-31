@@ -34,7 +34,7 @@ func initAttr(s *spec.Spec, clone uintptr) *syscall.SysProcAttr {
 	a.UidMappings = idMaps(s.Linux.UIDMappings)
 	a.GidMappings = idMaps(s.Linux.GIDMappings)
 	a.GidMappingsEnableSetgroups = true // the process's additionalGids need setgroups inside
-	a.Credential = &syscall.Credential{Uid: 0, Gid: 0}
+	a.Credential = &syscall.Credential{Uid: 0, Gid: 0, NoSetGroups: keepGroups(s)}
 	return a
 }
 
@@ -49,7 +49,7 @@ func idMaps(m []spec.IDMapping) []syscall.SysProcIDMap {
 // execCommand is -exec for container s: run directly, or through
 // burrow-oci-enter when the container has its own user namespace. The
 // ready pipe is the second descriptor after the preserved ones (runExec).
-func execCommand(s *spec.State, e execOpts, user bool) (*exec.Cmd, error) {
+func execCommand(s *spec.State, e execOpts, user, keep bool) (*exec.Cmd, error) {
 	args := []string{"-exec", strconv.Itoa(s.Pid), s.Bundle, e.console, strconv.Itoa(e.preserve)}
 	if !user {
 		cmd := exec.Command("/proc/self/exe", args...)
@@ -64,5 +64,8 @@ func execCommand(s *spec.State, e execOpts, user bool) (*exec.Cmd, error) {
 	ready := strconv.Itoa(4 + e.preserve)
 	cmd := exec.Command(filepath.Join(filepath.Dir(self), enterName), append([]string{ns, ready, self, "burrow-oci"}, args...)...)
 	cmd.Args[0] = enterName
+	if keep {
+		cmd.Env = append(os.Environ(), "BURROW_OCI_KEEP_GROUPS=1")
+	}
 	return cmd, nil
 }

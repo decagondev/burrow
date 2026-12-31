@@ -41,6 +41,12 @@ type WriteCombined interface {
 	WriteCombined() bool
 }
 
+// nowReader is a device that O_NONBLOCK reads at once, ready or not: what
+// is there, or EAGAIN. /dev/dsp starts recording with it (W60-S04).
+type nowReader interface {
+	ReadNow(b []byte) (int, error)
+}
+
 // device is what f's interfaces are looked up on: the device behind a
 // devfs file, else the file itself.
 func device(f *file) any {

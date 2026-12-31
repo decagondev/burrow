@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2026-12-31 — W60-S04: the microphone
+Did:       `/dev/dsp` records, on AC'97 and HD Audio, while it plays; `rec`; the `audio` group, kept into the container.
+Surprise:  the container lost the group in two places, `burrow-oci-enter` and Go's own `Credential`, which clears the groups unless told not to.
+Learned:   PulseAudio does not read until `poll` says there is something, and on Linux it is the `poll` that starts the recording (BUG-0337). A pointer that goes round looks the same after a whole round (BUG-0339).
+Next:      W60-S03's end, Firefox heard.
+Links:     ADR-0022, BUG-0337, BUG-0339, WAVE-60-chat-and-calls.md
+
 ## 2026-12-31 — W60-S02: several programs at once
 Did:       every open of `/dev/dsp` is a stream of its own, mixed in the kernel (ADR-0022). `EBUSY` is gone.
 Surprise:  `86box-smoke` failed on one CPU, as BUG-0284 has it do now and then. It looked like the old bug and was a new one: the old single queue of 650 ms had hidden that a program which is late once stays late.

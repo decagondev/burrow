@@ -5,7 +5,7 @@
 .Sh NAME
 .Nm dsp ,
 .Nm mixer
-.Nd sound
+.Nd sound and the microphone
 .Sh SYNOPSIS
 .In linux/soundcard.h
 .Sh DESCRIPTION
@@ -26,6 +26,20 @@ With
 .Dv O_NONBLOCK
 a write takes what fits.
 .Pp
+.Xr read 2
+gives what the card's microphone hears, in the same format, and waits until
+all that was asked for is there.
+The card listens from the first read, or from
+.Dv SNDCTL_DSP_SETTRIGGER ,
+until the last reader closes the device.
+Several programs can listen at once, and one can listen and play.
+A program that reads too slowly loses the oldest sound.
+.Pp
+Everybody may play.
+Only root and the group
+.Li audio
+may listen.
+.Pp
 The requests that matter, each with an
 .Vt int :
 .Bl -tag -width SNDCTL_DSP_CHANNELS
@@ -44,6 +58,15 @@ lower ones the power of two of a fragment's bytes.
 It becomes no shorter than a tenth of a second.
 .It Dv SNDCTL_DSP_GETODELAY
 How many bytes are written and not yet played.
+.It Dv SNDCTL_DSP_GETISPACE
+How much there is to read, as a
+.Vt struct audio_buf_info .
+.It Dv SNDCTL_DSP_SETTRIGGER
+.Dv PCM_ENABLE_INPUT
+starts listening.
+Without
+.Dv PCM_ENABLE_OUTPUT
+what is written is kept and played once that is set.
 .It Dv SNDCTL_DSP_SYNC , SNDCTL_DSP_RESET
 Wait until all is played, or throw it away.
 .El
@@ -51,13 +74,16 @@ Wait until all is played, or throw it away.
 .Pa /dev/mixer
 has two levels, volume and PCM, from 0 to 100 for each side.
 They hold for everything the card plays.
+A card that records has a third, the microphone.
 .Sh EXAMPLES
 Half a second of noise:
 .Pp
 .Dl head -c 4000 /dev/urandom > /dev/dsp
 .Sh SEE ALSO
+.Xr rec 1 ,
 .Xr ioctl 2
 .Sh STANDARDS
-The Open Sound System of older Linux, for playing only.
+The Open Sound System of older Linux.
 .Sh BUGS
-Nothing records.
+Which microphone is heard is chosen once, at boot: a built-in one, else one
+in a socket, else line in.

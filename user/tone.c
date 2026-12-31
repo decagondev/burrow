@@ -6,12 +6,15 @@
  * this fails (W52-S05: GETOPTR too). make sound-smoke records the card in a WAV file and
  * tests/smoke/checkwav.py measures both tones. No libm: the sine comes from
  * a rotation. tone two (W60-S02): two processes, each with /dev/dsp open,
- * play 440 Hz at 48000 Hz and 660 Hz at 44100 Hz for 1.5 s at once.
+ * play 440 Hz at 48000 Hz and 660 Hz at 44100 Hz for 1.5 s at once. tone HZ MS (W60-S03) plays
+ * one note, for a smoke that wants another program's sound beside its own.
+ * tone rec (W60-S04) runs /bin/rec while it plays 440 Hz.
  * Docs: docs/04-plan/waves/WAVE-22-sound-tablet.md, ADR-0022. */
 #include <fcntl.h>
 #include <linux/soundcard.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
@@ -57,30 +60,44 @@ static int play(int fd, int hz, int ms, int rate, int s16) {
     return 0;
 }
 
-/* One of tone two's programs: 1.5 s of hz at rate, 16-bit stereo. */
-static int voice(int hz, int rate) {
+/* One note in a stream of its own: ms of hz at rate, 16-bit stereo. */
+static int voice(int hz, int ms, int rate) {
     int fd = open("/dev/dsp", O_WRONLY);
-    if (fd < 0) { puts("tone: FAIL a second open of /dev/dsp"); return 1; }
+    if (fd < 0) { puts("tone: FAIL no /dev/dsp for a voice"); return 1; }
     if (set(fd, SNDCTL_DSP_SETFMT, AFMT_S16_LE, "SETFMT") != AFMT_S16_LE ||
         set(fd, SNDCTL_DSP_CHANNELS, 2, "CHANNELS") != 2 ||
         set(fd, SNDCTL_DSP_SPEED, rate, "SPEED") != rate) {
         puts("tone: FAIL a voice's set-up");
         return 1;
     }
-    return play(fd, hz, 1500, rate, 1) || close(fd);
+    return play(fd, hz, ms, rate, 1) || close(fd);
 }
 
 static int two(void) {
     pid_t p = fork();
-    if (p == 0) _exit(voice(660, 44100));
-    int mine = voice(440, 48000), other = -1;
+    if (p == 0) _exit(voice(660, 1500, 44100));
+    int mine = voice(440, 1500, 48000), other = -1;
     if (p < 0 || waitpid(p, &other, 0) != p || mine || other) { puts("tone: FAIL two voices"); return 1; }
     puts("tone: two voices ok");
     return 0;
 }
 
+static int while_recording(void) {
+    pid_t p = fork();
+    if (p == 0) _exit(voice(440, 2000, 48000));
+    execl("/bin/rec", "rec", "/tmp/while.wav", "1", (char *)0);
+    puts("tone: FAIL no /bin/rec");
+    return 1;
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && strcmp(argv[1], "two") == 0) return two();
+    if (argc > 1 && strcmp(argv[1], "rec") == 0) return while_recording();
+    if (argc == 3) {
+        int bad = voice(atoi(argv[1]), atoi(argv[2]), 48000);
+        if (!bad) printf("tone: %s Hz ok\n", argv[1]);
+        return bad;
+    }
     int fd = open("/dev/dsp", O_WRONLY);
     if (fd < 0) { puts("tone: FAIL no /dev/dsp"); return 1; }
     if (set(fd, SNDCTL_DSP_SETFMT, AFMT_S16_LE, "SETFMT") != AFMT_S16_LE ||

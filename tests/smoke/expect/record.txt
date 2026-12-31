@@ -1,0 +1,5 @@
+# make record-smoke (W60-S04; keys tests/smoke/keys/record.keys). What was
+# heard is on the same lines: record-smoke.sh reads it. Append-only.
+rec: 2.0 s at 48000 Hz, 2 channels, peak
+rec: 1.0 s at 16000 Hz, 1 channel, peak
+rec: 1.0 s at 48000 Hz, 2 channels, peak

@@ -938,6 +938,34 @@ flowchart LR
 
 ## Closed
 
+### BUG-0339: a reader one whole buffer behind saw nothing to read, for ever
+- **Found:** 2026-12-31, W60-S05, with PulseAudio reading by `SNDCTL_DSP_GETIPTR`.
+- **Severity:** minor. New with W60-S04.
+- **Cause:** the pointer goes round with the buffer, so a reader exactly one buffer behind sees it where it was, while `poll` says there is sound to read.
+- **Fix:** for such a reader the oldest sound is dropped, as a card's ring would have been written over (`dropLaps`, `kernel/sound/mic.go`).
+- **Regression:** `kernel/sound/bug0337_test.go`.
+
+### BUG-0337: poll for sound to read did not start a recording
+- **Found:** 2026-12-31, W60-S05: PulseAudio over `/dev/dsp` recorded nothing.
+- **Severity:** minor. New with W60-S04.
+- **Cause:** only `read` and `SNDCTL_DSP_SETTRIGGER` started the microphone. PulseAudio waits in `poll` before it reads; Linux starts recording there.
+- **Fix:** `DSP.WaitInput`, which `poll` calls; not for a program that has switched its input off by `SETTRIGGER`.
+- **Regression:** `kernel/sound/bug0337_test.go`.
+
+### BUG-0335: a late program was given a longer cushion than its own buffer can hold
+- **Found:** 2026-12-31, W60-S03: `browser-sound-smoke` on one CPU heard 60 ms of sound and 250 ms of silence, over and over. New with W60-S02's mixer.
+- **Severity:** major for sound on a busy machine.
+- **Cause:** after a gap the mixer waits until a stream has a cushion of sound. The cushion could be larger than the program's buffer, so it was never reached and only the wait's limit ended it.
+- **Fix:** the cushion is at most three quarters of the program's own buffer.
+- **Regression:** `TestBUG0335...` in `kernel/sound/late_test.go`.
+
+### BUG-0334: poll said a buffer that a program held full by GETOPTR could be written
+- **Found:** 2026-12-31, W60-S03: Firefox's sound thread went round without sleeping, and the end of a sound was seldom noticed.
+- **Severity:** minor.
+- **Cause:** a program that goes by `SNDCTL_DSP_GETOPTR` (ALSA's `oss` plugin) counts what was heard. `poll` counted what the mixer had taken, which is up to 40 ms more.
+- **Fix:** for a program that has asked for the pointer, `poll` goes by the pointer and wakes as the card moves on (`kernel/sound/stream.go`, `writable`).
+- **Regression:** `kernel/sound/bug0334_test.go`.
+
 ### BUG-0331: bash-smoke typed before the shell it had logged in to was up
 - **Found:** 2026-12-30, W59-S02, `bash-smoke` on 4 CPUs beside three other jobs: `history | grep -c ...` arrived as `history p -c ...`, and the job waited until its limit.
 - **Severity:** minor (the test's own).

@@ -38,8 +38,9 @@ int main(int argc, char **argv) {
 		return fail(ready, "setns", argv[1]);
 	close(ns);
 	/* the runtime's groups mean nothing here; a namespace whose setgroups
-	 * is "deny" keeps them, as Linux does */
-	if (setgroups(0, NULL) != 0 && errno != EPERM)
+	 * is "deny" keeps them, as Linux does. With BURROW_OCI_KEEP_GROUPS the
+	 * container keeps its caller's (W60-S04: podman's keep-groups) */
+	if (!getenv("BURROW_OCI_KEEP_GROUPS") && setgroups(0, NULL) != 0 && errno != EPERM)
 		return fail(ready, "setgroups", "none");
 	if (setresgid(0, 0, 0) != 0)
 		return fail(ready, "setresgid", "0");

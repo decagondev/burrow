@@ -27,7 +27,7 @@ func mixerCall(t *testing.T, m *Mixer, req uint64, in []byte) (int64, []byte, er
 func le32(v uint32) []byte { b := make([]byte, 4); binary.LittleEndian.PutUint32(b, v); return b }
 
 func TestMixerDevmaskAndVolume(t *testing.T) {
-	m := NewMixer("AC97", newMix(newCard()))
+	m := NewMixer("AC97", newMix(newCard()), nil)
 	_, out, err := mixerCall(t, m, SOUND_MIXER_READ_DEVMASK, nil)
 	if err != nil || binary.LittleEndian.Uint32(out)&(1<<soundMixerVolume) == 0 {
 		t.Fatalf("devmask = %x, %v; want the volume channel", out, err)
@@ -47,7 +47,7 @@ func TestMixerDevmaskAndVolume(t *testing.T) {
 }
 
 func TestMixerInfoAndUnknown(t *testing.T) {
-	m := NewMixer("AC97", newMix(newCard()))
+	m := NewMixer("AC97", newMix(newCard()), nil)
 	_, out, err := mixerCall(t, m, SOUND_MIXER_INFO, nil)
 	if err != nil || len(out) != 92 || string(out[:6]) != "burrow" || string(out[16:20]) != "AC97" {
 		t.Fatalf("mixer info = %q, %v", out, err)

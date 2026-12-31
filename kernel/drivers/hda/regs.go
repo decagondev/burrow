@@ -5,7 +5,8 @@
 // stream whose buffer descriptor list loops over a ring of DMA pages
 // (stream.go), served as sound.Output for /dev/dsp like the AC'97's.
 // Registers sit behind Regs and DMA pages behind a function, so host tests
-// drive a fake controller and codec. Never plays from Go's heap (PIT-44),
+// drive a fake controller and codec. Since W60-S04 one input stream records
+// from a microphone found the same way (capture.go, inpath.go). Never plays from Go's heap (PIT-44),
 // never assumes fixed node ids (PIT-108). Reference: Intel's High
 // Definition Audio Specification 1.0a, chapters 3 (controller registers)
 // and 7 (codec verbs and parameters). Docs:
@@ -74,6 +75,7 @@ const (
 	bdlEntry   = 16
 	bdlIOC     = 1 << 0
 	streamTag  = 1 // the output stream's number on the link (1-15)
+	captureTag = 2 // the input stream's
 	fourGiBPA  = 1 << 32
 	pageBytes  = 4096
 	corbOffset = 0    // in the ring page

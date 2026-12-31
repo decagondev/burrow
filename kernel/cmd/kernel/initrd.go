@@ -22,6 +22,7 @@ import (
 // Debian numbers video and Arch numbers input; scripts/mkroot.py's
 // /etc/group names them.
 const (
+	gidAudio = 29
 	gidVideo = 44
 	gidInput = 97
 )
@@ -36,6 +37,8 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	// user in video and input (scripts/mkroot.py) runs SDL on the console
 	// and makes a pad through uinput
 	dev.Group("fb0", gidVideo)
+	dev.Group("dsp", gidAudio) // W60-S04: who may listen to the microphone (sound.DSPMode)
+	dev.Group("dsp1", gidAudio)
 	dev.Group("input/", gidInput)
 	dev.Group("uinput", gidInput)
 	dev.Register("null", devfs.Null{}, 0o666)

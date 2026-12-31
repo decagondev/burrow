@@ -26,6 +26,7 @@ type fake struct {
 	nextPA   uint64
 	played   bytes.Buffer
 	restarts int
+	in       fakeIn // the PCM-in box (capture_test.go)
 }
 
 func newFake() *fake {
@@ -45,6 +46,12 @@ func (f *fake) In8(port uint16) uint8 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch port - fakeNABM {
+	case piCIV:
+		return f.in.civ
+	case piLVI:
+		return f.in.lvi
+	case piCR:
+		return f.in.cr
 	case poCIV:
 		return f.civ
 	case poLVI:
@@ -59,6 +66,10 @@ func (f *fake) Out8(port uint16, v uint8) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch port - fakeNABM {
+	case piLVI:
+		f.in.lvi = v & (Buffers - 1)
+	case piCR:
+		f.in.control(v)
 	case poLVI:
 		f.lvi = v & (Buffers - 1)
 	case poCR:
@@ -84,6 +95,9 @@ func (f *fake) In16(port uint16) uint16 {
 		if port-fakeNABM == poSR {
 			return f.sr
 		}
+		if port-fakeNABM == piSR {
+			return f.in.sr
+		}
 		return 0 // PICB: the buffer playing is played at once here
 	}
 	r := port - fakeNAM
@@ -99,6 +113,9 @@ func (f *fake) Out16(port uint16, v uint16) {
 	if port >= fakeNABM {
 		if port-fakeNABM == poSR {
 			f.sr &^= v & srIRQs
+		}
+		if port-fakeNABM == piSR {
+			f.in.sr &^= v & srIRQs
 		}
 		return
 	}
@@ -126,6 +143,8 @@ func (f *fake) Out32(port uint16, v uint32) {
 		f.glob = v
 	case poBDBAR:
 		f.bdbar = v
+	case piBDBAR:
+		f.in.bdbar = v
 	}
 }
 

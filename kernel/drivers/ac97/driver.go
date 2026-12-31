@@ -35,12 +35,19 @@ func (d *ac97Driver) Start(env *driver.Env) error {
 	if err != nil {
 		return err
 	}
-	pci.Serve(env, vec, "ac97", card.Interrupt)
-	mix := sound.NewMix(card)
-	if err := env.Dev.Register("dsp", sound.NewDSP(mix), 0o666); err != nil {
+	rec, err := NewCapture(p, pages(env))
+	if err != nil {
 		return err
 	}
-	if err := env.Dev.Register("mixer", sound.NewMixer("AC97", mix), 0o666); err != nil { // W49-S03
+	pci.Serve(env, vec, "ac97", func() bool {
+		played, heard := card.Interrupt(), rec.Interrupt()
+		return played || heard
+	})
+	mix, mic := sound.NewMix(card), sound.NewMic(rec)
+	if err := env.Dev.Register("dsp", sound.NewDSP(mix, mic), sound.DSPMode); err != nil {
+		return err
+	}
+	if err := env.Dev.Register("mixer", sound.NewMixer("AC97", mix, mic), 0o666); err != nil { // W49-S03
 		return err
 	}
 	vra := "fixed"
