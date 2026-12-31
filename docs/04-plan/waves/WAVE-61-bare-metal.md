@@ -1,0 +1,86 @@
+# W61 Bare metal: Intel graphics and sound  (M61)  — status: planned (2026-12-31)
+
+Goal: a real PC draws with its own graphics chip and is heard. OpenGL runs on Intel graphics through Mesa's own drivers, X uses it, and every HD Audio card in the machine plays through the socket that has something in it, the monitor's cable included.
+
+Why now (the owner, 2026-12-31): calls (W60) showed what the CPU pays for every pixel, and the ThinkCentre E73 is still silent. Until now a driver without an emulator meant a stick, a photo and a guess (W36-S04). The test box changes that.
+
+Where we start (read 2026-12-31):
+- **Graphics:** Burrow draws into the firmware's framebuffer. OpenGL is Mesa's llvmpipe over Xlib; there is no `/dev/dri`, and Xorg is built without DRM, DRI3 and glamor.
+- **The test box** (Alienware, Core i9-8950HK) has two graphics chips. Its screen hangs on the NVIDIA one; the Intel UHD Graphics 630 (`8086:3e9b`, Gen9.5) has no screen and nothing to do. The machine has VT-d, not switched on in its Linux. So QEMU can be given the real Intel chip, and Burrow driven on it by a test, with nobody there.
+- **Its sound** (`8086:a348`) has a real codec, a Realtek ALC3266, with fixed speakers, a headphone jack and a built-in microphone, and a second codec for HDMI. It can be handed over the same way, with speakers and microphone a few centimetres apart.
+- **The ThinkCentre E73** is Haswell (Gen7.5; an i5-4430S has HD Graphics 4600, to be confirmed by its report). It differs from Gen9 where it matters: Mesa's `crocus` instead of `iris`, batches with relocations instead of fixed addresses, a ring instead of context queues.
+- **The E73's silence** (`hdaudio: no codec`, W36): Haswell has two HD Audio controllers, HDMI's at 00:03.0 and the board's at 00:1b.0. `drivers/hda` takes the first one it finds and gives up when no codec answers. Likely the cause; not proven until the E73 is heard. A PC with a Radeon has the same shape.
+- **What Mesa asks of the kernel** (read from Mesa 26.2.8): `iris` names about 25 `I915_*` ioctls and the sync objects, `crocus` about 20, with no firmware needed. Alpine's Mesa in the `burrow-apk` mirror is a second user.
+- **QEMU** has `virtio-gpu`, also with 3D (`virtio-gpu-gl`), so the common half of all this can run in the suite on any host.
+
+Design:
+- **One DRM core, three drivers** (ADR-0023). `kernel/drm` answers as Linux does: devices, buffers, shared descriptors, sync objects, screens. Under it: the firmware's framebuffer (every PC), `virtio-gpu` (the suite), `i915`. Programs see Linux's interface, never ours.
+- **Gen9 first, then Haswell.** The box runs a test in a minute and Linux on the same chip shows the right answer; the E73 takes a person and a stick. What the two share is proven before the E73 is asked.
+- **User space keeps Mesa.** Burrow writes only the kernel half, from Intel's published manuals and Linux's interface headers.
+- **A program must not reach another's memory through the GPU.** Every context has its own page tables on Gen9. On Haswell, where that is optional, S08 does it too, or the guide says plainly what one program could read of another's. Buffers are zeroed before they are given out.
+- **A hung GPU is reset, not rebooted:** a watchdog, the guilty context banned, the rest carries on, as Linux does.
+- **llvmpipe stays** for a machine with no driver, chosen by Mesa itself.
+- **Every sound card is used.** All controllers and all codecs are read; the desk (`kernel/sound/desk.go`, W60) chooses between them as it does with headsets.
+
+### [ ] W61-S01 Every sound card in the machine (E72.F01, F02)
+- **What:** `drivers/hda` starts every controller and reads every codec; one that stays silent is named and passed over. A codec's pins become places to be heard: headphones plugged in silence the speakers and give them back (unsolicited responses, polled where a codec sends none). The hardware report carries each codec's whole graph, so that a photo or `hw.txt` is enough to write a test from.
+- **Proof:** a boot with an empty controller before the good one, which is silent today, is heard. Host tests on real codecs' graphs: the box's ALC3266 and published dumps of the E73's kind and others.
+
+### [ ] W61-S02 A bench of real hardware (E72.F03)
+- **What:** `scripts/realhw.sh` lends the box's Intel graphics or its sound card to one QEMU and takes it back; needs VT-d switched on in the box's Linux, one restart. `make real-sound-smoke` first; it skips where there is no such machine, so it is not in CI.
+- **Proof:** Burrow plays a tone on the ALC3266's speakers and its own microphone hears it; the tone is gone when muted. Card lent and returned ten times, Linux's own driver working after.
+
+### [ ] W61-S03 `/dev/dri` (E41.F01, F03)
+- **What:** ADR-0023; `kernel/drm`: `card0` and `renderD128`, version, capabilities, buffers and their `mmap`, PRIME descriptors, sync objects and fences, atomic and legacy screen setting, events. On top of the firmware's framebuffer first, then `drivers/virtiogpu` in 2D with sizes changed while running. The console and `/dev/fb0` give the screen up and get it back. Screens belong to one master, the render node to the `render` group.
+- **Proof:** `make drm-smoke`: `modetest` lists and sets, a program flips pages without tearing, a buffer is shared between two processes, a killed program's screen returns to the console. libdrm's own tests where they apply.
+
+### [ ] W61-S04 Mesa on a GPU (E41.F01)
+- **What:** virtio-gpu's 3D contexts; Mesa rebuilt with EGL, GBM, DRI and the drivers `virgl`, `iris`, `crocus` and `llvmpipe` in one build (its compiler parts run on the host).
+- **Proof:** `make gl-smoke`: the same scene through `virgl` and `llvmpipe`, compared as pictures; a machine with no GPU still draws. Runs in the suite, no real hardware needed.
+
+### [ ] W61-S05 X on DRM (E41.F03, F04)
+- **What:** Xorg with DRM, DRI3, Present, GLX and glamor on the modesetting driver, and `fbdev` where there is none; `xrandr` changes the size while programs run; the hardware's cursor.
+- **Proof:** `make x11-gl-smoke`: glxgears and an emulator's OpenGL output in a window; the size changed under dwm; the X smokes as before, on both drivers.
+
+### [ ] W61-S06 The Intel chip answers (E41.F02)
+- **What:** `drivers/i915` for Gen9: the chip woken and kept awake, its address table, page tables for a context, interrupts, the render and copy engines started, a context run that writes a number to memory. `hw` names the chip.
+- **Proof:** `make real-gpu-smoke` on the box: the number arrives, by interrupt; a loop that never ends is caught and reset; a write outside a context's memory faults and spoils nothing. Pure parts host-tested.
+
+### [ ] W61-S07 Mesa's iris (E41.F02, F04)
+- **What:** the rest of what `iris` asks: `execbuffer2`, contexts, waits, tiling, caching, memory the user owns, the chip's description; clocks raised under load and lowered after.
+- **Proof:** on the box: S04's scene the same as Linux draws on the same chip; a part of Mesa's own test suite with its results beside Linux's; two programs at once; an hour of load with no memory lost. Numbers against llvmpipe and Linux.
+
+### [ ] W61-S08 The E73's chip (E41.F02)
+- **What:** Haswell: its ring, contexts, relocations, page tables and workarounds, for `crocus`. Written against the manuals and a fake chip that checks what is written to it.
+- **Proof:** host tests here; the chip itself in the owner's second sitting, below. Until then the slice says "not run on the chip".
+
+### [ ] W61-S09 The screen on Intel (E41.F03)
+- **What:** the mode the firmware set is taken over, not set again: pages flipped at the refresh, the cursor, the monitor read, the console drawn on it, for Haswell and Gen9. The monitor's sound (HDMI and DisplayPort): its power switched on, its abilities passed to the codec, one more place in S01's choice (E72.F04).
+- **Proof:** host tests on register traces; the E73 in the second sitting. The box's Intel chip has no screen, so nothing here is proven there but the code that reads.
+
+### [ ] W61-S10 Programs on the GPU (E41.F04)
+- **What:** `/dev/dri` in `burrow-apk`'s containers, so Firefox and Alpine's programs draw with it (WebGL, scrolling, video scaled); SDL games and the emulators; a guide, `docs/06-guides/GRAPHICS.md`, and manual pages.
+- **Proof:** `make browser-gl-smoke` (WebGL through virgl in the suite, through iris on the box); a W60 video call's CPU use with and without.
+
+### [ ] W61-S11 M61
+- **What:** the demo, ARCHITECTURE.md §7.46, REAL_HARDWARE.md, the gallery, the full suite, the wave's docs, the stick for the second sitting.
+
+Exit: **M61 demo — the PC's own hardware.** On the box, `make real-demo-smoke`: Burrow on the real Intel chip runs a game and a WebGL page in Firefox faster than llvmpipe, its picture right, while music plays on the real speakers and is heard by the microphone. In the suite, `make graphics-demo-smoke` does the same on virtio-gpu.
+
+What needs the owner:
+1. **The box restarted once, for S02,** with `intel_iommu=on iommu=pt` added to its Linux. It has no disk password and starts its services by itself; the old entry stays in the boot menu.
+2. **The E73, first sitting, after S01** (ten minutes): boot the stick, listen for the tone on speakers and headphones, send `hw.txt`.
+3. **The E73, second sitting, at the end:** `gltest` and `startx` on its own chip, the monitor's sound. If something fails, `/var/log/boot.log` comes back, and one or two more tries are to be expected.
+
+Not in this wave:
+- **AMD and NVIDIA graphics**, which need signed firmware; the A10 and the Athlon keep the firmware's framebuffer. Their sound is S01's.
+- **Newer Intel** (Gen11 on, Arc), Vulkan, video decoded by the chip, a monitor's mode set from nothing on Intel, a second monitor.
+- **Laptops' newer sound** (a signal processor in front of the codec, SOF), Bluetooth (E59), Wi-Fi, Intel's I210 and I219 network cards.
+
+Risks:
+- **The E73 may stay unproven.** S08 and S09 are written without the chip. The wave can close on the box's chip with the E73's part marked open, never as done.
+- **The lending may not work** on this laptop (its firmware, a chip that does not reset). S02 comes early to find out. Then the choices are booting Burrow itself on the box or Linux's virtual Intel GPU (GVT-g), and the owner is asked.
+- **A hung chip can take the box with it**, and the suite with it: real-hardware jobs never run beside the suite.
+- **Mesa's Intel compiler is large** and its build new here; S04 finds out before any driver depends on it.
+- **Wrong page tables write anywhere.** VT-d fences the box in; the E73 has no fence, so its first run is from the stick with no disk mounted for writing.
+- **DRM touches the console, X and `/dev/fb0`**, which nearly every screen smoke uses. The old path stays until the suite is green on the new one.
