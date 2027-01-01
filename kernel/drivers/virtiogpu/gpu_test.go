@@ -33,11 +33,18 @@ type fakeGPU struct {
 	refuse   uint32 // a command to answer with an error
 	shown    []byte // the window's pixels at the last flush
 	longest  int    // the longest request, in bytes
+
+	contexts map[uint32]map[uint32]bool // the resources each reaches
+	streams  [][]byte
+	hold     bool // work is not done until release
+	held     []func()
 }
 
-func newFake(t *testing.T) *fakeGPU {
+func newFake(t *testing.T) *fakeGPU { t.Helper(); return newFakeWith(t, featEDID|featIndirect) }
+
+func newFakeWith(t *testing.T, features uint64) *fakeGPU {
 	t.Helper()
-	f := &fakeGPU{Device: virtiotest.New(featEDID|featIndirect, 64), pictures: map[uint32]*resource{}, window: [2]uint32{32, 16}}
+	f := &fakeGPU{Device: virtiotest.New(features, 64), contexts: map[uint32]map[uint32]bool{}, pictures: map[uint32]*resource{}, window: [2]uint32{32, 16}}
 	le.PutUint32(f.Config.B[cfgScanouts:], 1)
 	f.OnKick = f.serve
 	g, err := New(f.Virtio(), f.Mem.Page)
@@ -61,6 +68,10 @@ func (f *fakeGPU) serve(qi uint16) {
 		f.longest = max(f.longest, len(req))
 		answer := f.Mem.At(le.Uint64(table), int(le.Uint32(table[8:])))
 		le.PutUint32(answer, f.run(req, answer[headerBytes:]))
+		if f.hold && le.Uint32(req[4:])&flagFence != 0 {
+			f.held = append(f.held, func() { f.Use(qi, heads[i], uint32(len(answer))) })
+			continue
+		}
 		f.Use(qi, heads[i], uint32(len(answer)))
 	}
 	f.mu.Unlock()
@@ -109,7 +120,7 @@ func (f *fakeGPU) run(req, out []byte) uint32 {
 		f.cursorAt = [2]int32{int32(u(1)), int32(u(2))}
 		f.cursor = u(4)
 	default:
-		return respErr
+		return f.run3D(typ, le.Uint32(req[contextAt:]), b, out)
 	}
 	return respOK
 }

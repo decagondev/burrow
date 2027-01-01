@@ -1,0 +1,15 @@
+# make gl-smoke (W61-S04; keys gl.keys). Append-only.
+[virtiogpu] INFO: 1 screens, edid true, console true, 3D
+card0: virtio_gpu
+renderD128
+gltest: virgl
+a.ppm: ok
+gltest: llvmpipe
+b.ppm: ok
+far: ok
+gltest: virgl
+gltest: llvmpipe
+gltest: virgl
+gltest: 300 pictures of 1280x800
+far: ok
+far: ok

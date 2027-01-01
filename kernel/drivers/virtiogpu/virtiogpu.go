@@ -23,12 +23,14 @@ import (
 
 // Features and the device's configuration.
 const (
+	featVirgl    = 1 << 0
 	featEDID     = 1 << 1
 	featIndirect = 1 << 28
 
 	cfgEventsRead  = 0
 	cfgEventsClear = 4
 	cfgScanouts    = 8
+	cfgCapsets     = 12
 	eventDisplay   = 1
 )
 
@@ -76,6 +78,8 @@ type GPU struct {
 	control *ring
 	cursorQ *ring
 	edid    bool
+	virgl   bool     // the host draws for us (render.go)
+	capsets []capset // what the host's GL can do; none: 2D only
 	outputs []*output
 	bus     drm.Bus
 	unique  string
@@ -84,12 +88,14 @@ type GPU struct {
 	mu   sync.Mutex
 	next uint32 // resource numbers
 
+	fence atomic.Uint64 // the last one's number at the host
+
 	changed atomic.Pointer[func()] // a window's size changed
 }
 
 // New sets the device up: features, queues, its screens.
 func New(dev *virtio.Device, dma DMAPage) (*GPU, error) {
-	agreed, err := dev.Negotiate(featEDID | featIndirect)
+	agreed, err := dev.Negotiate(featVirgl | featEDID | featIndirect)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +116,7 @@ func New(dev *virtio.Device, dma DMAPage) (*GPU, error) {
 	for i := range n {
 		g.outputs = append(g.outputs, &output{g: g, index: i})
 	}
+	g.virgl = agreed&featVirgl != 0
 	return g, nil
 }
 
@@ -165,7 +172,7 @@ func (g *GPU) resource() uint32 { g.mu.Lock(); defer g.mu.Unlock(); g.next++; re
 // Info, Outputs, Prepare and Forget make it a drm.Driver.
 func (g *GPU) Info() drm.Info {
 	return drm.Info{Name: "virtio_gpu", Desc: "virtio GPU", Date: "0", Version: [3]int32{0, 1, 0}, Unique: g.unique, Bus: g.bus,
-		Cursor: [2]int{cursorSide, cursorSide}, Modifiers: true, Hotspot: true, Console: g.console != nil}
+		Cursor: [2]int{cursorSide, cursorSide}, Modifiers: true, Hotspot: true, Render: len(g.capsets) > 0, Console: g.console != nil}
 }
 
 func (g *GPU) Outputs() []drm.Output {
@@ -180,11 +187,15 @@ func (g *GPU) Outputs() []drm.Output {
 type picture struct {
 	id            uint32
 	pitch, height int
+	drawn         bool // the host draws in it: nothing to bring there, in any rows
 }
 
 // Prepare tells the device of o, as rows of fb's pitch.
 func (g *GPU) Prepare(o *drm.Object, fb *drm.ModeFbCmd2) error {
 	const cpp = 4
+	if p, ok := o.Priv.(*picture); ok && p.drawn {
+		return nil
+	}
 	pitch := int(fb.Pitches[0])
 	if fb.Offsets[0] != 0 || pitch%cpp != 0 {
 		return syscall.EINVAL
@@ -230,7 +241,12 @@ func runs(frames []uint64) []run {
 }
 
 func (g *GPU) create(p *picture, format uint32, mem []run) error {
-	if _, err := g.do(command(cmdCreate2D, p.id, format, uint32(p.pitch/4), uint32(p.height)), 0); err != nil {
+	return g.createAs(p, command(cmdCreate2D, p.id, format, uint32(p.pitch/4), uint32(p.height)), mem)
+}
+
+// createAs makes p with the command make, and gives it its memory.
+func (g *GPU) createAs(p *picture, make []byte, mem []run) error {
+	if _, err := g.do(make, 0); err != nil {
 		return err
 	}
 	attach := command(cmdAttachBacking, p.id, uint32(len(mem)))

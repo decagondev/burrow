@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S04: Mesa on a GPU
+Did:       virtio-gpu's 3D half; Mesa with EGL, GBM and the drivers for virtio, Intel and the CPU in one library. `make gl-smoke`.
+Surprise:  the first program to run drew through the test box's Intel chip, by way of QEMU. Nothing in the kernel had to change after its host tests passed.
+Learned:   QEMU's `screendump` cannot read a screen that is a texture, and says so only on its monitor. Its VNC server can (`tests/smoke/vnc.py`). And `LIBGL_ALWAYS_SOFTWARE` does not count for GBM: that is `GBM_ALWAYS_SOFTWARE`.
+Next:      W61-S05, X on DRM.
+Links:     ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S03: /dev/dri
 Did:       `kernel/drm`, Linux's graphics interface with the firmware's framebuffer and QEMU's virtio card behind it. `make drm-smoke`; libdrm's `modetest` runs as it is.
 Surprise:  it showed its pictures on the first boot. The one fault was seen only because the smoke looks at the screen right after each program: a flash of black before the console was back.

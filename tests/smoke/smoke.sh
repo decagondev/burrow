@@ -15,6 +15,9 @@
 # would keep only its shell, while its own entry for the removable stick
 # boots it);
 # MEM is the guest's RAM (default 128M; the Go images use 512M, W14-S01).
+# QEMU_DISPLAY is QEMU's display (none; egl-headless gives a virtio-vga-gl the
+# host's OpenGL, W61-S04); SMOKE_VNC is a socket for QEMU's VNC server, which
+# sendkeys.py then takes its screendumps from.
 # SMP is the guest's CPU count (W20-S07; the Makefile exports 4 since S08,
 # unset here means one), on multi-threaded TCG.
 # A guest reset ends the run (-no-reboot: a crash that resets must not loop
@@ -51,6 +54,7 @@ shared() {   # prints ,snapshot=on for a shared file
   case "$(realpath -m "$1")" in "$OUT_ABS"/*) ;; *) printf ',snapshot=on' ;; esac
 }
 EXTRA=()
+[ -n "${SMOKE_VNC:-}" ] && EXTRA=(-vnc "unix:$SMOKE_VNC")
 prev=""
 for word in ${QEMU_EXTRA:-}; do
   if [ "$prev" = -drive ] && [[ "$word" =~ (^|,)file=([^,]+) ]] && [[ "$word" != *readonly=on* ]]; then
@@ -113,7 +117,7 @@ set +e
 timeout "$TIMEOUT" "$QEMU" -machine "${MACHINE:-pc}" -cpu "${QEMU_CPU:-$CPU_DEFAULT}" -m "${MEM:-128M}" -smp "${SMP:-1}" "${ACCEL_ARGS[@]}" \
   "${FIRMWARE[@]}" "${BOOT[@]}" \
   "${DEBUG_EXIT[@]}" \
-  "${MONITOR[@]}" "${EXTRA[@]}" -serial "file:$LOG" -display none "${NO_REBOOT[@]}"
+  "${MONITOR[@]}" "${EXTRA[@]}" -serial "file:$LOG" -display "${QEMU_DISPLAY:-none}" "${NO_REBOOT[@]}"
 STATUS=$?
 # QEMU is gone, so nothing sendkeys still waits for can come (W29-S03: a
 # panic left it polling the log until its own deadline, hours for a long run)

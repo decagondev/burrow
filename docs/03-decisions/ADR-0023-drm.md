@@ -25,6 +25,8 @@ Option 3, as ADR-0003 and ADR-0016 chose before it.
 - **Buffers are shared memory** (`proc.DeviceBuffer`, as the webcam's): a program's mapping outlives the buffer's handle and the device.
 - **Who may do what is Linux's rule.** The first to open `card0` is master and only the master changes screens. A buffer belongs to the client that made it, and goes to another only as a descriptor, or as a name between clients the master let in. The render node can touch no screen. `card0` is for the group `video`, `renderD128` for `render` (105), and Burrow's user is in both.
 
+- **A program's work runs in a context of its own** (`drm.Session`, W61-S04), which reaches the buffers the program has handles for and no others.
+
 ## Consequences
 - A device needs more from its caller than memory: new descriptors, others' descriptors, to wait, who asks. `devfs.Caller` is that, and `kernel/proc/devcaller.go` gives it.
 - Requests have the sizes of Linux's headers. `uapi.go` is generated from them and a test compares every struct with its request's number; a shorter struct from an older program is filled up with zeroes, as on Linux.

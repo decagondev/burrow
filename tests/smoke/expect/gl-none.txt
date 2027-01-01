@@ -1,0 +1,5 @@
+# make gl-smoke (W61-S04; keys gl-none.keys). Append-only.
+card0: simpledrm
+gltest: llvmpipe
+gltest: shown: ok
+gltest: 60 pictures of 1024x768

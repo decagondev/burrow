@@ -46,6 +46,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keyslint  # noqa: E402 (beside this file)
 import echocheck  # noqa: E402 (beside this file)
+import vnc  # noqa: E402 (beside this file)
 
 FAILED_WORDS = (b'PANIC', b'FAIL')  # what smoke.sh fails a boot on
 
@@ -208,6 +209,9 @@ def main():
     def dump(path):
         if os.path.exists(path):
             os.remove(path)
+        if os.environ.get('SMOKE_VNC'):  # a screen only VNC can read (W61-S04)
+            vnc.shot(os.environ['SMOKE_VNC'], path)
+            return
         s.sendall(f'screendump {path}\n'.encode())
         wait_for_file(path, deadline)
 

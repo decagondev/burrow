@@ -84,6 +84,9 @@ func (o *Object) free() {
 	o.Mem.Release()
 }
 
+// DumbPitch is a dumb buffer's bytes a row; 0 for any other.
+func (o *Object) DumbPitch() int { return int(o.pitch) }
+
 // Prepare has the driver take o in, once per caller's need.
 func (o *Object) Prepare(fb *ModeFbCmd2) error {
 	o.prepare.Lock()
@@ -94,16 +97,26 @@ func (o *Object) Prepare(fb *ModeFbCmd2) error {
 // Handle gives c a handle for o: the one it has, or a new one. It takes its
 // own reference.
 func (c *Client) Handle(o *Object) (uint32, error) {
+	h, made, err := c.handle(o)
+	if made && c.Session != nil {
+		if err = c.Session.Opened(o); err != nil {
+			c.closeHandle(h)
+		}
+	}
+	return h, err
+}
+
+func (c *Client) handle(o *Object) (h uint32, made bool, err error) {
 	c.d.mu.Lock()
 	defer c.d.mu.Unlock()
 	if c.closed {
-		return 0, syscall.EBADF
+		return 0, false, syscall.EBADF
 	}
 	if h, ok := c.byObject[o]; ok {
-		return h, nil
+		return h, false, nil
 	}
 	if o.refs == 0 {
-		return 0, syscall.ENOENT
+		return 0, false, syscall.ENOENT
 	}
 	for {
 		c.next++
@@ -113,7 +126,7 @@ func (c *Client) Handle(o *Object) (uint32, error) {
 	}
 	o.refs++
 	c.handles[c.next], c.byObject[o] = o, c.next
-	return c.next, nil
+	return c.next, true, nil
 }
 
 // Object is handle h's buffer with a reference for the caller, or nil.
@@ -136,6 +149,11 @@ func (c *Client) closeHandle(h uint32) error {
 	}
 	delete(c.handles, h)
 	delete(c.byObject, o)
+	c.d.mu.Unlock()
+	if c.Session != nil {
+		c.Session.Closed(o)
+	}
+	c.d.mu.Lock()
 	last := o.unrefLocked()
 	c.d.mu.Unlock()
 	if last {

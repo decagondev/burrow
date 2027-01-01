@@ -1,0 +1,18 @@
+# make gl-smoke (W61-S04): gltest where no driver draws: Mesa takes the CPU
+# by itself, and shows its picture through the firmware's framebuffer.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type /opt/emu/bin/gltest show
+key ret
+wait shown: ok
+screendump build/gl-none.ppm
+type /opt/emu/bin/gltest spin 60
+key ret
+wait a second: ok
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

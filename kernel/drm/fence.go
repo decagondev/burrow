@@ -103,6 +103,12 @@ func anyDone(fs []*Fence) <-chan struct{} {
 	return any
 }
 
+// WaitAll is waitAll for a driver's requests.
+func WaitAll(fs []*Fence, u devfs.Caller) error { return waitAll(fs, u) }
+
+// Over says whether all of fs are.
+func Over(fs []*Fence) bool { return done(fs) }
+
 // waitAll waits for every one of fs, or a signal.
 func waitAll(fs []*Fence, u devfs.Caller) error {
 	for _, f := range fs {

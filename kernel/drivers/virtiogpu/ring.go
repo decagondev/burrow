@@ -59,7 +59,7 @@ func newRing(dev *virtio.Device, index uint16, dma DMAPage) (*ring, error) {
 	if r.q, err = virtio.NewQueue(index, size, pa, mem); err != nil {
 		return nil, err
 	}
-	for i := range min(size, 16) {
+	for i := range size {
 		s := &slot{head: i}
 		for _, p := range []*page{&s.table, &s.answer} {
 			if p.pa, p.mem, err = dma(); err != nil {

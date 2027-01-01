@@ -49,6 +49,19 @@ type Driver interface {
 	Forget(o *Object)
 }
 
+// Sessions is a Driver that keeps something for each program: a context of
+// the device's, in which its work runs.
+type Sessions interface{ NewSession(c *Client) Session }
+
+// Session is a client's. Opened is told of each buffer the client gets a
+// handle for (an error refuses it), Closed when it has none any more, and
+// Close at the end, without Closed for what is left.
+type Session interface {
+	Opened(o *Object) error
+	Closed(o *Object)
+	Close()
+}
+
 // Memory is a buffer's pages (proc.DeviceBuffer): zeroed when made, kept
 // while a program maps them even after Release.
 type Memory interface {

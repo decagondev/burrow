@@ -42,12 +42,15 @@ type Client struct {
 	queued  int // bytes in events and promised to it
 	changed chan struct{}
 
-	Driver any // the driver's own, for its requests
+	Session Session // the driver's, or nil
 }
 
 func (d *Device) open(render bool) *Client {
 	c := &Client{d: d, render: render, handles: map[uint32]*Object{}, byObject: map[*Object]uint32{},
 		syncobjs: map[uint32]*Syncobj{}, changed: make(chan struct{})}
+	if s, ok := d.drv.(Sessions); ok {
+		c.Session = s.NewSession(c)
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.clients[c] = true
@@ -56,6 +59,9 @@ func (d *Device) open(render bool) *Client {
 	}
 	return c
 }
+
+// OpenRender is a client of d's render node.
+func (d *Device) OpenRender() *Client { return d.open(true) }
 
 // Device is the device c is a client of.
 func (c *Client) Device() *Device { return c.d }
@@ -90,8 +96,8 @@ func (c *Client) Close() error {
 	close(c.changed) // a reader in another thread looks again
 	c.changed = make(chan struct{})
 	c.evMu.Unlock()
-	if cl, ok := c.Driver.(interface{ Close() }); ok {
-		cl.Close()
+	if c.Session != nil {
+		c.Session.Close()
 	}
 	return nil
 }

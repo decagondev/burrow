@@ -148,6 +148,11 @@ func inSlice[T any](u devfs.Caller, va uint64, n, most uint32) ([]T, error) {
 	return v, u.In(va, unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*int(unsafe.Sizeof(v[0]))))
 }
 
+// InSlice is that for a driver's requests.
+func InSlice[T any](u devfs.Caller, va uint64, n, most uint32) ([]T, error) {
+	return inSlice[T](u, va, n, most)
+}
+
 // text is a C string's.
 func text(b []int8) string {
 	var s []byte

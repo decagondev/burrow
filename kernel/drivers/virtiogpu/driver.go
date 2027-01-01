@@ -52,7 +52,10 @@ func (d *gpuDriver) Start(env *driver.Env) error {
 		g.Console(m.Phys, m.Width, m.Height, m.Pitch)
 	}
 	virtiopci.Serve(env, d.dev, "virtiogpu", g.Interrupt)
+	if err := g.start3D(); err != nil {
+		env.Log.Warnf("2D only: %v", err)
+	}
 	drm.Add(g)
-	env.Log.Infof("%d screens, edid %v, console %v, %v", len(g.outputs), g.edid, g.console != nil, virtiopci.Vector(d.dev))
+	env.Log.Infof("%d screens, edid %v, console %v, %s, %v", len(g.outputs), g.edid, g.console != nil, g.draws(), virtiopci.Vector(d.dev))
 	return nil
 }

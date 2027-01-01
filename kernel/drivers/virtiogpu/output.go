@@ -86,6 +86,9 @@ func (o *output) scanout(p *picture, r drm.Rect) error {
 
 // upload brings r of p from our memory to the device's copy.
 func (g *GPU) upload(p *picture, r drm.Rect) error {
+	if p.drawn {
+		return nil
+	}
 	_, err := g.do(command(cmdTransfer2D, append(rect(r), uint64(r.Y*p.pitch+r.X*4), p.id, uint32(0))...), 0)
 	return err
 }
