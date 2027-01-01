@@ -188,12 +188,12 @@ Send back: `/var/log/boot.log` (or `/var/log/hw.txt`), and `e2fsck`'s output if 
 The first time Burrow drives a Haswell's graphics. Half an hour, with the monitor the PC always has; if that one has speakers, the better. The stick is written anew from `burrow-all-usb.img`. Nothing touches the PC's own disks unless you mount them.
 
 1. **Boot it.** If the screen goes black or to stripes before `login:` and stays so for two minutes, take a photo, switch off, and write the other image (`burrow-all-usb-safe.img`, made with `make usb-all USB_KARGS=off=i915.screen`: the chip draws, the firmware keeps the screen). If that one is no better, stop here and send the photos.
-2. **Log in as root, then:** `grep 'i915\|drm\|hda' /var/log/boot.log`. A photo.
+2. **Log in as root (password `root`), then:** `grep 'i915\|drm\|hda' /var/log/boot.log`. A photo.
 3. **The chip by itself:** `gltest file /tmp/a.ppm; GBM_ALWAYS_SOFTWARE=1 gltest file /tmp/b.ppm; gltest same /tmp/a.ppm /tmp/b.ppm`, then `gltest rate 5 1920 1080` and the same with `GBM_ALWAYS_SOFTWARE=1` before it.
-4. **The screen:** `gltest spin 600`. A ring turns for ten seconds: does it tear, flicker or show stripes?
-5. **The desktop:** log in as `burrow`, `startx`, open st (Alt+Shift+Return): `glxinfo -B`, then `glxgears`, and move its window about. Then quit dwm (Alt+Shift+Q): is the console back?
+4. **The screen:** `gltest spin 600`. A ring turns for ten seconds (about a minute if the processor draws it, which is worth telling): does it tear, flicker or show stripes?
+5. **The desktop:** `exit` leaves root's shell for the `burrow>` prompt; `run /bin/login` there asks for a login again. Log in as `burrow` (password `burrow`), `startx`, open st (Alt+Shift+Return): `glxinfo -B`, then `glxgears`, and move its window about. Then quit dwm (Alt+Shift+Q): is the console back?
 6. **The monitor's sound**, if it has any: `OSS_AUDIODEV=/dev/dsp1 tone 440 5000`. Is the note heard there? `ls /dev/dsp*` shows whether there is a second device at all.
-7. As root: `cp /var/log/hw.txt /var/log/boot.log /opt/x11/; sync; poweroff`.
+7. `exit`, `run /bin/login`, and as root: `cp /var/log/hw.txt /var/log/boot.log /opt/x11/; sync; poweroff`.
 
 Send back the two files from the stick's `X11DATA` drive, the photos, and what you saw at 4, 5 and 6.
 
