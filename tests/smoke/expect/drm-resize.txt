@@ -1,0 +1,5 @@
+# make drm-smoke (W61-S03; keys drm-resize.keys). Append-only.
+[virtiogpu] INFO: 1 screens, edid true, console true
+card0: virtio_gpu, Virtual-1 1280x800
+drmtest: 1280x800, waiting
+drmtest: now 1152x700: ok

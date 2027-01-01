@@ -48,6 +48,7 @@ SYSTEM_USERS = [('nobody', 65534, '/'), ('www', 80, '/var/www')]
 DEVICE_GROUPS = [('video', 44), ('input', 97)]  # W40-S10: kernel/cmd/kernel/initrd.go's gidVideo, gidInput
 AUDIO_GROUP = ('audio', 29)  # W60-S04: may record from /dev/dsp (kernel/cmd/kernel/initrd.go's gidAudio); burrow is in it
 CAMERA_GROUP = ('camera', 98)  # W60-S07: may use /dev/video0 to 7 (gidCamera); burrow is in it. Not video's, which may read the screen
+RENDER_GROUP = ('render', 105)  # W61-S03: may draw with the GPU (/dev/dri/renderD*, gidRender), which shows nobody's screen; burrow is in it
 DISK_GROUP = ('disk', 6)  # BUG-0312: kernel/fs/devfs/blocks.go's DiskGID; nobody is in it
 SPECIAL = {  # path: (mode, uid, gid)
     'root': (0o040700, 0, 0),
@@ -198,6 +199,7 @@ def etc_files(etc_src, etc, player=False):
         f.write('%s:x:%d:\n' % DISK_GROUP)
         f.write('%s:x:%d:burrow\n' % AUDIO_GROUP)
         f.write('%s:x:%d:burrow\n' % CAMERA_GROUP)
+        f.write('%s:x:%d:burrow\n' % RENDER_GROUP)
     with open(os.path.join(etc, 'shadow'), 'w') as f:
         for name, _, _, password, _ in USERS:
             f.write('%s:%s:19000:0:99999:7:::\n' % (name, crypt(password)))

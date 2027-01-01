@@ -26,7 +26,7 @@ func numberOf(name string) uint64 {
 	if n, ok := fixedNumbers[name]; ok {
 		return fsattr.Mkdev(n[0], n[1])
 	}
-	for prefix, first := range map[string][2]uint32{"input/event": {13, 64}, "input/js": {13, 0}, "video": {81, 0}} {
+	for prefix, first := range map[string][2]uint32{"input/event": {13, 64}, "input/js": {13, 0}, "video": {81, 0}, "dri/card": {226, 0}, "dri/renderD": {226, 0}} {
 		if rest, ok := strings.CutPrefix(name, prefix); ok {
 			if i, err := strconv.Atoi(rest); err == nil && i >= 0 {
 				return fsattr.Mkdev(first[0], first[1]+uint32(i))

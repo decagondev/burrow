@@ -69,13 +69,15 @@ func startScreen() *gfx.Console {
 }
 
 // screenOut is the on-screen console. It stands aside while a program
-// holds /dev/fb0 (W11-S01) or has set KD_GRAPHICS (W14-S08), leaving it a
-// black screen, and, when both let go, repaints the splash and starts a
+// holds /dev/fb0 (W11-S01), has set KD_GRAPHICS (W14-S08) or shows something
+// through /dev/dri (W61-S03), leaving it a black screen, and, when all let go, repaints the splash and starts a
 // fresh console.
 type screenOut struct {
 	mu           sync.Mutex
 	con          *gfx.Console
 	fb, graphics bool
+	card         bool   // W61-S03: a program shows its own picture through /dev/dri
+	drew         func() // tells a card that shows a copy of the console's pixels; may be nil
 	held         bool
 	heldNow      atomic.Bool  // held, read without the lock by the keyboard (screenscroll.go)
 	pages        chan int     // Shift+PageUp/PageDown, queued (screenscroll.go)
@@ -114,6 +116,7 @@ func (s *screenOut) Write(p []byte) (int, error) {
 	if s.held {
 		return len(p), nil // the program owns the pixels; serial still has the text
 	}
+	defer s.tellCard()
 	return s.con.Write(p)
 }
 
@@ -126,7 +129,8 @@ func (s *screenOut) set(change func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	change()
-	held := s.fb || s.graphics
+	defer s.tellCard()
+	held := s.fb || s.graphics || s.card
 	if held == s.held {
 		return
 	}

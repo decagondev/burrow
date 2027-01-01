@@ -40,7 +40,9 @@ how many bytes a line takes, which may be more than its pixels, and how many
 all.
 .It Dv FBIOPUT_VSCREENINFO , FBIOPAN_DISPLAY
 Accepted if they ask for what is there.
-The mode cannot be changed.
+The mode cannot be changed here;
+.Xr dri 4
+may be able to.
 .It Dv FBIOGETCMAP , FBIOPUTCMAP , FBIOBLANK
 Accepted; they change nothing.
 .El
@@ -50,6 +52,7 @@ Root and the group
 may open it.
 .Sh SEE ALSO
 .Xr mmap 2 ,
+.Xr dri 4 ,
 .Xr input 4 ,
 .Xr tty 4
 .Sh STANDARDS

@@ -51,6 +51,11 @@ func (k *kernel) mountSys(withFB bool, log *klog.Logger) {
 	if err := v4l2.ShowIn(m); err != nil { // W60-S07: cameras, in class/video4linux
 		log.Errorf("/sys/class/video4linux: %v", err)
 	}
+	for _, d := range cards { // W61-S03: graphics cards, in class/drm
+		if err := d.ShowIn(m); err != nil {
+			log.Errorf("/sys/class/drm: %v", err)
+		}
+	}
 	if withFB {
 		if err := m.MkdirAll("class/graphics/fb0/device", 0o755, now); err == nil {
 			err = m.Symlink("../../../../bus/platform", "class/graphics/fb0/device/subsystem", root)

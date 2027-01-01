@@ -24,6 +24,26 @@ func (s *System) NewDeviceBuffer(n int64) *DeviceBuffer {
 // WriteAt fills it from the driver.
 func (b *DeviceBuffer) WriteAt(p []byte, off int64) (int, error) { return b.o.rw(p, off, true) }
 
+// ReadAt is what the programs wrote.
+func (b *DeviceBuffer) ReadAt(p []byte, off int64) (int, error) { return b.o.rw(p, off, false) }
+
+// Frames is every page's physical address, each allocated now, for a device
+// that reads and writes the buffer itself (W61-S03).
+func (b *DeviceBuffer) Frames() ([]uint64, error) {
+	b.o.mu.Lock()
+	size := b.o.size
+	b.o.mu.Unlock()
+	out := make([]uint64, pageUpInt(size)/PageSize)
+	for i := range out {
+		pa, err := b.o.frame(int64(i))
+		if err != nil {
+			return nil, err
+		}
+		out[i] = pa
+	}
+	return out, nil
+}
+
 // Release is the device's: the memory goes when no program maps it.
 func (b *DeviceBuffer) Release() { b.o.unref() }
 
@@ -60,6 +80,9 @@ func (p *Process) mmapBuffer(f *file, d bufferMapper, off, n, flags uint64, pr P
 
 // sysIoctlWaitFn is ioctl(2); one that is to wait does so here.
 func sysIoctlWaitFn(t *Thread, a [6]uint64) (int64, bool) {
+	if r, is := t.callerIoctl(a); is { // W61-S03
+		return ok(r)
+	}
 	var changed <-chan struct{} // since before it was last asked
 	for {
 		r, exited := sysIoctlFn(t.p, a)

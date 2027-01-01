@@ -11,11 +11,11 @@ import (
 func TestDevicesHaveLinuxNumbers(t *testing.T) {
 	f := New()
 	f.Group("fb0", 44)
-	for _, n := range []string{"null", "full", "urandom", "fb0", "input/event2", "input/js0", "lattrace"} {
+	for _, n := range []string{"null", "full", "urandom", "fb0", "input/event2", "input/js0", "lattrace", "dri/card0", "dri/renderD128"} {
 		f.Register(n, Null{}, 0o666)
 	}
 	for name, want := range map[string][2]uint32{"null": {1, 3}, "full": {1, 7}, "urandom": {1, 9},
-		"fb0": {29, 0}, "input/event2": {13, 66}, "input/js0": {13, 0}, "lattrace": {0, 0}} {
+		"fb0": {29, 0}, "input/event2": {13, 66}, "input/js0": {13, 0}, "lattrace": {0, 0}, "dri/card0": {226, 0}, "dri/renderD128": {226, 128}} {
 		file, err := f.Open(name)
 		if err != nil {
 			t.Fatalf("open %s: %v", name, err)

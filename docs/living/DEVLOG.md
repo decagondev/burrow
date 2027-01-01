@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S03: /dev/dri
+Did:       `kernel/drm`, Linux's graphics interface with the firmware's framebuffer and QEMU's virtio card behind it. `make drm-smoke`; libdrm's `modetest` runs as it is.
+Surprise:  it showed its pictures on the first boot. The one fault was seen only because the smoke looks at the screen right after each program: a flash of black before the console was back.
+Learned:   write every old request as an atomic change. There is then one way to the screen, and one place for its rules. And read a job's log before believing its PASS: a run that refused its arguments left last week's logs to be read.
+Next:      W61-S04, Mesa on a GPU.
+Links:     ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S02: a bench of real hardware
 Did:       `scripts/realhw.sh` lends a PC's own sound card to QEMU and takes it back; `make real-sound-smoke`. Burrow played on a real laptop's speaker, and recorded it with the laptop's microphone.
 Surprise:  it worked the first time. The published codec dumps had already shown the driver this codec.

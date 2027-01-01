@@ -1,0 +1,8 @@
+# make drm-smoke (W61-S03; keys drm-modetest.keys). Append-only.
+card0: virtio_gpu, Virtual-1 1280x800
+Virtual-1
+Frame buffers
+setting mode 1024x768
+setting mode 800x600
+freq: 
+on plane 2, crtc 1

@@ -35,6 +35,8 @@ func target(d *file) string {
 		return "anon_inode:[eventpoll]"
 	case *eventfd:
 		return "anon_inode:[eventfd]"
+	case *deviceFD:
+		return x.target()
 	case ptmFile:
 		return "/dev/ptmx"
 	case *shmFile:

@@ -40,9 +40,11 @@ import (
 	_ "burrow/kernel/drivers/rtc"
 	"burrow/kernel/drivers/uart"
 	_ "burrow/kernel/drivers/virtioblk"
+	_ "burrow/kernel/drivers/virtiogpu"
 	_ "burrow/kernel/drivers/virtioinput"
 	_ "burrow/kernel/drivers/virtionet"
 	_ "burrow/kernel/drivers/xhci"
+	"burrow/kernel/drm"
 	"burrow/kernel/hal"
 	"burrow/kernel/klog"
 	"burrow/kernel/netstack"
@@ -168,8 +170,10 @@ func main() {
 
 	rows, cols := 25, 80
 	withFB := false
+	var onScreen *screenOut
 	if screen := startScreen(); screen != nil {
 		so := &screenOut{con: screen}
+		onScreen = so
 		onAlt := screen.OnAltScreen
 		conSerial.alt.Store(&onAlt) // BUG-0221: full-screen redraws never wait for COM1
 		so.answerTo(&keys.term)     // ESC [ 5 n and 6 n answered (W34-S04)
@@ -185,9 +189,10 @@ func main() {
 			withFB = true
 		}
 	}
-	k.mountSys(withFB, log.With("sysfs")) // W32-S01: fb0 on the platform bus, for Xorg's fbdevhw
-	watchDisks(dev, log.With("block"))    // W42-S06: /sys/block, /dev's disks, /proc/partitions
-	k.writeHWReport(log.With("hw"), out)  // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
+	makeCards(dev, onScreen, log.With("drm")) // W61-S03: /dev/dri
+	k.mountSys(withFB, log.With("sysfs"))     // W32-S01: fb0 on the platform bus, for Xorg's fbdevhw
+	watchDisks(dev, log.With("block"))        // W42-S06: /sys/block, /dev's disks, /proc/partitions
+	k.writeHWReport(log.With("hw"), out)      // W27-S05: /var/log/hw.txt, and the screen with kargs hwreport
 	k.procs = proc.NewSystem(reclaimNucleus{cache: k.cache}, k.fs, out, log.With("proc"))
 	k.procs.SetPageCache(k.cache)                // /proc/meminfo, drop_caches
 	k.procs.SetPower(k.power)                    // W28-S04: reboot(2) and PID 1's signals
@@ -203,6 +208,7 @@ func main() {
 	k.loadHostname()       // BUG-0313: /etc/hostname
 	k.mountProc(log.With("procfs"))
 	v4l2.NewMemory = func(n int64) (v4l2.Memory, error) { return k.procs.NewDeviceBuffer(n), nil } // W60-S07
+	drm.NewMemory = func(n int64) (drm.Memory, error) { return k.procs.NewDeviceBuffer(n), nil }   // W61-S03
 	k.tty, k.input = tty.New(out, rows, cols), input
 	k.procs.SetTerminal(k.tty)
 	k.procs.SetVT(keys.vt)

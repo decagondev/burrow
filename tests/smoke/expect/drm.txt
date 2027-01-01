@@ -1,0 +1,8 @@
+# make drm-smoke (W61-S03; keys tests/smoke/keys/drm.keys), on QEMU's VGA
+# and on a virtio-vga. Append-only.
+ connected, 
+drmtest: refused: ok
+drmtest: flipping
+drmtest: 300 pictures in
+bytes between two processes: ok
+drmtest: holding

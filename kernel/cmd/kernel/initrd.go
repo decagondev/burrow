@@ -30,6 +30,8 @@ const (
 	// Linux gives cameras to video too. Here a user who may be seen is not
 	// thereby one who may read the screen, so they have their own (W60-S07)
 	gidCamera = 98
+	// A render node draws and shows nothing, so it is not video's (W61-S03)
+	gidRender = 105
 )
 
 // mountFiles builds the file tree: the initrd at /, a ramfs at /tmp and
@@ -46,6 +48,10 @@ func (k *kernel) mountFiles(console io.Writer) *devfs.FS {
 	dev.Group("dsp1", gidAudio)
 	for i := range 8 { // W60-S07: cameras (v4l2.DevMode)
 		dev.Group("video"+strconv.Itoa(i), gidCamera)
+	}
+	for i := range 4 { // W61-S03: graphics cards (drmcards.go)
+		dev.Group("dri/card"+strconv.Itoa(i), gidVideo)
+		dev.Group("dri/renderD"+strconv.Itoa(128+i), gidRender)
 	}
 	dev.Group("input/", gidInput)
 	dev.Group("uinput", gidInput)

@@ -32,9 +32,10 @@ Design:
 - **Proof:** Burrow plays a tone on the ALC3266's speakers and its own microphone hears it; the tone is gone when muted. Card lent and returned ten times, Linux's own driver working after.
 - **Done:** both, first time. The note is 600 times as strong as with the volume at 0. `docs/05-testing/REAL_HARDWARE_BENCH.md`. The graphics chip is not lent yet: a program on the box's desktop had it open, and the script refuses then. S06 does it first.
 
-### [ ] W61-S03 `/dev/dri` (E41.F01, F03)
+### [x] W61-S03 `/dev/dri` (E41.F01, F03)
 - **What:** ADR-0023; `kernel/drm`: `card0` and `renderD128`, version, capabilities, buffers and their `mmap`, PRIME descriptors, sync objects and fences, atomic and legacy screen setting, events. On top of the firmware's framebuffer first, then `drivers/virtiogpu` in 2D with sizes changed while running. The console and `/dev/fb0` give the screen up and get it back. Screens belong to one master, the render node to the `render` group.
 - **Proof:** `make drm-smoke`: `modetest` lists and sets, a program flips pages without tearing, a buffer is shared between two processes, a killed program's screen returns to the console. libdrm's own tests where they apply.
+- **Done:** 2027-01-01. `kernel/drm` is the core; `drivers/fwdrm` puts it on the firmware's framebuffer, so `/dev/dri/card0` is there on every PC, and `drivers/virtiogpu` on QEMU's card, whose screen follows its window. `make drm-smoke` runs `/bin/drmtest` on both, on 4 CPUs and on 1: 300 pictures in 5.0 s with none missed, and each of four caught in flight is whole on the virtio card. On the firmware's framebuffer one can be caught half way, since it is copied to while it is shown. libdrm 2.4.134's `modetest` lists, sets modes, flips at 60 Hz and sets one atomically. There is no render node yet: neither card draws by itself (S04). The checks of the saved screens found the console shown before it had drawn itself, a flash of black after every program; it draws first now.
 
 ### [ ] W61-S04 Mesa on a GPU (E41.F01)
 - **What:** virtio-gpu's 3D contexts; Mesa rebuilt with EGL, GBM, DRI and the drivers `virgl`, `iris`, `crocus` and `llvmpipe` in one build (its compiler parts run on the host).

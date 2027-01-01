@@ -26,3 +26,4 @@ An ADR records one significant decision: context, options, choice, consequences.
 | [0020](ADR-0020-quick-answers.md) | The nucleus answers what Go has already decided: first touches of memory from ranges Go shares, futex calls that wait for nothing | Accepted |
 | [0021](ADR-0021-ext4.md) | ext3 and ext4 as additions to ext2's package, with Linux's journal format | Accepted |
 | [0022](ADR-0022-sound-mixing.md) | The kernel mixes the programs' sound: a stream for each open of `/dev/dsp` | Accepted |
+| [0023](ADR-0023-drm.md) | Linux's DRM interface (`/dev/dri`), one core and small drivers | Accepted |

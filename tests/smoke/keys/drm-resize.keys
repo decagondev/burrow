@@ -1,0 +1,10 @@
+# make drm-smoke (W61-S03): the window of a virtio-vga changes its size
+# while a program waits (tests/smoke/vncsize.py asks, once it says so).
+wait burrow>
+type run /bin/drmtest resize
+key ret
+wait now 1152x700: ok
+screendump build/drm-resize.ppm
+wait burrow>
+type poweroff
+key ret

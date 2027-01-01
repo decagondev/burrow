@@ -1,0 +1,40 @@
+# make drm-smoke (W61-S03): /bin/drmtest on /dev/dri, and the console back
+# after each of its screens, a killed one's too. The pictures are
+# drm-smoke.sh's to check.
+wait burrow>
+type run /bin/drmtest
+key ret
+wait modes, 
+wait burrow>
+type run /bin/drmtest refuse
+key ret
+wait refused: ok
+wait burrow>
+type run /bin/drmtest flip 300
+key ret
+wait drmtest: flipping
+screendump build/drm-flip1.ppm
+screendump build/drm-flip2.ppm
+screendump build/drm-flip3.ppm
+screendump build/drm-flip4.ppm
+wait missed: ok
+wait burrow>
+screendump build/drm-console.ppm
+type run /bin/drmtest share
+key ret
+wait two processes: ok
+screendump build/drm-share.ppm
+wait burrow>
+type run /bin/drmtest hold
+key ret
+wait drmtest: holding
+sleep 1
+screendump build/drm-hold.ppm
+key ctrl-c
+wait burrow>
+type echo back
+key ret
+sleep 1
+screendump build/drm-back.ppm
+type poweroff
+key ret

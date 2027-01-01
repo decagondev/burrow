@@ -53,6 +53,7 @@ func (s *screenOut) serveScroll() {
 			if !s.held {
 				_, rows := s.con.Size()
 				s.con.ScrollView(pages * max(rows/2, 1))
+				s.tellCard()
 			}
 			s.mu.Unlock()
 		}

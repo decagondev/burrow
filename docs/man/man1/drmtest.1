@@ -1,0 +1,51 @@
+.\" drmtest.1 - written for Burrow.
+.Dd January 1, 2027
+.Dt DRMTEST 1
+.Os
+.Sh NAME
+.Nm drmtest
+.Nd try a graphics card
+.Sh SYNOPSIS
+.Nm
+.Nm
+.Cm flip
+.Op Ar n
+.Nm
+.Cm share | hold | resize | refuse
+.Sh DESCRIPTION
+.Nm
+asks
+.Xr dri 4
+what the cards are and prints each screen with its best size.
+With a word it takes the first screen and shows something on it:
+.Bl -tag -width resize
+.It Cm flip Op Ar n
+Shows
+.Ar n
+pictures, 60 unless told otherwise, red and blue in turn, each when the last
+one has been seen.
+Prints how long that took and how many pictures of the screen's went by
+without a new one.
+.It Cm share
+Two programs and one buffer: the second paints it gold, the first shows it.
+.It Cm hold
+A green screen until it is ended with
+.Li Ctrl-C .
+.It Cm resize
+Waits up to 30 seconds for a virtual machine's window to change its size, then fills
+it.
+.It Cm refuse
+Asks for what only the card's master may have, and for what nobody may.
+.El
+.Pp
+It works at a text login, not inside X, which has the screen.
+.Sh EXIT STATUS
+.Ex -std
+A line with
+.Li FAIL
+says what went wrong.
+.Sh SEE ALSO
+.Xr fb 4 ,
+.Xr dri 4
+.Sh HISTORY
+In Burrow since W61.

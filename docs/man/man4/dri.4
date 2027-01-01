@@ -1,0 +1,113 @@
+.\" dri.4 - written for Burrow.
+.Dd January 1, 2027
+.Dt DRI 4
+.Os
+.Sh NAME
+.Nm dri
+.Nd graphics cards
+.Sh SYNOPSIS
+.In drm/drm.h
+.In drm/drm_mode.h
+.Pp
+.Pa /dev/dri/card0
+.Pa /dev/dri/renderD128
+.Sh DESCRIPTION
+A card is its screens and its memory.
+.Pa /dev/dri/card0
+is always there when the machine has a screen; a second card is
+.Pa card1 .
+A card that can draw by itself also has a render node,
+.Pa renderD128 ,
+which draws and never touches a screen.
+Programs seldom use these directly: libdrm, Mesa and the X server do.
+.Pp
+What drives the card:
+.Bl -tag -width virtio_gpu
+.It Li virtio_gpu
+A virtual machine's card.
+Its screen has any size, and follows the window's.
+.It Li simpledrm
+Every other card: the screen the firmware set, in its one size.
+.El
+.Ss Who may do what
+The first program to open a card is its master.
+Only the master changes what is on the screens; others get
+.Er EACCES .
+A program gives that up with
+.Dv DRM_IOCTL_DROP_MASTER
+or by ending.
+.Pp
+From the first picture a program shows, the console draws nothing.
+It is back when that program is no longer master, also when it was killed.
+.Pp
+A buffer belongs to the open file that made it.
+Another program gets it only as a descriptor
+.Pq Dv DRM_IOCTL_PRIME_HANDLE_TO_FD ,
+sent through a socket.
+.Ss Requests
+.Bl -tag -width Ds
+.It Dv DRM_IOCTL_VERSION , DRM_IOCTL_GET_CAP
+What the card is and can.
+.It Dv DRM_IOCTL_MODE_GETRESOURCES , DRM_IOCTL_MODE_GETCONNECTOR
+Its screens, and the sizes of each.
+The first size is the one the monitor likes best.
+.It Dv DRM_IOCTL_MODE_CREATE_DUMB , DRM_IOCTL_MODE_MAP_DUMB
+A buffer to draw in with the CPU, and where
+.Xr mmap 2
+finds it.
+.It Dv DRM_IOCTL_MODE_ADDFB2
+Makes a picture of a buffer.
+.It Dv DRM_IOCTL_MODE_SETCRTC , DRM_IOCTL_MODE_PAGE_FLIP , DRM_IOCTL_MODE_ATOMIC
+Show it.
+An event to
+.Xr read 2
+says when it was shown, if one was asked for.
+.It Dv DRM_IOCTL_MODE_DIRTYFB
+Shows what was drawn into the picture already there.
+Both
+.Li simpledrm
+and
+.Li virtio_gpu
+need it.
+.It Dv DRM_IOCTL_SYNCOBJ_CREATE , DRM_IOCTL_SYNCOBJ_WAIT
+Say when work on a buffer is done, within a program and between two.
+.El
+.Sh FILES
+.Bl -tag -width /dev/dri/renderD128 -compact
+.It Pa /dev/dri/card0
+For root and the group
+.Li video .
+.It Pa /dev/dri/renderD128
+For root and the group
+.Li render .
+.It Pa /sys/class/drm
+Each card's screens, and whether something is plugged in.
+.El
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EACCES
+The program is not the master, or the buffer is another's.
+.It Bq Er EBUSY
+The last picture is not shown yet, or another program is master.
+.It Bq Er EINVAL
+The card has no such mode or format, or the picture is larger than its
+buffer.
+.El
+.Sh EXAMPLES
+The cards and their screens, and a green screen until Ctrl-C:
+.Bd -literal -offset indent
+$ drmtest
+$ drmtest hold
+.Ed
+.Sh SEE ALSO
+.Xr drmtest 1 ,
+.Xr mmap 2 ,
+.Xr poll 2 ,
+.Xr fb 4
+.Sh STANDARDS
+Linux's DRM interface, as much of it as libdrm, Mesa and Xorg use.
+A screen's parts cannot be rewired: each connector has its own CRTC and
+planes.
+There are no leases, overlay planes or colour tables.
+.Sh HISTORY
+In Burrow since W61.

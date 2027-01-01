@@ -1,0 +1,30 @@
+# make drm-smoke (W61-S03): libdrm's modetest lists the card, then sets a
+# mode and shows its colour bars, the old way, flipping, and atomically.
+wait burrow>
+type run /mnt/modetest -c -e -p -f
+key ret
+wait Virtual-1
+wait Frame buffers
+wait burrow>
+type run /mnt/modetest -s Virtual-1:1024x768
+key ret
+wait setting mode 1024x768
+sleep 1
+screendump build/drm-bars.ppm
+key ret
+wait burrow>
+type run /mnt/modetest -v -s Virtual-1:800x600
+key ret
+wait freq: 
+wait freq: 
+key ret
+wait burrow>
+type run /mnt/modetest -a -s Virtual-1:1280x720 -P 2@1:1280x720
+key ret
+wait on plane 2, crtc 1
+sleep 1
+screendump build/drm-atomic.ppm
+key ret
+wait burrow>
+type poweroff
+key ret
