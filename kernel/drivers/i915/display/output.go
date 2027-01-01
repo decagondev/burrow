@@ -134,10 +134,9 @@ func (s *Screen) Forget(o *drm.Object) { s.win.forget(o) }
 // Beat is when the last picture began, and how long one takes. The line
 // being drawn says it: a picture ends, for a program, with its last line.
 func (s *Screen) Beat() (last, period time.Duration) {
-	m := &s.pipes[0].mode
-	line, now := int(s.r.R32(ofPipe(regLine, s.pipes[0].n))&lineMask), drm.Now()
-	total := int(m.Vtotal)
-	since := (line - int(m.Vdisplay) + total) % total
+	p := &s.pipes[0]
+	since, now := p.since(s.r), drm.Now()
+	total := int(p.mode.Vtotal)
 	return now - time.Duration(since)*s.period/time.Duration(total), s.period
 }
 

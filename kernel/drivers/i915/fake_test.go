@@ -2,6 +2,7 @@ package i915
 
 import (
 	"fmt"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -230,13 +231,23 @@ func (f *fakeChip) raise(c *class, bit uint32) {
 	}
 }
 
+// hangInTests is how long the made-up chip may take. It is a goroutine: on
+// one CPU, with three other packages' tests on it (make go-kernel-tests on
+// Burrow), 50 ms pass without its turn coming.
+func hangInTests() time.Duration {
+	if runtime.NumCPU() == 1 {
+		return 400 * time.Millisecond
+	}
+	return 50 * time.Millisecond
+}
+
 func (f *fakeChip) start(o Options) *GPU {
 	f.t.Helper()
 	if o.TableEntries == 0 {
 		o.TableEntries = 1 << 20
 	}
 	if o.HangAfter == 0 {
-		o.HangAfter = 50 * time.Millisecond
+		o.HangAfter = hangInTests()
 	}
 	g, err := New(f, Models[0x3E9B], f.page, testLog{f.t}, o)
 	if err != nil {

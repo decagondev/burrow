@@ -2,7 +2,6 @@ package i915
 
 import (
 	"testing"
-	"time"
 
 	"burrow/kernel/drm"
 )
@@ -55,7 +54,7 @@ func (f *fake7) start(o Options) *GPU {
 	if o.TableEntries == 0 {
 		o.TableEntries = 512 << 10
 	}
-	o.HangAfter = 50 * time.Millisecond
+	o.HangAfter = hangInTests()
 	g, err := New(f, Models[0x0412], f.page, testLog{f.t}, o)
 	if err != nil {
 		f.t.Fatal(err)

@@ -111,7 +111,7 @@ func Take(r Regs, gen Generation, mem Memory, c Picture) (*Screen, error) {
 		return nil, ErrNotHere
 	}
 	first := &s.pipes[0]
-	if s.period = measure(r, first.n); s.period == 0 {
+	if s.period = first.measure(r); s.period == 0 {
 		return nil, fmt.Errorf("pipe %c shows no pictures", 'A'+first.n)
 	}
 	var err error

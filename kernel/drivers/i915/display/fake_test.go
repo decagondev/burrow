@@ -25,6 +25,8 @@ type fakeChip struct {
 	armed [pipeCount]time.Duration // when its plane was last told
 	wrote []uint32                 // every register written, in order
 	stuck bool                     // no pictures
+	late  time.Duration            // every 7th read of a count is this much later: another program's turn
+	reads int
 
 	edid    []byte
 	plug    uint32 // the monitor's wires
@@ -99,6 +101,11 @@ func (f *fakeChip) settle(now time.Duration) {
 func (f *fakeChip) R32(off uint32) uint32 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if _, ok := f.pipeOf(off, regFrames); ok && f.late > 0 {
+		if f.reads++; f.reads%7 == 1 {
+			time.Sleep(f.late)
+		}
+	}
 	now := drm.Now()
 	f.settle(now)
 	if far(off) && f.reg[regPowerOurs]&powerOn == 0 {

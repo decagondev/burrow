@@ -72,42 +72,6 @@ func readTiming(r Regs, t int, f uint32) drm.ModeInfo {
 	return m
 }
 
-const (
-	measured    = 6 // pictures a measurement takes
-	measureMost = 500 * time.Millisecond
-	measureNap  = 50 * time.Microsecond
-)
-
-// measure is the time from one picture to the next on pipe n; 0: there are
-// none. The clock itself hangs on the firmware's choice of three dividers,
-// and the count of pictures tells as much.
-func measure(r Regs, n int) time.Duration {
-	next := func(from uint32, end time.Duration) (uint32, time.Duration) {
-		for {
-			v, now := r.R32(ofPipe(regFrames, n)), drm.Now()
-			if v != from {
-				return v, now
-			}
-			if now > end {
-				return from, 0
-			}
-			nap(measureNap)
-		}
-	}
-	end := drm.Now() + measureMost
-	first, start := next(r.R32(ofPipe(regFrames, n)), end)
-	if start == 0 {
-		return 0
-	}
-	last, now := first, start
-	for last-first < measured {
-		if last, now = next(last, end); now == 0 {
-			return 0
-		}
-	}
-	return (now - start) / time.Duration(last-first)
-}
-
 // timing is p's mode for programs: with the clock the monitor names for
 // these numbers, or the one that was measured.
 func (p *pipe) timing(period time.Duration, edid []byte) drm.ModeInfo {

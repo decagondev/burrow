@@ -930,6 +930,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0350: the refresh of Intel's screen was measured wrong on a busy machine (fixed)
+- Found: 2027-01-01, W61-S11's full suite: `TestTake` and `TestBeat` in the kernel's own tests on Burrow (`go-kernel-tests`), 237 pictures a second where there were 250. No real screen has shown it: none has been tried yet.
+- Severity: would have been minor: the clock of a mode named wrongly, and every later page flip answered a little early or late.
+- Root cause: the driver waited for the count of pictures to change, twice, and took the time it noticed for the time it happened. Woken 1 ms late, it was 1 % wrong at 60 Hz, twice what matching the monitor's own clock allows.
+- Fix: the count and the line being drawn are read together at two moments that are known to some microseconds (`kernel/drivers/i915/display/measure.go`). Being woken late between them costs nothing.
+- Regression: `TestBUG0350LateIsNotLong`.
+- Beside it: the same tests gave a made-up chip 50 ms, and a wake-up 1.5 ms, on one CPU that three other packages' tests shared. There they have 400 ms, or are not judged.
+- Lesson: measure between two moments you know, not between two you hoped for.
+
 ### BUG-0349: a sound codec missed the commands sent 1 ms after its reset (fixed)
 - Found: 2027-01-01, W61-S11, `make real-demo-smoke` on the test box: `hda: no response from codec 0`, or a codec whose every answer was 0, and no `/dev/dsp`. `real-sound-smoke`, green in S02, failed the same way, each time.
 - Severity: major: no sound on a PC with Intel's sound controller of Skylake or later, and perhaps on others.

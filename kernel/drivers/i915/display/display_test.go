@@ -2,6 +2,7 @@ package display
 
 import (
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -48,7 +49,7 @@ func TestTake(t *testing.T) {
 		if len(s.pipes) != 1 || s.mode.Hdisplay != 1920 || s.mode.Vsync_end != 1089 || s.mode.Htotal != 2200 {
 			t.Fatalf("%v: %+v", s, s.mode)
 		}
-		if hz := time.Second / s.period; hz < 240 || hz > 260 {
+		if hz := time.Second / s.period; hz < 245 || hz > 255 {
 			t.Errorf("%d pictures a second", hz)
 		}
 		if f.reg[regCompress] != 5 {
@@ -105,10 +106,24 @@ func TestBeat(t *testing.T) {
 		if off > fakePeriod/2 {
 			off -= fakePeriod
 		}
-		if off > 300*time.Microsecond || off < -300*time.Microsecond || period < 3900*time.Microsecond || period > 4100*time.Microsecond {
+		if period < 3920*time.Microsecond || period > 4080*time.Microsecond {
+			t.Fatalf("each picture takes %v", period)
+		}
+		if late := off > 300*time.Microsecond || off < -300*time.Microsecond; late && runtime.NumCPU() > 1 {
 			t.Fatalf("a picture began %v late, each takes %v", off, period)
 		}
 		time.Sleep(700 * time.Microsecond)
+	}
+}
+
+// TestBUG0350LateIsNotLong: a measurement interrupted again and again still
+// tells how long a picture takes.
+func TestBUG0350LateIsNotLong(t *testing.T) {
+	for range 5 {
+		s, _, _ := take(t, Haswell, linkHDMI, 1, func(f *fakeChip) { f.late = 1500 * time.Microsecond })
+		if off := s.period - fakePeriod; off > 40*time.Microsecond || off < -40*time.Microsecond {
+			t.Errorf("a picture takes %v, measured %v", fakePeriod, s.period)
+		}
 	}
 }
 
