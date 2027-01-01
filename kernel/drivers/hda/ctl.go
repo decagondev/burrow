@@ -16,7 +16,8 @@ import (
 
 var (
 	resetWait    = 100 * time.Millisecond
-	codecSettle  = time.Millisecond // a codec reports itself within 521 us of the reset (§4.3)
+	resetHold    = time.Millisecond
+	codecSettle  = 5 * time.Millisecond // a codec reports itself within 521 us of the reset (§4.3), but takes commands later (BUG-0349)
 	verbWait     = 500 * time.Millisecond
 	ringWait     = 10 * time.Millisecond
 	errNoCodec   = errors.New("hda: no codec answered the reset")
@@ -74,7 +75,7 @@ func (c *Controller) reset() error {
 	if !waitFor(resetWait, func() bool { return c.r.R32(regGCTL)&gctlCRST == 0 }) {
 		return errors.New("hda: the controller did not enter reset")
 	}
-	time.Sleep(codecSettle)
+	time.Sleep(resetHold)
 	c.r.W32(regGCTL, c.r.R32(regGCTL)|gctlCRST)
 	if !waitFor(resetWait, func() bool { return c.r.R32(regGCTL)&gctlCRST != 0 }) {
 		return errors.New("hda: the controller did not leave reset")

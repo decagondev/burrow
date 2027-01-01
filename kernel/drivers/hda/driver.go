@@ -96,7 +96,9 @@ func (h *hdaDriver) startOne(env *driver.Env, d pci.Device) error {
 	if err != nil {
 		return fmt.Errorf("map BAR 0 at %#x: %w", base, err)
 	}
+	release := holdClock(cfg, d, MMIO(mem))
 	c, err := NewController(MMIO(mem), DMAPage(env.DMAPage))
+	release()
 	if err != nil {
 		return err
 	}

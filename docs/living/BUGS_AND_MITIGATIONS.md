@@ -930,6 +930,15 @@ flowchart LR
 
 ## Closed
 
+### BUG-0349: a sound codec missed the commands sent 1 ms after its reset (fixed)
+- Found: 2027-01-01, W61-S11, `make real-demo-smoke` on the test box: `hda: no response from codec 0`, or a codec whose every answer was 0, and no `/dev/dsp`. `real-sound-smoke`, green in S02, failed the same way, each time.
+- Severity: major: no sound on a PC with Intel's sound controller of Skylake or later, and perhaps on others.
+- Root cause: two things, either of which is enough. From Skylake on the controller stops the link's clock when it looks idle (`MISCBDCGE`), also just after a reset, and a codec without a clock hears nothing. And the driver waited 1 ms after the reset before its first command, the least the specification allows. It had worked because a sleep of 1 ms used to last several; BUG-0346's fix made short sleeps short.
+- Fix: the clock is held on during the reset, as Linux does (`kernel/drivers/hda/clock.go`), and the first command comes 5 ms after it.
+- Measured on the chip: with neither, no sound in 5 boots of 5; with only the longer wait, 2 of 2 good; with only the clock held, 2 of 2; with both, 4 of 4.
+- Regression: `TestBUG0349ClockHeldDuringTheReset`, `TestBUG0349CodecIsGivenTime` (host; the fake's ring reset used to hide 10 ms of waiting, which the real one does not take), and `make real-sound-smoke`.
+- Lesson: making sleeps honest is a change to every driver that sleeps. The smokes on real chips are not in the suite, so they must be run again after a change to the clock or the scheduler, not only after one to their driver.
+
 ### BUG-0348: video-call-smoke answered Firefox's share dialog before it was there (fixed)
 - Found: 2027-01-01, W61-S10, one run in nine while measuring a call's CPU time: `alpine: showing the window` never came.
 - Severity: minor; the test, not Burrow.
@@ -3032,6 +3041,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-234 | W61 | An address a Gen9 chip has no table entry for is not refused: it goes out as it is, as a physical address (the IOMMU of the test PC reported the read at `0x777700000000`) | avoided in S06: every table of a context is filled, and what is not mapped leads to a page of zeros that cannot be written (`drivers/i915/space.go`); the fake chip fails a test that meets an empty entry, and `gputest` strays on the real one |
 | PIT-235 | W61 | Haswell is written without the chip: what Linux does for a reason it does not state, and the fake chip does not know, shows first on the E73 | open until the owner's second sitting: a hang is found after 5 s and the chip reset, `/var/log/boot.log` has its registers, and the screen stays the firmware's until then |
 | PIT-236 | W61 | Intel's screen reads memory past the processor's caches: a picture drawn by the CPU, or by the chip into the shared cache, shows old stripes until they are written back | avoided in S09: the changed rows are flushed before each change and the picture's entries are uncached (`display/output.go`, `gen.shownEntry`); the tests count the flushed pages. Seen on a real screen only in the owner's second sitting |
+| PIT-237 | W61 | A driver written while sleeps were too long may depend on it: shorter sleeps break it on real chips, and no emulator shows it | after any change to sleeping or scheduling, `make real-sound-smoke` and `real-gpu-smoke` on the test box (BUG-0349) |
 | PIT-61 | W20 | A lost wake-up across CPUs: check-then-block not under the waker's lock (PIT-23's rule with a real second CPU) | S06: ktests ping-pong across CPUs millions of times |
 | PIT-62 | W20 | Stale TLB entries on other CPUs: copy-on-write breaks silently, a reused frame is corrupted | S07: shootdown before any frame is reused; ktests aim at exactly this |
 | PIT-63 | W20 | The AP trampoline is 16-bit code in a page the loader must leave alone | S05: the page in the memory map and MEMORY_MAP.md; a regression case corrupts it and must fail loudly |

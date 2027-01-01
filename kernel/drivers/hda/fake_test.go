@@ -7,6 +7,7 @@ package hda
 
 import (
 	"sync"
+	"time"
 )
 
 type fakeNode struct {
@@ -25,10 +26,12 @@ type fakeHDA struct {
 	next     uint64
 	stops    []uint32 // the stream number each RUN 1->0 write carried
 	nodes    map[int]*fakeNode
-	verbs    []uint32 // every verb a node got, as cmd words
-	silent   bool     // the codec never answers
-	absent   bool     // no codec on the link at all
-	keepLPIB bool     // QEMU's controller: a stream reset keeps LPIB, RUN clears it
+	verbs    []uint32      // every verb a node got, as cmd words
+	silent   bool          // the codec never answers
+	absent   bool          // no codec on the link at all
+	wakes    time.Duration // the codec loses commands for that long after a reset
+	reset    time.Time
+	keepLPIB bool // QEMU's controller: a stream reset keeps LPIB, RUN clears it
 }
 
 func newFakeHDA(nodes map[int]*fakeNode) *fakeHDA {
@@ -63,12 +66,13 @@ func (f *fakeHDA) write(off, v uint32) {
 	case off == regGCTL:
 		if v&gctlCRST != 0 && f.reg[regGCTL]&gctlCRST == 0 && !f.absent {
 			f.reg[regSTATESTS] = 1 // codec 0 answers the reset
+			f.reset = time.Now()
 		}
 	case off == regSTATESTS || off == regRIRBSTS:
 		f.reg[off] &^= v
 		return
 	case off == regCORBRP:
-		v = 0
+		v &= corbRPRST // shown until it is cleared, as the real one does
 	case off == regRIRBWP:
 		if v&rirbWPRST != 0 {
 			v = 0
@@ -100,7 +104,7 @@ func (f *fakeHDA) serveCORB() {
 		cmd := le.Uint32(corb[4*rp:])
 		f.verbs = append(f.verbs, cmd)
 		f.reg[regCORBRP] = rp
-		if f.silent {
+		if f.silent || time.Since(f.reset) < f.wakes {
 			continue
 		}
 		wp := (f.reg[regRIRBWP] + 1) % 256
