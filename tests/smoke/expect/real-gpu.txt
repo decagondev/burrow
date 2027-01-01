@@ -1,0 +1,21 @@
+# Ordered markers for make real-gpu-smoke (W61-S06): go.img on a PC's own
+# Gen9 chip, lent by scripts/realhw.sh. Which chip is the PC's business.
+# Append-only.
+BURROW:GO:OK goroutine says 42
+[i915] INFO: Intel
+[console] INFO: ready: type on the keyboard
+: i915, Intel
+burrow> gputest
+gputest: render engine: number: 0x42555257 came by interrupt
+gputest: render engine: many: 800 pieces of work of two contexts
+gputest: render engine: stray write: its own addresses: it is dropped; a global one: it is dropped
+gputest: render engine: bad command: its context ended after
+gputest: render engine: endless loop: stopped after
+gputest: copy engine: number: 0x42555257 came by interrupt
+gputest: copy engine: many: 800 pieces of work of two contexts
+gputest: copy engine: stray write: its own addresses: it is dropped; a global one: it is dropped
+gputest: copy engine: bad command: its context ended after
+gputest: copy engine: endless loop: stopped after
+gputest: every check passed
+burrow> gputest
+gputest: every check passed

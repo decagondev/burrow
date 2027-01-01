@@ -56,6 +56,9 @@ func (f *Fence) Signal(err error) {
 // Done closes when f is over.
 func (f *Fence) Done() <-chan struct{} { return f.done }
 
+// Err is how the work ended; nil while it goes on.
+func (f *Fence) Err() error { f.mu.Lock(); defer f.mu.Unlock(); return f.err }
+
 func (f *Fence) IsDone() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.over }
 
 // status is 1 when over, 0 when not, or the work's error as a negative

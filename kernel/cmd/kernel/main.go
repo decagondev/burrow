@@ -33,6 +33,7 @@ import (
 	_ "burrow/kernel/drivers/bga"
 	_ "burrow/kernel/drivers/e1000"
 	_ "burrow/kernel/drivers/hda"
+	_ "burrow/kernel/drivers/i915"
 	_ "burrow/kernel/drivers/nvme"
 	_ "burrow/kernel/drivers/pci"
 	_ "burrow/kernel/drivers/ps2"

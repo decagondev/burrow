@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S06: the Intel chip answers
+Did:       `drivers/i915` for Gen9: wake, address tables, contexts, two engines, interrupts, resets. `make real-gpu-smoke` on a real UHD 630.
+Surprise:  both engines ran their first context on the first start; only the interrupts were missing (each engine has a mask of its own). Then I left the page tables' unused entries empty, to see the chip fault. It did not: it read and wrote at that number as a physical address, and only the PC's IOMMU stood in the way.
+Learned:   write the fake chip first, as strict as the real one. And try what the documents call an error on the real chip before relying on it: here the safe design was the one Linux has for another reason.
+Next:      W61-S07, Mesa's iris.
+Links:     PIT-234, ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S05: X on DRM
 Did:       Xorg with GLX, DRI3, Present and glamor on `/dev/dri`; one Mesa in place of two; `xrandr` changes the screen under running programs. `make x11-gl-smoke`.
 Surprise:  X drew with the card on its first start. The fault was on the card that cannot draw: a window's border kept its old colour, every time, and everything else was right.

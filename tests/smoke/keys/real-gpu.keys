@@ -1,0 +1,17 @@
+# make real-gpu-smoke (W61-S06): the PC's own Intel graphics chip. `hw` names
+# it; gputest has each engine write numbers, stray and loop.
+wait burrow>
+type hw
+key ret
+wait interrupts:
+wait burrow>
+type gputest
+key ret
+wait every check passed
+wait burrow>
+type gputest
+key ret
+wait every check passed
+wait burrow>
+type poweroff
+key ret

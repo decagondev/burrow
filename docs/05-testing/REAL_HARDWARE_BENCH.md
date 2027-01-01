@@ -38,5 +38,8 @@ It refuses when:
 | Target | Lent | What it proves |
 |---|---|---|
 | `real-sound-smoke` | `sound` | the PC's speaker plays 1000 Hz, then 1600 Hz, then 1000 Hz at volume 0, and its own microphone hears the first two and not the third. Six seconds, aloud, at half volume |
+| `real-gpu-smoke` | `gpu` | the chip's two engines write a number that comes by interrupt, take turns between contexts, drop stray writes, and are reset alone after nonsense or a loop without end, while the work behind goes on. The console's `gputest`, twice |
 
 The first run (2027-01-01, a laptop's ALC3266): 1000 Hz measured 5321 while it played and 3.6 muted; 1600 Hz measured 6042, and 9.9 while the other note played.
+
+`real-gpu-smoke`'s first pass (2027-01-01, UHD Graphics 630): a number written and reported in 0.1 to 0.3 ms, 800 pieces of work of two contexts in about 80 ms on the render engine and 25 ms on the copy engine. The chip needs neither its ROM nor the PC's place for it (`00:02.0`) in the guest.

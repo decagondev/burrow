@@ -10,6 +10,7 @@ import (
 
 	"burrow/kernel/arch/amd64"
 	"burrow/kernel/console"
+	"burrow/kernel/drivers/i915"
 	"burrow/kernel/drivers/pci"
 	"burrow/kernel/proc"
 )
@@ -49,6 +50,8 @@ func addCommands(con *console.Console, k *kernel) {
 		Run: func(_ []string, out io.Writer) { writeDmesg(out) }})
 	con.Add(console.Command{Name: "hw", Help: "the hardware report: firmware, CPUs, PCI functions and their drivers, USB, disks, mounts",
 		Run: func(_ []string, out io.Writer) { io.WriteString(out, k.hwReport()) }})
+	con.Add(console.Command{Name: "gputest", Help: "try Intel's graphics chip: numbers written, stray writes, endless work (W61-S06)",
+		Run: func(_ []string, out io.Writer) { testGPU(out) }})
 	con.Add(console.Command{Name: "net", Help: "network interfaces, addresses, routes and counters",
 		Run: func(_ []string, out io.Writer) {
 			if k.net == nil {
@@ -80,4 +83,15 @@ func addCommands(con *console.Console, k *kernel) {
 			amd64.DebugExit(0x10)
 			fmt.Fprintln(out, "no debug-exit device here (make run-go): quit QEMU with Ctrl-A X")
 		}})
+}
+
+// testGPU runs the chip's own test (drivers/i915/test.go).
+func testGPU(out io.Writer) {
+	g := i915.Current()
+	switch {
+	case g == nil:
+		fmt.Fprintln(out, "gputest: no Intel chip this kernel drives")
+	case g.Test(out):
+		fmt.Fprintln(out, "gputest: every check passed")
+	}
 }
