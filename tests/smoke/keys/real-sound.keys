@@ -1,0 +1,22 @@
+# make real-sound-smoke (W61-S02): the PC's own speakers, heard by its own
+# microphone: a note, another note, and the first again with the volume at 0.
+# The recordings go to the FAT disk at /mnt, which real-sound.py reads.
+wait burrow>
+type hw
+key ret
+wait interrupts:
+wait burrow>
+type run /bin/tone rec /mnt/low.wav 1000 50
+key ret
+wait rec: 2.0 s
+wait burrow>
+type run /bin/tone rec /mnt/high.wav 1600 50
+key ret
+wait rec: 2.0 s
+wait burrow>
+type run /bin/tone rec /mnt/mute.wav 1000 0
+key ret
+wait rec: 2.0 s
+wait burrow>
+type poweroff
+key ret

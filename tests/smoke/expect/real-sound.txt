@@ -1,0 +1,13 @@
+# Ordered markers for make real-sound-smoke (W61-S02): go.img on a PC's own
+# HD Audio card, lent by scripts/realhw.sh. Which codec and pins is the
+# PC's business; that a speaker plays and a microphone is heard, this
+# test's. Append-only.
+BURROW:GO:OK goroutine says 42
+[hdaudio] INFO: /dev/dsp: codec
+[hdaudio] INFO: /dev/dsp: records pin
+[console] INFO: ready: type on the keyboard
+sound:
+: codec 
+burrow> run /bin/tone rec /mnt/low.wav
+burrow> run /bin/tone rec /mnt/high.wav
+burrow> run /bin/tone rec /mnt/mute.wav

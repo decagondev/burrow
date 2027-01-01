@@ -1,5 +1,5 @@
 .\" tone.1 - written for Burrow.
-.Dd December 31, 2026
+.Dd January 1, 2027
 .Dt TONE 1
 .Os
 .Sh NAME
@@ -10,6 +10,8 @@
 .Op Ar hz ms
 .Nm
 .Cm two | rec
+.Nm
+.Cm rec Ar file hz level
 .Sh DESCRIPTION
 .Nm
 says whether the sound works.
@@ -25,6 +27,14 @@ Two programs play a note each at the same time.
 .It Cm rec
 .Xr rec 1
 records while a note plays.
+With
+.Ar file , hz
+and
+.Ar level
+it sets the volume to
+.Ar level
+(0 to 100) and records two seconds of that note into
+.Ar file .
 .El
 .Sh EXAMPLES
 Middle C for two seconds:

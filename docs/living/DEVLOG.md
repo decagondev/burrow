@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S02: a bench of real hardware
+Did:       `scripts/realhw.sh` lends a PC's own sound card to QEMU and takes it back; `make real-sound-smoke`. Burrow played on a real laptop's speaker, and recorded it with the laptop's microphone.
+Surprise:  it worked the first time. The published codec dumps had already shown the driver this codec.
+Learned:   the device in the log is never alone: its group held the PC's firmware flash. Take Linux's hands off it, and never give it to the guest.
+Next:      W61-S03, `/dev/dri`.
+Links:     WAVE-61-bare-metal.md, docs/05-testing/REAL_HARDWARE_BENCH.md
+
 ## 2027-01-01 — W61-S01: every sound card in the machine
 Did:       every HD Audio controller and codec is tried; headphones silence the speakers; a plugged microphone is taken; the hardware report has each codec node by node. The test box was restarted with VT-d on, for S02.
 Surprise:  the E73's silence was in W36's notes all along: its first controller is the monitor cable's, and the driver stopped at the first. An empty controller in front of QEMU's good one gives the same line.

@@ -679,7 +679,7 @@ Why: HD Audio was written against QEMU's codecs, and the one real PC tried, the 
 
 - [x] E72.F01 (W61-S01) As a user on a real PC, I want every HD Audio controller and codec tried, so that sound does not hang on which one comes first.
 - [x] E72.F02 (W61-S01) As a user, I want headphones to silence the speakers while they are plugged in, so that sound comes out where I expect it.
-- [ ] E72.F03 (W61-S02) As a kernel dev, I want a real sound card and a real graphics chip lent to QEMU on the test box, so that drivers without an emulator are tested without a person.
+- [x] E72.F03 (W61-S02) As a kernel dev, I want a real sound card and a real graphics chip lent to QEMU on the test box, so that drivers without an emulator are tested without a person.
 - [ ] E72.F04 (W61-S09) As a user, I want sound over HDMI and DisplayPort, so that a monitor's speakers work.
 - Later: laptops' sound behind a signal processor (SOF) · more than two channels.
 

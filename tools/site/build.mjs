@@ -31,7 +31,7 @@ const NAV = [
   ['Living docs', ['docs/living/DEVLOG.md', 'docs/living/BUGS_AND_MITIGATIONS.md', 'docs/living/RISKS.md']],
   ['Decisions', ['docs/03-decisions/README.md', 'docs/03-decisions/ADR-0*']],
   ['Research', ['docs/01-research/RESEARCH.md', 'docs/01-research/GO_RUNTIME_SYSCALL_CENSUS.md']],
-  ['Testing', ['docs/05-testing/TEST_STRATEGY.md', 'docs/05-testing/PARALLEL_SUITE.md']],
+  ['Testing', ['docs/05-testing/TEST_STRATEGY.md', 'docs/05-testing/PARALLEL_SUITE.md', 'docs/05-testing/REAL_HARDWARE_BENCH.md']],
   ['Guides', ['docs/06-guides/TOOLCHAIN_SETUP.md', 'docs/06-guides/WORKFLOW.md', 'docs/06-guides/WORKBENCH.md', 'docs/06-guides/PORTING.md', 'docs/06-guides/MANUAL.md', 'docs/06-guides/DESKTOP.md', 'docs/06-guides/NETWORKING.md', 'docs/06-guides/UNIX.md', 'docs/06-guides/DEVELOPING.md', 'docs/06-guides/REAL_HARDWARE.md', 'docs/06-guides/DEBUGGING.md', 'docs/06-guides/AUDIT.md', 'docs/06-guides/SANDBOXING.md', 'docs/06-guides/JAILS.md', 'docs/06-guides/CONTAINERS.md', 'docs/06-guides/ALPINE.md', 'docs/06-guides/GAMES.md', 'docs/06-guides/REMOTE_DESKTOP.md', 'docs/06-guides/PRINTING.md', 'docs/06-guides/CALLS.md', 'docs/06-guides/CODING_STANDARDS.md', 'docs/06-guides/PUBLISHING_THE_SITE.md', 'docs/06-guides/GLOSSARY.md']],
   ['Reference code', ['snippets/nucleus/README.md']],
 ];

@@ -8,7 +8,8 @@
  * a rotation. tone two (W60-S02): two processes, each with /dev/dsp open,
  * play 440 Hz at 48000 Hz and 660 Hz at 44100 Hz for 1.5 s at once. tone HZ MS (W60-S03) plays
  * one note, for a smoke that wants another program's sound beside its own.
- * tone rec (W60-S04) runs /bin/rec while it plays 440 Hz.
+ * tone rec (W60-S04) runs /bin/rec while it plays 440 Hz; tone rec FILE HZ
+ * LEVEL (W61-S02) records two seconds of that note at that volume.
  * Docs: docs/04-plan/waves/WAVE-22-sound-tablet.md, ADR-0022. */
 #include <fcntl.h>
 #include <linux/soundcard.h>
@@ -83,17 +84,26 @@ static int two(void) {
     return 0;
 }
 
-static int while_recording(void) {
+static int while_recording(const char *file, const char *seconds, int hz) {
     pid_t p = fork();
-    if (p == 0) _exit(voice(440, 2000, 48000));
-    execl("/bin/rec", "rec", "/tmp/while.wav", "1", (char *)0);
+    if (p == 0) _exit(voice(hz, 1000 * (atoi(seconds) + 1), 48000));
+    execl("/bin/rec", "rec", file, seconds, (char *)0);
     puts("tone: FAIL no /bin/rec");
     return 1;
 }
 
+/* The card's volume, 0 to 100 on both sides. */
+static int volume(int level) {
+    int fd = open("/dev/mixer", O_RDWR), v = level | level << 8;
+    if (fd < 0 || ioctl(fd, SOUND_MIXER_WRITE_VOLUME, &v) < 0) { puts("tone: FAIL volume"); return 1; }
+    return close(fd);
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && strcmp(argv[1], "two") == 0) return two();
-    if (argc > 1 && strcmp(argv[1], "rec") == 0) return while_recording();
+    if (argc == 5 && strcmp(argv[1], "rec") == 0)
+        return volume(atoi(argv[4])) || while_recording(argv[2], "2", atoi(argv[3]));
+    if (argc > 1 && strcmp(argv[1], "rec") == 0) return while_recording("/tmp/while.wav", "1", 440);
     if (argc == 3) {
         int bad = voice(atoi(argv[1]), atoi(argv[2]), 48000);
         if (!bad) printf("tone: %s Hz ok\n", argv[1]);

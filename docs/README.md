@@ -18,6 +18,6 @@ Read in this order the first time:
 | `02-architecture` | architecture, memory map, boot protocol, Go hosting, nucleus ABI | a contract changes (same commit as code) |
 | `03-decisions` | ADRs (immutable once accepted) | a significant decision |
 | `04-plan` | backlog, roadmap, waves, slices | every slice (status) |
-| `05-testing` | test strategy, the parallel suite, every make target (MAKE_TARGETS) | new test kind |
+| `05-testing` | test strategy, the parallel suite, every make target (MAKE_TARGETS), real devices lent to QEMU (REAL_HARDWARE_BENCH) | new test kind |
 | `06-guides` | setup, workflow, standards, glossary; using Burrow: porting, the manual, the desktop, networking, Unix, developing, debugging, real hardware, audit, sandboxing, jails, containers, games, remote desktops, chat and calls | as needed |
 | `living` | **DEVLOG, BUGS_AND_MITIGATIONS, RISKS**, WAVE_HISTORY | every session |
