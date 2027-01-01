@@ -22,6 +22,7 @@ import (
 	"burrow/kernel/arch/amd64"
 	"burrow/kernel/bootinfo"
 	"burrow/kernel/driver"
+	"burrow/kernel/drivers/hda"
 	"burrow/kernel/drivers/pci"
 	"burrow/kernel/klog"
 	"burrow/kernel/usb"
@@ -76,6 +77,14 @@ func (k *kernel) hwReport() string {
 	}
 	for _, c := range cards {
 		fmt.Fprintf(&b, "  %s\n", c)
+	}
+	b.WriteString("sound:\n") // W61-S01: every codec, node by node
+	codecs := hda.Report()
+	if len(codecs) == 0 {
+		b.WriteString("  no HD Audio codec\n")
+	}
+	for _, l := range codecs {
+		fmt.Fprintf(&b, "  %s\n", l)
 	}
 	b.WriteString("disks:\n")
 	listDisks(indent{&b})

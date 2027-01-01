@@ -7,7 +7,45 @@
 // DAC on the stream's tag with the format. Pure: verbs go through Verber.
 package hda
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
+
+const powerWait = 200 * time.Millisecond // the function group's way up from D3
+
+// powerUp brings the function group to D0; a codec takes some milliseconds,
+// and what it is told before then may be lost.
+func (c *Codec) powerUp(v Verber) error {
+	if _, err := v.Verb(c.CAd, c.AFG, verbSetPower|0); err != nil {
+		return err
+	}
+	waitFor(powerWait, func() bool {
+		r, err := v.Verb(c.CAd, c.AFG, verbGetPower)
+		return err != nil || r>>4&0xF == 0 // bits 7:4: the state it is in
+	})
+	return nil
+}
+
+// TurnOff takes the path's pin off the sound, and its DAC off the stream
+// unless keepDAC: another path goes on with it.
+func (c *Codec) TurnOff(v Verber, p Path, keepDAC bool) error {
+	pin := c.Widgets[p.Nodes[0]]
+	if pin.Caps&capOutAmp != 0 {
+		if _, err := v.Verb(c.CAd, pin.NID, verbSetAmp|ampOutLR|ampMute); err != nil {
+			return err
+		}
+	}
+	_, err := v.Verb(c.CAd, pin.NID, verbSetPinCtl)
+	if err != nil || keepDAC {
+		return err
+	}
+	_, err = v.Verb(c.CAd, p.DAC(), verbSetStream)
+	return err
+}
+
+// DAC is the converter at an output path's end.
+func (p Path) DAC() int { return p.Nodes[len(p.Nodes)-1] }
 
 // SetUp powers and unmutes p and gives its DAC stream tag and format fmt.
 func (c *Codec) SetUp(v Verber, p Path, tag int, format uint16) error {
@@ -17,7 +55,7 @@ func (c *Codec) SetUp(v Verber, p Path, tag int, format uint16) error {
 		}
 		return nil
 	}
-	if err := send(c.AFG, verbSetPower|0); err != nil {
+	if err := c.powerUp(v); err != nil {
 		return err
 	}
 	for i, nid := range p.Nodes {
@@ -54,7 +92,7 @@ func (c *Codec) SetUp(v Verber, p Path, tag int, format uint16) error {
 
 // SetFormat gives the path's DAC its stream tag (channel 0) and format.
 func (c *Codec) SetFormat(v Verber, p Path, tag int, format uint16) error {
-	dac := p.Nodes[len(p.Nodes)-1]
+	dac := p.DAC()
 	if _, err := v.Verb(c.CAd, dac, verbSetStream|uint32(tag)<<4); err != nil {
 		return err
 	}

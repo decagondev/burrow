@@ -1,0 +1,37 @@
+# SigmaTel STAC9228: codecgraph's samples, dell-xps-m1330.txt
+codec 0 id=83847616 subsystem=10280209 afg=1 pcm=e07e0 ampin=50e00 ampout=80027f7f
+02 caps=d0c05 pcm=0
+03 caps=d0c05 pcm=0
+04 caps=d0c05 pcm=0
+05 caps=d0c05 pcm=0
+06 caps=fd0c05
+07 caps=1d0541 pcm=0 from=1b
+08 caps=1d0541 pcm=0 from=1c
+09 caps=1d0541 pcm=0 from=1d
+0a caps=400181 pin=173f config=02211230 from=02,03
+0b caps=400181 pin=173f config=02a11220 from=02,03
+0c caps=400181 pin=1737 config=01a19040 from=03
+0d caps=400181 pin=173f config=01114210 from=02
+0e caps=400181 pin=1737 config=01111212 from=04
+0f caps=400181 pin=1737 config=01116211 from=05
+10 caps=400181 pin=37 config=01813050 from=04
+11 caps=400181 pin=37 config=01112214 from=03
+12 caps=400001 pin=20 config=403003fa
+13 caps=400001 pin=20 config=90a60040
+14 caps=400001 pin=20 config=90a60040
+15 caps=30010d ampout=270400 from=0e,12,0f,0b,0c,0d,0a,10,11
+16 caps=30010d ampout=270400 from=0e,12,0f,0b,0c,0d,0a,10,11
+17 caps=30010d ampout=270400 from=0e,12,0f,0b,0c,0d,0a,10,11
+18 caps=300103 from=15
+19 caps=300103 from=16
+1a caps=300103 from=17
+1b caps=30090d ampout=80000000 from=18,13,14
+1c caps=30090d ampout=80000000 from=19,13,14
+1d caps=30090d ampout=80000000 from=1a,13,14
+1e caps=40211 pcm=e07e0
+1f caps=f30201
+20 caps=140311 pcm=e0160 from=22
+21 caps=400301 pin=10 config=404003fb from=1e,1f,1b,1c,1d
+22 caps=430681 pin=10024 config=40c003fc
+23 caps=70000c ampout=170303
+24 caps=600000 from=02,03,04,05

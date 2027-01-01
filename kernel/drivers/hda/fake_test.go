@@ -10,10 +10,12 @@ import (
 )
 
 type fakeNode struct {
-	params map[uint32]uint32 // GET_PARAMETER answers
-	conns  []int             // connection list (short form)
-	long   bool
-	config uint32
+	params    map[uint32]uint32 // GET_PARAMETER answers
+	conns     []int             // connection list (short form)
+	long      bool
+	config    uint32
+	sense     uint32
+	subsystem uint32
 }
 
 type fakeHDA struct {
@@ -25,6 +27,7 @@ type fakeHDA struct {
 	nodes    map[int]*fakeNode
 	verbs    []uint32 // every verb a node got, as cmd words
 	silent   bool     // the codec never answers
+	absent   bool     // no codec on the link at all
 	keepLPIB bool     // QEMU's controller: a stream reset keeps LPIB, RUN clears it
 }
 
@@ -58,7 +61,7 @@ func (f *fakeHDA) write(off, v uint32) {
 	defer f.mu.Unlock()
 	switch {
 	case off == regGCTL:
-		if v&gctlCRST != 0 && f.reg[regGCTL]&gctlCRST == 0 {
+		if v&gctlCRST != 0 && f.reg[regGCTL]&gctlCRST == 0 && !f.absent {
 			f.reg[regSTATESTS] = 1 // codec 0 answers the reset
 		}
 	case off == regSTATESTS || off == regRIRBSTS:
@@ -123,6 +126,10 @@ func (f *fakeHDA) answer(cmd uint32) uint32 {
 		return n.params[verb&0xFF]
 	case verb&0xFFF00 == verbGetConfig:
 		return n.config
+	case verb&0xFFF00 == verbGetSubsystem:
+		return n.subsystem
+	case verb&0xFFF00 == verbGetSense:
+		return n.sense
 	case verb&0xFFF00 == verbGetConnList:
 		i := int(verb & 0xFF)
 		var r uint32

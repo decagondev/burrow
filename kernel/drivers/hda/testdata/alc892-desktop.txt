@@ -1,0 +1,39 @@
+# Realtek ID 892: codecgraph's samples, gigabyte-ga-p43t-es3g.txt
+codec 2 id=10ec0892 subsystem=10ec0892 afg=1 pcm=e05f0 ampin=0 ampout=0
+02 caps=41d pcm=e0560 ampout=34040
+03 caps=41d pcm=e0560 ampout=34040
+04 caps=41d pcm=e0560 ampout=34040
+05 caps=41d pcm=e0560 ampout=34040
+06 caps=611 pcm=e05f0
+07 caps=f00000
+08 caps=10051b pcm=e0560 ampin=80032e10 from=23
+09 caps=10051b pcm=e0560 ampin=80032e10 from=22
+0a caps=100711 pcm=e0560 from=1f
+0b caps=20010b ampin=80051f17 from=18,19,1a,1b,1c,1d,14,15,16,17
+0c caps=20010b ampin=80000000 from=02,0b
+0d caps=20010b ampin=80000000 from=03,0b
+0e caps=20010b ampin=80000000 from=04,0b
+0f caps=20010b ampin=80000000 from=05,0b
+10 caps=611 pcm=e05f0
+11 caps=400781 pin=14 config=99430140 from=10
+12 caps=400401 pin=20 config=411111f0
+13 caps=f00000
+14 caps=40058d ampout=80000000 pin=1003e config=01014410 from=0c
+15 caps=40058d ampout=80000000 pin=36 config=411111f0 from=0d
+16 caps=40058d ampout=80000000 pin=36 config=411111f0 from=0e
+17 caps=40058d ampout=80000000 pin=36 config=411111f0 from=0f
+18 caps=40058f ampin=270300 ampout=80000000 pin=3736 config=01a19c50 from=0c,0d,0e,0f,26
+19 caps=40058f ampin=270300 ampout=80000000 pin=373e config=02a19c60 from=0c,0d,0e,0f,26
+1a caps=40058f ampin=270300 ampout=80000000 pin=3736 config=0181345f from=0c,0d,0e,0f,26
+1b caps=40058f ampin=270300 ampout=80000000 pin=1373e config=02214c20 from=0c,0d,0e,0f,26
+1c caps=400481 pin=24 config=593301f0
+1d caps=400400 pin=20 config=4004c601
+1e caps=400781 pin=14 config=01446130 from=06
+1f caps=400681 pin=24 config=411111f0
+20 caps=f00040
+21 caps=f00000
+22 caps=20010b ampin=80000000 from=18,19,1a,1b,1c,1d,14,15,16,17,0b,12
+23 caps=20010b ampin=80000000 from=18,19,1a,1b,1c,1d,14,15,16,17,0b
+24 caps=f00000
+25 caps=41d pcm=e0560 ampout=34040
+26 caps=20010b ampin=80000000 from=25,0b

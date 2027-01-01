@@ -24,11 +24,11 @@ func start(t *testing.T) (*fakeHDA, *Controller, *Codec, Path) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := codec.OutputPath()
+	p, err := codec.OutputPaths()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return f, c, codec, p
+	return f, c, codec, p[0]
 }
 
 // TestOutputPathSkipsDecoys: the unconnected line out and the speaker that
@@ -67,7 +67,7 @@ func TestSetUpTurnsThePathOn(t *testing.T) {
 	for nid, w := range want {
 		var got []uint32
 		for _, v := range f.sent(nid) {
-			if v&0xFFF00 != verbGetParam && v&0xFFF00 != verbGetConnList && v&0xFFF00 != verbGetConfig {
+			if v>>16 != 0xF { // not one that only asks
 				got = append(got, v)
 			}
 		}
@@ -127,7 +127,7 @@ func TestSilentCodecIsAnError(t *testing.T) {
 func newStream(t *testing.T) (*fakeHDA, *Stream) {
 	t.Helper()
 	f, c, codec, p := start(t)
-	s, err := NewStream(c, codec, p, f.page)
+	s, err := NewStream(c, codec, []Path{p}, f.page)
 	if err != nil {
 		t.Fatal(err)
 	}

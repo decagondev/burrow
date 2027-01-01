@@ -1,9 +1,8 @@
 // codec.go reads a codec's widget graph and chooses an output path (spec
 // §7.1-7.3): the audio function group's widgets, their capabilities,
-// connection lists and pin configuration defaults, then a path from the
-// best connected output pin (line out, then speaker, then headphones) back
-// through mixers and selectors to a DAC, found by search, never by fixed
-// node ids (PIT-108). Setting the path up powers it, selects each
+// connection lists and pin configuration defaults, then a path from an
+// output pin back through mixers and selectors to a DAC, found by search,
+// never by fixed node ids (PIT-108); which pins, places.go says. Setting the path up powers it, selects each
 // connection, unmutes each amplifier at its 0 dB step, enables the pin
 // (and its EAPD) and tells the DAC its stream and format. Pure: it speaks
 // to the codec only through Verber.
@@ -12,7 +11,6 @@ package hda
 import (
 	"errors"
 	"fmt"
-	"sort"
 )
 
 // Verber sends one verb (12-bit verb with 8-bit payload, or 4-bit verb
@@ -32,6 +30,7 @@ const (
 	verbSetPinCtl   = 0x707 << 8
 	verbSetEAPD     = 0x70C << 8
 	verbSetFormat   = 0x2 << 16
+	verbGetPower    = 0xF05 << 8
 	verbSetAmp      = 0x3 << 16
 	paramVendor     = 0x00
 	paramNodes      = 0x04
@@ -53,6 +52,7 @@ const (
 	pinCtlHP        = 0x80
 	eapdOn          = 0x02
 	ampOutLR        = 0xB000 // set output amp, left and right
+	ampMute         = 0x80
 	ampInLR         = 0x7000 // set input amp, left and right; index at 11:8
 	connNone        = 1      // a pin default's port connectivity: nothing attached
 	maxPathDepth    = 6
@@ -183,28 +183,6 @@ var ErrNoPath = errors.New("hda: no output pin reaches a DAC")
 
 // pinRank orders the default devices: line out, speaker, headphones.
 var pinRank = map[int]int{0: 0, 1: 1, 2: 2}
-
-// OutputPath is the path from the best connected output pin to a DAC.
-func (c *Codec) OutputPath() (Path, error) {
-	var pins []Widget
-	for _, w := range c.Widgets {
-		if _, ok := pinRank[w.Device()]; ok && w.Type == TypePin && w.PinCaps&pinCapOut != 0 && w.connected() {
-			pins = append(pins, w)
-		}
-	}
-	sort.Slice(pins, func(i, j int) bool {
-		if a, b := pinRank[pins[i].Device()], pinRank[pins[j].Device()]; a != b {
-			return a < b
-		}
-		return pins[i].NID < pins[j].NID
-	})
-	for _, p := range pins {
-		if path, ok := c.search(p.NID, map[int]bool{}, 0); ok {
-			return path, nil
-		}
-	}
-	return Path{}, ErrNoPath
-}
 
 func (c *Codec) search(nid int, seen map[int]bool, depth int) (Path, bool) {
 	w, ok := c.Widgets[nid]

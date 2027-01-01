@@ -1,0 +1,15 @@
+# Ordered markers for BUG-0345 (make hda-smoke, W61-S01): a PC whose first
+# HD Audio controller has nothing on it, as Haswell's for the monitor's
+# cable, and whose second has the codec. Append-only.
+BURROW:GO:OK goroutine says 42
+passed over: hda: no codec answered the reset
+[hdaudio] INFO: /dev/dsp: codec 0 1af40012, pin 3 (line out) <- dac 2, msi line
+[console] INFO: ready: type on the keyboard
+tone: ok
+tone: two voices ok
+: hdaudio, passed over: hda: no codec answered the reset
+: hdaudio, codec 0 1af40012
+sound:
+: codec 0 id=1af40012
+pin=10 config=
+disks:

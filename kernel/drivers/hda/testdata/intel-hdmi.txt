@@ -1,0 +1,8 @@
+# Intel IbexPeak HDMI: codecgraph's samples, intel-ibexpeak-hdmi.txt
+codec 3 id=80862804 subsystem=80862804 afg=1 pcm=0 ampin=0 ampout=0
+02 caps=6611 pcm=1e07f0
+03 caps=6611 pcm=1e07f0
+04 caps=40778d ampout=80000000 pin=9000094 config=58560010 from=02,03
+05 caps=40778d ampout=80000000 pin=9000094 config=18560020 from=02,03
+06 caps=40778d ampout=80000000 pin=9000094 config=58560030 from=02,03
+07 caps=f00000

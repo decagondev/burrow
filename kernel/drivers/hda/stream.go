@@ -14,6 +14,7 @@ package hda
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"time"
 )
@@ -26,13 +27,13 @@ const (
 
 var ErrStalled = errors.New("hda: the stream stopped taking samples")
 
-// Stream is one output stream on a path.
+// Stream is one output stream, heard on one path or several.
 type Stream struct {
 	c     *Controller
 	base  uint32
 	codec *Codec
-	path  Path
-	pcm   uint32 // the DAC's PCM parameter
+	paths []Path // guarded by mu
+	pcm   uint32 // the first DAC's PCM parameter; a codec's DACs are alike
 	bdl   []byte
 	bdlPA uint64
 	bufs  [Buffers][]byte
@@ -50,12 +51,12 @@ type Stream struct {
 	changed chan struct{}
 }
 
-// NewStream sets up output stream 0 for codec's path in pages from page.
-func NewStream(c *Controller, codec *Codec, path Path, page DMAPage) (*Stream, error) {
-	s := &Stream{c: c, base: c.OutputBase(0), codec: codec, path: path, changed: make(chan struct{}),
+// NewStream sets up output stream 0 for codec's paths in pages from page.
+func NewStream(c *Controller, codec *Codec, paths []Path, page DMAPage) (*Stream, error) {
+	s := &Stream{c: c, base: c.OutputBase(0), codec: codec, paths: paths, changed: make(chan struct{}),
 		stage: make([]byte, 0, BufferBytes)}
 	s.cond = sync.NewCond(&s.mu)
-	s.pcm, _ = c.Verb(codec.CAd, path.Nodes[len(path.Nodes)-1], verbGetParam|paramPCM)
+	s.pcm, _ = c.Verb(codec.CAd, paths[0].DAC(), verbGetParam|paramPCM)
 	if s.pcm&0x7FF == 0 {
 		s.pcm, _ = c.Verb(codec.CAd, codec.AFG, verbGetParam|paramPCM)
 	}
@@ -76,8 +77,10 @@ func NewStream(c *Controller, codec *Codec, path Path, page DMAPage) (*Stream, e
 		le.PutUint32(e[12:], bdlIOC)
 	}
 	s.format, s.rate = Format(s.pcm, defaultHz)
-	if err := codec.SetUp(c, path, streamTag, s.format); err != nil {
-		return nil, err
+	for _, p := range paths {
+		if err := codec.SetUp(c, p, streamTag, s.format); err != nil {
+			return nil, err
+		}
 	}
 	s.resetLocked()
 	c.r.W32(regINTCTL, c.r.R32(regINTCTL)|intGIE|1<<c.OutputIndex(0))
@@ -106,10 +109,35 @@ func (s *Stream) SetRate(hz int) int {
 		s.format, s.rate = format, rate
 		s.resetLocked()
 		s.stage = s.stage[:0]
-		s.codec.SetFormat(s.c, s.path, streamTag, format)
+		for _, p := range s.paths {
+			s.codec.SetFormat(s.c, p, streamTag, format)
+		}
 		s.wakeLocked()
 	}
 	return s.rate
+}
+
+// Use has the stream heard on paths from now on, and nowhere else; what is
+// queued goes on playing.
+func (s *Stream) Use(paths []Path) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, old := range s.paths {
+		if slices.ContainsFunc(paths, func(p Path) bool { return p.Nodes[0] == old.Nodes[0] }) {
+			continue
+		}
+		keep := slices.ContainsFunc(paths, func(p Path) bool { return p.DAC() == old.DAC() })
+		if err := s.codec.TurnOff(s.c, old, keep); err != nil {
+			return err
+		}
+	}
+	s.paths = paths
+	for _, p := range paths {
+		if err := s.codec.SetUp(s.c, p, streamTag, s.format); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // syncLocked moves play to where LPIB is, zeroing and freeing the pages

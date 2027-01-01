@@ -930,6 +930,16 @@ flowchart LR
 
 ## Closed
 
+### BUG-0345: a PC with two HD Audio controllers was silent when the first had nothing on it
+- Found: 2026-12-31, while planning W61, reading W36's note on the ThinkCentre E73 (`hdaudio: no codec`) beside Haswell's list of devices. The E73 itself has not been heard yet.
+- Severity: major on such a PC: no sound at all.
+- Symptom: `hda: no codec answered the reset`, and no `/dev/dsp`, though the board's own sound chip is fine.
+- Root cause: `drivers/hda` took the first PCI function of class 04.03 and stopped there. Haswell's first, 00:03.0, belongs to the monitor's cable, and its codec sleeps until a graphics driver wakes it; the board's is 00:1b.0. A PC with a Radeon has the same shape.
+- Fix: every controller is started; one with nobody on it, or with a codec that only feeds a cable, is named in the log and in the report and passed over (`kernel/drivers/hda/driver.go`, `card.go`).
+- Mitigation: the hardware report has every codec node by node, and `parseGraph` rebuilds one from those lines in a host test, so the next silent PC is a file and not a guess.
+- Regression: `make hda-smoke`'s boot with an empty controller first (`sound-hda-second.txt`), `TestBug0345CableOnlyIsPassedOver`.
+- Lesson: a probe that returns at the first match says nothing about the second.
+
 ### BUG-0344: sessiontest took one job for another (fixed)
 - Found: 2026-12-31, W60's full suite: `sessiontest: tiocnotty FAIL` in `ports-smoke` on one CPU.
 - Severity: minor (the test's own).
@@ -2868,7 +2878,7 @@ Pre-registered hazards with planned mitigations. If one bites anyway, open a BUG
 | PIT-105 | W27 | USB timing is real time: port resets and settle times the kernel must actually wait | open (S03: power 20 ms, reset recovery 10 ms, SetAddress 2 ms slept; a port reset waits up to 500 ms; untried on real devices) |
 | PIT-106 | W27 | A real PC is tested by someone else, with no serial port: every failure must say where it stopped, on the screen | open (S05: the hardware report on the screen with kargs `hwreport` and in `/var/log/hw.txt`, the console's `hw`; a USB port that did not enumerate is in the report; no real PC's report yet) |
 | PIT-107 | W28 | A hub's speeds mix: a full- or low-speed device behind a high-speed hub needs the hub's transaction translator in its slot context, and QEMU's `usb-hub` (full speed) never needs one | open (S02: `childPlace` names the nearest high-speed hub's slot and port, host-tested with `TestChildPlace` and `TestHubSlotContext`; untried on a real high-speed hub) |
-| PIT-108 | W28 | HD Audio codecs differ: widget graphs, pin defaults, amplifiers and EAPD vary, and QEMU's `hda-output` is the simplest graph; walk from pin defaults, never fixed node ids, and report the path | open (S03: the walk searches from the best connected output pin through mixers and selectors, host-tested with decoy pins; the codec's id and the path are in the log and the hardware report; only QEMU's `hda-output` tried) |
+| PIT-108 | W28 | HD Audio codecs differ: widget graphs, pin defaults, amplifiers and EAPD vary, and QEMU's `hda-output` is the simplest graph; walk from pin defaults, never fixed node ids, and report the path | open (S03: the walk searches from the best connected output pin through mixers and selectors, host-tested with decoy pins; the codec's id and the path are in the log and the hardware report; only QEMU's `hda-output` tried). W61-S01: the search was run over 116 codecs of real PCs, published by Linux users, and finds a way out of every one that has a socket or a speaker; five are in the host tests. A real codec is heard in W61-S02 |
 | PIT-109 | W28 | ACPI mode and reset differ per firmware: legacy mode until `ACPI_ENABLE`, reset registers in memory space, 0xCF9 ignored; try in order and say on the screen what each step did | open (S04: `\_S5` from the SSDTs too, every AML integer encoding, the reset register in I/O, memory or PCI space, then 0xCF9, the 8042 and a triple fault, each announced; the console's `reboot <way>` starts further down; all four ways and both reset registers seen on QEMU's `pc` and `q35`, none on a real PC yet) |
 | PIT-110 | W28 | A second network card must not rename the first: `eth0` stays the first card in PCI order, so `/etc/net.conf` keeps meaning it | mitigated (S01: `netdev.RegisterNext` gives the lowest free name; drivers start in name order and take their cards in PCI order; host-tested) |
 | PIT-111 | W29 | Cross-compiling CPython needs a build Python of exactly its version, and configure's run-time checks cannot run on the target: a wrong answer in `config.site` builds and then misbehaves | mitigated (S01: the build Python is the same 3.14.10, built first; `user/python/config.site` answers `/dev/ptmx`, `/dev/ptc` and `getaddrinfo`; the census and S03's tests check what it built) |

@@ -8,6 +8,7 @@ package hda
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -16,6 +17,7 @@ const inputIndex = 0 // stream descriptor 0: the input streams come first
 // Capture is one input stream on a path; nil never raises an interrupt.
 type Capture struct {
 	c      *Controller
+	codec  *Codec
 	bdlPA  uint64
 	bufs   [Buffers][]byte
 	format uint16
@@ -25,6 +27,7 @@ type Capture struct {
 	got   func([]byte) // nil: stopped
 	next  int          // the oldest page not handed on
 	lpib0 uint32
+	path  Path
 }
 
 // NewCapture sets the input stream up for codec's path.
@@ -32,7 +35,7 @@ func NewCapture(c *Controller, codec *Codec, path Path, page DMAPage) (*Capture,
 	if c.iss == 0 {
 		return nil, errors.New("the controller has no input streams")
 	}
-	s := &Capture{c: c}
+	s := &Capture{c: c, codec: codec, path: path}
 	pcm, _ := c.Verb(codec.CAd, path.Nodes[0], verbGetParam|paramPCM)
 	if pcm&0x7FF == 0 {
 		pcm, _ = c.Verb(codec.CAd, codec.AFG, verbGetParam|paramPCM)
@@ -60,6 +63,20 @@ func NewCapture(c *Controller, codec *Codec, path Path, page DMAPage) (*Capture,
 	c.resetStream(streamBase, s.bdlPA, s.format, captureTag)
 	c.r.W32(regINTCTL, c.r.R32(regINTCTL)|intGIE|1<<inputIndex)
 	return s, nil
+}
+
+// Use records from another pin from now on; who listens goes on listening.
+func (s *Capture) Use(p Path) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.Equal(p.Nodes, s.path.Nodes) {
+		return nil
+	}
+	if err := s.codec.TurnOffInput(s.c, s.path); err != nil {
+		return err
+	}
+	s.path = p
+	return s.codec.SetUpInput(s.c, p, captureTag, s.format)
 }
 
 // Start has the stream run from page 0.

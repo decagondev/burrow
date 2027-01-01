@@ -20,6 +20,8 @@ A USB headset, speaker or microphone takes over from the built-in card
 while it is plugged in, and programs that are playing or listening go on
 with it.
 When it is pulled out they go back to the built-in card.
+On the built-in card headphones in their socket silence the speakers, and a
+microphone in its socket is taken before a built-in one, within a second.
 A headset's microphone is taken before a webcam's.
 .Pp
 Any number of programs can have it open at once.
@@ -91,5 +93,5 @@ Half a second of noise:
 .Sh STANDARDS
 The Open Sound System of older Linux.
 .Sh BUGS
-Which microphone is heard is chosen once, at boot: a built-in one, else one
-in a socket, else line in.
+A socket without a contact always plays, and its microphone is taken only
+when there is no built-in one.

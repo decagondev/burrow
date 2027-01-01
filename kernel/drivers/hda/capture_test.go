@@ -40,7 +40,7 @@ func TestInputPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := codec.InputPath()
+	p, err := codec.InputPath(nil)
 	if err != nil || !slices.Equal(p.Nodes, []int{6, 10, 9}) || !slices.Equal(p.Index, []int{0, 1}) {
 		t.Fatalf("%+v %v", p, err)
 	}
@@ -61,7 +61,7 @@ func TestInputPath(t *testing.T) {
 		}
 	}
 	if _, _, plain, _ := start(t); true {
-		if _, err := plain.InputPath(); err == nil {
+		if _, err := plain.InputPath(nil); err == nil {
 			t.Error("an input path on a codec without input pins")
 		}
 	}
@@ -72,7 +72,7 @@ func TestCaptureStream(t *testing.T) {
 	f := newFakeHDA(micGraph())
 	c, _ := NewController(f, f.page)
 	codec, _ := ReadCodec(c, 0)
-	p, _ := codec.InputPath()
+	p, _ := codec.InputPath(nil)
 	rec, err := NewCapture(c, codec, p, f.page)
 	if err != nil {
 		t.Fatal(err)

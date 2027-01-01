@@ -44,7 +44,7 @@ The images have no BIOS boot code: their MBR is only GPT's protective one. To bo
 
 ## Tested on
 
-- **Lenovo ThinkCentre E73** (Haswell i5-4430S, Intel H81, AMI UEFI 4028e, 4 GiB): boots `burrow-all-usb.img` from a USB stick to `burrow login:`, with the USB keyboard and mouse, Python, Doom and the X desktop (2026-11-22, after BUG-0071 to BUG-0082), and since W36-S04 its Realtek RTL8111 on a home network (2026-11-27: a DHCP lease, pings of the router under 1 ms). No sound (its HD Audio codec does not answer yet). One of its USB ports gave the stick transaction errors on every try: if the boot waits for the stick and then finds no root, try another port (a rear one is wired straight to the board).
+- **Lenovo ThinkCentre E73** (Haswell i5-4430S, Intel H81, AMI UEFI 4028e, 4 GiB): boots `burrow-all-usb.img` from a USB stick to `burrow login:`, with the USB keyboard and mouse, Python, Doom and the X desktop (2026-11-22, after BUG-0071 to BUG-0082), and since W36-S04 its Realtek RTL8111 on a home network (2026-11-27: a DHCP lease, pings of the router under 1 ms). No sound then: Burrow tried only the first of its two HD Audio controllers (BUG-0345, mended in W61-S01, to be heard on the E73). One of its USB ports gave the stick transaction errors on every try: if the boot waits for the stick and then finds no root, try another port (a rear one is wired straight to the board).
 
 ## Boot it
 
@@ -73,7 +73,7 @@ What Burrow drives, and what it does not yet:
 | An Intel 82540EM or 82574L network card | yes (W28-S01): `eth0`; the 82574L is the e1000e |
 | A Realtek RTL8111/8168 or RTL8169 network card | yes since W36-S04 (the E73's RTL8111, 2026-11-27): `eth0` (driver `r8169`), on MSI; the all-programs stick asks for its address by DHCP |
 | An Intel I210/I219 or Wi-Fi network card | no: the report lists it as "no driver" |
-| HD Audio | yes (W28-S03): the first codec with an output pin that reaches a DAC (line out, then speaker, then headphones); the report names the codec and the path; no HDMI audio or microphones |
+| HD Audio | yes (W28-S03): every controller is tried and the first codec that can be heard plays (W61-S01); headphones in their socket silence the speakers, and a microphone plugged in is taken before a built-in one (W60-S04, W61-S01); the report names the codec, the path and every node; no sound over HDMI or DisplayPort yet |
 | Power off and restart | yes (W28-S04): `poweroff` through ACPI S5 (ACPI mode switched on first, `\_S5` from the DSDT or an SSDT); `reboot` tries the FADT's reset register, then port 0xCF9, then the keyboard controller, then a triple fault, each said on the screen first; `reboot cf9`, `reboot kbc` or `reboot triple` starts further down when one hangs |
 | A GPU | the firmware's framebuffer (GOP) only |
 
@@ -93,6 +93,17 @@ Most desktop boards, the E73 among them, have a Realtek RTL8111/8168. QEMU has n
 - `net` on the console shows the counters (frames sent and received, drops); `hw` names the card's driver and XID.
 
 Then, logged in: `ping -c 3 <gateway>`, and `wget -O - http://example.com/` if the network reaches the internet. A photo of the `[r8169]` line and of `net` is the report, working or not.
+
+### Sound (W61-S01)
+
+No test can hear a PC's own speakers. Log in as root on the full stick, with nothing in the sockets at first.
+
+1. `dmesg | grep -E "hdaudio|dsp"`: a line `/dev/dsp: codec 0 ..., pin 27 (speaker) <- ...` names what plays. Another controller that was `passed over` is as it should be: it belongs to the monitor's cable.
+2. `tone 440 10000` plays ten seconds. Listen at the PC's own speaker, if it has one, then in each socket with headphones, the green one at the back first. Plug them in while it plays: the sound should move within a second.
+3. With a microphone: `rec /tmp/a.wav 5` and speak. Its last line has the loudest sample (`peak`): some thousands is a voice, under 50 is silence.
+4. `cp /var/log/hw.txt /opt/x11/; dmesg > /opt/x11/dmesg.txt; sync`, then `poweroff`. In Windows the stick's `X11DATA` drive has the two files (its other partitions Windows cannot read; do not let it format them).
+
+Send back: the two files, and for each socket whether it was heard. If nothing was, the files are enough to work out why.
 
 ### The DATATOM demos, before and after W36
 

@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S01: every sound card in the machine
+Did:       every HD Audio controller and codec is tried; headphones silence the speakers; a plugged microphone is taken; the hardware report has each codec node by node. The test box was restarted with VT-d on, for S02.
+Surprise:  the E73's silence was in W36's notes all along: its first controller is the monitor cable's, and the driver stopped at the first. An empty controller in front of QEMU's good one gives the same line.
+Learned:   116 codecs of real PCs are published as text. Running the search over them took seconds and found a laptop whose firmware calls its speakers empty sockets, which would have been silent.
+Next:      W61-S02, the box's own codec; the owner's first sitting at the E73.
+Links:     BUG-0345, PIT-108, WAVE-61-bare-metal.md
+
 ## 2026-12-31 — W60-S10: M60, chat and calls
 Did:       `make calls-demo-smoke`: a chat page started from dmenu, a message, music, a call on a USB headset with the webcam on, the screen shown, the headset pulled out in mid-call. The guide to calls, the wave's docs.
 Surprise:  the music was never there. `tone 440 600000` counted its samples in an `int`, so ten minutes were none, and it said `ok`. Only a check that follows the sound through the whole story heard that.

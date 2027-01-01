@@ -4886,6 +4886,9 @@ webcam-smoke: $(BUILD)/go.img
 # ICH9's (skipped without ovmf), then doom-smoke's recording on intel-hda
 # (skipped without make doom); checkwav.py measures each.
 HDA_SOUND = -audiodev wav,id=snd0,path=$(1) -device $(2) -device hda-output,audiodev=snd0
+# W61-S01, BUG-0345: a controller with nothing on it comes first
+HDA_SECOND = -audiodev wav,id=snd0,path=$(1) -device intel-hda,id=cable -device intel-hda,id=board \
+	-device hda-output,bus=board.0,audiodev=snd0
 HDA_WAV  := $(OUT)/hda-smoke.wav
 hda-smoke: $(BUILD)/go.img $(BUILD)/go-uefi.img
 	rm -f $(HDA_WAV)
@@ -4893,6 +4896,10 @@ hda-smoke: $(BUILD)/go.img $(BUILD)/go-uefi.img
 		tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/sound-hda.txt 120 tests/smoke/keys/sound.keys
 	python3 tests/smoke/checkwav.py $(HDA_WAV) tone
 	python3 tests/smoke/checkwav.py $(HDA_WAV) chord 1 440 660
+	rm -f $(HDA_WAV)
+	SMOKE_NAME=sound-hda-second MEM=$(GO_MEM) QEMU="$(QEMU)" QEMU_EXTRA="$(call HDA_SECOND,$(HDA_WAV))" \
+		tests/smoke/smoke.sh $(BUILD)/go.img tests/smoke/expect/sound-hda-second.txt 120 tests/smoke/keys/sound-hda-second.keys
+	python3 tests/smoke/checkwav.py $(HDA_WAV) tone
 	@if [ ! -f "$(OVMF_CODE)" ] || [ ! -f "$(OVMF_VARS)" ]; then echo "HDA Q35 SMOKE SKIP (no $(OVMF_CODE): apt install ovmf)"; else \
 	rm -f $(HDA_WAV) && SMOKE_NAME=sound-hda-q35 MACHINE=q35 MEM=$(GO_MEM) POWEROFF=acpi $(OVMF_ENV) \
 		QEMU_EXTRA="$(call HDA_SOUND,$(HDA_WAV),ich9-intel-hda)" \

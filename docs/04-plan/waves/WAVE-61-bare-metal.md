@@ -1,4 +1,4 @@
-# W61 Bare metal: Intel graphics and sound  (M61)  — status: planned (2026-12-31)
+# W61 Bare metal: Intel graphics and sound  (M61)  — status: in progress (2026-12-31)
 
 Goal: a real PC draws with its own graphics chip and is heard. OpenGL runs on Intel graphics through Mesa's own drivers, X uses it, and every HD Audio card in the machine plays through the socket that has something in it, the monitor's cable included.
 
@@ -22,9 +22,10 @@ Design:
 - **llvmpipe stays** for a machine with no driver, chosen by Mesa itself.
 - **Every sound card is used.** All controllers and all codecs are read; the desk (`kernel/sound/desk.go`, W60) chooses between them as it does with headsets.
 
-### [ ] W61-S01 Every sound card in the machine (E72.F01, F02)
-- **What:** `drivers/hda` starts every controller and reads every codec; one that stays silent is named and passed over. A codec's pins become places to be heard: headphones plugged in silence the speakers and give them back (unsolicited responses, polled where a codec sends none). The hardware report carries each codec's whole graph, so that a photo or `hw.txt` is enough to write a test from.
+### [x] W61-S01 Every sound card in the machine (E72.F01, F02)
+- **What:** `drivers/hda` starts every controller and reads every codec; one that stays silent is named and passed over. A codec's pins become places to be heard: headphones plugged in silence the speakers and give them back (asked twice a second). The hardware report carries each codec's whole graph, so that a photo or `hw.txt` is enough to write a test from.
 - **Proof:** a boot with an empty controller before the good one, which is silent today, is heard. Host tests on real codecs' graphs: the box's ALC3266 and published dumps of the E73's kind and others.
+- **Done:** 2027-01-01. `drivers/hda` starts every controller (`driver.go`, `card.go`), finds every way out of a codec and uses those the sockets ask for (`places.go`), and looks at the sockets twice a second (`jacks.go`). That replaces the codec's own call, which comes by an interrupt the driver keeps off and which some codecs never send. A socket without a contact always plays. A microphone just plugged in goes before the built-in one. `hw` has each codec node by node (`report.go`), and a host test rebuilds the codec from those lines. `make hda-smoke` boots a PC whose first controller is empty: silent before (BUG-0345), heard now, on 4 CPUs and on 1. The search was run over 116 codecs published by Linux users: a way out was found for all 114 that have one, and the two that only feed a monitor were passed over. Not proven: a real codec (S02) and the E73 (the owner's first sitting).
 
 ### [ ] W61-S02 A bench of real hardware (E72.F03)
 - **What:** `scripts/realhw.sh` lends the box's Intel graphics or its sound card to one QEMU and takes it back; needs VT-d switched on in the box's Linux, one restart. `make real-sound-smoke` first; it skips where there is no such machine, so it is not in CI.
@@ -68,7 +69,7 @@ Design:
 Exit: **M61 demo — the PC's own hardware.** On the box, `make real-demo-smoke`: Burrow on the real Intel chip runs a game and a WebGL page in Firefox faster than llvmpipe, its picture right, while music plays on the real speakers and is heard by the microphone. In the suite, `make graphics-demo-smoke` does the same on virtio-gpu.
 
 What needs the owner:
-1. **The box restarted once, for S02,** with `intel_iommu=on iommu=pt` added to its Linux. It has no disk password and starts its services by itself; the old entry stays in the boot menu.
+1. **The box restarted once, for S02:** done 2026-12-31, with a boot entry of its own that adds `intel_iommu=on iommu=pt`; the old entry stays. The Intel chip is alone in its group and can be reset.
 2. **The E73, first sitting, after S01** (ten minutes): boot the stick, listen for the tone on speakers and headphones, send `hw.txt`.
 3. **The E73, second sitting, at the end:** `gltest` and `startx` on its own chip, the monitor's sound. If something fails, `/var/log/boot.log` comes back, and one or two more tries are to be expected.
 

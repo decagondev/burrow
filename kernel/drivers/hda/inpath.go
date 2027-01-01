@@ -26,28 +26,40 @@ const (
 
 var errNoInput = errors.New("no input pin reaches an ADC")
 
-// inputRank orders the pins to record from; false for one that is none.
-func inputRank(w Widget) (int, bool) {
+// inputRank orders the pins to record from; false for one that is none. A
+// microphone that was plugged in comes before the built-in one, a socket
+// that cannot tell after it, and one known to be empty last.
+func inputRank(w Widget, jacks Jacks) (int, bool) {
 	if w.Type != TypePin || w.PinCaps&pinCapIn == 0 || !w.connected() {
 		return 0, false
 	}
+	plugged, known := jacks[w.NID]
+	line := w.Device() == deviceLine
 	switch {
-	case w.Device() == deviceMic && w.Config>>30 == connFixed:
+	case w.Device() != deviceMic && !line:
+		return 0, false
+	case !line && plugged:
 		return 0, true
-	case w.Device() == deviceMic:
+	case !line && w.Config>>30 == connFixed:
 		return 1, true
-	case w.Device() == deviceLine:
+	case !line && !known:
 		return 2, true
+	case line && plugged:
+		return 3, true
+	case line && !known:
+		return 4, true
+	case !line:
+		return 5, true
 	}
-	return 0, false
+	return 6, true
 }
 
 // InputPath is the path from an ADC (Nodes[0]) to the best input pin (the
-// last), Index as an output path's.
-func (c *Codec) InputPath() (Path, error) {
+// last) while the sockets are as jacks says, Index as an output path's.
+func (c *Codec) InputPath(jacks Jacks) (Path, error) {
 	var pins, adcs []Widget
 	for _, w := range c.Widgets {
-		if _, ok := inputRank(w); ok {
+		if _, ok := inputRank(w, jacks); ok {
 			pins = append(pins, w)
 		} else if w.Type == TypeInput {
 			adcs = append(adcs, w)
@@ -55,8 +67,8 @@ func (c *Codec) InputPath() (Path, error) {
 	}
 	sort.Slice(adcs, func(i, j int) bool { return adcs[i].NID < adcs[j].NID })
 	sort.Slice(pins, func(i, j int) bool {
-		a, _ := inputRank(pins[i])
-		b, _ := inputRank(pins[j])
+		a, _ := inputRank(pins[i], jacks)
+		b, _ := inputRank(pins[j], jacks)
 		return a < b || a == b && pins[i].NID < pins[j].NID
 	})
 	for _, pin := range pins {
@@ -96,7 +108,7 @@ func (c *Codec) SetUpInput(v Verber, p Path, tag int, format uint16) error {
 			err = fmt.Errorf("node %d verb %#x: %w", nid, verb, e)
 		}
 	}
-	send(c.AFG, verbSetPower|0)
+	err = c.powerUp(v)
 	for i, nid := range p.Nodes[:len(p.Nodes)-1] {
 		w := c.Widgets[nid]
 		send(nid, verbSetPower|0)
@@ -148,6 +160,15 @@ func (c *Codec) boost(v Verber, pin Widget) uint32 {
 	}
 	most, size := caps>>8&0x7F, caps>>16&0x7F+1
 	return min(most, zero+micBoostDB4/size)
+}
+
+// TurnOffInput takes the path's pin and its ADC out of use.
+func (c *Codec) TurnOffInput(v Verber, p Path) error {
+	if _, err := v.Verb(c.CAd, p.Nodes[0], verbSetStream); err != nil {
+		return err
+	}
+	_, err := v.Verb(c.CAd, p.Nodes[len(p.Nodes)-1], verbSetPinCtl)
+	return err
 }
 
 // InputString names the path as "pin 5 (microphone) -> adc 4".

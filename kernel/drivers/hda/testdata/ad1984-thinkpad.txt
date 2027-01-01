@@ -1,0 +1,39 @@
+# Analog Devices AD1984: codecgraph's samples, lenovo-thinkpad-t61.txt
+codec 0 id=11d41984 subsystem=17aa20bb afg=1 pcm=e07ff ampin=80000000 ampout=52727
+02 caps=30311 pcm=e07e0 from=01,08,09
+03 caps=405 pcm=0
+04 caps=405 pcm=0
+05 caps=10050b pcm=0 ampin=80053627 from=17
+06 caps=10050b pcm=0 ampin=80053627 from=18
+07 caps=200103 from=22,21
+08 caps=100501 pcm=0 from=0c
+09 caps=100501 pcm=0 from=0d
+0a caps=200103 from=04,21
+0b caps=200103 from=0f,21
+0c caps=30010d ampout=80053627 from=14,15,16,20,25
+0d caps=30010d ampout=80053627 from=14,15,16,20,25
+0e caps=300101 from=03,04
+0f caps=300101 from=03,04
+10 caps=70000c ampout=800b0f0f
+11 caps=40018d ampout=80000000 pin=81f config=0321401f from=07
+12 caps=40058d ampout=80000000 pin=81001f config=90170110 from=0a
+13 caps=40050c ampout=80051f1f pin=810010 config=511301f0 from=1f
+14 caps=40008b ampin=270300 pin=83727 config=03a15021
+15 caps=40008b ampin=270300 pin=83727 config=90a7012e
+16 caps=40018d ampout=80000000 pin=837 config=593301f0 from=0b
+17 caps=400001 pin=820 config=55a601f0
+18 caps=400001 pin=820 config=55a601f0
+19 caps=500500 from=20,21
+1a caps=400000 pin=820 config=91f311f0
+1b caps=40030d ampout=80052727 pin=810 config=214411a0 from=02
+1c caps=40018d ampout=80000000 pin=83737 config=21a15020 from=24
+1d caps=f00100 from=07,19,0a,0b,0c,0d,0e,0f,1a,1c,11,12,13,14,15,16,1e,1f,20,21,22,23,24,25,26
+1e caps=200103 from=0e,21
+1f caps=200100 from=1e
+20 caps=20010b ampin=80051f17 from=14,15,16,1a,25
+21 caps=30010d ampout=80051f1f from=20
+22 caps=300101 from=03,04
+23 caps=300101 from=03,04
+24 caps=200103 from=23,21
+25 caps=30010d ampout=270300 from=1c
+26 caps=f00100 from=14,15,1c

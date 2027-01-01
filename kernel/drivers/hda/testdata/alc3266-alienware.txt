@@ -1,0 +1,38 @@
+# Realtek ALC3266: an Alienware laptop, the test box
+codec 0 id=10ec0298 subsystem=10280876 afg=1 pcm=e0060 ampin=0 ampout=0
+02 caps=41d pcm=e0060 ampout=17f7f
+03 caps=41d pcm=e0060 ampout=17f7f
+04 caps=f00000
+05 caps=f00000
+06 caps=411 pcm=e0040
+07 caps=f00000
+08 caps=10051b pcm=e0060 ampin=80017f43 from=23
+09 caps=10051b pcm=e0060 ampin=80017f43 from=22
+0a caps=100511 pcm=e0040 from=25
+0b caps=20010b ampin=80051f17 from=18,19,1a,1d
+0c caps=20010b ampin=80000000 from=02,0b
+0d caps=20010b ampin=80000000 from=03
+0e caps=f00000
+0f caps=f00000
+10 caps=f00000
+11 caps=10051b pcm=e0060 ampin=80017f43 from=24
+12 caps=40040b ampin=270300 pin=20 config=b7a60150
+13 caps=40040b ampin=270300 pin=20 config=400c0000
+14 caps=40050d ampout=80000000 pin=10010 config=411111f0 from=0c,0d
+15 caps=f00000
+16 caps=f00000
+17 caps=40058d ampout=80000000 pin=1001c config=90170110 from=0c,0d,06
+18 caps=40048b ampin=270300 pin=3724 config=411111f0
+19 caps=40048b ampin=270300 pin=3724 config=411111f0
+1a caps=40058f ampin=270300 ampout=80000000 pin=1373c config=03a11030 from=0c,0d
+1b caps=f00000
+1c caps=f00000
+1d caps=400400 pin=20 config=4076832d
+1e caps=400501 pin=14 config=411111f0 from=06
+1f caps=400401 pin=24 config=411111f0
+20 caps=f00040
+21 caps=40058d ampout=80000000 pin=1c config=03211020 from=0c,0d
+22 caps=300101 from=18,19,1a,1d,0b,12
+23 caps=300101 from=18,19,1a,1d,0b,13
+24 caps=300101 from=12,13
+25 caps=300101 from=1f
