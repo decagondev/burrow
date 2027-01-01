@@ -23,7 +23,7 @@ Burrow boots from UEFI firmware as well as from a BIOS (W26), and since W27 it d
 
 `build/burrow-initrd-usb.img` has only the first partition; its initrd also holds `/bin/busybox`, `/bin/doom` and `/opt/doom/freedoom1.wad`, and its kargs say `hwreport`.
 
-The kernel reads the partitions of every disk it finds, whatever its interface (IDE, SATA, virtio, NVMe or USB), and mounts each volume by its label (`kernel/block/part`, `kernel/cmd/kernel/bootparts.go`). The boot partition, and any disk's EFI system partition, is named in the log and never mounted. **A FAT32, exFAT (since W56), ext2, ext3 or ext4 (since W57) volume with any other label is mounted at `/mnt`, read-write**, wherever it is: if the PC has an internal disk with such a volume whose data matters, don't run programs that write to `/mnt`. An ext3 or ext4 volume that Linux did not unmount cleanly is changed by the mount itself, which puts its journal's blocks in their places, as Linux would: shut Linux down properly first, never hibernate it. **NTFS volumes, Windows' own, are mounted read-only** (since W56): Burrow has no code that writes one. The largest gets `/mnt` when no other volume did; `mount -t ntfs /dev/<name> <directory>` mounts another (`dmesg` names them). A volume locked with BitLocker, files encrypted by Windows and program files that Windows packed (`compact /exe`) are refused, and `dmesg` says why. Other file systems are not mounted at all.
+The kernel reads the partitions of every disk it finds, whatever its interface (IDE, SATA, virtio, NVMe or USB), and mounts each volume by its label (`kernel/block/part`, `kernel/cmd/kernel/bootparts.go`). The boot partition, and any disk's EFI system partition, is named in the log and never mounted. **A FAT32, exFAT (since W56), ext2, ext3 or ext4 (since W57) volume with any other label is mounted at `/mnt`, read-write**, wherever it is: if the PC has an internal disk with such a volume whose data matters, don't run programs that write to `/mnt`. An ext3 or ext4 volume that Linux did not unmount cleanly is changed by the mount itself, which puts its journal's blocks in their places, as Linux would: shut Linux down properly first, never hibernate it. **NTFS volumes, Windows' own, are mounted read-only** (since W56): Burrow has no code that writes one. The largest gets `/mnt` when no other volume did; `mount -t ntfs /dev/<name> <directory>` mounts another (`/var/log/boot.log` names them). A volume locked with BitLocker, files encrypted by Windows and program files that Windows packed (`compact /exe`) are refused, and `/var/log/boot.log` says why. Other file systems are not mounted at all.
 
 Try them in QEMU first. `make run-usb` boots `burrow-usb.img` with OVMF in a window: log in as `burrow` (password `burrow`) and run `startx`. `make usb-desktop-smoke` boots both images the way a modern PC would see them: `q35`, the stick on USB storage, a USB keyboard and mouse, no PS/2. They need the `ovmf` package.
 
@@ -81,12 +81,12 @@ What Burrow drives, and what it does not yet:
 
 - **The screen's size** is the monitor's own (above). The console's font is drawn at twice its size, and larger on very wide screens (three times from 3840 pixels across); kargs `fontscale=1` or `fontscale=3` choose another scale.
 - **Scrollback:** Shift+PageUp and Shift+PageDown scroll the console through the last 2,000 lines that went off its top; any other key returns to the bottom.
-- **Boot logs:** every boot's lines, from the nucleus's first to the power-off or restart, are in `/var/log/boot.log` on the root, and the four boots before it in `boot.log.1` to `boot.log.4`. After a crash and a restart, `boot.log.1` is the boot that crashed: copy it to a USB stick or another disk and send it with the photo. kargs `bootlog=off` turns it off. The console's `dmesg` prints this boot's lines.
+- **Boot logs:** every boot's lines, from the nucleus's first to the power-off or restart, are in `/var/log/boot.log` on the root, and the four boots before it in `boot.log.1` to `boot.log.4`. After a crash and a restart, `boot.log.1` is the boot that crashed: copy it to a USB stick or another disk and send it with the photo. kargs `bootlog=off` turns it off. The Go console's `dmesg` prints this boot's lines; a login's shell has no `dmesg`, read the file.
 - **burrowfetch** prints the machine in one screen: the CPU, memory, disks, the screen's size, the kernel's wave and commit.
 
 ### The Realtek card (W36-S04)
 
-Most desktop boards, the E73 among them, have a Realtek RTL8111/8168. QEMU has no model of it, so its driver (`kernel/drivers/r8169`) was tested against a fake card first; its first real run, on the E73 behind a home router, took a DHCP lease and answered pings at under 1 ms with no frame dropped (2026-11-27). `burrow-all-usb.img` boots with kargs `login net=dhcp`, so plug the PC into a network with a DHCP server (a home router) before it boots. Look for, on the screen or in `dmesg`:
+Most desktop boards, the E73 among them, have a Realtek RTL8111/8168. QEMU has no model of it, so its driver (`kernel/drivers/r8169`) was tested against a fake card first; its first real run, on the E73 behind a home router, took a DHCP lease and answered pings at under 1 ms with no frame dropped (2026-11-27). `burrow-all-usb.img` boots with kargs `login net=dhcp`, so plug the PC into a network with a DHCP server (a home router) before it boots. Look for, on the screen or in `/var/log/boot.log`:
 
 - `[r8169] INFO: eth0: RTL8111/8168 xid 0x..., <MAC>, link up, 1000 Mb/s full duplex, phy ocp, msi ..., 64-entry rings`: the card started. The XID names the chip's version (0x4c0 is an 8168G, 0x541 an 8168H). `phy mii` or `phy ocp` is the way the driver found the PHY; `phy none` means neither answered, and the link is whatever the firmware left. A link that says `down` here may still come up a moment later, once autonegotiation ends.
 - `[net] INFO: eth0 dhcp <address> via <gateway>, lease ...`: frames went out and came back. Without an answer in about 8 s the kernel says so and uses QEMU's fixed addresses, which no real network routes.
@@ -98,10 +98,10 @@ Then, logged in: `ping -c 3 <gateway>`, and `wget -O - http://example.com/` if t
 
 No test can hear a PC's own speakers. Log in as root on the full stick, with nothing in the sockets at first.
 
-1. `dmesg | grep -E "hdaudio|dsp"`: a line `/dev/dsp: codec 0 ..., pin 27 (speaker) <- ...` names what plays. Another controller that was `passed over` is as it should be: it belongs to the monitor's cable.
+1. `grep dsp /var/log/boot.log`: a line `/dev/dsp: codec 0 ..., pin 27 (speaker) <- ...` names what plays. Another controller that was `passed over` is as it should be: it belongs to the monitor's cable.
 2. `tone 440 10000` plays ten seconds. Listen at the PC's own speaker, if it has one, then in each socket with headphones, the green one at the back first. Plug them in while it plays: the sound should move within a second.
 3. With a microphone: `rec /tmp/a.wav 5` and speak. Its last line has the loudest sample (`peak`): some thousands is a voice, under 50 is silence.
-4. `cp /var/log/hw.txt /opt/x11/; dmesg > /opt/x11/dmesg.txt; sync`, then `poweroff`. In Windows the stick's `X11DATA` drive has the two files (its other partitions Windows cannot read; do not let it format them).
+4. `cp /var/log/hw.txt /opt/x11/; cp /var/log/boot.log /opt/x11/; sync`, then `poweroff`. In Windows the stick's `X11DATA` drive has the two files (its other partitions Windows cannot read; do not let it format them).
 
 Send back: the two files, and for each socket whether it was heard. If nothing was, the files are enough to work out why.
 
@@ -135,7 +135,7 @@ M42's real proof: the E73 with no network cable, online through an Android phone
 
 Then, logged in as burrow: `ip route` and `cat /etc/resolv.conf`; `wget -O /dev/null https://github.com/`; `git clone https://github.com/<a small repository>`; `python3 -m venv v && v/bin/pip install requests`; `mkdir a && cd a && npm init -y && npm install semver`; `dbclient user@<another machine on the home network>`; a long download timed (`time wget -O /dev/null <a big file>`); then pull the phone out (`no default route`), plug it in again and turn tethering on again (eth1, perhaps a new subnet), and `git -C <the clone> fetch`; finally plug the cable in (`default route through eth0`).
 
-Send back: the phone's make, model and Android version; photos of the `[xhci]` and `[net]` lines (`dmesg` shows them again) and of each command's end; the long download's speed. A phone that shows no `eth1` line: a photo of `hw`'s USB part, which names the phone's interfaces (`02.06.00`, `e0.01.03` and so on).
+Send back: the phone's make, model and Android version; photos of the `[xhci]` and `[net]` lines (`/var/log/boot.log` has them too) and of each command's end; the long download's speed. A phone that shows no `eth1` line: a photo of `hw`'s USB part, which names the phone's interfaces (`02.06.00`, `e0.01.03` and so on).
 
 ### A remote desktop (W49-S04)
 
@@ -163,12 +163,12 @@ Send back: the printer's make and model, a photo of the pages (is the second sid
 `make ext4-interop` checks Burrow against Linux's driver on images; this is the same on a real disk. **Back up what matters on it first:** the code is new.
 
 1. In Linux, note a few sums (`sha256sum /etc/passwd ...` and some large files), then shut it down with `poweroff`; do not hibernate.
-2. Boot the stick and log in as root. `dmesg | grep ext` names every volume, how it is mounted or why it is not. The first with an unknown label is at `/mnt`; `mount -t ext4 /dev/<name> <directory>` mounts another.
+2. Boot the stick and log in as root. `grep ext /var/log/boot.log` names every volume, how it is mounted or why it is not. The first with an unknown label is at `/mnt`; `mount -t ext4 /dev/<name> <directory>` mounts another.
 3. **Read only, first:** `mount -o remount,ro /mnt`, then compare the sums and walk the tree (`find /mnt | wc -l`).
 4. If all of that is right and you want to go on: `mount -o remount,rw /mnt`, make a folder of its own there, copy some files into it, note their sums, and `poweroff`.
 5. From another Linux, or a live stick, with the volume not mounted: `e2fsck -fn /dev/<name>` must find nothing. Then boot the disk and compare the sums of the copies.
 
-Send back: `dmesg` (or `/var/log/hw.txt`), and `e2fsck`'s output if it finds anything.
+Send back: `/var/log/boot.log` (or `/var/log/hw.txt`), and `e2fsck`'s output if it finds anything.
 
 ## What to send back
 
