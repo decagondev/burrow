@@ -64,6 +64,12 @@ type Env struct {
 	DMAPage32 func() (pa uint64, mem []byte, err error)
 	// SetClock, if set, sets the wall clock (the RTC driver calls it once).
 	SetClock func(time.Time)
+	// Off, if set, is what the owner switched off for this boot (kargs
+	// off=<driver>, W61-S09): a driver, or one's part, "i915.screen".
+	Off func(name string) bool
+	// FlushCache, if set, writes back what the processors' caches hold of
+	// pages of RAM, for a screen that reads memory itself (Intel's, W61-S09).
+	FlushCache func(frames []uint64)
 	// Framebuffer is the display mode the firmware set (stage2's VBE mode,
 	// checked by the nucleus; W21-S03); Source 0 when there is none.
 	Framebuffer bootinfo.Framebuffer
@@ -98,6 +104,12 @@ type Driver interface {
 	Start(env *Env) error // set it up and start its goroutines
 }
 
+// Early is a Driver that others count on: it starts before them (Intel's
+// graphics wake the codec of a monitor's sound, W61-S09).
+type Early interface{ Early() bool }
+
+func early(d Driver) bool { e, ok := d.(Early); return ok && e.Early() }
+
 // Registry holds drivers by name. Most code uses the package-level one.
 type Registry struct {
 	mu      sync.Mutex
@@ -125,8 +137,8 @@ func (r *Registry) Register(d Driver) {
 	r.drivers[d.Name()] = d
 }
 
-// StartAll probes and starts every driver in name order (deterministic boot
-// logs) and returns the names that started. A missing device or a failed
+// StartAll probes and starts every driver in name order, the early ones first
+// (deterministic boot logs), and returns the names that started. A missing device or a failed
 // start is logged and skipped: one broken driver must not stop the boot.
 func (r *Registry) StartAll(env *Env) []string {
 	r.mu.Lock()
@@ -135,7 +147,12 @@ func (r *Registry) StartAll(env *Env) []string {
 		names = append(names, n)
 	}
 	r.mu.Unlock()
-	sort.Strings(names)
+	sort.Slice(names, func(i, j int) bool {
+		if a, b := early(r.drivers[names[i]]), early(r.drivers[names[j]]); a != b {
+			return a
+		}
+		return names[i] < names[j]
+	})
 
 	log := env.Log.With("driver")
 	var started []string
@@ -144,6 +161,8 @@ func (r *Registry) StartAll(env *Env) []string {
 		denv := *env
 		denv.Log = env.Log.With(n)
 		switch {
+		case env.Off != nil && env.Off(n):
+			log.Infof("%s: switched off", n)
 		case !d.Probe(&denv):
 			log.Infof("%s: no device", n)
 		default:

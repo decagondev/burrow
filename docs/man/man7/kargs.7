@@ -1,5 +1,5 @@
 .\" kargs.7 - written for Burrow.
-.Dd December 30, 2026
+.Dd January 1, 2027
 .Dt KARGS 7
 .Os
 .Sh NAME
@@ -50,6 +50,13 @@ none with 0.
 .It Li bootlog=off
 Do not keep
 .Pa /var/log/boot.log .
+.It Li off= Ns Ar driver
+Leave a device alone: the name is the one in square brackets in
+.Pa /var/log/boot.log .
+.Li off=i915.screen
+leaves only the screen of Intel's graphics
+.Pq Xr dri 4
+to the firmware.
 .It Li hwreport
 Show what hardware was found.
 .Pa /var/log/hw.txt

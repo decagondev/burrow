@@ -28,7 +28,12 @@ const (
 
 func init() { driver.Register(&hdaDriver{}) }
 
-type hdaDriver struct{ devs []pci.Device }
+type hdaDriver struct {
+	devs []pci.Device
+
+	board    *Card          // the first that is heard by itself
+	monitors []func() error // put in place after the boards: they are the spare
+}
 
 func (*hdaDriver) Name() string { return "hdaudio" } // not "hda", an IDE disk's name
 
@@ -50,11 +55,19 @@ func (h *hdaDriver) Probe(env *driver.Env) bool {
 func (h *hdaDriver) Start(env *driver.Env) error {
 	var silent []error
 	for _, d := range h.devs {
-		if err := startOne(env, d); err != nil {
+		if err := h.startOne(env, d); err != nil {
 			where := address(d)
 			pci.ClaimFor(d, "hdaudio", "passed over: "+err.Error())
 			env.Log.Infof("%s: passed over: %v", where, err)
 			silent = append(silent, fmt.Errorf("%s: %w", where, err))
+		}
+	}
+	if m := sound.TheMonitor(); m != nil && m.Wake != nil {
+		m.Wake(false)
+	}
+	for _, place := range h.monitors {
+		if err := place(); err != nil {
+			env.Log.Errorf("monitor: %v", err)
 		}
 	}
 	if len(silent) == len(h.devs) {
@@ -65,7 +78,7 @@ func (h *hdaDriver) Start(env *driver.Env) error {
 
 func address(d pci.Device) string { return fmt.Sprintf("%02x:%02x.%d", d.Bus, d.Dev, d.Fn) }
 
-func startOne(env *driver.Env, d pci.Device) error {
+func (h *hdaDriver) startOne(env *driver.Env, d pci.Device) error {
 	base := d.MemBase64(0)
 	if base == 0 {
 		return errors.New("BAR 0 is not memory")
@@ -88,21 +101,70 @@ func startOne(env *driver.Env, d pci.Device) error {
 		return err
 	}
 	card, codecs, err := NewCard(c, DMAPage(env.DMAPage))
+	n := 0
+	if card != nil {
+		n = 1 // the stream after the board's
+	}
+	mon, what, why := findMonitor(c, n, codecs, DMAPage(env.DMAPage))
 	reported(address(d), c, codecs)
+	if why != "" {
+		env.Log.Warnf("%s: %s", address(d), why)
+	}
+	if err != nil && mon == nil {
+		return err
+	}
+	pci.Serve(env, vec, "hdaudio", func() bool {
+		mine := mon != nil && mon.Interrupt()
+		if card != nil {
+			mine = card.out.Interrupt() || mine
+			mine = card.in.Interrupt() || mine
+		}
+		return mine || vec.Kind != pci.INTx // a message is this controller's alone
+	})
+	if mon != nil {
+		h.monitors = append(h.monitors, func() error { return h.placeMonitor(env, mon, what) })
+	}
+	if card == nil {
+		pci.ClaimFor(d, "hdaudio", fmt.Sprintf("%s, %v", what, vec))
+		return nil
+	}
+	return h.install(env, d, vec, c, card)
+}
+
+// placeMonitor makes the monitor's sound a device; it is heard as the PC's
+// own while nothing else can be.
+func (h *hdaDriver) placeMonitor(env *driver.Env, mon *Stream, what string) error {
+	s, name, err := sound.InstallSpare(env.Dev, "HDMI", mon)
 	if err != nil {
 		return err
 	}
-	return install(env, d, vec, c, card)
+	env.Log.Infof("/dev/%s: %s, %d Hz", name, what, mon.Rate())
+	if h.board != nil {
+		go h.board.Watch(h.say(env, s))
+	}
+	return nil
 }
 
-// install puts the card behind /dev/dsp and starts serving it.
-func install(env *driver.Env, d pci.Device, vec pci.Vector, c *Controller, card *Card) error {
-	hears := card.openMicrophone(c, DMAPage(env.DMAPage))
-	handler := func() bool {
-		played := card.out.Interrupt()
-		return card.in.Interrupt() || played || vec.Kind != pci.INTx // a message is this controller's alone
+// say is what the board's watcher does with a change.
+func (h *hdaDriver) say(env *driver.Env, spare *sound.Spare) func(string) {
+	in := false
+	turn := func() {
+		if now := h.board.Unheard(); spare != nil && now != in {
+			in = now
+			spare.StandIn(now)
+			env.Log.Infof("the board's sockets are empty: %v; then the monitor plays", now)
+		}
 	}
-	pci.Serve(env, vec, "hdaudio", handler)
+	turn()
+	return func(s string) {
+		env.Log.Infof("the board %s", s)
+		turn()
+	}
+}
+
+// install puts the card behind /dev/dsp.
+func (h *hdaDriver) install(env *driver.Env, d pci.Device, vec pci.Vector, c *Controller, card *Card) error {
+	hears := card.openMicrophone(c, DMAPage(env.DMAPage))
 	var in sound.Input // nil, not a nil *Capture
 	if card.in != nil {
 		in = card.in
@@ -116,6 +178,10 @@ func install(env *driver.Env, d pci.Device, vec pci.Vector, c *Controller, card 
 	pci.ClaimFor(d, "hdaudio", detail)
 	env.Log.Infof("/dev/%s: %s, %d Hz", name, detail, card.out.Rate())
 	env.Log.Infof("/dev/%s: records %s", name, hears)
+	if h.board == nil && sound.TheMonitor() != nil {
+		h.board = card // watched with the monitor beside it
+		return nil
+	}
 	go card.Watch(func(s string) { env.Log.Infof("/dev/%s: %s", name, s) })
 	return nil
 }

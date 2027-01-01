@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S09: the screen on Intel, on paper
+Did:       `drivers/i915/display`: the firmware's mode taken over, pages flipped at the screen's beat, the monitor read, its sound. `/dev/dsp1` is the monitor. kargs `off=`.
+Surprise:  how little is left of a display driver once the firmware's mode is kept: eight registers for a picture. The sound took more: the order two drivers start in, and a codec that is not on the bus until the graphics chip wakes it.
+Learned:   the screen is the one reader of memory that does not look into the processor's caches; everything written for the bus so far could forget that. And a screen needs no interrupt to keep time: its line counter and one measurement say when the next picture begins.
+Next:      W61-S10, programs on the GPU.
+Links:     PIT-236, ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S08: the E73's chip, on paper
 Did:       Haswell in `drivers/i915`, behind the same interface as Gen9: ring, contexts, page tables, relocations, a checker for programs' commands. Not run on the chip: that is the owner's second sitting.
 Surprise:  Mesa's own crocus can be run against the driver's answers on a PC with no Haswell. Its build has a stand-in for the kernel (drm-shim); it took the answers, called itself an HD Graphics 4600 and drew into nothing, and what it sent is now a test.

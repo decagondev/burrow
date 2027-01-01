@@ -4,6 +4,8 @@ package i915
 // queues, the watch over work that does not end, resets and programs'
 // requests are the same for all; gen9.go and gen7.go have the rest.
 
+import "burrow/kernel/drivers/i915/display"
+
 // gen is one generation, for one chip.
 type gen interface {
 	name() string
@@ -38,6 +40,11 @@ type gen interface {
 
 	// answer is what this generation says to a question of GETPARAM.
 	answer(q int32) (int32, bool)
+
+	// screen is which screen it has, shownEntry the global table's entry for
+	// a page of a picture: the screen reads memory, not the caches.
+	screen() display.Generation
+	shownEntry(pa uint64) uint64
 
 	// For gputest: where its pages are, a command that writes v to va, one
 	// that goes on at va, and whether nonsense is told at once.

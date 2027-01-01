@@ -127,7 +127,7 @@ func TestSilentCodecIsAnError(t *testing.T) {
 func newStream(t *testing.T) (*fakeHDA, *Stream) {
 	t.Helper()
 	f, c, codec, p := start(t)
-	s, err := NewStream(c, codec, []Path{p}, f.page)
+	s, err := NewStream(c, 0, codec, []Path{p}, f.page)
 	if err != nil {
 		t.Fatal(err)
 	}

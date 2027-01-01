@@ -378,7 +378,7 @@ Why: every pixel Burrow draws today is the CPU's (Mesa's llvmpipe since W40), so
 
 - [x] E41.F01 (W61-S03, S04) As a kernel dev, I want Linux's DRM device and its common ioctls (`/dev/dri/card0` and `renderD128`, version, capabilities, GEM buffer objects, mmap of them, dumb buffers, PRIME descriptors), so that libdrm and Mesa find a GPU the Linux way.
 - [ ] E41.F02 (W61-S06, S07, S08; written, the Gen7.5 half not run on the chip yet) As a kernel dev, I want the i915 kernel half for Gen9 and Gen7.5 (the GTT, buffer placement and caching, the render ring, `execbuffer2` with relocations, fences and waits, context creation), so that Mesa's `iris` and `crocus` submit work and it runs. (The bulk. QEMU has no Intel GPU model: Gen9 is tested on the test box's own chip lent to QEMU, Gen7.5 on the E73 itself, with careful logging.)
-- [ ] E41.F03 (W61-S03, S05, S09) As a kernel dev, I want kernel mode setting (KMS: connectors, CRTCs, planes, the native mode from the EDID through E32.F03's parser, page flips, modes changed while running, a second monitor), so that the screen is driven by the GPU and not by GOP's framebuffer.
+- [ ] E41.F03 (W61-S03, S05, S09) As a kernel dev, I want kernel mode setting (KMS: connectors, CRTCs, planes, the native mode from the EDID through E32.F03's parser, page flips, modes changed while running, a second monitor), so that the screen is driven by the GPU and not by GOP's framebuffer. Intel's screen in W61-S09: the firmware's mode taken over with page flips; setting a mode there, a monitor plugged in later and a second picture stay open.
 - [ ] E41.F04 (W61-S05, S07, S10) As a user, I want glxgears, the emulators' OpenGL and Xorg's modesetting driver with glamor running on the E73's GPU, with numbers against llvmpipe, so that acceleration is measured.
 - Later: the Radeons on the same DRM interface (`amdgpu` with its firmware) · modes set from nothing and a second monitor on Intel · video decoded by the chip · Vulkan.
 
@@ -680,7 +680,7 @@ Why: HD Audio was written against QEMU's codecs, and the one real PC tried, the 
 - [x] E72.F01 (W61-S01) As a user on a real PC, I want every HD Audio controller and codec tried, so that sound does not hang on which one comes first.
 - [x] E72.F02 (W61-S01) As a user, I want headphones to silence the speakers while they are plugged in, so that sound comes out where I expect it.
 - [x] E72.F03 (W61-S02) As a kernel dev, I want a real sound card and a real graphics chip lent to QEMU on the test box, so that drivers without an emulator are tested without a person.
-- [ ] E72.F04 (W61-S09) As a user, I want sound over HDMI and DisplayPort, so that a monitor's speakers work.
+- [x] E72.F04 (W61-S09) As a user, I want sound over HDMI and DisplayPort, so that a monitor's speakers work.
 - Later: laptops' sound behind a signal processor (SOF) · more than two channels.
 
 ## E12 Hardening & Evolution

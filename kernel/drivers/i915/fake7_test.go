@@ -98,6 +98,9 @@ func (f *fake7) R32(off uint32) uint32 {
 	case off == regRestTime && !f.awake() && f.regs[baseRender+ringMaxIdle] == idleCount:
 		f.regs[off]++
 	}
+	if f.lit {
+		f.shine(off)
+	}
 	return f.regs[off]
 }
 

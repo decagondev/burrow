@@ -1,0 +1,9 @@
+# Intel Haswell HDMI: made from Linux's patch_hdmi.c, not from a PC
+codec 0 id=80862807 subsystem=80860101 afg=1 pcm=0 ampin=0 ampout=0
+02 caps=6611 pcm=1e07f0
+03 caps=6611 pcm=1e07f0
+04 caps=6611 pcm=1e07f0
+05 caps=40778d ampout=80000000 pin=b000094 config=18560010 from=02,03,04
+06 caps=40778d ampout=80000000 pin=b000094 config=18560020 from=02,03,04
+07 caps=40778d ampout=80000000 pin=b000094 config=18560030 from=02,03,04
+08 caps=f00000

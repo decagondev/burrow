@@ -26,6 +26,7 @@ type fakeChip struct {
 	undead  bool                // does not reset
 	allowed map[uint64]bool     // contexts seen
 	jobs    chan job
+	lit     bool // a screen: screen_test.go
 	errs    []string
 }
 
@@ -64,6 +65,9 @@ func (f *fakeChip) R32(off uint32) uint32 {
 	defer f.mu.Unlock()
 	if off == regRestTime && f.sleeps() {
 		f.regs[off]++
+	}
+	if f.lit {
+		f.shine(off)
 	}
 	return f.regs[off]
 }

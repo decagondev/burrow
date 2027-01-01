@@ -58,10 +58,25 @@ func (j *job) run() {
 			p.old.cursor.fb.put()
 			continue
 		}
+		j.k.beat(p.n)
 		t, _ := j.k.clock(p.n)
-		seq := t.at(Now()) + 1
-		t.after(seq, func(when time.Duration) { j.seen(p, seq, when) })
+		j.await(p, t, t.at(Now())+1, seenLate)
 	}
+}
+
+// seenLate is how many pictures a change may be late before it is believed.
+const seenLate = 4
+
+// await ends p's change with picture seq, or a later one if the screen
+// still reads the old buffer then.
+func (j *job) await(p *part, t ticker, seq uint64, left int) {
+	t.after(seq, func(when time.Duration) {
+		if b, ok := p.n.o.(Beat); ok && left > 0 && !b.Seen() {
+			j.await(p, t, seq+1, left-1)
+			return
+		}
+		j.seen(p, seq, when)
+	})
 }
 
 // seen ends p's change: the picture is on the screen.

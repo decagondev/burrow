@@ -53,6 +53,26 @@ func TestStartAllOrderProbeAndErrors(t *testing.T) {
 	}
 }
 
+type firstFake struct{ fake }
+
+func (firstFake) Early() bool { return true }
+
+func TestEarlyDriverStartsFirst(t *testing.T) {
+	var calls []string
+	r := NewRegistry()
+	r.Register(fake{"alpha", true, nil, &calls})
+	r.Register(firstFake{fake{"zeta", true, nil, &calls}})
+	r.StartAll(&Env{Log: klog.New(&strings.Builder{}, klog.Info)})
+	if strings.Join(calls, ",") != "zeta,alpha" {
+		t.Errorf("Start called for %v, want the early one first", calls)
+	}
+	calls = nil
+	r.StartAll(&Env{Log: klog.New(&strings.Builder{}, klog.Info), Off: func(n string) bool { return n == "zeta" }})
+	if strings.Join(calls, ",") != "alpha" {
+		t.Errorf("Start called for %v, zeta is switched off", calls)
+	}
+}
+
 func TestRegisterTwicePanics(t *testing.T) {
 	r := NewRegistry()
 	r.Register(fake{name: "x"})

@@ -153,6 +153,8 @@ func main() {
 		DMAPage:     dmaPage,
 		DMAPage32:   dmaPage32,
 		SetClock:    amd64.SetRealtime,
+		Off:         func(name string) bool { return hasKarg("off=" + name) },
+		FlushCache:  amd64.FlushFrames,
 		Framebuffer: firmwareFB,
 	})
 	for _, l := range strings.Split(strings.TrimSpace(lines.String()), "\n") {

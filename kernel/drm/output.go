@@ -4,7 +4,10 @@ package drm
 // output is one row of Linux's objects: a CRTC (the picture's timing), a
 // primary plane, a cursor plane if it has one, an encoder and a connector.
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // Monitor is what is plugged into an output.
 type Monitor struct {
@@ -24,6 +27,14 @@ type Output interface {
 	Show(f Frame) error
 	// Release goes back to the picture the firmware set, for the console.
 	Release()
+}
+
+// Beat is an Output that knows its screen's pictures: when the last one
+// began and how long each takes, and whether what Show was last told is
+// what the screen reads.
+type Beat interface {
+	Beat() (last, period time.Duration)
+	Seen() bool
 }
 
 // Rect is a part of a picture, in pixels.
@@ -67,8 +78,14 @@ func NewMode(w, h, hz int, preferred bool) ModeInfo {
 	if preferred {
 		m.Type |= ModeTypePreferred
 	}
-	setText(m.Name[:], fmt.Sprintf("%dx%d", w, h))
+	m.SetName()
 	return m
+}
+
+// SetName names m after its size.
+func (m *ModeInfo) SetName() {
+	clear(m.Name[:])
+	setText(m.Name[:], fmt.Sprintf("%dx%d", m.Hdisplay, m.Vdisplay))
 }
 
 // String is "1024x768 at 60 Hz".

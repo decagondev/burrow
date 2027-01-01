@@ -73,9 +73,9 @@ What Burrow drives, and what it does not yet:
 | An Intel 82540EM or 82574L network card | yes (W28-S01): `eth0`; the 82574L is the e1000e |
 | A Realtek RTL8111/8168 or RTL8169 network card | yes since W36-S04 (the E73's RTL8111, 2026-11-27): `eth0` (driver `r8169`), on MSI; the all-programs stick asks for its address by DHCP |
 | An Intel I210/I219 or Wi-Fi network card | no: the report lists it as "no driver" |
-| HD Audio | yes (W28-S03): every controller is tried and the first codec that can be heard plays (W61-S01); headphones in their socket silence the speakers, and a microphone plugged in is taken before a built-in one (W60-S04, W61-S01); the report names the codec, the path and every node; no sound over HDMI or DisplayPort yet |
+| HD Audio | yes (W28-S03): every controller is tried and the first codec that can be heard plays (W61-S01); headphones in their socket silence the speakers, and a microphone plugged in is taken before a built-in one (W60-S04, W61-S01); the report names the codec, the path and every node; a monitor's speakers over HDMI or DisplayPort from Intel's graphics (W61-S09, not heard on a real one yet) |
 | Power off and restart | yes (W28-S04): `poweroff` through ACPI S5 (ACPI mode switched on first, `\_S5` from the DSDT or an SSDT); `reboot` tries the FADT's reset register, then port 0xCF9, then the keyboard controller, then a triple fault, each said on the screen first; `reboot cf9`, `reboot kbc` or `reboot triple` starts further down when one hangs |
-| A GPU | the firmware's framebuffer (GOP) only |
+| A GPU | Intel's of the sixth to tenth generation, and the fourth on paper (below); any other: the firmware's framebuffer (GOP) |
 
 ### Your screen, scrollback and boot logs (W51)
 
@@ -108,6 +108,13 @@ Send back: the two files, and for each socket whether it was heard. If nothing w
 ### Intel's graphics (W61)
 
 OpenGL is drawn by the chip on a PC with an Intel processor of the sixth to tenth generation (Gen9), and, so far only on paper, of the fourth (Haswell, as in the E73): that half has passed its tests against a made-up chip and **has not been run on a real one**.
+
+The screen is the chip's too (W61-S09) when the firmware put the console on it. Burrow never sets a mode: it takes over the one that is there and only changes which picture is read, at the moment the screen begins a new one, so nothing tears. **This too has met no real screen yet**; the test box's chip has none. What to look for in `/var/log/boot.log`:
+
+- `[i915] INFO: screen: pipe A, port B (HDMI), 1920x1080 at 60 Hz, monitor "..."`: taken over. `the screen stays the firmware's: ...` says why not, and then everything works as before W61, with pictures copied by the CPU.
+- `[i915] INFO: the monitor takes sound: ...` and `[hdaudio] INFO: /dev/dsp1: codec 0 80862807 (Haswell), monitor ..., HDMI, 48000 Hz`, or `no sound in the monitor: ...` with the reason. `OSS_AUDIODEV` or a program's own option chooses `/dev/dsp1`; it also stands in for `/dev/dsp` while the PC's sockets are all empty and it has no speaker of its own.
+
+A monitor exchanged or plugged in later is not noticed, a second one shows the same picture if the firmware had it so, and only Haswell's screen has a cursor drawn by the chip. If the screen goes wrong, build the image with kargs `off=i915.screen` (the chip still draws) or `off=i915`.
 
 On Haswell, one thing is weaker than a program might expect. All programs share one address space on the chip, so one that is allowed to use the chip (the group `render`) and guesses an address can read or change what another is drawing. What a program leaves in the chip's registers and caches is not cleared for the next one either. Don't give people who should not see each other's windows the group `render` on such a PC. On Gen9 every program has an address space of its own.
 

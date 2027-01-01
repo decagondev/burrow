@@ -9,6 +9,8 @@ package i915
 import (
 	"sync"
 	"time"
+
+	"burrow/kernel/drivers/i915/display"
 )
 
 type gen7 struct{ space *flatSpace }
@@ -90,6 +92,10 @@ func (*gen7) tableEntries(ctl uint32) int {
 	const shift, mask = 8, 3
 	return int(ctl>>shift&mask) << 20 / entryBytes7
 }
+
+func (*gen7) screen() display.Generation { return display.Haswell }
+
+func (*gen7) shownEntry(pa uint64) uint64 { return uint64(entry7(pa) &^ entryShared) }
 
 func (*gen7) speeds() speeds {
 	return speeds{mhz: 50, parts: 1, steps: 1, askAt: 24, lowAt: 16, nowAt: 7, nowMask: 0x7F, rest: gen7Rest}

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	tilingNone, tilingY           = 0, 2
+	tilingNone, tilingX, tilingY  = 0, 1, 2
 	cachingCached, cachingDisplay = 1, 2
 	domainCPU, domainGTT          = 0x1, 0x40
 	domainWC                      = 0x80

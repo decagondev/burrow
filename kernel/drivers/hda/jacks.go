@@ -54,6 +54,17 @@ func (c *Card) Look() string {
 	return said
 }
 
+// Unheard says whether the card has sockets only, and all say they are
+// empty.
+func (c *Card) Unheard() bool {
+	for _, p := range c.all {
+		if plugged, known := c.jacks[p.Nodes[0]]; plugged || !known {
+			return false
+		}
+	}
+	return true
+}
+
 // Watch looks for ever; it returns at once for a card with no such socket.
 func (c *Card) Watch(say func(string)) {
 	if len(c.jacks) == 0 {

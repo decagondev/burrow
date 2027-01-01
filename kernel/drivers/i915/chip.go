@@ -3,8 +3,9 @@
 // address table and the page tables of contexts are kept here, and its
 // render and copy engines run contexts' work, which ends with a number
 // written to memory and an interrupt. Work that never ends is stopped by a
-// reset of its engine, and only its own context pays for it. Never touches
-// the screen: that is the firmware's until W61-S09. Register values follow Linux's i915
+// reset of its engine, and only its own context pays for it. The screen,
+// if the console is on it, is display/'s (W61-S09): never its mode, which
+// is the firmware's. Register values follow Linux's i915
 // (MIT licence), which the files name. Docs: ADR-0023, docs/04-plan/waves/WAVE-61-bare-metal.md.
 package i915
 
@@ -15,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"burrow/kernel/drivers/i915/display"
 	"burrow/kernel/drm"
 )
 
@@ -37,7 +39,8 @@ type GPU struct {
 	table   *table
 	engines []*Engine
 	clock   *clock
-	common  *room // every program's, on a chip with one for all
+	screen  *display.Screen // nil: the console is not on it
+	common  *room           // every program's, on a chip with one for all
 	// HangAfter is how long one piece of work may take.
 	hangAfter time.Duration
 

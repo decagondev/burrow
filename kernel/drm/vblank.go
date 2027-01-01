@@ -3,7 +3,7 @@ package drm
 // vblank.go - a screen's clock. Programs pace themselves by the gap between
 // two pictures. Neither the firmware's framebuffer nor a virtual machine
 // tells when it is, so each screen has one of its own at its mode's rate;
-// a driver that does know (Intel) may set it right.
+// one that does know (Intel, Beat) has it set right at every change.
 
 import (
 	"syscall"
@@ -31,6 +31,30 @@ func (t *ticker) start(count uint64, m ModeInfo, now time.Duration) {
 func (t *ticker) at(now time.Duration) uint64 { return t.base + uint64(max(now-t.epoch, 0)/t.period) }
 
 func (t *ticker) when(n uint64) time.Duration { return t.epoch + time.Duration(n-t.base)*t.period }
+
+// set has t go by the screen's own beat; its count goes on.
+func (t *ticker) set(last, period time.Duration) {
+	if period <= 0 {
+		return
+	}
+	n := t.base
+	if gone := last - t.epoch; gone > 0 {
+		n += uint64((gone + t.period/2) / t.period)
+	}
+	t.base, t.epoch, t.period = n, last, period
+}
+
+// beat sets n's ticker right, if its screen says when its pictures begin.
+func (k *kms) beat(n *out) {
+	b, ok := n.o.(Beat)
+	if !ok {
+		return
+	}
+	last, period := b.Beat()
+	k.mu.Lock()
+	n.tick.set(last, period)
+	k.mu.Unlock()
+}
 
 // clock is out n's ticker, and whether it runs.
 func (k *kms) clock(n *out) (ticker, bool) {

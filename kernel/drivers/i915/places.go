@@ -171,6 +171,9 @@ func (g *GPU) Forget(o *drm.Object) {
 	if ok && b.placed {
 		g.gen.forget(g)
 	}
+	if g.screen != nil {
+		g.screen.Forget(o)
+	}
 }
 
 // leave takes o out of r soon: when the chip is done with it.

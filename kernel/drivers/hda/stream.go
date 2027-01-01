@@ -30,6 +30,7 @@ var ErrStalled = errors.New("hda: the stream stopped taking samples")
 // Stream is one output stream, heard on one path or several.
 type Stream struct {
 	c     *Controller
+	n     int // which of the controller's
 	base  uint32
 	codec *Codec
 	paths []Path // guarded by mu
@@ -51,9 +52,9 @@ type Stream struct {
 	changed chan struct{}
 }
 
-// NewStream sets up output stream 0 for codec's paths in pages from page.
-func NewStream(c *Controller, codec *Codec, paths []Path, page DMAPage) (*Stream, error) {
-	s := &Stream{c: c, base: c.OutputBase(0), codec: codec, paths: paths, changed: make(chan struct{}),
+// NewStream sets up output stream n for codec's paths in pages from page.
+func NewStream(c *Controller, n int, codec *Codec, paths []Path, page DMAPage) (*Stream, error) {
+	s := &Stream{c: c, n: n, base: c.OutputBase(n), codec: codec, paths: paths, changed: make(chan struct{}),
 		stage: make([]byte, 0, BufferBytes)}
 	s.cond = sync.NewCond(&s.mu)
 	s.pcm, _ = c.Verb(codec.CAd, paths[0].DAC(), verbGetParam|paramPCM)
@@ -78,18 +79,21 @@ func NewStream(c *Controller, codec *Codec, paths []Path, page DMAPage) (*Stream
 	}
 	s.format, s.rate = Format(s.pcm, defaultHz)
 	for _, p := range paths {
-		if err := codec.SetUp(c, p, streamTag, s.format); err != nil {
+		if err := codec.SetUp(c, p, s.tag(), s.format); err != nil {
 			return nil, err
 		}
 	}
 	s.resetLocked()
-	c.r.W32(regINTCTL, c.r.R32(regINTCTL)|intGIE|1<<c.OutputIndex(0))
+	c.r.W32(regINTCTL, c.r.R32(regINTCTL)|intGIE|1<<c.OutputIndex(s.n))
 	return s, nil
 }
 
+// tag is the stream's number on the link.
+func (s *Stream) tag() int { return streamTag + s.n }
+
 // resetLocked stops the stream and silences its pages.
 func (s *Stream) resetLocked() {
-	s.c.resetStream(s.base, s.bdlPA, s.format, streamTag)
+	s.c.resetStream(s.base, s.bdlPA, s.format, uint32(s.tag()))
 	for _, b := range s.bufs {
 		clear(b)
 	}
@@ -110,7 +114,7 @@ func (s *Stream) SetRate(hz int) int {
 		s.resetLocked()
 		s.stage = s.stage[:0]
 		for _, p := range s.paths {
-			s.codec.SetFormat(s.c, p, streamTag, format)
+			s.codec.SetFormat(s.c, p, s.tag(), format)
 		}
 		s.wakeLocked()
 	}
@@ -133,7 +137,7 @@ func (s *Stream) Use(paths []Path) error {
 	}
 	s.paths = paths
 	for _, p := range paths {
-		if err := s.codec.SetUp(s.c, p, streamTag, s.format); err != nil {
+		if err := s.codec.SetUp(s.c, p, s.tag(), s.format); err != nil {
 			return err
 		}
 	}
@@ -278,7 +282,7 @@ func (s *Stream) wakeLocked() {
 // interrupt: a page completed (or the stream hit an error).
 func (s *Stream) Interrupt() (mine bool) {
 	r := s.c.r
-	if r.R32(regINTSTS)&(1<<s.c.OutputIndex(0)) == 0 {
+	if r.R32(regINTSTS)&(1<<s.c.OutputIndex(s.n)) == 0 {
 		return false
 	}
 	sts := r.R8(s.base + sdSTS)

@@ -30,11 +30,12 @@ It draws when the machine around it can, with that one's OpenGL.
 .It Li i915
 Intel's graphics in the fourth generation of its processors (Haswell) and
 the sixth to the tenth.
-It draws by itself; its screen is still
-.Li simpledrm Ns 's ,
-on another card.
+It draws by itself.
+If the console is on its screen, that is this card's too: pictures change
+with the screen's own beat, in the one size the firmware set.
+Otherwise it has no screen.
 .It Li simpledrm
-Every other card: the screen the firmware set, in its one size.
+Every other screen: the one the firmware set, in its one size.
 .El
 .Ss Who may do what
 The first program to open a card is its master.
@@ -126,7 +127,11 @@ Work that takes longer than five seconds is stopped, and its context ends.
 .Sh HISTORY
 In Burrow since W61.
 .Sh BUGS
-The driver for Haswell has not been run on that chip yet.
+The driver for Haswell has not been run on that chip yet, and the screen of
+.Li i915
+not on any chip.
+A monitor plugged in, or exchanged, after the start is not noticed.
+Only Haswell's screen has a cursor of its own; elsewhere the program draws it.
 .Sh SECURITY CONSIDERATIONS
 On Haswell all programs share one address space on the chip.
 A program in the group

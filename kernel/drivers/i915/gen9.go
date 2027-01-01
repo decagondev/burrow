@@ -5,7 +5,11 @@ package i915
 // program through tables of their own (space.go), work given as lists of
 // contexts (lists.go).
 
-import "time"
+import (
+	"time"
+
+	"burrow/kernel/drivers/i915/display"
+)
 
 type gen9 struct {
 	none *nowhere
@@ -42,6 +46,10 @@ var gen9Classes = []class{
 
 func (*gen9) classes() []class           { return gen9Classes }
 func (*gen9) way(e *Engine) (way, error) { return newLists(e) }
+
+func (*gen9) screen() display.Generation { return display.Gen9 }
+
+func (*gen9) shownEntry(pa uint64) uint64 { return pa | entryPresent }
 
 func (*gen9) speeds() speeds {
 	return speeds{mhz: 50, parts: 3, steps: 3, askAt: 23, lowAt: 14, nowAt: 23, nowMask: 0x1FF, place: true, rest: gen9Rest}

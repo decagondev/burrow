@@ -1,5 +1,5 @@
 .\" dsp.4 - written for Burrow.
-.Dd December 31, 2026
+.Dd January 1, 2027
 .Dt DSP 4
 .Os
 .Sh NAME
@@ -15,6 +15,13 @@ is played.
 Unless it says otherwise that is one channel of 8-bit samples, 8000 a second.
 A second sound card is
 .Pa /dev/dsp1 .
+.Pp
+A monitor with speakers, on HDMI or DisplayPort, is a second card.
+It also plays what is meant for
+.Pa /dev/dsp
+while the PC has no speaker and nothing is plugged into its sockets.
+This needs the PC's own Intel graphics
+.Pq Li i915 , No in Xr dri 4 .
 .Pp
 A USB headset, speaker or microphone takes over from the built-in card
 while it is plugged in, and programs that are playing or listening go on
@@ -89,9 +96,14 @@ Half a second of noise:
 .Dl head -c 4000 /dev/urandom > /dev/dsp
 .Sh SEE ALSO
 .Xr rec 1 ,
-.Xr ioctl 2
+.Xr ioctl 2 ,
+.Xr dri 4
 .Sh STANDARDS
 The Open Sound System of older Linux.
 .Sh BUGS
 A socket without a contact always plays, and its microphone is taken only
 when there is no built-in one.
+.Pp
+A monitor the firmware started without sound (as DVI), or that was plugged
+in after the start, is silent.
+No monitor has been heard yet: this was tried on a made-up chip only.

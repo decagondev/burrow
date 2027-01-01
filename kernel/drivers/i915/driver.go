@@ -83,6 +83,7 @@ func (d *gpuDriver) Start(env *driver.Env) error {
 		return err
 	}
 	pci.Serve(env, vec, "i915", g.Interrupt)
+	d.openScreen(env, g)
 	current.Store(g)
 	drm.Add(g)
 	pci.ClaimFor(d.dev, "i915", fmt.Sprintf("%v, %v", g, vec))

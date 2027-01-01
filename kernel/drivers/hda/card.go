@@ -45,7 +45,7 @@ func openCodec(c *Controller, codec *Codec, page DMAPage) (*Card, error) {
 		return nil, err
 	}
 	card := &Card{codec: codec, v: c, all: all, jacks: jacks, seen: jacks}
-	if card.out, err = NewStream(c, codec, codec.Heard(all, jacks), page); err != nil {
+	if card.out, err = NewStream(c, 0, codec, codec.Heard(all, jacks), page); err != nil {
 		return nil, err
 	}
 	return card, nil
