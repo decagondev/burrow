@@ -61,7 +61,10 @@ var answers = map[int32]int32{
 
 func (s *session) getparam(_ *drm.Client, q *getparam, u devfs.Caller) error {
 	g := s.g
-	v, known := answers[q.Param]
+	v, known := g.gen.answer(q.Param)
+	if !known {
+		v, known = answers[q.Param]
+	}
 	switch q.Param {
 	case askChip:
 		v = int32(g.opts.ID)
@@ -83,16 +86,6 @@ func (s *session) getparam(_ *drm.Client, q *getparam, u devfs.Caller) error {
 		}
 	}
 	return u.Out(q.Value, le.AppendUint32(nil, uint32(v)))
-}
-
-// ticks is how fast regTime counts.
-func ticks(r Regs) uint32 {
-	src := r.R32(regTimeSource)
-	if src&timeDivided == 0 {
-		return timeCrystal >> (timeShiftLength - src>>timeShift&timeShiftMask)
-	}
-	d := r.R32(regTimeDivider)
-	return (d&timeWholeMask+1)*1e6 + 1e6/(d>>timeFracShift&timeFracMask+1)
 }
 
 // readRegister is for the one register programs may read, the time.
@@ -156,18 +149,19 @@ func (s *session) query(_ *drm.Client, q *query, u devfs.Caller) error {
 // topology is a struct drm_i915_query_topology_info: which slices,
 // subslices and units there are, as bytes of bits.
 func (s Shape) topology() []byte {
-	const subslicesAt, unitsAt = 1, 1 + maxSlices
+	m := s.most
+	subslicesAt, unitsAt, unitBytes := 1, 1+m.slices, (m.units+7)/8
 	var b []byte
-	for _, v := range [...]uint16{0, maxSlices, maxSubslices, maxUnits, subslicesAt, 1, unitsAt, 1} {
-		b = le.AppendUint16(b, v)
+	for _, v := range [...]int{0, m.slices, m.subslices, m.units, subslicesAt, 1, unitsAt, unitBytes} {
+		b = le.AppendUint16(b, uint16(v))
 	}
 	b = append(b, byte(s.Slices))
-	for i := range maxSlices {
+	for i := range m.slices {
 		b = append(b, byte(s.Subslices*(s.Slices>>i&1)))
 	}
-	for i := range maxSlices {
-		for j := range maxSubslices {
-			b = append(b, byte(s.Units[i][j]))
+	for i := range m.slices {
+		for j := range m.subslices {
+			b = append(b, le.AppendUint32(nil, s.Units[i][j])[:unitBytes]...)
 		}
 	}
 	return b

@@ -1,7 +1,7 @@
 package i915
 
 // places.go - where a program's buffers are in its addresses. iris picks
-// the address of every buffer itself and says it with each piece of work;
+// the address of every buffer itself (crocus leaves it to fit.go) and says it with each piece of work;
 // it stays there until the work is over and the buffer's handle closed, or
 // another is to come to the same place.
 
@@ -10,7 +10,6 @@ import (
 	"sort"
 	"sync/atomic"
 	"syscall"
-	"time"
 
 	"burrow/kernel/drm"
 )
@@ -19,10 +18,11 @@ import (
 // numbers for it hold it; the last one lets it go.
 type room struct {
 	g     *GPU
-	space *Space
+	space Space
 	refs  atomic.Int32
 
 	placed []*place // g.placeMu; by address, never overlapping
+	next   uint64   // where the driver last put one, and its size (fit.go)
 }
 
 // place is a buffer in a room.
@@ -34,6 +34,10 @@ type place struct {
 }
 
 func (g *GPU) newRoom() (*room, error) {
+	if g.common != nil {
+		g.common.ref()
+		return g.common, nil
+	}
 	s, err := g.NewSpace()
 	if err != nil {
 		return nil, syscall.ENOMEM
@@ -99,8 +103,8 @@ var errTop = errors.New("i915: past the last address")
 // put makes o be at va. g.placeMu is held. errUsed: another is there, or o
 // is elsewhere, and work with it goes on.
 func (r *room) put(o *drm.Object, va uint64) error {
-	n := uint64(o.Bytes)
-	if va%pageBytes != 0 || va >= 1<<spaceBits || n > 1<<spaceBits-va {
+	g, n := r.g, uint64(o.Bytes)
+	if va%pageBytes != 0 || va >= g.size() || n > g.size()-va {
 		return errTop
 	}
 	b := boOf(o)
@@ -159,16 +163,13 @@ func (p *place) drop() {
 // so the chip must not remember where it was.
 func (g *GPU) Forget(o *drm.Object) {
 	g.placeMu.Lock()
-	defer g.placeMu.Unlock()
 	b, ok := o.Priv.(*bo)
-	if !ok {
-		return
-	}
-	for len(b.places) > 0 {
+	for ok && len(b.places) > 0 {
 		b.places[0].drop()
 	}
-	if b.placed {
-		g.forgetAddresses()
+	g.placeMu.Unlock()
+	if ok && b.placed {
+		g.gen.forget(g)
 	}
 }
 
@@ -190,24 +191,6 @@ func (r *room) leave(o *drm.Object) {
 			}()
 		}
 		return
-	}
-}
-
-const forgetWait = 4 * time.Millisecond
-
-// forgetAddresses has the engines at work forget every address they
-// remember: a page is about to be someone else's, and a program may use an
-// address it no longer has (CVE-2022-0330). Every piece of work starts by
-// forgetting them, so an engine at rest need not be told.
-func (g *GPU) forgetAddresses() {
-	for _, e := range g.engines {
-		if !e.working() {
-			continue
-		}
-		g.regs.W32(e.class.forget, 1)
-		if !g.wait(e.class.forget, 1, 0, forgetWait) {
-			g.log.Warnf("%s engine: still remembers addresses after %v", e.class.name, forgetWait)
-		}
 	}
 }
 

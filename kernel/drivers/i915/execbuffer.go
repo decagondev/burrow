@@ -6,7 +6,6 @@ package i915
 // only what is not its own work yet needs waiting for.
 
 import (
-	"errors"
 	"syscall"
 
 	"burrow/kernel/drm"
@@ -34,11 +33,10 @@ const (
 
 	fenceWait, fenceSignal = 1, 2
 
-	maxObjects     = 1 << 16
-	maxFences      = 1 << 12
-	maxSent        = 32 // pieces of work of a context not over yet
-	maxGuilty      = 3  // times a context that wants to go on may
-	addressSignBit = 1 << (spaceBits - 1)
+	maxObjects = 1 << 16
+	maxFences  = 1 << 12
+	maxSent    = 32 // pieces of work of a context not over yet
+	maxGuilty  = 3  // times a context that wants to go on may
 )
 
 // used is a buffer of one piece of work.
@@ -58,7 +56,11 @@ type task struct {
 	bufs   []used
 	first  []*drm.Fence // what comes before it
 	after  []*drm.Syncobj
-	at     uint64 // where its commands are
+	batch  int     // which of bufs has the commands,
+	start  uint64  // and where in it
+	length int     // and how many bytes; 0: the program does not say
+	named  *named  // on Haswell (relocate.go)
+	copy   *buffer // the commands, where the program cannot reach them (parser.go)
 }
 
 func (q *execbuffer) check() error {
@@ -98,6 +100,9 @@ func (s *session) execbuffer(c *drm.Client, q *execbuffer, u devfs.Caller) error
 		return err
 	}
 	f, err := t.submit(int(q.Flags & execSlotMask))
+	if t.named != nil {
+		t.tell()
+	}
 	if err != nil {
 		t.release()
 		return err
@@ -124,6 +129,11 @@ func (t *task) release() {
 		b.o.Unref()
 	}
 	t.bufs = nil
+	if t.copy != nil {
+		t.engine.working() // a work that is stopped is told so before the engine is reset
+		t.s.g.table.drop(t.copy)
+		t.copy = nil
+	}
 }
 
 // syncobjs reads the list of sync objects to wait for and to signal.
@@ -163,13 +173,39 @@ func (t *task) buffers(c *drm.Client, q *execbuffer) error {
 	if err != nil {
 		return err
 	}
+	if t.s.g.gen.shared() {
+		err = t.namedBuffers(c, q, list)
+	} else {
+		err = t.fixedBuffers(c, list)
+	}
+	if err != nil {
+		return err
+	}
+	for _, b := range t.bufs {
+		if !b.async {
+			t.first = append(t.first, b.o.Resv.Fences(b.write)...)
+		}
+	}
+	if q.Flags&execFirst == 0 {
+		t.batch = len(t.bufs) - 1
+	}
+	t.start, t.length = uint64(q.Start), int(q.Length)
+	if t.start+max(uint64(q.Length), 8) > uint64(t.bufs[t.batch].o.Bytes) {
+		return syscall.EINVAL
+	}
+	return nil
+}
+
+// fixedBuffers is for programs that place their buffers themselves.
+func (t *task) fixedBuffers(c *drm.Client, list []execObject) error {
 	seen := make(map[uint32]bool, len(list))
+	size := t.s.g.size()
 	for i := range list {
 		x := &list[i]
-		va := x.At & (1<<spaceBits - 1)
+		va := x.At & (size - 1)
 		canonical := va
-		if va&addressSignBit != 0 {
-			canonical |= ^uint64(1<<spaceBits - 1)
+		if va >= size/2 {
+			canonical |= ^(size - 1) // as the processor writes such an address
 		}
 		if x.Flags&^objectKnown != 0 || x.Flags&objectPinned == 0 || x.Relocations != 0 || // every address is the program's choice
 			canonical != x.At || va%pageBytes != 0 || x.Alignment&(x.Alignment-1) != 0 || seen[x.Handle] {
@@ -184,92 +220,6 @@ func (t *task) buffers(c *drm.Client, q *execbuffer) error {
 		if x.Flags&objectPadded != 0 && x.Padded > uint64(o.Bytes) {
 			return syscall.EINVAL
 		}
-		if x.Flags&objectAsync == 0 {
-			t.first = append(t.first, o.Resv.Fences(x.Flags&objectWrite != 0)...)
-		}
-	}
-	batch := t.bufs[len(t.bufs)-1]
-	if q.Flags&execFirst != 0 {
-		batch = t.bufs[0]
-	}
-	if uint64(q.Start)+max(uint64(q.Length), 8) > uint64(batch.o.Bytes) {
-		return syscall.EINVAL
-	}
-	t.at = batch.va + uint64(q.Start)
-	return nil
-}
-
-// submit gives the engine the work once what comes before it is over.
-func (t *task) submit(slot int) (*drm.Fence, error) {
-	if err := t.before(t.first); err != nil {
-		return nil, err
-	}
-	p := t.p
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	hw, err := p.engine(t.engine, slot)
-	if err != nil {
-		return nil, err
-	}
-	if n := len(p.sent) - maxSent; n >= 0 {
-		if err := drm.WaitAll(p.sent[:n+1], t.u); err != nil {
-			return nil, err
-		}
-		p.sent = append(p.sent[:0], p.sent[n+1:]...)
-	}
-	for {
-		f, err := t.place(hw)
-		var used errUsed
-		if !errors.As(err, &used) {
-			if err == nil {
-				p.sent = append(p.sent, f)
-			}
-			return f, err
-		}
-		if err := drm.WaitAll(used.by, t.u); err != nil {
-			return nil, err
-		}
-	}
-}
-
-// before waits for fs, but for the engine's own work: it does that first.
-func (t *task) before(fs []*drm.Fence) error {
-	for _, f := range fs {
-		if f.Driver == fenceDriver && f.Timeline == t.engine.class.name {
-			continue
-		}
-		if err := drm.WaitAll([]*drm.Fence{f}, t.u); err != nil {
-			return err
-		}
 	}
 	return nil
-}
-
-// place puts every buffer where the work wants it and gives the work to
-// the engine, before anything else can change place.
-func (t *task) place(hw *Context) (*drm.Fence, error) {
-	g, r := t.s.g, t.p.room.Load()
-	g.placeMu.Lock()
-	defer g.placeMu.Unlock()
-	for _, b := range t.bufs {
-		if err := r.put(b.o, b.va); err != nil {
-			if err == errTop {
-				err = syscall.EINVAL
-			}
-			return nil, err
-		}
-	}
-	for _, b := range t.bufs {
-		if !r.has(b.o, b.va) { // two of them in one place
-			return nil, syscall.ENOSPC
-		}
-	}
-	f, err := hw.Run(t.at)
-	if err != nil {
-		return nil, err
-	}
-	for _, b := range t.bufs {
-		b.o.Resv.Add(f, b.write)
-	}
-	return f, nil
 }

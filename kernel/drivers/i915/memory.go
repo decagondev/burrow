@@ -86,6 +86,7 @@ func (b *buffer) copyIn(from []byte) {
 type table struct {
 	regs  Regs
 	pages *pages
+	form  tableForm
 	zeros page
 
 	mu   sync.Mutex
@@ -102,7 +103,7 @@ var errTableFull = errors.New("i915: no global addresses left")
 const lowestOurs = 256 << 20
 
 // newTable takes the table of count entries.
-func newTable(r Regs, p *pages, count int) (*table, error) {
+func newTable(r Regs, p *pages, form tableForm, count int) (*table, error) {
 	zeros, err := p.take()
 	if err != nil {
 		return nil, err
@@ -112,14 +113,24 @@ func newTable(r Regs, p *pages, count int) (*table, error) {
 		return nil, errTableFull
 	}
 	// one page below the end stays out of use: the reader looks ahead
-	return &table{regs: r, pages: p, zeros: zeros, next: uint32(end - pageBytes), low: lowestOurs, end: end, free: map[int][]uint32{}}, nil
+	return &table{regs: r, pages: p, form: form, zeros: zeros, next: uint32(end - pageBytes), low: lowestOurs, end: end, free: map[int][]uint32{}}, nil
 }
 
 // size is how many bytes the table can name.
 func (t *table) size() uint64 { return t.end }
 
 func (t *table) set(at uint32, pa uint64) {
-	t.regs.W64(tableBase+at/pageBytes*entryBytes, pa|entryPresent)
+	t.entry(at, t.form.encode(pa))
+}
+
+// entry writes one as it is.
+func (t *table) entry(at uint32, v uint64) {
+	off := t.form.base + at/pageBytes*t.form.entry
+	if t.form.entry == entryBytes {
+		t.regs.W64(off, v)
+		return
+	}
+	t.regs.W32(off, uint32(v))
 }
 
 // flush has the chip forget what it read of the table.
@@ -155,6 +166,18 @@ func (t *table) make(n int) (*buffer, error) {
 	t.set(b.at+uint32(n)*pageBytes, t.zeros.pa)
 	t.flush()
 	return b, nil
+}
+
+// room is n entries for other than pages, their first at a multiple of
+// align; they are never given back.
+func (t *table) room(n, align uint32) (uint32, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.next-t.low < (n+align)*pageBytes {
+		return 0, errTableFull
+	}
+	t.next = (t.next - n*pageBytes) &^ (align*pageBytes - 1)
+	return t.next, nil
 }
 
 // drop takes b back: the chip must be done with it.

@@ -105,6 +105,12 @@ No test can hear a PC's own speakers. Log in as root on the full stick, with not
 
 Send back: the two files, and for each socket whether it was heard. If nothing was, the files are enough to work out why.
 
+### Intel's graphics (W61)
+
+OpenGL is drawn by the chip on a PC with an Intel processor of the sixth to tenth generation (Gen9), and, so far only on paper, of the fourth (Haswell, as in the E73): that half has passed its tests against a made-up chip and **has not been run on a real one**.
+
+On Haswell, one thing is weaker than a program might expect. All programs share one address space on the chip, so one that is allowed to use the chip (the group `render`) and guesses an address can read or change what another is drawing. What a program leaves in the chip's registers and caches is not cleared for the next one either. Don't give people who should not see each other's windows the group `render` on such a PC. On Gen9 every program has an address space of its own.
+
 ### The DATATOM demos, before and after W36
 
 The same AMD Athlon 200GE (2 cores, 4 threads, 16 GB) ran the demo stick's `run-all.sh` on 2026-11-25 and again on 2026-11-27 with W36's `burrow-all-usb.img`:

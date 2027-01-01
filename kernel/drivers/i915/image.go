@@ -90,7 +90,8 @@ func (c *class) layout(put func(word int, v uint32), close bool) {
 // fillImage makes img a context's: of space s, its ring at ring. golden is
 // the engine's state to start from; nil means the context starts with what
 // the engine has, and leaves the golden one behind.
-func (e *Engine) fillImage(img *buffer, s *Space, ring uint32, golden []byte) {
+func (l *lists) fillImage(img *buffer, s *deepSpace, ring uint32, golden []byte) {
+	e := l.e
 	put := func(word int, v uint32) { img.put(statePage*pageBytes+word*4, v) }
 	get := func(word int) uint32 { return img.get(statePage*pageBytes + word*4) }
 	if golden != nil {
@@ -106,8 +107,8 @@ func (e *Engine) fillImage(img *buffer, s *Space, ring uint32, golden []byte) {
 	put(wordBatchOff, 0)
 	put(wordRootHigh, uint32(s.root()>>32))
 	put(wordRootLow, uint32(s.root()))
-	if e.fixes != nil {
-		put(wordIndirect, e.fixes.at|uint32(e.fixBytes/lineBytes))
+	if l.fixes != nil {
+		put(wordIndirect, l.fixes.at|uint32(l.fixBytes/lineBytes))
 		put(wordIndirAt, indirectAt)
 	}
 	put(wordMode, get(wordMode)&^modeStop|maskOff(modeStop))

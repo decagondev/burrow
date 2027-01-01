@@ -16,30 +16,21 @@ import (
 
 // class is a kind of engine.
 type class struct {
-	name       string
-	base       uint32
-	render     bool
-	imagePages int
-	resetBit   uint32
-	irqShift   int
-	mocs       uint32
-	faultID    uint32 // in the register that reports faults
-	forget     uint32 // the register that has it forget addresses
-}
-
-var classes = [...]class{
-	{"render", baseRender, true, 22, resetRender, irqRenderShift, regMocsRender, 0, regForgetRender},
-	{"copy", baseBlitter, false, 2, resetBlitter, irqBlitShift, regMocsBlitter, 2, regForgetBlitter},
+	name     string
+	base     uint32
+	render   bool
+	resetBit uint32
+	irqShift int
+	mocs     uint32
+	forget   uint32 // the register that has it forget addresses
 }
 
 // Engine is one of the chip's.
 type Engine struct {
-	g        *GPU
-	class    *class
-	status   *buffer // the engine's own status page
-	fixes    *buffer // contextFixes, or nil
-	fixBytes int
-	golden   []byte // the state a new context starts from
+	g      *GPU
+	class  *class
+	way    way
+	status *buffer // the engine's own status page
 
 	mu      sync.Mutex
 	room    *sync.Cond // a piece of work is over
@@ -47,7 +38,6 @@ type Engine struct {
 	running []*work    // of one context, in the chip
 	busy    bool       // the chip has a context of ours,
 	now     *Context   // this one
-	event   int        // the last event read
 	seq     uint32     // the last number given
 	turn    uint64     // counts what the engine was given or finished
 	watch   *time.Timer
@@ -57,7 +47,8 @@ type Engine struct {
 type work struct {
 	c     *Context
 	seq   uint32
-	end   int // the ring's tail after it
+	end   int      // the ring's tail after it
+	words []uint32 // it, until it is in a ring
 	fence *drm.Fence
 }
 
@@ -72,53 +63,11 @@ func newEngine(g *GPU, c *class) (*Engine, error) {
 	if e.status, err = g.table.make(1); err != nil {
 		return nil, err
 	}
-	if c.render {
-		if e.fixes, err = g.table.make(1); err != nil {
-			return nil, err
-		}
-		cmds := contextFixes(e.fixes.at + pageBytes/2)
-		for i, v := range cmds {
-			e.fixes.put(i*4, v)
-		}
-		e.fixBytes = len(cmds) * 4
+	if e.way, err = g.gen.way(e); err != nil {
+		return nil, err
 	}
-	e.start()
-	return e, e.makeGolden()
-}
-
-// start readies the engine, at first and after a reset. e.mu is held or
-// nobody knows the engine yet.
-func (e *Engine) start() {
-	if e.class.render {
-		e.g.change(renderChanges)
-		for _, s := range renderSettings {
-			e.g.regs.W32(s.reg, s.v)
-		}
-		list := allowed(e.g.Model.Family)
-		for i := range uint32(ringAllowed) {
-			v := e.class.base + 0x94 // a register that does nothing
-			if int(i) < len(list) {
-				v = list[i]
-			}
-			e.w(ringAllow+i*4, v)
-		}
-	}
-	e.class.setCaching(e.g.regs)
-	e.w(ringStatusMask, ^uint32(0))
-	e.w(ringMaxIdle, idleCount) // a reset forgets it
-	e.w(ringGfxMode, maskOn(gfxRunLists))
-	e.w(ringMode, maskOff(modeStop))
-	e.w(ringStatusPage, e.status.at)
-	e.r(ringStatusPage)
-	e.w(ringErrorMask, ^uint32(0))
-	e.w(ringErrors, ^uint32(0))
-	e.w(ringErrorMask, ^uint32(errInstruction))
-	e.w(ringIRQMask, ^uint32((irqUser|irqError|irqSwitch)<<e.class.irqShift))
-	const last = statusEntries - 1
-	e.event = last
-	e.status.put(statusWriteAt, last)
-	e.w(ringStatusPtr, 0xFFFF<<16|last<<8|last)
-	e.r(ringStatusPtr)
+	e.way.start()
+	return e, e.way.first()
 }
 
 // next gives the engine the first context waiting, with all its work that
@@ -128,18 +77,14 @@ func (e *Engine) next() {
 		return
 	}
 	c, n := e.queue[0].c, 1
-	for n < len(e.queue) && e.queue[n].c == c {
+	for n < len(e.queue) && n < e.way.most() && e.queue[n].c == c {
 		n++
 	}
 	e.running = append(e.running[:0], e.queue[:n]...)
 	e.queue = append(e.queue[:0], e.queue[n:]...)
-	c.image.put(statePage*pageBytes+wordRingTail*4, uint32(e.running[n-1].end))
 	e.now = c
 	e.setBusy(true)
-	d := descriptor(c.image.at, c.id)
-	for _, v := range [...]uint32{0, 0, uint32(d >> 32), uint32(d)} { // the second place stays empty
-		e.w(ringSubmit, v)
-	}
+	e.way.give(c, e.running)
 	e.arm()
 }
 
@@ -182,7 +127,7 @@ func (e *Engine) look(irq bool) {
 			e.arm()
 		}
 	}
-	if e.events() {
+	if e.busy && e.way.out() {
 		e.stopped()
 	}
 	e.next()
@@ -202,19 +147,6 @@ func (e *Engine) finished() int {
 		e.room.Broadcast()
 	}
 	return n
-}
-
-// events reads what the engine reported of contexts; true when ours is out.
-func (e *Engine) events() (out bool) {
-	last := int(e.status.get(statusWriteAt)) % 8
-	for e.event != last && last < statusEntries {
-		e.event = (e.event + 1) % statusEntries
-		ev := e.status.get(statusEventsAt + e.event*8)
-		if ev&eventIdleActive == 0 && ev&(eventComplete|eventSwitch|eventActiveIdle|eventPreempted) != 0 {
-			out = true
-		}
-	}
-	return out
 }
 
 // stopped is the engine without a context. Work of it that is not done will

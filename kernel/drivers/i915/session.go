@@ -61,6 +61,9 @@ func (s *session) Opened(*drm.Object) error { return nil }
 
 // Closed takes o out of the program's addresses.
 func (s *session) Closed(o *drm.Object) {
+	if s.g.gen.shared() {
+		return // it is everybody's place; Forget takes it
+	}
 	rooms := map[*room]bool{}
 	s.mu.Lock()
 	for _, p := range s.contexts {
@@ -188,6 +191,9 @@ func (s *session) contextDestroy(_ *drm.Client, q *contextDestroy, _ devfs.Calle
 func (s *session) spaceCreate(_ *drm.Client, q *spaceControl, _ devfs.Caller) error {
 	if q.Flags != 0 || q.Extensions != 0 {
 		return syscall.EINVAL
+	}
+	if s.g.gen.shared() {
+		return syscall.ENODEV
 	}
 	r, err := s.g.newRoom()
 	if err != nil {

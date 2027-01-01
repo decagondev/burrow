@@ -41,7 +41,7 @@ func (g *GPU) testClock() (string, error) {
 	slow, awake := c.now, c.awake
 	c.mu.Unlock()
 	rest, slept := g.sleeps()
-	said := fmt.Sprintf("%d MHz at work (%d asked for), %d asked for after; %s", megahertz(fast), megahertz(asked), megahertz(slow), rest)
+	said := fmt.Sprintf("%d MHz at work (%d asked for), %d asked for after; %s", c.megahertz(fast), c.megahertz(asked), c.megahertz(slow), rest)
 	switch {
 	case asked != c.highest:
 		return "", errors.New("not at its fastest under work: " + said)
@@ -71,13 +71,13 @@ func (b *bench) spin() error {
 	const stores = pageBytes/4/4 - 2
 	var cmds []uint32
 	for range stores {
-		cmds = append(cmds, storeWord32(testDataVA, 1)...)
+		cmds = append(cmds, b.store(1)...)
 	}
 	copy32(b.batch.mem, append(cmds, miBatchEnd, miNoop))
 	var last *drm.Fence
 	var err error
 	for range 200 {
-		if last, err = b.c.Run(testBatchVA); err != nil {
+		if last, err = b.c.Run(b.at.batch); err != nil {
 			return err
 		}
 	}

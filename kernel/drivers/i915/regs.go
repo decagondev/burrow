@@ -165,8 +165,6 @@ const (
 	regClockDownEI  = 0xA06C
 	regClockIdle    = 0xA070
 	regClockMask    = 0xA168
-	clockShift      = 23
-	clockLowShift   = 14
 	clockOn         = 1<<11 | 2<<9 | 1<<8 | 1<<7 | 2<<3 | 2 // the speed asked for, by the whole chip
 	regRestPlace    = 0xD48                                 // where the chip keeps its state asleep
 	regRestTime     = 0x138108                              // how long it has slept, 1.28 us each

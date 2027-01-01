@@ -62,10 +62,10 @@ func TestDead(t *testing.T) {
 	f.mu.Lock()
 	f.undead = true
 	f.mu.Unlock()
-	if err := b.run(time.Second, jumpTo(testBatchVA)); err != syscall.EIO {
+	if err := b.run(time.Second, jumpTo(b.at.batch)); err != syscall.EIO {
 		t.Errorf("the loop: %v", err)
 	}
-	if _, err := b.c.Run(testBatchVA); err != syscall.EIO {
+	if _, err := b.c.Run(b.at.batch); err != syscall.EIO {
 		t.Errorf("work after it: %v", err)
 	}
 	b.close() // does not wait for ever
@@ -86,8 +86,8 @@ func TestShape(t *testing.T) {
 // TestImageLayout: the words the driver sets stand behind the registers
 // Linux's offsets say.
 func TestImageLayout(t *testing.T) {
-	for i := range classes {
-		c := &classes[i]
+	for i := range gen9Classes {
+		c := &gen9Classes[i]
 		words := map[int]uint32{}
 		c.layout(func(w int, v uint32) { words[w] = v }, true)
 		want := map[int]uint32{wordControl: 0x244, wordRingHead: 0x34, wordRingTail: 0x30, wordRingStart: 0x38, wordRingCtl: 0x3C,

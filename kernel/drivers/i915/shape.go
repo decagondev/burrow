@@ -19,11 +19,15 @@ type Shape struct {
 	Slices    uint32
 	Subslices uint32 // of every slice
 	Units     [maxSlices][maxSubslices]uint32
+	most      most
 }
+
+// most is how many of each part the design has room for.
+type most struct{ slices, subslices, units int }
 
 func readShape(r Regs) Shape {
 	fuse := r.R32(regFuse2)
-	s := Shape{Slices: fuse >> fuseSliceShift & fuseSliceMask,
+	s := Shape{most: most{maxSlices, maxSubslices, maxUnits}, Slices: fuse >> fuseSliceShift & fuseSliceMask,
 		Subslices: ^(fuse >> fuseSubsliceOff) & fuseSubsliceMask & (1<<maxSubslices - 1)}
 	for i := range maxSlices {
 		if s.Slices>>i&1 == 0 {

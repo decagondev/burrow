@@ -1,7 +1,7 @@
 package i915
 
 // driver.go - the probe and start: the PC's own graphics function when it
-// is a Gen9 chip, its registers and table in BAR 0, one MSI.
+// is one of ids.go's, its registers and table in BAR 0, one MSI.
 
 import (
 	"errors"
@@ -15,9 +15,7 @@ import (
 
 const (
 	classDisplay    = 0x03
-	regGraphicsCtl  = 0x50 // in the configuration space: bits 7:6, the table's size
-	tableSizeShift  = 6
-	tableSizeMask   = 3
+	regGraphicsCtl  = 0x50 // in the configuration space: the table's size
 	firmwareGivesNo = "the firmware made no global address table"
 )
 
@@ -48,15 +46,6 @@ func (d *gpuDriver) Probe(env *driver.Env) bool {
 	return false
 }
 
-// tableEntries is the table's size by the graphics control register.
-func tableEntries(ctl uint32) int {
-	n := ctl >> tableSizeShift & tableSizeMask
-	if n == 0 {
-		return 0
-	}
-	return 1 << n << 20 / entryBytes
-}
-
 // options are what programs may ask of the chip's place in the PC.
 func (d *gpuDriver) options(cfg pci.PortConfig, entries int) Options {
 	const class, subsystem = 0x08, 0x2C
@@ -70,7 +59,8 @@ func (d *gpuDriver) options(cfg pci.PortConfig, entries int) Options {
 
 func (d *gpuDriver) Start(env *driver.Env) error {
 	cfg := pci.PortConfig{IO: env.Ports32}
-	entries := tableEntries(cfg.Read32(d.dev.Bus, d.dev.Dev, d.dev.Fn, regGraphicsCtl))
+	gen := d.model.Family.gen()
+	entries := gen.tableEntries(cfg.Read32(d.dev.Bus, d.dev.Dev, d.dev.Fn, regGraphicsCtl))
 	if entries == 0 {
 		return errors.New(firmwareGivesNo)
 	}
@@ -83,7 +73,7 @@ func (d *gpuDriver) Start(env *driver.Env) error {
 		return err
 	}
 	pci.EnableBusMaster(cfg, d.dev)
-	mem, err := env.MapMMIO(base, barBytes)
+	mem, err := env.MapMMIO(base, uint64(gen.entries().bar))
 	if err != nil {
 		return fmt.Errorf("map BAR 0 at %#x: %w", base, err)
 	}

@@ -1,8 +1,8 @@
 package i915
 
-// requests.go - the requests Mesa's iris makes of the chip (Linux's
-// drm/i915_drm.h, laid out by hand; gem.go, contexts.go, execbuffer.go and
-// params.go answer). What iris does not ask for on a Gen9 chip is not
+// requests.go - the requests Mesa's iris and crocus make of the chip
+// (Linux's drm/i915_drm.h, laid out by hand; gem.go, contexts.go,
+// execbuffer.go and params.go answer). What they can do without is not
 // there: views of a tiled buffer through the aperture, reading and writing
 // buffers by request, performance counters, and the copy engine, whose work
 // Linux must read word by word before it runs.

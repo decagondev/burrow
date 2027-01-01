@@ -2,7 +2,7 @@ package i915
 
 // power.go - the chip's clock and its rest (W61-S07). While an engine works
 // the clock follows how much of the time it does, as Linux's intel_rps.c
-// does for these chips: up when it is kept busy, down when it often waits,
+// does for Gen9's chips: up when it is kept busy, down when it often waits,
 // by steps that double. A tenth of a second after the last work the clock
 // is at its lowest and the chip may sleep ("RC6"), which its power
 // management does by itself once no part is asked to stay awake; the next
@@ -17,18 +17,17 @@ import (
 )
 
 const (
-	lookEvery    = 10 * time.Millisecond
-	quietLooks   = 10 // looks without work before it may sleep
-	busyEnough   = 85 // per cent of the time at work: faster
-	idleEnough   = 60 // slower
-	clockPerMHz  = 3  // a clock's unit is 50/3 MHz
-	clockUnitMHz = 50
-	idleCount    = 10 // in ringMaxIdle
+	lookEvery  = 10 * time.Millisecond
+	quietLooks = 10 // looks without work before it may sleep
+	busyEnough = 85 // per cent of the time at work: faster
+	idleEnough = 60 // slower
+	idleCount  = 10 // in ringMaxIdle
 )
 
 // clock is the chip's.
 type clock struct {
 	g *GPU
+	speeds
 
 	mu                    sync.Mutex
 	lowest, good, highest int // in the chip's unit
@@ -43,28 +42,28 @@ type clock struct {
 	rests                 bool // it may sleep: the firmware gave it somewhere to keep its state
 }
 
-func megahertz(n int) int { return (n*clockUnitMHz + clockPerMHz/2) / clockPerMHz }
+func (s speeds) megahertz(n int) int { return (n*s.mhz + s.parts/2) / s.parts }
 
 // newClock reads what speeds there are and sets how the chip rests. It is
 // awake.
 func (g *GPU) newClock() *clock {
-	c := &clock{g: g, awake: true}
+	c := &clock{g: g, speeds: g.gen.speeds(), awake: true}
 	r := g.regs
 	caps := r.R32(regClockCaps)
-	c.highest, c.good, c.lowest = int(caps&0xFF)*clockPerMHz, int(caps>>8&0xFF)*clockPerMHz, int(caps>>16&0xFF)*clockPerMHz
+	c.highest, c.good, c.lowest = int(caps&0xFF)*c.steps, int(caps>>8&0xFF)*c.steps, int(caps>>16&0xFF)*c.steps
 	c.good = max(min(c.good, c.highest), c.lowest)
 	if c.highest == 0 { // a chip that does not say runs as the firmware left it
 		return c
 	}
 	r.W32(regClockMask, ^uint32(0)) // no interrupts: this driver looks itself
-	r.W32(regClockVideo, uint32(c.good)<<clockShift)
+	r.W32(regClockVideo, uint32(c.good)<<c.askAt)
 	r.W32(regClockIdle, 10)
 	for _, s := range []setting{{regClockUpEI, 12500}, {regClockUpAt, 11875}, {regClockDownEI, 25000}, {regClockDownAt, 21250}} {
 		r.W32(s.reg, s.v)
 	}
 	r.W32(regClockControl, clockOn)
 	c.set(c.lowest)
-	c.rests = r.R32(regRestPlace) != 0
+	c.rests = !c.place || r.R32(regRestPlace) != 0
 	if c.rests {
 		c.allowRest()
 	}
@@ -73,14 +72,8 @@ func (g *GPU) newClock() *clock {
 
 // allowRest lets the chip sleep whenever it is not asked to be awake.
 func (c *clock) allowRest() {
-	r, rate := c.g.regs, uint32(54<<16)
-	if c.g.Model.Family == skylake {
-		rate *= 2 // WaRsDoubleRc6WrlWithCoarsePowerGating
-	}
-	for _, s := range []setting{{0xA09C, rate}, {0xA0A8, 125000}, {0xA0AC, 25},
-		{0xC3E4, 10}, {0xA0B0, 0}, {0xA0C4, 250}, {0xA0C8, 250}, {0xA0B8, 37500},
-		{regRC6Control, 1<<31 | 1<<18 | 1<<27}, {regPowerGate, 3}} {
-		r.W32(s.reg, s.v)
+	for _, s := range c.rest(c.g) {
+		c.g.regs.W32(s.reg, s.v)
 	}
 }
 
@@ -91,12 +84,12 @@ func (c *clock) set(n int) {
 		return
 	}
 	c.now = n
-	limits := uint32(c.highest) << clockShift
+	limits := uint32(c.highest) << c.askAt
 	if n == c.lowest {
-		limits |= uint32(c.lowest) << clockLowShift
+		limits |= uint32(c.lowest) << c.lowAt
 	}
 	c.g.regs.W32(regClockLimits, limits)
-	c.g.regs.W32(regClockAsk, uint32(n)<<clockShift)
+	c.g.regs.W32(regClockAsk, uint32(n)<<c.askAt)
 }
 
 // rouse has the chip awake, for a tenth of a second at least.
@@ -183,14 +176,14 @@ func (c *clock) actual() (is, asked int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.rouseLocked()
-	return int(c.g.regs.R32(regClockNow) >> clockShift), c.now
+	return int(c.g.regs.R32(regClockNow) >> c.nowAt & c.nowMask), c.now
 }
 
 func (c *clock) String() string {
 	if c.highest == 0 {
 		return "one clock"
 	}
-	s := fmt.Sprintf("%d to %d MHz", megahertz(c.lowest), megahertz(c.highest))
+	s := fmt.Sprintf("%d to %d MHz", c.megahertz(c.lowest), c.megahertz(c.highest))
 	if c.rests {
 		s += ", sleeps"
 	}
@@ -199,19 +192,20 @@ func (c *clock) String() string {
 
 // stir wakes a chip that slept; letSleep is its opposite.
 func (g *GPU) stir() error {
-	for _, w := range wells {
+	for _, w := range g.gen.wells() {
 		g.regs.W32(w.ask, maskOn(wakeKernel))
 	}
-	for _, w := range wells {
+	for _, w := range g.gen.wells() {
 		if !g.wait(w.awake, wakeKernel, wakeKernel, wakeWait) {
 			return fmt.Errorf("i915: the part behind register %#x does not wake", w.ask)
 		}
 	}
+	g.gen.awake(g)
 	return nil
 }
 
 func (g *GPU) letSleep() {
-	for _, w := range wells {
+	for _, w := range g.gen.wells() {
 		g.regs.W32(w.ask, maskOff(wakeKernel))
 	}
 }

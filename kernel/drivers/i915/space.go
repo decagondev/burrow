@@ -30,8 +30,8 @@ type node struct {
 	next [levelSize]*node
 }
 
-// Space is a set of addresses.
-type Space struct {
+// deepSpace is a Gen9 set of addresses.
+type deepSpace struct {
 	pages *pages
 	none  *nowhere
 
@@ -67,15 +67,15 @@ func fill(t page, entry uint64) {
 	}
 }
 
-func newSpace(p *pages, none *nowhere) (*Space, error) {
-	s := &Space{pages: p, none: none}
+func newSpace(p *pages, none *nowhere) (*deepSpace, error) {
+	s := &deepSpace{pages: p, none: none}
 	var err error
 	s.top, err = s.node(0)
 	return s, err
 }
 
 // node is an empty table of a level: 0 is the top.
-func (s *Space) node(level int) (*node, error) {
+func (s *deepSpace) node(level int) (*node, error) {
 	pg, err := s.pages.take()
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func index(va uint64, level int) int {
 
 // lowest is the table with va's entry; nil when there is none and make is
 // false.
-func (s *Space) lowest(va uint64, make bool) (*node, error) {
+func (s *deepSpace) lowest(va uint64, make bool) (*node, error) {
 	n := s.top
 	for l := range lowestLevel {
 		i := index(va, l)
@@ -115,7 +115,7 @@ func badRange(va uint64, n int) bool {
 }
 
 // Map puts frames at va; write says whether the chip may write them.
-func (s *Space) Map(va uint64, frames []uint64, write bool) error {
+func (s *deepSpace) Map(va uint64, frames []uint64, write bool) error {
 	if badRange(va, len(frames)) {
 		return errAddress
 	}
@@ -138,7 +138,7 @@ func (s *Space) Map(va uint64, frames []uint64, write bool) error {
 
 // Unmap takes n pages at va away. Work that uses them must be over; the
 // next piece of work forgets what the chip remembers of them.
-func (s *Space) Unmap(va uint64, n int) error {
+func (s *deepSpace) Unmap(va uint64, n int) error {
 	if badRange(va, n) {
 		return errAddress
 	}
@@ -154,10 +154,10 @@ func (s *Space) Unmap(va uint64, n int) error {
 }
 
 // root is the top table's address, which a context image names.
-func (s *Space) root() uint64 { return s.top.pa }
+func (s *deepSpace) root() uint64 { return s.top.pa }
 
 // Close gives the tables back; the pages mapped are their owner's.
-func (s *Space) Close() {
+func (s *deepSpace) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.top != nil {
@@ -166,7 +166,7 @@ func (s *Space) Close() {
 	}
 }
 
-func (s *Space) release(n *node) {
+func (s *deepSpace) release(n *node) {
 	for _, t := range n.next {
 		if t != nil {
 			s.release(t)

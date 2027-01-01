@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S08: the E73's chip, on paper
+Did:       Haswell in `drivers/i915`, behind the same interface as Gen9: ring, contexts, page tables, relocations, a checker for programs' commands. Not run on the chip: that is the owner's second sitting.
+Surprise:  Mesa's own crocus can be run against the driver's answers on a PC with no Haswell. Its build has a stand-in for the kernel (drm-shim); it took the answers, called itself an HD Graphics 4600 and drew into nothing, and what it sent is now a test.
+Learned:   without the chip, three things stand in for it: Linux's source for the order of things, a fake that refuses what the chip would hang on, and the real program's own requests. Breaking the driver on purpose, one rule at a time, showed which rules the fake really keeps.
+Next:      W61-S09, the screen.
+Links:     PIT-235, ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S07: Mesa on the Intel chip
 Did:       the `i915` requests for Mesa's iris: memory, contexts, work, waits, the clock, sleep. `make gl-cts` and `make gl-tests`; `real-gpu-smoke` draws now.
 Surprise:  the picture was right at once and slow: 500 a second whatever its size. Not the chip, not its clock: Go's 3 µs naps lasted a clock tick, and on one CPU the thread that waits for requests kept Go's only processor.

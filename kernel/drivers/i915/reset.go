@@ -44,7 +44,7 @@ func (e *Engine) late(turn uint64) {
 	} else {
 		e.g.log.Warnf("%s engine: context %d has run for %v; %s", e.class.name, e.running[0].c.id, e.g.hangAfter, e.State())
 	}
-	if f, ok := e.g.fault(); ok {
+	if f, ok := e.g.gen.fault(e.g, e.class); ok {
 		e.g.log.Warnf("%s engine: %v", e.class.name, f)
 	}
 	e.reset()
@@ -77,36 +77,15 @@ func (e *Engine) reset() {
 	if len(e.running) > 0 {
 		e.condemn(e.running[0].c)
 	}
-	e.w(ringMode, maskOn(modeStop))
-	g.wait(e.class.base+ringMode, modeIdle, modeIdle, stopWait) // it may be past listening
-	if !e.ready() {
-		g.log.Warnf("%s engine: not ready for a reset; resetting it all the same", e.class.name)
-	}
-	err := g.resetChip(e.class.resetBit)
-	e.w(ringResetCtl, maskOff(resetRequest))
-	if err != nil {
+	e.way.stop()
+	if err := g.resetChip(e.class.resetBit); err != nil {
 		g.die(err)
 		return
 	}
 	e.setBusy(false)
 	e.room.Broadcast()
-	e.start()
+	e.way.start()
 	g.log.Infof("%s engine: reset, going on with %d pieces of work", e.class.name, len(e.queue))
-}
-
-// ready asks the engine to come to a rest.
-func (e *Engine) ready() bool {
-	ctl := e.class.base + ringResetCtl
-	now := e.g.regs.R32(ctl)
-	if now&resetCatError != 0 {
-		e.g.regs.W32(ctl, maskOn(resetCatError))
-		return e.g.wait(ctl, resetCatError, 0, readyWait)
-	}
-	if now&resetReady != 0 {
-		return true
-	}
-	e.g.regs.W32(ctl, maskOn(resetRequest))
-	return e.g.wait(ctl, resetReady, resetReady, readyWait)
 }
 
 // die gives the chip up: everything asked of it fails from now on.
@@ -144,16 +123,4 @@ func (f fault) String() string {
 		whose = "the global"
 	}
 	return fmt.Sprintf("a fault at %#x of %s addresses (type %d)", f.addr, whose, f.typ)
-}
-
-// fault takes the last one the chip noted.
-func (g *GPU) fault() (fault, bool) {
-	v := g.regs.R32(regFault)
-	if v&faultValid == 0 {
-		return fault{}, false
-	}
-	lo, hi := g.regs.R32(regFaultAddr), g.regs.R32(regFaultAddrHigh)
-	g.regs.W32(regFault, v&^faultValid)
-	g.regs.R32(regFault)
-	return fault{addr: uint64(hi&faultHighBits)<<44 | uint64(lo)<<12, global: hi&faultGlobal != 0, typ: v >> 1 & 3}, true
 }

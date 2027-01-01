@@ -32,6 +32,9 @@ func (s *session) userMemory(c *drm.Client, q *gemUserMemory, u devfs.Caller) er
 		return syscall.EINVAL
 	}
 	readOnly := q.Flags&userReadOnly != 0
+	if readOnly && s.g.gen.shared() {
+		return syscall.ENODEV // Haswell cannot keep a page from being written
+	}
 	frames, release, err := u.Pin(q.At, q.Size, !readOnly)
 	if err != nil {
 		return err

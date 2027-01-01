@@ -101,6 +101,9 @@ func (s *session) set(p *program, q *contextParam, u devfs.Caller) error {
 		return syscall.EINVAL
 	}
 	if q.Param == paramSpace {
+		if s.g.gen.shared() {
+			return syscall.ENODEV
+		}
 		return s.setSpace(p, q)
 	}
 	p.mu.Lock()
@@ -192,7 +195,7 @@ func (s *session) contextGet(_ *drm.Client, q *contextParam, _ devfs.Caller) err
 	q.Size = 0
 	switch q.Param {
 	case paramSpaceBytes:
-		q.Value = 1 << spaceBits
+		q.Value = p.g.size()
 	case paramNoCapture:
 		yes = p.noCapture
 	case paramBannable:
@@ -204,7 +207,9 @@ func (s *session) contextGet(_ *drm.Client, q *contextParam, _ devfs.Caller) err
 	case paramPriority, paramProtected:
 		q.Value = 0
 	case paramSpace:
-		if p.closed {
+		if p.g.gen.shared() {
+			err = syscall.ENODEV
+		} else if p.closed {
 			err = syscall.ENOENT
 		} else {
 			r.ref()

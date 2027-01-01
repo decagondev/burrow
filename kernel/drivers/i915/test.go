@@ -16,24 +16,25 @@ import (
 )
 
 const (
-	testBatchVA = 0x10_0000
-	testDataVA  = 0x1234_5600_0000 // high, so that all four levels are used
-	testStrayVA = 0x7777_0000_0000
-	testWord    = 0x42555257
-	testFill    = 0xA5A5A5A5
-	testWait    = 2 * time.Second
+	testWord = 0x42555257
+	testFill = 0xA5A5A5A5
+	testWait = 2 * time.Second
 )
 
 // bench is a context with a page of commands and one of data.
 type bench struct {
 	g           *GPU
-	s           *Space
+	s           Space
 	c           *Context
 	batch, data page
+	at          testPlaces
 }
 
+// testPlaces are where a bench has its pages, and where nobody has any.
+type testPlaces struct{ batch, data, stray uint64 }
+
 func (e *Engine) newBench() (*bench, error) {
-	b := &bench{g: e.g}
+	b := &bench{g: e.g, at: e.g.gen.testPlaces(e.g.benches.Add(1))}
 	var err error
 	if b.s, err = e.g.NewSpace(); err != nil {
 		return nil, err
@@ -43,8 +44,8 @@ func (e *Engine) newBench() (*bench, error) {
 			return nil, err
 		}
 	}
-	if err = b.s.Map(testBatchVA, []uint64{b.batch.pa}, false); err == nil {
-		err = b.s.Map(testDataVA, []uint64{b.data.pa}, true)
+	if err = b.s.Map(b.at.batch, []uint64{b.batch.pa}, false); err == nil {
+		err = b.s.Map(b.at.data, []uint64{b.data.pa}, true)
 	}
 	if err != nil {
 		return nil, err
@@ -55,6 +56,8 @@ func (e *Engine) newBench() (*bench, error) {
 
 func (b *bench) close() {
 	b.c.Close()
+	b.s.Unmap(b.at.batch, 1)
+	b.s.Unmap(b.at.data, 1)
 	b.s.Close()
 	b.g.pages.give(b.batch)
 	b.g.pages.give(b.data)
@@ -69,7 +72,7 @@ func (b *bench) run(wait time.Duration, cmds ...[]uint32) error {
 			at += 4
 		}
 	}
-	f, err := b.c.Run(testBatchVA)
+	f, err := b.c.Run(b.at.batch)
 	if err != nil {
 		return err
 	}
@@ -113,7 +116,7 @@ func (g *GPU) Test(w io.Writer) bool {
 
 // number checks that a context works.
 func (b *bench) number(v uint32) error {
-	if err := b.run(testWait, storeWord32(testDataVA, v)); err != nil {
+	if err := b.run(testWait, b.store(v)); err != nil {
 		return err
 	}
 	if got := loadWord(b.data.mem); got != v {
@@ -151,13 +154,13 @@ func (e *Engine) testMany() (string, error) {
 		}
 		defer b.close()
 		bs[i] = b
-		copy32(b.batch.mem, append(storeWord32(testDataVA, uint32(i+1)), miBatchEnd, miNoop))
+		copy32(b.batch.mem, append(b.store(uint32(i+1)), miBatchEnd, miNoop))
 	}
 	missed, start := e.g.missed.Load(), time.Now()
 	var last [both]*drm.Fence
 	for range turns {
 		for i, b := range bs {
-			f, err := b.c.Run(testBatchVA)
+			f, err := b.c.Run(b.at.batch)
 			if err != nil {
 				return "", err
 			}
@@ -193,13 +196,13 @@ func (e *Engine) testStray() (string, error) {
 	}
 	defer e.g.table.drop(victim)
 	victim.put(0, testFill)
-	global := storeWord32(uint64(victim.at), testWord)
+	global := e.g.gen.store(uint64(victim.at), testWord)
 	global[0] |= globalAddr
 	var said string
 	for _, t := range []struct {
 		name string
 		cmd  []uint32
-	}{{"its own addresses", storeWord32(testStrayVA, testWord)}, {"a global one", global}} {
+	}{{"its own addresses", e.g.gen.store(e.g.gen.testPlaces(0).stray, testWord)}, {"a global one", global}} {
 		b, err := e.newBench()
 		if err != nil {
 			return "", err
@@ -227,3 +230,6 @@ func (e *Engine) testStray() (string, error) {
 	}
 	return said, e.again()
 }
+
+// store is a command that writes v to the bench's page.
+func (b *bench) store(v uint32) []uint32 { return b.g.gen.store(b.at.data, v) }

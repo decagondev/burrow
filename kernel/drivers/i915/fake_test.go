@@ -70,7 +70,7 @@ func (f *fakeChip) R32(off uint32) uint32 {
 
 // sleeps: nothing asks it to be awake, and every engine knows when it is idle.
 func (f *fakeChip) sleeps() bool {
-	for _, w := range wells {
+	for _, w := range gen9Wells {
 		if f.regs[w.awake]&wakeKernel != 0 {
 			return false
 		}
@@ -83,7 +83,7 @@ func (f *fakeChip) W64(off uint32, v uint64) { f.mu.Lock(); f.table[off-tableBas
 func (f *fakeChip) W32(off, v uint32) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, w := range wells {
+	for _, w := range gen9Wells {
 		if off == w.ask && !f.deaf {
 			f.regs[w.awake] = f.regs[w.awake]&^(v>>16) | v&(v>>16)
 		}
@@ -94,8 +94,8 @@ func (f *fakeChip) W32(off, v uint32) {
 			f.regs[off] = v
 			return
 		}
-		for i := range classes {
-			if c := &classes[i]; v&(resetEverything|c.resetBit) != 0 {
+		for i := range gen9Classes {
+			if c := &gen9Classes[i]; v&(resetEverything|c.resetBit) != 0 {
 				f.stuck[c.base] = false
 				f.regs[c.base+ringGfxMode] = 0
 				f.regs[c.base+ringIRQMask] = ^uint32(0)
@@ -111,8 +111,8 @@ func (f *fakeChip) W32(off, v uint32) {
 	if off == regClockAsk {
 		f.regs[regClockNow] = v
 	}
-	for i := range classes {
-		if f.engineWrite(&classes[i], off, v) {
+	for i := range gen9Classes {
+		if f.engineWrite(&gen9Classes[i], off, v) {
 			return
 		}
 	}
