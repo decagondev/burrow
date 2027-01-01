@@ -14,7 +14,7 @@ Everything lives on the EMUDATA disk (`build/emu-data.img`, ext2), which the ker
 | `scummvm-run [sky\|queen]` | ScummVM with Beneath a Steel Sky and Flight of the Amazon Queen, the freeware releases |
 | `amiberry-run <config>` | Amiberry 7.1 booting AROS (`a1200`, `a1200-jit`), or your own Kickstarts (`a500-kick13`, `a600-kick205`, `a1200-kick31`, `a4000t-kick35`) |
 | `86box-run <machine>` | 86Box 6.0: `xi8088` (a free BIOS), and with your own ROMs `ibmxt`, `pc1640`, `ibmat`, `386dx`, `486`, `pentium`, `tinyos` |
-| `glxgears`, `glxinfo -B` | Mesa's llvmpipe |
+| `glxgears`, `glxinfo -B` | Mesa: the graphics card, or llvmpipe on the CPU |
 | `sdltest` | Burrow's SDL check: draws, echoes keys and clicks, plays a tone |
 
 Each launcher keeps its writable files under `/tmp` (DOSBox's C:, ScummVM's configuration, Amiberry's home, 86Box's machine directory), so the disk stays read-only and every run starts the same.

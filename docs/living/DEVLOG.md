@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S05: X on DRM
+Did:       Xorg with GLX, DRI3, Present and glamor on `/dev/dri`; one Mesa in place of two; `xrandr` changes the screen under running programs. `make x11-gl-smoke`.
+Surprise:  X drew with the card on its first start. The fault was on the card that cannot draw: a window's border kept its old colour, every time, and everything else was right.
+Learned:   a pixel check of something nobody looks at, a border one pixel wide, found a race in who tells the kernel when. My first guess was the test's own camera (VNC); changing it cost one run and ruled it out. And link a server against names, not against a library whose own needs come along.
+Next:      W61-S06, the Intel chip answers.
+Links:     ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S04: Mesa on a GPU
 Did:       virtio-gpu's 3D half; Mesa with EGL, GBM and the drivers for virtio, Intel and the CPU in one library. `make gl-smoke`.
 Surprise:  the first program to run drew through the test box's Intel chip, by way of QEMU. Nothing in the kernel had to change after its host tests passed.

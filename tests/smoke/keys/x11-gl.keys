@@ -1,0 +1,40 @@
+# make x11-gl-smoke (W61-S05): Xorg's modesetting driver on a virtio-vga, on
+# go-dev.img with the X and EMUDATA disks. In dwm: xrandr sets 1024x768;
+# glxinfo names what draws; sdltest's OpenGL renderer gives mesa-smoke's
+# pixels and DOSBox's OpenGL output dosbox-smoke's; then glxgears turns
+# while xrandr makes the screen wider and smaller, and dwm follows
+# (gearscheck.py reads those pictures). `cursor` saves the card's pointer.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type cd /tmp; E=/opt/emu/bin; R='/opt/x11/bin/xrandr --output Virtual-1 --mode'; export DOSDIR=/tmp/dos
+key ret
+type /opt/x11/bin/X :0 > /tmp/x.log 2>&1 & sleep 6; ($R 1024x768; $E/glxinfo -B | grep -a 'direct rendering:\|renderer string'; /opt/x11/bin/xfocus -w -t 300 sdltest & SDLTEST_GL=1 $E/sdltest; $E/dosbox-run --set output=opengl -c bars -c exit; echo size: dosbox do''ne; $E/glxgears & sleep 7; $R 1280x720; sleep 4; echo size: wi''de; sleep 8; $R 800x600; sleep 4; echo size: sma''ll; sleep 8; kill %2; echo size: do''ne) > /dev/tty1 2>&1 & /opt/x11/bin/dwm; kill %1; wait; grep -a 'modeset\|glamor\|AIGLX\|GLX:\|(EE)' /tmp/Xorg.0.log; echo x11-gl: go''ne
+key ret
+wait xfocus: sdltest
+wait sdltest: tone done
+sleep 1
+screendump build/x11-gl-sdltest.ppm
+cursor build/x11-gl-cursor.ppm
+# keyslint: typed into X (sdltest)
+key q
+wait sdltest: bye
+wait graphics mode 13h
+sleep 2
+screendump build/x11-gl-dosbox.ppm
+# keyslint: typed into X (DOSBox)
+key spc
+wait size: dosbox done
+wait size: wide
+screendump build/x11-gl-wide.ppm
+wait size: small
+screendump build/x11-gl-small.ppm
+wait size: done
+key alt-shift-q
+wait x11-gl: gone
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

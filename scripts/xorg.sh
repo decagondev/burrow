@@ -12,6 +12,8 @@
 # first downloaded on 2026-11-24); the X sources W16 pinned are reused from
 # ~/.cache/burrow-x11, OpenSSL's libcrypto (Xorg's SHA-1) from W29's
 # ~/.cache/burrow-python. Never run inside make test.
+# W61-S05: once make mesa has built Mesa, the server has OpenGL: GLX, DRI3
+# and Present, glamor, and the modesetting driver for /dev/dri (xorg-gl.sh).
 # Output: <out>/bin/Xorg, xkbcomp; lib/xorg/modules; share/X11/xkb;
 # etc/X11/xorg.conf: more of the tree for /opt/x11.
 # Docs: docs/04-plan/waves/WAVE-32-gtk.md, PORTING.md's X11 section.
@@ -56,6 +58,7 @@ X xcb-proto-1.17.0.tar.xz 2c1bacd2110f4799f74de6ebb714b94cf6f80fb112316b1219480f
 X libxcb-1.17.0.tar.xz 599ebf9996710fea71622e6e184f3a8ad5b43d0e5fa8c4e407123c88a59a6d55 -
 X libX11-1.8.12.tar.xz fa026f9bb0124f4d6c808f9aef4057aad65e7b35d8ff43951cef0abe06bb9a9a -
 X libfontenc-1.1.8.tar.xz 7b02c3d405236e0d86806b1de9d6868fe60c313628b38350b032914aa4fd14c6 -
+- libepoxy-1.5.10.tar.gz a7ced37f4102b745ac86d6a70a9da399cc139ff168ba6b8002b4d8d43c900c15 https://github.com/anholt/libepoxy/archive/refs/tags/1.5.10.tar.gz
 Y openssl-3.5.9.tar.gz 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a -
 "
 

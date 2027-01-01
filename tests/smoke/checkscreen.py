@@ -11,7 +11,8 @@ Spec lines (a line starting with '#' is a comment; a colour is #rrggbb):
 The PPM paths are relative to the current directory (the repo root, where
 smoke.sh runs). Exit 1 with one line per mismatch. Under tests/parallel.py
 (SMOKE_OUT set) a path under build/ is read from SMOKE_OUT, where sendkeys.py
-saved it (E32.F01).
+saved it (E32.F01). SCREEN_OFF is an off for every `pixel` too: a graphics
+card rounds a blended glyph its own way (W61-S05, x11-gl-smoke alone).
 """
 import os
 import sys
@@ -65,7 +66,7 @@ def main():
                 x, y, want = int(words[2]), int(words[3]), words[4].lower()
                 i = (y * w + x) * 3
                 got = '#%02x%02x%02x' % tuple(rgb[i:i + 3])
-                off = int(words[5]) if op == 'near' else 0
+                off = int(words[5]) if op == 'near' else int(os.environ.get('SCREEN_OFF', 0))
                 if any(abs(a - b) > off for a, b in zip(rgb[i:i + 3], bytes.fromhex(want[1:]))):
                     failures.append(f'{path}: pixel ({x},{y}) is {got}, want {want} (line {n})')
             else:

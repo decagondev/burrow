@@ -84,6 +84,12 @@ For root and the group
 .It Pa /sys/class/drm
 Each card's screens, and whether something is plugged in.
 .El
+.Sh EXAMPLES
+The cards and their screens, and a green screen until Ctrl-C:
+.Bd -literal -offset indent
+$ drmtest
+$ drmtest hold
+.Ed
 .Sh ERRORS
 .Bl -tag -width Er
 .It Bq Er EACCES
@@ -94,12 +100,6 @@ The last picture is not shown yet, or another program is master.
 The card has no such mode or format, or the picture is larger than its
 buffer.
 .El
-.Sh EXAMPLES
-The cards and their screens, and a green screen until Ctrl-C:
-.Bd -literal -offset indent
-$ drmtest
-$ drmtest hold
-.Ed
 .Sh SEE ALSO
 .Xr drmtest 1 ,
 .Xr mmap 2 ,

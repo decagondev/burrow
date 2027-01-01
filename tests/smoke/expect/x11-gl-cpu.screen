@@ -1,0 +1,26 @@
+# make x11-gl-smoke's pixels (W61-S05): sdltest's as mesa.screen has them,
+# DOSBox's OpenGL bars as dosbox.screen does. Append-only.
+size  build/x11-gl-sdltest.ppm 1024 768
+pixel build/x11-gl-sdltest.ppm 192 184 #005577
+pixel build/x11-gl-sdltest.ppm 193 185 #203060
+pixel build/x11-gl-sdltest.ppm 820 200 #203060
+pixel build/x11-gl-sdltest.ppm 350 345 #e02020
+pixel build/x11-gl-sdltest.ppm 400 560 #30c040
+pixel build/x11-gl-sdltest.ppm 832 584 #30c040
+size  build/x11-gl-dosbox.ppm 1024 768
+pixel build/x11-gl-dosbox.ppm 240 300 #f2fbff
+pixel build/x11-gl-dosbox.ppm 320 300 #f4fa4a
+pixel build/x11-gl-dosbox.ppm 400 300 #53faff
+pixel build/x11-gl-dosbox.ppm 480 300 #58f94f
+pixel build/x11-gl-dosbox.ppm 560 300 #eb4eff
+pixel build/x11-gl-dosbox.ppm 640 300 #ed4b4b
+pixel build/x11-gl-dosbox.ppm 720 300 #3e4aff
+pixel build/x11-gl-dosbox.ppm 800 300 #000000
+pixel build/x11-gl-dosbox.ppm 240 560 #f2fbff
+pixel build/x11-gl-dosbox.ppm 320 560 #f4fa4a
+pixel build/x11-gl-dosbox.ppm 400 560 #53faff
+pixel build/x11-gl-dosbox.ppm 480 560 #58f94f
+pixel build/x11-gl-dosbox.ppm 560 560 #eb4eff
+pixel build/x11-gl-dosbox.ppm 640 560 #ed4b4b
+pixel build/x11-gl-dosbox.ppm 720 560 #3e4aff
+pixel build/x11-gl-dosbox.ppm 800 560 #000000

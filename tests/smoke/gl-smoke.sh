@@ -17,10 +17,7 @@ boot() { # NAME TIMEOUT QEMU-ARGUMENTS
   SMOKE_OUT="$OUT/$1" SMOKE_NAME="$1" QEMU_EXTRA="$DRIVE $3" $S/smoke.sh "$IMG" "$S/expect/$1.txt" "$2" "$S/keys/$1.keys"
 }
 boot gl-none 120 ""
-# three seconds of an empty machine say whether QEMU can
-can=0
-timeout 3 "$QEMU" -machine pc -vga none -device virtio-vga-gl -display egl-headless -serial none -monitor none -S 2> /dev/null || can=$?
-if [ "$can" -ne 124 ]; then
+if ! $S/gl-can.sh; then
   echo "GL SMOKE SKIP the card that draws (no virtio-vga-gl, or no /dev/dri here)"
   exit 0
 fi

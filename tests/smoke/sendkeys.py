@@ -10,6 +10,7 @@ The keys file is a small script, one step per line ('#' comments):
     key <name> [n] press one QEMU key name (ret, backspace, ctrl-u, ...), n times
     screendump <f> save the screen as a PPM (checked by checkscreen.py)
     sleep <s>      pause (for a guest that shows progress only on screen)
+    cursor <f>     save the card's pointer as a PPM (needs SMOKE_VNC)
     waitpixel <x> <y> <#rrggbb>
                    dump the screen until pixel (x, y) has that colour: for a
                    guest that shows progress only on screen, without a race
@@ -209,7 +210,7 @@ def main():
     def dump(path):
         if os.path.exists(path):
             os.remove(path)
-        if os.environ.get('SMOKE_VNC'):  # a screen only VNC can read (W61-S04)
+        if os.environ.get('QEMU_DISPLAY') == 'egl-headless':  # a screen only VNC can read (W61-S04)
             vnc.shot(os.environ['SMOKE_VNC'], path)
             return
         s.sendall(f'screendump {path}\n'.encode())
@@ -284,12 +285,15 @@ def main():
                     time.sleep(0.5)
                 elif op == 'sleep':
                     time.sleep(float(arg))
-                elif op == 'screendump':
+                elif op in ('screendump', 'cursor'):
                     # E32.F01: build/x.ppm lands in the job's own folder under
                     # tests/parallel.py (checkscreen.py reads it there)
                     out = os.environ.get('SMOKE_OUT')
                     if out and arg.startswith('build/'):
                         arg = os.path.join(out, arg[len('build/'):])
+                    if op == 'cursor':  # the card's own pointer (W61-S05)
+                        say(f"sendkeys: a pointer of {vnc.cursor(os.environ['SMOKE_VNC'], arg)} pixels")
+                        continue
                     dump(os.path.abspath(arg))
                 elif op == 'waitpixel':
                     x, y, want = arg.split()

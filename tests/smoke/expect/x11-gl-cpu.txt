@@ -1,0 +1,13 @@
+# make x11-gl-smoke (W61-S05), a virtio-vga: the CPU draws. Append-only.
+direct rendering: Yes
+OpenGL renderer string: llvmpipe
+sdltest: renderer opengl
+sdltest: tone done
+sdltest: bye
+OPENGL: Version: 4.6, GLSL version: 4.60, vendor: Mesa
+256-colour graphics mode 13h
+size: dosbox done
+size: wide
+size: small
+size: done
+x11-gl: gone

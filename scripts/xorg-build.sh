@@ -107,4 +107,5 @@ if [ ! -f "$CACHE/stamp/xorg-udevstub" ]; then
 fi
 
 mkdir -p "$STAGE"
+. "$ROOT/scripts/xorg-gl.sh"
 . "$ROOT/scripts/xorg-server.sh"

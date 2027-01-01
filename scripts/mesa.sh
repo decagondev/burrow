@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# mesa.sh - OpenGL in software for Burrow (W40-S05): LLVM 22's X86 back
-# end as static libraries for musl (its llvm-config too, which the build
-# runs through musl's loader), then Mesa 26.2 with gallium's llvmpipe and
-# softpipe behind GLX over Xlib (no DRI, no DRM, no EGL, no Vulkan: the X
-# server stays as it is), and mesa-demos' glxinfo and glxgears, cross-built
-# with W30's GCC against make sdl's X libraries, into <out>, the tree for
-# /opt/emu. Since W61-S04 Mesa is built a second time for graphics cards
-# (mesa-gpu.sh). (lib/libGL.so.1 and its gallium library, libGLU, bin/). Downloads go
-# once into $EMU_CACHE/dl (~/.cache/burrow-emu) and are refused unless
-# their sha256 matches the pin (as first downloaded on 2026-11-29). Never
-# run inside make test.
+# mesa.sh - OpenGL for Burrow (W40-S05, W61-S04): LLVM 22's X86 back end as
+# static libraries for musl (its llvm-config too, which the build runs
+# through musl's loader), then Mesa 26.2 (mesa-gpu.sh: GLX, EGL, GBM and
+# GLES, with drivers for virtio-gpu, Intel and the CPU), GLU, and
+# mesa-demos' glxinfo and glxgears, cross-built with W30's GCC against make
+# sdl's X libraries, into <out>, the tree for /opt/emu. Downloads go once
+# into $EMU_CACHE/dl (~/.cache/burrow-emu) and are refused unless their
+# sha256 matches the pin (as first downloaded on 2026-11-29, libdrm and
+# libXxf86vm on 2027-01-01). Never run inside make test.
 # Docs: docs/04-plan/waves/WAVE-40-sdl-emulators.md (S05), PORTING.md.
 #
 # Usage: scripts/mesa.sh <out-dir>
@@ -54,4 +52,3 @@ export PATH="$VENV/bin:$PATH"
 
 . "$ROOT/scripts/emu-build.sh"
 . "$ROOT/scripts/mesa-build.sh"
-. "$ROOT/scripts/mesa-gpu.sh"

@@ -71,8 +71,7 @@ mes() { # stamp src [meson options]
   touch "$CACHE/stamp/emu-$name" && echo "emu: $name"
 }
 
-# libxshmfence: Mesa on Linux takes its DRM platform's X dependencies even
-# for GLX over Xlib, which never uses them (it links, nothing calls it).
+# libxshmfence: how a program and the X server wait for each other (DRI3).
 auto libxshmfence libxshmfence-1.3.3 --with-shared-memory-dir=/dev/shm
 
 # Mesa's patches (user/emu/patches/mesa-*.patch), once per unpacked tree.
@@ -80,22 +79,16 @@ M="$CACHE/src/mesa-26.2.8"
 for pa in "$ROOT"/user/emu/patches/mesa-*.patch; do
   [ -f "$M/.$(basename "$pa")" ] && continue
   patch -d "$M" -p1 < "$pa" > "$CACHE/build/mesa-patch.log" 2>&1 || fail "$(basename "$pa")" "$CACHE/build/mesa-patch.log"
-  touch "$M/.$(basename "$pa")" && rm -f "$CACHE/stamp/emu-mesa"
+  touch "$M/.$(basename "$pa")" && rm -f "$CACHE/stamp/emu-mesa-dri"
 done
 
-# Mesa: GLX over Xlib with llvmpipe (and softpipe, GALLIUM_DRIVER=softpipe).
-mes mesa mesa-26.2.8 -Dplatforms=x11 -Dglx=xlib -Dgallium-drivers=llvmpipe,softpipe -Dvulkan-drivers= \
-  -Degl=disabled -Dgbm=disabled -Dgles1=disabled -Dgles2=disabled -Dglvnd=disabled -Dllvm=enabled \
-  -Dshared-llvm=disabled -Dzstd=disabled -Dxmlconfig=disabled -Dlibunwind=disabled -Dlmsensors=disabled \
-  -Dvalgrind=disabled -Dbuild-tests=false -Dexpat=disabled -Dgallium-va=disabled \
-  -Dgallium-extra-hud=false -Dtools=
+# Mesa itself: OpenGL for graphics cards and for the CPU (W61-S04, S05).
+. "$ROOT/scripts/mesa-gpu.sh"
 
 # GLU, which mesa-demos and older GL programs want.
 mes glu glu-9.0.3 -Dgl_provider=gl
 
-# mesa-demos: glxinfo and glxgears only. It looks for glx.pc, which
-# libglvnd provides and Mesa without it does not: GLX is in Mesa's libGL.
-printf 'Name: glx\nDescription: GLX, in Mesa'"'"'s libGL\nVersion: 1.4\nRequires: gl\n' > "$L/pkgconfig/glx.pc"
+# mesa-demos: glxinfo and glxgears only.
 if [ ! -f "$CACHE/stamp/emu-mesa-demos" ]; then
   b="$CACHE/build/emu-mesa-demos" log="$CACHE/build/emu-mesa-demos.log"
   rm -rf "$b"
@@ -107,17 +100,23 @@ if [ ! -f "$CACHE/stamp/emu-mesa-demos" ]; then
   touch "$CACHE/stamp/emu-mesa-demos" && echo "emu: mesa-demos"
 fi
 
-# The tree: Mesa's libraries (libGL with llvmpipe and LLVM inside it,
-# never LLVM's static libraries themselves), GLU, the two demos.
-mkdir -p "$OUT/lib" "$OUT/bin"
-cp -a "$L"/libGL.so* "$OUT/lib/"
-cp -a "$L"/libgallium*.so* "$OUT/lib/" 2> /dev/null || true
-cp -a "$L"/libGLU.so* "$OUT/lib/"
+# The tree: Mesa's libraries (libgallium has the drivers and LLVM in it,
+# never LLVM's static libraries themselves), what an X server's GLX loads
+# (dri/), GLU, the two demos, and gltest, make gl-smoke's scene.
+mkdir -p "$OUT/lib/gbm" "$OUT/lib/dri" "$OUT/bin"
+rm -f "$OUT"/lib/libGL.so* "$OUT"/lib/libgallium*.so*
+for so in libGL libEGL libgbm libGLESv2 libdrm libGLU libxshmfence libXxf86vm; do cp -a "$L/$so".so* "$OUT/lib/"; done
+cp -a "$L"/libgallium-*.so "$OUT/lib/"
+cp -a "$L"/gbm/*.so "$OUT/lib/gbm/"
+cp -a "$L"/dri/*.so "$OUT/lib/dri/"
+"$T-gcc" -O2 -Wall -Wextra -o "$OUT/bin/gltest" "$ROOT/user/emu/gltest.c" -I"$STAGE$P/include" \
+  -I"$STAGE$P/include/libdrm" $LDFLAGS -lEGL -lGLESv2 -lgbm -ldrm -lm
 # LLVM and Mesa are C++: libstdc++ and libgcc_s from W30's cross toolchain,
 # as GTK's disk ships them (the emulators of S06-S09 use them too)
 cp -L "$CXXLIB/libstdc++.so.6" "$CXXLIB/libgcc_s.so.1" "$OUT/lib/"
 cp "$STAGE$P/bin/glxinfo" "$STAGE$P/bin/glxgears" "$OUT/bin/"
-for so in "$OUT"/lib/libGL.so* "$OUT"/lib/libGLU.so* "$OUT"/lib/libgallium*.so* "$OUT/bin/glxinfo" "$OUT/bin/glxgears"; do
-  [ -f "$so" ] && [ ! -L "$so" ] && "$T-strip" --strip-unneeded "$so"; true
+for so in "$OUT"/lib/libGL*.so* "$OUT"/lib/libEGL.so* "$OUT"/lib/libgbm.so* "$OUT"/lib/libdrm.so* "$OUT"/lib/libxshmfence.so* \
+  "$OUT"/lib/libXxf86vm.so* "$OUT"/lib/libgallium-*.so "$OUT"/lib/gbm/*.so "$OUT"/lib/dri/*.so "$OUT/bin/glxinfo" "$OUT/bin/glxgears" "$OUT/bin/gltest"; do
+  [ -L "$so" ] || "$T-strip" --strip-unneeded "$so"
 done
-echo "mesa: $(du -csm "$OUT"/lib/libGL.so* "$OUT"/lib/libgallium*.so* 2> /dev/null | tail -1 | cut -f1) MiB of GL in $OUT/lib"
+echo "mesa: $(du -m "$OUT"/lib/libgallium-*.so | cut -f1) MiB with virgl, iris, crocus and llvmpipe (now make xorg, for a server with GLX)"

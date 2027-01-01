@@ -1,5 +1,5 @@
 .\" startx.1 - start the X Window System. Written for Burrow (user/x11/startx).
-.Dd December 30, 2026
+.Dd January 1, 2027
 .Dt STARTX 1
 .Os
 .Sh NAME
@@ -31,6 +31,17 @@ The lines
 and
 .Li XKBVARIANT=
 in it give X another one.
+On a graphics card of its own X draws with the card, and
+.Ic xrandr
+changes the screen's size.
+.Sh ENVIRONMENT
+.Bl -tag -width X_DRIVER
+.It Ev X_DRIVER
+.Li fbdev
+or
+.Li modesetting :
+how X reaches the screen, in place of its own choice.
+.El
 .Sh FILES
 .Bl -tag -width "/etc/vconsole.conf" -compact
 .It Pa ~/.xinitrc
@@ -49,6 +60,7 @@ echo 'exec dwm' >> ~/.xinitrc
 startx
 .Ed
 .Sh SEE ALSO
+.Xr dri 4 ,
 .Xr fb 4 ,
 .Xr input 4 ,
 .Xr etc 5 ,

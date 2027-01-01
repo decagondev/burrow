@@ -9,7 +9,16 @@ d=${1:-:0}
 if [ -x /opt/x11/bin/Xorg ]; then
 	x=/opt/x11/bin/Xorg
 	[ -u /usr/bin/Xorg ] && x=/usr/bin/Xorg
-	exec $x "$d" -nolisten tcp -noreset -retro vt1 -keeptty # -retro: X's root weave, as Xfbdev drew it
+	# W61-S05: the modesetting driver on a card of its own, fbdev on the
+	# firmware's framebuffer; X_DRIVER=fbdev or X_DRIVER=modesetting asks
+	layout=burrow
+	if [ -e /opt/emu/lib/libgbm.so.1 ] && [ -f /opt/x11/lib/xorg/modules/drivers/modesetting_drv.so ]; then
+		case "${X_DRIVER:-$(cat /sys/class/drm/card0/device/uevent 2> /dev/null)}" in
+		fbdev | '' | *simpledrm*) ;;
+		*) [ -e /sys/class/drm/renderD128 ] && layout=card || layout=plaincard ;;
+		esac
+	fi
+	exec $x "$d" -layout $layout -nolisten tcp -noreset -retro vt1 -keeptty # -retro: X's root weave, as Xfbdev drew it
 fi
 x=/opt/x11/bin/Xfbdev
 [ -u /usr/bin/Xfbdev ] && x=/usr/bin/Xfbdev

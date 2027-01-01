@@ -7,7 +7,7 @@ import socket
 import struct
 
 PIXELS = struct.pack('>BBBBHHHBBBxxx', 32, 24, 0, 1, 255, 255, 255, 0, 8, 16)   # R G B x
-RAW, DESKTOP_SIZE = 0, -223
+RAW, RICH_CURSOR, DESKTOP_SIZE = 0, -239, -223
 
 
 def read(s, n):
@@ -64,3 +64,29 @@ def shot(path, out):
     s.close()
     with open(out, 'wb') as f:
         f.write(b'P6\n%d %d\n255\n' % (w, h) + b''.join(rows))
+
+
+def cursor(path, out):
+    """The pointer's own picture, into the PPM out, black where it is clear;
+    an error when the card shows none (the screen has it drawn in)."""
+    s, w, h = connect(path)
+    s.sendall(b'\x00\x00\x00\x00' + PIXELS)
+    encodings(s, RAW, RICH_CURSOR)
+    s.sendall(struct.pack('>BBHHHH', 3, 0, 0, 0, w, h))
+    for _ in range(50):
+        if read(s, 1) != b'\x00':
+            raise SystemExit('vnc: an answer that is no picture')
+        for _ in range(struct.unpack('>xH', read(s, 3))[0]):
+            _, _, rw, rh, kind = struct.unpack('>HHHHi', read(s, 12))
+            px = read(s, rw * rh * 4)
+            if kind != RICH_CURSOR:
+                continue
+            mask, stride = read(s, (rw + 7) // 8 * rh), (rw + 7) // 8
+            with open(out, 'wb') as f:
+                f.write(b'P6\n%d %d\n255\n' % (rw, rh))
+                for i in range(rw * rh):
+                    seen = mask[i // rw * stride + i % rw // 8] >> (7 - i % rw % 8) & 1
+                    f.write(px[i * 4:i * 4 + 3] if seen else b'\0\0\0')
+            return sum(bin(b).count('1') for b in mask)
+        s.sendall(struct.pack('>BBHHHH', 3, 1, 0, 0, w, h))
+    raise SystemExit('vnc: the card shows no pointer of its own')

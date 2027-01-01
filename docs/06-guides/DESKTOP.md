@@ -61,7 +61,7 @@ dmenu lists every program in `$PATH` (`/opt/x11/bin:/bin`, set by `/opt/x11/x11.
 - **Screenshots:** Print saves the screen to `~/shots/<date>.png`; Shift+Print waits for a rectangle dragged with the mouse (Esc cancels). `xshot` does the same from a shell: `xshot file.png`, `xshot -w file.png` for the focused window, `xshot -s file.png` for a region, `xshot -c` to put the PNG on the clipboard instead of a file.
 - **Notifications:** with the GTK disk, `startx` runs the session under a D-Bus session bus (`dbus-run-session`), and `notify-send "title" "text"` shows a box at the top right through dunst, started on demand; a left click closes it, a right click closes them all, and `dunstctl` lists, closes and pauses them.
 - **The bar:** `slstatus` writes CPU, memory, the root's disk use, eth0's receive rate, the volume and the local date and time into dwm's bar once a second (the default xinitrc starts it; a `~/.xinitrc` of your own should run `slstatus &` before `dwm`).
-- **Screen and keys:** `xset r rate 300 40` sets the keyboard's repeat delay and rate, `xset q` shows them; `xrandr` reports the screen's one mode (Xorg's fbdev driver cannot change it: the mode is set at boot, `VIDEO=`).
+- **Screen and keys:** `xset r rate 300 40` sets the keyboard's repeat delay and rate, `xset q` shows them; `xrandr` lists the screen's modes. On a graphics card of its own ("On a graphics card" below) `xrandr --output Virtual-1 --mode 1280x720` changes it while programs run; on the firmware's framebuffer there is one mode, set at boot (`VIDEO=`).
 - **Locking:** Alt+Shift+L runs `slock`: the screen goes black, turns blue as you type and red after a wrong password; your login password opens it. On an ext2 root `/usr/bin/slock` is set-user-id root to read `/etc/shadow`, then drops to `nobody`; a root made before W50, or the FAT home of `make run-desktop`, has no such copy and cannot check passwords.
 - **What is running:** `btop` (on DEVDATA, W51) shows the CPUs, memory, disks and processes in st, or on the screen console with `btop -t`; select a process with the arrow keys and press `k` and Enter to kill it. `burrowfetch` sums up the machine.
 
@@ -85,11 +85,23 @@ Since W32-S01 the server is **Xorg 21.1** with `xf86-video-fbdev` on `/dev/fb0` 
 
 What that adds over TinyX: **XKB** (the `us` layout with evdev's keycodes; `setxkbmap` is not built yet) and **XInput 2** (`user/x11/xi2test` lists the devices and takes keys and clicks through it), which GTK and Qt's xcb platform use. What Burrow gives Xorg for it: `/sys/class/graphics/fb0` on the platform bus (fbdevhw opens only a framebuffer that is not PCI's; `kernel/cmd/kernel/sysfs.go` is the whole of `/sys`), event devices that take writes (BUG-0095), and evdev's rules for the core keyboard from the start (BUG-0094).
 
+### On a graphics card (W61)
+
+`/opt/x11/bin/X` chooses. Where `/dev/dri/card0` is more than the firmware's framebuffer and the EMUDATA disk is there (Mesa is on it), Xorg uses its `modesetting` driver:
+
+| The card | The driver | OpenGL |
+|---|---|---|
+| the firmware's framebuffer (`simpledrm`) | `fbdev`, as before | Mesa with the CPU |
+| one that only shows (QEMU's `virtio-vga`) | `modesetting`, X draws by itself | Mesa with the CPU |
+| one that draws (`virtio-vga-gl`) | `modesetting` with glamor: X draws with the card too | the card, through DRI3; windows are shown by flipping, at the screen's rate |
+
+On a card the pointer is the card's own, and `xrandr` changes the size while programs run; dwm follows. Burrow has no udev, so X hears of a window that QEMU's user drags to another size only when something asks: run `xrandr --output Virtual-1 --auto`. `X_DRIVER=fbdev startx` or `X_DRIVER=modesetting startx` decides by hand. `glxinfo -B` says what draws; `/tmp/Xorg.0.log` says what X chose. Programs in a container draw with the CPU for now (W61-S10).
+
 What is still off:
 
-- **No GLX or Xvideo.** MIT-SHM works since W18 (SysV shared memory): Doom draws through it at about three quarters of its fbdev frame rate; programs that do not use it send images through the socket, as before: Doom gets about a third of its fbdev frame rate in a window (`make x11-bench`), still above its 35 tics a second.
+- **No Xvideo.** MIT-SHM works since W18 (SysV shared memory): Doom draws through it at about three quarters of its fbdev frame rate; programs that do not use it send images through the socket, as before: Doom gets about a third of its fbdev frame rate in a window (`make x11-bench`), still above its 35 tics a second.
 - **No XINERAMA.** dmenu says so on start and carries on; one screen is all there is.
-- **One display, one screen** at 1024x768x24, no resizing (RandR) and no display manager; clients connect over the Unix socket `/tmp/.X11-unix/X0` (Burrow has no TCP until W17).
+- **One display, one screen**, and no display manager; clients connect over the Unix socket `/tmp/.X11-unix/X0` (Burrow has no TCP until W17).
 - **Fonts:** the core font `fixed` (and the cursor font), plus DejaVu and, since W56, Noto through Xft and fontconfig for st, dmenu and dwm's bar ("Fonts and languages" below).
 - **Input:** under Xorg, the event devices (the keyboard's keymap from XKB); under TinyX, the US keymap read from the console with `KDGKBENT` and the pointer through `/dev/input/mice` (the PS/2 mouse, and since W22 QEMU's tablet as moves; see below).
 
