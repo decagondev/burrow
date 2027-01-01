@@ -47,6 +47,7 @@ Linux numbers stop well below 0x1000, so nucleus-private calls live at `0x1000-0
 | 0x1038 | `nu_uthread_cpu` | tid | the CPU index the thread last ran on (for a thread waiting on Go, the CPU whose gate it entered), or -ESRCH for no thread; `getcpu` | W44 |
 | 0x1039 | `nu_klog_read` | off, buf, len | copies up to len bytes of the nucleus's kept lines (`nucleus/nulog.c`: every byte kprintf wrote, up to 32 KiB) from offset off into buf; the count, 0 at the end. For the Go kernel's `/var/log/boot.log` (`kernel/arch/amd64/klogread.go`) | W51 |
 | 0x103A | `nu_as_quickfill` | as, share_pa, log_pa | 0; from now on the nucleus fills first touches of the ranges in the share by itself (below); `-EEXIST` if the space has a share, `-EINVAL` for a frame not aligned; ktests `quickfill_*` | W55 |
+| 0x103B | `nu_syscall_kick` | | 0; the thread waiting in `nu_syscall_wait` (or the next one that will) comes back at once with no request. With one CPU Go's dispatcher waits with the only P, and a driver thread an interrupt woke needs it (`kernel/handoff`, BUG-0347) | W61 |
 | 0x102D | `nu_syscall_reply_wait` | tid, result, buf, max | as `nu_syscall_reply` then `nu_syscall_wait` in one crossing (a reply to a thread killed meanwhile is dropped); for the dispatcher after it answered a request itself | W25 |
 
 **The share of `nu_as_quickfill`** (W55-S02, `nucleus/quickfill.h`, `kernel/proc/quickshare.go`, ADR-0020): two frames Go allocates and frees, after `nu_as_destroy`.

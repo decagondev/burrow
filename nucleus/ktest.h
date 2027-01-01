@@ -71,6 +71,8 @@ int kt_bug0061_reserve_scales(void);
 int kt_bug0059_wake_runs_at_next_tick(void);
 int kt_bug0059_woken_never_starve(void);
 int kt_bug0273_boost_is_one_slice(void);   /* ktest_boost.c */
+int kt_bug0346_short_naps(void);           /* ktest_naps.c */
+int kt_bug0347_kick(void);
 int kt_bug0027_fault_in_present(void);
 int kt_pat_wc_mapping(void);          /* W21-S04 */
 int kt_screen_gop_text(void);         /* W26-S04 */

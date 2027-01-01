@@ -930,6 +930,23 @@ flowchart LR
 
 ## Closed
 
+### BUG-0347: on one CPU a driver an interrupt woke waited up to 12 ms for its turn (fixed)
+- Found: 2027-01-01, W61-S07: Mesa's pictures on a real Intel chip came 500 a second at every size up to 2048x2048, as if each waited for a clock.
+- Severity: major on one CPU: every interrupt (disk, network, sound, graphics) that arrives while nothing else runs.
+- Root cause: the rest of BUG-0340. The dispatcher waits for system calls with its P in hand, to save 3 us a call. With one CPU there is no other P, so the thread the interrupt woke (10 us later) had none to run on, and Go only notices when `sysmon` looks: 1 to 2 ms here, 12 ms on a host. The chip, the nucleus and the interrupt were all on time.
+- Fix: `handoff.Keep` marks such a wait, and whoever comes back from `handoff.Syscall6` meanwhile kicks the dispatcher out of it (`nu_syscall_kick`); it then waits again without the P. A system call costs what it did (`syslat`: 4 us).
+- Measured, 512x512 pictures a second on one CPU: 541 before BUG-0346's fix, 726 after it, 4092 after both.
+- Regression: `TestBUG0347WhoComesBackGetsTheOnlyP` (host), ktest `bug0347_kick`, and `make real-gpu-smoke`'s rate on one CPU.
+- Lesson: a rate that does not change with the size of the work is a wait. And look for it from outside: the host's trace showed the interrupt on time when every clock inside said late.
+
+### BUG-0346: a nap of 3 us took up to 2 ms (fixed)
+- Found: 2027-01-01, W61-S07, with BUG-0347.
+- Severity: minor on several CPUs, more on one.
+- Root cause: before it takes work another thread was just given, Go's scheduler sleeps for 3 us with a P in hand. Our `nanosleep` ends at a tick, one or two of them later. Go's own source says not to do this where timers are that coarse, and knows only other systems by name.
+- Fix: `sys_nanosleep` spends up to 15 us awake, after a yield (`nucleus/shim_thread.c`).
+- Regression: ktest `bug0346_short_naps` (100 naps in under 20 ms; they took over 100).
+- Lesson: rounding a sleep up is right by POSIX and wrong for a caller that holds something.
+
 ### BUG-0345: a PC with two HD Audio controllers was silent when the first had nothing on it
 - Found: 2026-12-31, while planning W61, reading W36's note on the ThinkCentre E73 (`hdaudio: no codec`) beside Haswell's list of devices. The E73 itself has not been heard yet.
 - Severity: major on such a PC: no sound at all.

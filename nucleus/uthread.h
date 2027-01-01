@@ -35,6 +35,7 @@ long uthread_create(uint64_t as, uint64_t rip, uint64_t rsp, uint64_t fs);
 long uthread_kill(uint64_t tid);
 long uthread_set_fs(uint64_t tid, uint64_t fs);
 long uthread_wait(uint64_t *buf, uint64_t max);     /* Go's dispatcher */
+long uthread_wait_kick(void);                       /* ...comes back with none */
 long uthread_reply(uint64_t tid, long result);
 
 /* uregs.c: registers of a thread whose request Go holds; fork; execve; stops. */

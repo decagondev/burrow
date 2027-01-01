@@ -3,6 +3,8 @@
 #include "shim.h"
 #include "sched.h"
 #include "futex.h"
+#include "time.h"
+#include "cpu.h"
 #include "trap.h"
 #include "gdt.h"
 #include "errno.h"
@@ -64,9 +66,18 @@ long sys_futex(struct syscall_frame *f) {
 
 long sys_sched_yield(struct syscall_frame *f) { (void)f; thread_yield(); return 0; }
 
+/* BUG-0346: the Go runtime naps for 3 us, its P in hand, before it takes
+ * work another thread was just given. A sleep here ends at a tick, 1 to 2 ms
+ * later, and whoever needs a P waits for it: so naps this short are spent
+ * awake, after everyone ready had a turn. */
+#define SHORT_NAP_NS 15000u
+
 long sys_nanosleep(struct syscall_frame *f) {
     int64_t ns = timespec_ns((const int64_t *)SYSARG0(f));
     if (ns < 0) return -EINVAL;
-    thread_sleep_ns((uint64_t)ns);
+    if (ns > SHORT_NAP_NS) { thread_sleep_ns((uint64_t)ns); return 0; }
+    uint64_t end = time_monotonic_ns() + (uint64_t)ns;
+    thread_yield();
+    while (time_monotonic_ns() < end) cpu_pause();
     return 0;
 }

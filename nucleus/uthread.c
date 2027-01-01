@@ -30,6 +30,7 @@ static struct lat_stats g_lat;                 /* W25-S01: the traced call's ste
 static uint64_t g_lat_go[LAT_GO_CALLS];
 static struct thread *g_head, *g_tail;      /* QUEUED requests, oldest first */
 static struct thread *g_waiter;             /* the dispatcher, blocked in uthread_wait */
+static int g_wait_kicked;                   /* ...which is to come back (BUG-0347) */
 
 static int user_addr(uint64_t a) { return a < USER_VA_TOP; }
 
@@ -192,16 +193,27 @@ void uthread_return_to_user(struct trap_frame *f) {
     }                                             /* Go changes them with nu_uthread_regs */
 }
 
+/* BUG-0347: the waiting dispatcher, or the next one to wait, comes back with
+ * no request: another thread of Go's needs the P it kept. */
+long uthread_wait_kick(void) {
+    uint64_t fl = spin_lock_irqsave(&g_lock);
+    g_wait_kicked = 1;
+    if (g_waiter) { thread_wake(g_waiter); g_waiter = 0; }
+    spin_unlock_irqrestore(&g_lock, fl);
+    return 0;
+}
+
 long uthread_wait(uint64_t *buf, uint64_t max) {
     struct thread *me = thread_current();
     uint64_t fl = spin_lock_irqsave(&g_lock);
-    while (!g_head) {
+    while (!g_head && !g_wait_kicked) {
         if (g_waiter && g_waiter != me) { spin_unlock_irqrestore(&g_lock, fl); return -EBUSY; }
         g_waiter = me;
         thread_block_unlock(0, &g_lock);
         spin_lock_irqsave(&g_lock);
     }
     if (g_waiter == me) g_waiter = 0;
+    g_wait_kicked = 0;
     long n = 0;
     while (g_head && (uint64_t)n < max) {
         struct thread *t = g_head;

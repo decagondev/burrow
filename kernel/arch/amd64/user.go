@@ -39,6 +39,7 @@ const (
 	nrUThreadIntr   = 0x1028
 
 	nrSyscallReplyWait = 0x102D // W25-S03
+	nrSyscallKick      = 0x103B // BUG-0347
 )
 
 // Nucleus is the real proc.Nucleus.
@@ -197,12 +198,27 @@ func waitForRequests(nr uintptr, a ...uintptr) (uintptr, error) {
 	}
 	var args [6]uintptr
 	copy(args[:], a)
-	r, _, errno := syscall.Syscall6(nr, args[0], args[1], args[2], args[3], args[4], args[5])
-	if errno != 0 {
+	if !onlyP {
+		r, _, errno := syscall.Syscall6(nr, args[0], args[1], args[2], args[3], args[4], args[5])
+		if errno != 0 {
+			return 0, errno
+		}
+		return r, nil
+	}
+	r, errno := handoff.Keep(nr, args[0], args[1], args[2], args[3], args[4], args[5])
+	switch {
+	case errno != 0:
 		return 0, errno
+	case r == 0: // BUG-0347: somebody needs the P
+		return blocking(nrSyscallWait, a[len(a)-2:]...)
 	}
 	return r, nil
 }
+
+// onlyP: whoever keeps a P in the nucleus keeps it from everyone.
+var onlyP = runtime.GOMAXPROCS(0) == 1
+
+func init() { handoff.Kick[0] = nrSyscallKick }
 
 // Wait copies requests straight into reqs (proc.Request is the nucleus's
 // 64-byte layout: tid, nr, args[6]).

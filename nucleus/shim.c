@@ -173,6 +173,7 @@ static long nu_uthread_create(struct syscall_frame *f) {
     return uthread_create(SYSARG0(f), SYSARG1(f), SYSARG2(f), SYSARG3(f));
 }
 static long nu_syscall_wait(struct syscall_frame *f)   { return uthread_wait((uint64_t *)SYSARG0(f), SYSARG1(f)); }
+static long nu_syscall_kick(struct syscall_frame *f)   { (void)f; return uthread_wait_kick(); }
 static long nu_syscall_reply(struct syscall_frame *f)  { return uthread_reply(SYSARG0(f), (long)SYSARG1(f)); }
 /* nu_klog_read (W51-S03): up to arg2 bytes of the nucleus's kept lines from
  * offset arg0 into arg1; the count (0 at the end). */
@@ -277,6 +278,7 @@ static const sys_fn g_nu_table[] = {
     [NU_lattrace - NU_BASE] = nu_lattrace,
     [NU_vdso - NU_BASE] = nu_vdso,
     [NU_syscall_reply_wait - NU_BASE] = nu_syscall_reply_wait,
+    [NU_syscall_kick - NU_BASE] = nu_syscall_kick,
 };
 
 long nu_syscall_dispatch(struct syscall_frame *f) {

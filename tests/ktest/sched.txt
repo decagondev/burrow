@@ -15,3 +15,5 @@ bug0053_kprint_guard_waits
 bug0059_wake_runs_at_next_tick
 bug0059_woken_never_starve
 bug0273_boost_is_one_slice
+bug0346_short_naps
+bug0347_kick

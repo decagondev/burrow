@@ -57,3 +57,44 @@ func TestSyscall6ReturnsTheErrno(t *testing.T) {
 		t.Errorf("close(-1): %v, want EBADF", errno)
 	}
 }
+
+// comesBack is the middle one of how late a goroutine is that waits in
+// Syscall6 for wait while another keeps the only P in a call, made by keep,
+// that only a wake-up of word ends.
+func comesBack(word *uint32, wait time.Duration, keep func()) time.Duration {
+	var late []time.Duration
+	for range rounds {
+		for t := time.Now(); time.Since(t) < backOff; {
+		}
+		ran := make(chan time.Duration, 1)
+		go func() {
+			ts := syscall.NsecToTimespec(int64(wait))
+			start := time.Now()
+			Syscall6(syscall.SYS_NANOSLEEP, uintptr(unsafe.Pointer(&ts)), 0, 0, 0, 0, 0)
+			ran <- time.Since(start) - wait
+		}()
+		runtime.Gosched() // it waits now
+		keep()
+		late = append(late, <-ran)
+	}
+	slices.Sort(late)
+	return late[len(late)/2]
+}
+
+// TestBUG0347WhoComesBackGetsTheOnlyP: the keeper leaves for it.
+func TestBUG0347WhoComesBackGetsTheOnlyP(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	const futexWait, futexWake = 0, 1
+	word := new(uint32)
+	most := syscall.NsecToTimespec(int64(callTime))
+	at, ts := uintptr(unsafe.Pointer(word)), uintptr(unsafe.Pointer(&most))
+	old := comesBack(word, 5*time.Millisecond, func() { syscall.Syscall6(syscall.SYS_FUTEX, at, futexWait, 0, ts, 0, 0) })
+	Kick = [4]uintptr{syscall.SYS_FUTEX, at, futexWake, 1}
+	got := comesBack(word, 5*time.Millisecond, func() { Keep(syscall.SYS_FUTEX, at, futexWait, 0, ts, 0, 0) })
+	runtime.KeepAlive(word)
+	runtime.KeepAlive(&most)
+	t.Logf("with syscall.Syscall6 %v late, with Keep %v", old, got)
+	if got > limit/2 {
+		t.Errorf("%v late, want under %v (syscall.Syscall6: %v)", got, limit/2, old)
+	}
+}

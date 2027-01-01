@@ -21,4 +21,6 @@
 [ktest] bug0059_wake_runs_at_next_tick ok
 [ktest] bug0059_woken_never_starve ok
 [ktest] bug0273_boost_is_one_slice ok
+[ktest] bug0346_short_naps ok
+[ktest] bug0347_kick ok
 BURROW:KTEST:OK
