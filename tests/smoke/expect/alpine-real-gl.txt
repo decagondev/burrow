@@ -1,0 +1,9 @@
+# Ordered markers for make real-browser-smoke (W61-S10,
+# tests/smoke/keys/alpine-real-gl.keys). Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: headless closed 0
+alpine: headless closed again 0
+alpine: session done
+burrow> poweroff

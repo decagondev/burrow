@@ -1,0 +1,13 @@
+# Ordered markers for make browser-gl-smoke (W61-S10,
+# tests/smoke/keys/alpine-gl.keys, tests/smoke/alpine-gl-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: gl done
+alpine: the card drew
+alpine: firefox closed 0
+alpine: gl done again
+alpine: firefox closed again 0
+alpine: session done
+burrow> poweroff

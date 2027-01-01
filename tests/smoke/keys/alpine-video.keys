@@ -4,8 +4,9 @@
 # dwm (tests/smoke/alpine-video-session.sh, its lines on /dev/tty1). When
 # the page asks for it, s and w are pressed, and Firefox's own dialog is
 # answered: its list opened and the choice made with the arrow keys (the
-# windows come first, the entire screen last), then Allow by its key, or by
-# a click where it is once the preview has come. Then dwm quits and Burrow
+# windows come first, the entire screen last), then Allow by its key. Each
+# step waits for what the one before it shows (W61-S10: Firefox, busy with
+# the call, once took longer than the seconds given here). Then dwm quits and Burrow
 # powers off.
 wait login:
 type burrow
@@ -27,22 +28,17 @@ screendump build/screen-alpine-video.ppm
 wait alpine: press s
 # echocheck: off (typed into X)
 key s
-sleep 5
+waitpixel 535 229 #9ac1f1
 abs 405 162
 sleep 1
 click left
-sleep 2
+waitpixel 580 285 #ffffff
 key down 3
-sleep 1
+waitpixel 560 273 #3584e4
 key ret
-sleep 10
+waitpixel 535 561 #3584e4
 screendump build/screen-alpine-video-ask.ppm
-key alt-a
-sleep 2
-abs 545 561
-sleep 1
-click left
-wait alpine: showing the screen
+keyuntil alt-a text alpine: showing the screen
 sleep 6
 screendump build/screen-alpine-video-screen.ppm
 wait alpine: press w
@@ -50,22 +46,17 @@ sleep 5
 abs 300 600
 sleep 1
 key w
-sleep 5
+waitpixel 535 229 #9ac1f1
 abs 405 162
 sleep 1
 click left
-sleep 2
+waitpixel 580 285 #ffffff
 key down 1
-sleep 1
+waitpixel 560 226 #3584e4
 key ret
-sleep 10
+waitpixel 535 427 #3584e4
 screendump build/screen-alpine-video-askw.ppm
-key alt-a
-sleep 2
-abs 545 561
-sleep 1
-click left
-wait alpine: showing the window
+keyuntil alt-a text alpine: showing the window
 sleep 6
 screendump build/screen-alpine-video-window.ppm
 wait alpine: video done

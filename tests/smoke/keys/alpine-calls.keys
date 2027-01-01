@@ -4,7 +4,8 @@
 # (tests/smoke/alpine-calls-session.sh, its lines on /dev/tty1). dmenu
 # starts the chat page as a program; a message is written and answered;
 # the headset is plugged in and F9 takes the call; F8 shows the screen,
-# chosen in Firefox's own dialog; the headset is pulled out and F2 pressed
+# chosen in Firefox's own dialog, whose steps wait for what it shows
+# (BUG-0348); the headset is pulled out and F2 pressed
 # for the page to look whether the call goes on. Then dwm quits and Burrow
 # powers off.
 wait login:
@@ -47,24 +48,17 @@ screendump build/screen-alpine-calls-call.ppm
 wait alpine: press F8
 sleep 2
 key f8
-sleep 5
-screendump build/screen-alpine-calls-ask.ppm
+waitpixel 535 189 #9ac1f1
 abs 405 122
 sleep 1
 click left
-sleep 2
-screendump build/screen-alpine-calls-ask2.ppm
+waitpixel 580 240 #ffffff
 key down 3
-sleep 1
+waitpixel 560 233 #3584e4
 key ret
-sleep 10
-screendump build/screen-alpine-calls-ask3.ppm
-key alt-a
-sleep 2
-abs 545 517
-sleep 1
-click left
-wait alpine: showing the screen
+waitpixel 535 521 #3584e4
+screendump build/screen-alpine-calls-ask.ppm
+keyuntil alt-a text alpine: showing the screen
 sleep 6
 screendump build/screen-alpine-calls-shown.ppm
 abs 300 600

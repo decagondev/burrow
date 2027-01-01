@@ -38,6 +38,14 @@ Otherwise it has no screen.
 Every other screen: the one the firmware set, in its one size.
 .El
 .Ss Who may do what
+The render node is for the group
+.Li render ,
+the card itself for
+.Li video .
+A container of
+.Xr burrow-apk 1
+has the same cards.
+.Pp
 The first program to open a card is its master.
 Only the master changes what is on the screens; others get
 .Er EACCES .
@@ -108,6 +116,7 @@ The card has no such mode or format, or the picture is larger than its
 buffer.
 .El
 .Sh SEE ALSO
+.Xr burrow-apk 1 ,
 .Xr drmtest 1 ,
 .Xr mmap 2 ,
 .Xr poll 2 ,

@@ -1,5 +1,5 @@
 .\" burrow-apk.1 - written for Burrow.
-.Dd December 30, 2026
+.Dd January 1, 2027
 .Dt BURROW-APK 1
 .Os
 .Sh NAME
@@ -26,7 +26,7 @@ Alpine is a system with many thousand programs, such as Firefox, LibreOffice and
 GIMP.
 .Nm
 keeps one in a container of yours, where its programs run as you, with your
-files, screen, sound and webcam.
+files, screen, graphics card, sound and webcam.
 Its libraries never mix with Burrow's.
 A microphone or a webcam may be plugged in at any time; you must be in the
 group
@@ -34,6 +34,11 @@ group
 or
 .Li camera
 to use it.
+To draw with the graphics card takes the group
+.Li render ;
+where there is no driver for the card, or you are not in it, the processor
+draws
+.Pq Xr dri 4 .
 .Bl -tag -width Ds
 .It Cm create
 Fetch Alpine and make the container.
@@ -108,7 +113,12 @@ burrow-apk add firefox-esr font-dejavu dbus
 burrow-apk run firefox-esr
 burrow-apk webapp slack https://app.slack.com/client
 .Ed
+.Pp
+Firefox, drawing with the processor though there is a card:
+.Pp
+.Dl burrow-apk run env LIBGL_ALWAYS_SOFTWARE=1 firefox-esr
 .Sh SEE ALSO
+.Xr dri 4 ,
 .Xr containers 7
 .Sh HISTORY
 In Burrow since W52.

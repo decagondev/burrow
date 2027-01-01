@@ -28,7 +28,9 @@
 # starts it itself, over /dev/dsp (W60-S04). A webcam may be plugged in at
 # any time, so the container has all of /dev at /run/burrow-dev and names
 # for the cameras that lead there (W60-S07); who may open one is decided by
-# the camera group, as outside.
+# the camera group, as outside. Graphics
+# cards are there the same way: who may draw with one is in the group render
+# (W61-S10).
 # Docs: docs/04-plan/waves/WAVE-52-alpine-containers.md (S03).
 set -u
 die() { echo "burrow-apk: $*" >&2; exit 1; }
@@ -51,15 +53,17 @@ quiet() {
 
 running() {
 	ours || die "no container $NAME: burrow-apk create first"
-	[ "$(podman inspect -f '{{.State.Running}}' "$NAME")" = true ] || { quiet "start $NAME" podman start "$NAME"; cameras; }
+	[ "$(podman inspect -f '{{.State.Running}}' "$NAME")" = true ] || { quiet "start $NAME" podman start "$NAME"; devices; }
 }
 
-# cameras: /dev/video0 to 3 lead to Burrow's, there or not; the container's
-# /dev is made anew at each start. One made before W60-S07 has none
-cameras() {
+# devices: /dev/video0 to 3 and /dev/dri, the graphics cards (W61-S10), lead
+# to Burrow's, there or not; the container's /dev is made anew at each start.
+# One made before W60-S07 has none
+devices() {
 	podman exec -u 0 "$NAME" sh -c '[ -d /run/burrow-dev ] || exit 0
-		for i in 0 1 2 3; do ln -sf /run/burrow-dev/video$i /dev/video$i; done' ||
-		echo "burrow-apk: no camera in $NAME" >&2
+		for i in 0 1 2 3; do ln -sf /run/burrow-dev/video$i /dev/video$i; done
+		ln -sfn /run/burrow-dev/dri /dev/dri' ||
+		echo "burrow-apk: no camera and no graphics card in $NAME" >&2
 }
 
 create() {
@@ -76,12 +80,12 @@ create() {
 	# and off, whenever that is, so the container sees all of /run, read-only
 	set -- "$@" -v /run:/run/host:ro -e CUPS_SERVER=/run/host/cups/cups.sock
 	set -- "$@" -v /dev:/run/burrow-dev:dev # podman's default is nodev
-	# the user's groups, so that audio's microphone and camera's
-	# cameras work inside too (W60-S04)
+	# the user's groups, so that audio's microphone, camera's cameras and
+	# render's graphics card work inside too (W60-S04, W61-S10)
 	set -- "$@" --group-add keep-groups
 	quiet "create $NAME" podman create "$@" "$IMAGE" sleep infinity
 	quiet "start $NAME" podman start "$NAME"
-	cameras
+	devices
 	printf '%s\n' $REPOS | quiet "repositories" podman exec -i -u 0 "$NAME" sh -c 'cat > /etc/apk/repositories' || exit 1
 	# libpulse need not fork to start a PulseAudio: run does (W53-S06, W60-S04)
 	printf 'autospawn = no\n' | quiet "client.conf" podman exec -i -u 0 "$NAME" sh -c \

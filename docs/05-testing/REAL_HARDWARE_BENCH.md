@@ -39,6 +39,7 @@ It refuses when:
 |---|---|---|
 | `real-sound-smoke` | `sound` | the PC's speaker plays 1000 Hz, then 1600 Hz, then 1000 Hz at volume 0, and its own microphone hears the first two and not the third. Six seconds, aloud, at half volume |
 | `real-gpu-smoke` | `gpu` | the chip's two engines write a number that comes by interrupt, take turns between contexts, drop stray writes, and are reset alone after nonsense or a loop without end, while the work behind goes on. The console's `gputest`, twice. Then, where `make sdl mesa busybox` was made, Mesa's iris on it on four CPUs and on one (S07): a picture beside the CPU's, two programs at once, over 1200 pictures of 512x512 a second |
+| `real-browser-smoke` | `gpu` | Firefox from Alpine, in its container, draws a WebGL page with the chip: the picture read back right, 164 a second against 44 by the processor (S10). Firefox has no window there, as the chip has no screen |
 | `gl-tests` | `gpu` | 62,961 of Khronos' tests for OpenGL ES 2 and 3 end as they do under Linux on a UHD 630 (`tests/gl/*.txt.gz`; `make gl-cts` first). On another chip, make that list anew under its own Linux |
 
 The first run (2027-01-01, a laptop's ALC3266): 1000 Hz measured 5321 while it played and 3.6 muted; 1600 Hz measured 6042, and 9.9 while the other note played.

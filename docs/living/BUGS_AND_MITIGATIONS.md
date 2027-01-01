@@ -930,6 +930,14 @@ flowchart LR
 
 ## Closed
 
+### BUG-0348: video-call-smoke answered Firefox's share dialog before it was there (fixed)
+- Found: 2027-01-01, W61-S10, one run in nine while measuring a call's CPU time: `alpine: showing the window` never came.
+- Severity: minor; the test, not Burrow.
+- Root cause: `alpine-video.keys` gave each step of the dialog a fixed second or two. With the call running the guest is 90 % busy, and Firefox once took longer: a key went to a list that was not open yet.
+- Fix: each step waits for the pixels the one before it draws (`waitpixel`: the dialog, its open list, the chosen row, the Allow button lit), and Alt+A is pressed until the page says it is shared (`keyuntil`).
+- Regression: the test itself, seven times in a row.
+- Lesson: on a busy machine a sleep in a test is a guess. Wait for what a person would look for.
+
 ### BUG-0347: on one CPU a driver an interrupt woke waited up to 12 ms for its turn (fixed)
 - Found: 2027-01-01, W61-S07: Mesa's pictures on a real Intel chip came 500 a second at every size up to 2048x2048, as if each waited for a clock.
 - Severity: major on one CPU: every interrupt (disk, network, sound, graphics) that arrives while nothing else runs.

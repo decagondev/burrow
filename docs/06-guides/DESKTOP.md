@@ -93,9 +93,9 @@ What that adds over TinyX: **XKB** (the `us` layout with evdev's keycodes; `setx
 |---|---|---|
 | the firmware's framebuffer (`simpledrm`) | `fbdev`, as before | Mesa with the CPU |
 | one that only shows (QEMU's `virtio-vga`) | `modesetting`, X draws by itself | Mesa with the CPU |
-| one that draws (`virtio-vga-gl`) | `modesetting` with glamor: X draws with the card too | the card, through DRI3; windows are shown by flipping, at the screen's rate |
+| one that draws (`virtio-vga-gl`; an Intel chip with the console on its screen, not seen on a real one yet) | `modesetting` with glamor: X draws with the card too | the card, through DRI3; windows are shown by flipping, at the screen's rate |
 
-On a card the pointer is the card's own, and `xrandr` changes the size while programs run; dwm follows. Burrow has no udev, so X hears of a window that QEMU's user drags to another size only when something asks: run `xrandr --output Virtual-1 --auto`. `X_DRIVER=fbdev startx` or `X_DRIVER=modesetting startx` decides by hand. `glxinfo -B` says what draws; `/tmp/Xorg.0.log` says what X chose. Programs in a container draw with the CPU for now (W61-S10).
+On a card the pointer is the card's own, and `xrandr` changes the size while programs run; dwm follows. Burrow has no udev, so X hears of a window that QEMU's user drags to another size only when something asks: run `xrandr --output Virtual-1 --auto`. `X_DRIVER=fbdev startx` or `X_DRIVER=modesetting startx` decides by hand. `glxinfo -B` says what draws; `/tmp/Xorg.0.log` says what X chose. Programs in a container draw with the card too ([GRAPHICS.md](GRAPHICS.md), which also says what to do when a picture is wrong).
 
 What is still off:
 

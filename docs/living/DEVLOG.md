@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S10: Firefox draws with the card
+Did:       the cards in `burrow-apk`'s containers; WebGL in Firefox through virtio-gpu (`make browser-gl-smoke`) and through the real Intel chip (`real-browser-smoke`), four times as fast as the processor. A guide, GRAPHICS.md.
+Surprise:  the card does nothing for scrolling or for a video call. And the call's test, run nine times to measure that, failed once: its keys waited seconds, not for what the dialog showed.
+Learned:   a page that reads its picture back proves who drew it; a renderer's name does not. Measure what one hopes for as well as what one knows, and write down the noes.
+Next:      W61-S11, M61.
+Links:     BUG-0348, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S09: the screen on Intel, on paper
 Did:       `drivers/i915/display`: the firmware's mode taken over, pages flipped at the screen's beat, the monitor read, its sound. `/dev/dsp1` is the monitor. kargs `off=`.
 Surprise:  how little is left of a display driver once the firmware's mode is kept: eight registers for a picture. The sound took more: the order two drivers start in, and a codec that is not on the bus until the graphics chip wakes it.

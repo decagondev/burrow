@@ -1,6 +1,6 @@
 # Games and emulators on Burrow
 
-Burrow runs SDL2 programs the way Linux does: in an X window under dwm, or full-screen on the console through `/dev/fb0` and `/dev/input`, with sound through OSS's `/dev/dsp`, game pads through evdev and `/dev/input/jsN`, and OpenGL in software through Mesa's llvmpipe. On top of that W40 ported two games and four emulators. This guide is for whoever plays them or adds a game. The wave is [WAVE-40](../04-plan/waves/WAVE-40-sdl-emulators.md), the design [ADR-0018](../03-decisions/ADR-0018-emulators.md) and ARCHITECTURE.md §7.25. Porting another SDL program is PORTING.md's SDL section.
+Burrow runs SDL2 programs the way Linux does: in an X window under dwm, or full-screen on the console through `/dev/fb0` and `/dev/input`, with sound through OSS's `/dev/dsp`, game pads through evdev and `/dev/input/jsN`, and OpenGL through Mesa, by the graphics card where there is a driver ([GRAPHICS.md](GRAPHICS.md)) and by the processor elsewhere. On top of that W40 ported two games and four emulators. This guide is for whoever plays them or adds a game. The wave is [WAVE-40](../04-plan/waves/WAVE-40-sdl-emulators.md), the design [ADR-0018](../03-decisions/ADR-0018-emulators.md) and ARCHITECTURE.md §7.25. Porting another SDL program is PORTING.md's SDL section.
 
 ## 1. What is where
 

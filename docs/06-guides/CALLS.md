@@ -56,7 +56,7 @@ When the page offers to share the screen, Firefox asks which window, or the enti
 
 ## What to expect
 
-There is no graphics driver that codes video, so the processor does it all.
+There is no graphics driver that codes video, so the processor does it all. A graphics card Burrow can draw with makes a call no lighter ([GRAPHICS.md](GRAPHICS.md)).
 
 Measured with a 640x480 webcam in one call with one other end, on the project's test machine (a laptop, Burrow in QEMU with KVM):
 

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- gl.html - make browser-gl-smoke's page (W61-S10), served by
+     tests/smoke/chat-server.py; gl.js does the work. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gl starting</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; background: #ffffff; }
+  header { height: 60px; line-height: 60px; padding-left: 10px; background: #4b2a15; color: #fff; }
+  canvas, video { width: 900px; height: 450px; display: block; background: #000; }
+  #long { display: none; }
+  #long p { height: 120px; margin: 0; background: linear-gradient(90deg, #fff, #9cf); box-shadow: 0 0 20px #0006 inset; }
+</style>
+</head>
+<body>
+<header id="state">starting</header>
+<canvas id="gl" width="900" height="450"></canvas>
+<video id="video" hidden muted loop></video>
+<div id="long"></div>
+<div id="log"></div>
+<script src="report.js"></script>
+<script src="gl.js"></script>
+</body>
+</html>

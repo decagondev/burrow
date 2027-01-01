@@ -7,6 +7,7 @@ flowchart LR
     U["burrow (uid 1000)"] -->|burrow-apk run| C["container 'alpine'<br/>Alpine 3.25, keep-id: uid 1000 inside"]
     C -->|"X socket, MIT-SHM (host IPC)"| X["Burrow's Xorg + dwm"]
     C -->|"/dev/dsp, /dev/mixer"| S["Burrow's OSS"]
+    C -->|"/dev/dri (W61)"| G["Burrow's graphics cards"]
     C -->|"/dev/video0"| V["Burrow's V4L2 (USB webcams)"]
     C -->|"$HOME bind"| H["/home/burrow"]
     C -->|"pasta"| N["the network"]
@@ -47,13 +48,14 @@ Each failure prints one line (`burrow-apk: ...`) and exits non-zero. `burrow-apk
 - **The X socket** (`/tmp/.X11-unix`) and **the host's IPC namespace** (`--ipc=host`): windows go to Burrow's Xorg through the real socket, and images through MIT-SHM rather than over the socket.
 - **`/run`**, read-only at `/run/host`: cupsd's socket is there once root runs `printing on`, and `CUPS_SERVER` names it, so Print in LibreOffice, Firefox or zathura reaches Burrow's printers ([PRINTING.md](PRINTING.md), W56-S08).
 - **`/dev/dsp` and `/dev/mixer`**: OSS directly (mpg123's `-o oss`) and ALSA through `alsa-plugins`' `pcm_oss` and `ctl_oss` (aplay, sox, amixer, Firefox). `burrow-apk add` writes `/etc/asound.conf` and installs `alsa-plugins` as soon as something brought ALSA's library in (BUG-0333). The microphone works for members of `audio` (burrow is one), whose groups the container keeps (`--group-add keep-groups`); a container made before W60 has to be made again to record.
+- **`/dev/dri`**, the graphics cards (W61): links to Burrow's, made at each start of the container; the group `render` may draw.
 - **Not shared:** `/usr`, `/etc` and the rest of Burrow's root. Alpine's libraries never shadow Burrow's, and Alpine's programs never run outside the container.
 
 ## Limits
 
 - **x86_64 only.** The image is pinned by its amd64 digest; Burrow is x86-64.
 - **No sound server.** Burrow's kernel mixes what the programs play (ADR-0022), so several are heard at once; a program that speaks only to PulseAudio is heard once Firefox is installed, since `burrow-apk` then runs one over `/dev/dsp`; there is no PipeWire.
-- **No GPU.** Burrow has no GPU driver (E41), so every program draws in software.
+- **A graphics card only where Burrow has a driver** (W61: Intel's, and QEMU's virtio card). Then Firefox and the others draw with it ([GRAPHICS.md](GRAPHICS.md)); elsewhere with the processor.
 - **Alpine moves on.** See Setting up: a fresh machine without the test cache gets newer builds than the tests pinned, and a new build can make a call Burrow lacks; `make alpine-census` is how such a call is found.
 - **Not tried:** Flatpak, Wayland, other distributions (Debian's and Fedora's programs are glibc ones and would need their own census).
 
