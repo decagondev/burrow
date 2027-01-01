@@ -123,6 +123,9 @@ func (d *Device) Register(dev *devfs.FS) error {
 func (d *Device) CardName() string   { return fmt.Sprintf("dri/card%d", d.minor) }
 func (d *Device) RenderName() string { return fmt.Sprintf("dri/renderD%d", renderMinor+d.minor) }
 
+// Driver is the one that drives it.
+func (d *Device) Driver() Driver { return d.drv }
+
 // Info is the driver's.
 func (d *Device) Info() Info { return d.info }
 

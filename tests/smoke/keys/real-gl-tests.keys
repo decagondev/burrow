@@ -1,0 +1,23 @@
+# make gl-tests (W61-S07): Khronos' OpenGL ES tests on the PC's own chip,
+# each case compared with how it ended under Linux on a UHD Graphics 630.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type cd /mnt; free
+key ret
+wait Mem:
+type sh run.sh gles2 'dEQP-GLES2.functional.*' /tmp/2; diff /tmp/2 linux-gles2.txt | head -60; cmp /tmp/2 linux-gles2.txt && echo gles2 as Linu''x
+key ret
+wait gles2 as Linux
+type sh run.sh gles3 'dEQP-GLES3.functional.*' /tmp/3; diff /tmp/3 linux-gles3.txt | head -60; cmp /tmp/3 linux-gles3.txt && echo gles3 as Linu''x
+key ret
+wait gles3 as Linux
+type free
+key ret
+wait Mem:
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

@@ -68,6 +68,8 @@ const (
 	regPATHigh        = 0x40E4
 	regTableFlush     = 0x101008
 	tableFlush        = 1 << 0
+	regForgetRender   = 0x4260 // write 1, and it reads 0 when done
+	regForgetBlitter  = 0x426C
 	regFault          = 0x4094
 	faultValid        = 1 << 0
 	regFaultAddr      = 0x4B10
@@ -102,6 +104,7 @@ const (
 	ringActiveHigh  = 0x5C
 	ringStatusPage  = 0x80
 	ringStatusMask  = 0x98
+	ringMaxIdle     = 0x54 // how long without work is idle, for the chip's sleep
 	ringMode        = 0x9C
 	ringIRQMask     = 0xA8 // its interrupts, where they stand in the chip's bank
 	ringErrors      = 0xB0
@@ -131,6 +134,42 @@ const (
 	eventSwitch     = 1 << 2
 	eventActiveIdle = 1 << 3
 	eventComplete   = 1 << 4
+)
+
+// Time, as the engines write it into programs' buffers.
+const (
+	regTime         = 0x2358 // the render engine's count; its high half is next
+	regTimeSource   = 0xA26C
+	timeDivided     = 1 << 0
+	timeShift       = 1
+	timeShiftMask   = 3
+	regTimeDivider  = 0x44074
+	timeWholeMask   = 0x3FF
+	timeFracShift   = 12
+	timeFracMask    = 0xF
+	timeCrystal     = 24_000_000
+	timeShiftLength = 3
+)
+
+// The clock and the chip's rest.
+const (
+	regClockCaps    = 0x145998 // the speeds there are
+	regClockAsk     = 0xA008
+	regClockVideo   = 0xA00C
+	regClockLimits  = 0xA014
+	regClockNow     = 0xA01C
+	regClockControl = 0xA024
+	regClockUpAt    = 0xA02C
+	regClockDownAt  = 0xA030
+	regClockUpEI    = 0xA068
+	regClockDownEI  = 0xA06C
+	regClockIdle    = 0xA070
+	regClockMask    = 0xA168
+	clockShift      = 23
+	clockLowShift   = 14
+	clockOn         = 1<<11 | 2<<9 | 1<<8 | 1<<7 | 2<<3 | 2 // the speed asked for, by the whole chip
+	regRestPlace    = 0xD48                                 // where the chip keeps its state asleep
+	regRestTime     = 0x138108                              // how long it has slept, 1.28 us each
 )
 
 // displayBanks are the interrupts of the three pipes, the ports, the rest of

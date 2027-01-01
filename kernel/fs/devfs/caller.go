@@ -10,6 +10,10 @@ type Caller interface {
 	// In and Out copy the program's memory at va (EFAULT on a bad address).
 	In(va uint64, b []byte) error
 	Out(va uint64, b []byte) error
+	// Pin is the program's own pages in [va, va+n), by their physical
+	// addresses, kept where they are until release even if the program lets
+	// go of them: for a device that is to read them, or write them too.
+	Pin(va, n uint64, write bool) (frames []uint64, release func(), err error)
 	// Install gives the program a new descriptor for d, which is closed
 	// with its last one; on an error d has been closed.
 	Install(d Device, name string, cloexec, readOnly bool) (int32, error)

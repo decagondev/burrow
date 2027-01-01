@@ -84,9 +84,11 @@ func (p *prog) Wait(ready <-chan struct{}) error {
 		return errors.New("waited five seconds")
 	}
 }
-func (*prog) Nonblocking() bool  { return false }
-func (*prog) Capable(int) bool   { return false }
-func (*prog) IDs() (int, uint32) { return 1, 1000 }
+func (*prog) Nonblocking() bool { return false }
+func (*prog) Capable(int) bool  { return false }
+
+func (*prog) Pin(uint64, uint64, bool) ([]uint64, func(), error) { return nil, nil, syscall.EFAULT }
+func (*prog) IDs() (int, uint32)                                 { return 1, 1000 }
 
 func (p *prog) put(b []byte) uint64 {
 	p.top += 8

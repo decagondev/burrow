@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"burrow/kernel/drm"
 )
 
 // Log is where the driver says what happened (klog.Logger).
@@ -34,9 +36,13 @@ type GPU struct {
 	table   *table
 	none    *nowhere
 	engines []*Engine
+	clock   *clock
 	// HangAfter is how long one piece of work may take.
 	hangAfter time.Duration
 
+	opts    Options
+	ticks   uint32        // a second of the engines' clock for programs
+	placeMu sync.Mutex    // which buffer is where (places.go); before every other lock but a program context's
 	resetMu sync.Mutex    // one reset at a time
 	ids     atomic.Uint32 // contexts' numbers
 	missed  atomic.Uint64 // pieces of work whose end came without an interrupt
@@ -48,6 +54,10 @@ type GPU struct {
 type Options struct {
 	TableEntries int           // the global address table's size
 	HangAfter    time.Duration // 0: hangDefault
+	ID           uint16        // what the PC says the chip is, for programs
+	Revision     uint8
+	Unique       string // its place: "pci:0000:00:02.0"
+	Bus          drm.Bus
 }
 
 const (
@@ -59,7 +69,7 @@ const (
 // New wakes the chip and starts its engines. Interrupt must be called for
 // each of its interrupts from then on.
 func New(r Regs, model Model, dma DMAPage, log Log, o Options) (*GPU, error) {
-	g := &GPU{Model: model, regs: r, log: log, pages: &pages{more: dma}, hangAfter: o.HangAfter}
+	g := &GPU{Model: model, regs: r, log: log, pages: &pages{more: dma}, hangAfter: o.HangAfter, opts: o}
 	if g.hangAfter == 0 {
 		g.hangAfter = hangDefault
 	}
@@ -70,6 +80,7 @@ func New(r Regs, model Model, dma DMAPage, log Log, o Options) (*GPU, error) {
 	if g.Shape.Total() == 0 {
 		return nil, errors.New("i915: no execution units")
 	}
+	g.ticks = ticks(r)
 	g.maskAll()
 	if err := g.resetChip(resetEverything); err != nil {
 		return nil, err
@@ -82,6 +93,7 @@ func New(r Regs, model Model, dma DMAPage, log Log, o Options) (*GPU, error) {
 		return nil, err
 	}
 	g.setup()
+	g.clock = g.newClock()
 	for i := range classes {
 		e, err := newEngine(g, &classes[i])
 		if err != nil {
@@ -99,7 +111,7 @@ var wells = [...]struct{ ask, awake uint32 }{
 	{regWakeGT, regAwakeGT}, {regWakeRender, regAwakeRender}, {regWakeMedia, regAwakeMedia},
 }
 
-// wake asks for every part, for good: resting between work is W61-S07's.
+// wake asks for every part, and lets go of it after the last work (power.go).
 func (g *GPU) wake() error {
 	for _, w := range wells {
 		g.regs.W32(w.ask, maskOff(0xFFFF))
@@ -203,5 +215,5 @@ func (g *GPU) Interrupt() bool {
 func (g *GPU) Engines() []*Engine { return g.engines }
 
 func (g *GPU) String() string {
-	return fmt.Sprintf("%s (%s, Gen9), %v", g.Model.Name, g.Model.Family, g.Shape)
+	return fmt.Sprintf("%s (%s, Gen9), %v, %v", g.Model.Name, g.Model.Family, g.Shape, g.clock)
 }

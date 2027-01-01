@@ -13,11 +13,13 @@ import (
 func TestEverything(t *testing.T) {
 	g := newChip(t).start(Options{})
 	var out bytes.Buffer
-	if !g.Test(&out) {
-		t.Error("failed")
+	for range 2 { // it also sleeps after resets
+		if !g.Test(&out) {
+			t.Error("failed")
+		}
 	}
 	t.Log(out.String())
-	if got := strings.Count(out.String(), "\n"); got != 10 {
+	if got := strings.Count(out.String(), "\n"); got != 2*11 {
 		t.Errorf("%d lines", got)
 	}
 }

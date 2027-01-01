@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S07: Mesa on the Intel chip
+Did:       the `i915` requests for Mesa's iris: memory, contexts, work, waits, the clock, sleep. `make gl-cts` and `make gl-tests`; `real-gpu-smoke` draws now.
+Surprise:  the picture was right at once and slow: 500 a second whatever its size. Not the chip, not its clock: Go's 3 µs naps lasted a clock tick, and on one CPU the thread that waits for requests kept Go's only processor.
+Learned:   a rate that does not change with the size of the work is a wait, not work. Measure the same program under Linux on the same chip first: it says at once which side is slow. And 62,961 tests with the other system's answers beside them settle more than any number of pictures looked at.
+Next:      W61-S08, the E73's chip.
+Links:     BUG-0346, BUG-0347, ADR-0023, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S06: the Intel chip answers
 Did:       `drivers/i915` for Gen9: wake, address tables, contexts, two engines, interrupts, resets. `make real-gpu-smoke` on a real UHD 630.
 Surprise:  both engines ran their first context on the first start; only the interrupts were missing (each engine has a mask of its own). Then I left the page tables' unused entries empty, to see the chip fault. It did not: it read and wrote at that number as a physical address, and only the PC's IOMMU stood in the way.

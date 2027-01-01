@@ -37,6 +37,7 @@ type job struct {
 func newChip(t *testing.T) *fakeChip {
 	f := &fakeChip{t: t, regs: map[uint32]uint32{}, table: map[uint32]uint64{}, mem: map[uint64][]byte{}, nextPA: 1 << 32,
 		submits: map[uint32][]uint32{}, stuck: map[uint32]bool{}, jobs: make(chan job, 8)}
+	f.regs[regClockCaps], f.regs[regRestPlace] = 7<<16|7<<8|23, 1
 	f.regs[regFuse2] = 1<<fuseSliceShift | 0x8<<fuseSubsliceOff
 	go func() {
 		for j := range f.jobs {
@@ -61,7 +62,20 @@ func (f *fakeChip) wrong(format string, a ...any) { f.errs = append(f.errs, fmt.
 func (f *fakeChip) R32(off uint32) uint32 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if off == regRestTime && f.sleeps() {
+		f.regs[off]++
+	}
 	return f.regs[off]
+}
+
+// sleeps: nothing asks it to be awake, and every engine knows when it is idle.
+func (f *fakeChip) sleeps() bool {
+	for _, w := range wells {
+		if f.regs[w.awake]&wakeKernel != 0 {
+			return false
+		}
+	}
+	return f.regs[baseRender+ringMaxIdle] == idleCount && f.regs[baseBlitter+ringMaxIdle] == idleCount
 }
 
 func (f *fakeChip) W64(off uint32, v uint64) { f.mu.Lock(); f.table[off-tableBase] = v; f.mu.Unlock() }
@@ -86,12 +100,16 @@ func (f *fakeChip) W32(off, v uint32) {
 				f.regs[c.base+ringGfxMode] = 0
 				f.regs[c.base+ringIRQMask] = ^uint32(0)
 				f.regs[c.base+ringResetCtl] = 0
+				f.regs[c.base+ringMaxIdle] = 0x40
 			}
 		}
 		return
 	case regGTIRQ + bankPending:
 		f.regs[off] &^= v
 		return
+	}
+	if off == regClockAsk {
+		f.regs[regClockNow] = v
 	}
 	for i := range classes {
 		if f.engineWrite(&classes[i], off, v) {
@@ -113,6 +131,9 @@ func (f *fakeChip) engineWrite(c *class, off, v uint32) bool {
 			f.regs[off] |= resetReady
 		}
 	case ringSubmit:
+		if f.regs[regAwakeRender]&wakeKernel == 0 {
+			f.wrong("%s: work for a chip that sleeps", c.name)
+		}
 		s := append(f.submits[c.base], v)
 		if len(s) == 4 {
 			if s[0]|s[1] != 0 {

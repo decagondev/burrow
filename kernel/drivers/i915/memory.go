@@ -91,6 +91,7 @@ type table struct {
 	mu   sync.Mutex
 	next uint32 // below it nothing is ours
 	low  uint32
+	end  uint64           // the last address and one
 	free map[int][]uint32 // stretches given back, by their pages
 }
 
@@ -111,8 +112,11 @@ func newTable(r Regs, p *pages, count int) (*table, error) {
 		return nil, errTableFull
 	}
 	// one page below the end stays out of use: the reader looks ahead
-	return &table{regs: r, pages: p, zeros: zeros, next: uint32(end - pageBytes), low: lowestOurs, free: map[int][]uint32{}}, nil
+	return &table{regs: r, pages: p, zeros: zeros, next: uint32(end - pageBytes), low: lowestOurs, end: end, free: map[int][]uint32{}}, nil
 }
+
+// size is how many bytes the table can name.
+func (t *table) size() uint64 { return t.end }
 
 func (t *table) set(at uint32, pa uint64) {
 	t.regs.W64(tableBase+at/pageBytes*entryBytes, pa|entryPresent)

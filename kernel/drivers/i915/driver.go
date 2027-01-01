@@ -10,6 +10,7 @@ import (
 
 	"burrow/kernel/driver"
 	"burrow/kernel/drivers/pci"
+	"burrow/kernel/drm"
 )
 
 const (
@@ -56,6 +57,17 @@ func tableEntries(ctl uint32) int {
 	return 1 << n << 20 / entryBytes
 }
 
+// options are what programs may ask of the chip's place in the PC.
+func (d *gpuDriver) options(cfg pci.PortConfig, entries int) Options {
+	const class, subsystem = 0x08, 0x2C
+	sub := cfg.Read32(d.dev.Bus, d.dev.Dev, d.dev.Fn, subsystem)
+	slot := fmt.Sprintf("0000:%02x:%02x.%x", d.dev.Bus, d.dev.Dev, d.dev.Fn)
+	return Options{TableEntries: entries, ID: d.dev.ID, Revision: d.dev.Revision, Unique: "pci:" + slot,
+		Bus: drm.Bus{Path: "pci0000:00/" + slot, Subsystem: "pci", Vendor: d.dev.Vendor, Device: d.dev.ID,
+			SubVendor: uint16(sub), SubDevice: uint16(sub >> 16), Revision: d.dev.Revision,
+			Class: cfg.Read32(d.dev.Bus, d.dev.Dev, d.dev.Fn, class) >> 8}}
+}
+
 func (d *gpuDriver) Start(env *driver.Env) error {
 	cfg := pci.PortConfig{IO: env.Ports32}
 	entries := tableEntries(cfg.Read32(d.dev.Bus, d.dev.Dev, d.dev.Fn, regGraphicsCtl))
@@ -75,13 +87,14 @@ func (d *gpuDriver) Start(env *driver.Env) error {
 	if err != nil {
 		return fmt.Errorf("map BAR 0 at %#x: %w", base, err)
 	}
-	g, err := New(MMIO(mem), d.model, DMAPage(env.DMAPage), env.Log, Options{TableEntries: entries})
+	g, err := New(MMIO(mem), d.model, DMAPage(env.DMAPage), env.Log, d.options(cfg, entries))
 	if err != nil {
 		pci.ClaimFor(d.dev, "i915", d.model.Name+": "+err.Error())
 		return err
 	}
 	pci.Serve(env, vec, "i915", g.Interrupt)
 	current.Store(g)
+	drm.Add(g)
 	pci.ClaimFor(d.dev, "i915", fmt.Sprintf("%v, %v", g, vec))
 	env.Log.Infof("%v; %d MiB of global addresses, %v", g, entries>>8, vec)
 	return nil

@@ -38,8 +38,22 @@ It refuses when:
 | Target | Lent | What it proves |
 |---|---|---|
 | `real-sound-smoke` | `sound` | the PC's speaker plays 1000 Hz, then 1600 Hz, then 1000 Hz at volume 0, and its own microphone hears the first two and not the third. Six seconds, aloud, at half volume |
-| `real-gpu-smoke` | `gpu` | the chip's two engines write a number that comes by interrupt, take turns between contexts, drop stray writes, and are reset alone after nonsense or a loop without end, while the work behind goes on. The console's `gputest`, twice |
+| `real-gpu-smoke` | `gpu` | the chip's two engines write a number that comes by interrupt, take turns between contexts, drop stray writes, and are reset alone after nonsense or a loop without end, while the work behind goes on. The console's `gputest`, twice. Then, where `make sdl mesa busybox` was made, Mesa's iris on it on four CPUs and on one (S07): a picture beside the CPU's, two programs at once, over 1200 pictures of 512x512 a second |
+| `gl-tests` | `gpu` | 62,961 of Khronos' tests for OpenGL ES 2 and 3 end as they do under Linux on a UHD 630 (`tests/gl/*.txt.gz`; `make gl-cts` first). On another chip, make that list anew under its own Linux |
 
 The first run (2027-01-01, a laptop's ALC3266): 1000 Hz measured 5321 while it played and 3.6 muted; 1600 Hz measured 6042, and 9.9 while the other note played.
 
 `real-gpu-smoke`'s first pass (2027-01-01, UHD Graphics 630): a number written and reported in 0.1 to 0.3 ms, 800 pieces of work of two contexts in about 80 ms on the render engine and 25 ms on the copy engine. The chip needs neither its ROM nor the PC's place for it (`00:02.0`) in the guest.
+
+**Mesa on the chip (S07, 2027-01-01).** The same musl build of Mesa on Burrow and on the PC's Linux, `gltest rate`, pictures a second:
+
+| | 512x512 | 1920x1080 |
+|---|---|---|
+| Burrow, iris, 4 CPUs | 3119 | 2385 to 2476 |
+| Burrow, iris, 1 CPU | 4092 | 2724 |
+| Linux, iris, its clock left alone | 1339 | 863 |
+| Linux, iris, clock pinned at 1200 MHz | 5264 | not measured |
+| Burrow, llvmpipe, 4 CPUs | | 71 |
+| Linux, llvmpipe | | 119 |
+
+Linux raises the clock slowly under work this short; Burrow raises it at once. Of an hour of load: two programs drawing, one killed each round, 5901 test cases a round, 21 rounds; memory in use did not grow and the rate stayed near 1900 (1024x1024).

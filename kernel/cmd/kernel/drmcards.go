@@ -10,6 +10,7 @@ package main
 // it) is told when they change. Docs: ADR-0023.
 
 import (
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -35,6 +36,9 @@ func makeCards(dev *devfs.FS, so *screenOut, log *klog.Logger) {
 	if fb := bga.Screen(); fb != nil && !hasConsole {
 		found = append(found, fwdrm.New(fb))
 	}
+	slices.SortStableFunc(found, func(a, b drm.Driver) int { // card0 has a screen: Xorg takes it
+		return min(len(b.Outputs()), 1) - min(len(a.Outputs()), 1)
+	})
 	for i, drv := range found {
 		info := drv.Info()
 		var hold func(bool)
@@ -48,6 +52,9 @@ func makeCards(dev *devfs.FS, so *screenOut, log *klog.Logger) {
 			continue
 		}
 		cards = append(cards, d)
+		if len(d.Connectors()) == 0 {
+			log.Infof("%s: %s, no screens", d.CardName(), info.Name)
+		}
 		if g, ok := drv.(*virtiogpu.GPU); ok {
 			g.SetChanged(d.OutputsChanged)
 			if so != nil && info.Console {

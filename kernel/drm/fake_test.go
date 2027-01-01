@@ -129,8 +129,12 @@ func (p *program) Wait(ready <-chan struct{}) error {
 		return errors.New("the test waited five seconds")
 	}
 }
-func (p *program) Nonblocking() bool  { return false }
-func (p *program) Capable(int) bool   { return p.root }
+func (p *program) Nonblocking() bool { return false }
+func (p *program) Capable(int) bool  { return p.root }
+
+func (p *program) Pin(uint64, uint64, bool) ([]uint64, func(), error) {
+	return nil, nil, syscall.EFAULT
+}
 func (p *program) IDs() (int, uint32) { return 7, 1000 }
 
 // alloc is n bytes of its memory.

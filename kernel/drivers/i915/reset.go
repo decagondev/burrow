@@ -88,7 +88,7 @@ func (e *Engine) reset() {
 		g.die(err)
 		return
 	}
-	e.busy = false
+	e.setBusy(false)
 	e.room.Broadcast()
 	e.start()
 	g.log.Infof("%s engine: reset, going on with %d pieces of work", e.class.name, len(e.queue))
@@ -126,7 +126,8 @@ func (e *Engine) giveUp() {
 		w.c.broken = true
 		w.fence.Signal(syscall.EIO)
 	}
-	e.running, e.queue, e.busy = nil, nil, false
+	e.running, e.queue = nil, nil
+	e.setBusy(false)
 	e.room.Broadcast()
 }
 

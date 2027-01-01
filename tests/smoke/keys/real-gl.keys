@@ -1,0 +1,29 @@
+# make real-gpu-smoke's second boot (W61-S07): Mesa's iris on the PC's own
+# chip. gltest's picture beside the CPU's, two programs at once, one killed.
+wait burrow>
+type run /bin/busybox sh
+key ret
+wait built-in shell
+type cd /tmp; PATH=$PATH:/opt/emu/bin; ls -l /dev/dri
+key ret
+wait renderD129
+type gltest file a.ppm
+key ret
+wait a.ppm: ok
+type GBM_ALWAYS_SOFTWARE=1 gltest file b.ppm
+key ret
+wait b.ppm: ok
+type gltest same a.ppm b.ppm
+key ret
+wait far: ok
+type gltest file c.ppm & gltest file d.ppm; wait; gltest same c.ppm d.ppm
+key ret
+wait far: ok
+type gltest rate 5 512 512
+key ret
+wait a second: ok
+type exit
+key ret
+wait burrow>
+type poweroff
+key ret

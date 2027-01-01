@@ -1,5 +1,8 @@
 package i915
 
+// maxSteps in one turn: more is work that never ends.
+const maxSteps = 200_000
+
 // runner carries out commands.
 type runner struct {
 	f     *fakeChip
@@ -13,7 +16,7 @@ type runner struct {
 
 // command does the one at hand and says how many words it was.
 func (x *runner) command(w func(int) uint32) int {
-	if x.steps++; x.steps > 1000 {
+	if x.steps++; x.steps > maxSteps {
 		x.hung = true
 		return 1
 	}
@@ -60,7 +63,7 @@ func (x *runner) batch(va uint64) {
 			break
 		}
 		if w(0)&^(1<<8) == miBatch { // a jump, not a call
-			if x.steps++; x.steps > 1000 {
+			if x.steps++; x.steps > maxSteps {
 				x.hung = true
 			}
 			va = uint64(w(2))<<32 | uint64(w(1))

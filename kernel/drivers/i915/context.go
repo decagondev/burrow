@@ -12,6 +12,8 @@ import (
 	"burrow/kernel/drm"
 )
 
+const fenceDriver = "i915" // on its fences
+
 // Context is one program's on one engine.
 type Context struct {
 	e     *Engine
@@ -66,7 +68,7 @@ func (c *Context) add(body []uint32) (*drm.Fence, error) {
 	}
 	e.seq++
 	c.write(commands(e.seq))
-	w := &work{c: c, seq: e.seq, end: c.tail, fence: drm.NewFence("i915", e.class.name, c.line, uint64(e.seq))}
+	w := &work{c: c, seq: e.seq, end: c.tail, fence: drm.NewFence(fenceDriver, e.class.name, c.line, uint64(e.seq))}
 	e.queue = append(e.queue, w)
 	e.next()
 	return w.fence, nil

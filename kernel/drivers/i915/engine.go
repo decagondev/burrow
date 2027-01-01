@@ -24,11 +24,12 @@ type class struct {
 	irqShift   int
 	mocs       uint32
 	faultID    uint32 // in the register that reports faults
+	forget     uint32 // the register that has it forget addresses
 }
 
 var classes = [...]class{
-	{"render", baseRender, true, 22, resetRender, irqRenderShift, regMocsRender, 0},
-	{"copy", baseBlitter, false, 2, resetBlitter, irqBlitShift, regMocsBlitter, 2},
+	{"render", baseRender, true, 22, resetRender, irqRenderShift, regMocsRender, 0, regForgetRender},
+	{"copy", baseBlitter, false, 2, resetBlitter, irqBlitShift, regMocsBlitter, 2, regForgetBlitter},
 }
 
 // Engine is one of the chip's.
@@ -104,6 +105,7 @@ func (e *Engine) start() {
 	}
 	e.class.setCaching(e.g.regs)
 	e.w(ringStatusMask, ^uint32(0))
+	e.w(ringMaxIdle, idleCount) // a reset forgets it
 	e.w(ringGfxMode, maskOn(gfxRunLists))
 	e.w(ringMode, maskOff(modeStop))
 	e.w(ringStatusPage, e.status.at)
@@ -132,12 +134,26 @@ func (e *Engine) next() {
 	e.running = append(e.running[:0], e.queue[:n]...)
 	e.queue = append(e.queue[:0], e.queue[n:]...)
 	c.image.put(statePage*pageBytes+wordRingTail*4, uint32(e.running[n-1].end))
-	e.busy, e.now = true, c
+	e.now = c
+	e.setBusy(true)
 	d := descriptor(c.image.at, c.id)
 	for _, v := range [...]uint32{0, 0, uint32(d >> 32), uint32(d)} { // the second place stays empty
 		e.w(ringSubmit, v)
 	}
 	e.arm()
+}
+
+// setBusy notes whether the chip has a context, and tells the clock. e.mu
+// is held.
+func (e *Engine) setBusy(is bool) {
+	if is == e.busy {
+		return
+	}
+	if e.busy = is; is {
+		e.g.clock.begin()
+	} else {
+		e.g.clock.end()
+	}
 }
 
 // arm starts the watch over the piece of work the engine is at.
@@ -204,7 +220,7 @@ func (e *Engine) events() (out bool) {
 // stopped is the engine without a context. Work of it that is not done will
 // never be: the context broke.
 func (e *Engine) stopped() {
-	e.busy = false
+	e.setBusy(false)
 	e.room.Broadcast() // Close waits for this
 	if e.watch != nil {
 		e.watch.Stop()

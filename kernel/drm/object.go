@@ -47,6 +47,15 @@ func (d *Device) NewObject(bytes int64) (*Object, error) {
 	return &Object{Dev: d, Bytes: bytes, Mem: mem, refs: 1}, nil
 }
 
+// NewObjectOf makes a buffer of memory that is there already; it is the
+// buffer's from then on. One reference, the caller's.
+func (d *Device) NewObjectOf(m Memory, bytes int64) (*Object, error) {
+	if bytes <= 0 || bytes > maxDumbBytes || bytes%pageBytes != 0 {
+		return nil, syscall.EINVAL
+	}
+	return &Object{Dev: d, Bytes: bytes, Mem: m, refs: 1}, nil
+}
+
 // Ref keeps o for the caller until Unref.
 func (o *Object) Ref() *Object {
 	o.Dev.mu.Lock()

@@ -143,6 +143,26 @@ func waitFirst(chs []<-chan struct{}, left time.Duration, u devfs.Caller) error 
 	return u.Wait(kick)
 }
 
+// WaitFor waits for every one of fs, no longer than most: ETIME.
+func WaitFor(fs []*Fence, most time.Duration, u devfs.Caller) error {
+	end := Now() + most
+	if end < most { // past the end of time
+		return waitAll(fs, u)
+	}
+	for _, f := range fs {
+		for !f.IsDone() {
+			left := end - Now()
+			if left <= 0 {
+				return syscall.ETIME
+			}
+			if err := waitFirst([]<-chan struct{}{f.done}, left, u); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (c *Client) syncobjReset(q *SyncobjArray, u devfs.Caller) error {
 	return c.eachSyncobj(q, u, func(s *Syncobj) { s.Replace(nil) })
 }

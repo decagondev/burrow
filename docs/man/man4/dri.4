@@ -27,6 +27,11 @@ What drives the card:
 A virtual machine's card.
 Its screen has any size, and follows the window's.
 It draws when the machine around it can, with that one's OpenGL.
+.It Li i915
+Intel's graphics in the sixth to tenth generation of its processors.
+It draws by itself; its screen is still
+.Li simpledrm Ns 's ,
+on another card.
 .It Li simpledrm
 Every other card: the screen the firmware set, in its one size.
 .El
@@ -110,5 +115,11 @@ Linux's DRM interface, as much of it as libdrm, Mesa and Xorg use.
 A screen's parts cannot be rewired: each connector has its own CRTC and
 planes.
 There are no leases, overlay planes or colour tables.
+.Pp
+.Li i915
+answers what Mesa's iris driver asks.
+Programs get the chip's render engine only; work has no priorities, and the
+program gives every buffer its address.
+Work that takes longer than five seconds is stopped, and its context ends.
 .Sh HISTORY
 In Burrow since W61.
