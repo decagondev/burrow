@@ -1,0 +1,25 @@
+# The M61 demo on this PC's own graphics chip and sound card (W61-S11, make
+# real-demo-smoke; tests/smoke/alpine.sh with ALPINE_PART=graphics and both
+# lent): as alpine-graphics.keys, but nothing has a window, since the chip's
+# screen is not the console's here, and all ends by itself.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: the music plays
+wait alpine: doom card
+wait alpine: page closed
+wait alpine: session done
+key alt-shift-q
+wait burrow>
+type poweroff
+key ret

@@ -1300,6 +1300,33 @@ flowchart LR
 
 The USB devices of the tests are programs that speak `usb-redir` with real devices' descriptors (`tests/smoke/usbredir`). `make calls-demo-smoke` (M60): the chat page is started from dmenu, a message is answered while music plays, a call comes and is taken on a USB headset with the webcam on, the screen is shown, the headset is pulled out and the call goes on, and the music is still there at the end. How to use it all: [CALLS.md](../06-guides/CALLS.md).
 
+### 7.46 The PC's own hardware (Wave 61)
+
+Programs draw with the PC's graphics chip and are heard through whatever socket has something in it. Nothing above the kernel was changed for that: Mesa, Xorg and Firefox find Linux's interface.
+
+- **DRM** (S03, [ADR-0023](../03-decisions/ADR-0023-drm.md)): `kernel/drm` answers for `/dev/dri/card0` and `renderD128`: who is master, buffers, pictures, screens, fences. A driver behind it says only what its card can do. `simpledrm` is any screen the firmware left.
+- **A virtual card that draws** (S04, S05): `drivers/virtiogpu` passes Mesa's commands to QEMU's virglrenderer. Mesa, and Xorg's modesetting driver with DRI3, came with it.
+- **Intel's chips** (S06 to S08): `drivers/i915`, two generations behind one interface (`gen.go`). Gen9 has contexts the chip switches itself and an address space for each program. Haswell has one ring, one space for all, and a checker that reads a program's commands first.
+- **Intel's screen** (S09): `drivers/i915/display` takes over the mode the firmware set and changes only which picture is read.
+- **Sound on real PCs** (S01, S09): every controller and codec is tried, headphones silence the speakers, and a monitor's sound is `/dev/dsp1`.
+- **Containers** (S10): `burrow-apk` passes `/dev/dri` on, and Alpine's own Mesa draws.
+- **Short sleeps are short** (BUG-0346, BUG-0347): a wait for the chip used to last a tick or two of the clock.
+
+```mermaid
+flowchart TB
+    G["a game, Firefox"] --> M["Mesa: virgl, iris, crocus"] --> N["/dev/dri<br/>kernel/drm"]
+    X["Xorg"] --> N
+    N --> V["drivers/virtiogpu"] --> Q["QEMU"]
+    N --> I["drivers/i915"] --> C["the chip"]
+    N --> S["simpledrm"] --> F["the firmware's screen"]
+    I --> D["drivers/i915/display"] --> MON["the monitor"]
+    D -->|"wakes its codec"| H["drivers/hda"]
+    H --> SP["speakers, headphones"]
+    H -->|"/dev/dsp1"| MON
+```
+
+QEMU has no Intel graphics chip, so it was tested three ways: against made-up chips that refuse what a real one would hang on, by 62,961 of Khronos' tests beside Linux's answers on a real Gen9 chip that Linux lends to QEMU ([REAL_HARDWARE_BENCH.md](../05-testing/REAL_HARDWARE_BENCH.md)), and by M61: `make real-demo-smoke`, where that chip draws Doom and a WebGL page while the laptop's microphone hears its speakers. Haswell and any screen of Intel's are still to be seen on a real PC. How to use it: [GRAPHICS.md](../06-guides/GRAPHICS.md).
+
 ## 8. Design principles applied (SOLID and friends)
 
 | Principle | Where you will see it |

@@ -7,6 +7,7 @@ Usage: checkwav.py <file.wav> tone
        checkwav.py <file.wav> sounds <at-least>
        checkwav.py <file.wav> chord <seconds> <hz> <hz> ...
        checkwav.py <file.wav> story <hz>[+<hz>...]:<seconds> ...
+       checkwav.py <file.wav> steady <hz> <seconds>
 
 tone: the file must begin with user/tone.c's two tones, in order: 440 Hz for at
 least 0.9 s, then 880 Hz for at least 0.4 s, each within 2 %, told apart
@@ -26,6 +27,8 @@ twentieth of them in it (what a bad mix adds).
 story (W60-S10): these in turn, each for at least that long in all: of the
 notes named anywhere, just those, whatever else comes between (music, then
 music and a voice, then the music alone).
+steady (W61-S11): this note, and from its first to its last moment, at
+least that long, nowhere a gap (a program too busy to play shows here).
 
 Sounds are found as runs of 10 ms windows whose level is above a threshold;
 a run's pitch is its zero crossings per second over two. QEMU may leave the
@@ -147,12 +150,29 @@ def story(rate, left, chapters):
     print(f'checkwav: PASS (all {len(chapters)} chapters)')
 
 
+def steady(rate, left, hz, seconds):
+    """Fails if the note stops for a window between its first and its last."""
+    w = int(rate * PITCH_WINDOW_S)
+    on = [strength(rate, left[i:i + w], hz) >= LEVEL for i in range(0, len(left) - w + 1, w)]
+    if True not in on:
+        sys.exit(f'checkwav: FAIL no {hz} Hz at all')
+    first, last = on.index(True), len(on) - on[::-1].index(True)
+    gaps = [f'{i * PITCH_WINDOW_S:.1f} s' for i in range(first, last) if not on[i]]
+    length = (last - first) * PITCH_WINDOW_S
+    print(f'checkwav: {hz} Hz from {first * PITCH_WINDOW_S:.1f} s for {length:.1f} s, {len(gaps)} gaps')
+    if gaps or length < seconds:
+        sys.exit(f'checkwav: FAIL want {seconds} s without a gap; quiet at {", ".join(gaps[:20]) or "no time"}')
+    print('checkwav: PASS (one note, no gap)')
+
+
 def main():
     path, mode = sys.argv[1], sys.argv[2]
     rate, left = read_wav(path)
     if mode == 'story':
         spec = [a.split(':') for a in sys.argv[3:]]
         return story(rate, left, [([int(hz) for hz in notes.split('+')], float(s)) for notes, s in spec])
+    if mode == 'steady':
+        return steady(rate, left, int(sys.argv[3]), float(sys.argv[4]))
     found = sounds(rate, left)
     desc = ', '.join(f'{a:.2f}-{b:.2f} s at {pitch(rate, x):.0f} Hz' for a, b, x in found)
     print(f'checkwav: {path}: {rate} Hz, {len(left) / rate:.2f} s, sounds: {desc or "none"}')

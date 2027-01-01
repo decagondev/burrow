@@ -58,7 +58,7 @@ Measured with a page of our own (`make browser-gl-smoke`, `make real-browser-smo
 
 ## Games and emulators
 
-SDL's programs ask for OpenGL when they want it, and get the card in X: DOSBox with `--set output=opengl`, `sdltest` with `SDLTEST_GL=1`, `glxgears`. Chocolate Doom, Tyrian, ScummVM, Amiberry and 86Box draw their small pictures themselves and would gain nothing. On the console, without X, SDL has no OpenGL. [GAMES.md](GAMES.md) has the rest.
+SDL's programs ask for OpenGL when they want it, and get the card in X: DOSBox with `--set output=opengl`, `sdltest` with `SDLTEST_GL=1`, `glxgears`. Chocolate Doom, Tyrian, ScummVM, Amiberry and 86Box draw their small pictures themselves, 35 to 70 a second, and have no need of more. What the card could do with one of them: Doom's own demo in a window of 1920x1200, `force_software_renderer 0` and OpenGL, makes 1384 pictures a second on the UHD 630 and 103 on the processor (`make real-demo-smoke`). On the console, without X, SDL has no OpenGL. [GAMES.md](GAMES.md) has the rest.
 
 ## When something is wrong
 

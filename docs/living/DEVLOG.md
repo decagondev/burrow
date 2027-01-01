@@ -14,6 +14,13 @@ Links:     BUG-xxxx, ADR-xxxx
 
 ---
 
+## 2027-01-01 — W61-S11: M61, the PC's own hardware
+Did:       `make real-demo-smoke` (Doom and WebGL on a real Intel chip while a note plays on real speakers and a real microphone hears it) and `make graphics-demo-smoke`, the same in windows on virtio-gpu. `realhw.sh` lends two devices at once.
+Surprise:  the sound was gone. A fix of four slices ago had made short sleeps short, and the sound driver had lived on their being long.
+Learned:   a test that only runs when asked is forgotten: `real-sound-smoke` had been red since S07. And a fake that waits where the real thing does not hides exactly this kind of bug.
+Next:      the owner's second sitting at the E73.
+Links:     BUG-0349, BUG-0350, PIT-237, WAVE-61-bare-metal.md
+
 ## 2027-01-01 — W61-S10: Firefox draws with the card
 Did:       the cards in `burrow-apk`'s containers; WebGL in Firefox through virtio-gpu (`make browser-gl-smoke`) and through the real Intel chip (`real-browser-smoke`), four times as fast as the processor. A guide, GRAPHICS.md.
 Surprise:  the card does nothing for scrolling or for a video call. And the call's test, run nine times to measure that, failed once: its keys waited seconds, not for what the dialog showed.

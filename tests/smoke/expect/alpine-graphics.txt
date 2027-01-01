@@ -1,0 +1,14 @@
+# Ordered markers for make graphics-demo-smoke, the M61 demo (W61-S11,
+# tests/smoke/keys/alpine-graphics.keys, tests/smoke/alpine-graphics-session.sh).
+# Append-only.
+alpine: created
+alpine: added 0
+alpine: policies written
+alpine: the music plays
+alpine: doom card
+alpine: gl done
+alpine: page closed 0
+alpine: the music played on
+alpine: doom cpu
+alpine: session done
+burrow> poweroff

@@ -1,0 +1,11 @@
+# The M61 demo (W61-S11, tests/smoke/keys/alpine-graphics.keys): the frame of
+# Doom's status bar at the foot of its window; then Firefox's page with the
+# triangle the card drew. Append-only.
+size  build/screen-alpine-graphics-doom.ppm 1024 768
+near  build/screen-alpine-graphics-doom.ppm 114 600 #4c4c4c 24
+near  build/screen-alpine-graphics-doom.ppm 470 600 #464646 24
+near  build/screen-alpine-graphics-doom.ppm 740 600 #343434 24
+size  build/screen-alpine-graphics-page.ppm 1024 768
+near  build/screen-alpine-graphics-page.ppm 500 140 #4b2a15 8
+near  build/screen-alpine-graphics-page.ppm 460 450 #20bf40 8
+near  build/screen-alpine-graphics-page.ppm 20 200 #400080 8

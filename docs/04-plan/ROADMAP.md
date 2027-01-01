@@ -65,7 +65,7 @@
 | M58 | Ask Burrow | a word looked up with `apropos`, `man 2 pledge` read in st, its example cut out of the page, built with Burrow's gcc and killed where the page says, in `make man-demo-smoke`; a page for every system call the kernel serves, checked against its tables (done 2026-12-30; E47; `waves/WAVE-58-manual.md`) | W58 |
 | M59 | Loose ends | a root with a fixed address in its own `/etc/net.conf`; over ssh to it a cut connection ends the job in the foreground and the stopped one, and leaves the one started with `nohup`, in `make loose-ends-demo-smoke` (done 2026-12-31; E70; `waves/WAVE-59-loose-ends.md`) | W59 |
 | M60 | Chat and calls | a chat page as a window of its own; music and a call at once; the call taken on a USB headset with a webcam, the screen shown, the headset pulled out and the call going on, in `make calls-demo-smoke` (done 2026-12-31; E58, E71; `waves/WAVE-60-chat-and-calls.md`) | W60 |
-| M61 | The PC's own hardware | a game and a WebGL page drawn by a real Intel graphics chip while music plays on real speakers and a microphone hears it, in `make real-demo-smoke` on the test box; the same on virtio-gpu in the suite (planned; E41, E72; `waves/WAVE-61-bare-metal.md`) | W61 |
+| M61 | The PC's own hardware | a game and a WebGL page drawn by a real Intel graphics chip while music plays on real speakers and a microphone hears it, in `make real-demo-smoke` on the test box; the same in windows on virtio-gpu in the suite, `make graphics-demo-smoke` (done 2027-01-01, the E73's own graphics still to be tried; E41, E72; `waves/WAVE-61-bare-metal.md`) | W61 |
 
 ```mermaid
 flowchart TB
@@ -89,7 +89,7 @@ flowchart TB
     classDef done fill:#2e7d32,color:#fff;
     classDef next fill:#f9a825,color:#000;
     classDef later fill:#e6eaee,color:#333,stroke-dasharray: 4 3;
-    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54,W55,W56,W57,W58,W59,W60 done;
+    class W0,W1,W2,W3,W4,W5,W6,W7,W8,W9,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21,W22,W23,W24,W25,W26,W27,W28,W29,W30,W31,W32,W33,W34,W35,W36,W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48,W49,W50,W51,W52,W53,W54,W55,W56,W57,W58,W59,W60,W61 done;
     class W61 next;
     class X later;
 ```

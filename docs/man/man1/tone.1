@@ -36,10 +36,20 @@ it sets the volume to
 (0 to 100) and records two seconds of that note into
 .Ar file .
 .El
+.Sh ENVIRONMENT
+.Bl -tag -width OSS_AUDIODEV
+.It Ev OSS_AUDIODEV
+The device to play on, if not
+.Pa /dev/dsp .
+.El
 .Sh EXAMPLES
 Middle C for two seconds:
 .Pp
 .Dl tone 262 2000
+.Pp
+An A in the monitor's speakers:
+.Pp
+.Dl OSS_AUDIODEV=/dev/dsp1 tone 440 2000
 .Sh SEE ALSO
 .Xr rec 1 ,
 .Xr dsp 4

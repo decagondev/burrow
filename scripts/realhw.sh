@@ -3,12 +3,13 @@
 # (W61-S02, E72.F03): Burrow's drivers for devices QEMU does not have are
 # tested on the real ones with nobody there.
 #
-# Usage: scripts/realhw.sh sound|gpu <command...>
+# Usage: scripts/realhw.sh sound|gpu|sound+gpu <command...>
 #        scripts/realhw.sh status
 #
 # For Linux with VT-d or AMD-Vi on (intel_iommu=on iommu=pt), run by an
 # ordinary user who may sudo, outside any container. The command runs with
-# REALHW=<address> set and /dev/vfio/<group> its own; whatever happens to it,
+# REALHW=<address> set (with both, REALHW_SOUND and REALHW_GPU, W61-S11) and
+# /dev/vfio/<group> its own; whatever happens to it,
 # the device goes back to the driver it had. Lends only what is named: the
 # other functions in its group lose their Linux drivers for that time and
 # are never given to the guest. Refuses when the device is the PC's own
@@ -66,17 +67,19 @@ lend() { # ADDRESS
   sudo -n prlimit --pid $$ --memlock=unlimited:unlimited # the guest's memory is pinned
 }
 
-give_back() { # ADDRESS STATUS
-  local dev=$1 status=$2 n bad=0
+give_back() { # STATUS
+  local dev status=$1 n bad=0
   set +e
   trap '' INT TERM
-  [ "$(driver "$dev")" = vfio-pci ] && put "$dev" "$SYS/$dev/driver/unbind"
-  put "" "$SYS/$dev/driver_override"
+  for dev in "${DEVS[@]}"; do
+    [ "$(driver "$dev")" = vfio-pci ] && put "$dev" "$SYS/$dev/driver/unbind"
+    put "" "$SYS/$dev/driver_override"
+  done
   for n in "${!HAD[@]}"; do
     [ -z "${HAD[$n]}" ] || [ -n "$(driver "$n")" ] || put "$n" "/sys/bus/pci/drivers/${HAD[$n]}/bind"
     [ "$(driver "$n")" = "${HAD[$n]}" ] || { say "$n has the driver '$(driver "$n")', had '${HAD[$n]}'"; bad=1; }
   done
-  [ $bad = 0 ] && say "$dev is back with ${HAD[$dev]:-no driver}" || status=1
+  [ $bad = 0 ] && say "${DEVS[*]} back with Linux" || status=1
   exit "$status"
 }
 
@@ -88,13 +91,19 @@ if [ "$WHAT" = status ]; then
   exit 0
 fi
 shift; [ $# -gt 0 ] || die "no command"
-DEV=$(address "$WHAT"); [ -n "$DEV" ] || die "no Intel $WHAT device here"
-[ -n "$(group "$DEV")" ] || die "$DEV has no IOMMU group: boot Linux with intel_iommu=on iommu=pt"
+declare -a DEVS=() NAMES=()
+for w in ${WHAT//+/ }; do
+  DEV=$(address "$w"); [ -n "$DEV" ] || die "no Intel $w device here"
+  [ -n "$(group "$DEV")" ] || die "$DEV has no IOMMU group: boot Linux with intel_iommu=on iommu=pt"
+  DEVS+=("$DEV"); NAMES+=("REALHW_${w^^}=$DEV")
+done
 exec 9> "/tmp/realhw-$(id -u).lock"; flock -n 9 || die "already lending"
 pgrep -x 'qemu-system-x86' > /dev/null && die "another QEMU runs"
-[ "$WHAT" = gpu ] && has_screen "$DEV" && die "$DEV drives this PC's screen"
-[ "$WHAT" = gpu ] && { H=$(holders "$DEV"); [ -z "$H" ] || die "$DEV is in use by$H: close them first"; }
-trap 'give_back "$DEV" $?' EXIT
-lend "$DEV"
-say "$DEV lent (group $(group "$DEV"))"
-REALHW=$DEV "$@" 9>&-
+GPU=$(address gpu)
+if [[ " ${DEVS[*]} " == *" $GPU "* ]]; then
+  has_screen "$GPU" && die "$GPU drives this PC's screen"
+  H=$(holders "$GPU"); [ -z "$H" ] || die "$GPU is in use by$H: close them first"
+fi
+trap 'give_back $?' EXIT
+for DEV in "${DEVS[@]}"; do lend "$DEV"; say "$DEV lent (group $(group "$DEV"))"; done
+env REALHW="${DEVS[0]}" "${NAMES[@]}" "$@" 9>&-

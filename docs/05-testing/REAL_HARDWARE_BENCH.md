@@ -2,7 +2,7 @@
 
 QEMU has no model of a Realtek codec's pins or of an Intel graphics chip. Where the PC that runs the tests has the real thing, Linux can lend it to one QEMU (VFIO): Burrow in the guest then drives the chip itself, and nobody has to sit there. What only a person can judge stays in `docs/06-guides/REAL_HARDWARE.md`.
 
-None of this is in `make test` or CI: the smokes skip unless a device is lent.
+None of this is in `make test` or CI: the smokes skip unless a device is lent. So run them by hand at each wave's end, and after any change to sleeping, the scheduler or interrupts: BUG-0349 stood for four slices because nobody did.
 
 ## What the PC needs
 
@@ -16,6 +16,7 @@ None of this is in `make test` or CI: the smokes skip unless a device is lent.
 
 ```sh
 scripts/realhw.sh sound make ACCEL=kvm QEMU_CPU=host real-sound-smoke
+scripts/realhw.sh sound+gpu make ACCEL=kvm QEMU_CPU=host real-demo-smoke   # both, as REALHW_SOUND and REALHW_GPU
 ```
 
 The script takes the device from Linux's driver, gives it to `vfio-pci`, runs the command with `REALHW=<PCI address>`, and gives it back, whether the command passes, fails or is killed. Run it outside a container; the command may start one, with `REALHW` passed on and `/dev/vfio` in it.
@@ -40,6 +41,7 @@ It refuses when:
 | `real-sound-smoke` | `sound` | the PC's speaker plays 1000 Hz, then 1600 Hz, then 1000 Hz at volume 0, and its own microphone hears the first two and not the third. Six seconds, aloud, at half volume |
 | `real-gpu-smoke` | `gpu` | the chip's two engines write a number that comes by interrupt, take turns between contexts, drop stray writes, and are reset alone after nonsense or a loop without end, while the work behind goes on. The console's `gputest`, twice. Then, where `make sdl mesa busybox` was made, Mesa's iris on it on four CPUs and on one (S07): a picture beside the CPU's, two programs at once, over 1200 pictures of 512x512 a second |
 | `real-browser-smoke` | `gpu` | Firefox from Alpine, in its container, draws a WebGL page with the chip: the picture read back right, 164 a second against 44 by the processor (S10). Firefox has no window there, as the chip has no screen |
+| `real-demo-smoke` | `sound+gpu` | M61's demo (S11): a note plays from the speakers for about a minute while Doom and then Firefox's WebGL page are drawn by the chip, and the microphone hears it in every half second; then both again by the processor, which must be slower. Aloud, at half volume |
 | `gl-tests` | `gpu` | 62,961 of Khronos' tests for OpenGL ES 2 and 3 end as they do under Linux on a UHD 630 (`tests/gl/*.txt.gz`; `make gl-cts` first). On another chip, make that list anew under its own Linux |
 
 The first run (2027-01-01, a laptop's ALC3266): 1000 Hz measured 5321 while it played and 3.6 muted; 1600 Hz measured 6042, and 9.9 while the other note played.

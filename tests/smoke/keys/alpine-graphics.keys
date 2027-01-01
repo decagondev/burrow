@@ -1,0 +1,34 @@
+# The M61 demo (W61-S11, make graphics-demo-smoke; tests/smoke/alpine.sh with
+# ALPINE_PART=graphics): burrow logs in and types `startx; exit`; ~/.xinitrc
+# starts ~/session.sh beside dwm (tests/smoke/alpine-graphics-session.sh, its
+# lines on /dev/tty1). Doom and the page run by themselves; Alt+Shift+C
+# (dwm's close) ends Firefox. Then dwm quits and Burrow powers off.
+wait login:
+type burrow
+key ret
+wait Password:
+# echocheck: off (a password: no echo)
+type burrow
+key ret
+# echocheck: on
+wait $
+type startx; exit
+key ret
+wait alpine: created
+wait alpine: added
+wait alpine: the music plays
+sleep 6
+screendump build/screen-alpine-graphics-doom.ppm
+wait alpine: doom card
+wait alpine: gl done
+sleep 1
+screendump build/screen-alpine-graphics-page.ppm
+# echocheck: off (typed into X)
+key alt-shift-c
+wait alpine: page closed
+wait alpine: session done
+key alt-shift-q
+# echocheck: on
+wait burrow>
+type poweroff
+key ret

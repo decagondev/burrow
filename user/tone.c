@@ -23,6 +23,13 @@
 
 #define PI 3.14159265358979323846
 
+/* Where to play: OSS_AUDIODEV, as other OSS programs read it (a monitor's
+ * /dev/dsp1, W61-S11), or the PC's own card. */
+static const char *device(void) {
+    const char *named = getenv("OSS_AUDIODEV");
+    return named && *named ? named : "/dev/dsp";
+}
+
 static int set(int fd, unsigned long req, int want, const char *what) {
     int v = want;
     if (ioctl(fd, req, &v) < 0) { printf("tone: FAIL %s\n", what); return -1; }
@@ -64,7 +71,7 @@ static int play(int fd, int hz, int ms, int rate, int s16) {
 
 /* One note in a stream of its own: ms of hz at rate, 16-bit stereo. */
 static int voice(int hz, int ms, int rate) {
-    int fd = open("/dev/dsp", O_WRONLY);
+    int fd = open(device(), O_WRONLY);
     if (fd < 0) { puts("tone: FAIL no /dev/dsp for a voice"); return 1; }
     if (set(fd, SNDCTL_DSP_SETFMT, AFMT_S16_LE, "SETFMT") != AFMT_S16_LE ||
         set(fd, SNDCTL_DSP_CHANNELS, 2, "CHANNELS") != 2 ||
@@ -109,7 +116,7 @@ int main(int argc, char **argv) {
         if (!bad) printf("tone: %s Hz ok\n", argv[1]);
         return bad;
     }
-    int fd = open("/dev/dsp", O_WRONLY);
+    int fd = open(device(), O_WRONLY);
     if (fd < 0) { puts("tone: FAIL no /dev/dsp"); return 1; }
     if (set(fd, SNDCTL_DSP_SETFMT, AFMT_S16_LE, "SETFMT") != AFMT_S16_LE ||
         set(fd, SNDCTL_DSP_CHANNELS, 2, "CHANNELS") != 2 ||
